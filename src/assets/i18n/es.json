@@ -3239,7 +3239,12 @@
       "noResultsDescription": "Probá con otra búsqueda o tipo de pregunta.",
       "add": "Agregar",
       "added": "Agregada",
-      "pagination": "Paginación del banco de preguntas"
+      "pagination": "Paginación del banco de preguntas",
+      "categoryLabel": "Categoría",
+      "allCategories": "Todas",
+      "addAll": "Agregar todas las de este filtro",
+      "addingAll": "Agregando…",
+      "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo."
     },
     "modalities": {
       "manual": "Corrección manual",
@@ -4263,13 +4268,18 @@
           "contributionBelowMinimum": "El aporte es inferior al monto mínimo permitido."
         },
         "modals": {
-          "cancelTitle": "¿Cancelar meta colectiva?",
+          "publishTitle": "¿Publicar la meta?",
+          "publishBody": "La meta pasa a estar visible y los estudiantes podrán aportar monedas.",
+          "publishConfirm": "Publicar meta",
+          "publishKeep": "Volver",
+          "cancelTitle": "¿Cancelar la meta?",
           "cancelBody": "Se devuelven todas las monedas aportadas, aunque la meta tenga pérdida",
-          "cancelConfirm": "Sí, cancelar meta",
-          "discardTitle": "¿Descartar borrador?",
+          "cancelConfirm": "Cancelar meta",
+          "discardTitle": "¿Descartar el borrador?",
           "discardBody": "Esta acción eliminará el borrador permanentemente.",
-          "discardConfirm": "Sí, descartar",
-          "keep": "Conservar"
+          "discardConfirm": "Descartar borrador",
+          "keepGoal": "Mantener meta",
+          "keepDraft": "Conservar borrador"
         },
         "detail": {
           "titleFallback": "Detalle de la meta",
@@ -4317,6 +4327,13 @@
           "fromTemplate": "Desde plantilla base",
           "noEligibleOffers": "No hay ofertas de escudos o boosts por examen disponibles en la vitrina.",
           "selectOffer": "Seleccionar oferta de vitrina",
+          "offerStatus": {
+            "INACTIVE": "pausada",
+            "EXPIRED": "vencida",
+            "missing": "ya no está en la vitrina"
+          },
+          "offerStatusHint": "Esta oferta está {{ status }}. La meta igualmente copiará el ítem como recompensa, sin consumir stock.",
+          "offerMissingHint": "La oferta original ya no está en la vitrina. La meta conserva la copia del ítem guardada como recompensa.",
           "selectTemplate": "Seleccionar plantilla",
           "customName": "Nombre personalizado del ítem",
           "customDescription": "Descripción personalizada",
@@ -4444,7 +4461,32 @@
       "student": {
         "title": "Metas del curso",
         "subtitle": "Juntá monedas con tu curso para desbloquear un beneficio. Cada alumno decide si aporta y cuánto.",
-        "backToHub": "Volver al mercado del curso",
+        "filters": {
+          "label": "Filtros",
+          "statusLabel": "Estado",
+          "status": {
+            "inProgress": "Abierta",
+            "finished": "Terminadas",
+            "all": "Todas"
+          },
+          "benefitLabel": "Beneficio",
+          "all": "Todas",
+          "modeLabel": "Aporte",
+          "clear": "Limpiar filtros",
+          "searchLabel": "Buscar metas",
+          "searchPlaceholder": "Buscá por nombre",
+          "clearSearch": "Borrar búsqueda",
+          "results": "{{ n }} metas",
+          "resultsOne": "1 meta",
+          "sortTrigger": "Ordenar: {{ sort }}",
+          "sort": {
+            "closesAt": "Fecha de cierre",
+            "progress": "Más avanzadas",
+            "name": "Nombre"
+          },
+          "noResultsTitle": "Ninguna meta coincide",
+          "noResultsDescription": "Probá con otra búsqueda o limpiá los filtros."
+        },
         "backToGoals": "Volver a las metas",
         "loading": "Cargando las metas...",
         "loadingDetail": "Cargando la meta...",
@@ -4454,15 +4496,13 @@
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",
         "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
-        "tabs": {
-          "inProgress": "Abiertas",
-          "finished": "Terminadas"
-        },
         "empty": {
           "inProgressTitle": "No hay metas abiertas",
           "inProgressDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá.",
           "finishedTitle": "Todavía no hay metas terminadas",
-          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas."
+          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas.",
+          "allTitle": "No hay metas todavía",
+          "allDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá."
         },
         "status": {
           "OPEN": "Abierta",
@@ -4499,7 +4539,8 @@
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
-          "viewDetailFor": "Ver la meta {{ title }}"
+          "viewDetailFor": "Ver la meta {{ title }}",
+          "moreTags": "Más etiquetas"
         },
         "detail": {
           "benefitTitle": "Beneficio",
@@ -7413,13 +7454,11 @@
     "waitNote": "El bazar del mercader medieval te aguarda"
   },
   "market": {
-    "title": "Mercado",
-    "open": "ABIERTO",
     "pressAction": "Pulsa",
     "enterShop": "o pulsa para entrar al Mercado",
     "openMarket": "o pulsa para abrir el Mercado",
-    "enterCta": "Entrar a la tienda 🏪",
-    "openCta": "Ir al Mercado 🏪"
+    "enterCta": "Entrar a la tienda",
+    "openCta": "Ir al Mercado"
   },
   "salesSummary": {
     "open": "Resumen de ventas",
@@ -13187,7 +13226,7 @@
     },
     "talk": {
       "next": "Seguir ▶",
-      "bye": "Chau 👋",
+      "bye": "Chau",
       "later": "Después",
       "notYet": "Todavía no",
       "annexOne": "{{ n }} anexo",
@@ -13205,7 +13244,8 @@
       "towerOpen": "Ya viste todo lo que necesitás. La torre «{{ title }}» está abierta: ¡andá a resolverla! ⚔️",
       "toTower": "Voy a la torre ⚔️",
       "quizPassed": "Mi desafío ya lo superaste. ¡Bien hecho! Si querés, podés intentarlo de nuevo.",
-      "retry": "Intentarlo de nuevo 🔁",
+      "retry": "Intentarlo de nuevo",
+      "annexAgain": "Releer {{ title }}",
       "quizOpen": "Ya viste todo lo que necesitás. ¿Te animás a resolver «{{ title }}»?",
       "toQuiz": "Ir al desafío 🚀",
       "kindTheoretical": "teórico",
@@ -13295,10 +13335,10 @@
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
-    "repeat": "Repetir 🔁",
+    "repeat": "Repetir",
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
-    "talk": "Hablar 💬",
+    "talk": "Hablar",
     "worldLoading": "Cargando…",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "noMandatory": "sin lecturas obligatorias",
@@ -13326,10 +13366,6 @@
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap"
-  },
-  "npcDialogue": {
-    "talkWith": "Charla con {{ name }}",
-    "close": "Esc ✕"
   },
   "roadmapLabels": {
     "biome": {
@@ -14305,6 +14341,18 @@
         "edit": {
           "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
           "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor"
+        },
+        "category": {
+          "name": {
+            "required": "Escribí un nombre para la categoría",
+            "too_long": "El nombre puede tener hasta 60 caracteres"
+          },
+          "name_taken": "Ya tenés una categoría con ese nombre",
+          "limit_reached": "Llegaste al máximo de 100 categorías. Borrá alguna para crear otra.",
+          "too_many": "Una pregunta puede estar en hasta 20 categorías"
+        },
+        "category_ids": {
+          "required": "Elegí las categorías de la pregunta"
         }
       },
       "content": {
@@ -14386,7 +14434,9 @@
       "type": "Tipo",
       "versionHeader": "Versión",
       "usage": "Uso",
-      "lastEdit": "Última edición"
+      "lastEdit": "Última edición",
+      "categories": "Categorías",
+      "actions": "Acciones"
     },
     "pager": {
       "defaultLabel": "Paginación",
@@ -14418,6 +14468,51 @@
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
       "discardFailed": "No se pudo dar de baja la pregunta"
+    },
+    "categories": {
+      "manage": "Categorías",
+      "title": "Categorías del banco",
+      "subtitle": "Son solo tuyas. Borrar una no borra sus preguntas.",
+      "filterLabel": "Categoría",
+      "all": "Todas",
+      "none": "Sin categoría",
+      "optionWithCount": "{{ name }} ({{ n }})",
+      "emptyFilter": "No hay preguntas con esta categoría",
+      "newLabel": "Nueva categoría",
+      "newPlaceholder": "Ej.: Angular moderno – signals",
+      "nameHint": "Hasta {{ max }} caracteres. No se puede repetir.",
+      "add": "Agregar",
+      "listLabel": "Tus categorías",
+      "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
+      "loadFailed": "No se pudieron cargar las categorías",
+      "countOne": "1 pregunta",
+      "countMany": "{{ n }} preguntas",
+      "rename": "Renombrar",
+      "renameAction": "Renombrar la categoría {{ name }}",
+      "renameLabel": "Nuevo nombre de {{ name }}",
+      "delete": "Borrar",
+      "deleteAction": "Borrar la categoría {{ name }}",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "created": "Se creó la categoría {{ name }}",
+      "renamed": "La categoría ahora se llama {{ name }}",
+      "deleted": "Se borró la categoría {{ name }}. Sus preguntas siguen en el banco.",
+      "deleteFailed": "No se pudo borrar la categoría. Probá de nuevo.",
+      "saveFailed": "No se pudo guardar la categoría. Probá de nuevo.",
+      "deleteConfirm": {
+        "title": "¿Borrar la categoría {{ name }}?",
+        "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
+        "confirm": "Borrar categoría"
+      },
+      "rowAction": "Categorías",
+      "assignTitle": "Categorías de la pregunta #{{ id }}",
+      "assignFailed": "No se pudieron guardar las categorías",
+      "pickerLabel": "Categorías de la pregunta",
+      "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
+      "chosenOne": "1 categoría elegida de {{ max }} posibles",
+      "chosenMany": "{{ n }} categorías elegidas de {{ max }} posibles",
+      "editorTitle": "Categorías",
+      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
     }
   },
   "theoryQuestion": {

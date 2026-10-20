@@ -3239,7 +3239,12 @@
       "noResultsDescription": "Try another search or question type.",
       "add": "Add",
       "added": "Added",
-      "pagination": "Question bank pagination"
+      "pagination": "Question bank pagination",
+      "categoryLabel": "Category",
+      "allCategories": "All",
+      "addAll": "Add all of this filter",
+      "addingAll": "Adding…",
+      "addAllFailed": "The questions of the filter could not be fetched. Try again."
     },
     "modalities": {
       "manual": "Manual grading",
@@ -4263,13 +4268,18 @@
           "contributionBelowMinimum": "The contribution is below the required minimum amount."
         },
         "modals": {
-          "cancelTitle": "Cancel collective goal?",
+          "publishTitle": "Publish the goal?",
+          "publishBody": "The goal becomes visible and students will be able to contribute coins.",
+          "publishConfirm": "Publish goal",
+          "publishKeep": "Go back",
+          "cancelTitle": "Cancel the goal?",
           "cancelBody": "All contributed coins are refunded, even if the goal incurs a loss",
-          "cancelConfirm": "Yes, cancel goal",
-          "discardTitle": "Discard draft?",
+          "cancelConfirm": "Cancel goal",
+          "discardTitle": "Discard the draft?",
           "discardBody": "This action will permanently delete the draft.",
-          "discardConfirm": "Yes, discard",
-          "keep": "Keep"
+          "discardConfirm": "Discard draft",
+          "keepGoal": "Keep goal",
+          "keepDraft": "Keep draft"
         },
         "detail": {
           "titleFallback": "Goal detail",
@@ -4317,6 +4327,13 @@
           "fromTemplate": "From base template",
           "noEligibleOffers": "No shield or per-exam boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
+          "offerStatus": {
+            "INACTIVE": "paused",
+            "EXPIRED": "expired",
+            "missing": "no longer in the showcase"
+          },
+          "offerStatusHint": "This offer is {{ status }}. The goal will still copy the item as the reward, without consuming stock.",
+          "offerMissingHint": "The original offer is no longer in the showcase. The goal keeps the stored copy of the item as the reward.",
           "selectTemplate": "Select template",
           "customName": "Custom item name",
           "customDescription": "Custom description",
@@ -4444,7 +4461,32 @@
       "student": {
         "title": "Course goals",
         "subtitle": "Pool coins with your course to unlock a benefit. Each student decides whether and how much to contribute.",
-        "backToHub": "Back to the course market",
+        "filters": {
+          "label": "Filters",
+          "statusLabel": "Status",
+          "status": {
+            "inProgress": "Open",
+            "finished": "Finished",
+            "all": "All"
+          },
+          "benefitLabel": "Benefit",
+          "all": "All",
+          "modeLabel": "Contribution",
+          "clear": "Clear filters",
+          "searchLabel": "Search goals",
+          "searchPlaceholder": "Search by name",
+          "clearSearch": "Clear search",
+          "results": "{{ n }} goals",
+          "resultsOne": "1 goal",
+          "sortTrigger": "Sort: {{ sort }}",
+          "sort": {
+            "closesAt": "Closing date",
+            "progress": "Most advanced",
+            "name": "Name"
+          },
+          "noResultsTitle": "No goal matches",
+          "noResultsDescription": "Try another search or clear the filters."
+        },
         "backToGoals": "Back to goals",
         "loading": "Loading goals...",
         "loadingDetail": "Loading the goal...",
@@ -4454,15 +4496,13 @@
         "retry": "Retry",
         "notFoundTitle": "We could not find this goal",
         "notFoundDescription": "It may have been deleted or belong to another course.",
-        "tabs": {
-          "inProgress": "Open",
-          "finished": "Finished"
-        },
         "empty": {
           "inProgressTitle": "No open goals",
           "inProgressDescription": "When your professor publishes a goal, you will be able to contribute from here.",
           "finishedTitle": "No finished goals yet",
-          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here."
+          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here.",
+          "allTitle": "No goals yet",
+          "allDescription": "When your professor publishes a goal, you will be able to contribute from here."
         },
         "status": {
           "OPEN": "Open",
@@ -4499,7 +4539,8 @@
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",
-          "viewDetailFor": "View the goal {{ title }}"
+          "viewDetailFor": "View the goal {{ title }}",
+          "moreTags": "More tags"
         },
         "detail": {
           "benefitTitle": "Benefit",
@@ -7413,13 +7454,11 @@
     "waitNote": "The medieval merchant's bazaar awaits you"
   },
   "market": {
-    "title": "Market",
-    "open": "OPEN",
     "pressAction": "Press",
     "enterShop": "or tap to enter the Market",
     "openMarket": "or tap to open the Market",
-    "enterCta": "Enter the shop 🏪",
-    "openCta": "Go to the Market 🏪"
+    "enterCta": "Enter the shop",
+    "openCta": "Go to the Market"
   },
   "salesSummary": {
     "open": "Sales summary",
@@ -13187,7 +13226,7 @@
     },
     "talk": {
       "next": "Next ▶",
-      "bye": "Bye 👋",
+      "bye": "Bye",
       "later": "Later",
       "notYet": "Not yet",
       "annexOne": "{{ n }} annex",
@@ -13205,7 +13244,8 @@
       "towerOpen": "You have seen everything you need. The tower «{{ title }}» is open: go solve it! ⚔️",
       "toTower": "I am off to the tower ⚔️",
       "quizPassed": "You already passed my challenge. Well done! If you want, you can try it again.",
-      "retry": "Try again 🔁",
+      "retry": "Try again",
+      "annexAgain": "Read again {{ title }}",
       "quizOpen": "You have seen everything you need. Ready to solve «{{ title }}»?",
       "toQuiz": "Go to the challenge 🚀",
       "kindTheoretical": "theoretical",
@@ -13295,10 +13335,10 @@
     "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
     "towerPassed": "Tower passed ✅",
-    "repeat": "Repeat 🔁",
+    "repeat": "Repeat",
     "promptPress": "Press",
     "promptTalkTo": "to talk to {{ name }}",
-    "talk": "Talk 💬",
+    "talk": "Talk",
     "worldLoading": "Loading…",
     "worldErrorTitle": "The world could not be loaded",
     "noMandatory": "no mandatory readings",
@@ -13326,10 +13366,6 @@
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit"
-  },
-  "npcDialogue": {
-    "talkWith": "Talk with {{ name }}",
-    "close": "Esc ✕"
   },
   "roadmapLabels": {
     "biome": {
@@ -14305,6 +14341,18 @@
         "edit": {
           "option_id_reused": "An option changed both its text and whether it is correct: it is now another option. Create a new question",
           "teacher_review_in_immediate_content": "The question is in an immediate-grading content and cannot switch to teacher grading"
+        },
+        "category": {
+          "name": {
+            "required": "Write a name for the category",
+            "too_long": "The name can have up to 60 characters"
+          },
+          "name_taken": "You already have a category with that name",
+          "limit_reached": "You reached the maximum of 100 categories. Delete one to create another.",
+          "too_many": "A question can be in up to 20 categories"
+        },
+        "category_ids": {
+          "required": "Choose the categories of the question"
         }
       },
       "content": {
@@ -14386,7 +14434,9 @@
       "type": "Type",
       "versionHeader": "Version",
       "usage": "Usage",
-      "lastEdit": "Last edit"
+      "lastEdit": "Last edit",
+      "categories": "Categories",
+      "actions": "Actions"
     },
     "pager": {
       "defaultLabel": "Pagination",
@@ -14418,6 +14468,51 @@
       "loadFailed": "The question could not be loaded",
       "updated": "Question updated successfully. New version created: v{{ number }}.",
       "discardFailed": "The question could not be retired"
+    },
+    "categories": {
+      "manage": "Categories",
+      "title": "Bank categories",
+      "subtitle": "They are only yours. Deleting one does not delete its questions.",
+      "filterLabel": "Category",
+      "all": "All",
+      "none": "Uncategorized",
+      "optionWithCount": "{{ name }} ({{ n }})",
+      "emptyFilter": "There are no questions in this category",
+      "newLabel": "New category",
+      "newPlaceholder": "E.g.: Modern Angular – signals",
+      "nameHint": "Up to {{ max }} characters. It cannot repeat.",
+      "add": "Add",
+      "listLabel": "Your categories",
+      "empty": "You have no categories yet. Create the first one to organize the bank.",
+      "loadFailed": "The categories could not be loaded",
+      "countOne": "1 question",
+      "countMany": "{{ n }} questions",
+      "rename": "Rename",
+      "renameAction": "Rename the category {{ name }}",
+      "renameLabel": "New name of {{ name }}",
+      "delete": "Delete",
+      "deleteAction": "Delete the category {{ name }}",
+      "save": "Save",
+      "cancel": "Cancel",
+      "created": "The category {{ name }} was created",
+      "renamed": "The category is now called {{ name }}",
+      "deleted": "The category {{ name }} was deleted. Its questions stay in the bank.",
+      "deleteFailed": "The category could not be deleted. Try again.",
+      "saveFailed": "The category could not be saved. Try again.",
+      "deleteConfirm": {
+        "title": "Delete the category {{ name }}?",
+        "message": "Its questions are neither deleted nor changed: the ones only in this category become “Uncategorized”. This cannot be undone.",
+        "confirm": "Delete category"
+      },
+      "rowAction": "Categories",
+      "assignTitle": "Categories of question #{{ id }}",
+      "assignFailed": "The categories could not be saved",
+      "pickerLabel": "Categories of the question",
+      "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
+      "chosenOne": "1 category chosen out of {{ max }}",
+      "chosenMany": "{{ n }} categories chosen out of {{ max }}",
+      "editorTitle": "Categories",
+      "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."
     }
   },
   "theoryQuestion": {
