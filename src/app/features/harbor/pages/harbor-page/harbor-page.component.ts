@@ -10,9 +10,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
+  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericSegmented,
@@ -64,8 +65,8 @@ function readInitialMoment(): AtmosphereMode {
   selector: 'app-harbor-page',
   standalone: true,
   imports: [
-    RouterLink,
     TPipe,
+    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericSegmented,
@@ -84,14 +85,13 @@ function readInitialMoment(): AtmosphereMode {
             {{ 'courses.harbor.subtitle' | t }}
           </generic-text>
         </div>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [routerLink]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
+        <generic-back-link
           class="harbor-back-btn"
-        >
-          ← {{ (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t }}
-        </generic-button>
+          [link]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
+          [label]="
+            (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t
+          "
+        />
       </header>
 
       <div class="harbor-stage">
@@ -105,7 +105,7 @@ function readInitialMoment(): AtmosphereMode {
 
         @if (loading3d()) {
           <div class="harbor-overlay" aria-live="polite">
-            <generic-spinner size="lg" />
+            <generic-spinner size="lg" [label]="'courses.harbor.loading' | t" />
             <span class="harbor-overlay-label">
               {{ 'courses.harbor.loading' | t }}
             </span>
