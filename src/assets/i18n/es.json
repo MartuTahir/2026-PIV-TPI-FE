@@ -13423,7 +13423,9 @@
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
-      "challenge_unavailable": "El desafío de este nodo ya no está disponible"
+      "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+      "date_restricted": "Se habilita el {{ date }}",
+      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}"
     },
     "material": {
       "FILE": "Archivo",
@@ -13619,7 +13621,30 @@
     "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
     "legendUnits": "Unidad → nodo (contención)",
     "legendPrereq": "Prerequisito entre nodos",
-    "legendNode": "Nodo"
+    "legendNode": "Nodo",
+    "edgeTypes": {
+      "REQUIRES": "Requiere",
+      "RECOMMENDS": "Recomienda",
+      "BELONGS_TO": "Pertenece a",
+      "PART_OF": "Parte de",
+      "RELATED_TO": "Relacionado con"
+    },
+    "hiddenEdge": "(oculta)",
+    "minimap": "Minimapa",
+    "fit": "Encuadrar",
+    "connect": "Unir",
+    "connecting": "Modo Unir: seleccioná el nodo destino (Enter para confirmar, Esc para cancelar)",
+    "connected": "Relación creada con éxito",
+    "cannotConnect": "No se pueden conectar estos nodos",
+    "cycleError": "No se puede crear la relación: formaría un ciclo",
+    "deleteEdge": "Eliminar relación",
+    "edgeDetails": "Detalle de la relación",
+    "edgeSource": "Origen",
+    "edgeTarget": "Destino",
+    "edgeType": "Tipo de relación",
+    "edgeLabel": "Etiqueta",
+    "shortcuts": "Atajos de teclado",
+    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom"
   },
   "entityEditor": {
     "challengeList": {
@@ -13852,7 +13877,7 @@
     "unavailable": "No disponible",
     "challengeUnavailable": "Desafío dado de baja: elegí otro",
     "available": "Disponible",
-    "mandatory": "Obligatoria",
+    "mandatory": "Obligatorio",
     "optional": "Opcional",
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",

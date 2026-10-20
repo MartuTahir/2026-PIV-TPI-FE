@@ -13423,7 +13423,9 @@
       "unknown": "Not available for now",
       "unit_prerequisite_pending": "You still have to complete an earlier unit",
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
-      "challenge_unavailable": "This node's challenge is no longer available"
+      "challenge_unavailable": "This node's challenge is no longer available",
+      "date_restricted": "Available on {{ date }}",
+      "exam_date_restricted": "Available on {{ date }} at {{ time }}"
     },
     "material": {
       "FILE": "File",
@@ -13619,7 +13621,30 @@
     "unitInCourses": "Units are managed in Subjects: from here only their nodes are edited.",
     "legendUnits": "Unit → node (containment)",
     "legendPrereq": "Prerequisite between nodes",
-    "legendNode": "Node"
+    "legendNode": "Node",
+    "edgeTypes": {
+      "REQUIRES": "Requires",
+      "RECOMMENDS": "Recommends",
+      "BELONGS_TO": "Belongs to",
+      "PART_OF": "Part of",
+      "RELATED_TO": "Related to"
+    },
+    "hiddenEdge": "(hidden)",
+    "minimap": "Minimap",
+    "fit": "Fit to screen",
+    "connect": "Connect",
+    "connecting": "Connect mode: select target node (Enter to confirm, Esc to cancel)",
+    "connected": "Relationship created successfully",
+    "cannotConnect": "Cannot connect these nodes",
+    "cycleError": "Cannot create relationship: would form a cycle",
+    "deleteEdge": "Delete relationship",
+    "edgeDetails": "Relationship detail",
+    "edgeSource": "Source",
+    "edgeTarget": "Target",
+    "edgeType": "Relationship type",
+    "edgeLabel": "Label",
+    "shortcuts": "Keyboard shortcuts",
+    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom"
   },
   "entityEditor": {
     "challengeList": {
