@@ -1,0 +1,31 @@
+<div class="overlay" role="status" aria-live="polite">
+  <div class="stage">
+    @defer (on immediate) {
+      <div class="hernan">
+        <app-mentor-preview
+          [look]="look"
+          name="Hernán"
+          [transparent]="true"
+          [waving]="true"
+          companion="fox"
+        />
+      </div>
+    } @placeholder {
+      <div class="hernan-slot"></div>
+    }
+    <generic-spinner size="lg" [label]="'repoCreating.spinnerLabel' | t" />
+    <p class="phrase">
+      @if (message(); as custom) {
+        {{ custom }}
+      } @else {
+        {{ phraseKey() | t }}
+      }
+    </p>
+    @if (challengeName(); as name) {
+      <p class="challenge-name">{{ 'repoCreating.forChallenge' | t: { name } }}</p>
+    }
+    @if (slow()) {
+      <p class="slow-note">{{ 'repoCreating.slow' | t }}</p>
+    }
+  </div>
+</div>

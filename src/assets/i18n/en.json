@@ -1699,6 +1699,17 @@
       "unknown": "Unrecognized status"
     }
   },
+  "repoCreating": {
+    "forChallenge": "Preparing your attempt at «{{ name }}»…",
+    "slow": "Taking longer than usual, please keep this screen open…",
+    "spinnerLabel": "Creating the repository",
+    "phrases": {
+      "preparing": "Hernán is preparing your repository…",
+      "compiling": "Compiling wisdom…",
+      "pouring": "Pouring the template…",
+      "almostThere": "Almost there…"
+    }
+  },
   "challengeLibrary": {
     "title": "Challenge library",
     "catalog": "Challenge catalog",
