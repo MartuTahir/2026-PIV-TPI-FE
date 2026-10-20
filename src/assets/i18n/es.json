@@ -4586,7 +4586,8 @@
       "cancel": "Cancelar",
       "submit": "Enviar revisión",
       "submitting": "Enviando...",
-      "pendingLabel": "En revisión por el profesor",
+      "pendingLabel": "Mensaje en revisión",
+      "removedLabel": "Mensaje eliminado por incumplir las normas de convivencia.",
       "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
       "errorTitle": "No se pudo pedir la revisión",
       "errorTooShort": "Escribí al menos 10 caracteres.",
@@ -14401,6 +14402,7 @@
     "loading": "Cargando notificaciones",
     "loadMore": "Cargar más",
     "unread": "No leída",
+    "untitled": "Notificación",
     "empty": {
       "title": "Sin notificaciones",
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",

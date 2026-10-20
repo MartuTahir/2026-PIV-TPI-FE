@@ -23,8 +23,13 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { isPlaceholderPersonName, joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
-import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
+import {
+  chatNotificationAuthorId,
+  chatNotificationTitle,
+  visibleNoticeBody,
+} from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
 import {
@@ -158,14 +163,17 @@ export class NotificationBellComponent {
     void this.router.navigateByUrl(HISTORY_ROUTE);
   }
 
+  itemBody(item: UserNotification): string {
+    return visibleNoticeBody(item.body);
+  }
+
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
-    if (!authorId) {
-      return item.title;
-    }
-    const person = this.names.users().get(authorId);
-    const name = person ? `${person.firstNames} ${person.lastNames}`.trim() : null;
-    return chatNotificationTitle(item.title, name);
+    const person = authorId ? this.names.users().get(authorId) : undefined;
+    const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    const title = chatNotificationTitle(item.title, name, item.notificationType);
+    if (name && isPlaceholderPersonName(title)) return name;
+    return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
   /** Category name of an item, or null while the categories are not loaded. */

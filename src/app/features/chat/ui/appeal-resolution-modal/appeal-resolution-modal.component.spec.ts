@@ -50,7 +50,7 @@ describe('AppealResolutionModalComponent', () => {
   it('renders student details and blocked message context when open', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Sofia Gómez');
-    expect(compiled.textContent).toContain('54321');
+    expect(compiled.textContent).not.toContain('54321');
     expect(compiled.textContent).toContain('Mensaje bloqueado de prueba');
   });
 
@@ -137,6 +137,7 @@ describe('AppealResolutionModalComponent', () => {
       appealId: 'app-123',
       status: 'ACCEPTED',
       resolvedAt: '2026-10-09T20:00:00Z',
+      resolutionComment: 'Se acepta el descargo del estudiante por contexto válido.',
     };
     appealsServiceMock.resolveAppeal.mockReturnValue(of(mockResult));
 
@@ -174,5 +175,32 @@ describe('AppealResolutionModalComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     expect(compiled.textContent).toContain('El usuario no tiene permisos de docente asignado.');
+  });
+
+  describe('backend errors', () => {
+    function failWith(message: string): string | null {
+      appealsServiceMock.resolveAppeal.mockReturnValue(throwError(() => ({ error: { message } })));
+      component.comment.set('Devolución pedagógica de prueba con más de 5 caracteres.');
+      component.onSubmit();
+      return component.errorMessage();
+    }
+
+    it('says the appeal was already resolved instead of showing the raw message', () => {
+      expect(failWith('Cannot resolve an appeal that is not in PENDING status')).toBe(
+        'Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.',
+      );
+    });
+
+    it('hides a leaked Java exception behind a plain sentence', () => {
+      expect(failWith('java.lang.IllegalStateException: boom')).toBe(
+        'No se pudo enviar el dictamen. Probá de nuevo en unos segundos.',
+      );
+    });
+
+    it('shows a permission message in English as the backend wrote it', () => {
+      expect(failWith('Forbidden: only the assigned teacher can resolve this appeal')).toBe(
+        'Forbidden: only the assigned teacher can resolve this appeal',
+      );
+    });
   });
 });
