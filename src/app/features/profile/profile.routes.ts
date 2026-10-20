@@ -9,6 +9,7 @@ import { I18nPort } from '../../core/i18n';
 export const PROFILE_ROUTES: Routes = [
   {
     path: '',
+    title: () => inject(I18nPort).t('navbar.account.profile'),
     loadComponent: () =>
       import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
   },
@@ -29,6 +30,7 @@ export const PROFILE_ROUTES: Routes = [
   },
   {
     path: 'whitelist-request',
+    title: () => inject(I18nPort).t('breadcrumb.whitelistRequest'),
     loadComponent: () =>
       import('./pages/whitelist-request-page/whitelist-request-page.component').then(
         m => m.WhitelistRequestPageComponent,

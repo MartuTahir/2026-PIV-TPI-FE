@@ -135,6 +135,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'manual',
+            title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
             loadComponent: () =>
               import('./pages/attendance/attendance-manual-page/attendance-manual-page.component').then(
                 m => m.AttendanceManualPageComponent,
@@ -142,6 +143,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'qr/:classId',
+            title: () => inject(I18nPort).t('breadcrumb.attendanceQr'),
             loadComponent: () =>
               import('./pages/attendance/attendance-qr-page/attendance-qr-page.component').then(
                 m => m.AttendanceQrPageComponent,
@@ -149,6 +151,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'history',
+            title: () => inject(I18nPort).t('breadcrumb.attendanceHistory'),
             loadComponent: () =>
               import('./pages/attendance/attendance-history-page/attendance-history-page.component').then(
                 m => m.AttendanceHistoryPageComponent,
@@ -156,6 +159,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'settings',
+            title: () => inject(I18nPort).t('courses.nav.settings'),
             loadComponent: () =>
               import('./pages/attendance/attendance-settings-page/attendance-settings-page.component').then(
                 m => m.AttendanceSettingsPageComponent,
@@ -163,6 +167,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'ranking',
+            title: () => inject(I18nPort).t('courses.attendance.ranking.title'),
             loadComponent: () =>
               import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
                 m => m.AttendanceRankingPageComponent,
@@ -192,6 +197,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'ranking',
+            title: () => inject(I18nPort).t('courses.attendance.ranking.title'),
             loadComponent: () =>
               import('./pages/attendance/attendance-ranking-page/attendance-ranking-page.component').then(
                 m => m.AttendanceRankingPageComponent,
@@ -398,6 +404,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'settings',
+        title: () => inject(I18nPort).t('courses.nav.settings'),
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(

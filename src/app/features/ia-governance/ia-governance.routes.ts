@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { I18nPort } from '../../core/i18n';
 
 /**
  * AI-governance console (G02 HU2/6, T06).
@@ -12,6 +14,7 @@ import { Routes } from '@angular/router';
 export const IA_GOVERNANCE_ROUTES: Routes = [
   {
     path: 'alerts',
+    title: () => inject(I18nPort).t('breadcrumb.iaAlerts'),
     loadComponent: () =>
       import('./pages/governance-alerts-page/governance-alerts-page.component').then(
         m => m.GovernanceAlertsPageComponent,
@@ -19,6 +22,7 @@ export const IA_GOVERNANCE_ROUTES: Routes = [
   },
   {
     path: 'calibration/:courseId',
+    title: () => inject(I18nPort).t('breadcrumb.iaCalibration'),
     loadComponent: () =>
       import('./pages/course-calibration-page/course-calibration-page.component').then(
         m => m.CourseCalibrationPageComponent,
