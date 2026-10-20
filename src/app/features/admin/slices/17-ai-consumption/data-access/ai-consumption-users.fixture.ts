@@ -46,7 +46,7 @@ export const MOCK_PROFESSOR: UserConsumption = {
 export const MOCK_USERS_PAGE: UsersPage = {
   number: 0,
   size: 10,
-  totalElements: 2,
+  totalItems: 2,
   totalPages: 1,
 };
 
