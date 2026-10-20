@@ -4380,7 +4380,7 @@
         "closesAtRequired": "La fecha de cierre es obligatoria.",
         "closesAtInvalid": "La fecha de cierre es inválida.",
         "closesAtMustBeFuture": "La fecha de cierre debe ser posterior a la fecha actual.",
-        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la fecha de publicación.",
+        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la publicación. La fecha máxima es {{ date }}.",
         "immutableWithContributions": "Este parámetro no se puede modificar porque la meta ya tiene aportes.",
         "immutableClosesAtWithContributions": "La fecha de cierre no se puede modificar en una meta con aportes.",
         "onFailureOnlyRefundWithContributions": "La política ante fallo solo puede cambiarse a favor de los alumnos (Reembolso).",

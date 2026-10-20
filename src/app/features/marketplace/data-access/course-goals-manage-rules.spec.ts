@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCalendarMonths,
+  goalMaxClosesAt,
   isRewardItemAllowed,
   isWholeCoin,
+  toDateTimeLocalValue,
   validateGoalCreate,
   validateGoalUpdate,
   validateRestrictedUpdate,
@@ -383,6 +385,70 @@ describe('course-goals-manage-rules', () => {
       expect(addMaxAttempt['maxPerStudent']).toBe(
         'marketplace.goals.validation.cannotAddMaxPerStudent',
       );
+    });
+  });
+
+  describe('max closing date, precise to the minute (issue #11153)', () => {
+    /** The form works on local times picked with minute precision; the clock has seconds. */
+    const reference = new Date(2026, 9, 18, 12, 0, 30, 500);
+    const atMax = '2026-12-18T12:00';
+    const oneMinuteAfterMax = '2026-12-18T12:01';
+
+    it('is two calendar months after the reference, floored to the minute', () => {
+      expect(goalMaxClosesAt(null, reference)).toEqual(new Date(2026, 11, 18, 12, 0, 0, 0));
+    });
+
+    it('counts from the publication date once the goal is published', () => {
+      expect(goalMaxClosesAt(new Date(2026, 9, 1, 9, 15, 42), reference)).toEqual(
+        new Date(2026, 11, 1, 9, 15, 0, 0),
+      );
+    });
+
+    it('accepts the max itself and rejects one minute after it on create', () => {
+      expect(validateGoalCreate({ closesAt: atMax }, reference)['closesAt']).toBeUndefined();
+      expect(validateGoalCreate({ closesAt: oneMinuteAfterMax }, reference)['closesAt']).toBe(
+        'marketplace.goals.validation.closesAtDurationExceeded',
+      );
+    });
+
+    it('accepts the max itself and rejects one minute after it on update', () => {
+      const published: GoalProfessorView = {
+        goalId: 1,
+        title: 'Meta',
+        status: 'OPEN',
+        benefitType: 'EXTERNAL',
+        externalBenefit: { title: 'Bono' },
+        contributionMode: 'FREE',
+        targetAmount: 100,
+        confirmedAmount: 0,
+        committedAmount: 0,
+        progressPercent: 0,
+        contributorsCount: 0,
+        closesAt: '2026-11-01T12:00',
+        remainingSeconds: 1000,
+        onFailure: 'REFUND',
+        hasContributions: false,
+        publishedAt: '2026-10-18T12:00:30.500',
+      };
+
+      expect(validateGoalUpdate(published, { closesAt: atMax }, reference)['closesAt']).toBe(
+        undefined,
+      );
+      expect(
+        validateGoalUpdate(published, { closesAt: oneMinuteAfterMax }, reference)['closesAt'],
+      ).toBe('marketplace.goals.validation.closesAtDurationExceeded');
+    });
+
+    it('clips a month-end reference to the last day of February', () => {
+      const max = goalMaxClosesAt(null, new Date(2026, 11, 31, 18, 30, 15));
+      expect(toDateTimeLocalValue(max)).toBe('2027-02-28T18:30');
+
+      const leap = goalMaxClosesAt(null, new Date(2027, 11, 31, 18, 30, 15));
+      expect(toDateTimeLocalValue(leap)).toBe('2028-02-29T18:30');
+    });
+
+    it('formats the max as a datetime-local value in local time', () => {
+      expect(toDateTimeLocalValue(new Date(2026, 0, 5, 7, 3, 59))).toBe('2026-01-05T07:03');
     });
   });
 

@@ -4379,7 +4379,7 @@
         "closesAtRequired": "Closing date is required.",
         "closesAtInvalid": "Closing date is invalid.",
         "closesAtMustBeFuture": "Closing date must be in the future.",
-        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication.",
+        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication. The latest allowed date is {{ date }}.",
         "immutableWithContributions": "This parameter cannot be modified because the goal already has contributions.",
         "immutableClosesAtWithContributions": "Closing date cannot be modified on a goal with contributions.",
         "onFailureOnlyRefundWithContributions": "Failure policy can only be changed in students' favor (Refund).",
