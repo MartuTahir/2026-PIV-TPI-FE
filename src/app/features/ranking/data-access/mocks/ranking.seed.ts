@@ -9,7 +9,7 @@
 // between loads and no two students ever share exactly the same look.
 
 import { placeholderAvatar } from '../placeholder-avatar';
-import { RankingRow } from '../ranking.models';
+import { RankingOrder, RankingRow } from '../ranking.models';
 import { sortCohort, percentileOf, zoneOf } from '../../domain/ranking.rules';
 import { studentsSeed } from '../../../roadmap/data-access/mocks/seed';
 
@@ -36,6 +36,7 @@ interface Raw {
   lostLives: number;
   completedExercises: number;
   mandatoryPassedPct: number;
+  avgScore?: number | null;
 }
 
 const RAW: Raw[] = [
@@ -49,6 +50,7 @@ const RAW: Raw[] = [
     lostLives: 0,
     completedExercises: 46,
     mandatoryPassedPct: 100,
+    avgScore: 98.5,
   },
   {
     id: 'stu-05',
@@ -60,6 +62,7 @@ const RAW: Raw[] = [
     lostLives: 0,
     completedExercises: 41,
     mandatoryPassedPct: 100,
+    avgScore: 92.0,
   },
   {
     id: 'stu-03',
@@ -71,6 +74,7 @@ const RAW: Raw[] = [
     lostLives: 1,
     completedExercises: 40,
     mandatoryPassedPct: 95,
+    avgScore: 88.0,
   },
   {
     id: 'stu-09',
@@ -82,6 +86,7 @@ const RAW: Raw[] = [
     lostLives: 0,
     completedExercises: 35,
     mandatoryPassedPct: 92,
+    avgScore: 95.5,
   },
   {
     id: 'stu-07',
@@ -93,6 +98,7 @@ const RAW: Raw[] = [
     lostLives: 1,
     completedExercises: 32,
     mandatoryPassedPct: 88,
+    avgScore: 81.0,
   },
   {
     id: 'stu-01',
@@ -104,6 +110,7 @@ const RAW: Raw[] = [
     lostLives: 0,
     completedExercises: 29,
     mandatoryPassedPct: 84,
+    avgScore: 78.0,
   },
   {
     id: 'stu-11',
@@ -115,6 +122,7 @@ const RAW: Raw[] = [
     lostLives: 1,
     completedExercises: 27,
     mandatoryPassedPct: 80,
+    avgScore: 85.0,
   },
   {
     id: 'stu-04',
@@ -126,6 +134,7 @@ const RAW: Raw[] = [
     lostLives: 2,
     completedExercises: 24,
     mandatoryPassedPct: 72,
+    avgScore: 70.0,
   },
   {
     id: 'stu-08',
@@ -137,6 +146,7 @@ const RAW: Raw[] = [
     lostLives: 2,
     completedExercises: 20,
     mandatoryPassedPct: 65,
+    avgScore: 65.0,
   },
   {
     id: 'stu-12',
@@ -148,6 +158,7 @@ const RAW: Raw[] = [
     lostLives: 3,
     completedExercises: 16,
     mandatoryPassedPct: 55,
+    avgScore: 58.0,
   },
   {
     id: 'stu-06',
@@ -159,6 +170,7 @@ const RAW: Raw[] = [
     lostLives: 3,
     completedExercises: 12,
     mandatoryPassedPct: 48,
+    avgScore: 45.0,
   },
   {
     id: 'stu-10',
@@ -170,6 +182,7 @@ const RAW: Raw[] = [
     lostLives: 3,
     completedExercises: 8,
     mandatoryPassedPct: 33,
+    avgScore: null,
   },
 ];
 
@@ -177,7 +190,7 @@ const RAW: Raw[] = [
  * Full cohort, ALREADY sorted and with `position` / `percentile` / `zone` resolved by the
  * domain rules. It is what the BFF would deliver consolidated; the adapter trims it by role.
  */
-export function cohortMock(): RankingRow[] {
+export function cohortMock(order: RankingOrder = 'XP'): RankingRow[] {
   const students = new Map(studentsSeed().map(a => [a.id, a]));
   const total = RAW.length;
 
@@ -200,10 +213,11 @@ export function cohortMock(): RankingRow[] {
       lostLives: c.lostLives,
       completedExercises: c.completedExercises,
       mandatoryPassedPct: c.mandatoryPassedPct,
+      avgScore: c.avgScore ?? null,
     };
   });
 
-  return sortCohort(withoutPosition).map(row => ({
+  return sortCohort(withoutPosition, order).map(row => ({
     ...row,
     percentile: percentileOf(row.position, total),
     zone: zoneOf(row.position, total),

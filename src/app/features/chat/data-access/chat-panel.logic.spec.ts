@@ -12,6 +12,7 @@ import {
   courseUnread,
   groupRows,
   individualRows,
+  listPanelPeople,
   otherCoursesUnread,
   searchPeople,
   tabUnread,
@@ -517,5 +518,56 @@ describe('chat panel people search', () => {
     const results = searchPeople(searchArgs({ roster, query: 'ana' }));
 
     expect(results.map(entry => entry.name)).toEqual(['Ana Zoe', 'Ñaño Ana', 'Zoe Ana']);
+  });
+});
+
+describe('chat panel people list', () => {
+  const professor: DirectoryPerson = { id: 'me', role: 'PROFESSOR' };
+
+  function listArgs(overrides: Partial<SearchPeopleArgs> = {}): SearchPeopleArgs & {
+    unread: ReadonlyMap<string, number>;
+    muted: ReadonlyMap<string, boolean>;
+  } {
+    return {
+      ...searchArgs({ actor: professor, ...overrides }),
+      unread: new Map(),
+      muted: new Map(),
+    };
+  }
+
+  it('lists a person with a room of this course who is missing from the roster', () => {
+    const conversations = [direct('conv-1', 'c-1', ['me', 'stranger'], 'STUDENT_TEACHER')];
+
+    const rows = listPanelPeople(listArgs({ conversations }));
+
+    expect(rows.find(row => row.userId === 'stranger')).toMatchObject({
+      existingConversationId: 'conv-1',
+    });
+  });
+
+  it('does not list a person from a room of another course', () => {
+    const conversations = [direct('conv-2', 'c-2', ['me', 'stranger'], 'STUDENT_TEACHER')];
+
+    const rows = listPanelPeople(listArgs({ conversations }));
+
+    expect(rows.some(row => row.userId === 'stranger')).toBe(false);
+  });
+
+  it('does not bring a room with no course into every course through someone off the roster', () => {
+    const conversations = [direct('conv-orphan', null, ['me', 'stranger'], 'STUDENT_TEACHER')];
+
+    const rows = listPanelPeople(listArgs({ conversations }));
+
+    expect(rows.some(row => row.userId === 'stranger')).toBe(false);
+  });
+
+  it('still finds the room with no course of a person who is on the roster', () => {
+    const conversations = [direct('conv-orphan', null, ['me', 'ana'], 'STUDENT_TEACHER')];
+
+    const rows = listPanelPeople(listArgs({ conversations }));
+
+    expect(rows.find(row => row.userId === 'ana')).toMatchObject({
+      existingConversationId: 'conv-orphan',
+    });
   });
 });

@@ -91,8 +91,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Docente');
     expect(element.querySelector('.message--professor')).not.toBeNull();
   });
@@ -106,8 +106,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
     expect(element.querySelector('.message--role-student')).not.toBeNull();
   });
@@ -121,7 +121,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__meta .message__sr-only')).toBeNull();
   });
 
@@ -310,7 +311,7 @@ describe('ChannelMessageItemComponent', () => {
       ...extra,
     });
     const trigger = (): HTMLButtonElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('generic-popover button');
+      (fixture.nativeElement as HTMLElement).querySelector('.message__actions button');
     const items = (): HTMLButtonElement[] =>
       Array.from(document.querySelectorAll<HTMLButtonElement>('.message-menu__item'));
     const open = (message: CourseChannelMessage): void => {

@@ -40,7 +40,7 @@ describe('AppealCardComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.textContent).toContain('Lucas Rojo');
-    expect(compiled.textContent).toContain('112345');
+    expect(compiled.textContent).not.toContain('112345');
     expect(compiled.textContent).toContain('No entiendo una goma este algoritmo');
     expect(compiled.textContent).toContain('Usé goma como sinónimo de dificultad');
   });
@@ -51,7 +51,7 @@ describe('AppealCardComponent', () => {
 
   it('computes severity tone and label for MEDIUM severity', () => {
     expect(component.severityTone()).toBe('gold');
-    expect(component.severityLabel()).toBe('Severidad Media');
+    expect(component.severityLabel()).toBe('Media');
   });
 
   it('computes severity tone as danger for HIGH severity', () => {
@@ -59,7 +59,7 @@ describe('AppealCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.severityTone()).toBe('danger');
-    expect(component.severityLabel()).toBe('Severidad Alta');
+    expect(component.severityLabel()).toBe('Alta');
   });
 
   it('toggles adjacent context visor when button is clicked', () => {
