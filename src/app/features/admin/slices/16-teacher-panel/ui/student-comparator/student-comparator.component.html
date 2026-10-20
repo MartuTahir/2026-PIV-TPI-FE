@@ -1,0 +1,215 @@
+<generic-drawer
+  [open]="open()"
+  title="Comparador de Alumnos"
+  subtitle="Compara el rendimiento académico, nivel de gamificación y trayectoria entre dos alumnos"
+  size="xl"
+  closeLabel="Cerrar el comparador"
+  (closed)="closed.emit()"
+>
+  <div class="comparator-layout">
+    <!-- Selector toolbar -->
+    <div class="comparator-selectors" aria-label="Selección de alumnos a comparar">
+      <div class="selector-item">
+        <generic-select
+          label="Primer alumno"
+          [options]="optionsForA()"
+          [value]="selectedStudentAId()"
+          (valueChange)="onStudentAChange($event)"
+        />
+      </div>
+
+      <div class="swap-action">
+        <generic-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          aria-label="Intercambiar alumnos"
+          (click)="swapStudents()"
+        >
+          <generic-icon name="sort" tone="primary" />
+        </generic-button>
+      </div>
+
+      <div class="selector-item">
+        <generic-select
+          label="Segundo alumno"
+          [options]="optionsForB()"
+          [value]="selectedStudentBId()"
+          (valueChange)="onStudentBChange($event)"
+        />
+      </div>
+    </div>
+
+    @if (studentA() && studentB(); as pair) {
+      <div class="comparison-grid">
+        <!-- Student A Panel -->
+        <div class="student-column" aria-label="Datos del primer alumno">
+          <div class="student-header">
+            <generic-avatar [name]="studentA()!.name" size="md" />
+            <div class="student-info">
+              <h4 class="student-name">{{ studentA()!.name }}</h4>
+              <p class="muted">{{ studentA()!.email }}</p>
+              <p class="muted">Legajo: {{ studentA()!.legajo }}</p>
+            </div>
+          </div>
+
+          <!-- Gamification comparison -->
+          <div class="metric-block" aria-labelledby="heading-gamif-a">
+            <h5 id="heading-gamif-a">Gamificación</h5>
+            <div class="gamif-metrics">
+              <generic-level-badge [level]="studentA()!.level" size="md" />
+              <generic-coin-counter [count]="studentA()!.coins" size="md" />
+              <div class="hearts-row" [attr.aria-label]="studentA()!.lives + ' vidas'">
+                @for (heart of studentA()!.livesHearts; track $index) {
+                  <generic-icon
+                    [name]="heart.filled ? 'heart' : 'heart-empty'"
+                    [size]="16"
+                    class="heart-icon"
+                    [class.empty]="!heart.filled"
+                  />
+                }
+              </div>
+            </div>
+            <generic-xp-bar
+              [currentXp]="studentA()!.currentXp"
+              [levelXp]="studentA()!.levelXp"
+              [level]="studentA()!.level"
+              tone="primary"
+            />
+          </div>
+
+          <!-- Academic Performance -->
+          <div class="metric-block" aria-labelledby="heading-perf-a">
+            <h5 id="heading-perf-a">Rendimiento Académico</h5>
+            <div class="perf-row">
+              <generic-badge [tone]="studentA()!.riskTone">
+                {{ studentA()!.riskWords }}
+              </generic-badge>
+              <span class="muted">{{ studentA()!.evolution.words }}</span>
+            </div>
+            <generic-progress
+              size="sm"
+              [value]="studentA()!.passed"
+              [max]="studentA()!.progressMax"
+              [tone]="studentA()!.progressTone"
+              [label]="studentA()!.passed + ' de ' + studentA()!.attempts + ' aprobados'"
+              [showPercent]="true"
+            />
+            <p class="chips">
+              <generic-badge tone="success">{{ studentA()!.passedText }}</generic-badge>
+              <generic-badge tone="danger">{{ studentA()!.failedText }}</generic-badge>
+              <span class="muted">{{ studentA()!.attempts }} intentos</span>
+            </p>
+            <p class="muted">Vidas agotadas: {{ studentA()!.livesExhaustedText }}</p>
+          </div>
+
+          <!-- Recent Actions -->
+          <div class="metric-block" aria-labelledby="heading-actions-a">
+            <h5 id="heading-actions-a">Últimas Acciones</h5>
+            @if (studentA()!.actions.length > 0) {
+              <ul class="mini-timeline">
+                @for (action of studentA()!.actions; track action.id) {
+                  <li>
+                    <generic-badge [tone]="action.badgeTone" size="sm">
+                      {{ action.action }}
+                    </generic-badge>
+                    <span class="muted action-ts">{{ action.timestamp }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Sin acciones recientes.</p>
+            }
+          </div>
+        </div>
+
+        <!-- Student B Panel -->
+        <div class="student-column" aria-label="Datos del segundo alumno">
+          <div class="student-header">
+            <generic-avatar [name]="studentB()!.name" size="md" />
+            <div class="student-info">
+              <h4 class="student-name">{{ studentB()!.name }}</h4>
+              <p class="muted">{{ studentB()!.email }}</p>
+              <p class="muted">Legajo: {{ studentB()!.legajo }}</p>
+            </div>
+          </div>
+
+          <!-- Gamification comparison -->
+          <div class="metric-block" aria-labelledby="heading-gamif-b">
+            <h5 id="heading-gamif-b">Gamificación</h5>
+            <div class="gamif-metrics">
+              <generic-level-badge [level]="studentB()!.level" size="md" />
+              <generic-coin-counter [count]="studentB()!.coins" size="md" />
+              <div class="hearts-row" [attr.aria-label]="studentB()!.lives + ' vidas'">
+                @for (heart of studentB()!.livesHearts; track $index) {
+                  <generic-icon
+                    [name]="heart.filled ? 'heart' : 'heart-empty'"
+                    [size]="16"
+                    class="heart-icon"
+                    [class.empty]="!heart.filled"
+                  />
+                }
+              </div>
+            </div>
+            <generic-xp-bar
+              [currentXp]="studentB()!.currentXp"
+              [levelXp]="studentB()!.levelXp"
+              [level]="studentB()!.level"
+              tone="primary"
+            />
+          </div>
+
+          <!-- Academic Performance -->
+          <div class="metric-block" aria-labelledby="heading-perf-b">
+            <h5 id="heading-perf-b">Rendimiento Académico</h5>
+            <div class="perf-row">
+              <generic-badge [tone]="studentB()!.riskTone">
+                {{ studentB()!.riskWords }}
+              </generic-badge>
+              <span class="muted">{{ studentB()!.evolution.words }}</span>
+            </div>
+            <generic-progress
+              size="sm"
+              [value]="studentB()!.passed"
+              [max]="studentB()!.progressMax"
+              [tone]="studentB()!.progressTone"
+              [label]="studentB()!.passed + ' de ' + studentB()!.attempts + ' aprobados'"
+              [showPercent]="true"
+            />
+            <p class="chips">
+              <generic-badge tone="success">{{ studentB()!.passedText }}</generic-badge>
+              <generic-badge tone="danger">{{ studentB()!.failedText }}</generic-badge>
+              <span class="muted">{{ studentB()!.attempts }} intentos</span>
+            </p>
+            <p class="muted">Vidas agotadas: {{ studentB()!.livesExhaustedText }}</p>
+          </div>
+
+          <!-- Recent Actions -->
+          <div class="metric-block" aria-labelledby="heading-actions-b">
+            <h5 id="heading-actions-b">Últimas Acciones</h5>
+            @if (studentB()!.actions.length > 0) {
+              <ul class="mini-timeline">
+                @for (action of studentB()!.actions; track action.id) {
+                  <li>
+                    <generic-badge [tone]="action.badgeTone" size="sm">
+                      {{ action.action }}
+                    </generic-badge>
+                    <span class="muted action-ts">{{ action.timestamp }}</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">Sin acciones recientes.</p>
+            }
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="empty-comparator">
+        <p class="muted">
+          Selecciona dos alumnos en los controles superiores para ver la comparación detallada.
+        </p>
+      </div>
+    }
+  </div>
+</generic-drawer>

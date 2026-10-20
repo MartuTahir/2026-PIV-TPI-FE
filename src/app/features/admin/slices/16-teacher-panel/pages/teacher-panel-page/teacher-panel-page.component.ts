@@ -74,6 +74,7 @@ import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
+import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
 
 /** How often the panel is read again while a course stays on screen. */
@@ -122,6 +123,7 @@ export const SEARCH_MIN_LENGTH = 2;
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
+    TeacherPanelStudentComparatorComponent,
     TeacherPanelStudentDetailComponent,
     ManualNoticeModalComponent,
     TPipe,
@@ -596,6 +598,19 @@ export class TeacherPanelPageComponent {
     }
     this.remindModalOpen.set(false);
     this.remindIdempotencyKey.set('');
+  }
+
+  /** Whether the cross-student comparator drawer is open (Taiga #11598). */
+  readonly comparatorOpen = signal<boolean>(false);
+
+  /** Opens the student comparator drawer. */
+  openComparator(): void {
+    this.comparatorOpen.set(true);
+  }
+
+  /** Closes the student comparator drawer. */
+  closeComparator(): void {
+    this.comparatorOpen.set(false);
   }
 
   onInlineSendNotice(event: { student: StudentRowView; reason: string }): void {

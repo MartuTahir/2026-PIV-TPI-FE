@@ -2906,5 +2906,27 @@ describe('TeacherPanelPageComponent', () => {
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
       expect(comp.remindSending()).toBe(false);
     });
+
+    it('openComparator_opensComparatorDrawer', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      expect(comp.comparatorOpen()).toBe(false);
+
+      // WHEN
+      comp.openComparator();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.comparatorOpen()).toBe(true);
+
+      // WHEN - close
+      comp.closeComparator();
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.comparatorOpen()).toBe(false);
+    });
   });
 });

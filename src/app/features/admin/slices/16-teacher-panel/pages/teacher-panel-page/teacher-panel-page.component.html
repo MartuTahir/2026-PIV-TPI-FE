@@ -122,6 +122,10 @@
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"
           />
+          <generic-button variant="secondary" size="sm" type="button" (click)="openComparator()">
+            <generic-icon name="users" tone="primary" />
+            Comparar alumnos
+          </generic-button>
         </div>
       </div>
 
@@ -230,6 +234,13 @@
     [sending]="remindSending()"
     (closed)="closeRemindModal()"
     (confirmed)="confirmRemindNotice($event)"
+  />
+
+  <app-teacher-panel-student-comparator
+    [open]="comparatorOpen()"
+    [students]="rows()"
+    [initialStudentId]="selectedStudentId()"
+    (closed)="closeComparator()"
   />
 
   <p class="visually-hidden" aria-live="polite">{{ status() }}</p>
