@@ -223,10 +223,10 @@ export class ChallengeListPageComponent {
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   /** Draft waiting for the teacher to confirm its publication. */
   readonly publishCandidate = signal<Challenge | null>(null);
-  readonly isPublishConfirmOpen = signal(false);
+  readonly isPublishConfirmOpen = computed(() => this.publishCandidate() !== null);
   /** Shared challenge waiting for the teacher to confirm its withdrawal. */
   readonly unshareCandidate = signal<Challenge | null>(null);
-  readonly isUnshareConfirmOpen = signal(false);
+  readonly isUnshareConfirmOpen = computed(() => this.unshareCandidate() !== null);
 
   /** Filter criteria that determine result composition. Page is intentionally excluded so page changes don't discard snapshot. */
   readonly filterCriteria = computed(
@@ -738,7 +738,6 @@ export class ChallengeListPageComponent {
       return;
     }
     this.publishCandidate.set(challenge);
-    this.isPublishConfirmOpen.set(true);
   }
 
   /** Runs the publication the teacher just confirmed. */
@@ -752,7 +751,6 @@ export class ChallengeListPageComponent {
 
   /** Drops the pending publication without touching the draft. */
   dismissPublish(): void {
-    this.isPublishConfirmOpen.set(false);
     this.publishCandidate.set(null);
   }
 
@@ -930,7 +928,6 @@ export class ChallengeListPageComponent {
   requestUnshare(item: Challenge): void {
     if (this.sharingBusyId()) return;
     this.unshareCandidate.set(item);
-    this.isUnshareConfirmOpen.set(true);
   }
 
   /** Runs the withdrawal the teacher just confirmed. */
@@ -944,7 +941,6 @@ export class ChallengeListPageComponent {
 
   /** Drops the pending withdrawal; the challenge stays shared. */
   dismissUnshare(): void {
-    this.isUnshareConfirmOpen.set(false);
     this.unshareCandidate.set(null);
   }
 

@@ -123,18 +123,12 @@
       </generic-callout>
     }
     @if (publishFeedback(); as feedback) {
-      <generic-callout
-        [tone]="feedback.tone"
-        [attr.role]="feedback.tone === 'danger' ? 'alert' : 'status'"
-      >
+      <generic-callout [tone]="feedback.tone">
         {{ feedback.message }}
       </generic-callout>
     }
     @if (archiveFeedback(); as feedback) {
-      <generic-callout
-        [tone]="feedback.tone"
-        [attr.role]="feedback.tone === 'danger' ? 'alert' : 'status'"
-      >
+      <generic-callout [tone]="feedback.tone">
         {{ feedback.message }}
       </generic-callout>
     }
@@ -248,6 +242,7 @@
           [closeLabel]="'teacherCatalog.closeDetails' | t"
           side="right"
           size="lg"
+          [dismissable]="!isPublishConfirmOpen() && !isUnshareConfirmOpen() && !isDeleteModalOpen()"
           (closed)="closeDrawer(true)"
         >
           <aside
@@ -328,7 +323,7 @@
 
   @if (publishCandidate(); as item) {
     <generic-confirm-modal
-      [(open)]="isPublishConfirmOpen"
+      [open]="true"
       [title]="'challengeForm.publishConfirm.title' | t: { title: item.title }"
       [message]="'challengeForm.publishConfirm.message' | t"
       [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
@@ -341,7 +336,7 @@
   @if (unshareCandidate(); as item) {
     <generic-confirm-modal
       destructive
-      [(open)]="isUnshareConfirmOpen"
+      [open]="true"
       [title]="'teacherCatalog.sharing.confirmWithdraw.title' | t: { title: item.title }"
       [message]="'teacherCatalog.sharing.confirmWithdraw.message' | t"
       [confirmLabel]="'teacherCatalog.sharing.confirmWithdraw.confirm' | t"

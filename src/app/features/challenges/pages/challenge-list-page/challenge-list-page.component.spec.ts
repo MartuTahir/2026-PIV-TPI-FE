@@ -7,7 +7,7 @@ import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/ro
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -1167,6 +1167,28 @@ describe('ChallengeListPageComponent', () => {
       expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
       expect(page.publishCandidate()).toBeNull();
       expect(page.isPublishConfirmOpen()).toBe(false);
+    });
+
+    it('keeps the side panel open when Esc cancels a confirmation opened from it', async () => {
+      const fixture = TestBed.createComponent(ChallengeListPageComponent);
+      const list = fixture.componentInstance;
+      list.selectedChallengeId.set(createdChallenge.id);
+      await fixture.whenStable();
+      const drawer = (): GenericDrawer | undefined =>
+        fixture.debugElement.query(By.directive(GenericDrawer))?.componentInstance as
+          GenericDrawer | undefined;
+      expect(drawer()?.dismissable()).toBe(true);
+
+      list.requestPublish(createdChallenge);
+      await fixture.whenStable();
+      expect(drawer()?.dismissable()).toBe(false);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await fixture.whenStable();
+
+      expect(list.publishCandidate()).toBeNull();
+      expect(list.selectedChallengeId()).toBe(createdChallenge.id);
+      expect(drawer()?.dismissable()).toBe(true);
     });
 
     it('keeps the draft when the publication confirmation is cancelled', () => {

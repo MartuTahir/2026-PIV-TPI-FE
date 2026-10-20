@@ -285,7 +285,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
    * triggered it. Publishing is a one-way transition, so every publish button asks first.
    */
   readonly pendingPublish = signal<{ opening?: ChallengeOpeningMode } | null>(null);
-  readonly isPublishConfirmOpen = signal(false);
+  readonly isPublishConfirmOpen = computed(() => this.pendingPublish() !== null);
 
   /** Consequence shown in the confirmation: a kept future opening names its date. */
   readonly publishConfirmMessage = computed(() => {
@@ -303,7 +303,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       return;
     }
     this.pendingPublish.set({ opening });
-    this.isPublishConfirmOpen.set(true);
   }
 
   /** Runs the publication the author just confirmed. */
@@ -317,7 +316,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
   /** Drops the pending publication; the challenge stays a draft. */
   dismissPublish(): void {
-    this.isPublishConfirmOpen.set(false);
     this.pendingPublish.set(null);
   }
 

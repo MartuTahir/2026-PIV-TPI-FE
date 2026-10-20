@@ -263,7 +263,7 @@
 
     @if (pendingPublish()) {
       <generic-confirm-modal
-        [(open)]="isPublishConfirmOpen"
+        [open]="true"
         [title]="'challengeForm.publishConfirm.title' | t: { title: challengeTitle() }"
         [message]="publishConfirmMessage()"
         [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
