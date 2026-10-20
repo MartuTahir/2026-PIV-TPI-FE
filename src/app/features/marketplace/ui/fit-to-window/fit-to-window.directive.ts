@@ -13,8 +13,14 @@ import {
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 
-/** Smallest app scale: keep 32px controls above WCAG's 24px target-size minimum. */
-const MIN_SCALE = 0.8;
+/** Smallest zoom, as in the showcase: below it the text would no longer be readable. */
+const MIN_SCALE = 0.45;
+/**
+ * Ratio between the window and its viewport from which the user has zoomed the browser in (the
+ * window frame alone leaves it just above 1 at 100 %). `devicePixelRatio` is not used: it also
+ * grows with the operating system's display scaling, which nobody asked to undo.
+ */
+const BROWSER_ZOOM_THRESHOLD = 1.05;
 /** The fit stops once the zoom that fits is this close to the smallest one that does not. */
 const FIT_PRECISION = 0.01;
 /**
@@ -39,6 +45,9 @@ const MAX_FIT_STEPS = 24;
  * The value of the directive says what is on screen: give it a new string whenever the height of
  * the page may change (another tab, page, status, language...). The window size, the header and
  * the page's own size are followed on their own.
+ *
+ * A user who zoomed the browser in asked for bigger text: the page is never shrunk below its
+ * full size then, it scrolls inside its area instead (WCAG 1.4.4, Resize Text).
  *
  * The whole search runs at once, on the element's own style, after Angular has rendered: it never
  * asks Angular for another render, so it cannot trip its limit on repeated refreshes (NG0103).
@@ -104,6 +113,7 @@ export class FitToWindowDirective {
    * at once (the browser lays the page out on the read), so nothing is drawn until it is done.
    */
   private fit(): void {
+    const floor = this.browserZoomed() ? 1 : MIN_SCALE;
     let fitted = 0;
     let overflowed = Number.POSITIVE_INFINITY;
     let scale = 1;
@@ -112,11 +122,9 @@ export class FitToWindowDirective {
       const overflow = this.overflow();
       if (overflow > 0) {
         overflowed = scale;
-        if (scale <= MIN_SCALE) break;
+        if (scale <= floor) break;
         scale =
-          fitted > 0
-            ? (fitted + scale) / 2
-            : Math.max(MIN_SCALE, scale * this.shrinkRatio(overflow));
+          fitted > 0 ? (fitted + scale) / 2 : Math.max(floor, scale * this.shrinkRatio(overflow));
       } else {
         fitted = scale;
         if (scale >= 1 || overflowed - scale < FIT_PRECISION) return;
@@ -125,6 +133,13 @@ export class FitToWindowDirective {
     }
     // Out of tries, or at the smallest scale: the last scale that fitted, if any did.
     if (fitted > 0) this.apply(fitted, this.fitFill() ? this.fillTarget(fitted) : null);
+  }
+
+  /** Whether the user zoomed the browser in: the window is wider than the viewport it shows. */
+  private browserZoomed(): boolean {
+    const view = this.document.defaultView;
+    if (!view || view.innerWidth <= 0 || view.outerWidth <= 0) return false;
+    return view.outerWidth / view.innerWidth > BROWSER_ZOOM_THRESHOLD;
   }
 
   /**

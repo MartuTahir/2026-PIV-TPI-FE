@@ -79,18 +79,27 @@ describe('FitToWindowDirective', () => {
     expect(zoom()).toBe(1);
   });
 
-  it('shrinks the page to fit when it stays above the accessible minimum', async () => {
+  it('shrinks the page just enough to fit its area', async () => {
     contentHeight = 800;
     await render(true);
-    // The raw fit would be 0.625, but 0.8 keeps 32px controls at or above 24px.
-    expect(zoom()).toBe(0.8);
-    expect(PAGE_TOP + contentHeight * zoom()).toBeGreaterThan(AREA_BOTTOM);
+    // 500px of room for 800px of content: 0.625, found within the search precision and the
+    // rounding noise the fit lets through (a twentieth of a pixel).
+    expect(zoom()).toBeCloseTo(0.625, 2);
+    expect(PAGE_TOP + contentHeight * zoom()).toBeLessThanOrEqual(AREA_BOTTOM + 0.05);
   });
 
-  it('never shrinks below the 24px target-size minimum', async () => {
+  it('never shrinks a page the user zoomed in with the browser (WCAG 1.4.4)', async () => {
+    contentHeight = 800;
+    // At 200 % the window is twice as wide as the viewport it shows.
+    vi.spyOn(window, 'outerWidth', 'get').mockReturnValue(window.innerWidth * 2);
+    await render(true);
+    expect(zoom()).toBe(1);
+  });
+
+  it('never shrinks below the smallest readable zoom', async () => {
     contentHeight = 5000;
     await render(true);
-    expect(zoom()).toBe(0.8);
+    expect(zoom()).toBe(0.45);
   });
 
   it('takes a short page to the foot of its area with fitFill', async () => {
