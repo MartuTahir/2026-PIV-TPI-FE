@@ -40,18 +40,17 @@ export interface ChatMessageAppealPayload {
       [open]="true"
       [title]="'chat.appeal.title' | t"
       [subtitle]="'chat.appeal.subtitle' | t"
-      tone="cyan"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="appeal-form" (submit)="submit($event)" novalidate>
-        <generic-callout tone="gold" [title]="'chat.appeal.reviewNoticeTitle' | t">
+        <generic-callout tone="warning" [title]="'chat.appeal.reviewNoticeTitle' | t">
           <p>{{ 'chat.appeal.reviewNotice' | t }}</p>
         </generic-callout>
 
         @if (requestError()) {
-          <generic-callout tone="red" [title]="'chat.appeal.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'chat.appeal.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }

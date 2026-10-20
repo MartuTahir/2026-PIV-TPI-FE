@@ -129,6 +129,24 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('Alice');
   });
 
+  it('reads a closing date without offset as UTC (issue #11155)', async () => {
+    await renderAs('PROFESSOR');
+
+    http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, closesAt: '2026-11-20T12:00:00' });
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(fixture.componentInstance.formattedDeadline()).toBe(
+      new Date(Date.UTC(2026, 10, 20, 12, 0, 0)).toLocaleDateString('es-AR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    );
+  });
+
   it('opens cancel modal and sends cancel request for an OPEN goal', async () => {
     await renderAs('PROFESSOR');
 

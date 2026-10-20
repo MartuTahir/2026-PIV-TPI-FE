@@ -5,9 +5,7 @@
 
 .challenge-edit-page {
   display: grid;
-  gap: var(--space-4);
-  max-width: 64rem;
-  margin-inline: auto;
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 
@@ -89,12 +87,6 @@
 .save-blocked {
   margin: 0 auto 0 0;
   color: var(--tpi-text-secondary);
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
 }
 
 @media (width <= 40rem) {

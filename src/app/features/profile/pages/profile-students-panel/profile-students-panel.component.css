@@ -31,18 +31,6 @@
   min-height: 40px;
 }
 
-.toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--space-2);
-}
-
-.empty {
-  padding: var(--space-4) 0;
-  text-align: center;
-  color: var(--text-muted);
-}
-
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

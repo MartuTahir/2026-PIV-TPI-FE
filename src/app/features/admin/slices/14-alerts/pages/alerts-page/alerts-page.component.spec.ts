@@ -228,7 +228,7 @@ describe('AlertsPageComponent', () => {
       expect(service.alertReloads).toBe(before.alerts + 1);
       expect(service.thresholdReloads).toBe(before.thresholds + 1);
       const root = polled.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);
     });
 
@@ -239,7 +239,7 @@ describe('AlertsPageComponent', () => {
 
       expect(component.isLoading()).toBe(false);
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.querySelector('app-alert-threshold-table')).not.toBeNull();
     });
 
@@ -274,6 +274,27 @@ describe('AlertsPageComponent', () => {
 
     component.confirmDeleteThreshold();
     expect(component.feedbackSuccess()).toBe('Umbral eliminado correctamente.');
+    expect(component.isDeleteModalOpen()).toBe(false);
+  });
+
+  it('asks with the kit confirmation and deletes only after confirming', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const remove = vi.spyOn(service, 'deleteThreshold');
+    component.requestDeleteThreshold(service.thresholdsSignal()[0]);
+    fixture.detectChanges();
+
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('Confirmar eliminación');
+    expect(remove).not.toHaveBeenCalled();
+
+    Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Eliminar umbral')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(remove).toHaveBeenCalledTimes(1);
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 

@@ -20,7 +20,7 @@ import { cohortStatusAndDates } from '../../slices/16-teacher-panel/data-access/
 import {
   SearchableSelectComponent,
   SearchableSelectOption,
-} from '../searchable-select/searchable-select.component';
+} from '../../../../shared/ui/searchable-select/searchable-select.component';
 
 /** Value of the "whole platform" option: no course at all. */
 export const ALL_COURSES = '';

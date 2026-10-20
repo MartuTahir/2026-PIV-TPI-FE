@@ -7,6 +7,7 @@ import type {
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
+import { combinedRuleOf, ruleLeaves } from './rule-tree';
 
 /**
  * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
@@ -79,15 +80,22 @@ export function nodeRuleCandidates(
 
 /**
  * What the rule of a unit can require: the units before it in the course, plus any unit saved
- * before (so it can be removed). Requiring a later unit never makes sense, so it is not offered.
+ * before (so it can be removed, marked `misplaced`). Requiring a later unit never makes sense, so
+ * it is not offered.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
   const index = sections.findIndex(section => section.id === sectionId);
   if (index < 0) return [];
   const saved = new Set(sections[index].prerequisiteSectionIds ?? []);
   return sections
-    .filter((section, i) => (i < index || saved.has(section.id)) && section.id !== sectionId)
-    .map(section => ({ id: section.id, name: section.name, blocked: false }));
+    .map((section, i) => ({ section, i }))
+    .filter(({ section, i }) => (i < index || saved.has(section.id)) && section.id !== sectionId)
+    .map(({ section, i }) => ({
+      id: section.id,
+      name: section.name,
+      blocked: false,
+      misplaced: i > index,
+    }));
 }
 
 /** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */
@@ -99,6 +107,41 @@ export function previousInUnit(section: Section, nodeId: string): Activity | und
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: readonly Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
+}
+
+/**
+ * Prerequisites a move leaves pointing forward: moving `movedId` before/after `targetId` (as
+ * `reorderActivity` does) breaks every edge of the moved node whose origin no longer sits above its
+ * destination. Edges between other nodes keep their direction, and edges to another unit are not
+ * judged. An edge of the moved node that already pointed forward before the move goes too, on
+ * purpose: it can never unlock, and the teacher just touched that node. Maps each destination node
+ * to the origins to unlink; empty when nothing breaks. A grouped rule (HU-59) keeps its
+ * prerequisites in `node.rule`, so they are read from there.
+ */
+export function prerequisitesBrokenByMove(
+  activities: readonly Activity[],
+  connections: readonly Connection[],
+  movedId: string,
+  targetId: string,
+  before: boolean,
+): Map<string, string[]> {
+  const order = activities.filter(activity => activity.id !== movedId).map(activity => activity.id);
+  const at = order.indexOf(targetId);
+  if (at < 0 || !activities.some(activity => activity.id === movedId)) return new Map();
+  order.splice(before ? at : at + 1, 0, movedId);
+  const broken = new Map<string, string[]>();
+  for (const node of activities) {
+    const grouped = combinedRuleOf(node);
+    const origins = grouped ? ruleLeaves(grouped) : prerequisitesOf(connections, node.id);
+    const gone = origins.filter(
+      origin =>
+        (origin === movedId || node.id === movedId) &&
+        order.includes(origin) &&
+        order.indexOf(origin) >= order.indexOf(node.id),
+    );
+    if (gone.length > 0) broken.set(node.id, gone);
+  }
+  return broken;
 }
 
 /**

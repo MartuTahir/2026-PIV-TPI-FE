@@ -18,6 +18,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -64,6 +65,16 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           </div>
           @if (subsection().description) {
             <div class="subsection-desc" [innerHTML]="subsection().description"></div>
+          }
+          @if (statsList().length > 0) {
+            <div class="subsection-stats">
+              @for (stat of statsList(); track stat; let isLast = $last) {
+                <span class="stat">{{ stat }}</span>
+                @if (!isLast) {
+                  <span class="stat-separator" aria-hidden="true">·</span>
+                }
+              }
+            </div>
           }
           @if (restrictionsOf(subsection()).length > 0) {
             <section
@@ -266,6 +277,21 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
       border-left: 1px dashed var(--tpi-border);
     }
 
+    .subsection-stats {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+      margin-top: 0.25rem;
+      flex-wrap: wrap;
+    }
+
+    .subsection-stats .stat-separator {
+      color: var(--tpi-text-secondary);
+      opacity: 0.6;
+    }
+
     .sr-only {
       position: absolute;
       width: 1px;
@@ -282,6 +308,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
 })
 export class GeneralSubsectionCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly store = inject(RoadmapStore, { optional: true });
 
   readonly subsection = input.required<SectionResponse>();
   readonly depth = input<number>(2);
@@ -299,6 +326,75 @@ export class GeneralSubsectionCardComponent {
 
   readonly childSubsections = computed(() => this.subsectionsByParent()(this.subsection().id));
   readonly canAddSubsection = computed(() => this.depth() < 5 && this.canWrite());
+
+  /** Descriptive stats list for the subsection (child subsections, resources, challenges). */
+  readonly statsList = computed<readonly string[]>(() => {
+    this.i18n.lang();
+    const stats: string[] = [];
+
+    const subsectionsCount = this.childSubsections().length;
+    if (subsectionsCount > 0) {
+      stats.push(
+        this.i18n.t(
+          subsectionsCount === 1
+            ? 'courses.sectionCard.subsectionsOne'
+            : 'courses.sectionCard.subsectionsMany',
+          { count: subsectionsCount },
+        ),
+      );
+    }
+
+    const unit = this.store?.unitOfCourseSection(this.subsection().title);
+    if (unit) {
+      const theoryNodes = unit.activities.filter(a => a.type === 'theory');
+      const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
+      const materials = this.store?.materialChoicesOf(unit.id);
+      const unlinkedMaterials =
+        materials?.status === 'ready'
+          ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
+          : [];
+      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+
+      const challengesCount = unit.activities.filter(
+        a =>
+          a.type === 'theoretical-challenge' ||
+          a.type === 'practical-challenge' ||
+          a.type === 'boss',
+      ).length;
+
+      if (resourcesCount > 0) {
+        stats.push(
+          this.i18n.t(
+            resourcesCount === 1
+              ? 'courses.sectionCard.resourcesOne'
+              : 'courses.sectionCard.resourcesMany',
+            { count: resourcesCount },
+          ),
+        );
+      }
+
+      if (challengesCount > 0) {
+        stats.push(
+          this.i18n.t(
+            challengesCount === 1
+              ? 'courses.sectionCard.challengesOne'
+              : 'courses.sectionCard.challengesMany',
+            { count: challengesCount },
+          ),
+        );
+      }
+    } else if (this.subsection().activeActivityCount > 0) {
+      const count = this.subsection().activeActivityCount;
+      stats.push(
+        this.i18n.t(
+          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
+          { count },
+        ),
+      );
+    }
+
+    return stats;
+  });
 
   isLocked(section: SectionResponse): boolean {
     if (!this.studentView()) return false;
@@ -364,6 +460,8 @@ export class GeneralSubsectionCardComponent {
       resources.addChallenge();
       return;
     }
+    // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
+    if (item.id === 'add-resource' && resources.addContent()) return;
     this.action.emit({ section, item });
   }
 

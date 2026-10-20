@@ -20,21 +20,14 @@
       />
 
       @if (state.view() === 'list' && state.tab() === 'individual') {
-        <div class="role-filters" role="group" [attr.aria-label]="'chat.panel.filters.label' | t">
-          @for (filter of roleFilters(); track filter) {
-            <button
-              genericButton
-              type="button"
-              variant="quiet"
-              size="sm"
-              class="role-filter"
-              [class.role-filter-active]="roleFilter() === filter"
-              (click)="setRoleFilter(filter)"
-            >
-              {{ 'chat.panel.filters.' + filter | t }}
-            </button>
-          }
-        </div>
+        <generic-segmented
+          class="role-filters"
+          size="sm"
+          [label]="'chat.panel.filters.label' | t"
+          [options]="roleFilterOptions()"
+          [value]="roleFilter()"
+          (valueChange)="selectRoleFilter($event)"
+        />
       }
 
       @if (canReviewAppeals()) {

@@ -4,7 +4,6 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -161,15 +160,6 @@ describe('TeacherPanelPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
-  function menuItems(): HTMLButtonElement[] {
-    return Array.from(
-      TestBed.inject(OverlayContainer)
-        .getContainerElement()
-        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-    );
-  }
-
   /**
    * Answers the request of the user's own courses, if it is still open. Every test opens the page,
    * so settle() answers it with no courses unless a test answered it first with some.
@@ -312,24 +302,36 @@ describe('TeacherPanelPageComponent', () => {
     );
   }
 
-  /** Opens the menu called `menu` ("Riesgo" or "Evolución") and picks the item whose text contains `text`. */
+  /** The filter select called `menu` ("Riesgo" or "Evolución"). */
+  function filterSelect(menu: string): HTMLSelectElement | undefined {
+    return (
+      Array.from(element().querySelectorAll('app-teacher-panel-filter-menu'))
+        .find(host => host.querySelector('label')?.textContent?.trim() === menu)
+        ?.querySelector<HTMLSelectElement>('select') ?? undefined
+    );
+  }
+
+  /** Picks, in the select called `menu`, the option whose text contains `text`. */
   function pickFilter(text: string, menu = 'Riesgo'): void {
-    const trigger = Array.from(
-      element().querySelectorAll<HTMLElement>(
-        'app-teacher-panel-filter-menu button[aria-haspopup="menu"]',
-      ),
-    ).find(candidate => candidate.textContent?.trim().startsWith(menu));
-    trigger?.click();
-    fixture.detectChanges();
-    const item = menuItems().find(candidate => candidate.textContent?.includes(text));
-    item?.click();
+    const select = filterSelect(menu);
+    const option = Array.from(select?.options ?? []).find(candidate =>
+      candidate.textContent?.includes(text),
+    );
+    if (select && option) {
+      select.value = option.value;
+      select.dispatchEvent(new Event('change'));
+    }
     fixture.detectChanges();
   }
 
+  /** Each filter as "label: chosen option", as the admin reads it. */
   const filterMenus = (): string[] =>
-    Array.from(
-      element().querySelectorAll('app-teacher-panel-filter-menu button[aria-haspopup="menu"]'),
-    ).map(button => button.textContent?.trim() ?? '');
+    Array.from(element().querySelectorAll('app-teacher-panel-filter-menu')).map(host => {
+      const label = host.querySelector('label')?.textContent?.trim() ?? '';
+      const select = host.querySelector('select');
+      const chosen = select?.selectedOptions[0]?.textContent?.trim() ?? '';
+      return `${label}: ${chosen}`;
+    });
 
   /** Clicks the Detail button of the student listed at `position` (0-based). */
   function openDetailOf(position: number): void {
@@ -829,6 +831,49 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rosa Rojo']);
   });
 
+  it('should have pageSize fixed to ten', () => {
+    // THEN
+    expect(fixture.componentInstance.pageSize).toBe(10);
+  });
+
+  it('should hide pagination controls when there are ten or fewer students', async () => {
+    // GIVEN: exactly 10 students
+    const tenStudents = Array.from({ length: 10 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    // WHEN
+    await answer(
+      panel({
+        students: tenStudents,
+        riskDistribution: { GREEN: 10 },
+      }),
+    );
+
+    // THEN: exactly 1 page means no pagination controls are rendered
+    expect(element().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('should render pagination controls when there are more than ten students', async () => {
+    // GIVEN: 11 students (2 pages)
+    const elevenStudents = Array.from({ length: 11 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    // WHEN
+    await answer(
+      panel({
+        students: elevenStudents,
+        riskDistribution: { GREEN: 11 },
+      }),
+    );
+
+    // THEN: pagination controls appear to navigate pages
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('should look up only the page of the table on screen, and each student once', async () => {
     // GIVEN: 25 students on a table of ten per page
     const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
@@ -1218,17 +1263,10 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN: the risk menu counts only that student, like the table shows
     expect(filterMenus()[0]).toBe('Riesgo: Todos (1)');
-    element()
-      .querySelector<HTMLElement>('app-teacher-panel-filter-menu button[aria-haspopup="menu"]')
-      ?.click();
-    fixture.detectChanges();
-    const labels = menuItems().map(item => item.textContent?.trim());
-    expect(labels).toEqual([
-      '✓ Todos (1)',
-      'Riesgo alto (1)',
-      'Riesgo medio (0)',
-      'Riesgo bajo (0)',
-    ]);
+    const labels = Array.from(filterSelect('Riesgo')?.options ?? [], option =>
+      option.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Todos (1)', 'Riesgo alto (1)', 'Riesgo medio (0)', 'Riesgo bajo (0)']);
   });
 
   it('should not claim the user only sees their own course while only an ADMIN gets in', async () => {

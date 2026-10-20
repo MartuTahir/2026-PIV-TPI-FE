@@ -99,4 +99,14 @@ describe('TokenStoreService', () => {
       expect(service.termsEnforcementDate()).toBeNull();
     });
   });
+
+  describe('gitLinkRequired', () => {
+    it('follows /me and defaults to required when absent or before a session', () => {
+      expect(service.gitLinkRequired()).toBe(true);
+      service.setFromMe(meFor());
+      expect(service.gitLinkRequired()).toBe(true);
+      service.setFromMe(meFor({ gitLinkRequired: false }));
+      expect(service.gitLinkRequired()).toBe(false);
+    });
+  });
 });

@@ -139,11 +139,11 @@ describe('AttendanceObservationComponent', () => {
     expect(saved).toEqual([]);
   });
 
-  it('has a cross to close the window, also for the student', async () => {
+  it('has a close button for the student, who reads the note', async () => {
     render({ value: 'Avisó que llegaba tarde' });
     await open();
 
-    overlay().querySelector<HTMLButtonElement>('button.close')!.click();
+    button('Cerrar')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
 
