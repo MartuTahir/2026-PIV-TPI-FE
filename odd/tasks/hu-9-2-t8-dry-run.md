@@ -46,7 +46,7 @@ adjustments below (checked against this repo and `tpi-sandbox@ea76a445`).
   `${SANDBOX_API_PATH}/executions/dry-run`; `status(id)` GETs `.../dry-run/{id}` (id URL-encoded).
 - S2 — Slice `withDryRun` composed into `AutoGradingStore` with `withFeature`, like `withTestCards`.
   State `dryRun: { phase: 'idle' | 'submitting' | 'polling' | 'done' | 'failed' | 'timedOut', dryRunId,
-  sentConfigHash, result, error, startedAt }`; methods `start()`, `resume()`, `reset()`. The store
+sentConfigHash, result, error, startedAt }`; methods `start()`, `resume()`, `reset()`. The store
   `reset()` also resets the slice, so leaving the page (`ngOnDestroy`) cancels the polling.
 - S3 — `start()`: does nothing when the form is not valid (A5), there is no target (A6) or a run is in
   flight. Otherwise compiles the YAML with `compileGradingYaml`, stores `sentConfigHash`, POSTs, and on
@@ -97,11 +97,11 @@ adjustments below (checked against this repo and `tpi-sandbox@ea76a445`).
 
 ## Tasks
 
-- [ ] T1 — S1, S6, A4: models, `dry-run.service.ts`, `join-suites.ts`, `sha256-hex.ts` and specs. Route: inline.
-- [ ] T2 — S2-S5, A5, A6: `withDryRun` slice, `DRY_RUN_TARGET` token, store wiring and spec. Route: inline.
-- [ ] T3 — S7-S9: section component (container + `ui/`), i18n keys, component spec. Design skill,
-  accessibility and Impeccable before touching templates. Route: inline.
-- [ ] T4 — S10: mock-server handler and registration. Route: inline.
+- [x] T1 — S1, S6, A4: models, `dry-run.service.ts`, `join-suites.ts`, `sha256-hex.ts` and specs. Route: inline.
+- [x] T2 — S2-S5, A5, A6: `withDryRun` slice, `DRY_RUN_TARGET` token, store wiring and spec. Route: inline.
+- [x] T3 — S7-S9: section component (container + `ui/`), i18n keys, component spec. Design skill,
+      accessibility and Impeccable before touching templates. Route: inline.
+- [x] T4 — S10: mock-server handler and registration. Route: inline.
 - [ ] T5 — Gate: `npm run verify`, `npm run ui:review:pr`, `/impeccable audit`; PR draft to `develop`.
 
 ## Log
@@ -111,3 +111,27 @@ adjustments below (checked against this repo and `tpi-sandbox@ea76a445`).
 - L2 (20/10/2026, user): "si dale arrancá con el plan". Contract and repo checked; adjustments A1-A7.
 - L3: Open dependencies, none blocking: HU-8.3-T9 (validation) and HU-8.3-T13 (cards ↔ `grading.yml`),
   both in progress by Atampiz and touching `auto-grading.store.ts`, the page and the dictionaries.
+- L4 (20/10/2026, T1-T4 done; T5 pending). Evidence:
+  - RED then GREEN per unit. T1: the service, join and sha256 specs failed with TS2307 (modules did
+    not exist), then 9 tests green. T2: the slice spec failed the same way, then 18 green; the two
+    store wiring tests failed with TS2339 (no `setChallengeId`, `dryRun`, `start`), then green; the
+    auto-grading data-access folder ended at 172 green. T3: the panel and section specs failed with
+    TS2307, then 27 + 6 green, plus the page spec at 24 (one new test). T4: the mock spec failed
+    with module not found, then 8 `node --test` tests green.
+  - Lint: ESLint 0 errors, 90 pre-existing warnings, none in the new files. Prettier flagged this
+    plan file; it is formatted in this commit.
+  - Deviations: (1) the slice reset method is `resetDryRun()` (the store `reset()` calls it) to
+    avoid a name clash. (2) The slice state has an extra `sentYaml`, so the stale hint compares text
+    synchronously; `sentConfigHash` is still the client SHA-256. (3) The store got `_challengeId`
+    and `setChallengeId()`, called by the page after `reset()`, because the target is resolved per
+    challenge. (4) The service passes `SKIP_ERROR_TOAST` (never `skipCaseConversion`), so errors show
+    inline only. (5) Panel outputs are `run` and `keepWaiting`: `start` and `resume` are native DOM
+    event names (lint `no-output-native`). (6) `DRY_RUN_TARGET` is injected as optional with a null
+    fallback so `Injector.create` specs work; two existing specs now provide `DryRunService`.
+    (7) `toDryRunError` is covered through the slice spec only. (8) Contract checked against
+    `tpi-sandbox`: suite `score` is `{ earned, max }`, `compilation.status` is `OK|FAILED`, the 429
+    problem has `retry_after_seconds` and `errors[].field`. (9) Local node is 24.14.1, below the CLI
+    minimum: runs used a preload that fakes `process.version`, and `ng lint` needed
+    `--max-old-space-size=8192`.
+  - Open: no dev provider for `DRY_RUN_TARGET`, so the button stays disabled locally; the dev proxy
+    sends `/api/v1/sandbox` while the store uses `/api/sandbox` (pre-existing).
