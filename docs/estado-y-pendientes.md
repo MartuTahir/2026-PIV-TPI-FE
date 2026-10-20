@@ -46,6 +46,12 @@ Qué ofrece la pantalla del generador ante un pedido `FAILED`:
   lista: un código nuevo del LLM cae como reintentable por defecto.
 - Un reintento que se rechaza con 400 no se vuelve a ofrecer para ese pedido. Si el profesor sigue
   otro pedido, la explicación se limpia.
+- **Curso sin documentos (decidido):** "Ajustar el pedido" no se ofrece. Si el curso no tiene
+  documentos, la página reemplaza el bloque del generador por el estado vacío ("Este curso no tiene
+  material para generar preguntas"). Ese bloque incluye el formulario y la explicación del fallo, así
+  que el profesor no ve ninguno de los dos botones. Ajustar no tendría sentido: quitar los documentos
+  que ya no existen dejaría un pedido sin material con el que generar. El historial de pedidos sigue
+  visible.
 
 ### 1.2 Sin commitear
 
@@ -85,11 +91,7 @@ que volver a correrla. Los 4 tests de attendance fallan igual que antes, y no lo
    y el front se despliegan juntos.
 3. **E2E** con el runbook `docs/generador-e2e-local.md`. Nadie lo corrió todavía.
 4. **Servicio de cursos (Tema 02):** sin él no hay cohortes en el front. Es un repo aparte.
-5. **"Ajustar el pedido" no aparece sin documentos cargados.** `adjustableRequest` exige que el
-   pedido tenga parámetros y que el curso tenga documentos. Si el curso no tiene documentos, después
-   de un 400 no hay ni reintento ni ajuste: el profesor solo puede armar un pedido desde el formulario.
-   Es un caso raro, pero existe. Hay que decidir si el ajuste se ofrece igual.
-6. **Test lento de `question-generator.flow.spec.ts`:** en una corrida completa de los specs dio
+5. **Test lento de `question-generator.flow.spec.ts`:** en una corrida completa de los specs dio
    timeout de 5 s (lo reportó la review de Carrión). Corrido solo pasa, y no lo pudimos reproducir.
    No se sube el timeout para taparlo: hay que ver qué espera el test.
 
