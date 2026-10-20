@@ -22,10 +22,10 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 

@@ -1,0 +1,149 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* Same frame as the offers grid row (ui/catalog-offer). */
+.row {
+  --goal: var(--accent-primary-fill);
+
+  display: grid;
+
+  /* Fixed tracks: an auto one sizes to each row's own content and misaligns the columns. */
+  grid-template-columns: 3.5rem minmax(0, 1fr) 19rem 17rem;
+  align-items: center;
+  column-gap: var(--space-4);
+  padding: 0;
+  overflow: hidden;
+}
+
+.row.tone-gold {
+  --goal: var(--accent-gold-fill);
+}
+
+.art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  background: color-mix(in srgb, var(--goal) 14%, var(--bg-surface-alt));
+  border-right: 1px solid var(--border-subtle);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* One line: a long title, even without spaces, is cut instead of widening the row. */
+.name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+}
+
+/* The progress takes the whole first line; contributors and closing share the second. */
+.facts .progress {
+  grid-column: 1 / -1;
+}
+
+.facts .progress dd {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.amounts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.amounts strong {
+  color: var(--text-primary);
+}
+
+/* The date never breaks; the time left wraps under it as its own piece when space runs out. */
+.closing .date,
+.closing .remaining {
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Same breakpoint as the offers rows: art beside the header, facts and actions stacked below. */
+@media (width <= 70rem) {
+  .row {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+
+  .art {
+    grid-row: span 3;
+  }
+
+  .facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+
+  .facts,
+  .actions {
+    grid-column: 2;
+    padding: 0 var(--space-4) var(--space-3) 0;
+    justify-content: flex-start;
+  }
+
+  .main {
+    padding-right: var(--space-4);
+  }
+}

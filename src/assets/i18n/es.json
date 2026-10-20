@@ -4102,10 +4102,10 @@
         "retry": "Reintentar",
         "viewToggle": {
           "group": "Vista de metas colectivas",
-          "cards": "Tarjetas",
-          "cardsTitle": "Mostrar metas en cuadrícula de tarjetas",
-          "list": "Lista",
-          "listTitle": "Mostrar metas en tabla compacta"
+          "cards": "Cards",
+          "cardsTitle": "Ver como cards",
+          "list": "Grilla",
+          "listTitle": "Ver como grilla"
         },
         "units": {
           "coins": "monedas",
@@ -4118,15 +4118,9 @@
           "minutesRemaining": "{{ count }} minutos restantes",
           "closingAt": "Cierra el {{ date }}"
         },
-        "table": {
-          "title": "Meta",
-          "status": "Estado",
-          "progress": "Progreso",
+        "facts": {
           "contributors": "Aportantes",
-          "closesAt": "Cierre",
-          "actions": "Acciones",
-          "benefit": "Beneficio",
-          "mode": "Modalidad"
+          "closesAt": "Cierre"
         },
         "createTitle": "Nueva meta colectiva",
         "createSubtitle": "Configurá una meta para {{ name }}.",
@@ -4140,6 +4134,7 @@
         "notFoundDescription": "La meta #{{ id }} no existe o no pertenece a este curso.",
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
+        "contributorsCountOne": "{{ count }} aportante",
         "closesAt": "Cierra el {{ date }}",
         "remainingSeconds": "{{ seconds }}s restantes",
         "deadline": {

@@ -4102,9 +4102,9 @@
         "viewToggle": {
           "group": "Collective goals view",
           "cards": "Cards",
-          "cardsTitle": "Show goals in card grid",
-          "list": "List",
-          "listTitle": "Show goals in compact table"
+          "cardsTitle": "View as cards",
+          "list": "Grid",
+          "listTitle": "View as grid"
         },
         "units": {
           "coins": "coins",
@@ -4117,15 +4117,9 @@
           "minutesRemaining": "{{ count }} minutes left",
           "closingAt": "Closes on {{ date }}"
         },
-        "table": {
-          "title": "Goal",
-          "status": "Status",
-          "progress": "Progress",
+        "facts": {
           "contributors": "Contributors",
-          "closesAt": "Closing",
-          "actions": "Actions",
-          "benefit": "Benefit",
-          "mode": "Mode"
+          "closesAt": "Closing"
         },
         "createTitle": "New collective goal",
         "createSubtitle": "Set up a goal for {{ name }}.",
@@ -4139,6 +4133,7 @@
         "notFoundDescription": "Goal #{{ id }} does not exist or does not belong to this course.",
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
+        "contributorsCountOne": "{{ count }} contributor",
         "closesAt": "Closes on {{ date }}",
         "remainingSeconds": "{{ seconds }}s remaining",
         "deadline": {

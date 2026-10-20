@@ -55,12 +55,13 @@ describe('GoalCardComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders goal title and progress', () => {
+  it('renders goal title and progress, with the thousands grouped', () => {
     const native = fixture.nativeElement as HTMLElement;
     expect(native.textContent).toContain('Comprar proyector');
     expect(native.textContent).toContain('40%');
-    expect(native.textContent).toContain('400');
-    expect(native.textContent).toContain('1000');
+    expect(native.querySelector('.coins-progress')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '400 / 1.000',
+    );
   });
 
   it('determines status tone correctly', () => {

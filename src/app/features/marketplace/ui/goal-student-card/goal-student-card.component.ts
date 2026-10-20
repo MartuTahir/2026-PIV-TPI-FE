@@ -12,8 +12,8 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { formatGoalDate, remainingTimeText } from '../../data-access/goal-student-display';
-import { GOAL_STATUS_TONE } from '../goal-card/goal-card.component';
 
 /**
  * Card of one collective goal in the student list (US-9481, Taiga #9567). It shows the
