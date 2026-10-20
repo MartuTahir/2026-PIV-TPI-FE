@@ -92,19 +92,28 @@ export function extractTimeCycle(pattern: string): TimeCycle {
 /** Converts a date-time pattern to the requested time cycle (12h vs 24h). */
 export function applyTimeCycle(pattern: string, cycle: TimeCycle): string {
   if (cycle === '12h') {
-    if (/HH:mm|H:mm/.test(pattern)) {
-      return pattern.replace(/HH:mm|H:mm/, 'hh:mm a');
+    const twentyFourHourTime = /(HH|H):mm(:ss)?/;
+    const match = twentyFourHourTime.exec(pattern);
+    if (match) {
+      const hour = match[1] === 'HH' ? 'hh' : 'h';
+      return pattern.replace(twentyFourHourTime, `${hour}:mm${match[2] ?? ''} a`);
     }
     if (!/a|h/.test(pattern)) {
       return `${pattern} hh:mm a`;
     }
     return pattern;
   }
-  if (/hh:mm\s*a|h:mm\s*a/i.test(pattern)) {
-    return pattern.replace(/hh:mm\s*a|h:mm\s*a/i, 'HH:mm');
+
+  const twelveHourTimeWithMarker = /(?:hh|h):mm(:ss)?\s*a/i;
+  const markedMatch = twelveHourTimeWithMarker.exec(pattern);
+  if (markedMatch) {
+    return pattern.replace(twelveHourTimeWithMarker, `HH:mm${markedMatch[1] ?? ''}`);
   }
-  if (/hh:mm|h:mm/.test(pattern)) {
-    return pattern.replace(/hh:mm|h:mm/, 'HH:mm');
+
+  const twelveHourTime = /(?:hh|h):mm(:ss)?/i;
+  const match = twelveHourTime.exec(pattern);
+  if (match) {
+    return pattern.replace(twelveHourTime, `HH:mm${match[1] ?? ''}`);
   }
   if (!pattern.includes('H') && !pattern.includes('m')) {
     return `${pattern} HH:mm`;

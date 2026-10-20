@@ -64,6 +64,8 @@ describe('system settings form', () => {
 
     expect(applyTimeCycle('dd/MM/yyyy HH:mm', '12h')).toBe('dd/MM/yyyy hh:mm a');
     expect(applyTimeCycle('dd/MM/yyyy hh:mm a', '24h')).toBe('dd/MM/yyyy HH:mm');
+    expect(applyTimeCycle('dd/MM/yyyy HH:mm:ss', '12h')).toBe('dd/MM/yyyy hh:mm:ss a');
+    expect(applyTimeCycle('dd/MM/yyyy hh:mm:ss a', '24h')).toBe('dd/MM/yyyy HH:mm:ss');
     expect(applyTimeCycle('yyyy-MM-dd', '12h')).toBe('yyyy-MM-dd hh:mm a');
   });
 

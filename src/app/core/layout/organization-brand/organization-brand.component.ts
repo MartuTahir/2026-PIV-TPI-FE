@@ -19,6 +19,7 @@ import { TPipe } from '../../i18n';
       @if (logoUrl(); as logo) {
         <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
       } @else {
+        <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
         <span class="brand-text">TUP</span>
       }
     </a>
