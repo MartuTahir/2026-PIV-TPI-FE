@@ -6779,6 +6779,8 @@
         "saved": "Limits saved: {{ skills }} skills of {{ size }} KB, {{ tokens }} context tokens and {{ requests }} runs every {{ minutes }} minutes.",
         "saving": "Saving…",
         "save": "Save limits",
+        "reason": "Reason for the change",
+        "reasonHint": "It is recorded in the audit. Between {{ min }} and {{ max }} characters.",
         "fields": {
           "maxSkillCount": "Skills per calibration",
           "maxSkillKilobytes": "Maximum size per skill (KB)",
@@ -6796,7 +6798,7 @@
       "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
-      "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
+      "intro": "The calibration audit trail, the drafts of every course, the periodic verification of a course and the institutional limits. Reading audited data or changing the limits asks for a reason, which is recorded.",
       "tabs": {
         "audit": "Audit",
         "drafts": "Drafts",

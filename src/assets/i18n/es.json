@@ -6780,6 +6780,8 @@
         "saved": "Límites guardados: {{ skills }} skills de {{ size }} KB, {{ tokens }} tokens de contexto y {{ requests }} corridas cada {{ minutes }} minutos.",
         "saving": "Guardando…",
         "save": "Guardar límites",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Queda registrado en la auditoría. Entre {{ min }} y {{ max }} caracteres.",
         "fields": {
           "maxSkillCount": "Skills por calibración",
           "maxSkillKilobytes": "Tamaño máximo por skill (KB)",
@@ -6797,7 +6799,7 @@
       "searching": "Consultando…",
       "link": "Auditoría, borradores y verificación",
       "title": "Gobierno de la calibración",
-      "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
+      "intro": "Auditoría de la calibración, borradores de todos los cursos, verificación periódica de un curso y límites institucionales. Leer datos auditados o cambiar los límites pide un motivo, que queda registrado.",
       "tabs": {
         "audit": "Auditoría",
         "drafts": "Borradores",
