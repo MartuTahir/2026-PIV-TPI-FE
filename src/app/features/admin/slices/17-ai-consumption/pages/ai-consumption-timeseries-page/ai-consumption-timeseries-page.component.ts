@@ -92,7 +92,8 @@ const SHORT_USD_DIGITS = 2;
 
 /**
  * Names of the filters in the URL, so a view can be reloaded, bookmarked or shared. They are the
- * names of the contract (`include_non_ai`), as the other screens of the slice read them.
+ * names of the contract, as the other screens of the slice read them. `include_non_ai` is only
+ * cleared: the screen no longer offers it and always leaves the courses without AI out.
  */
 const QUERY_KEYS = {
   granularity: 'granularity',
@@ -245,11 +246,6 @@ export class AiConsumptionTimeseriesPageComponent {
     computation: value => (value === null || value === '' ? defaultRange(new Date()).to : value),
   });
 
-  readonly includeNonAi = linkedSignal<string | null, boolean>({
-    source: () => this.params().get(QUERY_KEYS.includeNonAi),
-    computation: value => value === 'true',
-  });
-
   /** Problem of the range, checked before asking: an invalid range sends no request. */
   readonly rangeProblem = computed(() => validateRange(this.from(), this.to()));
 
@@ -264,7 +260,8 @@ export class AiConsumptionTimeseriesPageComponent {
         granularity: this.granularity(),
         from: this.from(),
         to: this.to(),
-        includeNonAi: this.includeNonAi(),
+        // The courses without AI consume nothing on purpose; the screen always leaves them out.
+        includeNonAi: false,
         ...(domain ? { domain } : {}),
       };
     },
@@ -647,7 +644,7 @@ export class AiConsumptionTimeseriesPageComponent {
       [QUERY_KEYS.domain]: query.domain ?? null,
       [QUERY_KEYS.from]: query.from ?? null,
       [QUERY_KEYS.to]: query.to ?? null,
-      [QUERY_KEYS.includeNonAi]: query.includeNonAi ? 'true' : null,
+      [QUERY_KEYS.includeNonAi]: null,
     };
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -673,10 +670,6 @@ export class AiConsumptionTimeseriesPageComponent {
 
   setTo(value: string): void {
     this.to.set(value);
-  }
-
-  setIncludeNonAi(value: boolean): void {
-    this.includeNonAi.set(value);
   }
 
   setView(value: string): void {

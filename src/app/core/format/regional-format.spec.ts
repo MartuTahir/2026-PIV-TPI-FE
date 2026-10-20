@@ -1,0 +1,139 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  FALLBACK_DATE_PATTERN,
+  FALLBACK_TIME_PATTERN,
+  datePartOf,
+  formatAmount,
+  formatInstant,
+  offsetAt,
+  supportedLocale,
+  timePartOf,
+} from './regional-format';
+
+const CORDOBA = 'America/Argentina/Cordoba';
+/** 20/10/2026 17:30 UTC, 14:30 in Córdoba (UTC-3, no daylight saving). */
+const INSTANT = '2026-10-20T17:30:00Z';
+
+describe('regional-format', () => {
+  beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+  describe('supportedLocale', () => {
+    it('keeps a locale the front has data for', () => {
+      expect(supportedLocale('en-US')).toBe('en-US');
+      expect(supportedLocale('es-AR')).toBe('es-AR');
+    });
+
+    it('falls back to es-AR for a locale without registered data, so nothing throws NG0701', () => {
+      expect(supportedLocale('pt-BR')).toBe('es-AR');
+      expect(supportedLocale('')).toBe('es-AR');
+      expect(supportedLocale(null)).toBe('es-AR');
+    });
+  });
+
+  describe('datePartOf', () => {
+    it('cuts the time part and its separators', () => {
+      expect(datePartOf('dd/MM/yyyy HH:mm')).toBe('dd/MM/yyyy');
+      expect(datePartOf('yyyy-MM-dd HH:mm:ss')).toBe('yyyy-MM-dd');
+      expect(datePartOf('dd.MM.yyyy, hh:mm a')).toBe('dd.MM.yyyy');
+    });
+
+    it('keeps a pattern that is only a date', () => {
+      expect(datePartOf('dd/MM/yyyy')).toBe('dd/MM/yyyy');
+    });
+
+    it('answers dd/MM/yyyy when no day, month and year are left', () => {
+      expect(datePartOf('HH:mm')).toBe(FALLBACK_DATE_PATTERN);
+      expect(datePartOf('')).toBe(FALLBACK_DATE_PATTERN);
+    });
+  });
+
+  describe('timePartOf', () => {
+    it('takes the time part of the pattern', () => {
+      expect(timePartOf('dd/MM/yyyy HH:mm')).toBe('HH:mm');
+      expect(timePartOf('dd/MM/yyyy hh:mm a')).toBe('hh:mm a');
+    });
+
+    it('answers HH:mm for a pattern without hour and minute', () => {
+      expect(timePartOf('dd/MM/yyyy')).toBe(FALLBACK_TIME_PATTERN);
+    });
+  });
+
+  describe('offsetAt', () => {
+    it('gives the offset of an IANA zone in the form Angular reads', () => {
+      expect(offsetAt(new Date(INSTANT), CORDOBA)).toBe('-0300');
+      expect(offsetAt(new Date(INSTANT), 'UTC')).toBe('+0000');
+    });
+
+    it('follows daylight saving, because the offset is taken at the instant', () => {
+      expect(offsetAt(new Date('2026-01-15T12:00:00Z'), 'Europe/Madrid')).toBe('+0100');
+      expect(offsetAt(new Date('2026-07-15T12:00:00Z'), 'Europe/Madrid')).toBe('+0200');
+    });
+
+    it('answers undefined for an unknown zone, so the browser zone is used', () => {
+      expect(offsetAt(new Date(INSTANT), 'Nowhere/Zone')).toBeUndefined();
+    });
+  });
+
+  describe('formatInstant', () => {
+    it('formats with the pattern, the locale and the zone, whatever the browser zone is', () => {
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe('20/10/2026 14:30');
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy HH:mm', 'es-AR', 'UTC')).toBe('20/10/2026 17:30');
+      expect(formatInstant(INSTANT, 'yyyy-MM-dd HH:mm', 'en-US', CORDOBA)).toBe('2026-10-20 14:30');
+    });
+
+    it('accepts epoch milliseconds and Date objects', () => {
+      const instant = new Date(INSTANT);
+      expect(formatInstant(instant.getTime(), 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe(
+        '20/10/2026 14:30',
+      );
+      expect(formatInstant(instant, 'dd/MM/yyyy HH:mm', 'es-AR', CORDOBA)).toBe('20/10/2026 14:30');
+    });
+
+    it('keeps a calendar day on its day instead of moving it to the zone', () => {
+      expect(formatInstant('2026-10-20', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('20/10/2026');
+    });
+
+    it('formats with es-AR when the locale has no registered data', () => {
+      expect(formatInstant(INSTANT, 'dd/MM/yyyy HH:mm', 'pt-BR', CORDOBA)).toBe('20/10/2026 14:30');
+    });
+
+    it('answers an empty text for an empty value and the raw text for an unreadable one', () => {
+      expect(formatInstant(null, 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('');
+      expect(formatInstant(undefined, 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('');
+      expect(formatInstant('', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('');
+      expect(formatInstant('not a date', 'dd/MM/yyyy', 'es-AR', CORDOBA)).toBe('not a date');
+    });
+  });
+
+  describe('formatAmount', () => {
+    it('uses the separators of the locale', () => {
+      expect(formatAmount(1234.5, 'es-AR')).toBe('1.234,5');
+      expect(formatAmount(1234.5, 'en-US')).toBe('1,234.5');
+    });
+
+    it('applies the digits info', () => {
+      expect(formatAmount(1234.5, 'es-AR', '1.2-2')).toBe('1.234,50');
+    });
+
+    it('reads a numeric text as a number', () => {
+      expect(formatAmount('1234.5', 'es-AR')).toBe('1.234,5');
+    });
+
+    it('answers an empty text for an empty value and the raw text for one that is not a number', () => {
+      expect(formatAmount(null, 'es-AR')).toBe('');
+      expect(formatAmount('', 'es-AR')).toBe('');
+      expect(formatAmount('abc', 'es-AR')).toBe('abc');
+    });
+
+    it('still formats the number when the digits info is malformed', () => {
+      expect(formatAmount(1234.5, 'es-AR', 'not-digits')).toBe('1.234,5');
+    });
+
+    it('formats with es-AR when the locale has no registered data', () => {
+      expect(formatAmount(1234.5, 'pt-BR')).toBe('1.234,5');
+    });
+  });
+});

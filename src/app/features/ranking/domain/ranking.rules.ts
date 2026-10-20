@@ -11,11 +11,17 @@ export function activeCutoffs(totalEnrolled: number): boolean {
   return totalEnrolled >= MIN_ENROLLED_PERCENTILES;
 }
 
+/** Second of the last XP movement; rows that never earned XP go after everyone. */
+function reachedAtSecond(row: RankingRow): number {
+  return row.xpReachedAt ? Math.floor(Date.parse(row.xpReachedAt) / 1000) : Number.MAX_SAFE_INTEGER;
+}
+
 /**
  * Sorts the cohort and reassigns `position` (1..n).
  * When order is 'XP' (default):
  *   Order: total XP desc and, on a tie, the RF-RNK-11 tiebreak cascade:
- *     1° more badges · 2° fewer historical lost lives · 3° more completed exercises.
+ *     1° more badges · 2° fewer historical lost lives · 3° more completed exercises ·
+ *     4° reached that XP first (last XP movement, to the second).
  * When order is 'SCORE' (T-45.11):
  *   Order: avgScore desc (nulls last) and, on a tie, the RF-RNK-11 tiebreak cascade (XP does not enter).
  * Returns a new array; does not mutate the input.
@@ -42,7 +48,8 @@ export function sortCohort<T extends RankingRow>(
       return (
         b.badges - a.badges ||
         (a.lostLives ?? 0) - (b.lostLives ?? 0) ||
-        b.completedExercises - a.completedExercises
+        b.completedExercises - a.completedExercises ||
+        reachedAtSecond(a) - reachedAtSecond(b)
       );
     })
     .map((row, i) => ({ ...row, position: i + 1 }));

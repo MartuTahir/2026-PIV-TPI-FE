@@ -124,6 +124,19 @@ describe('toRankingView — student view', () => {
     expect(view.list[1].tiebreak).toBeNull();
   });
 
+  it('maps the reached-first tiebreak and when the student reached their XP', () => {
+    const tied = row(1, {
+      stats: { ...row(1).stats, xpReachedAt: '2026-10-20T14:03:27Z', tiebreak: 'reached_first' },
+    });
+    const view = toRankingView(studentView({ list: [tied, own(2)] }), SELF) as StudentRankingView;
+
+    expect(view.list[0]).toMatchObject({
+      xpReachedAt: '2026-10-20T14:03:27Z',
+      tiebreak: 'reachedFirst',
+    });
+    expect(view.list[1].xpReachedAt).toBeNull();
+  });
+
   it('leaves what the endpoint does not bring as unavailable, never as zero', () => {
     const noLevel = row(1, { stats: { ...row(1).stats, level: null } });
     const view = toRankingView(

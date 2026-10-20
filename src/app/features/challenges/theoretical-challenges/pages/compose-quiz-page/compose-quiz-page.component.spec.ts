@@ -21,6 +21,8 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
+/** HU111: the course the challenge is opened from, where new questions of the bank land. */
+const courseCohortId = '22222222-2222-4222-8222-222222222222';
 const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
@@ -101,6 +103,8 @@ describe('ComposeQuizPageComponent', () => {
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
+    // The roadmap of a course opens the composer with the course in the query (HU111).
+    await router.navigateByUrl(`/challenges/theoretical/quizzes?courseCohortId=${courseCohortId}`);
     fixture = TestBed.createComponent(ComposeQuizPageComponent);
     page = fixture.componentInstance;
     element = fixture.nativeElement as HTMLElement;
@@ -212,6 +216,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -784,6 +789,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -805,6 +811,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -837,6 +844,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
       expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
@@ -852,6 +860,7 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
+        courseCohortId,
       );
       expect(compose).toHaveBeenCalledWith(
         challengeId,
@@ -863,7 +872,23 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
+    });
+
+    it('HU111 - opened without a course, it creates no question and says why', async () => {
+      await router.navigateByUrl('/challenges/theoretical/quizzes');
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      await start();
+      page.addItem(firstQuestion);
+      createOpenAnswer('HTTP no guarda estado.');
+
+      page.save();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toContain('abrí el desafío desde su curso');
     });
 
     it('keeps a question the bank rejected, opens it, and never creates the saved ones twice', async () => {
@@ -907,6 +932,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -1073,7 +1099,46 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FORWARD_ONLY',
         'WALKWAY',
+        false,
       );
+    });
+  });
+
+  describe('random question order (HU100)', () => {
+    it('composes with the random order when the professor turns it on (CA1)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.onRandomOrderChange(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+      );
+    });
+
+    it('turns the random order on from the switch in the footer', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      const toggle = element.querySelector<HTMLInputElement>(
+        'app-quiz-score-footer generic-switch input[role="switch"]',
+      );
+      expect(toggle?.checked).toBe(false);
+      toggle?.click();
+      fixture.detectChanges();
+
+      expect(page.randomOrder()).toBe(true);
+      const field = element.querySelector('app-quiz-score-footer .random-order-field');
+      expect(field?.textContent).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
     });
   });
 });

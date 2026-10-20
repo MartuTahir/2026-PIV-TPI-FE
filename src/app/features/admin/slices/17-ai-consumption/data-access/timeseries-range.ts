@@ -103,6 +103,73 @@ export function lastAllowedTo(from: IsoDate): IsoDate | null {
   return start ? toIso(plusDays(plusMonths(start, MAX_RANGE_MONTHS), -1)) : null;
 }
 
+/** First and last day the server accepts in `from` and `to` (years `MIN_YEAR` to `MAX_YEAR`). */
+export const MIN_DATE: IsoDate = `${MIN_YEAR}-01-01`;
+export const MAX_DATE: IsoDate = `${MAX_YEAR}-12-31`;
+
+/**
+ * First `from` the server accepts for a given `to`: the inverse of {@link lastAllowedTo}. Months
+ * of different lengths make plain subtraction off by a day or two, so the guess is moved until it
+ * is the earliest start whose 12 months still reach `to`.
+ *
+ * @param to End of the range, `yyyy-MM-dd`.
+ * @returns The first allowed start, or `null` when `to` is not a valid date.
+ */
+export function firstAllowedFrom(to: IsoDate): IsoDate | null {
+  const end = parseIsoDate(to);
+  if (!end) {
+    return null;
+  }
+  const reaches = (start: CivilDate): boolean =>
+    compare(plusDays(plusMonths(start, MAX_RANGE_MONTHS), -1), end) >= 0;
+  let start = plusDays(plusMonths(end, -MAX_RANGE_MONTHS), 1);
+  while (!reaches(start)) {
+    start = plusDays(start, 1);
+  }
+  while (reaches(plusDays(start, -1))) {
+    start = plusDays(start, -1);
+  }
+  return toIso(start);
+}
+
+/** Limits the date pickers offer, so they never propose a range the server would refuse. */
+export interface DateBounds {
+  readonly fromMin: IsoDate;
+  readonly fromMax: IsoDate;
+  readonly toMin: IsoDate;
+  readonly toMax: IsoDate;
+}
+
+/**
+ * Limits of "Desde" and "Hasta" for the dates on screen: within the years the server accepts,
+ * "Desde" never after "Hasta" nor more than 12 months before it, and the other way round. A date
+ * that cannot be read leaves the other field with the year limits only.
+ *
+ * @param from Start of the range as typed.
+ * @param to End of the range as typed.
+ */
+export function dateBounds(from: IsoDate, to: IsoDate): DateBounds {
+  const validFrom = parseIsoDate(from) ? from : null;
+  const validTo = parseIsoDate(to) ? to : null;
+  const earliestFrom = validTo ? firstAllowedFrom(validTo) : null;
+  const latestTo = validFrom ? lastAllowedTo(validFrom) : null;
+  return {
+    fromMin: maxIso(MIN_DATE, earliestFrom),
+    fromMax: minIso(MAX_DATE, validTo),
+    toMin: maxIso(MIN_DATE, validFrom),
+    toMax: minIso(MAX_DATE, latestTo),
+  };
+}
+
+/** ISO dates sort as text, so the larger one is the later date. */
+function maxIso(limit: IsoDate, value: IsoDate | null): IsoDate {
+  return value !== null && value > limit ? value : limit;
+}
+
+function minIso(limit: IsoDate, value: IsoDate | null): IsoDate {
+  return value !== null && value < limit ? value : limit;
+}
+
 /**
  * Checks a range before asking the server, with the same rules llm-service applies. The server
  * still validates it: a `422` that gets through is shown as it comes.

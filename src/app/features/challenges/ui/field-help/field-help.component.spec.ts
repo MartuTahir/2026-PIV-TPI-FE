@@ -65,7 +65,7 @@ describe('FieldHelpComponent', () => {
     expect(dialog.querySelector('button[aria-label="Cerrar la ayuda"]')).not.toBeNull();
   });
 
-  it('cuts the help into one step per section and keeps the live figure on the last one', () => {
+  it('cuts the help into one step per idea and keeps the live figure on the last one', () => {
     TestBed.configureTestingModule({
       providers: [provideSpanishI18n(), provideFakeAuthoringParameters()],
     });
@@ -77,7 +77,9 @@ describe('FieldHelpComponent', () => {
       'Podés permitir hasta 4 reintentos.',
     ]);
 
-    const sections = TestBed.inject(FieldHelpService).steps('timeLimitMinutes');
-    expect(sections.map(step => step.split(':')[0])).toEqual(['Qué hace', 'Cuándo', 'Ojo']);
+    const timeLimitSteps = TestBed.inject(FieldHelpService).steps('timeLimitMinutes');
+    expect(timeLimitSteps.length).toBe(2);
+    expect(timeLimitSteps[0]).toContain('Establece el tiempo máximo en minutos');
+    expect(timeLimitSteps[1]).toContain('Si lo dejás vacío, el intento no tendrá límite de tiempo');
   });
 });

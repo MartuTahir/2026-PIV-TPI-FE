@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 
+import { COHORT_PARAM } from './course-bank';
 import {
   BANK_LIST_PAGE_SIZE,
   BANK_SEARCH_MAX_LENGTH,
@@ -37,6 +38,8 @@ export interface BankPageQuery {
   q?: string;
   /** Order of the listing, or undefined for the backend default (newest first). */
   sort?: BankSort;
+  /** HU111: the course whose bank is listed, or undefined for the whole bank of the professor. */
+  cohortId?: string;
 }
 
 /**
@@ -44,7 +47,7 @@ export interface BankPageQuery {
  * paginates, filters, searches and orders; newest questions first by default.
  * The search is trimmed and cut to the length the backend accepts, and only
  * the parameters in use are sent.
- * @param query the page, its size and the optional type, search and order
+ * @param query the page, its size and the optional type, search, order and course
  * @returns the bank listing request
  */
 export const bankPageRequest = ({
@@ -53,8 +56,12 @@ export const bankPageRequest = ({
   size,
   q,
   sort,
+  cohortId,
 }: BankPageQuery): HttpResourceRequest => {
   const params: Record<string, string | number> = { page, size };
+  if (cohortId) {
+    params[COHORT_PARAM] = cohortId;
+  }
   if (type) {
     params['type'] = type;
   }
@@ -83,6 +90,7 @@ export class TheoryBankService {
   private readonly pageIndex = signal(0);
   private readonly searchText = signal('');
   private readonly sortOrder = signal<BankSort | undefined>(undefined);
+  private readonly course = signal<string | undefined>(undefined);
 
   /** Question type currently used to filter the bank, if any. */
   readonly selectedType = this.typeFilter.asReadonly();
@@ -96,6 +104,9 @@ export class TheoryBankService {
   /** Order currently applied, or undefined for the backend default. */
   readonly sort = this.sortOrder.asReadonly();
 
+  /** HU111: the course whose bank is listed and loaded, or undefined outside a course. */
+  readonly cohortId = this.course.asReadonly();
+
   /** One page of the professor's bank with the current version of each question. */
   readonly items = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
     bankPageRequest({
@@ -104,8 +115,21 @@ export class TheoryBankService {
       size: BANK_LIST_PAGE_SIZE,
       q: this.searchText(),
       sort: this.sortOrder(),
+      cohortId: this.course(),
     }),
   );
+
+  /**
+   * HU111: works on the bank of a course. Changing course starts again from the
+   * first page, since the other course has other questions.
+   * @param cohortId the course, or undefined for the whole bank outside a course
+   */
+  useCourse(cohortId: string | undefined): void {
+    if (cohortId !== this.course()) {
+      this.course.set(cohortId);
+      this.pageIndex.set(0);
+    }
+  }
 
   /**
    * Searches the statements of the bank, starting again from the first page.
@@ -171,13 +195,17 @@ export class TheoryBankService {
   }
 
   /**
-   * Creates a new question in the theory bank.
+   * Creates a new question in the bank of a course (HU111: the backend creates
+   * no question of the bank outside a course).
    * @param request the question creation payload
+   * @param cohortId the course the question belongs to
    * @returns observable with the created question
    */
-  createItem(request: TheoryItemRequest): Observable<TheoryItem> {
+  createItem(request: TheoryItemRequest, cohortId: string): Observable<TheoryItem> {
     return this.httpService
-      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request)
+      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
+        params: { [COHORT_PARAM]: cohortId },
+      })
       .pipe(tap(() => this.reload()));
   }
 

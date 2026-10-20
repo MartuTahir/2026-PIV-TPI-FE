@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CourseCsvButtonComponent } from './course-csv-button.component';
 
 describe('CourseCsvButtonComponent', () => {
@@ -10,6 +11,7 @@ describe('CourseCsvButtonComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CourseCsvButtonComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CourseCsvButtonComponent);
@@ -106,5 +108,31 @@ describe('CourseCsvButtonComponent', () => {
     component.requestDownload();
 
     expect(downloadSpy).not.toHaveBeenCalled();
+  });
+
+  describe('in English', () => {
+    beforeEach(async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [CourseCsvButtonComponent],
+        providers: [provideEnglishI18n()],
+      }).compileComponents();
+
+      fixture = TestBed.createComponent(CourseCsvButtonComponent);
+      fixture.componentRef.setInput('courseId', 'CURS-101');
+    });
+
+    it('translates the label of the button', () => {
+      fixture.detectChanges();
+
+      expect(buttonElement()?.textContent?.trim()).toBe('Download CSV');
+    });
+
+    it('translates the label while the download is in progress', () => {
+      fixture.componentRef.setInput('downloading', true);
+      fixture.detectChanges();
+
+      expect(buttonElement()?.textContent?.trim()).toBe('Downloading...');
+    });
   });
 });

@@ -1,14 +1,34 @@
+import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized by the test runner
+}
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { NotificationCardComponent } from './notification-card.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { UserNotificationItem } from '../../data-access/notifications.models';
+import { NotificationsService } from '../../data-access/services/notifications.service';
+import { NotificationCardComponent } from './notification-card.component';
 
 describe('NotificationCardComponent (FE-01, FE-02)', () => {
   let fixture: ComponentFixture<NotificationCardComponent>;
   let component: NotificationCardComponent;
   let compiled: HTMLElement;
+  let mockNotificationsService: {
+    executeAction: ReturnType<typeof vi.fn>;
+    markAsRead: ReturnType<typeof vi.fn>;
+  };
+  let mockToastService: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
 
   const urgentItem: UserNotificationItem = {
     id: 'notif-1',
@@ -40,13 +60,42 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
     targetUrl: null,
   };
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  const actionableItem: UserNotificationItem = {
+    id: 'notif-action-1',
+    userId: 'prof-1',
+    title: 'Alerta de inactividad de alumnos',
+    body: 'Hay 5 alumnos sin actividad en el curso de Algoritmos.',
+    isRead: false,
+    createdAt: '2026-10-18T10:00:00Z',
+    targetUrl: null,
+    isActionable: true,
+    actionLabel: 'Reenviar recordatorio',
+    actionType: 'REMIND_INACTIVE_STUDENTS',
+  };
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    mockNotificationsService = {
+      executeAction: vi.fn().mockReturnValue(of({ success: true, message: 'Acción ejecutada' })),
+      markAsRead: vi.fn(),
+    };
+    mockToastService = {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({
       imports: [NotificationCardComponent],
-      providers: [provideSpanishI18n()],
-    }).compileComponents();
+      providers: [
+        provideSpanishI18n(),
+        { provide: NotificationsService, useValue: mockNotificationsService },
+        { provide: ToastService, useValue: mockToastService },
+      ],
+    });
 
     fixture = TestBed.createComponent(NotificationCardComponent);
+    fixture.componentRef.setInput('item', normalItem);
     component = fixture.componentInstance;
     compiled = fixture.nativeElement as HTMLElement;
   });
@@ -213,6 +262,77 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
       fixture.detectChanges();
 
       expect(compiled.querySelector('.category-badge')).toBeNull();
+    });
+  });
+
+  describe('Actionable Notifications', () => {
+    it('renders the action button when isActionable is true', () => {
+      fixture.componentRef.setInput('item', actionableItem);
+      fixture.detectChanges();
+
+      const actionBtn = compiled.querySelector<HTMLElement>(
+        '.card-footer generic-button[variant="primary"]',
+      );
+      expect(actionBtn).toBeTruthy();
+      expect(actionBtn?.textContent).toContain('Reenviar recordatorio');
+    });
+
+    it('does not render the action button when isActionable is falsy', () => {
+      fixture.componentRef.setInput('item', normalItem);
+      fixture.detectChanges();
+
+      const actionBtn = compiled.querySelector<HTMLElement>(
+        '.card-footer generic-button[variant="primary"]',
+      );
+      expect(actionBtn).toBeNull();
+    });
+
+    it('executes action on click, calls executeAction, and disables button with executed label', () => {
+      const emitSpy = vi.fn();
+      component.actionSelected.subscribe(emitSpy);
+
+      fixture.componentRef.setInput('item', actionableItem);
+      fixture.detectChanges();
+
+      const actionBtn = compiled.querySelector<HTMLElement>(
+        '.card-footer generic-button[variant="primary"]',
+      );
+      actionBtn?.click();
+      fixture.detectChanges();
+
+      expect(mockNotificationsService.executeAction).toHaveBeenCalledWith('notif-action-1');
+      expect(mockNotificationsService.markAsRead).toHaveBeenCalledWith('notif-action-1');
+      expect(mockToastService.success).toHaveBeenCalledWith('Acción ejecutada');
+      expect(emitSpy).not.toHaveBeenCalled();
+      expect(component.isActionDisabled()).toBe(true);
+      expect(
+        compiled.querySelector('.card-footer generic-button[variant="primary"]')?.textContent,
+      ).toContain('Acción ejecutada');
+    });
+
+    it('shows spinner while executing action', () => {
+      fixture.componentRef.setInput('item', actionableItem);
+      component.executingActionId.set('notif-action-1');
+      fixture.detectChanges();
+
+      const spinner = compiled.querySelector('.card-footer generic-spinner');
+      expect(spinner).toBeTruthy();
+    });
+
+    it('disables the action button and shows executed label when already executed', () => {
+      fixture.componentRef.setInput('item', {
+        ...actionableItem,
+        actionExecutedAt: '2026-10-18T10:05:00Z',
+      });
+      fixture.detectChanges();
+
+      const actionBtn = compiled.querySelector<HTMLButtonElement>(
+        '.card-footer generic-button[variant="primary"] button',
+      );
+      expect(actionBtn?.disabled).toBe(true);
+      expect(
+        compiled.querySelector('.card-footer generic-button[variant="primary"]')?.textContent,
+      ).toContain('Acción ejecutada');
     });
   });
 });

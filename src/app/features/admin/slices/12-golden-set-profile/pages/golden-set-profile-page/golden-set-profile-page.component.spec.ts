@@ -238,4 +238,12 @@ describe('GoldenSetProfilePageComponent', () => {
 
     expect(link).not.toBeNull();
   });
+
+  it('links to the institutional rubric templates', () => {
+    const { fixture } = setup();
+
+    const link = host(fixture).querySelector('a[href="/admin/llm/golden-set/rubric-templates"]');
+
+    expect(link).not.toBeNull();
+  });
 });

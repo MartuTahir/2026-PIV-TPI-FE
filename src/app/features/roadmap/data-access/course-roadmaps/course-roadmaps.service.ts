@@ -1,0 +1,107 @@
+import type { HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+
+import { catchError, map, type Observable, throwError } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { toRoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
+import type {
+  CourseRoadmap,
+  CourseRoadmapPatch,
+  CourseRoadmapSettings,
+} from './course-roadmaps.models';
+
+/** Same prefix as `HttpRoadmapAdapter`: the gateway routes `/api/roadmap/**` without rewriting. */
+const ROADMAP_API_PREFIX = '/roadmap';
+
+/**
+ * Roadmaps of a course for the teacher (HU-57, T-57.3) against `tpi-roadmap` (T-57.1/T-57.2).
+ * Reads are `httpResource`s the page reloads after each mutation; mutations are Observables that
+ * fail with `RoadmapApiError`, whose `code` is the problem+json `type` suffix.
+ *
+ * The `*Resource` factories wrap `httpResource`, so they must be called in an injection context
+ * (a field initializer of the page).
+ */
+@Injectable({ providedIn: 'root' })
+export class CourseRoadmapsService {
+  private readonly http = inject(HttpGenericService);
+
+  /** Live roadmaps of the course, the primary first. Skips the call while the id is empty. */
+  listResource(courseId: () => string): HttpResourceRef<CourseRoadmap[] | undefined> {
+    return this.http.resource<CourseRoadmap[]>(
+      () => {
+        const id = courseId();
+        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/roadmaps` : undefined;
+      },
+      { parse: raw => (raw as ApiResponse<CourseRoadmap[]> | null)?.data ?? [] },
+    );
+  }
+
+  /** Settings of the course (`multiple_roadmaps_allowed`). A course without settings reads `false`. */
+  settingsResource(courseId: () => string): HttpResourceRef<CourseRoadmapSettings | undefined> {
+    return this.http.resource<CourseRoadmapSettings>(
+      () => {
+        const id = courseId();
+        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/settings` : undefined;
+      },
+      { parse: raw => (raw as ApiResponse<CourseRoadmapSettings>).data },
+    );
+  }
+
+  /** Allows or forbids more than one roadmap. Turning it off keeps the roadmaps already created. */
+  updateSettings(
+    courseId: string,
+    multipleRoadmapsAllowed: boolean,
+  ): Observable<CourseRoadmapSettings> {
+    return this.http
+      .put<ApiResponse<CourseRoadmapSettings>>(
+        `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/settings`,
+        { multipleRoadmapsAllowed },
+      )
+      .pipe(
+        map(response => response.data),
+        catchError((error: unknown) =>
+          throwError(() => toRoadmapApiError('updateSettings', error)),
+        ),
+      );
+  }
+
+  /** Creates a roadmap. The first one of a course becomes the primary one. */
+  create(courseId: string, name: string): Observable<CourseRoadmap> {
+    return this.http
+      .post<ApiResponse<CourseRoadmap>>(
+        `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/roadmaps`,
+        { name },
+      )
+      .pipe(
+        map(response => response.data),
+        catchError((error: unknown) => throwError(() => toRoadmapApiError('createRoadmap', error))),
+      );
+  }
+
+  /** Renames it, makes it the primary one or changes its XP mode. */
+  update(roadmapId: string, patch: CourseRoadmapPatch): Observable<CourseRoadmap> {
+    return this.http
+      .patch<ApiResponse<CourseRoadmap>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}`,
+        patch,
+      )
+      .pipe(
+        map(response => response.data),
+        catchError((error: unknown) => throwError(() => toRoadmapApiError('updateRoadmap', error))),
+      );
+  }
+
+  /** Archives it: it stops being visible and the progress of the students is kept. No undo. */
+  archive(roadmapId: string): Observable<void> {
+    return this.http
+      .post<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
+      .pipe(
+        map(() => undefined),
+        catchError((error: unknown) =>
+          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
+        ),
+      );
+  }
+}
