@@ -13114,14 +13114,28 @@
       "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
       "question": "¿Qué unidades tiene que completar antes?",
       "firstTitle": "Es la primera unidad",
-      "firstBody": "No hay unidades antes: se abre desde el inicio del curso.",
+      "firstBody": "No hay unidades antes que exigir: sin otro requisito se abre desde el inicio del curso.",
       "reviewSubject": "Unidad",
       "open": "Unidad abierta desde el inicio",
       "requiresOne": "Se abre al completar: {{ name }}",
       "requiresAll": "Se abre al completar: {{ names }} (todas)",
-      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)"
+      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)",
+      "requiresTree": "Se abre al completar: {{ rule }}",
+      "onlyXp": "Se abre con {{ xp }} XP como mínimo",
+      "withXp": "{{ rule }} · XP mínimo: {{ xp }}",
+      "misplaced": "Ya no va antes de esta unidad: destildala para sacarla de la regla.",
+      "allPrevious": "Elegir todas las anteriores",
+      "allPreviousOne": "Se marcó la unidad anterior y se eligió «todas»: se abre al completarla.",
+      "allPreviousDone": "Se marcaron las {{ n }} unidades anteriores y se eligió «todas»: se abre al completarlas todas.",
+      "xpLabel": "XP mínimo (opcional)",
+      "xpHint": "Dejalo vacío si no pedís un mínimo. Es un número entero, 0 o más.",
+      "xpInvalid": "Escribí un número entero de 0 o más, sin signo ni decimales.",
+      "unsupportedTitle": "Esta regla tiene grupos",
+      "unsupportedBody": "Las reglas de unidad se arman con unidades y un XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá."
     },
     "combinedHint": "Este nodo tiene reglas combinadas (con grupos): editalas desde el editor de reglas del nodo.",
+    "xpUnsupportedTitle": "Esta regla pide XP mínimo",
+    "xpUnsupportedBody": "El editor de nodos todavía no cambia el XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "unsupportedTitle": "Esta regla tiene más niveles de grupos",
     "unsupportedBody": "El editor todavía arma un solo nivel de grupos. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "group": {
@@ -13139,7 +13153,8 @@
       "errorsTitle": "Falta completar los grupos",
       "empty": "El grupo {{ n }} está vacío: marcá al menos un nodo o quitalo.",
       "and": "y",
-      "or": "o"
+      "or": "o",
+      "atLeastXp": "al menos {{ xp }} XP"
     }
   },
   "inventoryRm": {

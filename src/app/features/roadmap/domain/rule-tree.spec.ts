@@ -7,7 +7,11 @@ import {
   combinedRuleOf,
   flatRule,
   formatRule,
+  hasMinXp,
   isNestedRule,
+  isValidMinXp,
+  needsRuleTree,
+  parseMinXp,
   replaceElement,
   ruleDepth,
   ruleGroup,
@@ -249,5 +253,118 @@ describe('describeRuleTree', () => {
     expect(describeRuleTree(rule, id => id.toUpperCase(), translate)).toBe(
       'Requires: A and (B or C)',
     );
+  });
+});
+
+describe('minimum XP of a unit rule (HU-58)', () => {
+  /** B, plus 500 XP */
+  const WITH_XP = ruleGroup('AND', [ruleLeaf('b')], 500);
+
+  it('only adds minXp to the group when there is one', () => {
+    expect(ruleGroup('AND', [ruleLeaf('a')])).toEqual({
+      op: 'AND',
+      operands: [{ elementId: 'a' }],
+    });
+    expect('minXp' in ruleGroup('AND', [])).toBe(false);
+    expect(ruleGroup('AND', [], 0)).toEqual({ op: 'AND', operands: [], minXp: 0 });
+  });
+
+  it('needs the tree for groups or for a minimum XP, even a zero one, and for nothing else', () => {
+    expect(needsRuleTree(WITH_XP)).toBe(true);
+    expect(needsRuleTree(ruleGroup('AND', [], 0))).toBe(true);
+    expect(needsRuleTree(COMBINED)).toBe(true);
+    expect(needsRuleTree(flatRule('OR', ['a', 'b']))).toBe(false);
+    expect(needsRuleTree(flatRule('AND', []))).toBe(false);
+  });
+
+  it('refuses to flatten a rule that asks for XP', () => {
+    expect(asFlatRule(WITH_XP)).toBeNull();
+    expect(asFlatRule(flatRule('AND', ['b']))).not.toBeNull();
+  });
+
+  it('accepts whole numbers of zero or more and nothing else', () => {
+    expect([0, 1, 500].every(isValidMinXp)).toBe(true);
+    expect([-1, 1.5, Number.NaN, Infinity].some(isValidMinXp)).toBe(false);
+  });
+
+  it('reads what was typed: blank is none, digits are the number, the rest is invalid', () => {
+    expect(parseMinXp('')).toBeUndefined();
+    expect(parseMinXp('   ')).toBeUndefined();
+    expect(parseMinXp('0')).toBe(0);
+    expect(parseMinXp(' 500 ')).toBe(500);
+    for (const typed of ['-5', '2.5', '2,5', '1e3', 'mucho']) {
+      expect(isValidMinXp(parseMinXp(typed)!)).toBe(false);
+    }
+  });
+
+  it('flags a negative or fractional minimum XP like the backend would, and accepts zero', () => {
+    expect(validateRule(ruleGroup('AND', [ruleLeaf('a')], -1))).toEqual([
+      { code: 'invalid-min-xp', path: [] },
+    ]);
+    expect(validateRule(ruleGroup('AND', [], 2.5)).map(issue => issue.code)).toEqual([
+      'invalid-min-xp',
+    ]);
+    expect(validateRule(ruleGroup('AND', [], 0))).toEqual([]);
+    expect(validateRule(WITH_XP)).toEqual([]);
+  });
+
+  it('keeps the minimum XP when a unit is removed or replaced in the rule', () => {
+    const rule = ruleGroup('OR', [ruleLeaf('a'), ruleLeaf('b')], 300);
+
+    expect(withoutElement(rule, 'a')).toEqual(ruleGroup('OR', [ruleLeaf('b')], 300));
+    expect(replaceElement(rule, 'a', 'x')).toEqual(
+      ruleGroup('OR', [ruleLeaf('x'), ruleLeaf('b')], 300),
+    );
+  });
+});
+
+describe('rules with XP in words and in the node helpers (HU-58 review)', () => {
+  const atLeast = (xp: number): string => `al menos ${xp} XP`;
+  /** U1 y (U2 o U3, con al menos 100 XP), al menos 500 XP */
+  const WITH_XP: RuleGroup = ruleGroup(
+    'AND',
+    [ruleLeaf('u1'), ruleGroup('OR', [ruleLeaf('u2'), ruleLeaf('u3')], 100)],
+    500,
+  );
+
+  it('reads the XP of the root and of a nested group after their operands', () => {
+    expect(formatRule(WITH_XP, labelOf, WORDS, atLeast)).toBe(
+      'U1 y (U2 o U3, al menos 100 XP), al menos 500 XP',
+    );
+  });
+
+  it('reads a group that only asks for XP, and ignores the XP when no reader is given', () => {
+    expect(formatRule(ruleGroup('AND', [], 300), labelOf, WORDS, atLeast)).toBe('al menos 300 XP');
+    expect(formatRule(WITH_XP, labelOf, WORDS)).toBe('U1 y (U2 o U3)');
+  });
+
+  it('wraps a nested group that asks for XP even with a single operand', () => {
+    const rule = ruleGroup('AND', [ruleLeaf('u1'), ruleGroup('OR', [ruleLeaf('u2')], 50)]);
+
+    expect(formatRule(rule, labelOf, WORDS, atLeast)).toBe('U1 y (U2, al menos 50 XP)');
+  });
+
+  it('describes a unit rule with its own words and the XP, and a node rule as before', () => {
+    const translate = (key: string, params: Record<string, string | number> = {}): string =>
+      Object.entries(params).reduce((text, [name, value]) => `${text}|${name}=${value}`, key);
+
+    expect(describeRuleTree(WITH_XP, labelOf, translate, 'unit')).toContain(
+      'rulesWizard.unit.requiresTree|rule=',
+    );
+    expect(describeRuleTree(COMBINED, labelOf, translate)).toContain(
+      'rulesWizard.node.requiresTree|rule=',
+    );
+  });
+
+  it('finds an XP in the root or in any nested group', () => {
+    expect(hasMinXp(WITH_XP)).toBe(true);
+    expect(hasMinXp(ruleGroup('AND', [ruleGroup('OR', [ruleLeaf('a')], 0)]))).toBe(true);
+    expect(hasMinXp(COMBINED)).toBe(false);
+    expect(hasMinXp(ruleLeaf('a'))).toBe(false);
+  });
+
+  it('keeps a node rule that asks for XP as a combined rule, flat or not', () => {
+    expect(combinedRuleOf({ rule: ruleGroup('AND', [ruleLeaf('a')], 50) })).toBeDefined();
+    expect(combinedRuleOf({ rule: flatRule('AND', ['a']) })).toBeUndefined();
   });
 });
