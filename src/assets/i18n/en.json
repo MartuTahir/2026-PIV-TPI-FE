@@ -12443,7 +12443,7 @@
     "whereIs": "Where are they? 👀",
     "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
     "towerPassed": "Tower passed ✅",
-    "repeat": "Repeat 🔁",
+    "repeat": "Repeat",
     "promptPress": "Press",
     "promptTalkTo": "to talk to {{ name }}",
     "talk": "Talk",
@@ -12476,7 +12476,6 @@
     "pageHeading": "Roadmap unit"
   },
   "npcDialogue": {
-    "talkWith": "Talk with {{ name }}",
     "close": "Esc ✕"
   },
   "roadmapLabels": {

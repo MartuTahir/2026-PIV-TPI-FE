@@ -12462,7 +12462,7 @@
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
-    "repeat": "Repetir 🔁",
+    "repeat": "Repetir",
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
     "talk": "Hablar",
@@ -12495,7 +12495,6 @@
     "pageHeading": "Unidad del roadmap"
   },
   "npcDialogue": {
-    "talkWith": "Charla con {{ name }}",
     "close": "Esc ✕"
   },
   "roadmapLabels": {

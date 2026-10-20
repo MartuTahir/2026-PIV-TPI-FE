@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -12,13 +13,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
 
 import { A11yModule } from '@angular/cdk/a11y';
 
 import { GenericButton, GenericCard, GenericIconButton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { MentorLook } from '../../domain/npc/mentor-look';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
 import { NpcPortraitComponent } from './npc-portrait.component';
@@ -29,34 +29,28 @@ export interface NpcDialogueOption {
   label: string;
 }
 
-/** What the character says in one step of the conversation. */
+/** One frame of the conversation. The options appear once the text has finished typing. */
 export interface NpcDialogueFrame {
   text: string;
-  /** Code snippet shown under the text (trivia questions). */
   code?: string;
   options: NpcDialogueOption[];
 }
 
-/** Milliseconds per revealed character of the typewriter effect. */
-const TYPE_MS = 22;
+/** Milliseconds per character while typing the dialogue out. */
+const TYPE_MS = 18;
 
-/** Option that continues the talk ("Seguir"); Enter picks it. */
+/** Option id emitted when Enter continues the talk. */
 const NEXT_OPTION = 'next';
 
-/** Gives each dialogue its own title id. */
 let nextDialogueId = 0;
 
 /**
- * Conversation with the hexagonal world's character: types the frame's text out, then shows its
- * options. Clicking the text skips the typing. Only presentation: the page owns the script.
+ * NPC dialogue box in the 3D map.
  *
- * It looks like the small kit modal (kit card, title and close button) but sits at the bottom of
- * the world without a backdrop, so the student keeps seeing their avatar talking to the character:
- * GenericModal is always centred and blurs the scene. The focus moves in, is trapped while it is
- * open and goes back on close; Escape belongs to the page.
- *
- * Enter moves the talk on without the mouse (T-69.1): it finishes the typing, then picks "next".
- * When the line ends in a choice, Tab reaches the options first and Enter picks the focused one.
+ * Appears as a modal card at the bottom of the screen, named after the speaker (`aria-labelledby`).
+ * The text types out character by character; clicking the card or pressing Enter finishes the
+ * line immediately. Once typed, the options appear and the first one receives the focus so
+ * keyboard and screen-reader users can continue without tabbing across the page (WCAG 2.1.1 / 2.4.3).
  */
 @Component({
   selector: 'app-npc-dialogue',
@@ -145,7 +139,6 @@ let nextDialogueId = 0;
       overflow: visible;
     }
 
-    .npc-dialogue :host,
     .npc-dialogue generic-card {
       display: block;
       overflow: visible;
@@ -163,6 +156,13 @@ let nextDialogueId = 0;
       width: 5rem;
       height: 5rem;
       z-index: 2;
+    }
+
+    @media (width < 48rem) {
+      .npc-dialogue-portrait {
+        left: 0.5rem;
+        top: -2.5rem;
+      }
     }
 
     .npc-dialogue-head {
@@ -279,13 +279,22 @@ export class NpcDialogueComponent {
 
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly document = inject(DOCUMENT);
+  private readonly i18n = inject(I18nPort);
 
   private readonly revealed = signal(0);
   protected readonly typed = computed(() => this.revealed() >= this.frame().text.length);
   protected readonly shownText = computed(() => this.frame().text.slice(0, this.revealed()));
-  protected readonly visibleOptions = computed(() =>
-    this.frame().options.filter(option => option.id !== 'bye'),
-  );
+
+  /**
+   * Hide only generic bye options ("Chau" / "Bye") since the close button ✕ is always present,
+   * while keeping actionable buttons like "Voy a la torre", "Después", "Todavía no", etc.
+   */
+  protected readonly visibleOptions = computed(() => {
+    const byeLabel = this.i18n.t('npc.talk.bye');
+    return this.frame().options.filter(
+      option => !(option.id === 'bye' && option.label === byeLabel),
+    );
+  });
 
   constructor() {
     // Take the focus on open and give it back on close (keyboard and screen reader users).
@@ -346,7 +355,6 @@ export class NpcDialogueComponent {
   /**
    * With the options on screen, Tab from the box or the text goes straight to the first option
    * instead of the close button; from there Tab, Shift+Tab and Enter work as usual (T-69.1).
-   * Nothing is focused on its own, so a stray Enter never picks "go to the quiz".
    */
   protected onTab(event: Event): void {
     const e = event as KeyboardEvent;
@@ -355,17 +363,13 @@ export class NpcDialogueComponent {
     const from = e.target instanceof HTMLElement ? e.target : null;
     if (from !== box && !from?.classList.contains('npc-dialogue-body')) return;
     const first = box.querySelector<HTMLElement>('.npc-dialogue-options button');
-    if (!first) return;
-    e.preventDefault();
-    first.focus();
+    if (first) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 
-  /**
-   * Picks an option. The picked button disappears with the next line, so the focus goes back to
-   * the box first: otherwise it would fall out of the dialogue and Tab and Enter would stop working.
-   */
   protected pick(id: string): void {
-    this.box().nativeElement.focus();
     this.choose.emit(id);
   }
 }
