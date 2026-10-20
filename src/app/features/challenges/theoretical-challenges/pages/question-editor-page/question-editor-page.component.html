@@ -80,6 +80,18 @@
             [error]="fieldErrors()['type'] ?? ''"
           />
         </app-theory-item-form>
+
+        <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
+        <section class="editor-categories" aria-labelledby="editor-categories-title">
+          <h2 id="editor-categories-title" class="editor-categories-title">
+            {{ 'theoryBankUi.categories.editorTitle' | t }}
+          </h2>
+          <app-item-category-picker
+            [categories]="categories()"
+            [label]="'theoryBankUi.categories.pickerLabel' | t"
+            [(selected)]="selectedCategoryIds"
+          />
+        </section>
       </div>
 
       <!-- Form Submission Controls -->

@@ -8,10 +8,10 @@
 }
 
 .panel-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem);
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: end;
+  align-items: flex-end;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--tpi-border);
 }
@@ -147,4 +147,28 @@
     grid-column: 2;
     justify-self: start;
   }
+}
+
+/* The search takes the room left; each select keeps a readable width and wraps when narrow. */
+.panel-tools > generic-search-field {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.panel-tools > generic-select {
+  flex: 1 1 9rem;
+  max-width: 12rem;
+  min-width: 0;
+}
+
+.row-categories {
+  min-width: 0;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.add-all-error {
+  margin: 0;
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
 }
