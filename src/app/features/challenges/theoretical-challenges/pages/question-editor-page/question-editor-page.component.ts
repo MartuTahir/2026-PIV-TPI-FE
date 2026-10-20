@@ -3,12 +3,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
   OnInit,
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
   GenericBadge,
@@ -22,9 +24,14 @@ import {
 
 import {
   FieldErrors,
+  errorStatus,
+  ImpactSummary,
+  needsConfirmation,
   parseBackendError,
+  summarizeImpacts,
   theoryItemTypeLabel,
   TheoryItem,
+  TheoryItemRequest,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -32,6 +39,7 @@ import {
   EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
+import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -53,6 +61,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
     GenericCallout,
     GenericPageLoading,
     TheoryItemFormComponent,
+    RecalculationConfirmComponent,
     TPipe,
   ],
   templateUrl: './question-editor-page.component.html',
@@ -63,6 +72,7 @@ export class QuestionEditorPageComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly bankService = inject(TheoryBankService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /**
    * Optional itemId input from route param (e.g. /questions/:itemId/edit).
@@ -75,6 +85,14 @@ export class QuestionEditorPageComponent implements OnInit {
   readonly isSaving = signal(false);
   readonly isDeleteModalOpen = signal(false);
   readonly isDeleting = signal(false);
+
+  /** HU51: the impact of the edit waiting for the professor's confirmation. */
+  readonly impact = signal<ImpactSummary | null>(null);
+  readonly isConfirmOpen = signal(false);
+  /** HU48/HU51: optional reason typed in the confirmation. */
+  readonly reason = signal('');
+  /** The edit the confirmation is about; saved as is once confirmed. */
+  private pendingEdit: TheoryItemRequest | null = null;
 
   // Existing item details in edit mode (HU59 #3023)
   readonly activeItem = signal<TheoryItem | null>(null);
@@ -151,17 +169,33 @@ export class QuestionEditorPageComponent implements OnInit {
 
     const activeId = this.itemId();
     if (activeId) {
-      // Versioned update (HU59 #3023)
-      this.bankService.updateItem(Number(activeId), dto).subscribe({
-        next: response => {
-          this.isSaving.set(false);
-          this.activeItem.set(response);
-          this.successMessage.set(
-            this.i18n.t('theoryBankUi.editor.updated', { number: response.versionNumber }),
-          );
-        },
-        error: err => this.showSaveError(err),
-      });
+      // HU51 (CI-66): before a versioned update (HU59 #3023), see what it would recalculate. An
+      // erratum saves right away; a recalculation waits for the professor's confirmation.
+      // Tied to the page: leaving while the preview is pending must not save the abandoned edit.
+      this.bankService
+        .previewImpact(Number(activeId), dto)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: impact => {
+            // The impact answers for the edit as it was when saving. If the professor changed the question
+            // or opened another dialog (the deletion) while it was loading, this save is dropped: nothing was
+            // written, the newer edit stays in the form, and saving again asks with it.
+            const changed = JSON.stringify(this.form().buildRequest()) !== JSON.stringify(dto);
+            if (changed || this.isDeleteModalOpen()) {
+              this.isSaving.set(false);
+              return;
+            }
+            if (!needsConfirmation(impact)) {
+              this.update(Number(activeId), dto);
+              return;
+            }
+            this.pendingEdit = dto;
+            this.impact.set(summarizeImpacts([impact]));
+            this.reason.set('');
+            this.isConfirmOpen.set(true);
+          },
+          error: err => this.showSaveError(err),
+        });
     } else {
       // Creation (HU59 #3021)
       this.bankService.createItem(dto).subscribe({
@@ -176,18 +210,63 @@ export class QuestionEditorPageComponent implements OnInit {
     }
   }
 
+  /** HU51: the professor confirmed the recalculation; the edit is saved with the confirmation. */
+  confirmRecalculation(): void {
+    const id = this.itemId();
+    const edit = this.pendingEdit;
+    this.pendingEdit = null;
+    if (!id || !edit) return;
+    const reason = this.reason().trim();
+    this.update(Number(id), {
+      ...edit,
+      recalculationConfirmed: true,
+      ...(reason ? { reason } : {}),
+    });
+  }
+
+  /** HU51: the professor cancelled (button or Esc): nothing is saved and the form stays as it was. */
+  cancelRecalculation(): void {
+    this.pendingEdit = null;
+    this.isSaving.set(false);
+  }
+
+  /**
+   * Saves a versioned update (HU59 #3023).
+   * @param id the question being edited
+   * @param dto the edit, with the confirmation when it recalculates (HU51)
+   */
+  private update(id: number, dto: TheoryItemRequest): void {
+    this.bankService
+      .updateItem(id, dto)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          this.isSaving.set(false);
+          this.activeItem.set(response);
+          this.successMessage.set(
+            this.i18n.t('theoryBankUi.editor.updated', { number: response.versionNumber }),
+          );
+        },
+        error: err => this.showSaveError(err),
+      });
+  }
+
   /**
    * Shows why a save failed. A 400 marks each field next to its input. A 409
    * is an edit the service refuses as a whole (HU48: an option id reused with
    * another meaning, or teacher review in an immediate content); it names a
    * field the form has no place for (`type`, `payload.option_ids`), so it goes
-   * to the general message instead of being silently dropped.
-   * @param err the failed create or update
+   * to the general message instead of being silently dropped. HU51 adds two of those: the 409 of an
+   * archived course (`course_cohort_id`) and the 428 of a recalculation saved without confirmation
+   * (`recalculation_confirmed`), which only happens if the edit changed between the impact and the save.
+   * @param err the failed impact, create or update
    */
   private showSaveError(err: unknown): void {
     this.isSaving.set(false);
     const parsed = parseBackendError(this.i18n, err);
-    if (err instanceof HttpErrorResponse && err.status === 409) {
+    // Read through `errorStatus`: in production the auth interceptor wraps the problem in an ApiError.
+    const status = errorStatus(err);
+    if (status === 409 || status === 428) {
       const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
       this.generalError.set(messages.filter(Boolean).join('; '));
       return;

@@ -1,0 +1,51 @@
+.impact-warning {
+  margin: 0;
+}
+
+.impact-queue {
+  margin: 0.75rem 0 0;
+}
+
+.impact-contents {
+  margin-top: 1rem;
+}
+
+.impact-contents-title {
+  margin: 0 0 0.5rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.impact-contents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.impact-content {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+}
+
+.impact-content-name {
+  color: var(--tpi-text);
+}
+
+.impact-content-count {
+  color: var(--tpi-text-secondary);
+}
+
+.impact-reason {
+  display: block;
+  margin-top: 1rem;
+}
