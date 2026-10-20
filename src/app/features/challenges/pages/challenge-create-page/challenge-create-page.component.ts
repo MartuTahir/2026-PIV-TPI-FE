@@ -41,6 +41,11 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
+import {
+  languageFailureKey,
+  WriteHttpError,
+} from '../../practical-challenges/data-access/write-http-error';
+import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import {
@@ -150,9 +155,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly preparingPractical = signal(false);
   readonly practicalType = signal<string>(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   readonly programmingLanguage = signal<string>(ProgrammingLanguage.Java);
-  readonly languageOptions: GenericSelectOption[] = [
-    { value: ProgrammingLanguage.Java, label: 'Java' },
-  ];
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly languageOptions = computed<GenericSelectOption[]>(() =>
+    this.languageCatalog
+      .languages()
+      .map(language => ({ value: language.code, label: language.name })),
+  );
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -194,7 +202,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly practicalConfigurationValid = computed(
     () =>
       !!this.practicalDestination() &&
-      this.programmingLanguage() === String(ProgrammingLanguage.Java) &&
+      this.languageCatalog
+        .languages()
+        .some(language => language.code === this.programmingLanguage()) &&
       this.practicalType() === String(PracticalChallengeType.AlgorithmsWithAutomaticTests),
   );
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
@@ -939,6 +949,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         destination.courseId,
         PracticalChallengeType.AlgorithmsWithAutomaticTests,
         destination.cohortId,
+        ...(this.programmingLanguage() === 'JAVA'
+          ? []
+          : ([this.programmingLanguage()] as [string])),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -951,10 +964,17 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           }
           void this.navigateToAuthoring(created);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.preparingPractical.set(false);
           this.submitting.set(false);
-          this.errorMessage.set(this.i18n.t('challengeForm.practical.prepareFailed'));
+          this.errorMessage.set(
+            this.i18n.t(
+              error instanceof WriteHttpError
+                ? (languageFailureKey(error.code ?? error.type) ??
+                    'challengeForm.practical.prepareFailed')
+                : 'challengeForm.practical.prepareFailed',
+            ),
+          );
         },
       });
   }

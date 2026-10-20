@@ -9,6 +9,14 @@ import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
+
+import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import {
+  JAVA_LANGUAGE,
+  LanguageDescriptor,
+} from '../../practical-challenges/data-access/language-registry';
+import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import {
@@ -17,7 +25,6 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
@@ -163,6 +170,7 @@ describe('ChallengeCreatePageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
@@ -1089,6 +1097,7 @@ describe('ChallengeCreatePageComponent', () => {
       await TestBed.configureTestingModule({
         imports: [ChallengeCreatePageComponent],
         providers: [
+          provideFakeLanguageCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
@@ -1457,5 +1466,38 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.type()).toBe('PRACTICAL');
       expect(component.isTypeLocked()).toBe(false);
     });
+  });
+  it('uses enabled catalog languages and keeps Java as the creation default', () => {
+    expect(component.programmingLanguage()).toBe('JAVA');
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      JAVA_LANGUAGE,
+      {
+        ...JAVA_LANGUAGE,
+        code: 'JAVASCRIPT',
+        name: 'JavaScript',
+        extensions: ['js'],
+        defaultFile: 'src/index.js',
+        applicableDimensions: ['correctness'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+      },
+    ]);
+    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'JAVASCRIPT']);
+    component.programmingLanguage.set('JAVASCRIPT');
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    ]);
+    fillRequired();
+    component.onSubmit();
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      'JAVASCRIPT',
+    ]);
   });
 });
