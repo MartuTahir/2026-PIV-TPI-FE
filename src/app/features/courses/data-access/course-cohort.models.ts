@@ -89,6 +89,12 @@ export interface CreateCourseCohortRequest {
   aiEnabled?: boolean;
 }
 
+/** Payload accepted by the endpoint that sets a custom invitation code. */
+export interface SetInvitationCodeRequest {
+  /** 1 to 20 letters, digits, '-' or '_'; the backend stores it trimmed and upper-cased. */
+  invitationCode: string;
+}
+
 /** Payload accepted by the Course Cohort clone endpoint. */
 export interface CloneCourseCohortRequest {
   startDate: string;

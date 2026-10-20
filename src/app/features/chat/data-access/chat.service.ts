@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import {
@@ -17,9 +17,13 @@ import {
   DirectoryRequest,
   OpenConversationRequest,
   SendChatMessageRequest,
+  normalizeCourseChannel,
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
+
+/** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
+export const AROUND_PAGE_SIZE = 31;
 
 /**
  * Data-access for Tema 11 chat.
@@ -47,26 +51,40 @@ export class ChatService {
    * The backend hides a DRAFT channel from students.
    */
   courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
-    return this.http.resource<CourseChannel>(() => {
-      const id = courseId();
-      if (!id) {
-        return undefined;
-      }
-      return { url: `${CHAT_API}/courses/${id}/channel` };
-    });
+    return this.http.resource<CourseChannel>(
+      () => {
+        const id = courseId();
+        if (!id) {
+          return undefined;
+        }
+        return { url: `${CHAT_API}/courses/${id}/channel` };
+      },
+      { parse: normalizeCourseChannel },
+    );
   }
 
   /**
    * Newest-first history of one channel the caller belongs to.
    * The case converter reads `messages` and `next_cursor` as camelCase.
+   * With a message to focus, it asks for the lines around it instead of the newest ones, so a
+   * mention notification opens on that message however old it is (HU3/16).
    */
-  history(channelId: () => string | undefined): HttpResourceRef<ChannelMessagePage | undefined> {
+  history(
+    channelId: () => string | undefined,
+    aroundMessageId: () => string | null | undefined = () => null,
+  ): HttpResourceRef<ChannelMessagePage | undefined> {
     return this.http.resource<ChannelMessagePage>(() => {
       const id = channelId();
       if (!id) {
         return undefined;
       }
-      return { url: `${CHAT_API}/channels/${id}/messages` };
+      const around = aroundMessageId();
+      return around
+        ? {
+            url: `${CHAT_API}/channels/${id}/messages`,
+            params: { around, size: AROUND_PAGE_SIZE },
+          }
+        : { url: `${CHAT_API}/channels/${id}/messages` };
     });
   }
 
@@ -156,6 +174,8 @@ export class ChatService {
    * The backend hides a DRAFT channel from students.
    */
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
-    return this.http.get<CourseChannel>(`${CHAT_API}/courses/${courseId}/channel`);
+    return this.http
+      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`)
+      .pipe(map(normalizeCourseChannel));
   }
 }

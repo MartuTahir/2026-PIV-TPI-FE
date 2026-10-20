@@ -1,0 +1,199 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericCard,
+  GenericDashboard,
+  GenericEmptyState,
+  GenericListItem,
+  GenericSkeleton,
+  GenericStat,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
+import { DashboardService } from '../../data-access/dashboard.service';
+
+/** GESTOR's existing Backoffice home, now with the operational reads that role may access. */
+@Component({
+  selector: 'app-manager-home',
+  standalone: true,
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericCard,
+    GenericDashboard,
+    GenericEmptyState,
+    GenericListItem,
+    GenericSkeleton,
+    GenericStat,
+    GenericTitle,
+    TPipe,
+  ],
+  template: `
+    <generic-dashboard>
+      <generic-stat
+        icon="users"
+        [label]="'homeSummary.manager.pendingAccess' | t"
+        [value]="requests.isLoading() || requests.error() ? '—' : pendingRequests().length"
+      />
+      <generic-stat
+        icon="clock"
+        [label]="'homeSummary.manager.pendingAccounts' | t"
+        [value]="users.isLoading() || users.error() ? '—' : pendingAccounts().length"
+      />
+      <generic-stat
+        icon="book"
+        [label]="'homeSummary.manager.activeCourses' | t"
+        [value]="
+          cohorts.isLoading() || cohorts.error()
+            ? '—'
+            : cohorts.hasValue()
+              ? cohorts.value().totalElements
+              : 0
+        "
+      />
+    </generic-dashboard>
+    <div class="manager-grid">
+      <generic-card padding="md">
+        <section aria-labelledby="access-heading" [attr.aria-busy]="requests.isLoading()">
+          <div class="panel-head">
+            <generic-title [level]="2" id="access-heading">
+              {{ 'homeSummary.manager.accessTitle' | t }}
+            </generic-title>
+            <a genericButton variant="ghost" size="sm" routerLink="/admin/whitelist">
+              {{ 'homeSummary.manager.viewWhitelist' | t }}
+            </a>
+          </div>
+          @if (requests.isLoading()) {
+            <generic-skeleton variant="text" [lines]="3" />
+          } @else if (requests.error()) {
+            <generic-empty-state [description]="'homeSummary.unavailable' | t" />
+          } @else if (pendingRequests().length === 0) {
+            <generic-empty-state [description]="'homeSummary.manager.noRequests' | t" />
+          } @else {
+            <ul class="rows">
+              @for (request of pendingRequests().slice(0, 3); track request.id) {
+                <li>
+                  <generic-list-item
+                    [title]="request.email"
+                    [meta]="'homeSummary.manager.accessRequest' | t"
+                    link="/admin/whitelist"
+                  >
+                    <generic-badge trailing tone="gold" size="sm">
+                      {{ 'homeSummary.manager.pending' | t }}
+                    </generic-badge>
+                  </generic-list-item>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </generic-card>
+      <div class="stack">
+        <generic-card padding="md">
+          <section aria-labelledby="accounts-heading" [attr.aria-busy]="users.isLoading()">
+            <div class="panel-head">
+              <generic-title [level]="2" id="accounts-heading">
+                {{ 'homeSummary.manager.accountsTitle' | t }}
+              </generic-title>
+              <a genericButton variant="ghost" size="sm" routerLink="/admin/users">
+                {{ 'homeSummary.manager.viewUsers' | t }}
+              </a>
+            </div>
+            @if (users.isLoading()) {
+              <generic-skeleton variant="text" [lines]="2" />
+            } @else if (users.error()) {
+              <generic-empty-state [description]="'homeSummary.unavailable' | t" />
+            } @else {
+              <ul class="rows">
+                <li>
+                  <generic-list-item
+                    [title]="'homeSummary.manager.pendingEmail' | t"
+                    [link]="['/admin/users']"
+                  >
+                    <generic-badge trailing tone="gold" size="sm">
+                      {{ pendingEmail() }}
+                    </generic-badge>
+                  </generic-list-item>
+                </li>
+                <li>
+                  <generic-list-item
+                    [title]="'homeSummary.manager.pendingCourse' | t"
+                    [link]="['/admin/users']"
+                  >
+                    <generic-badge trailing tone="gold" size="sm">
+                      {{ pendingCourse() }}
+                    </generic-badge>
+                  </generic-list-item>
+                </li>
+              </ul>
+            }
+          </section>
+        </generic-card>
+        <generic-card padding="md">
+          <section aria-labelledby="managed-courses-heading" [attr.aria-busy]="cohorts.isLoading()">
+            <div class="panel-head">
+              <generic-title [level]="2" id="managed-courses-heading">
+                {{ 'homeSummary.manager.coursesTitle' | t }}
+              </generic-title>
+              <a genericButton variant="ghost" size="sm" routerLink="/courses">
+                {{ 'dashboard.viewCourses' | t }}
+              </a>
+            </div>
+            @if (cohorts.isLoading()) {
+              <generic-skeleton variant="text" [lines]="2" />
+            } @else if (cohorts.error()) {
+              <generic-empty-state [description]="'homeSummary.unavailable' | t" />
+            } @else if (activeCourses().length === 0) {
+              <generic-empty-state [description]="'homeSummary.manager.noCourses' | t" />
+            } @else {
+              <ul class="rows">
+                @for (course of activeCourses().slice(0, 2); track course.id) {
+                  <li>
+                    <generic-list-item
+                      [title]="course.courseBaseName"
+                      [link]="['/courses', course.id, 'general']"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        </generic-card>
+      </div>
+    </div>
+  `,
+  styleUrl: './manager-home.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ManagerHomeComponent {
+  private readonly admin = inject(AdminUsersService);
+  protected readonly users = rxResource({ stream: () => this.admin.listUsers() });
+  protected readonly requests = rxResource({ stream: () => this.admin.listWhitelistRequests() });
+  protected readonly cohorts = inject(DashboardService).activeCohorts(() => true);
+  protected readonly pendingRequests = computed(() =>
+    (this.requests.hasValue() ? this.requests.value() : []).filter(
+      request => request.status === 'PENDING',
+    ),
+  );
+  protected readonly pendingAccounts = computed(() =>
+    (this.users.hasValue() ? this.users.value() : []).filter(user =>
+      ['PENDING_EMAIL', 'PENDING_COURSE'].includes(user.accountStatus),
+    ),
+  );
+  protected readonly pendingEmail = computed(
+    () => this.pendingAccounts().filter(user => user.accountStatus === 'PENDING_EMAIL').length,
+  );
+  protected readonly pendingCourse = computed(
+    () => this.pendingAccounts().filter(user => user.accountStatus === 'PENDING_COURSE').length,
+  );
+  protected readonly activeCourses = computed(() =>
+    this.cohorts.hasValue() ? this.cohorts.value().content : [],
+  );
+}

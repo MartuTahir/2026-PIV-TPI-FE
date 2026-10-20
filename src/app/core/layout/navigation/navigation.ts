@@ -71,11 +71,6 @@ export interface RoleNavigation {
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
-const challenges: NavItem = {
-  path: '/challenges',
-  labelKey: 'navbar.items.challenges',
-  icon: 'swords',
-};
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
 /** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
@@ -85,7 +80,8 @@ export const CHAT_ITEM: NavItem = {
 };
 
 /** Roles that get the chat shortcut in the top bar. */
-export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
+/** Gestor has no conversations, so the chat icon stays hidden for that role. */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
 const marketplace: NavItem = {
   path: '/marketplace',
   labelKey: 'navbar.items.marketplace',
@@ -95,7 +91,7 @@ const marketplace: NavItem = {
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
  * role may open (it leads to the group's first section, the rest are tabs inside the screen).
- * Courses and challenges stay reachable below; the roadmap of a course is reached from the course.
+ * Courses stay reachable below; challenges are opened from the roadmap of a course, not from the rail.
  *
  * @param can whether the session holds a capability; groups left without sections are left out.
  */
@@ -118,7 +114,7 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...groupItems], secondary: [courses, challenges] };
+  return { primary: [overview, ...groupItems], secondary: [courses] };
 }
 
 /** Everything the Backoffice offers, for a role that may open it all. */
@@ -133,11 +129,9 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [
       dashboard,
       courses,
-      // For a student the challenges section is their own attempt history:
-      // `/challenges` itself is the authoring catalog (PROFESSOR only).
-      { path: '/attempts', labelKey: 'navbar.items.challenges', icon: 'swords' },
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
+      marketplace,
     ],
     secondary: [],
   },
@@ -145,7 +139,6 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [
       dashboard,
       courses,
-      challenges,
       { path: '/ranking', labelKey: 'navbar.items.gamification', icon: 'trophy' },
       marketplace,
     ],

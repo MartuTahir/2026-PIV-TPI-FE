@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header,
+.block,
+.run {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title-row,
+.run-head,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.title-row {
+  justify-content: space-between;
+}
+
+.title-row h2,
+.block h3,
+.run h4,
+.muted,
+.failure {
+  margin: 0;
+}
+
+.intro,
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.failure {
+  color: var(--tpi-danger);
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+}
+
+.runs,
+.deltas {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deltas {
+  gap: var(--space-1);
+}
+
+.run {
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.numbers dt {
+  color: var(--tpi-text-secondary);
+}
+
+.numbers dd {
+  margin: 0;
+  font-weight: 600;
+}

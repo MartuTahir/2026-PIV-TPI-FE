@@ -9,10 +9,14 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
+  GenericSubtitle,
+  GenericText,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -30,6 +34,7 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
@@ -59,350 +64,29 @@ function createErrorKey(err: unknown): string {
   selector: 'app-badges-catalog-page',
   imports: [
     PixelIconComponent,
+    StudentBadgesComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
+    GenericSubtitle,
+    GenericText,
+    GenericTitle,
     TPipe,
   ],
-  template: `
-    <div class="catalog-bar">
-      <div class="catalog-title-row">
-        <h2 class="rm-bar-title title-font">{{ 'badges.catalog.bar' | t }}</h2>
-        @if (!loadError() && !loading()) {
-          <span class="catalog-count ui-font">
-            {{ 'badges.catalog.total' | t: { n: badges().length } }}
-          </span>
-        }
-      </div>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [routerLink]="['/courses', courseCohortId(), 'general']"
-      >
-        {{ 'badges.catalog.back' | t }}
-      </generic-button>
-    </div>
-
-    @if (roles.role() === 'TEACHER') {
-      @if (showForm()) {
-        <form class="catalog-form" (submit)="create($event)">
-          <div class="catalog-form-body">
-            <h3 class="catalog-form-title ui-font">{{ 'badges.catalog.newTitle' | t }}</h3>
-
-            @if (errorKey(); as key) {
-              <generic-callout
-                id="badge-form-error"
-                tone="danger"
-                [title]="'badges.catalog.errors.title' | t"
-              >
-                <p>{{ key | t }}</p>
-              </generic-callout>
-            }
-
-            <generic-input
-              #nameInput
-              class="field field-md"
-              name="nombre"
-              [required]="true"
-              [label]="'badges.catalog.name' | t"
-              [error]="nameRejected() ? (errorKey()! | t) : ''"
-              [value]="name()"
-              (valueChange)="name.set($event)"
-            />
-
-            <div>
-              <span class="field-label field-label-block ui-font">
-                {{ 'badges.catalog.icon' | t }}
-              </span>
-              <div class="icon-options">
-                @for (code of genericIcons; track code) {
-                  <button
-                    type="button"
-                    genericButton
-                    class="icon-option"
-                    [variant]="iconSel() === code ? 'primary' : 'ghost'"
-                    [attr.aria-pressed]="iconSel() === code"
-                    [attr.aria-label]="code"
-                    [attr.title]="code"
-                    (click)="iconSel.set(code)"
-                  >
-                    <app-pixel-icon
-                      [grid]="genericIcon(code).grid"
-                      [colors]="genericIcon(code).colors"
-                      [size]="32"
-                    />
-                    @if (genericIcon(code).needsRework) {
-                      <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                        {{ 'badges.catalog.iconPending' | t }}
-                      </generic-badge>
-                    }
-                  </button>
-                }
-              </div>
-            </div>
-
-            <generic-select
-              class="field field-sm"
-              [label]="'badges.catalog.type' | t"
-              [options]="typeOptions()"
-              [value]="type()"
-              (valueChange)="changeType(toBadgeType($event))"
-            />
-
-            @if (type() === 'CROSS_CUTTING') {
-              <div class="field-row">
-                <generic-select
-                  class="field field-wide"
-                  [label]="'badges.catalog.criterion' | t"
-                  [placeholder]="'badges.catalog.pickCriterion' | t"
-                  [options]="criterionOptions()"
-                  [value]="criterion() ?? ''"
-                  (valueChange)="changeCriterion(toCriterion($event))"
-                />
-
-                @if (needsValue()) {
-                  <generic-input
-                    class="field field-input-number tabular"
-                    type="number"
-                    name="valor"
-                    [min]="1"
-                    [label]="'badges.catalog.value' | t"
-                    [value]="valueCriterion()?.toString() ?? ''"
-                    (valueChange)="valueCriterion.set(toPositiveNumber($event))"
-                  />
-                }
-              </div>
-            }
-
-            @if (showNode()) {
-              <generic-select
-                class="field field-md"
-                [label]="'badges.catalog.node' | t"
-                [placeholder]="'badges.catalog.pickNode' | t"
-                [options]="nodeOptions()"
-                [value]="nodeId() ?? ''"
-                (valueChange)="nodeId.set($event || null)"
-              />
-            }
-
-            <div class="form-actions">
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="submit"
-                [disabled]="!formValid() || saving()"
-              >
-                {{ (saving() ? 'badges.catalog.creating' : 'badges.catalog.create') | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" type="button" (click)="cancelForm()">
-                {{ 'badges.catalog.cancel' | t }}
-              </generic-button>
-            </div>
-          </div>
-        </form>
-      } @else {
-        <generic-button variant="primary" size="md" class="new-badge" (click)="showForm.set(true)">
-          {{ 'badges.catalog.new' | t }}
-        </generic-button>
-      }
-    }
-
-    @if (loading()) {
-      <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
-    } @else if (loadError()) {
-      <generic-empty-state
-        [title]="'badges.catalog.loadErrorTitle' | t"
-        [description]="'badges.catalog.loadErrorDescription' | t"
-      >
-        <generic-button action variant="secondary" size="sm" (click)="retry()">
-          {{ 'badges.catalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
-    } @else if (badges().length === 0) {
-      <generic-empty-state
-        [title]="'badges.catalog.emptyTitle' | t"
-        [description]="'badges.catalog.emptyDescription' | t"
-      />
-    } @else {
-      <div class="catalog-grid">
-        @for (i of badges(); track i.badgeId) {
-          <div class="catalog-card">
-            <div class="catalog-card-body">
-              <div class="catalog-card-head">
-                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
-                <h3 class="catalog-card-name title-font">{{ i.name }}</h3>
-              </div>
-              <p class="catalog-card-desc">{{ i.description }}</p>
-              <div class="catalog-tags">
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ typeLabel(i) }}
-                </generic-badge>
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ 'badges.catalog.origin.' + i.origin | t }}
-                </generic-badge>
-                @if (i.pendingIcon) {
-                  <generic-badge tone="gold" size="sm">
-                    {{ 'badges.catalog.pendingIcon' | t }}
-                  </generic-badge>
-                }
-              </div>
-            </div>
-          </div>
-        }
-      </div>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding: var(--space-5);
-    }
-    .catalog-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-4);
-      margin-bottom: var(--space-5);
-    }
-    .catalog-title-row {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-4);
-    }
-    .catalog-count {
-      font-size: 0.75rem;
-      opacity: 0.8;
-    }
-    .catalog-form {
-      display: block;
-      margin-bottom: var(--space-5);
-      padding: 1.25rem;
-      border: 2px solid var(--accent-primary-fill);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .catalog-form-body {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-    .catalog-form-title {
-      font-size: 0.875rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-1);
-    }
-    .field-md {
-      max-width: 24rem;
-    }
-    .field-sm {
-      max-width: 20rem;
-    }
-    .field-wide {
-      min-width: 16rem;
-    }
-    .field-label {
-      font-size: 0.75rem;
-    }
-    .field-label-block {
-      display: block;
-      margin-bottom: var(--space-2);
-    }
-    .field-input-number {
-      width: 7rem;
-    }
-    .field-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: var(--space-3);
-    }
-    .icon-options {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-    .icon-option {
-      position: relative;
-    }
-    .icon-option-flag {
-      position: absolute;
-      top: -0.5rem;
-      right: -0.5rem;
-    }
-    .form-actions {
-      display: flex;
-      gap: var(--space-3);
-    }
-    .dim {
-      opacity: 0.6;
-    }
-    .catalog-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: var(--space-4);
-    }
-    .catalog-card {
-      padding: var(--space-4);
-      border: 2px solid var(--border-subtle);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .catalog-card-body {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-    .catalog-card-head {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-    .catalog-card-name {
-      font-size: 0.75rem;
-      line-height: 1.6;
-    }
-    .catalog-card-desc {
-      font-size: 0.875rem;
-      opacity: 0.8;
-    }
-    .catalog-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      margin-top: var(--space-1);
-    }
-    @media (min-width: 640px) {
-      .catalog-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    @media (min-width: 1024px) {
-      .catalog-grid {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-    .new-badge {
-      display: flex;
-      width: 100%;
-      margin-bottom: var(--space-5);
-    }
-    .new-badge ::ng-deep .btn {
-      flex: 1;
-      border-style: dashed;
-    }
-  `,
+  templateUrl: './badges-catalog-page.component.html',
+  styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
   protected readonly roles = inject(RoadmapRoleService);
+  /** A student sees «Mis insignias» instead of the catalog. */
+  protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
   private readonly route = inject(ActivatedRoute);
@@ -432,6 +116,11 @@ export class BadgesCatalogPageComponent {
   }
 
   load(): void {
+    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
+    if (this.isStudent()) {
+      this.loading.set(false);
+      return;
+    }
     const id = this.courseCohortId();
     if (!id) {
       this._badges.set([]);

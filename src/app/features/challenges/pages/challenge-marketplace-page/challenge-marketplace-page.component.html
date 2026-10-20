@@ -5,18 +5,21 @@
     (itemClick)="onBreadcrumbClick($event)"
   />
   <header>
-    <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
-      {{ 'challengeMarketplace.title' | t }}
-    </generic-title>
+    <div class="title-row">
+      <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
+        {{ 'challengeMarketplace.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.marketplace" />
+    </div>
     <p class="intro">{{ 'challengeMarketplace.description' | t }}</p>
   </header>
 
   <div class="data" [attr.aria-busy]="resource.isLoading()">
     <div class="toolbar">
       <div class="filters" role="search" [attr.aria-label]="'challengeMarketplace.filters' | t">
-        <!-- ui-kit#114: GenericSearchField needs an optional visible label matching GenericSelect. -->
         <generic-search-field
           class="search"
+          [showLabel]="true"
           [value]="query()"
           (valueChange)="onQueryChange($event)"
           (keydown.enter)="applySearch()"
@@ -32,9 +35,9 @@
           (valueChange)="onDifficultyChange($event)"
         />
       </div>
-      <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search/select. -->
       <generic-view-toggle
         class="view-toggle"
+        size="control"
         [mode]="viewMode()"
         (modeChange)="setViewMode($event)"
         [groupLabel]="'challengeMarketplace.view.label' | t"
@@ -44,7 +47,6 @@
         [listTitle]="'challengeMarketplace.view.list' | t"
       />
     </div>
-    <p class="note">{{ 'challengeMarketplace.authorNote' | t }}</p>
     @if (resource.isLoading() && snapshot()) {
       <div class="refresh-status" aria-hidden="true">
         <generic-spinner size="sm" />
@@ -135,6 +137,7 @@
                   [challenge]="item"
                   [difficultyLabel]="difficultyLabel(item.difficulty)"
                   [sharedAtText]="sharedAtText(item.sharedAt)"
+                  [authorName]="authorName(item.authorId)"
                   [headingLevel]="2"
                   [copyPhase]="phaseFor(item.id)"
                   (copyRequested)="copyChallenge(item)"
@@ -152,12 +155,14 @@
             [attr.aria-label]="'challengeMarketplace.listLabel' | t"
           >
             <generic-table
+              [caption]="'challengeMarketplace.title' | t"
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
             >
               <ng-template genericTableCell="challenge" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 <div class="challenge-title">{{ item.title }}</div>
                 <div class="challenge-meta">
@@ -165,16 +170,21 @@
                 </div>
               </ng-template>
               <ng-template genericTableCell="author" let-value>
-                <span class="author">{{ itemFor(value).authorId }}</span>
+                <span class="author" aria-live="polite">
+                  {{ authorName(itemFor(value).authorId) }}
+                </span>
               </ng-template>
               <ng-template genericTableCell="sharedAt" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 <time [attr.datetime]="item.sharedAt">{{ sharedAtText(item.sharedAt) }}</time>
               </ng-template>
               <ng-template genericTableCell="version" let-value>
                 {{ itemFor(value).sourceVersion }}
               </ng-template>
+              <!-- ui-review: custom actions cell displays dynamic inline copy spinner and status per challenge -->
               <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = itemFor(value);
                 @let copying =
                   phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending';
@@ -298,6 +308,7 @@
           [preview]="details"
           [difficultyLabel]="difficultyLabel(details.difficulty)"
           [sharedAtText]="sharedAtText(details.sharedAt)"
+          [authorName]="authorName(details.authorId)"
         />
       } @else {
         <generic-empty-state

@@ -10,7 +10,6 @@ import {
 
 import {
   GenericButton,
-  GenericInput,
   GenericPagination,
   GenericTabs,
   GenericTabItem,
@@ -21,6 +20,8 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   ConsumptionRole,
   CourseBudget,
@@ -29,6 +30,7 @@ import {
   UsersQuery,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { userNamesOf } from '../../data-access/ai-consumption-users-format';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import { CoursePoolsComponent } from '../../ui/course-pools/course-pools.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
@@ -37,15 +39,15 @@ import { SetCourseBudgetDrawerComponent } from '../../ui/set-course-budget-drawe
 import { UsersTableComponent } from '../../ui/users-table/users-table.component';
 
 /** Rows per page this screen asks for. It never changes: the admin reads one page at a time. */
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 /** Prefix of the ids that link the role tabs to their panels. */
 const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
 /**
  * Container of the "Usuarios y total del curso" screen (Prompt 5, `[3.7.0]`). It switches between
- * the students and professors tabs, filters by an optional course (a full UUID), pages through the
- * service and lets the ADMIN fix the total of a course from a drawer. Every request failure shows
+ * the students and professors tabs, filters by an optional course picked by its name, pages through
+ * the service and lets the ADMIN fix the total of a course from a drawer. Every request failure shows
  * in place with a retry when the failure is retryable (503 or no answer); an audited-away answer
  * is treated as an error, never as an empty page. All amounts stay exact decimal strings.
  */
@@ -53,11 +55,11 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   selector: 'app-ai-consumption-users-page',
   standalone: true,
   imports: [
+    CoursePickerComponent,
     CoursePoolsComponent,
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     GenericButton,
-    GenericInput,
     GenericPagination,
     GenericTabs,
     GenericTitle,
@@ -80,18 +82,13 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       </div>
 
       <div class="course-filter">
-        <generic-input
+        <app-course-picker
           [label]="'admin.aiConsumption.users.courseFilter.label' | t"
-          [placeholder]="'admin.aiConsumption.users.courseFilter.placeholder' | t"
-          [value]="courseId()"
-          [error]="courseError()"
+          [allowAll]="true"
+          [allLabel]="'admin.courseCatalog.allCourses' | t"
+          [value]="courseCohortId() ?? ''"
           (valueChange)="onCourseChange($event)"
         />
-        @if (courseId()) {
-          <generic-button variant="ghost" size="sm" (click)="clearCourse()">
-            {{ 'admin.aiConsumption.users.courseFilter.clear' | t }}
-          </generic-button>
-        }
       </div>
     </div>
 
@@ -120,24 +117,26 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           [role]="role()"
           [pageSize]="pageSize"
           [courseNames]="courses.names()"
+          [userNames]="userNames()"
         />
 
-        <div class="pager-row">
-          <generic-pagination
-            class="pager"
-            [noun]="'admin.aiConsumption.users.pager.noun' | t"
-            [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="data.page.totalElements"
-            [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
-            [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
-            [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
-            [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
-            [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
-            (pageChange)="setPage($event)"
-          />
-        </div>
+        @if (data.page.totalElements > pageSize) {
+          <div class="pager-row">
+            <generic-pagination
+              [noun]="'admin.aiConsumption.users.pager.noun' | t"
+              [page]="page()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="data.page.totalElements"
+              [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
+              [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
+              [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
+              [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
+              [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
+              (pageChange)="setPage($event)"
+            />
+          </div>
+        }
       }
     </app-consumption-state>
 
@@ -177,7 +176,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   styles: `
     :host {
       display: grid;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
     .lede {
       margin: 0;
@@ -197,12 +196,10 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       align-items: end;
       gap: 0.5rem;
     }
+    /* A plain block: the pager measures its own box to choose its layout, and a flex parent
+       that shrinks it to its content makes it stack the page numbers vertically. */
     .pager-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
+      display: block;
     }
     .budget-actions {
       display: flex;
@@ -210,21 +207,22 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CourseLookupService],
+  providers: [CourseLookupService, UserLookupService],
 })
 export class AiConsumptionUsersPageComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
   private readonly toasts = inject(ToastService);
   protected readonly courses = inject(CourseLookupService);
+  private readonly userLookup = inject(UserLookupService);
+
+  /** Names of the users of the page that users-service (T01) resolved, keyed by their id. */
+  readonly userNames = computed(() => userNamesOf(this.userLookup.users()));
 
   /** Role of the tab on display; the query always sends it. */
   readonly role = signal<ConsumptionRole>('STUDENT');
 
-  /** Course the admin typed, kept as-is for the field. */
-  readonly courseId = signal('');
-
-  /** Course a complete and valid UUID carries to the query. */
+  /** Id of the course the admin picked; null for every course. */
   readonly courseCohortId = signal<string | null>(null);
 
   /** Zero-based page of the current tab. */
@@ -297,6 +295,11 @@ export class AiConsumptionUsersPageComponent {
       if (ids.size > 0) {
         untracked(() => this.courses.request(ids));
       }
+      // llm-service only sends the id of each user; the name comes from users-service.
+      const userIds = (data?.items ?? []).map(item => item.userId).filter(id => !!id);
+      if (userIds.length > 0) {
+        untracked(() => this.userLookup.request(userIds));
+      }
     });
   }
 
@@ -325,11 +328,6 @@ export class AiConsumptionUsersPageComponent {
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly roleTabsPrefix = ROLE_TABS_PREFIX;
-
-  readonly courseError = computed(() => {
-    const id = this.courseId();
-    return id && !isUuid(id) ? this.i18n.t('admin.aiConsumption.users.courseFilter.invalid') : '';
-  });
 
   readonly budgetOpen = signal(false);
   readonly budgetSending = signal(false);
@@ -433,20 +431,12 @@ export class AiConsumptionUsersPageComponent {
   }
 
   /**
-   * Keeps the typed course; only a complete and valid UUID actually filters the rows.
+   * Filters the rows by the course the admin picked, and goes back to the first page.
    *
-   * @param value course the admin typed.
+   * @param value id of the course picked; empty for every course.
    */
   onCourseChange(value: string): void {
-    this.courseId.set(value);
-    const trimmed = value.trim();
-    this.courseCohortId.set(isUuid(trimmed) ? trimmed : null);
-    this.page.set(0);
-  }
-
-  clearCourse(): void {
-    this.courseId.set('');
-    this.courseCohortId.set(null);
+    this.courseCohortId.set(value === '' ? null : value);
     this.page.set(0);
   }
 
@@ -454,19 +444,11 @@ export class AiConsumptionUsersPageComponent {
     this.page.set(page);
   }
 
-  /** Reads the current page again; the shared state component offers this after a failure. */
+  /** Reads the current page again; the shared state component offers this after a failure. It
+   * also asks again for the user names whose lookup failed (a 404 is final and is not repeated). */
   reload(): void {
     this.usersResource.reload();
+    this.userLookup.retryFailed();
     this.reloadTick.update(tick => tick + 1);
   }
-}
-
-/**
- * Whether a value is a valid UUID (any version); the course filter only sends complete ids.
- *
- * @param value text to check.
- * @returns true for a canonical UUID.
- */
-export function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
 }

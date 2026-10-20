@@ -8,6 +8,9 @@ import {
 import { catchError, map, throwError } from 'rxjs';
 import { camelToSnake, snakeToCamel, transformKeys } from '../utils/case-converter.util';
 
+/** Cohort parameter identifiers (e.g. PAR-03) are backend-defined map keys. */
+const preserveCohortParameterKeys = { preserveChildKeysFor: ['parameters'] } as const;
+
 /**
  * Binary payloads (multipart/form-data, file blobs, raw byte buffers) must not
  * be traversed: key conversion would flatten them into an empty object.
@@ -56,7 +59,7 @@ export const caseConverterInterceptor: HttpInterceptorFn = (req, next) => {
   // Convert request body keys to snake_case
   if (req.body && typeof req.body === 'object' && !isBinaryPayload(req.body)) {
     modifiedReq = req.clone({
-      body: transformKeys(req.body, camelToSnake),
+      body: transformKeys(req.body, camelToSnake, preserveCohortParameterKeys),
     });
   }
 
@@ -70,7 +73,7 @@ export const caseConverterInterceptor: HttpInterceptorFn = (req, next) => {
         !isBinaryPayload(event.body)
       ) {
         return event.clone({
-          body: transformKeys(event.body, snakeToCamel),
+          body: transformKeys(event.body, snakeToCamel, preserveCohortParameterKeys),
         });
       }
       return event;
@@ -86,7 +89,7 @@ export const caseConverterInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(
           () =>
             new HttpErrorResponse({
-              error: transformKeys(error.error, snakeToCamel),
+              error: transformKeys(error.error, snakeToCamel, preserveCohortParameterKeys),
               headers: error.headers,
               status: error.status,
               statusText: error.statusText,

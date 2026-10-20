@@ -34,7 +34,7 @@ export type CalibrationVerdict =
   'WITHIN_TOLERANCE' | 'OUT_OF_TOLERANCE' | 'IN_PROGRESS' | 'NOT_CALIBRATED';
 
 /** Badge tones the verdict uses; it never relies on the color alone. */
-export type CalibrationVerdictTone = 'green' | 'red' | 'cyan' | 'neutral';
+export type CalibrationVerdictTone = 'success' | 'danger' | 'primary' | 'neutral';
 
 /** One error measured by the run against its PAR-14 limit. */
 export interface CalibrationMeasureView {
@@ -66,9 +66,9 @@ export const CALIBRATION_VERDICT_LABELS: Readonly<Record<CalibrationVerdict, str
 };
 
 const VERDICT_TONES: Readonly<Record<CalibrationVerdict, CalibrationVerdictTone>> = {
-  WITHIN_TOLERANCE: 'green',
-  OUT_OF_TOLERANCE: 'red',
-  IN_PROGRESS: 'cyan',
+  WITHIN_TOLERANCE: 'success',
+  OUT_OF_TOLERANCE: 'danger',
+  IN_PROGRESS: 'primary',
   NOT_CALIBRATED: 'neutral',
 };
 

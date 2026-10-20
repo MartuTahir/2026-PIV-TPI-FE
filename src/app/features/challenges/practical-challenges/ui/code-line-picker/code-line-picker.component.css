@@ -1,0 +1,55 @@
+.code {
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+  overflow-x: auto;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+}
+
+.code-line {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: var(--space-3);
+  border-left: 4px solid transparent;
+}
+
+.code-line-marked {
+  border-left-color: var(--tpi-warning);
+  background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
+}
+
+.code-line-pending {
+  border-left-color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+}
+
+/* Only the gutter layout: the look and the states come from genericButton. */
+.code-number {
+  justify-content: flex-end;
+  width: 100%;
+  font-family: inherit;
+}
+
+.code-text {
+  white-space: pre;
+  color: var(--tpi-text);
+}
+
+.code-tag {
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  color: var(--tpi-text);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .code-line {
+    transition: background-color 120ms ease;
+  }
+}

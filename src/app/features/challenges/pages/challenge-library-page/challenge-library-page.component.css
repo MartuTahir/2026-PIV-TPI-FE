@@ -5,7 +5,7 @@
 
 .library {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--page-gap);
   color: var(--tpi-text);
 }
 
@@ -51,7 +51,7 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -59,7 +59,7 @@
 
 .loading {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .loading-cards {
@@ -83,7 +83,7 @@ generic-table {
 
 .card {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -95,25 +95,19 @@ generic-table {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 2rem;
   border-top: 1px solid var(--tpi-border);
-  padding-top: 0.75rem;
+  padding-top: var(--space-3);
   margin-top: auto;
-}
-
-.challenge-title {
-  font-weight: 600;
-  max-width: 24rem;
-  overflow-wrap: anywhere;
 }
 
 .challenge-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }
@@ -121,33 +115,33 @@ generic-table {
 .row-actions {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .feedback {
   display: grid;
   justify-items: start;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: var(--space-4);
+  padding: var(--space-4);
 }
 
 .pagination {
   display: flex;
   justify-content: center;
   min-width: 0;
-  padding-block: 1rem;
+  padding-block: var(--space-4);
 }
 
 .preview {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   overflow-wrap: anywhere;
 }
 
 .preview dl {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
+  gap: var(--space-5);
   margin: 0;
 }
 
@@ -157,7 +151,7 @@ generic-table {
 }
 
 .preview dd {
-  margin: 0.25rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 .statement {

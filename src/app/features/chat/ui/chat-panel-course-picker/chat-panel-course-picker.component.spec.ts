@@ -46,124 +46,66 @@ describe('ChatPanelCoursePickerComponent', () => {
   });
 
   function trigger(): HTMLButtonElement {
-    return element.querySelector<HTMLButtonElement>('.picker-trigger')!;
+    return element.querySelector<HTMLButtonElement>('generic-select [role="combobox"]')!;
   }
 
-  function options(): readonly HTMLButtonElement[] {
-    return Array.from(element.querySelectorAll<HTMLButtonElement>('.picker-option'));
+  function options(): readonly HTMLElement[] {
+    return Array.from(element.querySelectorAll<HTMLElement>('generic-select [role="option"]'));
   }
 
-  function pressKey(key: string): void {
-    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  function open(): void {
+    trigger().click();
     fixture.detectChanges();
   }
 
-  it('renders the trigger with the label and the selected course name', () => {
-    expect(element.querySelector('.picker-trigger')).not.toBeNull();
-    expect(trigger().textContent).toContain('Curso');
-    expect(trigger().textContent).toContain('Algoritmos II');
-  });
-
-  it('keeps the visible text as the accessible name of the trigger', () => {
-    expect(trigger().hasAttribute('aria-label')).toBe(false);
+  it('uses the kit listbox select, labelled "Curso", showing the selected course', () => {
+    expect(element.querySelector('generic-select label')?.textContent?.trim()).toBe('Curso');
     expect(trigger().textContent).toContain('Algoritmos II');
     expect(trigger().getAttribute('aria-haspopup')).toBe('listbox');
-    expect(trigger().hasAttribute('aria-expanded')).toBe(true);
   });
 
-  it('points the chevron down by rotating the kit icon', () => {
-    expect(element.querySelector('generic-icon.picker-chevron')).not.toBeNull();
+  it('lists every course and marks only the selected one', () => {
+    open();
+
+    expect(options().map(option => option.textContent?.trim().split(/\s+/)[0])).toEqual([
+      'Algoritmos',
+      'Análisis',
+    ]);
+    expect(options().map(option => option.getAttribute('aria-selected'))).toEqual([
+      'true',
+      'false',
+    ]);
   });
 
-  it('opens the listbox on trigger click and reflects it in aria-expanded', () => {
-    expect(element.querySelector('.picker-list')).toBeNull();
-    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+  it('shows the unread count of a course as a badge that is also read aloud', () => {
+    open();
 
-    trigger().click();
-    fixture.detectChanges();
-
-    expect(element.querySelector('.picker-list')).not.toBeNull();
-    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    const [first, second] = options();
+    expect(first.querySelector('generic-badge')).toBeNull();
+    expect(second.querySelector('generic-badge')?.textContent?.trim()).toBe('3');
+    expect(second.getAttribute('aria-label')).toBe('Análisis I, 3 sin leer');
   });
 
-  it('emits the course id and closes when an option is clicked', () => {
-    const emitted = vi.fn();
-    fixture.componentInstance.courseSelect.subscribe(emitted);
+  it('emits the picked course and nothing when the selected one is picked again', () => {
+    const picked: string[] = [];
+    fixture.componentInstance.courseSelect.subscribe(id => picked.push(id));
 
-    trigger().click();
-    fixture.detectChanges();
-
+    open();
     options()[1].click();
     fixture.detectChanges();
-
-    expect(emitted).toHaveBeenCalledWith('c-2');
-    expect(element.querySelector('.picker-list')).toBeNull();
-  });
-
-  it('marks only the selected course as aria-selected', () => {
-    trigger().click();
+    open();
+    options()[0].click();
     fixture.detectChanges();
 
-    expect(options()[0].getAttribute('aria-selected')).toBe('true');
-    expect(options()[1].getAttribute('aria-selected')).toBe('false');
-  });
-
-  it('shows a check mark on the selected course only, so the choice is not only a colour', () => {
-    trigger().click();
-    fixture.detectChanges();
-
-    expect(options()[0].querySelector('.picker-check')).not.toBeNull();
-    expect(options()[1].querySelector('.picker-check')).toBeNull();
-  });
-
-  it('closes on Escape and returns focus to the trigger', () => {
-    trigger().click();
-    fixture.detectChanges();
-
-    pressKey('Escape');
-
-    expect(element.querySelector('.picker-list')).toBeNull();
-    expect(trigger().getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(trigger());
-  });
-
-  it('closes on an outside click', () => {
-    trigger().click();
-    fixture.detectChanges();
-
-    const outside = document.createElement('div');
-    document.body.appendChild(outside);
-    outside.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
-    outside.remove();
-
-    expect(element.querySelector('.picker-list')).toBeNull();
+    expect(picked).toEqual(['c-2']);
   });
 
   it('shows the "+N in others" badge only when there is unread elsewhere', () => {
-    expect(element.textContent).not.toContain('en otros');
+    expect(element.querySelector('.picker-other')).toBeNull();
 
     fixture.componentRef.setInput('otherUnread', 4);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('+4 en otros');
-  });
-
-  it('moves the active option with the arrow keys', () => {
-    trigger().click();
-    fixture.detectChanges();
-
-    expect(options()[0].tabIndex).toBe(0);
-
-    pressKey('ArrowDown');
-
-    expect(options()[1].tabIndex).toBe(0);
-    expect(options()[0].tabIndex).toBe(-1);
-    expect(document.activeElement).toBe(options()[1]);
-
-    pressKey('ArrowUp');
-
-    expect(options()[0].tabIndex).toBe(0);
-    expect(document.activeElement).toBe(options()[0]);
+    expect(element.querySelector('.picker-other')?.textContent).toContain('+4 en otros');
   });
 });

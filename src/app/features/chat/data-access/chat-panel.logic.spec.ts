@@ -452,7 +452,7 @@ describe('chat panel people search', () => {
   it('excludes the people the directory hides', () => {
     const roster = [
       rosterPerson('ana', 'Ana Uno', 'STUDENT'),
-      rosterPerson('luis', 'Ana Luis', 'PROFESSOR'),
+      rosterPerson('luis', 'Ana Luis', 'STUDENT'),
     ];
     const offers = [offer('ana', 'HIDDEN')];
 
@@ -478,6 +478,25 @@ describe('chat panel people search', () => {
     const results = searchPeople(searchArgs({ conversations, query: 'ana' }));
 
     expect(results[0].existingConversationId).toBe('conv-1');
+  });
+
+  it('marks an admin room that has no course as the existing one', () => {
+    const conversations = [direct('conv-staff', null, ['me', 'luis'])];
+
+    const results = searchPeople(
+      searchArgs({
+        courseId: 'staff',
+        actor: { id: 'me', role: 'ADMIN' },
+        roster: [
+          rosterPerson('me', 'Ada Admin', 'ADMIN'),
+          rosterPerson('luis', 'Luis Gómez', 'PROFESSOR'),
+        ],
+        conversations,
+        query: 'luis',
+      }),
+    );
+
+    expect(results[0].existingConversationId).toBe('conv-staff');
   });
 
   it('ignores a conversation of another course when looking for the existing one', () => {

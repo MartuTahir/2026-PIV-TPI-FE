@@ -75,8 +75,44 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(text('.section-title')).toBe('Unidad 1');
+    expect(host().querySelector('h3.section-title')).toBeTruthy();
+    expect(host().querySelector('svg.section-chevron')).toBeTruthy();
     expect(text('.section-description')).toContain('Fundamentos');
     expect(text('.section-index').trim()).toBe('01');
+  });
+
+  it('shows the visibility of the section and its subsections by default', () => {
+    fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(text('.section-heading generic-badge')).toContain('Visible');
+    expect(text('.subsection-heading generic-badge')).toContain('Oculta');
+  });
+
+  it('hides the visibility of the section and its subsections in the student view', () => {
+    fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-heading generic-badge')).toBeNull();
+    expect(host().querySelector('.subsection-heading generic-badge')).toBeNull();
+    expect(text('.subsection-card')).toContain('Material teórico');
+  });
+
+  it('keeps the out-of-index badge in the student view', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        navigation: { ...SECTION.settings.navigation, displayInCourseIndex: false },
+      },
+    });
+    fixture.componentRef.setInput('studentView', true);
+    fixture.detectChanges();
+
+    expect(host().querySelectorAll('.section-heading generic-badge').length).toBe(1);
   });
 
   it('hides the write menus for a read-only role', () => {
@@ -89,10 +125,11 @@ describe('GeneralSectionCardComponent', () => {
 
   it('edits the roadmap nodes of the section for whoever can write the course', () => {
     fixture.componentRef.setInput('canWrite', true);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(host().querySelector('app-roadmap-section-nodes')).not.toBeNull();
-    expect(text('app-roadmap-section-nodes h4')).toContain('Nodos');
+    expect(text('app-roadmap-section-nodes .nodes-heading')).toContain('Nodos');
   });
 
   it('opens the challenge dialog of the section from «Añadir contenido», without leaving the page', () => {
@@ -100,7 +137,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(action => emitted.push(action));
-    const resources = { addChallenge: vi.fn<() => void>() };
+    const resources = { addChallenge: vi.fn<() => void>(), addContent: vi.fn(() => false) };
 
     fixture.componentInstance.onContentAction(
       SECTION,
@@ -115,6 +152,38 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
+  });
+
+  it('opens the node dialog on a new reading from «Actividad o recurso» when the section is a roadmap unit', () => {
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+    const emitted: SectionCardAction[] = [];
+    fixture.componentInstance.action.subscribe(action => emitted.push(action));
+    const resources = { addChallenge: vi.fn<() => void>(), addContent: vi.fn(() => true) };
+
+    fixture.componentInstance.onContentAction(
+      SECTION,
+      { id: 'add-resource', label: 'Actividad o recurso' },
+      resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
+    );
+
+    expect(resources.addContent).toHaveBeenCalledTimes(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it('keeps the native drag of a node row away from the cdkDrag of the section card', () => {
+    // cdkDrag cancels every native dragstart that reaches the card: the node rows would not move.
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+    const reachedCard = vi.fn<() => void>();
+    host().addEventListener('dragstart', reachedCard);
+
+    host()
+      .querySelector('.section-expanded')
+      ?.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+
+    expect(reachedCard).not.toHaveBeenCalled();
   });
 
   it('shows no roadmap nodes to whoever cannot write the course', () => {
@@ -183,6 +252,7 @@ describe('GeneralSectionCardComponent', () => {
   it('lists a subsection under its parent with its own menu and no third nesting level', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     expect(text('.subsection-card')).toContain('Material teórico');
@@ -198,13 +268,22 @@ describe('GeneralSectionCardComponent', () => {
     ]);
   });
 
-  it('offers view, settings, visibility and delete for each section', () => {
+  it('offers view, settings, unit rules, visibility and delete for each section', () => {
     const items = fixture.componentInstance.sectionActionItems(SECTION);
 
-    expect(items.map(item => item.id)).toEqual(['view', 'settings', 'visibility', 'delete']);
+    expect(items.map(item => item.id)).toEqual([
+      'view',
+      'settings',
+      'unit-rules',
+      'visibility',
+      'delete',
+    ]);
+    expect(items.find(item => item.id === 'unit-rules')?.label).toBe('Reglas de la unidad');
     expect(items.find(item => item.id === 'visibility')?.label).toBe('Ocultar');
     expect(
-      fixture.componentInstance.sectionActionItems({ ...SECTION, isVisible: false })[2].label,
+      fixture.componentInstance
+        .sectionActionItems({ ...SECTION, isVisible: false })
+        .find(item => item.id === 'visibility')?.label,
     ).toBe('Mostrar');
   });
 
@@ -222,6 +301,7 @@ describe('GeneralSectionCardComponent', () => {
       [SECTION.id]: ['Bloqueada hasta el 01/11/2026.'],
       [SUBSECTION.id]: ['Bloqueada para quienes no pertenezcan al grupo 2W2.'],
     });
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
     const blocks = host().querySelectorAll('.section-restrictions');
@@ -236,17 +316,36 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-restrictions')).toBeNull();
   });
 
-  it('labels the display style of the section', () => {
-    const component = fixture.componentInstance;
+  it('does not render obsolete section-meta captions', () => {
+    fixture.detectChanges();
 
-    expect(component.displayStyleLabel('BANNER')).toBe('banner');
-    expect(component.displayStyleLabel('COMPACT')).toBe('compacto');
-    expect(component.displayStyleLabel('CARD')).toBe('tarjeta');
+    expect(host().querySelector('.section-meta')).toBeNull();
+  });
+
+  it('renders section HTML content as markup regardless of API format casing', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: {
+          ...SECTION.settings.content,
+          format: 'html' as unknown as 'HTML',
+          html: '<p>Texto destacado</p><ul><li>Primer punto</li></ul>',
+        },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-content p')?.textContent).toBe('Texto destacado');
+    expect(host().querySelector('.section-content ul li')?.textContent).toBe('Primer punto');
+    expect(host().querySelector('.section-content')?.textContent).not.toContain('<p>');
   });
 
   it('emits the picked entry together with the section it belongs to', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(event => emitted.push(event));
@@ -263,5 +362,93 @@ describe('GeneralSectionCardComponent', () => {
       { section: SECTION, item },
       { section: SUBSECTION, item },
     ]);
+  });
+
+  it('starts collapsed by default when entering a course', () => {
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
+    const details = host().querySelector<HTMLDetailsElement>('details.section-disclosure');
+    expect(details?.open).toBe(false);
+  });
+
+  it('preserves user collapsed state when section input is updated', () => {
+    fixture.detectChanges();
+    fixture.componentInstance.setSectionExpanded({
+      currentTarget: { open: true },
+    } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+
+    // Simulate backend reload with a new object reference after reordering
+    fixture.componentRef.setInput('section', { ...SECTION, orderIndex: 3 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+  });
+
+  it('prevents summary toggle when mouse was dragged or held down', () => {
+    fixture.detectChanges();
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    // Simulate pointer down and pointer move (drag movement > 4px)
+    fixture.componentInstance.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    fixture.componentInstance.onSummaryPointerMove(
+      new PointerEvent('pointermove', { clientX: 110, clientY: 110 }),
+    );
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('prevents summary toggle when isDragging input is true', () => {
+    fixture.componentRef.setInput('isDragging', true);
+    fixture.detectChanges();
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
+  it('allows summary toggle when click was a normal quick click without drag', () => {
+    fixture.detectChanges();
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+
+    // Pointer down and up at same location without significant time
+    fixture.componentInstance.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    fixture.componentInstance.onSummaryPointerMove(
+      new PointerEvent('pointermove', { clientX: 101, clientY: 101 }),
+    );
+
+    fixture.componentInstance.onSummaryClick(event);
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
+  });
+
+  it('displays descriptive stats for subsections and fallback activities', () => {
+    fixture.componentRef.setInput('subsections', [SUBSECTION]);
+    fixture.detectChanges();
+
+    const stats = text('.section-stats');
+    expect(stats).toContain('1 subsección');
+    expect(stats).toContain('2 actividades');
+  });
+
+  it('displays multiple subsections plural correctly', () => {
+    fixture.componentRef.setInput('subsections', [
+      SUBSECTION,
+      { ...SUBSECTION, id: 'subsection-2', title: 'Práctica' },
+    ]);
+    fixture.detectChanges();
+
+    const stats = text('.section-stats');
+    expect(stats).toContain('2 subsecciones');
   });
 });

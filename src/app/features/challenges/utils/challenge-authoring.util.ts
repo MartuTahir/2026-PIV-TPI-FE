@@ -1,5 +1,5 @@
 import { SettingsContext } from '../types/challenge-settings';
-import { Challenge } from '../types/challenge-response';
+import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
 export const CHALLENGE_DESCRIPTION_MAX = 500;
@@ -53,14 +53,21 @@ export function toDateTimeLocal(value: string | null | undefined): string {
   return (value ?? '').slice(0, 16);
 }
 
+/** Local `YYYY-MM-DD` of the given moment, the value and `min` a `date` input expect. */
+export function localDateOf(moment: Date = new Date()): string {
+  const month = String(moment.getMonth() + 1).padStart(2, '0');
+  const day = String(moment.getDate()).padStart(2, '0');
+  return `${moment.getFullYear()}-${month}-${day}`;
+}
+
 /** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
-export type DueDateProblem = '' | 'deadlineRequired' | 'deadlinePast';
+export type DueDateProblem = '' | 'deadlinePast';
 
 /**
- * Mirrors the engine rule for creation and edits (G09-HU33): the due date is required, and a new
- * or moved one must lie after `now`. Keeping the loaded deadline is fine even after it passed; on
- * creation there is none (`loaded` is null). The browser reads a `datetime-local` value as local
- * time.
+ * Mirrors the engine rule (G09-HU39): the due date is optional and belongs to the attempt, not to
+ * the catalog. Empty is always valid and clears it; a new or moved one must lie after `now`.
+ * Keeping the loaded deadline is fine even after it passed. The browser reads a `datetime-local`
+ * value as local time.
  */
 export function dueDateProblem(
   input: string,
@@ -68,7 +75,7 @@ export function dueDateProblem(
   now: number = Date.now(),
 ): DueDateProblem {
   if (!input) {
-    return 'deadlineRequired';
+    return '';
   }
   if (input === toDateTimeLocal(loaded)) {
     return '';
@@ -137,11 +144,27 @@ export function wholeNumberOrNull(raw: string): number | null {
 export function settingsContext(
   retries: string,
   approvalThreshold: string,
-  mandatory: boolean,
+  baseXp: number | null = null,
 ): SettingsContext {
   return {
     retries: wholeNumberOrNull(retries),
     approvalThreshold: wholeNumberOrNull(approvalThreshold),
-    mandatory,
+    baseXp,
   };
+}
+
+/** Key of each difficulty in the Backoffice experience table (PAR-01). */
+const XP_KEYS: Record<ChallengeDifficulty, string> = {
+  BASIC: 'easy',
+  MEDIUM: 'medium',
+  ADVANCED: 'hard',
+};
+
+/** Experience Backoffice gives for a difficulty, or null when the table does not say. */
+export function baseXpFor(
+  xpByDifficulty: Readonly<Record<string, number>> | null | undefined,
+  difficulty: ChallengeDifficulty,
+): number | null {
+  const value = xpByDifficulty?.[XP_KEYS[difficulty]];
+  return typeof value === 'number' && value > 0 ? value : null;
 }

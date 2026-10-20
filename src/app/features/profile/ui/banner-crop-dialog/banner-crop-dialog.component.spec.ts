@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { BannerCropDialogComponent } from './banner-crop-dialog.component';
@@ -25,6 +25,13 @@ interface CropDialogInternals {
 describe('BannerCropDialogComponent interactions', () => {
   let fixture: ComponentFixture<BannerCropDialogComponent>;
   let component: CropDialogInternals;
+
+  // The stubbed ResizeObserver has no unobserve, so leaving it in place breaks later specs of
+  // the same worker that use the real API.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   beforeEach(() => {
     vi.stubGlobal(

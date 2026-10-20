@@ -6,7 +6,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -15,6 +14,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
@@ -28,14 +28,14 @@ import {
 } from '../../services/report-export.models';
 
 /** Badge tone of each export status. */
-type StatusTone = 'cyan' | 'gold' | 'green' | 'red' | 'neutral';
+type StatusTone = 'primary' | 'gold' | 'success' | 'danger' | 'neutral';
 
 /** Readable label and tone of each export status. */
 const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone }> = {
-  PENDING: { label: 'Pendiente', tone: 'cyan' },
+  PENDING: { label: 'Pendiente', tone: 'primary' },
   PROCESSING: { label: 'Procesando', tone: 'gold' },
-  COMPLETED: { label: 'Listo', tone: 'green' },
-  FAILED: { label: 'Falló', tone: 'red' },
+  COMPLETED: { label: 'Listo', tone: 'success' },
+  FAILED: { label: 'Falló', tone: 'danger' },
   EXPIRED: { label: 'Vencido', tone: 'neutral' },
 };
 
@@ -50,12 +50,12 @@ const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone 
   selector: 'app-report-export-panel',
   standalone: true,
   imports: [
+    CoursePickerComponent,
     DatePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
-    GenericInput,
     GenericRadioGroup,
     GenericSelect,
     GenericSpinner,
@@ -80,6 +80,9 @@ export class ReportExportPanelComponent {
 
   /** Export that just became ready, shown as a notice with its download link (#299). */
   readonly readyJob = input<ReportExportJob | null>(null);
+
+  /** Names of the courses by id: an export is shown by the name of its course, never by its id. */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Emits when the admin closes the ready notice. */
   readonly readyDismissed = output<void>();
@@ -116,7 +119,7 @@ export class ReportExportPanelComponent {
   /** Report selected in the form. */
   readonly selectedType = signal<ReportExportType>('COHORT_SUMMARY');
 
-  /** Course typed in the form. */
+  /** Id of the course picked in the form; empty for the whole platform. */
   readonly courseId = signal('');
 
   /** Validation message of the course field. */
@@ -133,9 +136,20 @@ export class ReportExportPanelComponent {
     }
   }
 
-  onCourseInput(value: string): void {
+  onCourseChange(value: string): void {
     this.courseId.set(value);
     this.courseError.set(null);
+  }
+
+  /**
+   * What the panel says about the course of an export: its name, or the whole platform with none.
+   *
+   * @param courseId id of the course of the export; null for the whole platform.
+   */
+  courseLabel(courseId: string | null): string {
+    return courseId === null
+      ? 'Toda la plataforma'
+      : (this.courseNames().get(courseId) ?? 'Curso sin nombre');
   }
 
   onFormatChange(value: string | undefined): void {

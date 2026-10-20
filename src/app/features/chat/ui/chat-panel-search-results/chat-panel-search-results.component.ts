@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import {
   GenericAvatar,
-  GenericBadge,
   GenericButtonStyle,
   GenericEmptyState,
   GenericSkeleton,
@@ -10,6 +9,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import type { PanelSearchResult } from '../../data-access/chat-panel.models';
+import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 
 /**
  * Results of the people search of the floating chat panel.
@@ -21,14 +21,7 @@ import type { PanelSearchResult } from '../../data-access/chat-panel.models';
 @Component({
   selector: 'app-chat-panel-search-results',
   standalone: true,
-  imports: [
-    GenericAvatar,
-    GenericBadge,
-    GenericButtonStyle,
-    GenericEmptyState,
-    GenericSkeleton,
-    TPipe,
-  ],
+  imports: [GenericAvatar, GenericButtonStyle, GenericEmptyState, GenericSkeleton, TPipe],
   templateUrl: './chat-panel-search-results.component.html',
   styleUrl: './chat-panel-search-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +36,9 @@ export class ChatPanelSearchResultsComponent {
   readonly busy = input(false);
 
   readonly personSelect = output<PanelSearchResult>();
+
+  /** Screen-reader label of a role. The row keeps the colour cue and the name. */
+  protected readonly roleLabelKey = chatRoleLabelKey;
 
   /**
    * Dictionary key of the secondary line of a row: a closed room is read-only and

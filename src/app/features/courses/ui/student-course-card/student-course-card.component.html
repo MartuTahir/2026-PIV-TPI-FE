@@ -4,7 +4,7 @@
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
-    [style.--cohort-color]="course().color || null"
+    [style.--cohort-color]="course().color | visionColor"
   >
     <div class="row-main">
       <header class="row-header">
@@ -61,6 +61,16 @@
         <generic-icon name="star" [size]="14" />
         {{ 'courses.card.roadmap' | t }}
       </generic-button>
+      <a
+        genericButton
+        variant="secondary"
+        size="sm"
+        [routerLink]="['/ranking', course().id]"
+        [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
+      >
+        <generic-icon name="trophy" [size]="16" />
+        {{ 'courses.card.ranking' | t }}
+      </a>
       <generic-button
         variant="primary"
         size="sm"
@@ -74,15 +84,6 @@
           <path d="m12 5 7 7-7 7" />
         </svg>
       </generic-button>
-      <generic-button
-        variant="secondary"
-        size="sm"
-        type="button"
-        [ariaLabel]="'courses.studentCard.chatAria' | t: { name: course().name }"
-        (click)="chatOpened.emit(course().id)"
-      >
-        {{ 'courses.studentCard.chat' | t }}
-      </generic-button>
     </div>
 
     <app-external-groups-panel class="row-groups" [courseId]="course().id" [canConfigure]="false" />
@@ -93,13 +94,17 @@
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
-    [style.--cohort-color]="course().color || null"
+    [style.--cohort-color]="course().color | visionColor"
   >
     <header class="tile-head">
       <div class="header-main">
         <h2 class="course-name" [title]="course().name">
           @if (course().color) {
-            <span class="color-mark" [style.background]="course().color" aria-hidden="true"></span>
+            <span
+              class="color-mark"
+              [style.background]="course().color | visionColor"
+              aria-hidden="true"
+            ></span>
           }
           {{ course().name }}
         </h2>
@@ -158,6 +163,7 @@
 
     <footer class="tile-foot grid-foot">
       <generic-button
+        block
         class="action-roadmap"
         variant="gold"
         size="sm"
@@ -168,7 +174,20 @@
         <generic-icon name="star" [size]="14" />
         {{ 'courses.card.roadmap' | t }}
       </generic-button>
+      <a
+        genericButton
+        block
+        class="action-ranking"
+        variant="secondary"
+        size="sm"
+        [routerLink]="['/ranking', course().id]"
+        [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
+      >
+        <generic-icon name="trophy" [size]="16" />
+        {{ 'courses.card.ranking' | t }}
+      </a>
       <generic-button
+        block
         variant="primary"
         size="sm"
         type="button"
@@ -180,15 +199,6 @@
           <path d="M5 12h14" />
           <path d="m12 5 7 7-7 7" />
         </svg>
-      </generic-button>
-      <generic-button
-        variant="secondary"
-        size="sm"
-        type="button"
-        [ariaLabel]="'courses.studentCard.chatAria' | t: { name: course().name }"
-        (click)="chatOpened.emit(course().id)"
-      >
-        {{ 'courses.studentCard.chat' | t }}
       </generic-button>
     </footer>
   </article>

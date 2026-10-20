@@ -6,6 +6,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseGeneralLink } from '../../data-access/cohort-settings.models';
 
+/** Maximum character length allowed for a general link's description. */
+export const MAX_LINK_DESCRIPTION_LENGTH = 150;
+
 /**
  * Presentational component to manage and display course general links
  * (e.g. Discord, Drive, WhatsApp, YouTube) with name, description, and link.
@@ -21,6 +24,7 @@ import { CourseGeneralLink } from '../../data-access/cohort-settings.models';
 export class CohortGeneralLinksComponent {
   private readonly i18n = inject(I18nPort);
 
+  readonly maxDescriptionLength = MAX_LINK_DESCRIPTION_LENGTH;
   readonly links = input<CourseGeneralLink[]>([]);
   readonly disabled = input<boolean>(false);
 
@@ -71,6 +75,13 @@ export class CohortGeneralLinksComponent {
 
     if (!name) {
       this.formError.set(this.i18n.t('courses.links.nameRequired'));
+      return;
+    }
+
+    if (description.length > MAX_LINK_DESCRIPTION_LENGTH) {
+      this.formError.set(
+        this.i18n.t('courses.links.descriptionTooLong', { max: MAX_LINK_DESCRIPTION_LENGTH }),
+      );
       return;
     }
 

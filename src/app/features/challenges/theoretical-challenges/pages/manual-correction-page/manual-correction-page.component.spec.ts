@@ -177,6 +177,19 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('No tenés respuestas para corregir');
   });
 
+  it('keeps the theoretical menu by default and hides it when mounted from a course', () => {
+    pendingValue.set([]);
+
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-theory-nav')).not.toBeNull();
+
+    fixture.componentRef.setInput('showTheoryNav', false);
+    fixture.detectChanges();
+    expect(host.querySelector('app-theory-nav')).toBeNull();
+    expect(text(fixture)).toContain('No tenés respuestas para corregir');
+  });
+
   it('HU36 CA2: settles the typed grade and reloads the queue', () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(

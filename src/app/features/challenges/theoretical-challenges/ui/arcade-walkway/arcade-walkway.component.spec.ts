@@ -6,6 +6,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
+import { PET_ART } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
@@ -434,12 +435,6 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.art().key).toBe('MEADOW');
     });
 
-    it('draws the PLATFORM world as the meadow, its cliffs having become the meadow', () => {
-      renderIn('PLATFORM');
-
-      expect(walkway.art()).toBe(sceneArt('MEADOW'));
-    });
-
     it('flips the characters of a scene whose sheets look right, to face the player', () => {
       fixture = TestBed.createComponent(ArcadeWalkwayComponent);
       fixture.componentRef.setInput('questions', many);
@@ -482,22 +477,22 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.character(0)).toBe(sceneArt('CEMETERY').characters[0]);
     });
 
-    it('draws the medieval world with its own layers and creatures', () => {
-      const host = renderIn('MEDIEVAL');
+    it('draws the desert world with its own layers and creatures', () => {
+      const host = renderIn('DESERT');
       const layers = Array.from(host.querySelectorAll<HTMLElement>('.layer'));
 
-      expect(layers.length).toBe(sceneArt('MEDIEVAL').layers.length);
-      expect(layers[0].style.backgroundImage).toContain('castle/background/layer-1.png');
+      expect(layers.length).toBe(sceneArt('DESERT').layers.length);
+      expect(layers[0].style.backgroundImage).toContain('pyramids/background/layer-1.png');
       // The creatures already look left, toward the player.
       expect(host.querySelector('.npc.flip')).toBeNull();
     });
 
     it('takes turns among the characters of the scene and plays each sheet with its frames', () => {
-      renderIn('MEDIEVAL');
-      const characters = sceneArt('MEDIEVAL').characters;
+      renderIn('DESERT');
+      const characters = sceneArt('DESERT').characters;
 
       expect(walkway.character(characters.length)).toBe(characters[0]);
-      expect(walkway.spriteStyle(characters[1].idle)['--frames']).toBe('8');
+      expect(walkway.spriteStyle(characters[1].idle)['--frames']).toBe('2');
     });
   });
 
@@ -505,7 +500,7 @@ describe('ArcadeWalkwayComponent', () => {
     const renderWith = (pet: StudentPet | null): HTMLElement => {
       fixture = TestBed.createComponent(ArcadeWalkwayComponent);
       fixture.componentRef.setInput('questions', questions);
-      fixture.componentRef.setInput('world', 'MEDIEVAL');
+      fixture.componentRef.setInput('world', 'MEADOW');
       fixture.componentRef.setInput('pet', pet);
       fixture.detectChanges();
       walkway = fixture.componentInstance;
@@ -513,13 +508,13 @@ describe('ArcadeWalkwayComponent', () => {
     };
 
     it("plays the student with their pet, sized to the scene's pixels", () => {
-      const host = renderWith({ kind: 'CHICKEN', color: 'WHITE' });
+      const host = renderWith({ kind: 'CHICKEN', color: 'A' });
       const player = host.querySelector<HTMLElement>('.player')!;
 
       expect(player.querySelector<HTMLElement>('.sprite')?.style.backgroundImage).toContain(
         'pets/chicken-idle.png',
       );
-      expect(player.style.getPropertyValue('--sprite')).toBe(`${sceneArt('MEDIEVAL').petSize}cqh`);
+      expect(player.style.getPropertyValue('--sprite')).toBe(`${sceneArt('MEADOW').petSize}cqh`);
     });
 
     it('puts a walking pet down on the floor, and leaves a flying one in the air', () => {
@@ -533,18 +528,35 @@ describe('ArcadeWalkwayComponent', () => {
       expect(ground(null)).toBe('0');
     });
 
-    it('draws every pet roadmap offers today', () => {
+    it('draws every pet roadmap offers', () => {
       for (const kind of PET_KINDS) {
-        expect(
-          renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage,
-        ).toContain(`pets/${kind.toLowerCase()}-idle.png`);
+        const image = renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style
+          .backgroundImage;
+        expect(image).toContain(PET_ART[kind]!.idle.image);
       }
+    });
+
+    it('draws the B variant of the chicken and the robot, and A for the rest', () => {
+      const idle = (pet: StudentPet): string | undefined =>
+        renderWith(pet).querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage;
+
+      expect(idle({ kind: 'CHICKEN', color: 'B' })).toContain('chicken_b-idle');
+      expect(idle({ kind: 'CHICKEN', color: 'A' })).toContain('chicken-idle');
+      expect(idle({ kind: 'ROBOT', color: 'B' })).toContain('robot_b-idle');
+      expect(idle({ kind: 'ROBOT' })).toContain('robot-idle');
+    });
+
+    it('draws the flying demon for DEMON, the walking one for DEMON_WALK, and the saucer for OVNI', () => {
+      expect(PET_ART.DEMON?.idle.image).toContain('flying_demon-idle');
+      expect(PET_ART.DEMON?.ground).toBe(0);
+      expect(PET_ART.DEMON_WALK?.idle.image).toContain('/demon-idle');
+      expect(PET_ART.OVNI?.idle.image).toContain('flying_alien-idle');
     });
 
     it("falls back to the scene's character without a pet", () => {
       expect(
         renderWith(null).querySelector<HTMLElement>('.player')?.style.getPropertyValue('--sprite'),
-      ).toBe(`${sceneArt('MEDIEVAL').spriteSize}cqh`);
+      ).toBe(`${sceneArt('MEADOW').spriteSize}cqh`);
     });
   });
 
@@ -814,7 +826,7 @@ describe('ArcadeWalkwayComponent', () => {
   });
 
   describe('with a bridge', () => {
-    // Spots: planks 0-1 (first gap) and 2-4 (second gap) on the floor; then holes 5 and 6.
+    // Spots: planks 0-1 and hole 2 (first gap); planks 3-5 and hole 6 (second gap).
     const bridge: StudentQuestion = {
       itemVersionId: 4,
       statement: 'Completá',
@@ -865,7 +877,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.blocked()).toEqual([]);
     });
 
-    it('lays the planks on the floor before the drop, and the holes side by side over it', () => {
+    it('lays one short bridge per gap: its planks on the floor, then its hole over its own drop', () => {
       const host = renderBridge();
 
       expect(host.querySelectorAll('.plank').length).toBe(5);
@@ -890,7 +902,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.carried()?.label).toBe('404');
       expect(host.querySelector('.plank.carried')?.textContent).toContain('404');
 
-      standAtSpot(5);
+      standAtSpot(2);
       expect(walkway.promptLabel()).toBe('Poner «404» (E)');
       walkway.onKeyDown(key('e'));
 
@@ -921,7 +933,7 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.hole.filled')?.textContent).toContain('404');
       expect(host.querySelectorAll('.plank').length).toBe(4);
 
-      standAtSpot(5);
+      standAtSpot(2);
       expect(walkway.promptLabel()).toBe('Sacar «404» (E)');
       walkway.interact();
 
@@ -931,8 +943,8 @@ describe('ArcadeWalkwayComponent', () => {
 
     it('drops a plank back where it was', () => {
       renderBridge();
-      walkway.useSpot(0, 4);
-      walkway.useSpot(0, 4);
+      walkway.useSpot(0, 5);
+      walkway.useSpot(0, 5);
       expect(walkway.carried()).toBeNull();
     });
 
@@ -950,8 +962,8 @@ describe('ArcadeWalkwayComponent', () => {
 
       walkRight();
 
-      expect(walkway.playerX()).toBe(walkway.spotX(0, 5) - walkway.holeHalf());
-      expect(walkway.nearbySpot()).toEqual({ question: 0, spot: 5 });
+      expect(walkway.playerX()).toBe(walkway.spotX(0, 2) - walkway.holeHalf());
+      expect(walkway.nearbySpot()).toEqual({ question: 0, spot: 2 });
     });
 
     it('walks on to the edge of the second hole once the first one has its plank', () => {
@@ -973,7 +985,7 @@ describe('ArcadeWalkwayComponent', () => {
     it('crosses once the dialog fills the holes, as the walk would', () => {
       renderBridge();
       walkRight();
-      expect(walkway.playerX()).toBe(walkway.spotX(0, 5) - walkway.holeHalf());
+      expect(walkway.playerX()).toBe(walkway.spotX(0, 2) - walkway.holeHalf());
 
       fixture.componentRef.setInput('answers', { 4: { selectedIndexes: [1, 0] } });
       fixture.detectChanges();
@@ -988,19 +1000,19 @@ describe('ArcadeWalkwayComponent', () => {
 
       walkway.measure(1600);
 
-      expect(walkway.playerX()).toBe(walkway.spotX(0, 5) - walkway.holeHalf());
+      expect(walkway.playerX()).toBe(walkway.spotX(0, 2) - walkway.holeHalf());
     });
 
     it('lets the player walk out of a hole whose plank was taken out under their feet', () => {
       renderBridge({ 4: { selectedIndexes: [1, 0] } });
-      standAtSpot(5);
+      standAtSpot(2);
 
       fixture.componentRef.setInput('answers', { 4: { selectedIndexes: [-1, 0] } });
       fixture.detectChanges();
       walkway.direction.set(-1);
       walkway.advance(0.1);
 
-      expect(walkway.playerX()).toBeLessThan(walkway.spotX(0, 5) - walkway.holeHalf());
+      expect(walkway.playerX()).toBeLessThan(walkway.spotX(0, 2) - walkway.holeHalf());
     });
 
     it('goToNext shows the sign of the bridge in the way, not the next character beyond it', () => {

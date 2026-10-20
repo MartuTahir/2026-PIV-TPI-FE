@@ -1,0 +1,47 @@
+<section class="page" aria-labelledby="course-calibration-title">
+  <header class="header">
+    <generic-back-link [href]="backHref()" [label]="'courses.calibration.back' | t" />
+    <h2 id="course-calibration-title">{{ 'courses.calibration.title' | t }}</h2>
+    <p class="intro">{{ 'courses.calibration.intro' | t }}</p>
+    @if (!canWrite()) {
+      <p class="read-only">{{ 'courses.calibration.readOnly' | t }}</p>
+    }
+  </header>
+
+  @if (courseId(); as id) {
+    <generic-tabs
+      #sections
+      idPrefix="course-calibration"
+      [tabs]="tabs()"
+      [activeId]="activeTab()"
+      (tabChange)="selectTab($event.id)"
+    />
+    <div
+      role="tabpanel"
+      class="panel"
+      [id]="sections.panelId(activeTab())"
+      [attr.aria-labelledby]="sections.tabId(activeTab())"
+    >
+      @switch (activeTab()) {
+        @case ('rubric') {
+          <app-rubric-versions-tab [courseId]="id" [canWrite]="canWrite()" />
+        }
+        @case ('golden-set') {
+          <app-golden-set-versions-tab [courseId]="id" [canWrite]="canWrite()" />
+        }
+        @default {
+          <app-calibration-runs-tab
+            [courseId]="id"
+            [canWrite]="canWrite()"
+            (goToTab)="selectTab($event)"
+          />
+        }
+      }
+    </div>
+  } @else {
+    <div class="loading" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  }
+</section>

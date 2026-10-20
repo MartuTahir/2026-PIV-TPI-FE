@@ -5,7 +5,56 @@
 
 .ranking-page {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--page-gap);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.page-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.head-separator {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-h2);
+  user-select: none;
+}
+
+.head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.course-chip,
+.group-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  color: var(--tpi-text);
+}
+
+.group-chip {
+  color: var(--tpi-text-secondary);
+}
+
+.group-select {
+  min-width: 12rem;
 }
 
 /* The tone already says the zone; the status icon of the callout only added a stray "?". */
@@ -25,7 +74,7 @@
 }
 
 .me-pos {
-  font-size: 1.75rem;
+  font-size: var(--fs-h1);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -56,32 +105,13 @@
 }
 
 .me-pos small {
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
-}
-
-.how-promo {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.5rem;
-  background: var(--tpi-surface);
 }
 
 .zones-off {
   margin: 0;
   color: var(--tpi-text-secondary);
-}
-
-.how-promo summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--tpi-primary);
-}
-
-.how-promo summary:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-  border-radius: 0.25rem;
 }
 
 .how-promo p,
@@ -113,7 +143,7 @@ td {
 }
 
 th {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   color: var(--tpi-text-secondary);
 }
 
@@ -143,7 +173,7 @@ td.center {
 }
 
 .tiebreak {
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   font-weight: 400;
   color: var(--tpi-text-secondary);
 }
@@ -159,7 +189,7 @@ tr.me td {
 
 tr.zone td {
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--fs-micro);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -215,25 +245,17 @@ tr.zone.risk td {
   list-style: none;
 }
 
-.course-link {
-  display: block;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.5rem;
-  background: var(--tpi-surface);
-  color: var(--tpi-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.course-link:hover,
-.course-link:focus-visible {
-  border-color: var(--tpi-primary);
-}
-
 .who-open {
   padding: 0;
   text-align: left;
+}
+
+/* The name opens the detail, but it reads as the row's name: no underline, in any state. */
+.who-open,
+.who-open:hover,
+.who-open:active,
+.who-open:focus {
+  text-decoration: none;
 }
 
 /* The kit renders avatar images pixelated (made for the pixel sprite): real photos look jagged. */

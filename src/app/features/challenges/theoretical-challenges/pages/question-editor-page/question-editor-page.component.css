@@ -1,8 +1,5 @@
 :host {
   display: block;
-  padding: 0 1.5rem;
-  max-width: 80rem;
-  margin: 0 auto;
 }
 
 /* Same fixed frame as the quiz composition: the whole question fits the window. */
@@ -46,13 +43,6 @@
 
 .delete-action {
   margin-left: auto;
-}
-
-/* Loading & Alerts */
-.loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem;
 }
 
 /* Form: the two columns fill the space between the header and the actions */

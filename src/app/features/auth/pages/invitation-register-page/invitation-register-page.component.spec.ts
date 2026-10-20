@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { provideRouter, Router } from '@angular/router';
@@ -5,8 +6,8 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
@@ -15,6 +16,7 @@ import {
   InvitationRegisterResponse,
 } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
+import { TermsService } from '../../data-access/terms.service';
 import { InvitationRegisterPageComponent } from './invitation-register-page.component';
 
 class InvitationServiceStub {
@@ -34,12 +36,30 @@ class InvitationServiceStub {
   }
 }
 
-class AuthServiceStub {
-  readonly termsResult = of({ version: '3', texto: 'Términos vigentes' });
+const CURRENT_TERMS: TermsOfServiceDocument = {
+  versionCode: '3',
+  effectiveFrom: '2026-01-01T00:00:00Z',
+  enforcementDate: null,
+  changeSummary: 'Resumen de cambios.',
+  sections: {
+    STUDENT: 'Términos vigentes para estudiantes.',
+    PROFESSOR: 'Términos vigentes para profesores.',
+    GESTOR: 'Términos vigentes para gestores.',
+    ADMIN: 'Términos vigentes para administradores.',
+  },
+  upcoming: null,
+};
 
-  terms(): Observable<{ version: string; texto: string }> {
-    return this.termsResult;
-  }
+function stubTermsService(): TermsService {
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => CURRENT_TERMS,
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+  } as unknown as TermsService;
 }
 
 const PEEK: InvitationPeek = {
@@ -94,7 +114,7 @@ describe('InvitationRegisterPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: AuthService, useValue: new AuthServiceStub() },
+        { provide: TermsService, useValue: stubTermsService() },
         { provide: InvitationService, useValue: service },
       ],
     });
@@ -252,5 +272,13 @@ describe('InvitationRegisterPageComponent', () => {
     const { router } = setup({ withFlow: false });
 
     expect(router.navigateByUrl).toHaveBeenCalledWith('/invitation');
+  });
+  it('matches and trims outer password spaces before invitation registration', () => {
+    const { fixture, form } = setup();
+    fillValidForm(form);
+    form.controls['password'].setValue('  Password12345  ');
+    expect(form.hasError('mismatch')).toBe(false);
+    fixture.componentInstance.submit();
+    expect(service.registerCalls[0].password).toBe('Password12345');
   });
 });

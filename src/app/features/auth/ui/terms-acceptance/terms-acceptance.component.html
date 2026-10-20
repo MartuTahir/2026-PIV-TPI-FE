@@ -1,0 +1,29 @@
+@if (termsResource.isLoading()) {
+  <generic-spinner size="sm" [label]="'termsAcceptance.loading' | t" />
+} @else if (termsResource.error()) {
+  <generic-callout tone="danger">{{ 'termsAcceptance.loadError' | t }}</generic-callout>
+} @else if (termsResource.value(); as doc) {
+  @if (!summaryInside()) {
+    <p class="change-summary">{{ doc.changeSummary }}</p>
+  }
+  <generic-disclosure
+    [title]="disclosureTitle()"
+    [summary]="'termsAcceptance.viewFullSummary' | t"
+    [(open)]="expanded"
+  >
+    @if (summaryInside()) {
+      <p class="change-summary">{{ doc.changeSummary }}</p>
+    }
+    <div class="terms-text">{{ sectionText() }}</div>
+    <ng-content />
+  </generic-disclosure>
+  @if (showCheckbox()) {
+    <generic-checkbox
+      [label]="'termsAcceptance.acceptLabel' | t"
+      [checked]="checked()"
+      (checkedChange)="checked.set($event)"
+      (focusout)="checkboxBlur.emit()"
+      [error]="error()"
+    />
+  }
+}

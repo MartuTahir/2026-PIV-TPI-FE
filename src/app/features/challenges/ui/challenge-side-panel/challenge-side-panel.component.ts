@@ -16,11 +16,11 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
   GenericDisclosure,
   GenericEmptyState,
-  GenericIconButton,
+  GenericDateTimeField,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -46,6 +46,7 @@ import {
   dueDateToSend,
   formatChallengeDate,
   toDateTimeLocal,
+  baseXpFor,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
 
@@ -60,12 +61,12 @@ import {
     DatePipe,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     ChallengeSettingsFormComponent,
-    GenericCheckbox,
     GenericDisclosure,
     GenericEmptyState,
-    GenericIconButton,
+    GenericDateTimeField,
     GenericInput,
     GenericSelect,
     GenericTextarea,
@@ -122,14 +123,19 @@ export class ChallengeSidePanelComponent {
   readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly title = signal('');
   readonly description = signal('');
+  /** Backoffice experience by difficulty (PAR-01), so the settings can show experience in points. */
+  readonly xpByDifficulty = input<Readonly<Record<string, number>> | null>(null);
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal('');
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
-  readonly mandatory = signal(true);
   /** What the advanced settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+    settingsContext(
+      this.retries(),
+      this.approvalThreshold(),
+      baseXpFor(this.xpByDifficulty(), this.difficulty()),
+    ),
   );
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
   readonly previewVersion = computed(() => {
@@ -147,7 +153,7 @@ export class ChallengeSidePanelComponent {
     return settingsContext(
       String(version?.retries ?? this.challenge().retries),
       String(version?.approvalThreshold ?? this.challenge().approvalThreshold),
-      version?.mandatory ?? this.challenge().mandatory,
+      baseXpFor(this.xpByDifficulty(), version?.difficulty ?? this.challenge().difficulty),
     );
   });
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
@@ -196,7 +202,7 @@ export class ChallengeSidePanelComponent {
       : this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
   });
 
-  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  /** The engine refuses only a new or moved due date that already passed (G09-HU39). */
   readonly deadlineError = computed(() => {
     const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
     return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
@@ -241,7 +247,6 @@ export class ChallengeSidePanelComponent {
     this.approvalThreshold.set(String(item.approvalThreshold));
     this.deadline.set(toDateTimeLocal(item.dueDate));
     this.loadedDueDate.set(item.dueDate ?? null);
-    this.mandatory.set(item.mandatory);
     this.settings.set(resolveChallengeSettings(item.settings));
     this.baseVersion = item.currentVersion;
   }
@@ -260,7 +265,6 @@ export class ChallengeSidePanelComponent {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),

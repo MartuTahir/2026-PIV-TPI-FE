@@ -2,11 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
-  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -14,13 +12,17 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericPopover,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
@@ -37,7 +39,8 @@ const PANEL_PAGE_SIZE = 20;
 const HISTORY_ROUTE = '/notifications';
 
 /**
- * Bell trigger and floating history panel, with the compact filters.
+ * Bell trigger and floating history panel, with the compact filters. The kit GenericPopover
+ * anchors the panel and handles Escape, outside clicks and the focus return to the bell.
  * Mount it from the shell when the navbar is allowed to change.
  */
 @Component({
@@ -47,15 +50,15 @@ const HISTORY_ROUTE = '/notifications';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
+    GenericPopover,
     GenericSpinner,
+    CountBubbleDirective,
     NotificationFiltersComponent,
     TPipe,
   ],
   providers: [UserLookupService],
-  host: {
-    '(document:keydown)': 'onEscape($event)',
-  },
   templateUrl: './notification-bell.component.html',
   styleUrl: './notification-bell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,7 +69,15 @@ export class NotificationBellComponent {
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
-  private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
+
+  /**
+   * Chat notices stay in the list only for a role that has the panel. Anyone else
+   * would have nowhere to open them.
+   */
+  protected readonly visibleNotifications = computed(() => {
+    const items = this.service.notifications();
+    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
+  });
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
@@ -109,24 +120,24 @@ export class NotificationBellComponent {
     return this.service.isPanelOpen();
   }
 
-  /** Closes the open panel and returns focus to the bell (BDD scenario 3). */
-  onEscape(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || !this.isPanelOpen()) {
-      return;
-    }
-    event.preventDefault();
-    this.service.closePanel();
-    this.bellButton().nativeElement.focus();
-  }
-
-  toggle(): void {
-    if (this.service.isPanelOpen()) {
+  /**
+   * Follows the popover: opening loads the first page and the categories; closing (the bell,
+   * Escape or a click outside, which also returns the focus to the bell) closes the panel.
+   */
+  onOpenChange(open: boolean): void {
+    if (!open) {
       this.service.closePanel();
       return;
     }
+    if (this.service.isPanelOpen()) return;
     this.service.openPanel();
     this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
     this.service.fetchCategories();
+  }
+
+  /** Asks again for the first page after a failed load. */
+  retry(): void {
+    this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
   }
 
   loadMore(): void {
@@ -165,8 +176,13 @@ export class NotificationBellComponent {
   openItem(item: UserNotification): void {
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    // A chat notification opens the floating chat panel on its conversation, not the full page.
-    if (item.targetUrl && !this.chatPanel.openFromUrl(item.targetUrl)) {
+    // A chat notice opens this panel on its conversation, including the mentioned message.
+    // A role without the panel never reaches this click: those notices are not listed.
+    if (
+      item.targetUrl &&
+      !this.chatPanel.openFromUrl(item.targetUrl) &&
+      !isChatUrl(item.targetUrl)
+    ) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }

@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
 import { UsersConsumption } from '../../data-access/ai-consumption.models';
@@ -17,9 +18,13 @@ import {
   MOCK_STUDENT,
   MOCK_USERS_PAGE,
   COURSE_UUID,
+  PROFESSOR_UUID,
+  STUDENT_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { AiConsumptionUsersPageComponent, isUuid } from './ai-consumption-users-page.component';
+import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
+import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
 interface FakeResource {
@@ -53,10 +58,16 @@ describe('AiConsumptionUsersPageComponent', () => {
   let setBudget: ReturnType<typeof vi.fn>;
   let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
+  let userRequest: ReturnType<typeof vi.fn>;
+  let userRetryFailed: ReturnType<typeof vi.fn>;
 
   async function render(
     data: UsersConsumption,
-    options?: { realCourseLookup?: boolean },
+    options?: {
+      realCourseLookup?: boolean;
+      realUserLookup?: boolean;
+      catalogNames?: [string, string][];
+    },
   ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
@@ -79,24 +90,52 @@ describe('AiConsumptionUsersPageComponent', () => {
           useValue: { usersResource: usersResourceSpy, setCourseBudget: setBudget },
         },
         { provide: ToastService, useValue: { success: toast } },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map(options?.catalogNames ?? [[COURSE_UUID, 'Programación IV']])),
+            entries: signal([
+              {
+                id: COURSE_UUID,
+                name: 'Programación IV',
+                status: 'ACTIVE',
+                startDate: '2026-03-02',
+                endDate: '2026-07-10',
+              },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
       ],
     });
-    if (!options?.realCourseLookup) {
-      moduleDef.overrideComponent(AiConsumptionUsersPageComponent, {
-        set: {
-          providers: [
-            {
-              provide: CourseLookupService,
-              useValue: {
-                names: signal(new Map<string, string>()),
-                request: vi.fn(),
-                label: vi.fn((id: string) => id),
+    userRequest = vi.fn();
+    userRetryFailed = vi.fn();
+    moduleDef.overrideComponent(AiConsumptionUsersPageComponent, {
+      set: {
+        providers: [
+          options?.realCourseLookup
+            ? CourseLookupService
+            : {
+                provide: CourseLookupService,
+                useValue: {
+                  names: signal(new Map<string, string>()),
+                  request: vi.fn(),
+                  label: vi.fn((id: string) => id),
+                },
               },
-            },
-          ],
-        },
-      });
-    }
+          options?.realUserLookup
+            ? UserLookupService
+            : {
+                provide: UserLookupService,
+                useValue: {
+                  users: signal(new Map<string, UserLookup>()),
+                  request: userRequest,
+                  retryFailed: userRetryFailed,
+                },
+              },
+        ],
+      },
+    });
     await moduleDef.compileComponents();
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
@@ -117,14 +156,14 @@ describe('AiConsumptionUsersPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('reads the students tab first with the page size fixed at 50', async () => {
+  it('reads the students tab first with the page size fixed at 10', async () => {
     // GIVEN / WHEN
     await render(answer());
 
     // THEN
     expect(component.role()).toBe('STUDENT');
     expect(component.query().role).toBe('STUDENT');
-    expect(component.query().size).toBe(50);
+    expect(component.query().size).toBe(10);
     expect(component.query().includeNonAi).toBe(false);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Usuarios y total del curso');
@@ -143,24 +182,64 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(query.page).toBe(0);
   });
 
-  it('only filters by a complete and valid course UUID, and clears otherwise', async () => {
-    // GIVEN / WHEN
-    await render(answer());
-    component.onCourseChange('abc');
+  describe('course filter', () => {
+    const picker = (): HTMLInputElement =>
+      host().querySelector<HTMLInputElement>('app-course-picker input')!;
 
-    // THEN
-    expect(component.courseCohortId()).toBeNull();
-    expect(component.courseError()).not.toBe('');
+    it('is picked by name from the list of courses, never typed as an identifier', async () => {
+      // GIVEN / WHEN
+      await render(answer());
 
-    // AND WHEN: a full UUID is typed
-    component.onCourseChange(COURSE_UUID);
-    expect(component.courseCohortId()).toBe(COURSE_UUID);
-    expect(component.courseError()).toBe('');
+      // THEN
+      expect(host().querySelector('app-course-picker')).not.toBeNull();
+      expect(text()).not.toContain('UUID');
+      picker().click();
+      fixture.detectChanges();
+      expect(
+        Array.from(host().querySelectorAll('[role="option"]')).map(o => o.textContent?.trim()),
+      ).toEqual(['Todos los cursos', 'Programación IV']);
+    });
 
-    // AND WHEN: cleared
-    component.clearCourse();
-    expect(component.courseCohortId()).toBeNull();
-    expect(component.courseId()).toBe('');
+    it('starts with every course', async () => {
+      // GIVEN / WHEN
+      await render(answer());
+
+      // THEN
+      expect(component.courseCohortId()).toBeNull();
+      expect(picker().value).toBe('Todos los cursos');
+    });
+
+    it('filters by the course picked and returns to page one', async () => {
+      // GIVEN
+      await render(answer());
+      component.page.set(2);
+
+      // WHEN: the admin picks a course from the list
+      picker().click();
+      fixture.detectChanges();
+      Array.from(host().querySelectorAll<HTMLElement>('[role="option"]'))
+        .find(option => option.textContent?.trim() === 'Programación IV')!
+        .click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.courseCohortId()).toBe(COURSE_UUID);
+      expect(component.query().courseCohortId).toBe(COURSE_UUID);
+      expect(component.page()).toBe(0);
+    });
+
+    it('goes back to every course when the whole platform is picked', async () => {
+      // GIVEN
+      await render(answer());
+      component.onCourseChange(COURSE_UUID);
+
+      // WHEN
+      component.onCourseChange('');
+
+      // THEN
+      expect(component.courseCohortId()).toBeNull();
+      expect(component.query().courseCohortId).toBeUndefined();
+    });
   });
 
   it('switching tab keeps the course and returns to page one', async () => {
@@ -218,8 +297,9 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer());
     component.reload();
 
-    // THEN
+    // THEN: the page and the user names that failed are both asked again
     expect(reloaded).toBe(1);
+    expect(userRetryFailed).toHaveBeenCalledTimes(1);
   });
 
   it('shows loading while the request is in flight', async () => {
@@ -232,9 +312,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('renders the pager with the translated labels of the kit', async () => {
-    // GIVEN / WHEN
+  it('hides the pager when every user fits in one page', async () => {
+    // GIVEN / WHEN: two users, below the page size of 10
     await render(answer());
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('renders the pager with the translated labels of the kit', async () => {
+    // GIVEN / WHEN: more users than one page holds
+    await render(answer({ page: { number: 0, size: 10, totalElements: 25, totalPages: 3 } }));
 
     // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
     expect(host().querySelector('generic-pagination')).not.toBeNull();
@@ -362,11 +450,12 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   it('renders the users table without fetching the whole directory', async () => {
-    // GIVEN / WHEN: the page never lists the whole users directory (the names are not worth
-    // the N+1); the table keeps the abbreviated ids.
+    // GIVEN / WHEN: the page never lists the whole users directory; it only asks users-service
+    // for the ids of the page, and the table keeps the abbreviated ids until a name arrives.
     await render(answer());
 
     // THEN
+    expect(userRequest).toHaveBeenCalledWith([STUDENT_UUID]);
     expect(text()).toContain('09819779\u2026');
     expect(component.problem()).toBeNull();
     expect(component.isEmpty()).toBe(false);
@@ -403,7 +492,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   it('resolves the course names of the pool cards, table and budget drawer from T02', async () => {
     // GIVEN / WHEN: the page loads with a course pool and a user in that course
-    await render(answer(), { realCourseLookup: true });
+    await render(answer(), { realCourseLookup: true, catalogNames: [] });
     http
       .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
       .flush({ courseBaseName: 'Programación IV' });
@@ -417,15 +506,73 @@ describe('AiConsumptionUsersPageComponent', () => {
       'Programación IV',
     );
   });
-});
 
-describe('isUuid', () => {
-  it('accepts canonical UUIDs and rejects broken or incomplete ids', () => {
-    // GIVEN / WHEN / THEN
-    expect(isUuid('34f19b88-1065-4f46-813c-74cf47113115')).toBe(true);
-    expect(isUuid('  09819779-7a70-424a-bb10-91a5e117498c  ')).toBe(true);
-    expect(isUuid('abc')).toBe(false);
-    expect(isUuid('34f19b88-1065-4f46')).toBe(false);
-    expect(isUuid('')).toBe(false);
+  describe('user names', () => {
+    const profileUrl = (id: string): string => `/api/users/profile/${id}`;
+
+    it('asks users-service once for each user of the page and shows the resolved name', async () => {
+      // GIVEN / WHEN: a page with a student and a professor
+      await render(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }), { realUserLookup: true });
+      http
+        .expectOne(profileUrl(STUDENT_UUID))
+        .flush({ id: STUDENT_UUID, firstNames: 'Ana María', lastNames: 'Pérez', email: null });
+      http
+        .expectOne(profileUrl(PROFESSOR_UUID))
+        .flush({ id: PROFESSOR_UUID, firstNames: 'Luis', lastNames: 'Gómez', email: null });
+      fixture.detectChanges();
+
+      // THEN: both rows show the person, the id stays as secondary data
+      expect(text()).toContain('Ana María Pérez');
+      expect(text()).toContain('Luis Gómez');
+      expect(text()).toContain('09819779\u2026');
+
+      // WHEN: the same page answers again
+      valueSignal.set(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }));
+      fixture.detectChanges();
+
+      // THEN: the ids already resolved are not asked again
+      http.expectNone(profileUrl(STUDENT_UUID));
+      http.expectNone(profileUrl(PROFESSOR_UUID));
+    });
+
+    it('keeps the fallback without breaking the page when the lookup fails, and retries on reload', async () => {
+      // GIVEN: users-service fails for the student
+      await render(answer(), { realUserLookup: true });
+      const lookup = http.expectOne(profileUrl(STUDENT_UUID));
+      lookup.flush(null, { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      // THEN: the lookup opts out of the global error toast, the row keeps "Usuario <id>" and
+      // the page does not enter its error state
+      expect(lookup.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(text()).toContain('Usuario 09819779\u2026');
+      expect(component.problem()).toBeNull();
+
+      // WHEN: the ADMIN reloads the page
+      component.reload();
+
+      // THEN: the failed name is asked again and shows once it arrives
+      http
+        .expectOne(profileUrl(STUDENT_UUID))
+        .flush({ id: STUDENT_UUID, firstNames: 'Ana María', lastNames: 'Pérez', email: null });
+      fixture.detectChanges();
+      expect(text()).toContain('Ana María Pérez');
+    });
+
+    it('does not ask again for an account users-service does not know', async () => {
+      // GIVEN: users-service has no such account
+      await render(answer(), { realUserLookup: true });
+      http
+        .expectOne(profileUrl(STUDENT_UUID))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      fixture.detectChanges();
+
+      // WHEN
+      component.reload();
+
+      // THEN: a 404 is final, the fallback stays
+      http.expectNone(profileUrl(STUDENT_UUID));
+      expect(text()).toContain('Usuario 09819779\u2026');
+    });
   });
 });

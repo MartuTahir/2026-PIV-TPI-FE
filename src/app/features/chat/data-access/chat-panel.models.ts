@@ -6,10 +6,13 @@ export type ChatPanelTab = 'individual' | 'group';
 /** What the floating chat panel shows: a list or an open conversation. */
 export type ChatPanelView = 'list' | 'conversation';
 
-/** Conversation the floating chat panel is showing. */
+/**
+ * Conversation the floating chat panel is showing. A course room may carry the message a
+ * mention notification points at, so the room opens on it (HU3/16).
+ */
 export type ChatPanelTarget =
   | { readonly kind: 'direct'; readonly conversationId: string }
-  | { readonly kind: 'course'; readonly courseId: string };
+  | { readonly kind: 'course'; readonly courseId: string; readonly messageId?: string };
 
 /**
  * One person the panel can open a direct conversation with.
@@ -37,3 +40,12 @@ export interface PanelSearchResult extends PanelDirectoryPerson {
   /** Direct room of this course with the person, or null when there is none yet. */
   readonly existingConversationId: string | null;
 }
+
+/** One person the panel lists so the caller can open or continue a direct chat. */
+export interface PanelPersonRow extends PanelSearchResult {
+  readonly unread: number;
+  readonly muted: boolean;
+}
+
+/** Roles the directory filter can show. `ALL` keeps every person the actor may talk to. */
+export type ChatRoleFilter = 'ALL' | ParticipantRole;

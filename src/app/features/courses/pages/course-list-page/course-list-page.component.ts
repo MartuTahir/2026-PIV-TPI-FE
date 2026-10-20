@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
@@ -23,7 +22,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import {
+  getCourseAccessTimestamps,
+  recordCourseAccess,
+} from '../../data-access/course-access.util';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -33,6 +37,12 @@ import {
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import {
+  errorDetail,
+  errorStatus,
+  NameConflict,
+  nameConflictOf,
+} from '../../data-access/http-error.utils';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
@@ -48,11 +58,11 @@ import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.compone
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
-  const body: unknown = error.error;
-  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
-  return typeof body.message === 'string' ? body.message : fallback;
-}
+/** i18n key of the message for a taken Course Base name or short name. */
+const SUBJECT_NAME_CONFLICT_KEYS: Partial<Record<NameConflict, string>> = {
+  COURSE_BASE_NAME_TAKEN: 'courses.list.errors.duplicateSubjectName',
+  COURSE_BASE_SHORT_NAME_TAKEN: 'courses.list.errors.duplicateSubjectShortName',
+};
 
 /** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
 const STUDENT_COHORTS_PAGE_SIZE = 100;
@@ -126,7 +136,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
-            (chatOpened)="openCourseChat($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
           />
@@ -321,6 +330,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [cloneOriginCohort]="selectedCohortToClone()"
           [submitting]="isSubmittingCohort()"
           [requestError]="cohortRequestError()"
+          [nameConflict]="cohortNameConflict()"
           (submitted)="createCourseCohort($event)"
           (cloneSubmitted)="cloneCourseCohort($event)"
           (cancelled)="closeCreateCohortModal()"
@@ -336,7 +346,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .course-page {
       display: grid;
-      gap: 1.75rem;
+      gap: var(--page-gap);
     }
 
     .pending-survey-banner {
@@ -506,15 +516,28 @@ export class CourseListPageComponent {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
+  /** Cohorts shown on the student cards: active and archived ones. */
+  private readonly studentCohorts = computed(() =>
+    this.isStudentView()
+      ? this.facade
+          .cohorts()
+          .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      : [],
+  );
+
+  /** Teaching staff of the student cohorts, so professors assigned later show up too. */
+  private readonly teachingStaff = this.service.getCohortsTeachingStaffResource(
+    computed(() => this.studentCohorts().map(cohort => cohort.id), {
+      equal: (left, right) =>
+        left.length === right.length && left.every((id, index) => id === right[index]),
+    }),
+  );
+
   /**
    * Courses of the student variant: active and archived cohorts of the authenticated user,
-   * enriched with accounting / gamification stats.
+   * enriched with accounting / gamification stats and the current teaching team.
    */
   readonly studentCourses = computed(() => {
-    if (!this.isStudentView()) {
-      return [];
-    }
-    const cohorts = this.facade.cohorts();
     const accountingData = this.accounting.userAccounting.value();
     const courseAccountingMap = new Map<string, CourseBalance>();
     accountingData?.courses.forEach(c => {
@@ -522,13 +545,18 @@ export class CourseListPageComponent {
     });
 
     const currentUser = this.auth.currentUser();
+    const staffByCohort = this.teachingStaff.value();
 
-    return cohorts
-      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
-      .map(cohort => {
-        const acc = courseAccountingMap.get(cohort.id);
-        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
-      });
+    return this.studentCohorts().map(cohort => {
+      const acc = courseAccountingMap.get(cohort.id);
+      const staff = staffByCohort?.get(cohort.id);
+      const professors = staff
+        ? cohortTeachingTeam(cohort.settings, staff).map(tutor =>
+            isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
+          )
+        : undefined;
+      return toStudentCourse(cohort, acc, professors, undefined, currentUser);
+    });
   });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
@@ -626,6 +654,17 @@ export class CourseListPageComponent {
         return nameA.localeCompare(nameB);
       });
     }
+    if (this.sort() === 'recent') {
+      const timestamps = getCourseAccessTimestamps();
+      const hasAnyTimestamp = list.some(c => (timestamps[c.id] ?? 0) > 0);
+      if (hasAnyTimestamp) {
+        return [...list].sort((a, b) => {
+          const timeA = timestamps[a.id] ?? 0;
+          const timeB = timestamps[b.id] ?? 0;
+          return timeB - timeA;
+        });
+      }
+    }
     return list;
   });
 
@@ -651,15 +690,16 @@ export class CourseListPageComponent {
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortRequestError = signal('');
+  readonly cohortNameConflict = signal(false);
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
 
   /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
-  private notifyError(error: HttpErrorResponse, fallbackKey: string, forbiddenKey: string): void {
+  private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
     this.toast.error(
-      error.status === 403
+      errorStatus(error) === 403
         ? this.i18n.t(forbiddenKey)
-        : backendErrorMessage(error, this.i18n.t(fallbackKey)),
+        : errorDetail(error, this.i18n.t(fallbackKey)),
     );
   }
 
@@ -677,6 +717,7 @@ export class CourseListPageComponent {
 
   /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
+    recordCourseAccess(cohortId);
     void this.router.navigate(['/courses', cohortId]);
   }
 
@@ -687,12 +728,8 @@ export class CourseListPageComponent {
 
   /** Same, for the student card, which already emits the cohort id. */
   onOpenRoadmapId(cohortId: string): void {
+    recordCourseAccess(cohortId);
     void this.router.navigate(['/roadmap/play', cohortId]);
-  }
-
-  /** Opens the people of this course the student can talk to. */
-  openCourseChat(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   /** Navigates home/dashboard from student breadcrumb. */
@@ -702,11 +739,13 @@ export class CourseListPageComponent {
 
   /** Navigates to the cohort detail overview page. */
   onViewCohort(cohort: CourseCohortItem): void {
+    recordCourseAccess(cohort.id);
     void this.router.navigate(['/courses', cohort.id]);
   }
 
   /** Navigates to manage cohort context (currently routes to cohort view pending subroutes). */
   onManageCohort(cohort: CourseCohortItem): void {
+    recordCourseAccess(cohort.id);
     void this.router.navigate(['/courses', cohort.id]);
   }
 
@@ -728,7 +767,7 @@ export class CourseListPageComponent {
         );
         this.reloadCohorts();
       },
-      error: (error: HttpErrorResponse) => {
+      error: (error: unknown) => {
         this.notifyError(
           error,
           'courses.list.errors.deactivateDraft',
@@ -758,7 +797,7 @@ export class CourseListPageComponent {
           this.institutionId.set(institution.id);
           this.isCreateModalOpen.set(true);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.notifyError(
             error,
             'courses.common.backendDown',
@@ -786,9 +825,13 @@ export class CourseListPageComponent {
           this.createdCourseName.set(courseBase.name);
           this.isCreateModalOpen.set(false);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
+          const conflict = nameConflictOf(error);
+          const conflictKey = conflict ? SUBJECT_NAME_CONFLICT_KEYS[conflict] : undefined;
           this.requestError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.createSubject')),
+            conflictKey
+              ? this.i18n.t(conflictKey)
+              : errorDetail(error, this.i18n.t('courses.list.errors.createSubject')),
           );
         },
       });
@@ -797,6 +840,7 @@ export class CourseListPageComponent {
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
     this.selectedCohortToClone.set(originCohort ?? null);
     this.cohortRequestError.set('');
+    this.cohortNameConflict.set(false);
     this.createdCohort.set(null);
 
     this.isLoadingCohortData.set(true);
@@ -820,7 +864,7 @@ export class CourseListPageComponent {
           this.availableProfessors.set(professors);
           this.isCreateCohortModalOpen.set(true);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.notifyError(
             error,
             'courses.list.errors.loadSubjects',
@@ -840,6 +884,7 @@ export class CourseListPageComponent {
   createCourseCohort(payload: CreateCourseCohortRequest): void {
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
+    this.cohortNameConflict.set(false);
     this.service
       .createCourseCohort(payload)
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
@@ -850,17 +895,14 @@ export class CourseListPageComponent {
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
         },
-        error: (error: HttpErrorResponse) => {
-          this.cohortRequestError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.createCourse')),
-          );
-        },
+        error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.createCourse'),
       });
   }
 
   cloneCourseCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
+    this.cohortNameConflict.set(false);
     this.service
       .cloneCourseCohort(event.originCohortId, event.payload)
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
@@ -871,11 +913,16 @@ export class CourseListPageComponent {
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
         },
-        error: (error: HttpErrorResponse) => {
-          this.cohortRequestError.set(
-            backendErrorMessage(error, this.i18n.t('courses.list.errors.cloneCourse')),
-          );
-        },
+        error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.cloneCourse'),
       });
+  }
+
+  /** A taken name is shown on the modal's name field; any other failure in its callout. */
+  private showCohortError(error: unknown, fallbackKey: string): void {
+    if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
+      this.cohortNameConflict.set(true);
+      return;
+    }
+    this.cohortRequestError.set(errorDetail(error, this.i18n.t(fallbackKey)));
   }
 }

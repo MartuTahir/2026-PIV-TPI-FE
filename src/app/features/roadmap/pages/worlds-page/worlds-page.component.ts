@@ -21,7 +21,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
   unitLockMessage,
@@ -35,13 +35,15 @@ import {
   type ArchipelagoSection,
   type ArchipelagoAtmosphere,
 } from '../../engine/archipelago-3d.service';
+import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericEmptyState,
   GenericSegmented,
   type GenericSegmentedOption,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -70,9 +72,9 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
-    GenericButtonStyle,
     GenericEmptyState,
     GenericSegmented,
+    GenericSelect,
     GenericSpinner,
     TPipe,
   ],
@@ -91,6 +93,17 @@ function supportsWebgl(): boolean {
               </h1>
             </div>
           </div>
+          @if (groupOptions().length > 1) {
+            <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
+            <div class="worlds-group">
+              <generic-select
+                [label]="'worldsPage.groupLabel' | t"
+                [options]="groupOptions()"
+                [value]="store.selectedGroupId() ?? ''"
+                (valueChange)="store.selectGroup($event)"
+              />
+            </div>
+          }
         </header>
 
         <!-- Main Navigation Area -->
@@ -103,7 +116,7 @@ function supportsWebgl(): boolean {
                 {{ 'worldsPage.hint' | t }}
               </div>
 
-              <!-- Atmosphere & Zoom Floating Controls HUD -->
+              <!-- Atmosphere Floating Controls HUD -->
               <div
                 class="worlds-atmosphere-overlay"
                 role="toolbar"
@@ -116,17 +129,6 @@ function supportsWebgl(): boolean {
                   [value]="atmosphere()"
                   (valueChange)="onAtmosphereChange($event)"
                 />
-                <button
-                  type="button"
-                  genericButton
-                  variant="secondary"
-                  (click)="resetZoom()"
-                  [title]="'worldsPage.resetZoomTitle' | t"
-                  [attr.aria-label]="'worldsPage.resetZoomTitle' | t"
-                >
-                  <span aria-hidden="true">🔍</span>
-                  <span>{{ 'worldsPage.resetZoom' | t }}</span>
-                </button>
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -171,6 +173,20 @@ function supportsWebgl(): boolean {
             <span>{{ toast() }}</span>
           </div>
         }
+      </div>
+    } @else if (store.roadmapStatus() === 'group-required') {
+      <div class="worlds-group-pick">
+        <generic-empty-state
+          [title]="'worldsPage.groupPickTitle' | t"
+          [description]="'worldsPage.groupPickBody' | t"
+        />
+        <generic-select
+          [label]="'worldsPage.groupLabel' | t"
+          [placeholder]="'worldsPage.groupPlaceholder' | t"
+          [options]="groupOptions()"
+          value=""
+          (valueChange)="store.selectGroup($event)"
+        />
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
@@ -224,6 +240,18 @@ function supportsWebgl(): boolean {
       background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
+    }
+
+    .worlds-group {
+      min-width: 12rem;
+    }
+
+    .worlds-group-pick {
+      display: grid;
+      gap: 1rem;
+      max-width: 28rem;
+      margin: 0 auto;
+      padding: 3rem 1.5rem;
     }
 
     .worlds-heading {
@@ -373,6 +401,10 @@ function supportsWebgl(): boolean {
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+  /** Groups of the student, as options of the selector (HU-44, T-33.1). */
+  protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
+    this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
+  );
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
    * towers and chests by `worldSectionOf`, so the islands, the boat and the 3D keep working as is.
@@ -391,6 +423,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly router = inject(Router);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
+  /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
+  private readonly docks = inject(ArchipelagoDockService);
 
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
@@ -443,7 +477,7 @@ export class WorldsPageComponent implements OnDestroy {
       { initialValue: '' },
     );
     this.store.open(id);
-    this.chosenId.set(this.course()?.sections[0]?.id ?? null);
+    this.chosenId.set(this.startingIsland());
 
     // Listen to section updates emitted by the teacher in real time
     this.syncSub = this.syncChannel.events$.subscribe(msg => {
@@ -470,6 +504,9 @@ export class WorldsPageComponent implements OnDestroy {
     effect(() => {
       this.store.completedNodeIds();
       this.i18n.lang();
+      // Switching groups brings another roadmap: when it lands after the progress, the islands of
+      // the previous group must not stay on screen (T-33.1).
+      this.course();
       if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();
@@ -523,7 +560,11 @@ export class WorldsPageComponent implements OnDestroy {
       sections,
       {
         onSelect: id => this.choose(id, true),
-        onDock: id => this.choose(id, false),
+        onDock: id => {
+          this.docks.remember(this.courseId, id);
+          this.choose(id, false);
+        },
+        onDeselect: () => this.closeCard(),
         onHover: (id, x, y) => {
           this.hoveredId.set(id);
           if (id && x !== undefined && y !== undefined) {
@@ -531,7 +572,8 @@ export class WorldsPageComponent implements OnDestroy {
           }
         },
       },
-      this.chosenId() ?? undefined,
+      // The chosen island, or the one the boat was docked at before entering a unit
+      this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
   }
 
@@ -555,7 +597,28 @@ export class WorldsPageComponent implements OnDestroy {
       this.choose(sections[num - 1].id, true);
     } else if (e.key === 'Enter') {
       this.enter();
+    } else if (e.key === 'Escape') {
+      this.closeCard();
     }
+  }
+
+  /**
+   * Island the archipelago opens on: the one the boat was docked at before entering a unit, if the
+   * course still has it, or the first one.
+   */
+  private startingIsland(): string | null {
+    const sections = this.course()?.sections ?? [];
+    const last = this.docks.lastOf(this.courseId);
+    return sections.find(u => u.id === last)?.id ?? sections[0]?.id ?? null;
+  }
+
+  /**
+   * Closes the unit's card: a click outside the islands, or Escape. Never while the boat docks to
+   * open that unit, so the trip is not left without its card.
+   */
+  protected closeCard(): void {
+    if (this.docking()) return;
+    this.chosenId.set(null);
   }
 
   protected choose(id: string, navigate = true): void {
@@ -572,6 +635,8 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || !uid || this.docking()) return;
     // A unit that waits for others is not entered: the card already says which ones.
     if (this.lockMessage(uid)) return;
+    // Back from the unit, the boat waits at its island
+    this.docks.remember(a.id, uid);
 
     // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
     if (this.engineStarted) {
@@ -633,12 +698,6 @@ export class WorldsPageComponent implements OnDestroy {
     this.atmosphere.set(mode);
     if (this.engineStarted) {
       this.archipelago3d.setAtmosphere(mode);
-    }
-  }
-
-  protected resetZoom(): void {
-    if (this.engineStarted) {
-      this.archipelago3d.resetCameraZoom();
     }
   }
 
@@ -719,8 +778,12 @@ export class WorldsPageComponent implements OnDestroy {
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
-    const towers = this.section(sectionId)?.modules.map(m => m.id) ?? [];
-    if (!a || towers.length === 0) return false;
+    const towers =
+      this.section(sectionId)
+        ?.modules.map(m => m.id)
+        .filter(id => !isContentStretch(id)) ?? [];
+    // A unit without challenges completes by reading its chests: it has none to pass.
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&

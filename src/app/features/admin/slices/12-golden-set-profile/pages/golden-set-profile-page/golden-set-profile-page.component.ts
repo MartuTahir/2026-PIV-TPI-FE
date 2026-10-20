@@ -3,9 +3,10 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -32,9 +33,10 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     RouterLink,
     TPipe,

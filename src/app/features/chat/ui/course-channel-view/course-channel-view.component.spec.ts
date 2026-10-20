@@ -123,6 +123,39 @@ describe('CourseChannelViewComponent', () => {
     document.body.removeChild(fixture.nativeElement);
   });
 
+  it('gives the focus to the mentioned message instead of the composer (HU3/16)', async () => {
+    fixture.componentRef.setInput('messages', [
+      { ...message, id: 'older', highlighted: true },
+      { ...message, id: 'newer' },
+    ]);
+    fixture.componentRef.setInput('showingOlder', true);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(document.activeElement).toBe(
+      element.querySelector('[data-message-id="older"] .message'),
+    );
+    expect(element.textContent).toContain('Ver los mensajes más recientes');
+
+    document.body.removeChild(fixture.nativeElement);
+  });
+
+  it('asks for the newest messages from the older window', () => {
+    fixture.componentRef.setInput('showingOlder', true);
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.jumpToLatest.subscribe(emitted);
+
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find(candidate => candidate.textContent?.includes('Ver los mensajes más recientes'));
+    button?.click();
+
+    expect(emitted).toHaveBeenCalled();
+  });
+
   it('disables the input and the send control while the channel is read-only', () => {
     fixture.componentRef.setInput('status', 'READ_ONLY');
     fixture.componentRef.setInput('readOnly', true);
@@ -142,11 +175,11 @@ describe('CourseChannelViewComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    const toggle = element.querySelector<HTMLInputElement>(
-      'app-chat-mute-toggle input[role="switch"]',
+    const toggle = element.querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
     );
 
-    expect(toggle?.checked).toBe(true);
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
     expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
       'Chat silenciado',
     );
@@ -159,7 +192,7 @@ describe('CourseChannelViewComponent', () => {
     fixture.componentInstance.mutedChange.subscribe(emitted);
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      .querySelector<HTMLButtonElement>('app-chat-mute-toggle button.chat-mute')
       ?.click();
     fixture.detectChanges();
 
@@ -183,8 +216,120 @@ describe('CourseChannelViewComponent', () => {
 
     fixture.componentInstance.submit();
 
-    expect(emitted).toHaveBeenCalledWith('hola');
+    expect(emitted).toHaveBeenCalledWith({ text: 'hola', mentions: [] });
     expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  describe('mentions (HU3/16)', () => {
+    const candidates = [
+      { userId: 'u-bruno', name: 'Bruno Pérez', role: 'STUDENT' },
+      { userId: 'u-brenda', name: 'Brenda Gil', role: 'PROFESSOR' },
+      { userId: 'u-ana', name: 'Ana Álvarez', role: 'STUDENT' },
+    ];
+
+    function field(): HTMLInputElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '.channel__composer input',
+      )!;
+    }
+
+    function type(text: string): void {
+      const input = field();
+      input.value = text;
+      input.setSelectionRange(text.length, text.length);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    function press(key: string): KeyboardEvent {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      field().dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    }
+
+    function options(): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[role="option"] .mentions-name'),
+        option => option.textContent?.trim() ?? '',
+      );
+    }
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('mentionCandidates', candidates);
+      fixture.detectChanges();
+    });
+
+    it('lists the members matching the word typed after @ and wires the combobox', () => {
+      type('hola @br');
+
+      expect(options()).toEqual(['Brenda Gil', 'Bruno Pérez']);
+      expect(field().getAttribute('role')).toBe('combobox');
+      expect(field().getAttribute('aria-expanded')).toBe('true');
+      expect(field().getAttribute('aria-activedescendant')).toBe(
+        `${fixture.componentInstance.mentionListId}-option-0`,
+      );
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[role="status"].channel__sr-only')
+          ?.textContent,
+      ).toContain('2 personas para mencionar');
+    });
+
+    it('picks with the keyboard and sends the id of the person mentioned', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.send.subscribe(emitted);
+      type('hola @br');
+
+      press('ArrowDown');
+      const enter = press('Enter');
+      fixture.componentInstance.submit();
+
+      expect(enter.defaultPrevented).toBe(true);
+      expect(emitted).toHaveBeenCalledWith({ text: 'hola @Bruno Pérez', mentions: ['u-bruno'] });
+    });
+
+    it('picks with the pointer without leaving the field', () => {
+      type('@an');
+
+      const option = (fixture.nativeElement as HTMLElement).querySelector('[role="option"]')!;
+      option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draft()).toBe('@Ana Álvarez ');
+      expect(options()).toEqual([]);
+    });
+
+    it('closes the list with Escape until another @ is typed', () => {
+      type('@br');
+
+      press('Escape');
+      expect(options()).toEqual([]);
+      expect(field().getAttribute('aria-expanded')).toBe('false');
+
+      type('@br hola @a');
+      expect(options()).toEqual(['Ana Álvarez']);
+    });
+
+    it('does not send a mention whose name was edited away', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.send.subscribe(emitted);
+      type('@br');
+      press('Enter');
+
+      type('@Bruno mirá');
+      fixture.componentInstance.submit();
+
+      expect(emitted).toHaveBeenCalledWith({ text: '@Bruno mirá', mentions: [] });
+    });
+
+    it('leaves the field a plain text box where nobody can be mentioned', () => {
+      fixture.componentRef.setInput('mentionCandidates', []);
+      fixture.detectChanges();
+      type('@br');
+
+      expect(options()).toEqual([]);
+      expect(field().hasAttribute('role')).toBe(false);
+    });
   });
 
   it('does not emit while read-only', () => {
@@ -261,6 +406,127 @@ describe('CourseChannelViewComponent', () => {
       expect(element.querySelector('.channel__heading h2')?.textContent).toContain(
         'Canal del curso',
       );
+    });
+
+    it('binds maxlength of 2000 to the composer input', () => {
+      fixture.detectChanges();
+      const genericInput = (fixture.nativeElement as HTMLElement).querySelector('generic-input');
+      const nativeInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-input input',
+      );
+      const attr =
+        nativeInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('ng-reflect-maxlength');
+      expect(attr).toBe('2000');
+    });
+
+    it('allows sending when draft trimmed length is within 2000 chars even with trailing spaces', () => {
+      fixture.detectChanges();
+      fixture.componentInstance.draft.set('a'.repeat(2000) + '   ');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSend()).toBe(true);
+    });
+  });
+
+  describe('reply (HU3/22)', () => {
+    const SERVER_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    const answered = { authorName: 'Ana Paz', text: 'prueba' };
+    const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const bar = (): Element | null => element().querySelector('app-chat-reply-bar');
+
+    it('shows no bar while nothing is answered', () => {
+      fixture.detectChanges();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('shows whom the next message answers above the text field', () => {
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+
+      expect(bar()?.textContent).toContain('Respondiendo a Ana Paz');
+      expect(bar()?.textContent).toContain('prueba');
+    });
+
+    it('hands up the cancel of the bar', () => {
+      let cancelled = 0;
+      fixture.componentInstance.replyCancel.subscribe(() => (cancelled += 1));
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+
+      element().querySelector<HTMLButtonElement>('app-chat-reply-bar button')?.click();
+
+      expect(cancelled).toBe(1);
+    });
+
+    it('gives the reply up with Escape in the text field, without closing what hosts the chat', () => {
+      let cancelled = 0;
+      fixture.componentInstance.replyCancel.subscribe(() => (cancelled += 1));
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      const stop = vi.spyOn(escape, 'stopPropagation');
+
+      element().querySelector('form')?.dispatchEvent(escape);
+
+      expect(cancelled).toBe(1);
+      expect(stop).toHaveBeenCalled();
+    });
+
+    it('leaves Escape alone when nothing is answered', () => {
+      let cancelled = 0;
+      fixture.componentInstance.replyCancel.subscribe(() => (cancelled += 1));
+      fixture.detectChanges();
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      const stop = vi.spyOn(escape, 'stopPropagation');
+
+      element().querySelector('form')?.dispatchEvent(escape);
+
+      expect(cancelled).toBe(0);
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('hands up the message the person picked to answer', () => {
+      const message: CourseChannelMessage = {
+        id: SERVER_ID,
+        text: 'Quedó cargada la nota',
+        from: 'them',
+        authorRole: 'PROFESSOR',
+        authorName: 'Ana Paz',
+        status: 'DELIVERED',
+      };
+      fixture.componentRef.setInput('messages', [message]);
+      fixture.detectChanges();
+      const picked: CourseChannelMessage[] = [];
+      fixture.componentInstance.reply.subscribe(item => picked.push(item));
+
+      element().querySelector<HTMLButtonElement>('.message__actions button')?.click();
+      fixture.detectChanges();
+      document.querySelector<HTMLButtonElement>('.message-menu__item')?.click();
+
+      expect(picked).toEqual([message]);
+    });
+
+    it('puts the focus in the text field when a reply starts', async () => {
+      document.body.append(element());
+      fixture.detectChanges();
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      fixture.componentRef.setInput('replyingTo', answered);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(element().querySelector('input'));
+      element().remove();
     });
   });
 });

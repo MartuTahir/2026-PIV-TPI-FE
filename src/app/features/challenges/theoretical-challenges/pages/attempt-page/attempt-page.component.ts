@@ -38,7 +38,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
   GenericTitle,
@@ -71,10 +71,12 @@ import {
   DraftSaved,
   StudentAnswer,
   StudentContent,
+  engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
 import { StudentPetService } from '../../data-access/student-pet';
@@ -109,6 +111,13 @@ export const SENT_MS = 1600;
  * for the student to press "Ver resultado", since the tour is what comes next (HU74).
  */
 export const ARCADE_SENT_MS = 10_000;
+
+/**
+ * HU102: how long before the deadline the last autosave has to leave, for the time the request
+ * takes. The backend takes no draft after the deadline, so a change in the last second does not
+ * wait the whole {@link AUTOSAVE_DELAY_MS}.
+ */
+export const DEADLINE_SAVE_MARGIN_MS = 300;
 
 /** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
 export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
@@ -191,7 +200,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericCallout,
     GenericIcon,
     GenericSegmented,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     GenericTooltip,
     GenericViewToggle,
@@ -221,21 +230,22 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 genericButton
                 variant="quiet"
                 size="sm"
-                iconOnly
                 type="button"
                 class="eye-toggle"
                 [class.is-off]="!timerShown()"
                 [attr.aria-pressed]="timerShown()"
-                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
+                [title]="'theoretical.attempt.timer.toggle' | t"
                 (click)="timerShown.set(!timerShown())"
               >
-                <generic-icon name="eye" [size]="18" />
+                <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
+                {{ 'theoretical.attempt.timer.show' | t }}
               </button>
               <!-- Counts against the backend's deadline: a reload does not start it over. -->
               <app-attempt-timer
                 [class.visually-hidden]="!timerShown()"
                 [closesAt]="view()?.closesAt ?? null"
                 [serverTime]="view()?.serverTime ?? null"
+                [receivedAt]="viewReceivedAt()"
                 [stopped]="submitting()"
                 (expired)="timeUp()"
               />
@@ -313,15 +323,33 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         </header>
       }
 
+      <generic-page-loading
+        [title]="'theoretical.attempt.loading' | t"
+        [level]="2"
+        [loading]="loading()"
+      />
       @if (loading()) {
-        <generic-spinner [label]="'theoretical.attempt.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'theoretical.attempt.loadErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       } @else if (needsModeChoice()) {
         <!-- The questions wait for the choice made in the modal below. -->
       } @else {
+        <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
+             so a failed request at the deadline never leaves the student without a way out. -->
+        @if (engineNotice(); as attempt) {
+          <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
+        }
+        @if (engineWaitTimedOut() && waitingForEngine()) {
+          <generic-callout tone="info" [title]="'theoretical.attempt.engineWait.timeoutTitle' | t">
+            <p>{{ 'theoretical.attempt.engineWait.timeoutText' | t }}</p>
+            <generic-button variant="secondary" (click)="retryEngineWait()">
+              {{ 'theoretical.attempt.engineWait.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
@@ -379,6 +407,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     [result]="attempt"
                     [questions]="view()?.questions ?? []"
                     [detail]="showDetail()"
+                    [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
                   @if (attempt.submitted && !showDetail()) {
                     <div class="detail-actions">
@@ -403,7 +432,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             }
           }
           @if (currentQuestion(); as question) {
-            @if (!submitted() || delivery() !== 'idle') {
+            <!-- HU102: while the engine closes the attempt, and once it closed it, its notice replaces the questions. -->
+            @if (
+              (!submitted() && !waitingForEngine() && !closedByEngine()) || delivery() !== 'idle'
+            ) {
               <!-- One question at a time in the middle of the screen, or all of them in lines (HU101). -->
               <div class="stage">
                 <!-- The questions as a left sidebar, next to the platform's own, folded to a strip. -->
@@ -417,7 +449,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     genericButton
                     variant="quiet"
                     size="sm"
-                    iconOnly
                     type="button"
                     class="side-toggle"
                     aria-controls="attempt-questions"
@@ -437,6 +468,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     >
                       <generic-icon name="chevron" [size]="16" />
                     </span>
+                    {{
+                      (sideOpen()
+                        ? 'theoretical.attempt.side.foldShort'
+                        : 'theoretical.attempt.side.unfoldShort'
+                      ) | t
+                    }}
                   </button>
                   @if (sideOpen()) {
                     <app-attempt-question-nav
@@ -493,12 +530,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
         <footer class="attempt-footer">
           @if (saveError(); as message) {
-            <generic-callout tone="red" [title]="'theoretical.attempt.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
           @if (submitError(); as message) {
-            <generic-callout tone="red" [title]="'theoretical.attempt.submitErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'theoretical.attempt.submitErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
@@ -568,17 +605,20 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         /*
          * The content area of the shell is centered and capped at 1600px: on a wide screen the page
          * reaches both edges anyway, from the rail to the right edge, by taking the difference
-         * between its box and the space right of the rail. The rail and the padding are the shell's
-         * own variables, so the page follows them if the shell changes.
+         * between its box and the space right of the rail (the padding is already inside that
+         * difference: taking it off again left the scene 32px under the rail and past the right
+         * edge). The rail and the padding are the shell's own variables, so the page follows them
+         * if the shell changes.
          */
         margin: calc(-1 * var(--shell-pad-top, 22px))
-          calc((100% - 100vw + var(--shell-rail-width, 64px)) / 2 - var(--shell-pad-inline, 32px))
+          calc((100% - 100vw + var(--shell-rail-width, 64px)) / 2)
           calc(-1 * var(--shell-pad-bottom, 32px));
         padding: 0;
         /* The scene fills the window below the top bar, whose height the shell measures. */
         --walk-height: calc(100dvh - var(--shell-header-height, 3.5rem));
         --walk-frame: 0px;
         --walk-chrome: 0px;
+        --walk-ratio: auto;
       }
 
       /* The switch over the scene: a plate that reads on any backdrop. */
@@ -802,9 +842,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         top: calc(50% - 1.75rem);
         left: 100%;
         z-index: 1;
-        width: 1.25rem;
-        height: 3.5rem;
-        padding: 0;
+        /* Vertical text keeps the tab narrow while it names its action. */
+        writing-mode: vertical-rl;
+        gap: var(--space-1);
+        min-height: 3.5rem;
+        padding: var(--space-2) var(--space-1);
         border: 1px solid var(--tpi-border);
         border-inline-start: 0;
         border-radius: 0 var(--tpi-radius-md, 8px) var(--tpi-radius-md, 8px) 0;
@@ -835,11 +877,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       /* The eye of the time, crossed out while the time is hidden. */
-      .eye-toggle {
+      .eye-icon {
         position: relative;
+        display: inline-flex;
       }
 
-      .eye-toggle.is-off::after {
+      .eye-toggle.is-off .eye-icon::after {
         position: absolute;
         inset: 50% 15%;
         height: 2px;
@@ -921,6 +964,13 @@ export class AttemptPageComponent {
 
   /** The questions and the saved draft. */
   readonly view = signal<StudentContent | null>(null);
+
+  /**
+   * HU102: the computer's clock when the view arrived, so the timer pairs it with the view's
+   * `serverTime`. The timer is created again when the mode changes (it moves into the scene) and
+   * without this it would take the server's time as current and start the count over.
+   */
+  readonly viewReceivedAt = signal<number | null>(null);
 
   /** The title of the challenge, from the engine; null until it arrives or when it does not. */
   readonly challengeTitle = signal<string | null>(null);
@@ -1226,9 +1276,9 @@ export class AttemptPageComponent {
   readonly saveTone = computed(() => {
     const state = this.saveState();
     if (state === 'error') {
-      return 'red';
+      return 'danger';
     }
-    return state === 'saved' ? 'green' : 'gold';
+    return state === 'saved' ? 'success' : 'gold';
   });
 
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -1353,11 +1403,109 @@ export class AttemptPageComponent {
   /**
    * The time is up: what is pending is saved and the attempt is submitted without asking. The
    * confirmation, if it was open, gives way to the delivery.
+   *
+   * HU102: when the engine closes the attempt itself (SUBMIT or CLOSE), the page does not submit
+   * (the backend would reject it): it stops answering and waits for the engine's closure.
    */
   timeUp(): void {
-    if (!this.submitted() && !this.submitting()) {
-      this.submit();
+    if (this.submitted() || this.submitting()) return;
+    if (engineClosesAtTimeUp(this.view()?.onTimeLimit)) {
+      clearTimeout(this.timer);
+      this.delivery.set('idle');
+      this.awaitEngineClosure();
+      return;
     }
+    this.submit();
+  }
+
+  /**
+   * HU102: the time is up and the engine closes the attempt (SUBMIT or CLOSE). The questions give
+   * way to a notice of what happens, until the result says the attempt was closed.
+   */
+  readonly waitingForEngine = computed(
+    () =>
+      engineClosesAtTimeUp(this.view()?.onTimeLimit) &&
+      (this.result()?.status === 'DEADLINE_PASSED' || this.engineClosing()),
+  );
+
+  /** HU102: set at zero, before the result comes back as DEADLINE_PASSED. */
+  private readonly engineClosing = signal(false);
+
+  /** HU102: the engine closed the attempt without a submission (CLOSE): the questions stay hidden. */
+  readonly closedByEngine = computed(() => this.result()?.status === 'CLOSED_BY_ENGINE');
+
+  /**
+   * HU102: the result whose notice tells what the engine does at time up. The classic view shows
+   * it in its own detail once the result says so; before that (the result still reads OPEN, for
+   * instance when every request failed) and in the arcade, which has no such detail, it comes here.
+   */
+  readonly engineNotice = computed<AttemptResult | null>(() => {
+    const result = this.result();
+    if (!result || result.submitted || (!this.waitingForEngine() && !this.closedByEngine())) {
+      return null;
+    }
+    if (result.status === 'OPEN') return { ...result, status: 'DEADLINE_PASSED' };
+    return this.arcade() ? result : null;
+  });
+
+  /**
+   * HU102: the page asked for the result for the whole wait and the engine has not closed the
+   * attempt yet. The student is told so and can ask again.
+   */
+  readonly engineWaitTimedOut = signal(false);
+
+  /** HU102: asks again for the engine's closure after the wait ran out. */
+  retryEngineWait(): void {
+    this.awaitEngineClosure();
+  }
+
+  /**
+   * HU102: asks for the result every few seconds until the engine closes the attempt: with
+   * SUBMIT it arrives graded (or under review) and the result dialog opens; with CLOSE it arrives
+   * as CLOSED_BY_ENGINE. A failed request is skipped, the next one tries again. When the asking
+   * runs out with the attempt still open, the page says so instead of waiting forever.
+   */
+  private awaitEngineClosure(): void {
+    const attemptId = this.attemptId();
+    const epoch = this.attemptEpoch;
+    this.engineClosing.set(true);
+    this.engineWaitTimedOut.set(false);
+    this.attempts
+      .awaitEngineClosure(attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.result.set(result);
+          if (isClosedByEngine(result)) {
+            this.closedAtTimeUp(attemptId, result);
+          }
+        },
+        complete: () => {
+          // A wait cut by a change of attempt, a restart included, is not a timeout.
+          const current = this.result();
+          if (epoch !== this.attemptEpoch || (current && isClosedByEngine(current))) return;
+          this.engineWaitTimedOut.set(true);
+        },
+      });
+  }
+
+  /**
+   * HU102: the engine closed the attempt at time up. It ends like a delivery of the student: the
+   * roadmap refreshes, FORWARD_ONLY fixes every answer and, when it was handed in, the result comes
+   * up (in the arcade with a grade, after the walkway's tour back).
+   * @param attemptId the attempt
+   * @param result    the closing result
+   */
+  private closedAtTimeUp(attemptId: string, result: AttemptResult): void {
+    this.engineClosing.set(false);
+    if (!isDevAttempt(attemptId)) {
+      this.syncChannel.broadcast({ type: 'roadmap_updated' });
+    }
+    if (!result.submitted) return;
+    if (this.forward()) {
+      this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+    }
+    this.showResultNow();
   }
 
   /**
@@ -1381,8 +1529,25 @@ export class AttemptPageComponent {
     // already on its way could drop the student's last answers.
     this.timer = setTimeout(
       () => this.flush().subscribe({ error: (error: unknown) => this.failSave(error) }),
-      AUTOSAVE_DELAY_MS,
+      this.autosaveDelay(),
     );
+  }
+
+  /**
+   * HU102: how long the autosave waits. Close to the deadline it leaves earlier, so an answer given
+   * within the time is saved before the backend stops taking the draft.
+   * @returns the wait in ms
+   */
+  private autosaveDelay(): number {
+    const view = this.view();
+    const received = this.viewReceivedAt();
+    const deadline = view?.closesAt ? Date.parse(view.closesAt) : Number.NaN;
+    const server = view?.serverTime ? Date.parse(view.serverTime) : Number.NaN;
+    if (Number.isNaN(deadline) || Number.isNaN(server) || received === null) {
+      return AUTOSAVE_DELAY_MS;
+    }
+    const left = deadline - (server + Date.now() - received);
+    return Math.max(0, Math.min(AUTOSAVE_DELAY_MS, left - DEADLINE_SAVE_MARGIN_MS));
   }
 
   /**
@@ -1517,6 +1682,8 @@ export class AttemptPageComponent {
    */
   submit(): void {
     if (this.submitting() || this.submitted() || this.loading() || !this.view()) return;
+    // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
+    if (this.waitingForEngine() || this.closedByEngine()) return;
     const canSave = this.canAnswer();
     const attemptId = this.attemptId();
     this.submitting.set(true);
@@ -1615,6 +1782,8 @@ export class AttemptPageComponent {
   private load(attemptId: string): void {
     this.attemptEpoch++;
     this.attemptChanged.next();
+    this.engineClosing.set(false);
+    this.engineWaitTimedOut.set(false);
     this.draftSave = null;
     clearTimeout(this.timer);
     clearTimeout(this.phaseTimer);
@@ -1667,11 +1836,17 @@ export class AttemptPageComponent {
           this.committed.set(new Set(Object.keys(saved).map(Number)));
           this.savedAt.set(view.draft?.savedAt ?? null);
           this.saveState.set(view.draft ? 'saved' : 'idle');
+          this.viewReceivedAt.set(Date.now());
           this.view.set(view);
+          this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
           this.showDetail.set(result.submitted && !this.arcade());
           this.loading.set(false);
+          // HU102: opened in the seconds between the deadline and the engine's closure.
+          if (engineClosesAtTimeUp(view.onTimeLimit) && result.status === 'DEADLINE_PASSED') {
+            this.awaitEngineClosure();
+          }
         },
         error: (error: unknown) => {
           this.loading.set(false);
@@ -1713,10 +1888,26 @@ export class AttemptPageComponent {
       });
   }
 
+  /**
+   * Asks roadmap for the world of the challenge and then for the student's pet in its course
+   * (HU74). Both are decoration: when roadmap does not answer, the meadow and the drone stay.
+   */
+  private loadWorldAndPet(challengeId: string | null | undefined): void {
+    this.worlds
+      .resolve(challengeId)
+      .pipe(
+        switchMap(courseId => this.pets.load(courseId)),
+        takeUntil(this.attemptChanged),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
+  }
+
   private showDevAttempt(data: DevAttemptsData, attemptId: string): void {
     this.answers.set({});
     this.committed.set(new Set());
     const content = data.devContent(attemptId);
+    this.viewReceivedAt.set(Date.now());
     this.view.set(content);
     // The test attempts of the arcade open with the arcade card selected, to save a click.
     if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');

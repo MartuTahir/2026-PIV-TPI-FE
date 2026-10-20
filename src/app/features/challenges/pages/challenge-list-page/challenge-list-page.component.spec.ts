@@ -222,15 +222,22 @@ describe('ChallengeListPageComponent', () => {
     expect(input.getAttribute('placeholder')).toBe('Escribí el título del desafío');
   });
 
-  it('keeps all status tabs inside the page-owned scroll viewport', async () => {
+  it('filters by status with a segmented control inside the page-owned scroll viewport', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
 
     const root = fixture.nativeElement as HTMLElement;
     const viewport = root.querySelector('.status-tabs-viewport');
-    expect(viewport?.querySelector('generic-tabs')).not.toBeNull();
-    expect(viewport?.querySelectorAll('[role="tab"]').length).toBe(4);
-    expect(viewport?.querySelector('[role="tablist"]')).not.toBeNull();
+    // Filtering is not a tab: the options are toggle buttons with aria-pressed.
+    expect(viewport?.querySelector('generic-segmented')).not.toBeNull();
+    expect(viewport?.querySelector('[role="tablist"]')).toBeNull();
+    const options = viewport?.querySelectorAll<HTMLButtonElement>('button[aria-pressed]') ?? [];
+    expect(options.length).toBe(4);
+
+    options[1].click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeFilters().status).toBe('DRAFT');
   });
 
   it('shows the catalog subtitle in the same heading block as the title', async () => {
@@ -240,6 +247,17 @@ describe('ChallengeListPageComponent', () => {
     const heading = (fixture.nativeElement as HTMLElement).querySelector('.page-heading');
     expect(heading?.textContent).toContain('Catálogo de desafíos');
     expect(heading?.querySelector('.intro')?.textContent).toContain('Gestioná tus desafíos');
+  });
+
+  it('places the contextual help button beside the catalog title and never inside the heading', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const trigger = host.querySelector<HTMLButtonElement>('.title-row app-help-hint button');
+    expect(trigger).not.toBeNull();
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Catálogo de desafíos');
+    expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
   });
 
   it('keeps the visible page size on the pager while a title search aggregates the wider catalog', () => {
@@ -694,7 +712,7 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.statusOptions().map(option => option.id)).toEqual([
+    expect(page.statusOptions().map(option => option.value)).toEqual([
       'ALL',
       'DRAFT',
       'PUBLISHED',
@@ -1272,23 +1290,6 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/marketplace']);
   });
 
-  it('opens the theoretical challenges area from the header button', async () => {
-    const fixture = TestBed.createComponent(ChallengeListPageComponent);
-    await fixture.whenStable();
-
-    const actions = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll(
-        '.page-head .page-actions generic-button',
-      ),
-    );
-    const theoretical = actions.find(button => button.textContent?.trim() === 'Teóricos') as
-      HTMLElement | undefined;
-    expect(theoretical).toBeDefined();
-    theoretical!.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical']);
-  });
-
   it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {
     value.set({
       content: [createdChallenge],
@@ -1355,6 +1356,10 @@ describe('ChallengeListPageComponent', () => {
     expect(page.selectedChallengeId()).toBeNull();
   });
 
+  it('navigates directly to the challenge attempts page when openStudentAttempts is invoked', () => {
+    page.openStudentAttempts(createdChallenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'attempts']);
+  });
   describe('catalog view', () => {
     it('defaults to the dense list and remembers the cards choice', () => {
       expect(page.viewMode()).toBe('list');

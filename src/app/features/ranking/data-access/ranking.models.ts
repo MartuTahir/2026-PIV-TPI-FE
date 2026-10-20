@@ -53,6 +53,9 @@ export interface RankingRow {
   completedExercises: number;
   /** 0..100 — input for the promotion candidate (RF-RNK-05). */
   mandatoryPassedPct: number;
+  /** Mandatory challenges passed and in the cohort; null when the source does not bring them. */
+  mandatoryPassed?: number | null;
+  mandatoryTotal?: number | null;
   /** Set when the row is tied on XP with a neighbour; null or absent otherwise. */
   tiebreak?: TiebreakCriterion | null;
 }
@@ -69,11 +72,17 @@ export type RankingAnonRow = Omit<RankingRow, 'studentId' | 'name' | 'lastName' 
  */
 export type RankingDataStatus = 'FRESH' | 'DEGRADED' | 'STALE';
 
+export interface RankingGroup {
+  id: string;
+  name: string;
+}
+
 /** Freshness of a view. Optional: a backend older than T-45.7 does not send it. */
 interface RankingDataState {
   dataStatus?: RankingDataStatus;
   /** ISO instant the view was built; on `STALE`, the original one. */
   generatedAt?: string;
+  availableGroups?: RankingGroup[];
 }
 
 /** STUDENT view (RF-RNK-03): strict anonymity except the own row. */

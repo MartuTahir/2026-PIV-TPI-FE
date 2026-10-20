@@ -63,8 +63,47 @@
 }
 
 .hud-help {
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.hud-help-line {
+  margin: 0;
+}
+
+.hud-help-title {
+  display: block;
+  padding-top: var(--space-1);
+  border-top: 1px solid color-mix(in srgb, var(--tpi-text) 15%, transparent);
+}
+
+.hud-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-help-list kbd {
+  display: inline-block;
+  padding: 0 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.hud-help-trigger {
+  cursor: pointer;
+  font-weight: 700;
 }
 
 @media (width <= 40rem) {
@@ -167,9 +206,8 @@
 }
 
 .hud-title {
+  display: block;
   margin-top: var(--space-1);
-  font-weight: 700;
-  color: var(--accent-primary-fill);
 }
 
 .hud-panel-contents .hud-title {
@@ -186,6 +224,11 @@
 
 .hud-icon {
   font-size: 1.875rem;
+}
+
+.hud-panel-reading > .hud-icon,
+.hud-panel-reading > .hud-title {
+  text-align: center;
 }
 
 .hud-icon-bounce {
@@ -303,16 +346,30 @@
 
 /* The closing action of the reading sits apart from the material, under a divider (T-33.4). */
 .hud-reading-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border);
 }
 
 .hud-reading-footer .hud-btn {
+  justify-content: center;
   margin-top: 0;
 }
 
 .hud-answer ::ng-deep .btn {
   font-family: var(--font-ui);
   font-size: 1rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -10,7 +10,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
-import { EMPTY, catchError, exhaustMap, map, switchMap, timer } from 'rxjs';
+import { EMPTY, Subject, catchError, concatMap, exhaustMap, map, of, switchMap, timer } from 'rxjs';
 
 import {
   GenericBadge,
@@ -18,6 +18,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -28,20 +29,29 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
+import {
+  AttendanceMark,
+  markOfRosterStudent,
+  plainText,
+  sameAttendanceMark,
+} from '../../../data-access/attendance/attendance-marks';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   ATTENDANCE_LIVE_POLL_SECONDS,
   AttendanceAlert,
   AttendanceAlertLevel,
+  AttendanceClassDetail,
   AttendanceClassStatus,
   AttendanceLive,
-  AttendanceNetworkZone,
   AttendanceResolveAction,
+  AttendanceStatus,
   DEFAULT_NEXT_STUDENT_KEY,
   attendanceStudentName,
 } from '../../../data-access/attendance/attendance.models';
+import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
 import {
   AttendanceManualTableComponent,
@@ -53,8 +63,6 @@ import { AttendanceQrProjectorComponent } from './attendance-qr-projector.compon
 interface PollKey {
   classId: string;
   open: boolean;
-  level: AttendanceAlertLevel | undefined;
-  network: AttendanceNetworkZone | undefined;
 }
 
 /**
@@ -71,12 +79,14 @@ interface PollKey {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     GenericStat,
     GenericTabs,
     AttendanceManualTableComponent,
     AttendanceQrProjectorComponent,
+    AttendanceHelpComponent,
     AttendanceStatusChipComponent,
     TPipe,
   ],
@@ -136,18 +146,6 @@ interface PollKey {
                 [value]="alerts().length"
                 [tone]="alerts().length > 0 ? 'danger' : 'success'"
               />
-              <div class="state" aria-live="polite">
-                <span class="state-label">{{ 'courses.attendance.qr.stats.state' | t }}</span>
-                <generic-badge [tone]="isOpen() ? 'success' : 'neutral'">
-                  {{
-                    (isOpen() ? 'courses.attendance.qr.live' : 'courses.attendance.qr.closed') | t
-                  }}
-                </generic-badge>
-              </div>
-            </div>
-
-            <section class="alerts" aria-labelledby="alerts-title">
-              <h3 id="alerts-title">{{ 'courses.attendance.qr.alerts.title' | t }}</h3>
               <div class="filters">
                 <generic-select
                   [label]="'courses.attendance.qr.alerts.levelFilter' | t"
@@ -177,7 +175,10 @@ interface PollKey {
                   }}
                 </generic-button>
               </div>
-              @if (showAlerts()) {
+            </div>
+
+            @if (showAlerts()) {
+              <section class="alerts" [attr.aria-label]="'courses.attendance.qr.alerts.title' | t">
                 <div id="alerts-body" class="alerts-body">
                   @if (hiddenCount() > 0) {
                     <p class="hidden-note">
@@ -185,14 +186,14 @@ interface PollKey {
                     </p>
                   }
 
-                  @if (alerts().length === 0) {
+                  @if (filteredAlerts().length === 0) {
                     <generic-empty-state
                       [title]="'courses.attendance.qr.alerts.emptyTitle' | t"
                       [description]="'courses.attendance.qr.alerts.emptyBody' | t"
                     />
                   } @else {
                     <ul class="alert-list">
-                      @for (alert of alerts(); track alert.id) {
+                      @for (alert of filteredAlerts(); track alert.id) {
                         <li class="alert">
                           <div class="alert-copy">
                             <generic-badge [tone]="levelTone(alert.level)" size="sm">
@@ -201,6 +202,7 @@ interface PollKey {
                             <strong>
                               {{ 'courses.attendance.qr.alerts.types.' + alert.type | t }}
                             </strong>
+                            <span class="dash" aria-hidden="true">–</span>
                             <span>{{ alertStudents(alert) }}</span>
                           </div>
                           @if (canWrite()) {
@@ -236,32 +238,53 @@ interface PollKey {
                     </ul>
                   }
                 </div>
-              }
-            </section>
+              </section>
+            }
 
             <section class="roster" aria-labelledby="roster-title">
-              <h3 id="roster-title">{{ 'courses.attendance.qr.roster.title' | t }}</h3>
-              <p class="hint">{{ 'courses.attendance.qr.roster.hint' | t }}</p>
-              <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-                @for (status of store.activeStatuses(); track status.id) {
-                  <li>
-                    <app-attendance-status-chip
-                      [letter]="status.letter"
-                      [color]="status.color"
-                      [name]="status.name"
-                    />
-                  </li>
-                }
-              </ul>
+              <div class="title-row">
+                <h3 id="roster-title">{{ 'courses.attendance.qr.roster.title' | t }}</h3>
+                <app-attendance-help
+                  [text]="'courses.attendance.qr.roster.hint' | t"
+                  [label]="'courses.attendance.qr.roster.helpLabel' | t"
+                />
+              </div>
+              <div class="roster-toolbar">
+                <generic-search-field
+                  [label]="'courses.attendance.qr.roster.search.label' | t"
+                  [placeholder]="'courses.attendance.qr.roster.search.placeholder' | t"
+                  [clearLabel]="'courses.attendance.qr.roster.search.clear' | t"
+                  [(value)]="rosterQuery"
+                />
+                <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+                  @for (status of legend(); track status.id) {
+                    <li>
+                      <app-attendance-status-chip
+                        [letter]="status.letter"
+                        [color]="status.color"
+                        [name]="status.name"
+                      />
+                    </li>
+                  }
+                </ul>
+                <div class="state" aria-live="polite">
+                  <span class="state-label">{{ 'courses.attendance.qr.stats.state' | t }}</span>
+                  <generic-badge [tone]="isOpen() ? 'success' : 'neutral'">
+                    {{
+                      (isOpen() ? 'courses.attendance.qr.live' : 'courses.attendance.qr.closed') | t
+                    }}
+                  </generic-badge>
+                </div>
+              </div>
               <app-attendance-manual-table
                 entryMode="KEYS"
-                [students]="detail.value()!.students"
-                [statuses]="store.activeStatuses()"
+                [students]="rosterStudents()"
+                [present]="store.groups().present"
+                [absent]="store.groups().absent"
+                [tags]="store.groups().tags"
                 [nextStudentKey]="nextStudentKey()"
                 [marks]="marks()"
                 [readOnly]="!canWrite()"
-                [canUnmark]="cannotUnmark"
-                [showStatusName]="false"
                 [alertsByStudent]="alertsByStudent()"
                 (markChange)="onMarkChange($event)"
               />
@@ -290,7 +313,7 @@ interface PollKey {
     .qr {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     .header {
@@ -304,12 +327,12 @@ interface PollKey {
     h2,
     h3 {
       margin: 0;
-      color: var(--text-primary);
+      color: var(--tpi-text);
       overflow-wrap: anywhere;
     }
 
     h2 {
-      font-size: var(--fs-h3);
+      font-size: 1.05rem;
     }
 
     h3 {
@@ -326,23 +349,19 @@ interface PollKey {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
       gap: 1rem;
-      align-items: center;
+      align-items: start;
     }
 
     .state {
       display: flex;
       flex-direction: column;
       gap: 0.35rem;
+      margin-left: auto;
     }
 
     .state-label,
-    .hidden-note,
-    .hint {
+    .hidden-note {
       color: var(--text-secondary);
-    }
-
-    .hint {
-      margin: 0;
     }
 
     .legend {
@@ -383,6 +402,23 @@ interface PollKey {
       margin: 0;
     }
 
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .title-row h3 {
+      margin: 0;
+    }
+
+    .roster-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem 1.5rem;
+    }
+
     .alert-list {
       display: flex;
       flex-direction: column;
@@ -410,6 +446,10 @@ interface PollKey {
       gap: 0.5rem;
     }
 
+    .dash {
+      color: var(--tpi-text-secondary);
+    }
+
     .alert-actions {
       display: flex;
       flex-wrap: wrap;
@@ -420,6 +460,7 @@ interface PollKey {
 export class AttendanceQrPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly service = inject(AttendanceService);
+  private readonly toasts = inject(AttendanceToastService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
@@ -436,7 +477,7 @@ export class AttendanceQrPageComponent {
   protected readonly isChangingStatus = signal(false);
   protected readonly feedback = signal('');
   /** The alert list can be folded away to leave the roster in view. */
-  protected readonly showAlerts = signal(true);
+  protected readonly showAlerts = signal(false);
 
   private readonly live = signal<AttendanceLive | undefined>(undefined);
   private readonly classStatus = linkedSignal<AttendanceClassStatus>(
@@ -444,6 +485,14 @@ export class AttendanceQrPageComponent {
   );
   /** Marks the professor set from the roster, shown before the next poll confirms them. */
   private readonly overrides = signal<Record<string, string>>({});
+  /** Marks edited and not saved yet: the next edit of the same student starts from them. */
+  private readonly pendingMarks = signal<Record<string, AttendanceMark>>({});
+  /** The saves of the roster, in the order the professor made them. */
+  private readonly saveQueue = new Subject<{
+    classId: string;
+    change: AttendanceMarkChange;
+    statusId: string;
+  }>();
   /** Alerts reviewed by the professor, hidden until the next poll agrees. */
   private readonly resolvedAlerts = signal<ReadonlySet<string>>(new Set());
   /** Counts the professor's confirmed actions, to tell which live responses are older than them. */
@@ -458,6 +507,15 @@ export class AttendanceQrPageComponent {
   protected readonly alerts = computed<AttendanceAlert[]>(() =>
     (this.live()?.alerts ?? []).filter(alert => !this.resolvedAlerts().has(alert.id)),
   );
+
+  /** The alerts the filters leave: they narrow this table and nothing else. */
+  protected readonly filteredAlerts = computed(() => {
+    const level = this.levelFilter();
+    const network = this.networkFilter();
+    return this.alerts().filter(
+      alert => (!level || alert.level === level) && (!network || alert.networkZone === network),
+    );
+  });
 
   protected readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'panel', label: this.i18n.t('courses.attendance.qr.tabPanel') },
@@ -482,11 +540,34 @@ export class AttendanceQrPageComponent {
     () => this.store.settings()?.nextStudentKey ?? DEFAULT_NEXT_STUDENT_KEY,
   );
 
-  /** Status id per student: what the professor just set, else what the server has. */
-  protected readonly marks = computed<Record<string, string | null>>(() => {
-    const marks: Record<string, string | null> = {};
+  /** What the professor typed to find a student of the roster. */
+  protected readonly rosterQuery = signal('');
+
+  /** The students that match the search. */
+  protected readonly rosterStudents = computed(() => {
+    const needle = plainText(this.rosterQuery());
+    const students = this.detail.value()?.students ?? [];
+    return needle
+      ? students.filter(student => plainText(attendanceStudentName(student)).includes(needle))
+      : students;
+  });
+
+  /** Present, absent and the complementary tags, as the legend shows them. */
+  protected readonly legend = computed(() => {
+    const { present, absent, tags } = this.store.groups();
+    return [present, absent, ...tags].filter((status): status is AttendanceStatus => !!status);
+  });
+
+  /** Mark per student: present or absent as the live view says, tags and note as saved. */
+  protected readonly marks = computed<Record<string, AttendanceMark>>(() => {
+    const presentId = this.store.groups().present?.id;
+    const marks: Record<string, AttendanceMark> = {};
+    const pending = this.pendingMarks();
     for (const student of this.detail.value()?.students ?? []) {
-      marks[student.studentId] = this.statusOf(student.studentId) || null;
+      marks[student.studentId] = pending[student.studentId] ?? {
+        ...markOfRosterStudent(student, presentId),
+        present: !!presentId && this.statusOf(student.studentId) === presentId,
+      };
     }
     return marks;
   });
@@ -529,14 +610,35 @@ export class AttendanceQrPageComponent {
   );
 
   constructor() {
+    // The saves go one at a time: the server processes them in the order they were made and the
+    // answers arrive in that order, so an old answer can never draw over a newer edit.
+    this.saveQueue
+      .pipe(
+        concatMap(({ classId, change, statusId }) =>
+          this.service
+            .saveRecords(classId, [
+              {
+                studentId: change.studentId,
+                statusId,
+                tagIds: change.mark.tagIds,
+                observation: change.mark.observation.trim() || null,
+              },
+            ])
+            .pipe(
+              map(saved => ({ change, statusId, saved, error: undefined })),
+              catchError((error: unknown) => of({ change, statusId, saved: undefined, error })),
+            ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(outcome => this.onSaved(outcome));
+
     const pollKey = computed<PollKey | undefined>(() => {
       const classId = this.classId();
       return classId
         ? {
             classId,
             open: this.isOpen(),
-            level: (this.levelFilter() || undefined) as AttendanceAlertLevel | undefined,
-            network: (this.networkFilter() || undefined) as AttendanceNetworkZone | undefined,
           }
         : undefined;
     });
@@ -553,7 +655,7 @@ export class AttendanceQrPageComponent {
           // the filters change) so the counters and the alert list match the saved marks.
           if (!key.open) {
             const requestedAt = this.actionCount;
-            return this.service.live(key.classId, key.level, key.network).pipe(
+            return this.service.live(key.classId).pipe(
               map(live => ({ live, requestedAt })),
               catchError(() => EMPTY),
             );
@@ -561,7 +663,7 @@ export class AttendanceQrPageComponent {
           return timer(0, ATTENDANCE_LIVE_POLL_SECONDS * 1000).pipe(
             exhaustMap(() => {
               const requestedAt = this.actionCount;
-              return this.service.live(key.classId, key.level, key.network).pipe(
+              return this.service.live(key.classId).pipe(
                 map(live => ({ live, requestedAt })),
                 catchError(() => EMPTY),
               );
@@ -612,6 +714,7 @@ export class AttendanceQrPageComponent {
     this.service.resolveAlert(classId, alert.id, action, studentId).subscribe({
       next: () => {
         this.actionCount++;
+        this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
         this.resolvedAlerts.update(current => new Set([...current, alert.id]));
         if (action === 'SET_ABSENT') this.refreshLive();
       },
@@ -619,24 +722,46 @@ export class AttendanceQrPageComponent {
     });
   }
 
-  /** A QR mark cannot go back to unmarked, so the table does not offer it. */
-  protected readonly cannotUnmark = (): boolean => false;
-
-  /** A QR mark cannot go back to unmarked, so a cleared mark is ignored. */
+  /** Saves at once what the professor changed in the roster: the mark, its tags or its note. */
   protected onMarkChange(change: AttendanceMarkChange): void {
-    if (change.statusId) this.changeStatus(change.studentId, change.statusId);
+    const { present, absent } = this.store.groups();
+    const classId = this.classId();
+    if (!classId || !present || !absent) return;
+    if (sameAttendanceMark(change.mark, this.marks()[change.studentId] ?? change.mark)) return;
+    const statusId = change.mark.present ? present.id : absent.id;
+    this.feedback.set('');
+    this.pendingMarks.update(current => ({ ...current, [change.studentId]: change.mark }));
+    this.saveQueue.next({ classId, change, statusId });
   }
 
-  protected changeStatus(studentId: string, statusId: string): void {
-    const classId = this.classId();
-    if (!classId || !statusId || statusId === this.statusOf(studentId)) return;
-    this.feedback.set('');
-    this.service.saveRecords(classId, [{ studentId, statusId }]).subscribe({
-      next: () => {
-        this.actionCount++;
-        this.overrides.update(current => ({ ...current, [studentId]: statusId }));
-      },
-      error: (error: unknown) => this.showError(error),
+  private onSaved(outcome: {
+    change: AttendanceMarkChange;
+    statusId: string;
+    saved: AttendanceClassDetail | undefined;
+    error: unknown;
+  }): void {
+    const { change, statusId, saved } = outcome;
+    if (saved) {
+      this.actionCount++;
+      this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
+      this.overrides.update(current => ({ ...current, [change.studentId]: statusId }));
+      this.detail.set(saved);
+    } else {
+      this.showError(outcome.error);
+    }
+    // What this save carried is now the server's (or was refused): a newer edit of the same
+    // student stays pending until its own answer.
+    this.dropPendingMark(change);
+  }
+
+  /** Forgets an edit that failed, unless a newer edit of the same student replaced it. */
+  private dropPendingMark(change: AttendanceMarkChange): void {
+    this.pendingMarks.update(current => {
+      const pending = current[change.studentId];
+      if (!pending || !sameAttendanceMark(pending, change.mark)) return current;
+      const rest = { ...current };
+      delete rest[change.studentId];
+      return rest;
     });
   }
 
@@ -676,16 +801,10 @@ export class AttendanceQrPageComponent {
     const classId = this.classId();
     if (!classId) return;
     const requestedAt = this.actionCount;
-    this.service
-      .live(
-        classId,
-        (this.levelFilter() || undefined) as AttendanceAlertLevel | undefined,
-        (this.networkFilter() || undefined) as AttendanceNetworkZone | undefined,
-      )
-      .subscribe({
-        next: live => this.applyLive(live, requestedAt),
-        error: () => undefined,
-      });
+    this.service.live(classId).subscribe({
+      next: live => this.applyLive(live, requestedAt),
+      error: () => undefined,
+    });
   }
 
   private showError(error: unknown): void {

@@ -1,3 +1,5 @@
+import type { I18nPort } from '../i18n/i18n.port';
+
 /** application/problem+json shape returned by the API Gateway for every error. */
 export interface ProblemDetails {
   type: string;
@@ -27,6 +29,7 @@ export type ErrorTypeSlug =
   | 'pending-account'
   | 'password-change-required'
   | 'onboarding-pending'
+  | 'terms-pending'
   | 'email-not-whitelisted'
   | 'access-denied'
   | 'invalid-audience'
@@ -44,6 +47,7 @@ export type ErrorTypeSlug =
   | 'service-unavailable'
   | 'validation-failed'
   | 'edit-conflict'
+  | 'conflict'
   | 'invalid-state-transition'
   | 'incomplete-challenge'
   | 'challenge-not-found'
@@ -83,7 +87,17 @@ export type ErrorTypeSlug =
   | 'invalid-google-credential'
   | 'google-not-linked'
   | 'google-email-unusable'
-  | 'google-unavailable';
+  | 'google-unavailable'
+  | 'provider-invalid-identity'
+  | 'invalid-avatar'
+  | 'avatar-not-uploaded'
+  | 'storage-unavailable'
+  | 'invalid-password'
+  | 'totp-already-active'
+  | 'totp-not-active'
+  | 'totp-setup-required'
+  | 'totp-setup-conflict'
+  | 'trusted-device-not-found';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -91,10 +105,17 @@ export function problemTypeSlug(problem: ProblemDetails | null | undefined): Err
   return (slug as ErrorTypeSlug) ?? null;
 }
 
+/** i18n key holding the agreed user-facing message for `slug`. */
+export function errorMessageKey(slug: ErrorTypeSlug): string {
+  return `errors.byType.${slug}`;
+}
+
 /**
  * Agreed user-facing message per error type (T-4223). Replaces the backend's
  * technical title/detail. `validation` is left out on purpose: its `detail`
  * names the offending field, which is more useful than a generic text.
+ * The dictionaries translate each one under `errors.byType.<slug>`; this Spanish copy is
+ * only the fallback for an `ApiError` built without the i18n layer.
  */
 export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'invalid-code': 'El código es incorrecto o venció.',
@@ -106,6 +127,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'pending-account': 'Tu cuenta todavía está pendiente de aprobación.',
   'password-change-required': 'Tenés que cambiar tu contraseña antes de continuar.',
   'onboarding-pending': 'Completá tu perfil antes de continuar.',
+  'terms-pending': 'Tenés que aceptar los términos y condiciones vigentes antes de continuar.',
   'email-not-whitelisted': 'Tu email no está habilitado. Contactá a un administrador.',
   'access-denied': 'No tenés permisos para realizar esta acción.',
   'invalid-audience': 'No tenés acceso a esta sección.',
@@ -125,6 +147,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'course-unavailable':
     'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
   'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  conflict: 'Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.',
   'validation-failed': 'Revisá los datos ingresados.',
   'invalid-state-transition': 'Ese cambio de estado no está permitido.',
   'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',
@@ -157,12 +180,34 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
 };
 
+/** Whether an error type has an agreed message, and so a translation under `errors.byType`. */
+export function hasAgreedMessage(slug: ErrorTypeSlug | null): slug is ErrorTypeSlug {
+  return slug !== null && slug in ERROR_MESSAGES;
+}
+
+/**
+ * Agreed message of an error type in the language the user picked, or `undefined` when the
+ * type has none or the dictionary is not loaded yet (then `ApiError` falls back to Spanish).
+ */
+export function translatedAgreedMessage(
+  i18n: I18nPort | null,
+  slug: ErrorTypeSlug | null,
+): string | undefined {
+  if (!i18n || !hasAgreedMessage(slug)) return undefined;
+  const key = errorMessageKey(slug);
+  return i18n.has(key) ? i18n.t(key) : undefined;
+}
+
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
 export class ApiError extends Error {
+  /** `message`: the agreed message already translated; the Spanish one when left out. */
   constructor(
     public readonly problem: ProblemDetails,
     public readonly slug: ErrorTypeSlug | null,
+    message?: string,
   ) {
-    super((slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title));
+    super(
+      message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title),
+    );
   }
 }

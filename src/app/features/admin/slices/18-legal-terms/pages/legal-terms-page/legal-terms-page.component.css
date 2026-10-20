@@ -1,0 +1,203 @@
+.legal-terms {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.lead {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.versions {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Columns, not a flowing row: status tag, version code, summary and actions each keep their own
+ * track, so the version and its summary start at the same x in every row, in both lists, whatever
+ * the width of the tag, the code or the buttons beside them.
+ */
+.version-row {
+  display: grid;
+  grid-template-columns: 7.5rem 6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.version-row > generic-badge {
+  justify-self: start;
+}
+
+.version-code {
+  font-weight: 600;
+}
+
+.summary {
+  color: var(--tpi-text-secondary);
+}
+
+/* Narrow screens: tag and code share the first line, summary and actions go below. */
+@media (width <= 48rem) {
+  .version-row {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+
+  .summary,
+  .row-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+.regressive-hint {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--tpi-warning);
+  font-size: var(--fs-micro);
+}
+
+.row-actions {
+  display: flex;
+  justify-self: end;
+  gap: var(--space-2);
+}
+
+.editor {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+/* One locale picker for the whole editor, top-right next to the draft's own title. */
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.editor-header h2 {
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.locale-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-warning);
+  font-size: var(--fs-micro);
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+/*
+ * The fixed "v" prefix is rendered as a ::before on the kit's own input box
+ * (.control-slot), not as a sibling element flexed alongside the whole
+ * labelled field - that broke at larger zoom levels, because centering
+ * against the *whole* generic-input (label + input + wrapping hint, whose
+ * height varies with zoom/width) drifts away from the input's own box as
+ * soon as the hint wraps to a different number of lines. Anchoring directly
+ * to .control-slot ties "v" to the actual input, at any zoom or line count.
+ */
+.version-code-field ::ng-deep .control-slot {
+  position: relative;
+}
+
+.version-code-field ::ng-deep .control-slot::before {
+  content: 'v';
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  pointer-events: none;
+}
+
+.version-code-field ::ng-deep .tpi-control {
+  padding-left: 1.75rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Role on the left, language on the right, both controls on the same baseline. */
+.reading-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+/*
+ * The whole document scrolls as one page, so the text gets all the height the dialog allows
+ * instead of what is left once a separate summary box has taken its share.
+ */
+.reading-page {
+  max-height: min(65vh, 36rem);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  line-height: 1.55;
+}
+
+.reading-summary-block {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.reading-summary-title {
+  margin: 0 0 var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reading-summary {
+  margin: 0;
+}
+
+.reading-text {
+  white-space: pre-wrap;
+}

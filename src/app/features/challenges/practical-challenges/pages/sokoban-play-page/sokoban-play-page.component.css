@@ -66,17 +66,6 @@
   font-size: var(--fs-h2);
 }
 
-.loading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--tpi-text-secondary);
-}
-
-.loading p {
-  margin: 0;
-}
-
 .error-description {
   margin: 0;
 }

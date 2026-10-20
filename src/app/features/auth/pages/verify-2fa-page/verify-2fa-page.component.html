@@ -5,6 +5,11 @@
     </span>
     <h1>{{ 'auth.verify.done.title' | t }}</h1>
     <p>{{ 'auth.verify.done.text' | t }}</p>
+    @if (rememberNotSaved()) {
+      <generic-callout tone="warning">
+        {{ 'auth.verify.rememberDeviceNotSaved' | t }}
+      </generic-callout>
+    }
     <div class="progress" aria-hidden="true"><i></i></div>
   </div>
 } @else {
@@ -60,6 +65,17 @@
         {{ (usesApp() ? 'auth.verify.totp.stepExpiresIn' : 'auth.verify.expiresIn') | t }}
         <strong>{{ formattedCountdown() }}</strong>
       </p>
+    }
+
+    @if (rememberDeviceAllowed()) {
+      <div class="remember">
+        <generic-checkbox
+          [label]="'auth.verify.rememberDeviceLabel' | t"
+          [disabled]="loading() || secondsLeft() === 0"
+          [(checked)]="rememberDevice"
+        />
+        <app-help-hint [topic]="help.rememberDevice" />
+      </div>
     }
 
     @if (errorMessage(); as message) {

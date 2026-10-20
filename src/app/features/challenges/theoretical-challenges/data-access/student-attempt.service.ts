@@ -4,6 +4,8 @@ import { Observable, map } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 import { MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 
+import { pollEngineClosure } from './engine-closure';
+
 import {
   AttemptResult,
   DraftSaved,
@@ -73,6 +75,16 @@ export class StudentAttemptService {
    */
   result(attemptId: string): Observable<AttemptResult> {
     return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'));
+  }
+
+  /**
+   * HU102: the results of the attempt while the engine closes it at time up, until it is closed
+   * (see {@link pollEngineClosure}).
+   * @param attemptId the attempt
+   * @returns the results, the closing one last
+   */
+  awaitEngineClosure(attemptId: string): Observable<AttemptResult> {
+    return pollEngineClosure(() => this.result(attemptId));
   }
 
   /**

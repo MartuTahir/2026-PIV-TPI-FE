@@ -1,13 +1,13 @@
 <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
   <header class="page-head">
     <div class="page-heading">
-      <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.catalog" />
+      </div>
       <p class="intro">{{ 'teacherCatalog.subtitle' | t }}</p>
     </div>
     <div class="page-actions">
-      <generic-button variant="ghost" (click)="openTheoreticalPage()">
-        {{ 'teacherCatalog.theoretical' | t }}
-      </generic-button>
       <generic-button variant="ghost" (click)="openMarketplacePage()">
         {{ 'teacherCatalog.marketplace' | t }}
       </generic-button>
@@ -18,12 +18,12 @@
   </header>
 
   <div class="status-tabs-viewport">
-    <generic-tabs
+    <generic-segmented
       class="status-tabs"
-      idPrefix="challenge-catalog-status"
-      [tabs]="statusOptions()"
-      [activeId]="activeFilters().status"
-      (tabChange)="setStatus($event.id)"
+      [label]="'teacherCatalog.columns.status' | t"
+      [options]="statusOptions()"
+      [value]="activeFilters().status"
+      (valueChange)="setStatus($event)"
     />
   </div>
 
@@ -51,9 +51,9 @@
         ({{ activeFilterCount() }})
       }
     </button>
-    <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search and buttons. -->
     <generic-view-toggle
       class="view-toggle"
+      size="control"
       [mode]="viewMode()"
       (modeChange)="setViewMode($event)"
       [groupLabel]="'teacherCatalog.view.label' | t"
@@ -193,6 +193,7 @@
               {{ 'teacherCatalog.reset' | t }}
             </generic-button>
           } @else {
+            <!-- ui-review: UI-035 empty-state action is the only primary action visible when catalog is empty -->
             <generic-button action variant="primary" (click)="openCreatePage()">
               {{ 'teacherCatalog.create' | t }}
             </generic-button>
@@ -222,6 +223,7 @@
               (content)="openContent($event)"
               (share)="onShare($event)"
               (unshare)="onUnshare($event)"
+              (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
         </div>
@@ -249,6 +251,7 @@
               [challenge]="item"
               [drawerMode]="true"
               [readOnlyView]="true"
+              [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
               [currentUserId]="currentUserId()"

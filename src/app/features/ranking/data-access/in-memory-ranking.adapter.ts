@@ -33,7 +33,16 @@ export class InMemoryRankingAdapter extends RankingDataPort {
     return of(cohortMock().find(row => row.studentId === studentId)?.lives ?? null);
   }
 
-  getRanking(_courseCohortId: string): Observable<RankingView> {
+  /** The fixture course keeps the PAR-12 default of 3 lives. */
+  getMaxLives(
+    _courseCohortId: string,
+    _studentId: string,
+    _isOwn: boolean,
+  ): Observable<number | null> {
+    return of(3);
+  }
+
+  getRanking(_courseCohortId: string, _groupId?: string | null): Observable<RankingView> {
     return combineLatest({
       progress: this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID),
       // HU-38: the level comes from the backend; if it is not available the fixture's one stays.
@@ -97,6 +106,7 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       cutoffs,
       list,
       totalEnrolled: total,
+      availableGroups: [],
     };
   }
 
@@ -109,6 +119,7 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       rows: cohort,
       cutoffs: this.cutoffs(cohort) && p90 && p10 ? { p90, p10 } : null,
       totalEnrolled: cohort.length,
+      availableGroups: [],
     };
   }
 

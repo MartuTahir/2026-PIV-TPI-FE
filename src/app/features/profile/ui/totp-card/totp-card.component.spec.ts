@@ -43,11 +43,21 @@ describe('TotpCardComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('says it is loading until the status arrives', () => {
+  it('shows a labelled spinner until the status arrives', () => {
     create(null);
 
-    expect(host.textContent).toContain('Cargando');
+    const spinner = host.querySelector('generic-spinner [role="status"]');
+    expect(spinner?.getAttribute('aria-label')).toBe(es.profile.totp.loading);
     expect(button('Activar')).toBeUndefined();
+  });
+
+  it('names the busy action while the password is checked', () => {
+    create();
+    click('Activar');
+    set('busy', true);
+
+    expect(button(es.profile.busy.verifying)).toBeDefined();
+    expect(button(es.profile.busy.verifying)?.disabled).toBe(true);
   });
 
   it('offers to turn it on when it is off', () => {
@@ -417,6 +427,36 @@ describe('TotpCardComponent', () => {
 
       expect(inner().code()).toBe('');
       expect(host.textContent).not.toContain('XXXXX-XXXXX');
+    });
+  });
+  it('keeps outer password spaces for setup', () => {
+    create();
+    const submitted = vi.fn();
+    fixture.componentInstance.setupSubmit.subscribe(submitted);
+    click('Activar');
+    const inner = fixture.componentInstance as never as { password: { set(value: string): void } };
+    inner.password.set('  Secret123!  ');
+    fixture.detectChanges();
+    click('Siguiente');
+    expect(submitted).toHaveBeenCalledExactlyOnceWith('  Secret123!  ');
+  });
+
+  it('keeps outer password spaces when disabling', () => {
+    create(ON);
+    const disabled = vi.fn();
+    fixture.componentInstance.disableSubmit.subscribe(disabled);
+    click('Desactivar');
+    const disableInner = fixture.componentInstance as never as {
+      password: { set(value: string): void };
+      code: { set(value: string): void };
+      submitDisable(): void;
+    };
+    disableInner.password.set('  Secret123!  ');
+    disableInner.code.set('123456');
+    disableInner.submitDisable();
+    expect(disabled).toHaveBeenCalledExactlyOnceWith({
+      password: '  Secret123!  ',
+      code: '123456',
     });
   });
 });

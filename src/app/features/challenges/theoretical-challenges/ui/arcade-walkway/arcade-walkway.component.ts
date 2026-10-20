@@ -111,6 +111,7 @@ import {
 } from './arcade-question-sign.component';
 import { ArcadeActorComponent } from './arcade-actor.component';
 import { ArcadeHudComponent } from './arcade-hud.component';
+import { gapColor } from './gap-colors';
 import { ArcadePromptComponent } from './arcade-prompt.component';
 import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
 import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
@@ -268,8 +269,8 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
  * In the arcade mode walking is the answer for the questions that
  * fit (see `stationOf`): a true or false or a single answer multiple choice
  * puts one door per option after its character, and going through one answers
- * it; a missing word lays its planks on the floor before a drop, and its holes
- * side by side over it as a bridge: an empty hole stops the player at its edge,
+ * it; a missing word lays its planks on the floor before a drop, one short bridge per gap
+ * with a single hole: an empty hole stops the player at its edge,
  * and a plank the player carries there fills it; an ordering lays its elements as scrolls, and the order in
  * which the player picks them up is the answer (the ones left go after, as
  * they lie), with an altar to start over; a matching puts its left elements
@@ -492,7 +493,7 @@ export class ArcadeWalkwayComponent {
     const question = index === null ? undefined : this.questions().at(index);
     const spotIndex = this.machineSpot();
     const spot = index === null ? undefined : this.stations()[index]?.spots[spotIndex ?? -1];
-    const mechanic = machineMechanic(spot);
+    const mechanic = machineMechanic(spot) ?? (index === null ? null : this.wholeMachine(index));
     if (index === null || !question || mechanic === null) {
       return null;
     }
@@ -910,7 +911,9 @@ export class ArcadeWalkwayComponent {
             before: segment.textBefore,
             gap: segment.gap ? `${gapIndex + 1}: ${this.plankIn(index, gapIndex) ?? '___'}` : null,
             near: this.nearbyGap() === gapIndex,
+            color: gapColor(gapIndex + 1),
           })),
+          options: this.plankOptions(index),
         },
       };
     }
@@ -1226,6 +1229,21 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
+   * The words each hole of a bridge can take, hole by hole.
+   * @param index the question, from 0
+   * @returns the holes (from 1) with their words, in the order they lie on the floor
+   */
+  private plankOptions(index: number): { gap: number; color: string; words: string[] }[] {
+    const byGap = new Map<number, string[]>();
+    for (const spot of this.stations()[index]?.spots ?? []) {
+      if (spot.kind === 'plank') {
+        byGap.set(spot.gap + 1, [...(byGap.get(spot.gap + 1) ?? []), spot.label]);
+      }
+    }
+    return [...byGap].map(([gap, words]) => ({ gap, color: gapColor(gap), words }));
+  }
+
+  /**
    * The word of the plank placed in a hole of a bridge.
    * @param index the question, from 0
    * @param gap the hole
@@ -1492,6 +1510,18 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
+   * Puts the scene back at its origin when the browser scrolls it. The camera moves the world, not
+   * the scene, but focusing something far along the walkway (a machine's pad) makes the browser
+   * scroll the hidden overflow, and the dialogs, which lie over the scene, would slide out of sight.
+   * @param event the scroll of the scene
+   */
+  keepUnscrolled(event: Event): void {
+    const scene = event.currentTarget as HTMLElement;
+    scene.scrollLeft = 0;
+    scene.scrollTop = 0;
+  }
+
+  /**
    * Stops walking when the key of the current direction is released, and stops
    * climbing when the key of the current climb is released.
    * @param event the key released
@@ -1533,9 +1563,24 @@ export class ArcadeWalkwayComponent {
       this.useSpot(at.question, at.spot);
       return;
     }
-    if (near !== null && !this.isLocked(near)) {
+    if (near !== null && (!this.isLocked(near) || this.wholeMachine(near) !== null)) {
       this.talkOrShowSign(near);
     }
+  }
+
+  /**
+   * The machine that answers the whole question of a character, when it has one: a typewriter, a
+   * calculator or a lectern, opened by talking to the character instead of walking to a desk.
+   * @param index the question, from 0
+   * @returns the machine, or null when the question is answered another way
+   */
+  private wholeMachine(index: number): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null {
+    const station = this.stations()[index];
+    const mechanic = station?.mechanic;
+    return station?.spots.length === 0 &&
+      (mechanic === 'TYPEWRITER' || mechanic === 'CALCULATOR' || mechanic === 'LECTERN')
+      ? mechanic
+      : null;
   }
 
   /**
@@ -1556,7 +1601,12 @@ export class ArcadeWalkwayComponent {
    * @param index the question, from 0
    */
   private talkOrShowSign(index: number): void {
-    if (this.stations()[index]) {
+    if (this.wholeMachine(index) !== null) {
+      // A machine for the whole question opens from its character, with no desk to walk to.
+      // Frozen when it is locked, so the answer can still be read.
+      this.machineIndex.set(index);
+      this.machineSpot.set(null);
+    } else if (this.stations()[index]) {
       this.signIndex.set(index);
     } else {
       this.openDialog(index);
@@ -2040,7 +2090,10 @@ export class ArcadeWalkwayComponent {
     this.answerMachine(text.trim() === '' ? undefined : { answer: text });
   }
 
-  /** Closes the machine without answering: the question stays as it was. */
+  /**
+   * Closes the machine without answering: the question stays as it was. E opens it with no sign
+   * first, so a stray Escape must not lock the question in `FORWARD_ONLY`.
+   */
   closeMachine(): void {
     clearTimeout(this.machineTimer);
     this.machineClosing.set(false);
