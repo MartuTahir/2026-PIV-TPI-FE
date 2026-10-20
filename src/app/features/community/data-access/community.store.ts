@@ -16,10 +16,14 @@ export class CommunityStore {
   readonly selectedForumId = signal<string | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
+  readonly readOnlyOverride = signal<boolean>(false);
 
-  /** True when either the community itself or the user's view indicates archived / read-only. */
+  /** True when either the community itself, the user's view, or a 409 conflict indicates archived / read-only. */
   readonly isReadOnly = computed(
-    () => this.community()?.status === 'READ_ONLY' || this.me()?.isReadOnly === true,
+    () =>
+      this.community()?.status === 'READ_ONLY' ||
+      this.me()?.isReadOnly === true ||
+      this.readOnlyOverride(),
   );
 
   /** Whether the user can create official forums in this cohort. */
@@ -70,6 +74,10 @@ export class CommunityStore {
     this.selectedForumId.set(forumId);
   }
 
+  markReadOnly(): void {
+    this.readOnlyOverride.set(true);
+  }
+
   /**
    * Applies loaded cohort data (me, community info, forums) and resolves the active forum selection.
    */
@@ -103,5 +111,6 @@ export class CommunityStore {
     this.selectedForumId.set(null);
     this.isLoading.set(false);
     this.error.set(null);
+    this.readOnlyOverride.set(false);
   }
 }

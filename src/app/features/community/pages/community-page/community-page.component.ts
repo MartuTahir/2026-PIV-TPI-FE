@@ -14,6 +14,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { isCommunityReadOnlyError } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -21,7 +22,7 @@ import { CommunityForumSelectorComponent } from '../../ui/community-forum-select
 
 /**
  * Main container page for a cohort community, displaying navigation, community heading,
- * forum selector, and the base content layout.
+ * forum selector, read-only status banner, and the base content layout.
  */
 @Component({
   selector: 'app-community-page',
@@ -63,6 +64,8 @@ export class CommunityPageComponent {
   readonly selectedForumId = this.store.selectedForumId;
   readonly selectedForum = this.store.selectedForum;
   readonly isReadOnly = this.store.isReadOnly;
+  readonly canCreatePosts = this.store.canCreatePosts;
+  readonly canCreateForums = this.store.canCreateForums;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
 
@@ -89,7 +92,9 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         this.store.setLoading(false);
-        if (err instanceof HttpErrorResponse && err.status === 403) {
+        if (isCommunityReadOnlyError(err)) {
+          this.store.markReadOnly();
+        } else if (err instanceof HttpErrorResponse && err.status === 403) {
           void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
         } else {
           this.store.setError('community.errorState');

@@ -15764,7 +15764,7 @@
     "title": "Community",
     "backToCohort": "Back to cohort",
     "askQuestion": "Ask question",
-    "readOnlyTitle": "Archived community",
+    "readOnlyTitle": "Archived community: read-only",
     "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
     "emptyForums": {

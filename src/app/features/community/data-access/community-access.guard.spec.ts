@@ -277,6 +277,33 @@ describe('communityAccessGuard', () => {
     expect(communityStore.currentCohortId()).toBe(mockCohortId);
   });
 
+  it('allows navigation and marks store as read-only when backend returns 409 community-read-only', () => {
+    const error409 = new HttpErrorResponse({
+      status: 409,
+      error: {
+        type: 'https://api.tpi.com/errors/community-read-only',
+        title: 'Community is read only',
+      },
+    });
+    communityServiceMock.loadCohortData.mockReturnValue(throwError(() => error409));
+
+    const route = {
+      paramMap: {
+        get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: () => null,
+      },
+      parent: null,
+    } as unknown as ActivatedRouteSnapshot;
+
+    let allowed: boolean | UrlTree | undefined;
+    executeGuard(route).subscribe(res => (allowed = res));
+
+    expect(allowed).toBe(true);
+    expect(communityStore.isReadOnly()).toBe(true);
+  });
+
   it('allows navigation and sets error signal on store when backend returns 500 or network error', () => {
     const error500 = new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' });
     communityServiceMock.loadCohortData.mockReturnValue(throwError(() => error500));

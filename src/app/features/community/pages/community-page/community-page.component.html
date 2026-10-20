@@ -13,7 +13,7 @@
     </a>
   </div>
 
-  <!-- Header with title and contextual help button -->
+  <!-- Header with title, contextual help button, and primary action -->
   <header class="header-row">
     <div class="title-with-help">
       <generic-title [level]="1" id="community-page-title">
@@ -21,13 +21,26 @@
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
     </div>
+
+    @if (!isReadOnly() && canCreatePosts()) {
+      <div class="primary-action">
+        <a
+          genericButton
+          variant="primary"
+          size="md"
+          [routerLink]="['/courses', cohortId(), 'community', 'questions', 'new']"
+        >
+          <generic-icon name="plus" [size]="16" />
+          <span>{{ 'community.askQuestion' | t }}</span>
+        </a>
+      </div>
+    }
   </header>
 
   <!-- Archived / Read-Only Callout -->
   @if (isReadOnly()) {
     <div class="callout-section">
-      <generic-callout tone="warning">
-        <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
+      <generic-callout tone="warning" [live]="true" [title]="'community.readOnlyTitle' | t">
         {{ 'community.readOnlyBody' | t }}
       </generic-callout>
     </div>
