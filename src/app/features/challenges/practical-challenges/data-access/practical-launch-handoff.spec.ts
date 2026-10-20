@@ -115,6 +115,41 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.consumeCodeRequest('att-9')).toBe(false);
   });
 
+  it('does not consume a quarantined notice when a stale navigation succeeds after re-login', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    handoff.prepareLateOpen('att-1');
+    handoff.bindSession(null);
+    handoff.bindSession('stu-1');
+
+    // The navigation started before the logout resolves only now, in a new session of the same
+    // student: it must not spend the notice or arm a code request nobody asked for.
+    handoff.confirmLateOpen('att-1');
+
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-1');
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+  });
+
+  it('ignores a stale confirmation for a different late attempt than the staged one', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+    handoff.announceLate({ attemptId: 'att-2', queryParams: { alumnoId: 'stu-1' } });
+
+    handoff.prepareLateOpen('att-2');
+    handoff.confirmLateOpen('att-1');
+
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-1', 'att-2']);
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+
+    handoff.confirmLateOpen('att-2');
+
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-1']);
+    expect(handoff.consumeCodeRequest('att-2')).toBe(true);
+  });
+
   it('never arms the code request while the late navigation is still pending', () => {
     const handoff = new PracticalLaunchHandoff();
     handoff.announceLate({ attemptId: 'att-9', queryParams: {} });

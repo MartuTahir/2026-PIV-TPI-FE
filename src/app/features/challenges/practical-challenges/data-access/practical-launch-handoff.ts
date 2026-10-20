@@ -52,6 +52,15 @@ interface CodeRequest {
   readonly ownerId: string | null;
 }
 
+interface StagedLateOpen extends CodeRequest {
+  /**
+   * Session boundary the stage was created in. Any session change starts a new boundary, so a
+   * navigation that resolves after a logout or an account switch can never confirm this stage,
+   * even if the same student signs back in before the router answers.
+   */
+  readonly epoch: number;
+}
+
 /**
  * Hand-over between whoever starts a practical attempt (the roadmap and the course entry points)
  * and the launch screens. The starter shows the preparing screen as soon as the student clicks,
@@ -108,7 +117,9 @@ export class PracticalLaunchHandoff {
   private handlers: PracticalLaunchHandlers | null = null;
   private readonly codeRequest = signal<CodeRequest | null>(null);
   /** Late attempt whose navigation is still waiting for the router's verdict. */
-  private stagedLateOpen: CodeRequest | null = null;
+  private stagedLateOpen: StagedLateOpen | null = null;
+  /** Generational marker of the current session boundary, advanced by every session change. */
+  private sessionEpoch = 0;
 
   /**
    * Binds the hand-over to the authenticated student. The auth lifecycle calls it when a session
@@ -123,6 +134,7 @@ export class PracticalLaunchHandoff {
     const pending = this.pending();
     const handlers = this.handlers;
     this.session.set({ known: true, userId });
+    this.sessionEpoch += 1;
     this.handlers = null;
     this.pending.set(null);
     this.codeRequest.set(null);
@@ -260,20 +272,31 @@ export class PracticalLaunchHandoff {
     if (target === null) {
       return null;
     }
-    this.stagedLateOpen = { attemptId: target.attemptId, ownerId: target.ownerId };
+    this.stagedLateOpen = {
+      attemptId: target.attemptId,
+      ownerId: target.ownerId,
+      epoch: this.sessionEpoch,
+    };
     return { attemptId: target.attemptId, queryParams: target.queryParams };
   }
 
   /**
    * The router confirmed the navigation: the late attempt was opened, so its notice is gone and
-   * the page may request the pairing code. Only a notice that still belongs to the signed-in
-   * student is consumed; one quarantined by a session change stays recoverable for its own student.
+   * the page may request the pairing code. Only the stage created by this very navigation, in the
+   * current session boundary, may be confirmed: a stale verdict from before a logout or an account
+   * switch is ignored, so it can never consume a quarantined notice or arm a request in the new
+   * session (not even for the same student). One quarantined by a session change therefore stays
+   * recoverable for its own student.
    * @param attemptId attempt whose navigation succeeded
    */
   confirmLateOpen(attemptId: string): void {
+    const staged = this.stagedLateOpen;
+    if (staged?.attemptId !== attemptId || staged.epoch !== this.sessionEpoch) {
+      return;
+    }
     this.stagedLateOpen = null;
     const target = this.pickVisibleLateAttempt(attemptId);
-    if (target === null) {
+    if (target?.ownerId !== staged.ownerId) {
       return;
     }
     this.codeRequest.set({ attemptId, ownerId: target.ownerId });

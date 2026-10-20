@@ -203,6 +203,24 @@ describe('LateAttemptNoticeComponent', () => {
     expect(query('[data-testid="late-attempt-notice"]')).not.toBeNull();
   });
 
+  it('does not consume the notice when a stale navigation succeeds after the same student returns', async () => {
+    const pendingNavigation = deferred<boolean>();
+    navigate.mockReturnValue(pendingNavigation.promise);
+    handoff.bindSession('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+    fixture.detectChanges();
+
+    query('[data-testid="late-attempt-open"] button')?.click();
+    handoff.bindSession(null);
+    handoff.bindSession('stu-1');
+    pendingNavigation.resolve(true);
+    await settle();
+
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-1');
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+    expect(query('[data-testid="late-attempt-notice"]')).not.toBeNull();
+  });
+
   it('can be dismissed without opening anything', () => {
     handoff.announceLate({ attemptId: 'att-1', queryParams: {} });
     fixture.detectChanges();
