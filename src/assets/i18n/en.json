@@ -5781,9 +5781,7 @@
         "description": "What the AI spent in the chosen month, how much is left of the monthly ceiling and the balance of the providers.",
         "filters": {
           "label": "Summary filters",
-          "month": "Month",
-          "includeNonAi": "Include courses without AI",
-          "includeNonAiHint": "Also adds the usage of the courses that do not use AI."
+          "month": "Month"
         },
         "month": {
           "measured": "Data of {{ month }}",

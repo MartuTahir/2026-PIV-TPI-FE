@@ -5781,9 +5781,7 @@
         "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
         "filters": {
           "label": "Filtros del resumen",
-          "month": "Mes",
-          "includeNonAi": "Incluir cursos sin IA",
-          "includeNonAiHint": "Suma también el consumo de los cursos que no usan IA."
+          "month": "Mes"
         },
         "month": {
           "measured": "Datos de {{ month }}",
