@@ -1,47 +1,31 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  model,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { diffFiles } from '../../data-access/workspace-draft.store';
 import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace-diff-viewer.component';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
- * Presentational dialog shown when a local draft differs from the saved
- * version on resume. It states the difference explicitly and lets the student
- * keep the draft or discard it, without ever overwriting the saved version
- * silently.
+ * Inline panel shown in place of the editor when a local draft differs from the saved version on
+ * resume. It states the difference explicitly and lets the student keep the draft or discard it,
+ * without ever overwriting the saved version silently.
+ *
+ * It is inline instead of a modal because it appears as the page loads: the editor is simply not
+ * shown until the student decides, so nothing can be edited from a version they did not choose.
+ *
+ * Presentational: the page asks for confirmation before discarding, because the draft is lost.
  */
 @Component({
-  selector: 'app-draft-conflict-dialog',
-  standalone: true,
-  imports: [
-    OverlayFocusDirective,
-    GenericButton,
-    GenericModal,
-    TPipe,
-    WorkspaceDiffViewerComponent,
-  ],
+  selector: 'app-draft-conflict-panel',
+  imports: [GenericButton, GenericCallout, TPipe, WorkspaceDiffViewerComponent],
   template: `
-    <generic-modal
-      [open]="open()"
-      (openChange)="open.set($event)"
-      [title]="'practicalUi.draftConflict.title' | t"
-      [subtitle]="'practicalUi.draftConflict.subtitle' | t"
-      size="xl"
-      [dismissable]="false"
-    >
-      <p class="draft-conflict__lead">{{ 'practicalUi.draftConflict.lead' | t }}</p>
+    <section class="draft-conflict" [attr.aria-label]="'practicalUi.draftConflict.title' | t">
+      <generic-callout tone="warning" [title]="'practicalUi.draftConflict.title' | t">
+        <p class="draft-conflict__text">{{ 'practicalUi.draftConflict.subtitle' | t }}</p>
+        <p class="draft-conflict__text">{{ 'practicalUi.draftConflict.lead' | t }}</p>
+      </generic-callout>
 
       <ul class="draft-conflict__summary">
         @for (change of changes(); track change.path) {
@@ -58,15 +42,15 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         [language]="language()"
       />
 
-      <div footer class="draft-conflict__actions">
-        <generic-button variant="ghost" size="sm" (click)="discard.emit()">
-          {{ 'practicalUi.draftConflict.discard' | t }}
-        </generic-button>
+      <div class="draft-conflict__actions">
         <generic-button variant="primary" size="sm" (click)="keep.emit()">
           {{ 'practicalUi.draftConflict.keep' | t }}
         </generic-button>
+        <generic-button variant="danger" size="sm" (click)="discard.emit()">
+          {{ 'practicalUi.draftConflict.discard' | t }}
+        </generic-button>
       </div>
-    </generic-modal>
+    </section>
   `,
   styles: [
     `
@@ -74,20 +58,25 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         display: block;
       }
 
-      .draft-conflict__lead {
-        margin: 0 0 0.75rem;
+      .draft-conflict {
+        display: grid;
+        gap: var(--space-4);
+      }
+
+      .draft-conflict__text {
+        margin: 0;
       }
 
       .draft-conflict__summary {
         display: grid;
-        gap: 0.25rem;
-        margin: 0 0 1rem;
-        padding-left: 1.25rem;
+        gap: var(--space-1);
+        margin: 0;
+        padding-left: var(--space-5);
       }
 
       .draft-conflict__item {
         display: flex;
-        gap: 0.5rem;
+        gap: var(--space-2);
         align-items: baseline;
       }
 
@@ -96,7 +85,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       }
 
       .draft-conflict__kind {
-        font-size: 0.6875rem;
+        font-size: var(--fs-micro);
         text-transform: uppercase;
         letter-spacing: 0.02em;
       }
@@ -115,49 +104,32 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
       .draft-conflict__actions {
         display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
+        flex-wrap: wrap;
+        gap: var(--space-2);
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DraftConflictDialogComponent {
+export class DraftConflictPanelComponent {
   protected readonly i18n = inject(I18nPort);
 
-  /**
-   * Whether the dialog is open. It is always open while the conflict exists.
-   */
-  readonly open = model(false);
-
-  /**
-   * Files of the saved version.
-   */
+  /** Files of the saved version. */
   readonly original = input<readonly WorkspaceFileDto[]>([]);
 
-  /**
-   * Files of the local draft.
-   */
+  /** Files of the local draft. */
   readonly modified = input<readonly WorkspaceFileDto[]>([]);
 
-  /**
-   * Monaco language identifier of the compared code.
-   */
+  /** Monaco language identifier of the compared code. */
   readonly language = input('plaintext');
 
-  /**
-   * Emitted when the student chooses to continue with the local draft.
-   */
+  /** Emitted when the student chooses to continue with the local draft. */
   readonly keep = output<void>();
 
-  /**
-   * Emitted when the student chooses to discard the local draft.
-   */
+  /** Emitted when the student asks to discard the local draft; the page confirms it first. */
   readonly discard = output<void>();
 
-  /**
-   * Differences between the saved version and the draft, for the summary.
-   */
+  /** Differences between the saved version and the draft, for the summary. */
   readonly changes = computed(() => diffFiles(this.original(), this.modified()));
 
   /**

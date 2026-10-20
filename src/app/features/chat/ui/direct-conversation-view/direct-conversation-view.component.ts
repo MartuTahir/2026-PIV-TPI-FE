@@ -126,6 +126,9 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
           />
         }
 
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
+
         <form
           #composer
           class="conversation__composer"

@@ -1,9 +1,13 @@
 @if (open()) {
-  <generic-modal
+  <!-- A drawer, not a modal: the quiz being composed stays in sight behind it. -->
+  <generic-drawer
+    side="right"
+    size="xl"
     [(open)]="open"
     [title]="'roscoCreator.title' | t"
     [subtitle]="'roscoCreator.subtitle' | t"
-    size="xl"
+    [closeLabel]="'roscoCreator.cancel' | t"
+    [dismissable]="!clearConfirmOpen()"
   >
     <div class="rosco-creator-container">
       <!-- Toolbar: Progress, Timer Control, Demo actions -->
@@ -58,7 +62,7 @@
           <generic-button variant="quiet" size="sm" (click)="loadDemoData()">
             ⚡ {{ 'roscoCreator.demo' | t }}
           </generic-button>
-          <generic-button variant="quiet" size="sm" (click)="clearAll()">
+          <generic-button variant="quiet" size="sm" (click)="requestClearAll()">
             {{ 'roscoCreator.clearAll' | t }}
           </generic-button>
         </div>
@@ -207,19 +211,29 @@
         </div>
       </div>
 
-      <!-- Footer Actions -->
-      <div class="creator-footer">
-        <generic-button variant="ghost" (click)="open.set(false)">
-          {{ 'roscoCreator.cancel' | t }}
-        </generic-button>
-        <generic-button
-          variant="primary"
-          [disabled]="configuredCount() < 5"
-          (click)="confirmAndEmit()"
-        >
-          {{ 'roscoCreator.create' | t: { count: configuredCount() } }}
-        </generic-button>
-      </div>
+      <generic-confirm-modal
+        destructive
+        [(open)]="clearConfirmOpen"
+        [title]="'roscoCreator.clearConfirm.title' | t: { count: alphabet.length }"
+        [message]="'roscoCreator.clearConfirm.message' | t"
+        [confirmLabel]="'roscoCreator.clearAll' | t"
+        [cancelLabel]="'roscoCreator.cancel' | t"
+        (confirmed)="clearAll()"
+      />
     </div>
-  </generic-modal>
+
+    <!-- Footer Actions: in the drawer's footer, so they stay in sight while the letters scroll. -->
+    <div footer class="creator-footer">
+      <generic-button variant="ghost" (click)="open.set(false)">
+        {{ 'roscoCreator.cancel' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        [disabled]="configuredCount() < 5"
+        (click)="confirmAndEmit()"
+      >
+        {{ 'roscoCreator.create' | t: { count: configuredCount() } }}
+      </generic-button>
+    </div>
+  </generic-drawer>
 }

@@ -236,4 +236,79 @@ describe('RoscoCreatorComponent helpers (HU75)', () => {
       expect(component.selectedLetter()).toBe('A');
     });
   });
+
+  describe('in a side drawer, with a confirmed "Limpiar todo"', () => {
+    const openCreator = (): {
+      fixture: ComponentFixture<RoscoCreatorComponent>;
+      component: RoscoCreatorComponent;
+      element: HTMLElement;
+    } => {
+      const fixture = TestBed.createComponent(RoscoCreatorComponent);
+      fixture.componentRef.setInput('initialQuestions', []);
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+      return {
+        fixture,
+        component: fixture.componentInstance,
+        element: fixture.nativeElement as HTMLElement,
+      };
+    };
+
+    const clickClearAll = (element: HTMLElement): void =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>('.toolbar-actions button'))
+        .find(button => button.textContent?.includes('Limpiar todo'))!
+        .click();
+
+    it('opens as a drawer instead of a modal', () => {
+      const { element } = openCreator();
+
+      expect(element.querySelector('generic-drawer')).not.toBeNull();
+      expect(element.querySelector('generic-modal')).toBeNull();
+    });
+
+    it('clears at once when no letter has content yet', () => {
+      const { fixture, component, element } = openCreator();
+      component.toggleLetterEnabled('B');
+
+      clickClearAll(element);
+      fixture.detectChanges();
+
+      expect(component.clearConfirmOpen()).toBe(false);
+      expect(component.drafts()['B'].enabled).toBe(true);
+    });
+
+    it('asks before wiping letters with content, and keeps them when cancelled', () => {
+      const { fixture, component, element } = openCreator();
+      component.updateStatement('A clue for A');
+      fixture.detectChanges();
+
+      clickClearAll(element);
+      fixture.detectChanges();
+      const dialog = element.querySelector<HTMLElement>('[role="alertdialog"]');
+      expect(dialog?.textContent).toContain('27');
+      Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'))
+        .find(button => button.textContent?.trim() === 'Cancelar')!
+        .click();
+      fixture.detectChanges();
+
+      expect(element.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(component.drafts()['A'].statement).toBe('A clue for A');
+    });
+
+    it('wipes every letter once confirmed', () => {
+      const { fixture, component, element } = openCreator();
+      component.updateStatement('A clue for A');
+      fixture.detectChanges();
+
+      clickClearAll(element);
+      fixture.detectChanges();
+      Array.from(element.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'))
+        .find(button => button.textContent?.trim() === 'Limpiar todo')!
+        .click();
+      fixture.detectChanges();
+
+      expect(component.drafts()['A'].statement).toBe('');
+      expect(component.open()).toBe(true);
+    });
+  });
 });

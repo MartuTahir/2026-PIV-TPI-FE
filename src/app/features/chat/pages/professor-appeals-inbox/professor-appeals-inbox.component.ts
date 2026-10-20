@@ -2,8 +2,10 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   computed,
   inject,
+  Injector,
   input,
   signal,
   viewChild,
@@ -13,6 +15,7 @@ import { ActivatedRoute } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSpinner,
@@ -31,9 +34,12 @@ import type {
   ResolveReportResult,
 } from '../../data-access/chat-reports.models';
 import { AppealCardComponent } from '../../ui/appeal-card/appeal-card.component';
-import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal/appeal-resolution-modal.component';
-import { ReportCardComponent } from '../../ui/report-card/report-card.component';
-import { ReportResolutionModalComponent } from '../../ui/report-resolution-modal/report-resolution-modal.component';
+import {
+      AppealResolutionFormComponent,
+      type AppealVerdict,
+    } from '../../ui/appeal-resolution-form/appeal-resolution-form.component';
+    import { ReportCardComponent } from '../../ui/report-card/report-card.component';
+    import { ReportResolutionModalComponent } from '../../ui/report-resolution-modal/report-resolution-modal.component';
 import { ResolvedPersonNameComponent } from '../../ui/resolved-person-name/resolved-person-name.component';
 
 export const TAB_APPEALS = 'appeals';
@@ -41,6 +47,14 @@ export const TAB_REPORTS = 'reports';
 export const TAB_HISTORY = 'history';
 export type ModerationInboxTab =
   typeof TAB_APPEALS | typeof TAB_REPORTS | typeof TAB_HISTORY | 'pending';
+
+/** Appeal whose verdict form is open, and the verdict picked for it. */
+interface OpenVerdict {
+  readonly appeal: AppealQueueItem;
+  readonly action: AppealVerdict;
+  /** Button that asked for the form, where the focus goes back when it closes. */
+  readonly trigger?: HTMLElement | null;
+}
 
 /**
  * Smart container component displaying the teacher's pending moderation appeals queue
@@ -52,15 +66,16 @@ export type ModerationInboxTab =
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSpinner,
     GenericTabs,
     TPipe,
     AppealCardComponent,
-    AppealResolutionModalComponent,
-    ReportCardComponent,
-    ReportResolutionModalComponent,
+    AppealResolutionFormComponent,
+        ReportCardComponent,
+        ReportResolutionModalComponent,
     ResolvedPersonNameComponent,
   ],
   template: `
@@ -137,209 +152,221 @@ export type ModerationInboxTab =
           (tabChange)="onTabChange($event)"
         />
 
-        <div
-          class="appeals-panel"
-          role="tabpanel"
-          [id]="panelIdFor(activeTab())"
-          [attr.aria-labelledby]="tabIdFor(activeTab())"
-        >
-          @if (activeTab() === 'pending' || activeTab() === 'appeals') {
-            <!-- Tab 1: AI Block Appeals -->
-            @if (appealsResource.isLoading()) {
-              <div class="appeals-inbox-state-container">
-                <generic-spinner [label]="'chat.moderationQueue.loadingAppeals' | t" />
-              </div>
-            } @else if (appealsResource.error()) {
-              <div class="appeals-inbox-state-container">
-                <generic-callout
-                  tone="danger"
-                  [title]="'chat.moderationQueue.errorAppealsTitle' | t"
-                >
-                  <p>
-                    {{ 'chat.moderationQueue.errorAppealsDescription' | t }}
-                  </p>
-                  @if (appealErrorDetail(); as detail) {
-                    <p>{{ detail }}</p>
-                  }
-                  <div class="appeals-inbox-retry-row">
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      (click)="refreshAppeals()"
-                    >
-                      {{ 'chat.moderationQueue.retry' | t }}
-                    </generic-button>
+         <div
+              class="appeals-panel"
+              role="tabpanel"
+              [id]="panelIdFor(activeTab())"
+              [attr.aria-labelledby]="tabIdFor(activeTab())"
+            >
+              @if (activeTab() === 'pending' || activeTab() === 'appeals') {
+                <!-- Tab 1: AI Block Appeals -->
+                @if (appealsResource.isLoading()) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-spinner [label]="'chat.moderationQueue.loadingAppeals' | t" />
                   </div>
-                </generic-callout>
-              </div>
-            } @else if (pendingAppeals().length === 0) {
-              <div class="appeals-inbox-state-container">
-                <generic-empty-state
-                  [title]="'chat.moderationQueue.emptyAppealsTitle' | t"
-                  [description]="'chat.moderationQueue.emptyAppealsDescription' | t"
-                />
-              </div>
-            } @else {
-              <div class="appeals-inbox-stats-bar">
-                <span class="appeals-inbox-badge-count">
-                  <strong>{{ pendingAppeals().length }}</strong>
-                  {{
-                    pendingAppeals().length === 1
-                      ? ('chat.moderationQueue.pendingAppealSingular' | t)
-                      : ('chat.moderationQueue.pendingAppealPlural' | t)
-                  }}
-                </span>
-              </div>
-
-              <ul class="appeals-inbox-list" role="list">
-                @for (item of pendingAppeals(); track item.appealId) {
-                  <li class="appeals-inbox-item">
-                    <app-appeal-card
-                      [appeal]="item"
-                      (accept)="onAcceptAppeal(item)"
-                      (reject)="onRejectAppeal(item)"
-                    />
-                  </li>
-                }
-              </ul>
-            }
-          } @else if (activeTab() === 'reports') {
-            <!-- Tab 2: User Reported Messages -->
-            @if (reportsResource.isLoading()) {
-              <div class="appeals-inbox-state-container">
-                <generic-spinner [label]="'chat.moderationQueue.loadingReports' | t" />
-              </div>
-            } @else if (reportsResource.error()) {
-              <div class="appeals-inbox-state-container">
-                <generic-callout
-                  tone="danger"
-                  [title]="'chat.moderationQueue.errorReportsTitle' | t"
-                >
-                  <p>
-                    {{ 'chat.moderationQueue.errorReportsDescription' | t }}
-                  </p>
-                  @if (reportErrorDetail(); as detail) {
-                    <p>{{ detail }}</p>
-                  }
-                  <div class="appeals-inbox-retry-row">
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      (click)="refreshReports()"
+                } @else if (appealsResource.error()) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-callout
+                      tone="danger"
+                      [title]="'chat.moderationQueue.errorAppealsTitle' | t"
                     >
-                      {{ 'chat.moderationQueue.retry' | t }}
-                    </generic-button>
-                  </div>
-                </generic-callout>
-              </div>
-            } @else if (pendingReports().length === 0) {
-              <div class="appeals-inbox-state-container">
-                <generic-empty-state
-                  [title]="'chat.moderationQueue.emptyReportsTitle' | t"
-                  [description]="'chat.moderationQueue.emptyReportsDescription' | t"
-                />
-              </div>
-            } @else {
-              <div class="appeals-inbox-stats-bar">
-                <span class="appeals-inbox-badge-count">
-                  <strong>{{ pendingReports().length }}</strong>
-                  {{
-                    pendingReports().length === 1
-                      ? ('chat.moderationQueue.pendingReportSingular' | t)
-                      : ('chat.moderationQueue.pendingReportPlural' | t)
-                  }}
-                </span>
-              </div>
-
-              <ul class="appeals-inbox-list" role="list">
-                @for (item of pendingReports(); track item.reportId) {
-                  <li class="appeals-inbox-item">
-                    <app-report-card
-                      [report]="item"
-                      (accept)="onAcceptReport(item)"
-                      (reject)="onRejectReport(item)"
-                    />
-                  </li>
-                }
-              </ul>
-            }
-          } @else {
-            <!-- Tab 3: Closed Appeals History -->
-            @if (historyAppeals().length === 0) {
-              <div class="appeals-inbox-state-container">
-                <generic-empty-state
-                  title="Sin apelaciones cerradas"
-                  description="Cuando aceptes o bloquees un mensaje, el resultado queda acá."
-                />
-              </div>
-            } @else {
-              <ul class="appeals-inbox-list" role="list">
-                @for (item of historyAppeals(); track item.appealId) {
-                  <li class="appeals-inbox-item">
-                    <article
-                      class="history-row"
-                      [class.history-row-pass]="item.status === 'ACCEPTED'"
-                      [class.history-row-block]="item.status === 'REJECTED'"
-                    >
-                      <header class="history-row-header">
-                        <h3 class="history-row-name">
-                          @if (placeholderName(item.studentName)) {
-                            <app-resolved-person-name
-                              [userId]="item.studentId"
-                              [fallback]="item.studentName"
-                            />
-                          } @else {
-                            {{ item.studentName }}
-                          }
-                        </h3>
-                        <span
-                          class="history-row-status"
-                          [class.history-row-status-pass]="item.status === 'ACCEPTED'"
-                          [class.history-row-status-block]="item.status === 'REJECTED'"
-                        >
-                          {{ item.status === 'ACCEPTED' ? 'Pasó' : 'No pasó' }}
-                        </span>
-                      </header>
-                      @if (item.resolutionComment) {
-                        <p class="history-row-comment">{{ item.resolutionComment }}</p>
+                      <p>
+                        {{ 'chat.moderationQueue.errorAppealsDescription' | t }}
+                      </p>
+                      @if (appealErrorDetail(); as detail) {
+                        <p>{{ detail }}</p>
                       }
-                    </article>
-                  </li>
+                      <div class="appeals-inbox-retry-row">
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="refreshAppeals()"
+                        >
+                          {{ 'chat.moderationQueue.retry' | t }}
+                        </generic-button>
+                      </div>
+                    </generic-callout>
+                  </div>
+                } @else if (pendingAppeals().length === 0) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-empty-state
+                      [title]="'chat.moderationQueue.emptyAppealsTitle' | t"
+                      [description]="'chat.moderationQueue.emptyAppealsDescription' | t"
+                    />
+                  </div>
+                } @else {
+                  <div class="appeals-inbox-stats-bar">
+                    <span class="appeals-inbox-badge-count">
+                      <strong>{{ pendingAppeals().length }}</strong>
+                      {{
+                        pendingAppeals().length === 1
+                          ? ('chat.moderationQueue.pendingAppealSingular' | t)
+                          : ('chat.moderationQueue.pendingAppealPlural' | t)
+                      }}
+                    </span>
+                  </div>
+
+                  <ul class="appeals-inbox-list" role="list">
+                    @for (item of pendingAppeals(); track item.appealId) {
+                      <li class="appeals-inbox-item">
+                        <app-appeal-card
+                          [appeal]="item"
+                          [activeAction]="openActionFor(item)"
+                          (accept)="onAcceptAppeal(item)"
+                          (reject)="onRejectAppeal(item)"
+                        >
+                          @if (openActionFor(item); as action) {
+                            <app-appeal-resolution-form
+                              [appeal]="item"
+                              [action]="action"
+                              (resolved)="onAppealResolved($event)"
+                              (cancelled)="onResolutionCancelled()"
+                              (dirtyChange)="draftDirty.set($event)"
+                            />
+                          }
+                        </app-appeal-card>
+                      </li>
+                    }
+                  </ul>
                 }
-              </ul>
-            }
+              } @else if (activeTab() === 'reports') {
+                <!-- Tab 2: User Reported Messages -->
+                @if (reportsResource.isLoading()) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-spinner [label]="'chat.moderationQueue.loadingReports' | t" />
+                  </div>
+                } @else if (reportsResource.error()) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-callout
+                      tone="danger"
+                      [title]="'chat.moderationQueue.errorReportsTitle' | t"
+                    >
+                      <p>
+                        {{ 'chat.moderationQueue.errorReportsDescription' | t }}
+                      </p>
+                      @if (reportErrorDetail(); as detail) {
+                        <p>{{ detail }}</p>
+                      }
+                      <div class="appeals-inbox-retry-row">
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="refreshReports()"
+                        >
+                          {{ 'chat.moderationQueue.retry' | t }}
+                        </generic-button>
+                      </div>
+                    </generic-callout>
+                  </div>
+                } @else if (pendingReports().length === 0) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-empty-state
+                      [title]="'chat.moderationQueue.emptyReportsTitle' | t"
+                      [description]="'chat.moderationQueue.emptyReportsDescription' | t"
+                    />
+                  </div>
+                } @else {
+                  <div class="appeals-inbox-stats-bar">
+                    <span class="appeals-inbox-badge-count">
+                      <strong>{{ pendingReports().length }}</strong>
+                      {{
+                        pendingReports().length === 1
+                          ? ('chat.moderationQueue.pendingReportSingular' | t)
+                          : ('chat.moderationQueue.pendingReportPlural' | t)
+                      }}
+                    </span>
+                  </div>
+
+                  <ul class="appeals-inbox-list" role="list">
+                    @for (item of pendingReports(); track item.reportId) {
+                      <li class="appeals-inbox-item">
+                        <app-report-card
+                          [report]="item"
+                          (accept)="onAcceptReport(item)"
+                          (reject)="onRejectReport(item)"
+                        />
+                      </li>
+                    }
+                  </ul>
+                }
+              } @else {
+                <!-- Tab 3: Closed Appeals History -->
+                @if (historyAppeals().length === 0) {
+                  <div class="appeals-inbox-state-container">
+                    <generic-empty-state
+                      title="Sin apelaciones cerradas"
+                      description="Cuando aceptes o bloquees un mensaje, el resultado queda acá."
+                    />
+                  </div>
+                } @else {
+                  <ul class="appeals-inbox-list" role="list">
+                    @for (item of historyAppeals(); track item.appealId) {
+                      <li class="appeals-inbox-item">
+                        <article
+                          class="history-row"
+                          [class.history-row-pass]="item.status === 'ACCEPTED'"
+                          [class.history-row-block]="item.status === 'REJECTED'"
+                        >
+                          <header class="history-row-header">
+                            <h3 class="history-row-name">
+                              @if (placeholderName(item.studentName)) {
+                                <app-resolved-person-name
+                                  [userId]="item.studentId"
+                                  [fallback]="item.studentName"
+                                />
+                              } @else {
+                                {{ item.studentName }}
+                              }
+                            </h3>
+                            <span
+                              class="history-row-status"
+                              [class.history-row-status-pass]="item.status === 'ACCEPTED'"
+                              [class.history-row-status-block]="item.status === 'REJECTED'"
+                            >
+                              {{ item.status === 'ACCEPTED' ? 'Pasó' : 'No pasó' }}
+                            </span>
+                          </header>
+                          @if (item.resolutionComment) {
+                            <p class="history-row-comment">{{ item.resolutionComment }}</p>
+                          }
+                        </article>
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            </div>
+      }
+
+<!-- Unsaved-changes guard: opening another verdict would discard the written rationale. -->
+          <generic-confirm-modal
+            [(open)]="discardOpen"
+            destructive
+            [title]="'chat.appealResolution.discardTitle' | t"
+            [message]="'chat.appealResolution.discardMessage' | t"
+            [confirmLabel]="'chat.appealResolution.discardConfirm' | t"
+            [cancelLabel]="'chat.appealResolution.discardCancel' | t"
+            (confirmed)="discardAndOpen()"
+            (cancelled)="keepWriting()"
+          />
+
+          <!-- Report Resolution Modal (HU 5/3) -->
+          @if (selectedReport(); as reportItem) {
+            <app-report-resolution-modal
+              [(open)]="isReportResolutionModalOpen"
+              [report]="reportItem"
+              [action]="selectedReportAction()"
+              (resolved)="onReportResolved($event)"
+              (cancelled)="onReportModalCancelled()"
+            />
           }
-        </div>
-      }
-
-      <!-- Appeal Resolution Modal (T06) -->
-      @if (selectedAppeal(); as appealItem) {
-        <app-appeal-resolution-modal
-          [(open)]="isResolutionModalOpen"
-          [appeal]="appealItem"
-          [action]="selectedAction()"
-          (resolved)="onAppealResolved($event)"
-          (cancelled)="onResolutionModalCancelled()"
-        />
-      }
-
-      <!-- Report Resolution Modal (HU 5/3) -->
-      @if (selectedReport(); as reportItem) {
-        <app-report-resolution-modal
-          [(open)]="isReportResolutionModalOpen"
-          [report]="reportItem"
-          [action]="selectedReportAction()"
-          (resolved)="onReportResolved($event)"
-          (cancelled)="onReportModalCancelled()"
-        />
-      }
-    </section>
-  `,
-  styleUrl: './professor-appeals-inbox.component.css',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
+        </section>
+      `,
+      styleUrl: './professor-appeals-inbox.component.css',
+      changeDetection: ChangeDetectionStrategy.OnPush,
+    })
 export class ProfessorAppealsInboxComponent {
   private readonly appealsService = inject(AppealsService);
   private readonly reportsService = inject(ChatReportsService);
@@ -347,6 +374,7 @@ export class ProfessorAppealsInboxComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly tabs = viewChild(GenericTabs);
+  private readonly injector = inject(Injector);
   private readonly pendingStatus = signal('PENDING');
   private readonly acceptedStatus = signal('ACCEPTED');
   private readonly rejectedStatus = signal('REJECTED');
@@ -512,24 +540,28 @@ export class ProfessorAppealsInboxComponent {
   });
 
   /** Status the server returned when the reports queue could not be loaded. */
-  readonly reportErrorDetail = computed(() => {
-    const error = this.reportsResource.error();
-    if (!error) return '';
-    if (error instanceof HttpErrorResponse) {
-      const body = typeof error.error === 'string' ? error.error : error.message;
-      return `${error.status} ${body}`.trim();
-    }
-    return error instanceof Error ? error.message : '';
-  });
+      readonly reportErrorDetail = computed(() => {
+        const error = this.reportsResource.error();
+        if (!error) return '';
+        if (error instanceof HttpErrorResponse) {
+          const body = typeof error.error === 'string' ? error.error : error.message;
+          return `${error.status} ${body}`.trim();
+        }
+        return error instanceof Error ? error.message : '';
+      });
 
-  /** Controls visibility of the appeal resolution modal (T06). */
-  readonly isResolutionModalOpen = signal<boolean>(false);
+      /** Verdict form open inside a card (T06). Only one is open at a time. */
+      readonly openVerdict = signal<OpenVerdict | null>(null);
 
-  /** Currently selected appeal item to be resolved in the modal. */
-  readonly selectedAppeal = signal<AppealQueueItem | null>(null);
+      /** Whether the open form already has a rationale written. */
+      readonly draftDirty = signal(false);
 
-  /** Currently selected verdict action for the appeal modal. */
-  readonly selectedAction = signal<'ACCEPTED' | 'REJECTED' | null>(null);
+  /** Verdict asked for while another card had a rationale written; waits for the guard. */
+  readonly queuedVerdict = signal<OpenVerdict | null>(null);
+  readonly discardOpen = signal(false);
+
+  /** Button that opened the form, where the focus goes back when it closes. */
+  private returnFocusTo: HTMLElement | null = null;
 
   /** Controls visibility of the report resolution modal (HU 5/3). */
   readonly isReportResolutionModalOpen = signal<boolean>(false);
@@ -592,23 +624,42 @@ export class ProfessorAppealsInboxComponent {
     return isPlaceholderPersonName(name);
   }
 
-  /** Action triggered when teacher selects "Aceptar (Habilitar)" on an appeal. */
-  onAcceptAppeal(appeal: AppealQueueItem): void {
-    this.selectedAppeal.set(appeal);
-    this.selectedAction.set('ACCEPTED');
-    this.isResolutionModalOpen.set(true);
+  /** Verdict whose form is open inside this card, or null. */
+  openActionFor(item: AppealQueueItem): AppealVerdict | null {
+    const open = this.openVerdict();
+    return open?.appeal.appealId === item.appealId ? open.action : null;
   }
 
-  /** Action triggered when teacher selects "Rechazar (Mantener bloqueo)" on an appeal. */
+  /** "Dejar pasar": opens the verdict form inside the card with ACCEPTED. */
+  onAcceptAppeal(appeal: AppealQueueItem): void {
+    this.requestVerdict({ appeal, action: 'ACCEPTED' });
+  }
+
+  /** "Bloquear": opens the verdict form inside the card with REJECTED. */
   onRejectAppeal(appeal: AppealQueueItem): void {
-    this.selectedAppeal.set(appeal);
-    this.selectedAction.set('REJECTED');
-    this.isResolutionModalOpen.set(true);
+    this.requestVerdict({ appeal, action: 'REJECTED' });
+  }
+
+  /** Confirmed in the guard: drops the written rationale and opens the requested form. */
+  discardAndOpen(): void {
+    const next = this.queuedVerdict();
+    this.queuedVerdict.set(null);
+    if (next) this.openForm(next);
+  }
+
+  /** Cancelled in the guard: the open form and its rationale stay as they were. */
+  keepWriting(): void {
+    this.queuedVerdict.set(null);
+  }
+
+  /** The teacher closed the form without sending it. */
+  onResolutionCancelled(): void {
+    this.closeForm();
   }
 
   /** Callback when appeal is successfully resolved. */
   onAppealResolved(result: AppealResolutionResult): void {
-    const appeal = this.selectedAppeal();
+    const appeal = this.openVerdict()?.appeal;
     if (appeal) {
       const closed: AppealQueueItem = {
         ...appeal,
@@ -621,8 +672,9 @@ export class ProfessorAppealsInboxComponent {
         ...list.filter(item => item.appealId !== closed.appealId),
       ]);
     }
-    this.selectedAppeal.set(null);
-    this.selectedAction.set(null);
+    this.openVerdict.set(null);
+    this.draftDirty.set(false);
+    this.returnFocusTo = null;
     // The verdict leaves the pending queue and joins one closed queue. The session list
     // already shows it, so only those two are asked again, and the other one is left alone.
     this.pendingResource.reload();
@@ -641,10 +693,39 @@ export class ProfessorAppealsInboxComponent {
     return Array.isArray(value) ? value : [];
   }
 
-  /** Callback when appeal modal is cancelled or closed. */
-  onResolutionModalCancelled(): void {
-    this.selectedAppeal.set(null);
-    this.selectedAction.set(null);
+  /**
+   * Opens a verdict form. Switching the verdict of the open card keeps its rationale; opening
+   * another card while a rationale is written asks first, so it is not lost by accident.
+   */
+  private requestVerdict(verdict: OpenVerdict): void {
+    const active = document.activeElement;
+    const next = { ...verdict, trigger: active instanceof HTMLElement ? active : null };
+    const open = this.openVerdict();
+    if (open && open.appeal.appealId !== next.appeal.appealId && this.draftDirty()) {
+      this.queuedVerdict.set(next);
+      this.discardOpen.set(true);
+      return;
+    }
+    this.openForm(next);
+  }
+
+  private openForm(next: OpenVerdict): void {
+    const switchingCard = this.openVerdict()?.appeal.appealId !== next.appeal.appealId;
+    if (switchingCard) {
+      this.draftDirty.set(false);
+      this.returnFocusTo = next.trigger ?? null;
+    }
+    this.openVerdict.set(next);
+  }
+
+  private closeForm(): void {
+    const target = this.returnFocusTo;
+    this.openVerdict.set(null);
+    this.draftDirty.set(false);
+    this.returnFocusTo = null;
+    if (target) {
+      afterNextRender(() => target.focus(), { injector: this.injector });
+    }
   }
 
   /** Action triggered when teacher clicks "Confirmar sanción" on a report. */

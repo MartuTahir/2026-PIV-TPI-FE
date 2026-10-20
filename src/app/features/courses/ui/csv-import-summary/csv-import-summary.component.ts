@@ -12,8 +12,10 @@ import { GenericButton, GenericCallout, GenericModal, GenericStat, Tone } from '
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { CsvImportResult } from '../../data-access/csv-import.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 interface SummaryMetric {
   label: string;
@@ -39,7 +41,15 @@ interface SummaryMetric {
 @Component({
   selector: 'app-csv-import-summary',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, GenericStat, TPipe],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericStat,
+    HelpHintComponent,
+    TPipe,
+  ],
   template: `
     <generic-modal
       [(open)]="open"
@@ -56,7 +66,10 @@ interface SummaryMetric {
         }
 
         <section class="metrics" aria-labelledby="summary-metrics-title">
-          <h3 id="summary-metrics-title">{{ 'courses.csvSummary.metrics' | t }}</h3>
+          <div class="title-row">
+            <h3 id="summary-metrics-title">{{ 'courses.csvSummary.metrics' | t }}</h3>
+            <app-help-hint [topic]="help.importMetrics" />
+          </div>
           <div class="metrics-grid">
             @for (metric of metrics(); track metric.label) {
               <generic-stat
@@ -70,9 +83,12 @@ interface SummaryMetric {
 
         @if (skippedRows().length > 0) {
           <section class="rejected" aria-labelledby="summary-rejected-title">
-            <h3 id="summary-rejected-title">
-              {{ 'courses.csvSummary.skipped' | t: { count: skippedRows().length } }}
-            </h3>
+            <div class="title-row">
+              <h3 id="summary-rejected-title">
+                {{ 'courses.csvSummary.skipped' | t: { count: skippedRows().length } }}
+              </h3>
+              <app-help-hint [topic]="help.skippedRows" />
+            </div>
             <ol class="rejected-list">
               @for (error of skippedRows(); track $index) {
                 <li>
@@ -93,6 +109,14 @@ interface SummaryMetric {
     </generic-modal>
   `,
   styles: `
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     .summary {
       display: grid;
       gap: 1rem;
@@ -139,6 +163,7 @@ interface SummaryMetric {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CsvImportSummaryComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   /** Normalized result returned by the import endpoint. */
   readonly result = input.required<CsvImportResult>();
 

@@ -446,6 +446,12 @@
     "publishNow": "Publicar y abrir ahora",
     "publishKeepOpening": "Publicar y mantener la apertura el {{ date }}",
     "publishScheduledHint": "Este desafío tiene una apertura programada. Elegí si se abre ahora o recién en esa fecha.",
+    "publishConfirm": {
+      "title": "¿Publicar «{{ title }}»?",
+      "message": "Los alumnos van a poder verlo y resolverlo. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
+      "messageScheduled": "Los alumnos van a poder verlo y resolverlo desde el {{ date }}. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
+      "confirm": "Publicar desafío"
+    },
     "saveBlockedOpening": "No pudimos leer la fecha de apertura: recargá la página para poder guardar sin perderla.",
     "openingLoading": "Estamos consultando la fecha de apertura para que puedas guardar sin perderla.",
     "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
@@ -514,7 +520,7 @@
       "invalidId": "Identificador de desafío no válido.",
       "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
       "update": "Ocurrió un error al intentar actualizar el desafío.",
-      "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
+      "delete": "Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.",
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
@@ -531,13 +537,10 @@
     },
     "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
-      "title": "Eliminar desafío",
-      "subtitle": "Confirmación de acción",
-      "question": "¿Deseás eliminar este desafío?",
-      "warning": "Esta acción no se puede deshacer.",
-      "confirm": "Eliminar desafío",
-      "deleting": "Eliminando...",
-      "error": "No se pudo eliminar el desafío"
+      "title": "¿Archivar «{{ title }}»?",
+      "message": "El desafío pasa a Archivados: vas a poder consultar su definición y su historial, pero ya no se podrá editar, publicar ni compartir. La plataforma no permite desarchivarlo.",
+      "confirm": "Archivar desafío",
+      "success": "«{{ title }}» se archivó. Lo encontrás en la pestaña Archivados."
     },
     "advancedSettings": {
       "optionalNote": "Todo es opcional: si no tocás nada, se usan los valores estándar.",
@@ -1517,9 +1520,14 @@
         "unconfirmed": "No se pudo compartir «{{ title }}» porque Teóricos todavía no confirmó el contenido. Probá de nuevo en unos minutos."
       },
       "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
-      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo."
+      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo.",
+      "confirmWithdraw": {
+        "title": "¿Dejar de compartir «{{ title }}»?",
+        "message": "Sale del catálogo compartido y otros profesores ya no lo van a encontrar ahí. Podés volver a compartirlo cuando quieras.",
+        "confirm": "Dejar de compartir"
+      }
     },
-    "removeNamed": "Eliminar {{ title }}",
+    "removeNamed": "Archivar {{ title }}",
     "columns": {
       "title": "Título",
       "difficulty": "Dificultad",
@@ -1583,7 +1591,7 @@
       "empty": "No tenés cursos disponibles",
       "emptyHint": "Necesitás ser profesor o gestor de un curso para ver sus intentos."
     },
-    "remove": "Eliminar",
+    "remove": "Archivar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
     "marketplace": "Catálogo compartido",
@@ -1662,12 +1670,13 @@
     "annul": "Anular intento",
     "annulFor": "Anular intento de {{ name }}",
     "close": "Cerrar",
-    "annulExplanation": "El intento se cerrará como anulado. El motivo quedará registrado en el Motor de desafíos.",
+    "annulConfirmTitle": "¿Anular el intento de {{ name }}?",
+    "annulExplanation": "El intento se cerrará como anulado y esta acción no se puede deshacer. El motivo quedará registrado en el Motor de desafíos.",
     "reason": "Motivo obligatorio",
     "reasonRequired": "Ingresá el motivo de la anulación.",
     "cancel": "Cancelar",
     "saving": "Anulando…",
-    "confirmAnnul": "Confirmar anulación",
+    "confirmAnnul": "Anular intento",
     "annulled": "Intento anulado correctamente.",
     "closedError": "El intento ya está cerrado. Cerrá este diálogo y actualizá la página para consultar su estado.",
     "annulError": "No se pudo anular el intento. El cambio no fue confirmado. Conservamos el motivo para que puedas reintentar.",
@@ -3026,6 +3035,12 @@
       },
       "editorProblems": "Antes de seguir, falta:",
       "cancelEdit": "Cancelar",
+      "discardEdit": {
+        "title": "¿Descartar los cambios de la pregunta?",
+        "message": "Lo que escribiste en esta pregunta se pierde. El resto del cuestionario no cambia.",
+        "confirm": "Descartar cambios",
+        "stay": "Seguir editando"
+      },
       "addToQuiz": "Agregar al cuestionario",
       "keepChanges": "Guardar cambios",
       "pendingBankWrite": "Se guarda en el banco",
@@ -4605,110 +4620,134 @@
       "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     },
-    "report": {
-      "title": "Reportar mensaje",
-      "subtitle": "El mensaje será analizado por moderación automática y puesto a disposición del equipo docente.",
-      "noticeTitle": "Antes de enviar",
-      "notice": "Reportá únicamente si el mensaje vulnera las normas de convivencia del curso. Los reportes maliciosos o reiterados pueden ser sancionados.",
-      "reasonLabel": "Motivo del reporte",
-      "reasonPlaceholder": "Seleccioná un motivo",
-      "reasons": {
-        "harassment": "Acoso o intimidación",
-        "inappropriateContent": "Contenido inapropiado",
-        "hateSpeech": "Discurso de odio",
-        "spam": "Spam o publicidad",
-        "violence": "Violencia o amenazas",
-        "other": "Otro motivo"
-      },
-      "commentLabel": "Detalles adicionales (opcional)",
-      "commentPlaceholder": "Aportá más contexto si lo considerás necesario...",
-      "help": "Podés enviar el reporte con Ctrl + Enter.",
-      "close": "Cerrar",
-      "cancel": "Cancelar",
-      "submit": "Enviar reporte",
-      "submitting": "Enviando...",
-      "characterCount": "{{ current }}/{{ max }}",
-      "successToast": "El mensaje fue reportado y está siendo evaluado por moderación.",
-      "errorTitle": "No se pudo enviar el reporte",
-      "errorConflict": "Este mensaje ya fue reportado previamente y se encuentra en revisión.",
-      "errorGeneric": "Ocurrió un error al enviar el reporte. Por favor, intentá nuevamente.",
-      "errorCommentTooLong": "El comentario no puede superar los 500 caracteres."
-    },
-    "moderationQueue": {
-      "title": "Bandeja de Moderación Docente",
-      "subtitle": "Gestión de apelaciones y mensajes reportados por los estudiantes en los canales del curso.",
-      "tabAppeals": "Apelaciones de Bloqueo",
-      "tabReports": "Reportes de la Sala",
-      "emptyReportsTitle": "No hay reportes pendientes",
-      "emptyReportsDescription": "No hay mensajes denunciados pendientes de revisión docente en esta comisión.",
-      "reportedMessage": "Mensaje denunciado",
-      "reportedBy": "Denunciado por",
-      "author": "Autor del mensaje",
-      "reason": "Motivo",
-      "aiDiagnostic": "Diagnóstico de IA",
-      "aiDecision": "Decisión IA",
-      "aiSeverity": "Severidad",
-      "aiCategory": "Categoría",
-      "legend": "Leyenda de Severidad",
-      "adjacentContext": "Contexto de conversación (-2 mensajes)",
-      "resolveAction": "Dictaminar",
-      "resolveConfirmTitle": "Dictamen sobre mensaje denunciado",
-      "resolveConfirmDescription": "¿Desea confirmar la sanción (bloqueo definitivo) o desestimar la denuncia manteniendo el mensaje?",
-      "actionBlock": "Confirmar sanción",
-      "actionDismiss": "Desestimar denuncia",
-      "resolveSuccess": "El dictamen fue registrado exitosamente.",
-      "resolveError": "No se pudo registrar la resolución del reporte.",
-      "courseLabel": "ID del Curso / Comisión:",
-      "coursePlaceholder": "UUID de la comisión (ej. 3fa85f64...)",
-      "refresh": "Actualizar",
-      "retry": "Reintentar",
-      "accessDeniedTitle": "Acceso Denegado (BR-01)",
-      "accessDeniedMessage": "Esta pantalla está restringida exclusivamente a usuarios con rol Docente asignado al curso o Administradores de la plataforma.",
-      "selectCourseTitle": "Seleccione una comisión",
-      "selectCourseDescription": "Ingrese el identificador del curso arriba para consultar su cola de apelaciones pendientes.",
-      "loadingAppeals": "Cargando apelaciones de moderación...",
-      "errorAppealsTitle": "Error al cargar la cola de apelaciones",
-      "errorAppealsDescription": "No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que el servicio de chat esté disponible y que posea permisos de docente sobre la comisión.",
-      "emptyAppealsTitle": "Sin apelaciones pendientes",
-      "emptyAppealsDescription": "¡Al día! No hay mensajes bloqueados que requieran dictamen pedagógico en esta comisión.",
-      "pendingAppealSingular": "apelación pendiente",
-      "pendingAppealPlural": "apelaciones pendientes",
-      "loadingReports": "Cargando reportes de la sala...",
-      "errorReportsTitle": "Error al cargar los reportes",
-      "errorReportsDescription": "No se pudo obtener la lista de reportes para el curso indicado. Verifique que el servicio de chat esté disponible y que posea permisos de docente sobre la comisión.",
-      "pendingReportSingular": "reporte pendiente",
-      "pendingReportPlural": "reportes pendientes",
-      "severityHigh": "Severidad Alta",
-      "severityMedium": "Severidad Media",
-      "severityLow": "Severidad Baja",
-      "showContext": "▼ Ver contexto previo (-2 mensajes)",
-      "hideContext": "▲ Ocultar contexto previo",
-      "emptyContext": "No hay mensajes previos registrados en el contexto inmediato.",
-      "cardAriaLabel": "Reporte sobre mensaje de {{ author }}, denunciado por {{ reporter }}, motivo {{ reason }}",
-      "closeModal": "Cerrar diálogo de resolución de denuncia",
-      "modalSanctionTitle": "Confirmar sanción sobre el mensaje",
-      "modalDismissTitle": "Desestimar denuncia",
-      "modalSanctionSubtitle": "El mensaje denunciado permanecerá bloqueado y se confirmará la infracción.",
-      "modalDismissSubtitle": "La denuncia será desestimada y el mensaje permanecerá visible en la sala grupal.",
-      "resolveErrorTitle": "Error al registrar el dictamen",
-      "resolutionCommentLabel": "Comentario docente / Justificación (opcional)",
-      "resolutionCommentHint": "Ingrese una observación o fundamentación pedagógica para el historial de moderación (máximo 500 caracteres).",
-      "resolutionCommentPlaceholder": "Escriba aquí la justificación o devolución...",
-      "resolutionCommentError": "El comentario no puede superar los 500 caracteres.",
-      "submittingVerdict": "Enviando dictamen...",
-      "studentLegajo": "Legajo: {{ legajo }}",
-      "studentDescargo": "Descargo del Estudiante",
-      "showAppealContext": "▼ Ver contexto adyacente",
-      "hideAppealContext": "▲ Ocultar contexto adyacente",
-      "prevMessage": "Mensaje anterior:",
-      "blockedMessageLabel": "Mensaje bloqueado:",
-      "nextMessage": "Mensaje posterior:",
-      "startOfConversation": "(Inicio de la conversación / Sin mensaje anterior)",
-      "endOfConversation": "(Fin de la conversación / Sin mensaje posterior)",
-      "actionAllow": "Dejar pasar",
-      "actionKeepBlocked": "Bloquear",
-      "appealCardAriaLabel": "Apelación de {{ student }}, legajo {{ legajo }}, categoría {{ category }}"
-    },
+"appealResolution": {
+          "acceptTitle": "Aprobar el mensaje y publicarlo en la sala",
+          "acceptConsequence": "El mensaje se habilita en la sala de chat y se cierra el incidente.",
+          "acceptConfirm": "Confirmar y habilitar en la sala",
+          "rejectTitle": "Mantener el bloqueo del mensaje",
+          "rejectConsequence": "El mensaje sigue bloqueado y se confirma la sanción.",
+          "rejectConfirm": "Confirmar y mantener el bloqueo",
+          "commentLabel": "Fundamentación pedagógica del dictamen",
+          "commentHint": "Explicá tu decisión con entre 5 y 500 caracteres. El alumno que apeló recibe esta devolución.",
+          "commentPlaceholder": "Escribí la justificación pedagógica…",
+          "errorTooShort": "El comentario debe tener al menos 5 caracteres.",
+          "errorTooLong": "El comentario no puede superar los 500 caracteres.",
+          "cancel": "Cancelar",
+          "submitting": "Enviando dictamen…",
+          "errorTitle": "No se pudo enviar el dictamen",
+          "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
+          "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
+          "discardTitle": "¿Descartar la fundamentación?",
+          "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",
+          "discardConfirm": "Descartar y abrir",
+          "discardCancel": "Seguir escribiendo"
+        },
+        "report": {
+          "title": "Reportar mensaje",
+          "subtitle": "El mensaje será analizado por moderación automática y puesto a disposición del equipo docente.",
+          "noticeTitle": "Antes de enviar",
+          "notice": "Reportá únicamente si el mensaje vulnera las normas de convivencia del curso. Los reportes maliciosos o reiterados pueden ser sancionados.",
+          "reasonLabel": "Motivo del reporte",
+          "reasonPlaceholder": "Seleccioná un motivo",
+          "reasons": {
+            "harassment": "Acoso o intimidación",
+            "inappropriateContent": "Contenido inapropiado",
+            "hateSpeech": "Discurso de odio",
+            "spam": "Spam o publicidad",
+            "violence": "Violencia o amenazas",
+            "other": "Otro motivo"
+          },
+          "commentLabel": "Detalles adicionales (opcional)",
+          "commentPlaceholder": "Aportá más contexto si lo considerás necesario...",
+          "help": "Podés enviar el reporte con Ctrl + Enter.",
+          "close": "Cerrar",
+          "cancel": "Cancelar",
+          "submit": "Enviar reporte",
+          "submitting": "Enviando...",
+          "characterCount": "{{ current }}/{{ max }}",
+          "successToast": "El mensaje fue reportado y está siendo evaluado por moderación.",
+          "errorTitle": "No se pudo enviar el reporte",
+          "errorConflict": "Este mensaje ya fue reportado previamente y se encuentra en revisión.",
+          "errorGeneric": "Ocurrió un error al enviar el reporte. Por favor, intentá nuevamente.",
+          "errorCommentTooLong": "El comentario no puede superar los 500 caracteres."
+        },
+        "moderationQueue": {
+          "title": "Bandeja de Moderación Docente",
+          "subtitle": "Gestión de apelaciones y mensajes reportados por los estudiantes en los canales del curso.",
+          "tabAppeals": "Apelaciones de Bloqueo",
+          "tabReports": "Reportes de la Sala",
+          "emptyReportsTitle": "No hay reportes pendientes",
+          "emptyReportsDescription": "No hay mensajes denunciados pendientes de revisión docente en esta comisión.",
+          "reportedMessage": "Mensaje denunciado",
+          "reportedBy": "Denunciado por",
+          "author": "Autor del mensaje",
+          "reason": "Motivo",
+          "aiDiagnostic": "Diagnóstico de IA",
+          "aiDecision": "Decisión IA",
+          "aiSeverity": "Severidad",
+          "aiCategory": "Categoría",
+          "legend": "Leyenda de Severidad",
+          "adjacentContext": "Contexto de conversación (-2 mensajes)",
+          "resolveAction": "Dictaminar",
+          "resolveConfirmTitle": "Dictamen sobre mensaje denunciado",
+          "resolveConfirmDescription": "¿Desea confirmar la sanción (bloqueo definitivo) o desestimar la denuncia manteniendo el mensaje?",
+          "actionBlock": "Confirmar sanción",
+          "actionDismiss": "Desestimar denuncia",
+          "resolveSuccess": "El dictamen fue registrado exitosamente.",
+          "resolveError": "No se pudo registrar la resolución del reporte.",
+          "courseLabel": "ID del Curso / Comisión:",
+          "coursePlaceholder": "UUID de la comisión (ej. 3fa85f64...)",
+          "refresh": "Actualizar",
+          "retry": "Reintentar",
+          "accessDeniedTitle": "Acceso Denegado (BR-01)",
+          "accessDeniedMessage": "Esta pantalla está restringida exclusivamente a usuarios con rol Docente asignado al curso o Administradores de la plataforma.",
+          "selectCourseTitle": "Seleccione una comisión",
+          "selectCourseDescription": "Ingrese el identificador del curso arriba para consultar su cola de apelaciones pendientes.",
+          "loadingAppeals": "Cargando apelaciones de moderación...",
+          "errorAppealsTitle": "Error al cargar la cola de apelaciones",
+          "errorAppealsDescription": "No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que el servicio de chat esté disponible y que posea permisos de
+  docente sobre la comisión.",
+          "emptyAppealsTitle": "Sin apelaciones pendientes",
+          "emptyAppealsDescription": "¡Al día! No hay mensajes bloqueados que requieran dictamen pedagógico en esta comisión.",
+          "pendingAppealSingular": "apelación pendiente",
+          "pendingAppealPlural": "apelaciones pendientes",
+          "loadingReports": "Cargando reportes de la sala...",
+          "errorReportsTitle": "Error al cargar los reportes",
+          "errorReportsDescription": "No se pudo obtener la lista de reportes para el curso indicado. Verifique que el servicio de chat esté disponible y que posea permisos de
+  docente sobre la comisión.",
+          "pendingReportSingular": "reporte pendiente",
+          "pendingReportPlural": "reportes pendientes",
+          "severityHigh": "Severidad Alta",
+          "severityMedium": "Severidad Media",
+          "severityLow": "Severidad Baja",
+          "showContext": "▼ Ver contexto previo (-2 mensajes)",
+          "hideContext": "▲ Ocultar contexto previo",
+          "emptyContext": "No hay mensajes previos registrados en el contexto inmediato.",
+          "cardAriaLabel": "Reporte sobre mensaje de {{ author }}, denunciado por {{ reporter }}, motivo {{ reason }}",
+          "closeModal": "Cerrar diálogo de resolución de denuncia",
+          "modalSanctionTitle": "Confirmar sanción sobre el mensaje",
+          "modalDismissTitle": "Desestimar denuncia",
+          "modalSanctionSubtitle": "El mensaje denunciado permanecerá bloqueado y se confirmará la infracción.",
+          "modalDismissSubtitle": "La denuncia será desestimada y el mensaje permanecerá visible en la sala grupal.",
+          "resolveErrorTitle": "Error al registrar el dictamen",
+          "resolutionCommentLabel": "Comentario docente / Justificación (opcional)",
+          "resolutionCommentHint": "Ingrese una observación o fundamentación pedagógica para el historial de moderación (máximo 500 caracteres).",
+          "resolutionCommentPlaceholder": "Escriba aquí la justificación o devolución...",
+          "resolutionCommentError": "El comentario no puede superar los 500 caracteres.",
+          "submittingVerdict": "Enviando dictamen...",
+          "studentLegajo": "Legajo: {{ legajo }}",
+          "studentDescargo": "Descargo del Estudiante",
+          "showAppealContext": "▼ Ver contexto adyacente",
+          "hideAppealContext": "▲ Ocultar contexto adyacente",
+          "prevMessage": "Mensaje anterior:",
+          "blockedMessageLabel": "Mensaje bloqueado:",
+          "nextMessage": "Mensaje posterior:",
+          "startOfConversation": "(Inicio de la conversación / Sin mensaje anterior)",
+          "endOfConversation": "(Fin de la conversación / Sin mensaje posterior)",
+          "actionAllow": "Dejar pasar",
+          "actionKeepBlocked": "Bloquear",
+          "appealCardAriaLabel": "Apelación de {{ student }}, legajo {{ legajo }}, categoría {{ category }}"
+        },
     "courseChannel": {
       "title": "Sala grupal",
       "statusActive": "Activo",
@@ -4923,8 +4962,8 @@
         "backToRoadmap": "Volver al roadmap"
       },
       "modeChoice": {
-        "title": "¿Cómo desea ver el desafío?",
-        "hint": "Puede cambiar de vista mientras responde.",
+        "title": "¿Cómo querés ver el desafío?",
+        "hint": "Podés cambiar de vista mientras respondés.",
         "start": "Empezar"
       },
       "modeSwitch": {
@@ -4948,7 +4987,7 @@
         "unansweredOne": "Te quedó 1 pregunta sin responder.",
         "unansweredMany": "Te quedaron {{ count }} preguntas sin responder.",
         "keep": "Seguir respondiendo",
-        "confirm": "Sí, entregar",
+        "confirm": "Entregar",
         "noteLate": "Venció el plazo: se toman las respuestas que guardaste antes. No se puede revertir."
       },
       "sent": {
@@ -4995,9 +5034,6 @@
       },
       "result": {
         "title": "Resultado",
-        "gradeLabel": "Tu nota",
-        "outOf": "sobre {{ scale }}",
-        "correctCount": "{{ correct }} de {{ total }} correctas",
         "pendingTitle": "En corrección",
         "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección.",
         "noAnswersTitle": "Entregado sin respuestas",
@@ -5005,7 +5041,6 @@
         "expiredTitle": "Venció el plazo de corrección",
         "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
-        "close": "Cerrar",
         "showDetail": "Ver detalle en esta pantalla",
         "closedTitle": "El intento se cerró",
         "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
@@ -5165,6 +5200,29 @@
       "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
       "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
       "importButton": "Importar al banco",
+      "confirm": {
+        "cancel": "Cancelar",
+        "approvePending": {
+          "title": "¿Aprobar {{ count }} preguntas pendientes?",
+          "message": "Pasan a aprobadas todas las pendientes que se pueden aprobar. Después podés volver cada una a pendiente.",
+          "confirm": "Aprobar {{ count }}"
+        },
+        "approveSet": {
+          "title": "¿Aprobar la versión {{ version }}?",
+          "message": "Quedan {{ approved }} aprobadas y {{ discarded }} descartadas. La versión no se puede cambiar después: para corregirla vas a tener que abrir una nueva.",
+          "confirm": "Aprobar la versión"
+        },
+        "forceApprove": {
+          "title": "¿Aprobar con material retirado?",
+          "message": "Algunas preguntas salen de material que ya se retiró del curso. Se aprueba la versión igual, con {{ approved }} aprobadas, y no se puede cambiar después.",
+          "confirm": "Aprobar igual"
+        },
+        "import": {
+          "title": "¿Importar {{ count }} preguntas a tu banco?",
+          "message": "Las preguntas aprobadas se agregan a tu banco de preguntas. Las que ya estaban importadas no se duplican.",
+          "confirm": "Importar {{ count }}"
+        }
+      },
       "importProgress": "Importando {{ current }} de {{ total }}…",
       "createdCount": "{{ count }} creadas en tu banco.",
       "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
@@ -8216,6 +8274,119 @@
         }
       }
     },
+    "help": {
+      "restrictions": {
+        "title": "Restricciones de acceso",
+        "step1": "Las restricciones de acceso son condiciones que el estudiante tiene que cumplir para entrar a esta sección; los docentes entran siempre.",
+        "step2": "Elegís si tiene que cumplir todas o alcanza con una, y si la sección se le muestra bloqueada o se le oculta mientras no las cumpla.",
+        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad."
+      },
+      "conditions": {
+        "title": "Condiciones",
+        "step1": "Cada condición es una fecha, un grupo o una sección previa, y podés agregar hasta 10.",
+        "step2": "Con una fecha, la sección se habilita dentro de ese rango; con un grupo, solo entran los estudiantes de ese grupo.",
+        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección."
+      },
+      "importMetrics": {
+        "title": "Métricas",
+        "step1": "Procesados son las filas del archivo que tenían contenido, sin contar el encabezado ni las filas vacías.",
+        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan."
+      },
+      "skippedRows": {
+        "title": "Filas omitidas",
+        "step1": "Las filas omitidas son las que no se sumaron al padrón, cada una con su número de fila en el archivo.",
+        "step2": "Una fila es duplicada si el email ya estaba en el padrón o se repite en el archivo, y rechazada si el email está vacío o no es válido.",
+        "step3": "Corregí las filas rechazadas y volvé a subir solo esas."
+      },
+      "cohortStatus": {
+        "title": "Estado del curso",
+        "step1": "El estado del curso indica en qué etapa está: Borrador, Activo o Archivado.",
+        "step2": "Un curso en Borrador se prepara antes de empezar; al activarlo se genera su código de invitación y los alumnos pueden inscribirse.",
+        "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica."
+      },
+      "sectionVisibility": {
+        "title": "Visibilidad de las secciones",
+        "step1": "Cada sección está Visible u Oculta: los alumnos solo ven las visibles y el equipo docente ve todas.",
+        "step2": "Una sección nueva se crea oculta, salvo que actives «Visible para estudiantes» al crearla.",
+        "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie."
+      },
+      "lockedSections": {
+        "title": "Secciones bloqueadas",
+        "step1": "Una sección bloqueada es una que podés ver pero todavía no podés abrir.",
+        "step2": "Se habilita cuando cumplís sus condiciones: una fecha, pertenecer a un grupo o completar antes otra sección.",
+        "step3": "Si una sección es requisito de otra, la marcás desde acá con «Marcar como completada»."
+      },
+      "participants": {
+        "title": "Participantes",
+        "step1": "Los participantes son las personas del curso, cada una con un rol: Gestor, Profesor, Profesor de solo lectura o Estudiante.",
+        "step2": "El Gestor y el Profesor pueden modificar el curso; el Profesor de solo lectura y el Estudiante solo pueden consultarlo.",
+        "step3": "Un alumno Pendiente se inscribió con el código pero no figura en el padrón, y uno Inactivo fue dado de baja y su registro se conserva."
+      },
+      "invitationCode": {
+        "title": "Código de invitación",
+        "step1": "El código de invitación es el que el alumno ingresa, junto con su legajo, para inscribirse en el curso.",
+        "step2": "Si figura en el padrón queda inscripto; si no, su inscripción queda Pendiente.",
+        "step3": "Si lo regenerás o lo personalizás, el código anterior deja de funcionar; los alumnos ya inscriptos no se ven afectados."
+      },
+      "groups": {
+        "title": "Grupos",
+        "step1": "Un grupo reúne a alumnos de este curso, y un alumno puede estar en varios grupos.",
+        "step2": "Sirve para restringir secciones: podés hacer que una sección solo la abran los alumnos de un grupo.",
+        "step3": "Solo se crean grupos con el curso activo, y no se puede eliminar un grupo que usa una restricción."
+      },
+      "enrollment": {
+        "title": "Inscripción",
+        "step1": "El período de inscripción son las fechas en que un alumno puede inscribirse con el código de invitación.",
+        "step2": "El cupo máximo limita cuántos alumnos ocupan lugar: cuentan los inscriptos y los pendientes.",
+        "step3": "Si dejás un campo vacío, ese límite no se aplica; el cupo no puede quedar por debajo de los alumnos que ya tiene el curso."
+      },
+      "invitations": {
+        "title": "Invitaciones",
+        "step1": "La vigencia del link es cuántas horas sirve el link de invitación que reciben por email los alumnos del padrón; por defecto son 72.",
+        "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse."
+      },
+      "archiveCohort": {
+        "title": "Archivar curso",
+        "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",
+        "step2": "Un curso archivado se puede consultar, pero nadie puede modificarlo ni inscribirse con un código.",
+        "step3": "Un cuestionario bloqueante es uno que todos los alumnos tienen que entregar antes de poder archivar el curso."
+      },
+      "attendancePercent": {
+        "title": "Porcentaje de asistencia",
+        "step1": "El porcentaje de asistencia es la parte de las clases contadas en la que el alumno estuvo presente; cada clase sin presente es una falta.",
+        "step2": "Una clase con QR empieza a contar recién cuando el docente la cierra."
+      },
+      "attendanceStatuses": {
+        "title": "Estados de asistencia",
+        "step1": "En cada clase el alumno queda Presente o Ausente; si nadie lo marcó, cuenta como Ausente.",
+        "step2": "Los demás estados, como «Llegó tarde», son etiquetas que acompañan la marca y no cambian las faltas ni el porcentaje.",
+        "step3": "Podés tener hasta 6 estados contando Presente y Ausente, que no se pueden quitar."
+      },
+      "absenceAlert": {
+        "title": "Alerta por faltas",
+        "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
+        "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
+        "step3": "La observación que escribís en cada alerta la ve el alumno."
+      },
+      "attendanceRanking": {
+        "title": "Ranking de asistencias",
+        "step1": "El ranking ordena a los alumnos del curso por porcentaje de asistencia, de mayor a menor.",
+        "step2": "Si dos tienen el mismo porcentaje comparten el puesto; quien todavía no tiene porcentaje va al final.",
+        "step3": "Lo ven el equipo docente y los alumnos del curso."
+      },
+      "qrAttendance": {
+        "title": "Asistencia con QR",
+        "step1": "Con el QR, cada alumno escanea el código proyectado y confirma desde su celular con su cuenta; recién ahí queda Presente.",
+        "step2": "El código cambia cada pocos segundos y cada escaneo sirve para un solo alumno.",
+        "step3": "Si el docente ya le puso otra marca, confirmar no la cambia."
+      },
+      "suspicionAlerts": {
+        "title": "Alertas de sospecha",
+        "step1": "Las alertas de sospecha avisan si un alumno confirmó el QR desde otra red o desde un dispositivo poco habitual; nunca le impiden registrarse.",
+        "step2": "Cada tipo tiene un nivel y lo podés ocultar; las alertas ocultas se siguen registrando.",
+        "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca."
+      }
+    },
     "common": {
       "retry": "Reintentar",
       "loading": "Cargando...",
@@ -8340,7 +8511,7 @@
       "roles": {
         "manager": "Gestor Académico / Titular",
         "professor": "Profesor Titular",
-        "readOnly": "Profesor (Solo Lectura)",
+        "readOnly": "Profesor de solo lectura",
         "assigned": "Profesor Asignado"
       },
       "rankingAria": "Ver el ranking de {{ name }}"
@@ -8619,7 +8790,7 @@
     "roles": {
       "manager": "Gestor",
       "student": "Estudiante",
-      "readOnlyProfessor": "Profesor Solo Lectura",
+      "readOnlyProfessor": "Profesor de solo lectura",
       "professor": "Profesor"
     },
     "layout": {
@@ -8937,7 +9108,7 @@
       "enrollmentDeadline": "Fecha límite de inscripción",
       "maxStudents": "Cupo máximo de alumnos",
       "maxStudentsPlaceholder": "Sin límite",
-      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo (hasta {{ max }}).",
+      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo. Si dejás el cupo vacío no hay límite; como máximo podés poner {{ max }}.",
       "errors": {
         "maxLength": "Usá como máximo {{ max }} caracteres.",
         "datesRequired": "Completá la fecha de inicio y la de fin.",
@@ -9246,7 +9417,7 @@
       "courseFallback": "Curso",
       "breadcrumbSettings": "Configuración",
       "contentLoadError": "No se pudieron cargar los recursos publicados. Podés intentar publicar uno igualmente.",
-      "groupsLoadError": "No se pudieron cargar las comisiones disponibles. Reintentá abriendo nuevamente el editor.",
+      "groupsLoadError": "No se pudieron cargar los grupos disponibles. Reintentá abriendo nuevamente el editor.",
       "sectionsLoadError": "No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.",
       "restrictionsServiceError": "No se pudo conectar con el servicio de restricciones.",
       "filePublished": "El archivo se publicó correctamente.",
@@ -9362,7 +9533,7 @@
       "conditions": "Condiciones",
       "configuredCount": "{{ count }} de 10 configuradas",
       "addDate": "+ Fecha",
-      "addGroup": "+ Comisión",
+      "addGroup": "+ Grupo",
       "addSection": "+ Sección previa",
       "emptyTitle": "Sin restricciones propias",
       "emptyBody": "La sección estará disponible según su visibilidad general.",
@@ -9370,11 +9541,11 @@
       "remove": "Quitar",
       "from": "Disponible desde (opcional)",
       "until": "Disponible hasta (opcional)",
-      "group": "Comisión requerida",
-      "groupPlaceholder": "Seleccioná una comisión",
-      "loadingGroups": "Cargando comisiones disponibles…",
-      "noGroups": "No hay comisiones activas disponibles en este curso.",
-      "groupsHint": "Solo se muestran comisiones activas de este curso. El estudiante debe pertenecer a la comisión seleccionada.",
+      "group": "Grupo requerido",
+      "groupPlaceholder": "Seleccioná un grupo",
+      "loadingGroups": "Cargando grupos disponibles…",
+      "noGroups": "No hay grupos activos disponibles en este curso.",
+      "groupsHint": "Solo se muestran grupos activos de este curso. El estudiante debe pertenecer al grupo seleccionado.",
       "section": "Sección que debe completar primero",
       "sectionPlaceholder": "Seleccioná una sección",
       "loadingSections": "Cargando secciones disponibles…",
@@ -9398,18 +9569,18 @@
       "summaryLocked": "se mostrará bloqueada",
       "summaryHidden": "se ocultará",
       "summaryText": "El estudiante debe cumplir {{ combination }} de las {{ count }} condiciones. Si no cumple, la sección {{ result }}.",
-      "configuredGroup": "Comisión configurada ({{ id }})",
+      "configuredGroup": "Grupo configurado ({{ id }})",
       "configuredSection": "Sección configurada ({{ id }})",
       "labels": {
         "DATE": "FECHA",
-        "GROUP": "COMISIÓN",
+        "GROUP": "GRUPO",
         "SECTION_COMPLETED": "SECCIÓN PREVIA"
       },
       "errors": {
         "dateRequired": "Cada condición de fecha necesita apertura, cierre o ambos.",
         "dateOrder": "La fecha de apertura debe ser anterior a la fecha de cierre.",
-        "groupUuid": "Cada condición de comisión necesita un UUID válido.",
-        "groupInactive": "La comisión debe estar activa y pertenecer a este curso.",
+        "groupUuid": "Cada condición de grupo necesita un UUID válido.",
+        "groupInactive": "El grupo debe estar activo y pertenecer a este curso.",
         "sectionRequired": "Cada condición de sección previa necesita una sección.",
         "sectionUuid": "La sección previa seleccionada debe tener un UUID válido.",
         "sectionInactive": "La sección previa debe estar activa y pertenecer a este curso."
@@ -9437,7 +9608,7 @@
     },
     "participantRole": {
       "PROFESSOR": "Profesor",
-      "PROFESSOR_READ_ONLY": "Profesor (Lectura)",
+      "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
       "GESTOR": "Gestor",
       "STUDENT": "Estudiante"
     },
@@ -9465,7 +9636,7 @@
       "allRoles": "Todos los roles",
       "students": "Estudiantes",
       "professors": "Profesores Titulares/Adjuntos",
-      "observers": "Profesores Observadores",
+      "observers": "Profesores de solo lectura",
       "managers": "Gestores",
       "group": "Grupo",
       "allGroups": "Todos los grupos",
@@ -9551,7 +9722,7 @@
       "roles": {
         "STUDENT": "Estudiante",
         "PROFESSOR": "Profesor Titular/Adjunto",
-        "PROFESSOR_READ_ONLY": "Profesor Observador (Solo Lectura)",
+        "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "GESTOR": "Gestor"
       }
     },
@@ -9731,7 +9902,8 @@
       "errors": {
         "forbidden": "No tenés permisos para administrar grupos en este curso.",
         "notFound": "El curso, el grupo o el estudiante ya no está disponible.",
-        "conflict": "Ya existe un grupo activo con ese nombre."
+        "conflict": "Ya existe un grupo activo con ese nombre.",
+        "usedByRestriction": "No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar."
       },
       "singleGroupBadge": "Grupo en visualización",
       "edit": "Editar grupo",
@@ -9741,7 +9913,7 @@
       "deleted": "El grupo se eliminó correctamente.",
       "deleteError": "No se pudo eliminar el grupo.",
       "deleteConfirmTitle": "¿Eliminar grupo?",
-      "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes quedarán sin grupo asignado.",
+      "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes dejarán de pertenecer a él; sus otros grupos no cambian.",
       "deleteConfirmAction": "Eliminar grupo"
     },
     "groupCreate": {
@@ -9801,7 +9973,7 @@
       "roles": {
         "PROFESSOR": "Profesor de escritura",
         "PROFESSOR_DESC": "Puede editar el contenido y gestionar el curso.",
-        "PROFESSOR_READ_ONLY": "Profesor de lectura",
+        "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "PROFESSOR_READ_ONLY_DESC": "Solo puede visualizar el contenido del curso."
       },
       "candidateRoles": {
@@ -9828,7 +10000,7 @@
       "roles": {
         "GESTOR": "Gestor",
         "PROFESSOR": "Profesor con escritura",
-        "PROFESSOR_READ_ONLY": "Profesor solo lectura"
+        "PROFESSOR_READ_ONLY": "Profesor de solo lectura"
       },
       "unknownUser": "Usuario …{{ id }}",
       "you": "{{ name }} (tú)"
@@ -9960,10 +10132,10 @@
         "RESERVED_NEXT_KEY": "Esa tecla está reservada. Elegí otra.",
         "NEXT_KEY_USED_BY_STATUS": "Esa tecla ya la usa un estado. Elegí otra.",
         "INVALID_NEXT_KEY": "Esa tecla no se puede usar.",
-        "INVALID_THRESHOLD_COUNT": "La cantidad de faltas debe estar entre 1 y 30.",
+        "INVALID_THRESHOLD_COUNT": "La cantidad de faltas tiene que ser 1 o más.",
         "INVALID_THRESHOLD_PERCENT": "El porcentaje de faltas debe estar entre 1 y 100.",
         "FUTURE_CLASS_DATE": "La fecha de la clase no puede ser futura.",
-        "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 30 caracteres).",
+        "LABEL_TOO_LONG": "La etiqueta es demasiado larga (máximo 20 caracteres).",
         "TOKEN_EXPIRED": "El código venció. Volvé a escanear el QR del proyector.",
         "TICKET_INVALID": "El escaneo venció. Volvé a escanear el QR del proyector.",
         "TICKET_ALREADY_USED": "Este escaneo ya lo usó otro estudiante. Escaneá el QR del proyector con tu propio celular.",
@@ -10035,7 +10207,7 @@
         "legendAria": "Estados y cantidad de alumnos con cada uno",
         "helpLabel": "Ayuda sobre la lista de la clase",
         "hintKeys": "Hacé clic en un alumno para elegirlo y usá las teclas: la letra de Presente o Ausente lo marca y pasa al siguiente, la letra de otra etiqueta se la suma o se la quita, Supr lo deja ausente y sin etiquetas, y las flechas te mueven por la lista. Hacé clic en la observación para escribirla.",
-        "hintChecks": "Tildá «Presente» en cada alumno que vino; si no está tildado, queda ausente. Las otras casillas suman una etiqueta al presente, por ejemplo «Llegó tarde». Hacé clic en la observación para escribirla (hasta 200 caracteres) y guardá la asistencia al terminar.",
+        "hintChecks": "Tildá «Presente» en cada alumno que vino; si no está tildado, queda ausente. Las otras casillas le agregan una etiqueta a la marca, por ejemplo «Llegó tarde». Hacé clic en la observación para escribirla (hasta 200 caracteres) y guardá la asistencia al terminar.",
         "pastClass": "Registro modificado: queda guardado quién y cuándo lo cambió.",
         "save": "Guardar asistencia",
         "saving": "Guardando…",
@@ -10072,8 +10244,6 @@
         "alerts": {
           "title": "Alertas de faltas",
           "noteOf": "Observación sobre las faltas de {{ student }}",
-          "helpLabel": "Ayuda sobre las alertas de faltas",
-          "noteHelp": "La observación de cada alerta se le muestra al alumno.",
           "noteSaved": "Observación guardada.",
           "emptyTitle": "Nadie llegó al límite de faltas.",
           "emptyBody": "Cuando un alumno lo alcance, va a aparecer en esta lista.",
@@ -10138,7 +10308,7 @@
         },
         "statuses": {
           "title": "Estados de asistencia",
-          "help": "Presente y Ausente vienen siempre: el alumno es una cosa o la otra. Los demás estados se suman al presente, por ejemplo «Llegó tarde» o «Se fue antes», y no cambian el porcentaje ni las faltas.",
+          "help": "Presente y Ausente vienen siempre: el alumno es una cosa o la otra. Los demás estados son etiquetas que acompañan la marca, por ejemplo «Llegó tarde» o «Se fue antes», y no cambian el porcentaje ni las faltas.",
           "empty": "Todavía no hay estados.",
           "preview": "Vista",
           "name": "Nombre",
@@ -11797,13 +11967,11 @@
     "pending": {
       "reset": {
         "title": "¿Restablecer los archivos originales?",
-        "subtitle": "Vas a volver a los archivos iniciales del desafío.",
         "message": "El editor va a mostrar los archivos originales del desafío y se descartan los cambios locales sin guardar. La versión guardada no se modifica hasta que guardes.",
         "confirm": "Restablecer originales"
       },
       "discard": {
         "title": "¿Descartar los cambios sin guardar?",
-        "subtitle": "Vas a volver a la última versión guardada.",
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
@@ -11875,6 +12043,7 @@
       "confirm": "Confirmar entrega",
       "statusReadOnly": "Intento entregado: el espacio está en solo lectura.",
       "statusUnsaved": "Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.",
+      "submitNotDone": "No se entregó: el espacio cambió mientras confirmabas. Guardá y volvé a entregar.",
       "statusSaved": "Todo guardado."
     },
     "evaluation": {
@@ -11892,7 +12061,13 @@
       "subtitle": "Encontramos un borrador local que difiere de la última versión guardada.",
       "lead": "Si continuás con el borrador, vas a seguir editando desde tus cambios locales. Si lo descartás, el editor vuelve a la última versión guardada. La versión guardada no se modifica hasta que guardes.",
       "discard": "Descartar borrador",
-      "keep": "Conservar borrador"
+      "keep": "Conservar borrador",
+      "discardConfirm": {
+        "title": "¿Descartar tu borrador local?",
+        "message": "Se pierden los cambios del borrador y el editor vuelve a la última versión guardada. No se puede deshacer.",
+        "confirm": "Descartar borrador",
+        "cancel": "Volver"
+      }
     },
     "diff": {
       "emptyTitle": "Sin diferencias",
@@ -12162,6 +12337,26 @@
     "emptyGroupDescription": "Agregá archivos con el formulario «Agregar archivo».",
     "loadingEditor": "Preparando el editor…",
     "removeFile": "Eliminar archivo",
+    "removeConfirm": {
+      "title": "¿Eliminar el archivo {{ name }}?",
+      "message": "Se quita {{ path }} del borrador. Si ya estaba guardado, se retira de la plantilla cuando guardes el contenido.",
+      "warning": "Si es un archivo nuevo, se pierde lo que escribiste en él.",
+      "confirm": "Eliminar archivo",
+      "cancel": "Conservar archivo"
+    },
+    "unsavedLeave": {
+      "title": "¿Salir sin guardar los cambios?",
+      "message": {
+        "statement": "La consigna tiene cambios sin guardar.",
+        "saving": "Hay un guardado en curso que todavía no terminó."
+      },
+      "warning": {
+        "statement": "La consigna no se guarda sola: si salís ahora, se pierden sus cambios. Los archivos conservan un borrador local en este navegador.",
+        "saving": "Si salís ahora, puede que el guardado no se complete."
+      },
+      "stay": "Seguir editando",
+      "confirm": "Salir sin guardar"
+    },
     "contentFailedTitle": "No se pudo guardar el contenido",
     "contentSaved": "Contenido guardado.",
     "saveContent": "Guardar contenido",
@@ -12244,8 +12439,8 @@
     "exitMissingOne": "Te falta 1 pregunta por responder.",
     "exitMissingMany": "Te faltan {{ count }} preguntas por responder.",
     "exitNote": "Después no vas a poder cambiar las respuestas.",
-    "yes": "Sí",
-    "no": "No",
+    "exitConfirm": "Entregar",
+    "exitCancel": "Seguir jugando",
     "speedTitle": "Cambiar la velocidad del personaje",
     "answered": "Respondidas {{ answered }}/{{ total }}",
     "talk": "Hablar",
@@ -12440,6 +12635,10 @@
     "secondsShort": "seg",
     "demo": "Demo (Informática)",
     "clearAll": "Limpiar todo",
+    "clearConfirm": {
+      "title": "¿Limpiar las {{ count }} letras?",
+      "message": "Se borran las pistas y las respuestas de todas las letras. No se puede deshacer."
+    },
     "wheelTitle": "Rueda de El Rosco",
     "wheelSubtitle": "Hacé clic en una letra para seleccionarla",
     "wheelAria": "Rueda circular de El Rosco",
@@ -13836,15 +14035,12 @@
       "saving": "Guardando...",
       "saveAs": "Guardar como v{{ number }}",
       "create": "Crear pregunta",
-      "confirmTitle": "Confirmar Baja de Pregunta",
-      "identifier": "Identificador #{{ id }}",
-      "warningStrong": "Atención:",
-      "warningBefore": "Esta acción dará de",
-      "warningLogical": "baja lógica",
-      "warningAfter": "la pregunta del banco pedagógico.",
-      "detail": "La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas todas las versiones anteriores y entregas de alumnos asociadas.",
+      "discardConfirm": {
+        "title": "¿Dar de baja esta pregunta?",
+        "message": "Deja de estar disponible para cuestionarios nuevos. Se conservan sus versiones anteriores y las entregas de los alumnos.",
+        "confirm": "Dar de baja"
+      },
       "discarding": "Dando de baja...",
-      "confirm": "Confirmar Baja",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
@@ -14196,6 +14392,16 @@
       "confirm": "Salir sin guardar"
     },
     "discarded": "Cambios descartados",
+    "discardConfirm": {
+      "title": "¿Descartar los cambios sin guardar?",
+      "message": {
+        "files": "Los archivos vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
+        "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}."
+      },
+      "irreversible": "Esta acción no se puede deshacer.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "saved": "Cambios guardados",
     "saveError": "No se pudieron guardar los cambios",
     "saveErrorTitle": "No se pudieron guardar los cambios",
@@ -14293,9 +14499,8 @@
     "resetConfirm": {
       "title": "¿Reiniciar el nivel?",
       "body": "Vos y la caja vuelven al inicio y los bloques resueltos se bloquean de nuevo. No se puede deshacer.",
-      "confirm": "Sí, reiniciar",
-      "cancel": "Seguir jugando",
-      "close": "Cerrar"
+      "confirm": "Reiniciar nivel",
+      "cancel": "Seguir jugando"
     },
     "victory": {
       "title": "¡Nivel completado!",
@@ -15001,6 +15206,98 @@
   "iaGovernance": {
     "alerts": {
       "noun": "alertas"
+    }
+  },
+  "surveys": {
+    "header": {
+      "institution": "Universidad Tecnológica Nacional",
+      "faculty": "Facultad Regional Córdoba",
+      "defaultTitle": "Encuesta de Satisfacción",
+      "subject": "Materia",
+      "anonymityTitle": "Encuesta 100% Anónima",
+      "anonymityText": "Tus respuestas son estrictamente confidenciales. Se consolidan de forma agregada para garantizar tu total anonimato."
+    },
+    "banner": {
+      "title": "Evaluación académica pendiente",
+      "description": "Tienes una encuesta obligatoria pendiente de completar para {{ course }}.",
+      "action": "Completar evaluación"
+    },
+    "list": {
+      "title": "Evaluaciones de Cursos",
+      "subtitle": "Encuestas académicas de satisfacción y retroalimentación para la mejora continua.",
+      "loading": "Cargando encuestas pendientes...",
+      "errorTitle": "Error al cargar las encuestas",
+      "retry": "Reintentar",
+      "emptyTitle": "¡Estás al día!",
+      "emptyDescription": "No tienes encuestas pendientes de completar en este momento.",
+      "startSurvey": "Completar evaluación"
+    },
+    "respond": {
+      "title": "Encuesta de Satisfacción",
+      "loading": "Cargando formulario de evaluación...",
+      "errorTitle": "Error al cargar la evaluación",
+      "retry": "Reintentar",
+      "noProfessorsTitle": "Sin docentes asignados",
+      "noProfessorsText": "Esta sección no cuenta con docentes para evaluar.",
+      "textPlaceholder": "Escribe tus observaciones o sugerencias aquí...",
+      "allCompleted": "¡Completaste todas las obligatorias!",
+      "missingRequired": "Te faltan responder {{ count }} preguntas obligatorias",
+      "prevStep": "Anterior",
+      "nextStep": "Siguiente",
+      "submit": "Enviar evaluación",
+      "submitting": "Enviando...",
+      "successToastTitle": "¡Encuesta enviada con éxito!",
+      "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
+      "errorToastTitle": "Error al enviar la evaluación",
+      "errorToastBody": "Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente."
+    },
+    "matrix": {
+      "label": "Matriz de evaluación",
+      "promptHeader": "Criterio",
+      "empty": "No hay preguntas en esta categoría.",
+      "required": "Obligatorio"
+    },
+    "frequency": {
+      "label": "Matriz de frecuencia",
+      "promptHeader": "Criterio"
+    },
+    "professor": {
+      "anonymous": "Evaluación confidencial",
+      "criteriaAnswered": "criterios respondidos"
+    },
+    "nps": {
+      "notLikely": "Nada probable",
+      "veryLikely": "Muy probable"
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excelente",
+        "muyBueno": "Muy Bueno",
+        "bueno": "Bueno",
+        "regular": "Regular",
+        "malo": "Malo",
+        "noContesta": "No sabe / No contesta"
+      },
+      "frequency": {
+        "siempre": "Siempre",
+        "muchasVeces": "Muchas veces",
+        "aVeces": "A veces",
+        "casiNunca": "Casi nunca",
+        "nunca": "Nunca",
+        "noDeseaContestar": "No desea contestar"
+      },
+      "importance": {
+        "muyImportante": "Muy importante",
+        "importante": "Importante",
+        "pocoImportante": "Poco importante",
+        "sinImportancia": "Sin importancia",
+        "noDeseaContestar": "No desea contestar"
+      }
+    },
+    "error": {
+      "loadTitle": "Error al verificar encuestas obligatorias",
+      "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
+      "retry": "Reintentar verificación"
     }
   }
 }

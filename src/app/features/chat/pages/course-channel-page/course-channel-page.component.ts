@@ -100,9 +100,10 @@ const PRESENCE_OWNER = 'course-channel';
         (report)="reports.open($event.id)"
         (mutedChange)="setMuted($event)"
         (jumpToLatest)="aroundMessageId.set(null)"
-      />
-      <app-chat-appeal-dock #appeals />
-      <app-chat-report-dock #reports />
+      >
+        <app-chat-appeal-dock #appeals chatComposerTop />
+        <app-chat-report-dock #reports chatComposerTop />
+      </app-course-channel-view>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
