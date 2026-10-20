@@ -69,11 +69,46 @@ export const NUMBER_LOCALE_NAME_KEYS: Readonly<Record<string, string>> = {
 /** Date patterns offered, so the admin picks how a date looks instead of typing a pattern. */
 export const DATE_TIME_FORMATS: readonly string[] = [
   'dd/MM/yyyy HH:mm',
+  'dd/MM/yyyy hh:mm a',
   'dd/MM/yyyy',
   'd/M/yy HH:mm',
+  'd/M/yy hh:mm a',
   'yyyy-MM-dd HH:mm',
+  'yyyy-MM-dd hh:mm a',
   'dd-MM-yyyy HH:mm',
+  'dd-MM-yyyy hh:mm a',
 ];
+
+/** Clock cycle: 24-hour (e.g. 14:30) or 12-hour (e.g. 02:30 p.m.). */
+export type TimeCycle = '12h' | '24h';
+
+/** Detects whether a pattern uses 12-hour or 24-hour clock. */
+export function extractTimeCycle(pattern: string): TimeCycle {
+  return /a|h/.test(pattern) ? '12h' : '24h';
+}
+
+/** Converts a date-time pattern to the requested time cycle (12h vs 24h). */
+export function applyTimeCycle(pattern: string, cycle: TimeCycle): string {
+  if (cycle === '12h') {
+    if (/HH:mm|H:mm/.test(pattern)) {
+      return pattern.replace(/HH:mm|H:mm/, 'hh:mm a');
+    }
+    if (!/a|h/.test(pattern)) {
+      return `${pattern} hh:mm a`;
+    }
+    return pattern;
+  }
+  if (/hh:mm\s*a|h:mm\s*a/i.test(pattern)) {
+    return pattern.replace(/hh:mm\s*a|h:mm\s*a/i, 'HH:mm');
+  }
+  if (/hh:mm|h:mm/.test(pattern)) {
+    return pattern.replace(/hh:mm|h:mm/, 'HH:mm');
+  }
+  if (!pattern.includes('H') && !pattern.includes('m')) {
+    return `${pattern} HH:mm`;
+  }
+  return pattern;
+}
 
 /** Reference instant of the previews: a two-digit day, month and hour show every pattern letter. */
 export const PREVIEW_INSTANT = new Date(Date.UTC(2026, 9, 25, 17, 45));

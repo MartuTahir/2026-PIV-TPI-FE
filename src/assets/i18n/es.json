@@ -6744,6 +6744,12 @@
           "label": "Formato de fecha y hora",
           "hint": "Así se muestran las fechas en reportes, auditoría y paneles."
         },
+        "timeCycle": {
+          "label": "Configuración horaria",
+          "hint": "Elegí si la hora se muestra en formato de 24 horas o 12 horas con a.m./p.m.",
+          "format24": "Formato 24 horas (ej: 14:30)",
+          "format12": "Formato 12 horas (ej: 02:30 p.m.)"
+        },
         "minDays": {
           "label": "Mínimo",
           "hint": "Días del período más corto."

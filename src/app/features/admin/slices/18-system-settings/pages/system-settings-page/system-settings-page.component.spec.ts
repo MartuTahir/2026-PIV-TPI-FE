@@ -109,6 +109,7 @@ describe('SystemSettingsPageComponent', () => {
       'America/Argentina/Cordoba',
       'dd/MM/yyyy HH:mm',
       'es-AR',
+      '24h',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -132,6 +133,15 @@ describe('SystemSettingsPageComponent', () => {
       'Sin guardar: Formato de fecha y hora y Período de los reportes.',
     );
     expect(button('Guardar cambios').disabled).toBe(false);
+  });
+
+  it('switches time cycle between 24h and 12h updating the pattern', () => {
+    choose(selects()[4], '12h');
+    expect(selects()[2].value).toBe('dd/MM/yyyy hh:mm a');
+    expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
+
+    choose(selects()[4], '24h');
+    expect(selects()[2].value).toBe('dd/MM/yyyy HH:mm');
   });
 
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {

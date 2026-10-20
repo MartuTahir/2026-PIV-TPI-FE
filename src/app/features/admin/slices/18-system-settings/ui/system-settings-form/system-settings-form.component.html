@@ -139,6 +139,15 @@
           [disabled]="saving()"
           (valueChange)="fieldChange.emit({ field: 'numberLocale', value: $event })"
         />
+
+        <generic-select
+          [label]="'admin.settings.fields.timeCycle.label' | t"
+          [hint]="'admin.settings.fields.timeCycle.hint' | t"
+          [options]="timeCycleOptions()"
+          [value]="timeCycle()"
+          [disabled]="saving()"
+          (valueChange)="onTimeCycleChange($event)"
+        />
       </div>
     </fieldset>
 

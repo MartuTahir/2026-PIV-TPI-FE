@@ -14,8 +14,10 @@ import {
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
+  applyTimeCycle,
   changedSettings,
   dirtyFields,
+  extractTimeCycle,
   formatDatePreview,
   formatNumberPreview,
   isDirty,
@@ -50,6 +52,16 @@ describe('system settings form', () => {
       const saved = toSystemSettings([{ key: 'SYS-03', value: pattern, version: 1 }]);
       expect(saved.dateTimeFormat).toBe(pattern);
     }
+  });
+
+  it('correctly extracts and applies time cycle (12h vs 24h)', () => {
+    expect(extractTimeCycle('dd/MM/yyyy HH:mm')).toBe('24h');
+    expect(extractTimeCycle('dd/MM/yyyy hh:mm a')).toBe('12h');
+    expect(extractTimeCycle('yyyy-MM-dd')).toBe('24h');
+
+    expect(applyTimeCycle('dd/MM/yyyy HH:mm', '12h')).toBe('dd/MM/yyyy hh:mm a');
+    expect(applyTimeCycle('dd/MM/yyyy hh:mm a', '24h')).toBe('dd/MM/yyyy HH:mm');
+    expect(applyTimeCycle('yyyy-MM-dd', '12h')).toBe('yyyy-MM-dd hh:mm a');
   });
 
   it('starts the draft from the saved settings, with the limits as text', () => {

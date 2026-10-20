@@ -4,6 +4,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   inject,
   input,
   output,
@@ -25,7 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { normalizeDomainString } from '../../../../../../core/config/system-settings';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
@@ -33,6 +34,9 @@ import {
   ReportLimitField,
   SystemSettingsDraft,
   SystemSettingsErrors,
+  TimeCycle,
+  applyTimeCycle,
+  extractTimeCycle,
   parseDomainInputs,
   validateNewDomainInput,
 } from '../../data-access/system-settings-form';
@@ -91,6 +95,7 @@ export interface ReportLimitChange {
 export class SystemSettingsFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
   private readonly status = viewChild<ElementRef<HTMLElement>>('status');
   private readonly limitsError = viewChild<string, ElementRef<HTMLElement>>('limitsError', {
     read: ElementRef,
@@ -111,6 +116,24 @@ export class SystemSettingsFormComponent {
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
 
+  /** Active clock cycle (12h vs 24h) derived from current date-time pattern. */
+  readonly timeCycle = computed(() => extractTimeCycle(this.draft().dateTimeFormat));
+
+  /** Options to select 24-hour vs 12-hour clock format. */
+  readonly timeCycleOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: '24h',
+        label: this.i18n.t('admin.settings.fields.timeCycle.format24'),
+      },
+      {
+        value: '12h',
+        label: this.i18n.t('admin.settings.fields.timeCycle.format12'),
+      },
+    ];
+  });
+
   /** Candidate domain typed into the add-domain input. */
   readonly newDomain = signal('');
   readonly newDomainError = signal<string | null>(null);
@@ -127,6 +150,11 @@ export class SystemSettingsFormComponent {
   protected readonly maxDays = MAX_PERIOD_DAYS;
   /** Help of the concepts of this screen (language, time zone, report period). */
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
+
+  protected onTimeCycleChange(newCycle: string): void {
+    const updated = applyTimeCycle(this.draft().dateTimeFormat, newCycle as TimeCycle);
+    this.fieldChange.emit({ field: 'dateTimeFormat', value: updated });
+  }
 
   protected onNewDomainInput(value: string): void {
     this.newDomain.set(value);
