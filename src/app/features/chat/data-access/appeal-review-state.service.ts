@@ -1,5 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
+/** The verdict a teacher gave an appeal. */
+export type AppealVerdict = 'ACCEPTED' | 'REJECTED';
+
 /**
  * Remembers which blocked messages the signed-in person already sent for review,
  * and which of those the teacher kept blocked.
@@ -28,11 +31,19 @@ export class AppealReviewState {
     });
   }
 
-  /** A resolution kept the pending messages blocked. */
-  markPendingRemoved(): void {
-    const pending = this.pendingIds();
-    if (pending.size === 0) return;
-    this.removedIds.update(ids => new Set([...ids, ...pending]));
-    this.pendingIds.set(new Set());
+  /**
+   * A teacher closed the appeal of one message. Only that message changes: a verdict
+   * never reaches the other messages the person has under review.
+   */
+  resolve(messageId: string, verdict: AppealVerdict): void {
+    if (!messageId || !this.pendingIds().has(messageId)) return;
+    this.pendingIds.update(ids => {
+      const next = new Set(ids);
+      next.delete(messageId);
+      return next;
+    });
+    if (verdict === 'REJECTED') {
+      this.removedIds.update(ids => new Set(ids).add(messageId));
+    }
   }
 }

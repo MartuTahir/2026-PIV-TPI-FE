@@ -459,12 +459,19 @@ export class ChatChannelStateService {
       if (existing.status !== 'BLOCKED' && existing.moderationStatus !== 'BLOCKED') {
         return;
       }
+      // A blocked message is published only by its author's appeal, with the text the
+      // server released. Without that text, or from someone else, the block stays.
+      const text = broadcast.body?.trim() ? broadcast.body : null;
+      const sameAuthor = !existing.authorId || existing.authorId === broadcast.authorId;
+      if (!text || !sameAuthor) {
+        return;
+      }
       this.messages.update(list =>
         list.map(message =>
           message.id === broadcast.messageId
             ? {
                 ...message,
-                text: broadcast.body || message.text,
+                text,
                 status: 'DELIVERED',
                 moderationStatus: 'ALLOWED',
               }

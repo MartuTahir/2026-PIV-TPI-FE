@@ -371,9 +371,7 @@ export class NotificationsService {
   }
 
   private handleReceivedNotification(notification: UserNotification): void {
-    if (this.isKeptBlocked(notification)) {
-      this.reviews.markPendingRemoved();
-    }
+    this.applyAppealVerdict(notification);
     if (!this.isChatNotification(notification)) {
       return;
     }
@@ -382,11 +380,19 @@ export class NotificationsService {
     }
   }
 
-  /** The teacher kept the appealed message blocked. */
-  private isKeptBlocked(notification: UserNotification): boolean {
+  /**
+   * Passes the verdict of one appeal on to the message it was about. The title and the
+   * body are free text, so the decision uses the fields the backend sets for it; without
+   * them no message is touched.
+   */
+  private applyAppealVerdict(notification: UserNotification): void {
     const type = notification.notificationType?.trim().toUpperCase() ?? '';
-    if (type !== 'APPEAL_RESOLUTION') return false;
-    return /bloqueado/i.test(`${notification.title} ${notification.body}`);
+    const verdict = notification.resolutionStatus;
+    const messageId = notification.messageId;
+    if (type !== 'APPEAL_RESOLUTION' || !messageId) return;
+    if (verdict === 'ACCEPTED' || verdict === 'REJECTED') {
+      this.reviews.resolve(messageId, verdict);
+    }
   }
 
   private isChatNotification(notification: UserNotification): boolean {
