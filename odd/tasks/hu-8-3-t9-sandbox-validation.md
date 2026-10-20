@@ -1,0 +1,106 @@
+# HU-8.3-T9 Validate against the Sandbox and show the errors under each field
+
+Objective: the teacher validates the grading configuration against the Sandbox and each error shows as text under the
+field that failed. Branch `feature/hu-8-3-t9-sandbox-validation` (based on `feature/hu-8-3-t13-grading-yaml-cards`, not
+merged yet). Delivery: work-unit commits, no PR (Martín Lantieri integrates front PRs). Runner: Vitest via
+`npx ng test --watch=false --include=<glob>`; full gate `NODE_OPTIONS=--max-old-space-size=6144 npm run verify`.
+
+## Specs
+
+Taiga task 9404781 (ref 9937) is the source; quotes are verbatim.
+
+- S1 Call: "`POST /api/sandbox/grading/config/validate` con `{ "grading_config": <compileGradingYaml(model)> }`".
+  Amended by the user (L2): the body is the saved `tests/grading.yml` text as is (the page `gradingYaml` input), not a
+  recompiled YAML, because the Sandbox validates those same bytes when it dispatches (L3 §2).
+- S2 Triggers: "(a) botón "Validar" (botón del kit, secundario, junto a los contadores; decisión de UX, ver Notas para
+  revisión) y (b) automáticamente 1000 ms después del último cambio, solo si no hay errores locales. Una llamada en
+  vuelo se descarta cuando llega un cambio; una respuesta cuyo YAML ya no es el actual se ignora (comparar el YAML
+  enviado con el actual)."
+- S3 State: "`{ status: 'idle' | 'validating' | 'valid' | 'invalid' | 'error', yaml: string | null, errors:
+ServerFieldError[] }`; `yaml` es el último YAML validado (lo usan HU-9.2 y HU-9.3 para "100/100 sobre la
+  configuración actual")."
+- S4 Field mapping: "`suites[i].id|name|points|scoring|visibility` → el campo de la tarjeta `i`;
+  `suites[i].select.classes` → el selector de clase; `suites[i].select.methods` → el de métodos; `suites[i].select` →
+  el selector; `suites` → debajo de los contadores; `profile`, `limits.timeoutSec`, `limits.memoryMb` → debajo del
+  control de la sección 1; `schemaVersion`, `grading_config`, `UNSPECIFIED` o una ruta que no se reconoce → lista de
+  errores generales en texto arriba de las pruebas. **Ningún error se descarta en silencio.**" Additions from the
+  Sandbox code (L3 §3), so no error is lost: `suites[i]` → its card (card-level text); `suites[i].<unknownKey>` and
+  `suites[i].select.<unknownKey>` → its card; `image`, `limits`, `limits.<unknownKey>`, any other root key → general
+  errors. `suites[i].visibility` has no control on the card yet → card-level text.
+- S5 Text: "clave i18n `grading.errors.<RULE>` (todas las reglas de la tabla de T3, en `es.json` y `en.json`), con
+  parámetros `max`, `min`, `expected`, `actual`, `allowed` y `otherSuiteIndex` (se muestra como "prueba
+  {otherSuiteIndex + 1}"). Un error se borra al editar el campo que señala y se reemplaza en la próxima validación. Si
+  la tarjeta está contraída, el encabezado cuenta sus errores (HU-8.3-T5)." The rule is read from
+  `errors[].params.rule` (L3 §1); `errors[].code` is ignored. Never show any server `detail`.
+- S6 Other states: "`200` → `valid`, sin errores (las `warnings` no se muestran); `400` → "La solicitud no es
+  válida"; `401` y `403` → "No tenés permiso para validar la corrección"; red o 5xx → "No se pudo validar; reintentá"
+  (no bloquea la edición). El indicador "Solapamientos" de T7 pasa a `ninguno` si es válida o a `{k}` con la cantidad
+  de `OVERLAP`." When the 422 `params.errorCount` is above the errors received (cap 50), say how many more there are.
+- S7 Tests: "`field-error-map.spec.ts`: cada ruta de la tabla de T3 cae en el control correcto; una ruta desconocida
+  cae en errores generales; `suites[0].id` y `suites[1].id` se separan." "`grading-validation.service.spec.ts` (con el
+  cliente HTTP simulado): arma el body con `grading_config`; 200 → `valid`; 422 con tres errores → tres errores en el
+  estado; 403, 400 y 500 → los estados de arriba; una respuesta vieja se ignora; el debounce espera 1000 ms y no
+  dispara con errores locales." "`validation-errors.component.spec.ts`: el error de `POINTS_SUM` aparece bajo el
+  contador con `expected` y `actual`; `OVERLAP` dice "prueba 1" para `otherSuiteIndex: 0`; el texto sale por el pipe
+  `t`."
+- S8 Done: "Una configuración con puntaje 90 muestra el error de `POINTS_SUM` debajo del contador y ninguna otra cosa
+  rota." "Un solapamiento aparece en la tarjeta correcta y nombra la otra prueba." "Ningún error del Sandbox se pierde;
+  ningún texto sale del `detail` del servidor." "Textos en es y en; solo componentes del kit."
+- S9 Out of scope: "el dry-run (HU-9.2); habilitar "Publicar" (HU-9.3-T4); el acceso de servicio de G05 (HU-9.3-T1)."
+  Also out: a dev proxy rule for `/api/sandbox` (L3 §4, kept for HU-8.3-T11).
+
+### Sandbox contract (L3, verified in `tpi-sandbox` origin/develop 216c150d)
+
+422 body: `{type, title, status, detail, instance, code: "SANDBOX_INVALID_GRADING_CONFIG", params: {errorCount},
+errors: [{field, code, params: {rule, ...}}], timestamp}`; at most 50 errors, `errorCount` is the total before the cut;
+order root → suites by index and field → global (`suites`); one entry per (field, rule). Example:
+`{"errors":[{"field":"suites[1].select.classes","code":"VALIDATION_INVALID_VALUE","params":{"rule":"OVERLAP","otherSuiteIndex":0}},{"field":"suites","code":"VALIDATION_INVALID_VALUE","params":{"actual":90,"expected":100,"rule":"POINTS_SUM"}}]}`.
+200: `{valid: true, warnings: [{field, code}]}`. 401 `UNAUTHENTICATED`, 403 `FORBIDDEN` (problem+json). Wire key
+`grading_config` (the case-converter interceptor turns `gradingConfig` into it; the profiles call uses
+`skipCaseConversion()` instead).
+
+| Rule                                 | fields                                                                                                                                                           | params                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| YAML_SYNTAX                          | `grading_config`                                                                                                                                                 | `line`, `column` (optional) |
+| REQUIRED                             | `schemaVersion`, `profile`, `suites`, `suites[i]`, `suites[i].id/name/points/scoring/select`, `.select.classes`, `.select.methods`                               | —                           |
+| INVALID_FORMAT                       | `schemaVersion`, `profile`, `image`, `limits`, `limits.timeoutSec/memoryMb`, `suites`, `suites[i]`, `suites[i].id/name/points/select`, `.select.classes/methods` | —                           |
+| TOO_LONG                             | `grading_config` (max), `suites[i].id` (max), `.select.classes/methods` (max), `suites` (max, actual, scope `total_classes`/`total_methods`)                     | `max` (+ above)             |
+| UNKNOWN_KEY                          | `<key>`, `limits.<key>`, `suites[i].<key>`, `suites[i].select.<key>`                                                                                             | —                           |
+| UNSUPPORTED_SCHEMA_VERSION           | `schemaVersion`                                                                                                                                                  | `supported`                 |
+| UNSUPPORTED_PROFILE                  | `profile`                                                                                                                                                        | —                           |
+| NON_POSITIVE                         | `suites[i].points`, `limits.timeoutSec/memoryMb`                                                                                                                 | `min`                       |
+| LIMIT_EXCEEDED                       | `limits.timeoutSec/memoryMb`                                                                                                                                     | `max`                       |
+| UNKNOWN_SCORING / UNKNOWN_VISIBILITY | `suites[i].scoring` / `.visibility`                                                                                                                              | `allowed` (string array)    |
+| DUPLICATE_ID                         | `suites[i].id`                                                                                                                                                   | `otherSuiteIndex`           |
+| DUPLICATE_ENTRY                      | `.select.classes/methods`                                                                                                                                        | —                           |
+| OVERLAP                              | `.select.classes/methods`, else `suites[i].select`                                                                                                               | `otherSuiteIndex`           |
+| METHODS_NEED_ONE_CLASS               | `.select.methods`                                                                                                                                                | —                           |
+| POINTS_SUM                           | `suites`                                                                                                                                                         | `expected`, `actual`        |
+| UNSPECIFIED                          | `suites[i].<field>`, `<field>` or `grading_config`                                                                                                               | —                           |
+
+## Tasks
+
+| ID                                                                                                                                                           | Specs         | Route                        | Status  | Commit |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ---------------------------- | ------- | ------ |
+| U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop) | pending |        |
+| U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | delegated (context backstop) | pending |        |
+
+Route evidence: U2 needs U1 (not independent), so they run one after the other. Each one is delegated only because
+the parent session is past the ~150k context backstop, not for size.
+
+Risk: item 6 is not met (each mapping has a spec); none of items 1-5 apply (read-only call, no stored data, no shared
+contract changed). Risk: none, pending the U2 diff check of shared card components.
+
+## Log
+
+- L1 (20/10/2026, user): "Pushea, pero no hagas la PR, mantenemos esa regla. Luego, encaramos las tasks que quedan de
+  la HU 8.3"
+- L2 (20/10/2026, user): "Si el dilema es únicamente si validar el tets/grading.yml tal cual está guardado o el yaml
+  compilado que pide la tarea, únicamente porque el código y la tarea no dicen lo mismo, yo optaría por lo que me
+  recomendas." Decision: validate the saved file as is (S1).
+- L3 (20/10/2026): back agent answer, verified against the code of `tpi-sandbox` origin/develop 216c150d and a real
+  MockMvc run: the 422 shape and the rules table above; a real job validates the bytes of `<tests_path>/grading.yml`
+  from the tarball (`PendingJobStep.java:114-126`); the dev Sandbox listens on `localhost:8092/api/sandbox` and trusts
+  `X-Principal-Type: user`, `X-User-Id`, `X-User-Roles: PROFESSOR`; `proxy.conf.json` has no `/api/sandbox` rule, so
+  dev calls go to the gateway fallback (`localhost:8080`).
+- L4 (20/10/2026): Taiga T9 moved to In progress.
