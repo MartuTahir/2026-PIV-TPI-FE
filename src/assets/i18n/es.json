@@ -7490,9 +7490,10 @@
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
+      "reachedFirst": "Desempate por llegar primero",
       "shared": "Puesto compartido",
-      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden.",
-      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden (la XP no entra)."
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
+      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a su XP actual, en ese orden (la cantidad de XP no entra)."
     },
     "picker": {
       "loading": "Cargando tus cursos...",
