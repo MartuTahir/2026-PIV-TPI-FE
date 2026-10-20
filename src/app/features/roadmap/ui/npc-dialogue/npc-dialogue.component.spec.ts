@@ -174,10 +174,10 @@ describe('NpcDialogueComponent', () => {
       expect(picked).toEqual(['next']);
     });
 
-    it('picks the only option when there is just one', () => {
+    it('picks the only option when there is just one, like "Chau"', () => {
       const { fixture } = render({
         text: 'Nos vemos',
-        options: [{ id: 'bye', label: 'Voy a la torre' }],
+        options: [{ id: 'bye', label: 'Chau', hidden: true }],
       });
       const picked = listen(fixture);
       pressEnter();
@@ -187,6 +187,37 @@ describe('NpcDialogueComponent', () => {
       const enter = pressEnter();
       expect(enter.defaultPrevented).toBe(true);
       expect(picked).toEqual(['bye']);
+    });
+
+    it('picks a single visible option, like "Voy a la torre"', () => {
+      const { fixture } = render({
+        text: 'La torre está abierta',
+        options: [{ id: 'bye', label: 'Voy a la torre ⚔️' }],
+      });
+      const picked = listen(fixture);
+      pressEnter();
+      fixture.detectChanges();
+
+      const enter = pressEnter();
+      expect(enter.defaultPrevented).toBe(true);
+      expect(picked).toEqual(['bye']);
+    });
+
+    it('counts a hidden "Chau" as an option, so Enter never picks "go" either', () => {
+      const { fixture } = render({
+        text: 'Mi desafío ya lo superaste',
+        options: [
+          { id: 'go', label: 'Intentarlo de nuevo' },
+          { id: 'bye', label: 'Chau', hidden: true },
+        ],
+      });
+      const picked = listen(fixture);
+      pressEnter();
+      fixture.detectChanges();
+
+      const enter = pressEnter();
+      expect(enter.defaultPrevented).toBe(false);
+      expect(picked).toEqual([]);
     });
 
     it('does nothing with two or more options and no "Seguir": the student picks one', () => {
@@ -243,9 +274,11 @@ describe('NpcDialogueComponent', () => {
         const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
           '.npc-dialogue',
         );
-        box?.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
-        );
+        expect(document.activeElement).toBe(box);
+
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        box?.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(true);
         expect(document.activeElement).toBe(options[0]);
       });
 
@@ -305,8 +338,8 @@ describe('NpcDialogueComponent', () => {
         const { fixture, options } = choices();
         const picked: string[] = [];
         fixture.componentInstance.choose.subscribe(id => picked.push(id));
-        pressEnter();
-        pressEnter();
+        expect(pressEnter().defaultPrevented).toBe(false);
+        expect(pressEnter().defaultPrevented).toBe(false);
         expect(picked).toEqual([]);
 
         options[0].click();
@@ -336,11 +369,12 @@ describe('NpcDialogueComponent', () => {
     });
 
     it('ignores a held Enter, so a line is never skipped unread', () => {
-      const { fixture } = render(TALK);
+      const { fixture, el } = render(TALK);
       const picked = listen(fixture);
       pressEnter(document, { repeat: true });
       fixture.detectChanges();
-      expect(picked).toEqual([]);
+      expect(el.querySelector('.npc-dialogue-text')?.textContent?.trim()).toBe('');
+      vi.advanceTimersByTime(2000);
 
       pressEnter(document, { repeat: true });
       expect(picked).toEqual([]);

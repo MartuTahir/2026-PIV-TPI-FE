@@ -191,7 +191,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       border-radius: var(--radius-card);
       background: var(--tpi-surface);
       box-shadow: var(--shadow-card);
-      color: var(--tpi-warning, var(--text-primary));
+      color: var(--tpi-text);
     }
 
     .shop-sign-icon {

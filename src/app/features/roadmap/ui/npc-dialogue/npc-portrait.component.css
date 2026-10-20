@@ -46,11 +46,11 @@
 }
 
 .alien-eye {
-  fill: color-mix(in srgb, var(--accent-success) 40%, black);
+  fill: color-mix(in srgb, var(--accent-success) 40%, var(--tpi-bg));
 }
 
 .alien-pupil {
-  fill: color-mix(in srgb, var(--accent-success) 80%, white);
+  fill: color-mix(in srgb, var(--accent-success) 80%, var(--tpi-text));
 }
 
 .astronaut-suit {
@@ -67,7 +67,7 @@
 }
 
 .astronaut-glare {
-  stroke: color-mix(in srgb, var(--accent-primary) 70%, white);
+  stroke: color-mix(in srgb, var(--accent-primary) 70%, var(--tpi-text));
 }
 
 .mech-body {

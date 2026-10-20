@@ -54,6 +54,8 @@ export class NpcPortraitComponent {
 
   constructor() {
     afterNextRender(() => {
+      // `character` does not change while this component is alive: the dialogue recreates the
+      // portrait with @if (dialogue()), so a portrait only ever talks to the character it opened with.
       if (this.isLibrarian()) {
         this.initThree();
       }
@@ -90,11 +92,7 @@ export class NpcPortraitComponent {
     this.renderer.setSize(80, 80, false);
 
     /* ui-review: 3D scene colors (WebGL clear color and lights), not UI theme tokens */
-    const bgColor =
-      typeof window !== 'undefined'
-        ? getComputedStyle(canvasEl).getPropertyValue('--bg-surface-alt').trim()
-        : '';
-    this.scene.background = new THREE.Color(bgColor || 0x1e222d);
+    this.refreshSceneBackground();
 
     if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
       this.themeObserver = new MutationObserver(() => this.refreshSceneBackground());
@@ -156,10 +154,9 @@ export class NpcPortraitComponent {
   private refreshSceneBackground(): void {
     if (!this.renderer) return;
     const canvasEl = this.canvas()?.nativeElement;
-    const bgColor =
-      typeof window !== 'undefined' && canvasEl
-        ? getComputedStyle(canvasEl).getPropertyValue('--bg-surface-alt').trim()
-        : '';
+    const bgColor = canvasEl
+      ? getComputedStyle(canvasEl).getPropertyValue('--bg-surface-alt').trim()
+      : '';
     this.scene.background = new THREE.Color(bgColor || 0x1e222d);
   }
 

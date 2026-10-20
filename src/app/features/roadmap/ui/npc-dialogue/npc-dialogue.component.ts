@@ -335,7 +335,9 @@ export class NpcDialogueComponent {
       this.skipTyping();
       return;
     }
-    const options = this.visibleOptions();
+    // The whole frame, hidden options included: a line whose only choice is a hidden "Chau" still
+    // has to close with Enter, and a hidden "Bye" must still count so Enter never picks "go".
+    const options = this.frame().options;
     const id = options.some(option => option.id === NEXT_OPTION)
       ? NEXT_OPTION
       : options.length === 1
