@@ -339,18 +339,24 @@ export class SectionSettingsPageComponent {
       ? cohortDisplayName(cohort)
       : this.i18n.t('courses.sectionSettings.courseFallback');
   });
-  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
-    this.i18n.lang();
-    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
-    const sectionId = this.sectionId();
-    return [
-      {
-        label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
-        path: cohortId && sectionId ? `/courses/${cohortId}/sections/${sectionId}` : undefined,
-      },
-      { label: this.i18n.t('courses.sectionSettings.breadcrumbSettings') },
-    ];
-  });
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+      const sectionId = this.sectionId();
+      return [
+        {
+          label: this.i18n.t('courses.nav.general'),
+          path: cohortId ? `/courses/${cohortId}/general` : '/courses',
+        },
+        {
+          label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
+          path: cohortId && sectionId ? `/courses/${cohortId}/sections/${sectionId}` : undefined,
+        },
+        { label: this.i18n.t('courses.sectionSettings.breadcrumbSettings') },
+      ];
+    });
+  }
   readonly isSaving = signal(false);
   readonly saveError = signal('');
   readonly isPublishingContent = signal(false);

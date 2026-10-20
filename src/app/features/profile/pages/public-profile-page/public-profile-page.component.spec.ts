@@ -10,6 +10,7 @@ import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { AdminUser } from '../../../admin/data-access/admin-users.model';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { PublicProfilePageComponent } from './public-profile-page.component';
 
@@ -110,6 +111,13 @@ describe('PublicProfilePageComponent', () => {
           provide: AuthService,
           useValue: { currentUser: (): { role: string } => ({ role: viewerRole.toLowerCase() }) },
         },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): string[] => [viewerRole],
+            hasAnyRole: (allowed: readonly string[]): boolean => allowed.includes(viewerRole),
+          },
+        },
         provideSpanishI18n(),
       ],
     });
@@ -127,6 +135,12 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Perez');
     expect(compiled.textContent).toContain('perfil público');
     expect(compiled.querySelector('.admin-fields')).toBeFalsy();
+  });
+
+  it('does not offer the users directory to a PROFESSOR, who cannot open it', () => {
+    setUp(publicProfile, [], 'PROFESSOR');
+
+    expect(crumbs()).not.toContain('Usuarios');
   });
 
   it('keeps the page loading status mounted once the profile is shown', () => {

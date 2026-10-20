@@ -6,8 +6,9 @@ import { filter, map } from 'rxjs';
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../i18n';
+import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
-import { NAVIGATION_BY_ROLE, isNavItemActive, primaryRole } from '../navigation/navigation';
+import { NAVIGATION_BY_ROLE, isNavItemActive, navigationFor } from '../navigation/navigation';
 
 const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
@@ -37,6 +38,7 @@ export class BreadcrumbService {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly permissions = inject(PermissionsService);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -47,18 +49,16 @@ export class BreadcrumbService {
   );
   /** One source per page that adds crumbs, in the order the pages were created (outer first). */
   private readonly sources = signal<readonly CrumbSource[]>([]);
-  private readonly paths = new Map<string, string>();
 
-  /** Items for `generic-breadcrumb`; empty on the section's own home page and on unknown routes. */
-  readonly items = computed<GenericBreadcrumbItem[]>(() => {
+  private readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
     this.i18n.lang();
-    this.paths.clear();
     const trail: PageCrumb[] = [];
 
-    // The menu of this session: a section of another role's menu (the Backoffice groups, for a
-    // professor on a screen both open) is not one the user can see, so it is not in their trail.
-    const menu = NAVIGATION_BY_ROLE[primaryRole(this.tokenStore.roles())];
+    // The same menu the rail shows, so a section the rail hides is not in the trail either.
+    const menu = navigationFor(this.tokenStore.roles(), capability =>
+      this.permissions.can(capability),
+    );
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     if (section && !HOME_PATHS.has(section.path))
@@ -67,19 +67,17 @@ export class BreadcrumbService {
     const sources = this.sources();
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    for (const crumb of this.routeCrumbs(this.router.routerState.snapshot.root)) {
-      // A route titled like the section it hangs from would repeat it.
-      if (crumb.label !== trail.at(-1)?.label) trail.push(crumb);
-    }
+    trail.push(...this.routeCrumbs(this.router.routerState.snapshot.root));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
-    // The last crumb is the current page: no link.
-    return trail.map((crumb, index) => {
-      const id = String(index);
-      if (crumb.path && index < trail.length - 1) this.paths.set(id, crumb.path);
-      return { id, label: crumb.label };
-    });
+    // A crumb titled like the one before it (a route named like its section) would repeat it.
+    return trail.filter((crumb, index) => crumb.label !== trail[index - 1]?.label);
   });
+
+  /** Items for `generic-breadcrumb`; empty on the section's own home page and on unknown routes. */
+  readonly items = computed<GenericBreadcrumbItem[]>(() =>
+    this.trail().map((crumb, index) => ({ id: String(index), label: crumb.label })),
+  );
 
   /**
    * Adds the crumbs of `crumbs` after the route ones, kept in sync and removed when the caller is
@@ -96,7 +94,10 @@ export class BreadcrumbService {
 
   /** Navigates to the ancestor behind a clicked item. */
   go(item: GenericBreadcrumbItem): void {
-    const path = this.paths.get(item.id);
+    const trail = this.trail();
+    const index = Number(item.id);
+    // The last crumb is the current page: no link.
+    const path = index < trail.length - 1 ? trail[index].path : undefined;
     if (path) void this.router.navigateByUrl(path);
   }
 

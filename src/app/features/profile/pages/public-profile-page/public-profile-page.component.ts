@@ -22,11 +22,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import { countryOptions } from '../../data-access/profile-details.options';
 import { ProfileService } from '../../data-access/profile.service';
@@ -96,6 +97,8 @@ export class PublicProfilePageComponent {
   private readonly profileService = inject(ProfileService);
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
   private readonly countries = countryOptions();
 
@@ -153,14 +156,6 @@ export class PublicProfilePageComponent {
 
   protected readonly isActive = computed(() => this.profile()?.accountStatus === 'ACTIVE');
 
-  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
-    const name = this.fullName() || 'Perfil';
-    // The users directory is closed to a STUDENT: their trail starts at the profile itself.
-    return this.viewerIsStudent()
-      ? [{ label: name }]
-      : [{ label: 'Usuarios', path: '/admin/users' }, { label: name }];
-  });
-
   protected readonly facts = computed<IdentityFact[]>(() => {
     const p = this.profile();
     if (!p) return [];
@@ -196,6 +191,17 @@ export class PublicProfilePageComponent {
   protected readonly lastAccess = computed(() => formatDateTime(this.profile()?.lastAccessAt));
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const name = this.fullName() || this.i18n.t('breadcrumb.profile');
+      // Only whoever manages users can open the directory: for the rest the trail starts at the profile.
+      return this.permissions.can('manageUsers')
+        ? [
+            { label: this.i18n.t('admin.backoffice.sections.users'), path: '/admin/users' },
+            { label: name },
+          ]
+        : [{ label: name }];
+    });
     effect(() => {
       const p = this.profile();
       if (!p?.avatarUrl) {

@@ -205,7 +205,7 @@ export class IngestionMonitorPageComponent {
   private missedWhileHidden = false;
 
   /** Source from the `ingestion/:team` route; empty on `ingestion`, which shows every source. */
-  readonly team = input('');
+  readonly team = input('', { transform: (value: string | undefined) => value ?? '' });
 
   readonly freshnessResource = this.service.freshnessResource();
   readonly eventsResource = this.service.eventsResource(() => this.team());

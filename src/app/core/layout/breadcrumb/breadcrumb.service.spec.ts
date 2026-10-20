@@ -114,7 +114,13 @@ describe('BreadcrumbService', () => {
           },
         ]),
         provideFakeI18n({ 'admin.backoffice.groups.monitoring': 'Monitoreo' }),
-        { provide: TokenStoreService, useValue: { roles: (): Role[] => [role] } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => [role],
+            hasAnyRole: (allowed: readonly Role[]): boolean => allowed.includes(role),
+          },
+        },
       ],
     });
     const service = TestBed.inject(BreadcrumbService);

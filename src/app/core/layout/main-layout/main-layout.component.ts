@@ -28,7 +28,7 @@ import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import { backofficeNavigation, NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
+import { navigationFor, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -358,12 +358,9 @@ export class MainLayoutComponent {
   }
 
   /** The Backoffice roles get the groups they may open; the others, their fixed navigation. */
-  protected readonly navigation = computed(() => {
-    const role = primaryRole(this.tokenStore.roles());
-    return role === 'ADMIN' || role === 'GESTOR'
-      ? backofficeNavigation(capability => this.permissions.can(capability))
-      : NAVIGATION_BY_ROLE[role];
-  });
+  protected readonly navigation = computed(() =>
+    navigationFor(this.tokenStore.roles(), capability => this.permissions.can(capability)),
+  );
 
   protected readonly user = computed<TopbarUser | null>(() => {
     const current = this.authService.currentUser();

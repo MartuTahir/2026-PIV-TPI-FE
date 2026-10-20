@@ -127,18 +127,20 @@ export class CourseMarketHeaderComponent {
   // ponytail: a presentational header reaching the breadcrumb service, because every course market page renders it.
   // Placed before the route titles: the course and its section are what a screen like an offer or a
   // goal hangs from, so they come first and the screen's own title last.
-  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
-    this.i18n.lang();
-    const course = '/marketplace/course/' + encodeURIComponent(this.courseId());
-    const section = this.sections.find(candidate => candidate.path === this.currentSection());
-    return [
-      { label: this.displayName(), path: course },
-      {
-        label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
-        path: section?.path ? `${course}/${section.path}` : course,
-      },
-    ];
-  }, 'before');
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const course = '/marketplace/course/' + encodeURIComponent(this.courseId());
+      const section = this.sections.find(candidate => candidate.path === this.currentSection());
+      return [
+        { label: this.displayName(), path: course },
+        {
+          label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
+          path: section?.path ? `${course}/${section.path}` : course,
+        },
+      ];
+    }, 'before');
+  }
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));

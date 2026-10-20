@@ -58,7 +58,6 @@ export interface TopbarUser {
     CountBubbleDirective,
     GenericBadge,
     GenericBreadcrumb,
-    GenericBreadcrumb,
     GenericConfirmModal,
     GenericIcon,
     GenericPopover,

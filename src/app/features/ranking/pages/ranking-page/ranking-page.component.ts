@@ -234,11 +234,6 @@ export class RankingPageComponent {
   );
 
   /** Name of the course currently being viewed; null when not found in myCourses. */
-  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
-    const name = this.courseName();
-    return name ? [{ label: name }] : [];
-  });
-
   protected readonly courseName = computed(() => {
     const id = this.courseId();
     if (!id) return null;
@@ -253,6 +248,10 @@ export class RankingPageComponent {
   });
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const name = this.courseName();
+      return name ? [{ label: name }] : [];
+    });
     // With a single course there is nothing to choose: go straight to its ranking.
     effect(() => {
       const [only, ...rest] = this.choices();

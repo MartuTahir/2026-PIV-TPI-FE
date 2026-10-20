@@ -175,10 +175,12 @@ export class AccountingPageComponent {
         return { label: this.label('accounting.page.wallet'), href: '/accounting' };
     }
   });
-  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
-    const course = this.selected()?.courseName;
-    return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
-  });
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const course = this.selected()?.courseName;
+      return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
+    });
+  }
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
   protected readonly rangeFrom = signal('');

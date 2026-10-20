@@ -15890,6 +15890,7 @@
     }
   },
   "breadcrumb": {
+    "profile": "Perfil",
     "attendanceQr": "Código QR",
     "attendanceHistory": "Historial",
     "manage": "Gestión",

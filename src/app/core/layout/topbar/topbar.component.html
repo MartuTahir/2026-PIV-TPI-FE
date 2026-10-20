@@ -1,22 +1,13 @@
 <generic-topbar class="topbar">
-  @if (breadcrumb.items().length > 0) {
-    <generic-breadcrumb
-      [items]="breadcrumb.items()"
-      [showHome]="true"
-      [homeLabel]="'navbar.breadcrumbHome' | t"
-      [navLabel]="'navbar.breadcrumb' | t"
-      (homeClick)="goHome()"
-      (itemClick)="breadcrumb.go($event)"
-    />
-  } @else {
-    <!-- On the role's home there is nothing above it: the bar shows only the home shortcut. -->
-    <generic-breadcrumb
-      [showHome]="true"
-      [homeLabel]="'navbar.breadcrumbHome' | t"
-      [navLabel]="'navbar.breadcrumb' | t"
-      (homeClick)="goHome()"
-    />
-  }
+  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
+  <generic-breadcrumb
+    [items]="breadcrumb.items()"
+    [showHome]="true"
+    [homeLabel]="'navbar.breadcrumbHome' | t"
+    [navLabel]="'navbar.breadcrumb' | t"
+    (homeClick)="goHome()"
+    (itemClick)="breadcrumb.go($event)"
+  />
 
   <div end class="actions">
     @if (hasChat()) {
