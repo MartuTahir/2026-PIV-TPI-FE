@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericStat, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { FundsBalance } from '../../data-access/ai-consumption.models';
-import { DecimalUsd, formatUsd } from '../../data-access/decimal-usd';
+import { DecimalUsd, formatUsd, sameUsdAmount } from '../../data-access/decimal-usd';
 
 const BALANCE = 'admin.aiConsumption.summary.balance';
 
 /**
  * Total balance of the providers with usage: what was funded, what was consumed and what remains.
- * The remaining amount may be negative when a provider was overspent, and keeps its sign.
+ * The remaining amount may be negative when a provider was overspent, and keeps its sign. With no
+ * funds declared there is nothing to subtract from, so it says so instead of a negative number.
  */
 @Component({
   selector: 'app-funds-balance',
@@ -36,7 +37,7 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
         <li class="item">
           <generic-stat
             [label]="balanceKey + '.remaining' | t"
-            [value]="usd(balance().remainingUsd)"
+            [value]="noFunds() ? (balanceKey + '.noFunds' | t) : usd(balance().remainingUsd)"
           />
         </li>
       </ul>
@@ -92,6 +93,9 @@ export class FundsBalanceComponent {
   readonly balance = input.required<FundsBalance>();
 
   protected readonly balanceKey = BALANCE;
+
+  /** True when no funds were declared, whatever zeros the amount is written with. */
+  protected readonly noFunds = computed(() => sameUsdAmount(this.balance().fundedUsd, '0'));
 
   /**
    * An amount in US dollars, without losing a decimal.

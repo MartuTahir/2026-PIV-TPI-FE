@@ -5812,11 +5812,12 @@
           "hint": "Suma de los proveedores con uso, según el total aportado que se declaró.",
           "funded": "Aportado",
           "consumed": "Consumido",
-          "remaining": "Restante"
+          "remaining": "Restante",
+          "noFunds": "Sin aporte declarado"
         },
         "empty": {
           "title": "Sin consumo en este mes",
-          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
+          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes."
         }
       },
       "timeseries": {

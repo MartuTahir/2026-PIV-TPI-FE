@@ -82,4 +82,42 @@ describe('FundsBalanceComponent', () => {
     // THEN
     expect(valueOf('Restante')).toBe('-US$ 2,50');
   });
+
+  it('says that no funds were declared instead of a negative remaining amount', () => {
+    // GIVEN providers with usage whose funds were never declared: the service subtracts the
+    // consumption from zero
+    // WHEN
+    render({ fundedUsd: '0.0000', consumedUsd: '0.0758', remainingUsd: '-0.0758' });
+
+    // THEN what was consumed still shows, and the remainder is not read as a deficit
+    expect(valueOf('Aportado')).toBe('US$ 0,00');
+    expect(valueOf('Consumido')).toBe('US$ 0,0758');
+    expect(valueOf('Restante')).toBe('Sin aporte declarado');
+  });
+
+  const zeroFunds: readonly { scenario: string; funded: string }[] = [
+    { scenario: 'aWholeZero', funded: '0' },
+    { scenario: 'twoDecimals', funded: '0.00' },
+    { scenario: 'fourDecimals', funded: '0.0000' },
+  ];
+
+  for (const { scenario, funded } of zeroFunds) {
+    it(`remaining_${scenario}Funded_saysNoFundsWereDeclared`, () => {
+      // GIVEN no funds, written the way the service or the admin may write a zero
+      // WHEN
+      render({ fundedUsd: funded, consumedUsd: '3.5000', remainingUsd: '-3.5000' });
+
+      // THEN
+      expect(valueOf('Restante')).toBe('Sin aporte declarado');
+    });
+  }
+
+  it('shows US$ 0,00 and not the notice when the funds were declared and are all spent', () => {
+    // GIVEN funds that were declared and used up to the last cent
+    // WHEN
+    render({ fundedUsd: '10.0000', consumedUsd: '10.0000', remainingUsd: '0.0000' });
+
+    // THEN
+    expect(valueOf('Restante')).toBe('US$ 0,00');
+  });
 });

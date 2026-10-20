@@ -194,6 +194,19 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().querySelector('app-month-metrics')).toBeNull();
   });
 
+  it('only suggests another month when the month had no calls, since the checkbox is gone', async () => {
+    // GIVEN
+    open();
+
+    // WHEN the service answers a month without calls
+    expectSummary().flush(wireSummary(0));
+    await settle();
+
+    // THEN it does not point to a way of counting the courses without AI that no longer exists
+    expect(element().textContent).toContain('Probá con otro mes');
+    expect(element().textContent).not.toContain('cursos sin IA');
+  });
+
   it('shows the failure of the service and offers a retry that asks again', async () => {
     // GIVEN the service is down
     open();

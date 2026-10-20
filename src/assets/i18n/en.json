@@ -5812,11 +5812,12 @@
           "hint": "Sum of the providers with usage, based on the declared funded total.",
           "funded": "Funded",
           "consumed": "Consumed",
-          "remaining": "Remaining"
+          "remaining": "Remaining",
+          "noFunds": "No funds declared"
         },
         "empty": {
           "title": "No usage in this month",
-          "description": "There were no AI calls in the chosen month. Try another month or include the courses without AI."
+          "description": "There were no AI calls in the chosen month. Try another month."
         }
       },
       "timeseries": {
