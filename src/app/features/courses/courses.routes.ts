@@ -42,6 +42,10 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
+    path: ':cohortId/community',
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+  },
+  {
     path: 'surveys',
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
@@ -392,6 +396,18 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.calibrationShadow.title',
           description: 'courses.routes.calibrationShadow.description',
+        },
+      },
+      {
+        path: 'settings/calibration/new',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-wizard-page/calibration-wizard-page.component').then(
+            m => m.CalibrationWizardPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationWizard.title',
+          description: 'courses.routes.calibrationWizard.description',
         },
       },
       {

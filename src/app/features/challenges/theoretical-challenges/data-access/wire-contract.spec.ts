@@ -146,6 +146,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       presentation_mode: 'CLASSIC',
       navigation: 'FREE',
       level_kind: 'WALKWAY',
+      shuffle_questions: false,
     });
     req.flush({
       content_id: 'c-1',
@@ -497,6 +498,23 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(teacher?.presentationMode).toBe('ARCADE');
     expect(teacher?.navigation).toBe('FORWARD_ONLY');
     expect(teacher?.levelKind).toBe('TOWER');
+  });
+
+  it('reads shuffle_questions of the teacher view (HU100)', async () => {
+    const teacherView = TestBed.inject(TeacherContentViewService);
+    teacherView.view('c-1');
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/contents/c-1/teacher-view').flush({
+      content_id: 'c-1',
+      grade_scale: 100,
+      quiz_mode: 'STANDARD',
+      shuffle_questions: true,
+      questions: [],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(teacherView.content.value()?.shuffleQuestions).toBe(true);
   });
 
   it('reads the 409 of FORWARD_ONLY by its field and key (HU74)', () => {

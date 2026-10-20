@@ -86,7 +86,8 @@
       "provider-already-linked": "You already have an account from that provider linked to this account.",
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
-      "provider-unavailable": "The provider is not responding. Try again later."
+      "provider-unavailable": "The provider is not responding. Try again later.",
+      "community-read-only": "This community is archived and is in read-only mode."
     }
   },
   "core": {
@@ -3091,7 +3092,7 @@
         "listTitle": "Show one question per line"
       },
       "shuffle": "Shuffle questions",
-      "shuffleTitle": "Put the questions in a random order; each keeps its points",
+      "shuffleTitle": "Put your list in a random order once; each question keeps its points",
       "gameMode": {
         "STANDARD": {
           "title": "Classic"
@@ -3286,6 +3287,14 @@
       "navigationForward": "Forward only",
       "navigationFreeHint": "They can go back to earlier questions and change their answers.",
       "navigationForwardHint": "Each answer is locked when they move to the next question.",
+      "randomOrder": "Random order",
+      "randomOrderOnHint": "Each attempt gets its own order, which is saved.",
+      "randomOrderOffHint": "Everyone sees the order you set.",
+      "randomOrderStateOn": "ON",
+      "randomOrderStateOff": "OFF",
+      "randomOrderReview": "Question order",
+      "randomOrderOn": "Random, one per attempt",
+      "randomOrderOff": "The one you set",
       "level": "Level shape",
       "walkway": "Walkway",
       "towerSoon": "Tower (coming soon)",
@@ -5469,6 +5478,58 @@
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option"
     },
+    "kpiDashboard": {
+      "tabs": {
+        "general": "General",
+        "courses": "Courses"
+      },
+      "kpi": {
+        "satisfaction": {
+          "label": "Satisfaction (4-5)",
+          "hint": "Of the answers given"
+        },
+        "detractors": {
+          "label": "Detractors (1-2)",
+          "hint": "Of the answers given"
+        },
+        "responses": {
+          "label": "Responses",
+          "hint": "Without abstentions"
+        },
+        "abstentions": {
+          "label": "Abstentions",
+          "hint": "Reported separately"
+        }
+      },
+      "card": {
+        "insufficientSample": "Insufficient sample: percentages are not shown.",
+        "availableAfterClose": "Available when the course closes: percentages are enabled once the course closes."
+      },
+      "emptyCourses": {
+        "title": "No courses with KPIs",
+        "description": "There are no courses with satisfaction metrics to show yet."
+      },
+      "csv": {
+        "download": "Download CSV",
+        "downloading": "Downloading..."
+      },
+      "toast": {
+        "downloaded": {
+          "title": "Report downloaded",
+          "body": "The CSV of the course {{ course }} was downloaded"
+        },
+        "downloadFailed": {
+          "title": "Download failed",
+          "emptyFile": "The CSV report is empty.",
+          "notCsv": "The CSV report could not be generated.",
+          "requestFailed": "The CSV report could not be downloaded"
+        },
+        "saveFailed": {
+          "title": "Could not save",
+          "body": "The file could not be saved in the browser."
+        }
+      }
+    },
     "courseCatalog": {
       "unnamed": "Unnamed course",
       "allPlatform": "Whole platform",
@@ -6980,82 +7041,126 @@
       }
     },
     "calibrationGovernance": {
+      "limits": {
+        "intro": "The limits keep the cost and time of each calibration in check. They apply to every course from the moment you save them, and teachers see them in the calibration wizard before launching.",
+        "saved": "Limits saved: up to {{ skills }} skills and {{ size }} KB in all, {{ tokens }} context tokens and {{ requests }} calibrations every {{ minutes }} minutes.",
+        "saving": "Saving…",
+        "save": "Save limits",
+        "reason": "Reason for the change",
+        "reasonHint": "It is recorded in the audit. Between {{ min }} and {{ max }} characters.",
+        "fields": {
+          "maxSkillCount": "Skills per calibration",
+          "maxSkillKilobytes": "Total skill size (KB)",
+          "maxContextTokens": "Context tokens",
+          "maxRequestsPerWindow": "Calibrations per period",
+          "windowMinutes": "Period (minutes)"
+        },
+        "errors": {
+          "number": "Enter a whole number from 0.",
+          "window": "The period must be at least 1 minute.",
+          "reason": "The reason must have between {{ min }} and {{ max }} characters.",
+          "save": "The limits could not be saved. Try again."
+        },
+        "howTo": "llm-service does not let you read the current values: fill in all five and they replace the previous ones. Until limits are saved there is no cap on skills, and the AI model caps the context.",
+        "hints": {
+          "maxSkillCount": "How many instruction files (.md) a teacher may add to a calibration.",
+          "maxSkillKilobytes": "How much all the skills of a calibration may weigh together. 1 KB is about 1,000 letters.",
+          "maxContextTokens": "How much text the Evaluator may read for each answer it grades: rubric, skills and answer. When the model takes less, the model rules.",
+          "maxRequestsPerWindow": "How many calibrations a course may launch within the period next to it.",
+          "windowMinutes": "The period of the previous count. For example, 5 calibrations every 60 minutes."
+        }
+      },
       "searching": "Searching…",
-      "link": "Audit, drafts and verification",
+      "link": "Audit, verification and limits",
       "title": "Calibration governance",
-      "intro": "The calibration audit trail, the drafts of every course and the periodic verification of a course. Reading audited data asks for a reason, recorded with the access.",
+      "intro": "Tools to keep an eye on the Evaluator's calibration in every course: what was done, whether the active calibrations still grade well and how much each calibration may use.",
       "tabs": {
         "audit": "Audit",
-        "drafts": "Drafts",
-        "policy": "Verification"
+        "policy": "Periodic verification",
+        "limits": "Limits"
       },
-      "reason": "Reason for the query",
-      "reasonHint": "It is recorded with the access. Between {{ min }} and {{ max }} characters.",
       "search": "Search",
       "audit": {
-        "intro": "Calibration events of every course: who did what and when, without the conversations' content.",
-        "action": "Action (optional)",
-        "actionHint": "For example golden_set.import_committed.",
+        "intro": "What happened with the calibration of each course: who started or discarded a draft, who launched a calibration and who changed the limits. Use it to look into a complaint or to understand why a calibration changed. It never shows the conversations.",
+        "action": "What happened",
         "caption": "Calibration audit events",
         "noun": "events",
         "emptyTitle": "No events",
-        "emptyBody": "There are no audit events with that filter.",
+        "emptyBody": "Nothing of that kind happened.",
+        "allActions": "Everything",
+        "reason": "Why are you looking?",
+        "reasonHint": "This is audited information: llm-service records who read it and why. Between {{ min }} and {{ max }} characters.",
+        "wholePlatform": "The whole platform",
         "columns": {
           "occurred": "Date",
-          "action": "Action",
+          "action": "What happened",
           "course": "Course",
-          "run": "Run",
-          "actor": "Role",
-          "reasonCode": "Reason",
-          "requestId": "Request"
-        }
-      },
-      "drafts": {
-        "intro": "Calibration drafts of every course, with their minimal data only.",
-        "caption": "Calibration drafts",
-        "noun": "drafts",
-        "emptyTitle": "No drafts",
-        "emptyBody": "No course has calibration drafts.",
-        "columns": {
-          "draft": "Draft",
-          "course": "Course",
-          "target": "Scope",
-          "state": "State",
-          "revision": "Revision",
-          "updated": "Updated"
+          "actor": "Who",
+          "reason": "Reason"
+        },
+        "roles": {
+          "TEACHER": "Teacher",
+          "ADMIN": "Administrator",
+          "SYSTEM": "Automatic"
+        },
+        "reasons": {
+          "RUN_QUEUED": "The run was launched"
+        },
+        "actions": {
+          "DRAFT_CREATED": "A teacher started a calibration draft",
+          "DRAFT_UPDATED": "A teacher changed the rubric or the Golden Set of a draft",
+          "DRAFT_SKILL_UPLOADED": "A teacher added a skill to a draft",
+          "DRAFT_CONSUMED": "The calibration of a draft was launched",
+          "DRAFT_ABANDONED": "A draft was discarded",
+          "DRAFT_READ": "A teacher opened a draft",
+          "DRAFT_RESOURCES_READ": "A teacher checked what a draft uses",
+          "ADMIN_DRAFT_READ": "An administrator read drafts",
+          "LIMIT_POLICY_VERSION_CREATED": "An administrator changed the limits",
+          "EVALUATOR_PROMOTED": "The calibrated Evaluator started grading in the course",
+          "EVALUATOR_PROMOTION_FAILED": "The calibrated Evaluator could not be put to use",
+          "other": "Another action"
         }
       },
       "policy": {
-        "intro": "Periodic verification checks again the active calibration of a course every so often.",
-        "course": "Course (cohort id)",
-        "courseHint": "The cohort id, as it shows in the course address.",
-        "courseInvalid": "Enter a valid cohort id.",
-        "load": "View policy",
+        "intro": "An approved calibration may stop grading well over time, for example when the AI model changes. With periodic verification, llm-service grades the course's Golden Set again every so often and warns when the Evaluator's grades drift away from the teacher's. Pick a course to see or change its verification.",
+        "course": "Course",
+        "courseHint": "Look it up by its name.",
         "state": "State",
         "on": "On",
         "off": "Off",
         "nextDue": "Next verification",
         "lastRun": "Last verification",
-        "updated": "Updated",
-        "enabled": "Verify periodically",
-        "interval": "Every how many seconds",
-        "intervalHint": "Between {{ min }} and {{ max }} seconds (86400 is a day).",
+        "enabled": "Verify this course periodically",
+        "interval": "How often",
+        "intervalHint": "More often finds a problem sooner, but every verification uses the AI model and has a cost.",
         "reason": "Reason for the change",
-        "reasonHint": "Required to turn it off.",
-        "save": "Save policy",
+        "reasonHint": "Required to turn it off. It is recorded.",
+        "none": "This course has no periodic verification yet. You can turn it on and save it.",
+        "save": "Save changes",
         "saving": "Saving…",
-        "saved": "The verification policy was saved.",
+        "saved": "The course verification was saved.",
         "errors": {
-          "interval": "The interval must be a whole number within the range.",
+          "interval": "Pick how often to verify.",
           "reasonRequired": "Turning verification off needs a reason.",
           "reasonTooLong": "The reason takes up to 500 characters."
+        },
+        "frequency": "Frequency",
+        "every": {
+          "days": "Every {{ count }} days",
+          "daysOne": "Every day",
+          "hours": "Every {{ count }} hours",
+          "hoursOne": "Every hour",
+          "minutes": "Every {{ count }} minutes",
+          "minutesOne": "Every minute",
+          "seconds": "Every {{ count }} seconds",
+          "secondsOne": "Every second"
         }
       },
       "errors": {
-        "badRequest": "The query is not valid: check the reason and the filters.",
-        "saveRejected": "The change was rejected: check the interval and the reason, and that the course still exists.",
+        "badRequest": "The query is not valid: check the reason.",
+        "saveRejected": "The change was rejected: check the frequency and the reason, and that the course still exists.",
         "forbidden": "You have no permission to see this.",
-        "notFound": "Not found: the course has no verification policy yet. You can create one by saving it.",
+        "notFound": "What you asked for was not found.",
         "conflict": "Another change was saved first: reload and try again.",
         "unavailable": "The service did not answer. Try again in a few minutes."
       }
@@ -7390,9 +7495,10 @@
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
+      "reachedFirst": "Tie broken by reaching it first",
       "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order.",
-      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives and more completed exercises, in that order (XP does not apply)."
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives, more completed exercises and who reached that XP first, in that order.",
+      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives, more completed exercises and who reached their current XP first, in that order (the amount of XP does not count)."
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -7763,7 +7869,6 @@
         "legend": "Invitations",
         "linkTtl": "Link validity (hours)",
         "alertDays": "Days before notifying the professor",
-        "hint": "The invitation link expires after {{ linkTtl }} hours (between {{ minLinkTtl }} and {{ maxLinkTtl }}; default {{ defaultLinkTtl }}). The professor is notified after {{ alertDays }} days without completion (between {{ minAlertDays }} and {{ maxAlertDays }}; default {{ defaultAlertDays }}).",
         "linkTtlError": "Enter an integer between {{ min }} and {{ max }}.",
         "alertDaysError": "Enter an integer between {{ min }} and {{ max }}."
       }
@@ -8484,6 +8589,8 @@
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
       "teachingTeamLabel": "Teaching team:",
+      "showMoreTeam": "Show more",
+      "showLessTeam": "Show less",
       "you": "(you)",
       "code": "Code:",
       "copyCodeAria": "Copy invitation code: {{ code }}",
@@ -8651,7 +8758,7 @@
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
-      "newNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
+      "newNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
       "gitOrg": "GitHub organization (optional)",
       "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
@@ -8680,7 +8787,7 @@
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
       "courseName": "Course name (optional)",
-      "courseNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
+      "courseNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",
       "color": "Color",
@@ -8894,6 +9001,10 @@
       "back": "Back to General"
     },
     "routes": {
+      "calibrationWizard": {
+        "title": "Calibrate with a draft",
+        "description": "Pick the resources, add skills and start a calibration"
+      },
       "participants": {
         "title": "Participants",
         "description": "Full roster of students and teaching staff of the course."
@@ -8993,49 +9104,47 @@
         "configuration": "Configuration",
         "parameters": "Parameters"
       },
-      "intro": "Customize how this course is identified and run: name, descriptions, color, modality, course dates, enrollment period and student capacity.",
+      "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
         "ACTIVE": "Active",
         "ARCHIVED": "Archived",
         "DRAFT": "Draft"
       },
       "readOnlyTitle": "Read only",
-      "savedTitle": "Settings saved",
-      "savedBody": "Your changes were saved successfully.",
-      "saveErrorTitle": "Couldn't save",
       "clonedTitle": "Course cloned",
       "cloneErrorTitle": "Couldn't clone the course",
       "activatedTitle": "Course activated",
       "activateErrorTitle": "Couldn't activate the course",
       "activateHelpAi": "Check the roster and the calibration before trying again.",
       "activateHelp": "Check the roster before trying again.",
-      "aiSavedBody": "The change was saved successfully.",
-      "aiErrorTitle": "Couldn't change AI usage",
       "archivedTitle": "Course archived",
       "archivedBody": "The course is now archived and read-only.",
       "archiveErrorTitle": "Couldn't archive the course",
       "deleteErrorTitle": "Couldn't remove the course",
-      "actionsTitle": "Course actions",
-      "actionsDesc": "Lifecycle and cloning operations for this course.",
       "clone": "Clone this course",
       "delete": "Remove this course",
-      "activationTitle": "Activation",
       "activationCopy": "Activating the course generates the invitation code and makes it available for the start of classes, {{ ai }}.",
       "activationWithAi": "with AI usage enabled",
       "activationWithoutAi": "without AI usage",
       "requirementsAria": "Requirements to activate the course",
+      "requirementState": {
+        "met": "Done",
+        "unmet": "Missing",
+        "checking": "Checking…",
+        "unknown": "Couldn't check"
+      },
       "requirements": {
-        "draft": "The course must be in Draft status.",
         "roster": "The roster must have at least one active student.",
         "calibration": "The AI calibration must be approved."
       },
       "activate": "Activate course",
       "activateNoPermission": "Only the Manager or a professor with edit permission can do this.",
-      "notDraft": "The course is no longer in Draft status.",
       "aiTitle": "Artificial intelligence",
       "aiDesc": "Enable or disable AI usage in this course.",
       "aiSwitch": "Use AI",
-      "aiBlocked": "To enable AI, the subject's AI calibration must be approved.",
+      "aiBlocked": "To activate the course, the AI calibration must be approved.",
+      "aiBlockedActive": "To enable AI in an active course, the AI calibration must be approved.",
+      "activateUnsaved": "Save or discard your changes before activating the course.",
       "aiEnabled": "AI enabled",
       "aiDisabled": "AI disabled",
       "activateModalTitle": "Activate course",
@@ -9077,12 +9186,58 @@
         "conflict": "The course can't be removed in its current status.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
       },
-      "aiKeysLink": "Course AI keys and models"
+      "aiKeysLink": "Course AI keys and models",
+      "saveBar": {
+        "aria": "Save the settings",
+        "unsaved": "You have unsaved changes",
+        "saved": "Changes saved"
+      },
+      "sections": {
+        "general": {
+          "title": "General information",
+          "tags": "{{ count }} tags"
+        },
+        "appearance": {
+          "title": "Appearance",
+          "custom": "Custom"
+        },
+        "schedule": {
+          "title": "Course dates and schedule"
+        },
+        "enrollment": {
+          "title": "Enrollment and invitations",
+          "open": "Open",
+          "closed": "Closed",
+          "opensOn": "Opens on {{ date }}",
+          "maxSummary": "Capacity {{ max }}",
+          "linkTtlHint": "Between {{ min }} and {{ max }} hours. If you leave it, it lasts {{ default }} hours."
+        },
+        "integrations": {
+          "title": "Integrations",
+          "none": "No connected services",
+          "one": "1 connected service",
+          "many": "{{ count }} connected services"
+        },
+        "ai": {
+          "title": "Artificial intelligence"
+        },
+        "advanced": {
+          "title": "Advanced settings",
+          "summary": "Enrollment alert after {{ days }} days",
+          "alertDaysHint": "Days without finishing the enrollment before you are alerted. Between {{ min }} and {{ max }}; if you leave it, it is {{ default }}."
+        },
+        "danger": {
+          "title": "Danger zone",
+          "summary": "Archive or remove the course"
+        }
+      }
     },
     "settingsForm": {
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
+      "displayNamePlaceholder": "E.g. PROGRAMACION-IV-2026",
+      "displayNameCount": "{{ used }} of {{ max }} characters",
       "visibility": "Who can see the course",
       "shortDescription": "Short description",
       "shortDescriptionPlaceholder": "Brief summary of the subject / course (shown on cards)",
@@ -9110,7 +9265,8 @@
       "enrollmentDeadline": "Enrollment deadline",
       "maxStudents": "Maximum number of students",
       "maxStudentsPlaceholder": "No limit",
-      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active. If you leave the maximum empty there is no limit; you can set up to {{ max }}.",
+      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active.",
+      "maxStudentsHint": "Between 1 and {{ max }}. If you leave it empty, the course accepts up to {{ max }} active students.",
       "errors": {
         "maxLength": "Use at most {{ max }} characters.",
         "datesRequired": "Fill in the start and end dates.",
@@ -10866,6 +11022,112 @@
       }
     },
     "calibration": {
+      "reason": {
+        "close": "Close without confirming",
+        "label": "Reason",
+        "hint": "It is kept in the audit trail. Up to {{ max }} characters.",
+        "cancel": "Cancel",
+        "working": "Sending…",
+        "required": "Give the reason: llm-service needs it to record the action.",
+        "tooLong": "The reason cannot be longer than {{ max }} characters."
+      },
+      "verification": {
+        "intro": "You can check that the active calibration is still within tolerance: the Golden Set runs again with the calibrated model.",
+        "verifyNow": "Verify now",
+        "drawerTitle": "Verify the active calibration",
+        "drawerBody": "The Golden Set runs again with the calibrated model and is compared against PAR-14. The calibration does not change while it runs.",
+        "confirm": "Verify",
+        "state": {
+          "QUEUED": "Queued",
+          "RUNNING": "Verifying",
+          "PASSED": "Still within tolerance",
+          "FAILED_TOLERANCE": "Out of tolerance",
+          "FAILED_OPERATIONAL": "Could not verify",
+          "CANCELLED": "Cancelled"
+        },
+        "outcome": {
+          "passed": "The active calibration is still valid.",
+          "tolerance": "The model drifted: calibrating again is advised.",
+          "operational": "The provider did not answer. The calibration stays active; try later.",
+          "running": "We will show the result when it finishes."
+        },
+        "errors": {
+          "VERIFICATION_ALREADY_OPEN": "A verification is already running for this course.",
+          "CALIBRATION_ACTIVATION_NOT_ACTIVE": "The calibration is no longer active. Reload the page.",
+          "CALIBRATED_PROVIDER_UNAVAILABLE": "The calibrated model is not available now. Try later.",
+          "CALIBRATION_VERIFICATION_PENDING": "The calibration has a pending verification.",
+          "HISTORICAL_CALIBRATION_NOT_REACTIVATABLE": "That run cannot be reactivated: it must have passed.",
+          "REACTIVATION_PRECONDITION_FAILED": "That calibration is no longer valid: the rubric, Golden Set or skills changed, or it expired.",
+          "CALIBRATION_ACTIVATION_CONFLICT": "Another activation came first. Reload the page.",
+          "forbidden": "You are not allowed to do this in the course.",
+          "generic": "It could not be completed. Try again in a moment."
+        }
+      },
+      "reactivation": {
+        "done": "The calibration is active again.",
+        "aria": "Reactivate the calibration of {{ date }}",
+        "action": "Reactivate",
+        "drawerTitle": "Reactivate this calibration",
+        "drawerBody": "It becomes the active calibration of the course, instead of the current one. llm-service checks its resources are still valid.",
+        "confirm": "Reactivate"
+      },
+      "wizard": {
+        "back": "Back to calibration",
+        "title": "Calibrate with a draft",
+        "intro": "Pick the rubric and the Golden Set, add skills if you want and start the run. The draft keeps your choice as you go.",
+        "readOnlyTitle": "Read only",
+        "readOnly": "Your role in the course does not allow starting calibrations.",
+        "steps": {
+          "resources": "Rubric and Golden Set",
+          "skills": "Skills",
+          "confirm": "Confirm"
+        },
+        "missingTitle": "Published resources are missing",
+        "missing": "You need a published rubric and a published Golden Set with at least 3 cases.",
+        "saving": "Saving…",
+        "next": "Next",
+        "previous": "Back",
+        "skillsIntro": "Optional: add Markdown files with instructions for the evaluator. They are kept in the draft.",
+        "skillLimits": "Up to {{ count }} skills and {{ size }} KB in all.",
+        "attached": "Added skills",
+        "noSkills": "You added no skills.",
+        "addSkill": "Add skill (.md)",
+        "version": "version {{ version }}",
+        "cases": "{{ count }} cases",
+        "skillsLabel": "Skills",
+        "requestLimits": "The course can start up to {{ requests }} runs every {{ minutes }} minutes.",
+        "noCancel": "A running calibration cannot be cancelled. If you made a mistake, wait for it to finish and start another one.",
+        "launching": "Starting…",
+        "launch": "Start calibration",
+        "backToCourse": "Back to the course calibration",
+        "recalibrate": "Calibrate again with changes",
+        "recalibrateHint": "A run is not edited: you start a new one with these versions selected.",
+        "wantedMissing": "The version you came with cannot be used to calibrate (it is not published or its Golden Set has too few cases), so another one is selected. Check the selection before continuing.",
+        "entryHint": "Want to add skills or come back later?",
+        "entry": "Calibrate with a draft",
+        "errors": {
+          "resources": "Pick a published rubric and Golden Set.",
+          "notMarkdown": "Skills must be .md files.",
+          "tooManySkills": "You reached the maximum of {{ max }} skills.",
+          "skillTooLarge": "With this file the skills go over {{ max }} KB in all.",
+          "CALIBRATION_VERSIONS_NOT_PUBLISHED": "The rubric or the Golden Set is no longer published. Pick others.",
+          "CALIBRATION_MODEL_NOT_SELECTED": "The Evaluator model of the course is not chosen yet.",
+          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric.",
+          "stale": "The draft changed elsewhere. Go back to calibration and start again.",
+          "payloadTooLarge": "The skill goes over the calibration limits.",
+          "forbidden": "You are not allowed to calibrate this course.",
+          "rejected": "llm-service rejected the request. Check your choice and try again.",
+          "generic": "It could not be completed. Try again in a moment."
+        }
+      },
+      "goldenSetRuns": {
+        "title": "Runs that used it",
+        "calibrate": "Calibrate with this Golden Set",
+        "loadError": "We could not load the runs of the course.",
+        "none": "None of the latest {{ count }} runs of the course used this version.",
+        "open": "View run",
+        "scope": "The latest {{ count }} runs of the course are checked."
+      },
       "challenge": {
         "title": "Challenge calibration",
         "intro": "A challenge uses the course calibration unless you give it its own. For now its own one only changes the Golden Set.",
@@ -15486,6 +15748,44 @@
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
     "retry": "Try again"
+  },
+  "community": {
+    "title": "Community",
+    "backToCohort": "Back to cohort",
+    "askQuestion": "Ask question",
+    "readOnlyTitle": "Archived community",
+    "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
+    "feedPlaceholder": "Posts for this forum will be available soon.",
+    "emptyForums": {
+      "title": "No forums available",
+      "description": "No official forums have been created in this community yet."
+    },
+    "forumSelector": {
+      "ariaLabel": "Official community forums",
+      "newForum": "New forum"
+    },
+    "accessDenied": {
+      "title": "You do not have access to this community",
+      "description": "Only enrolled students and assigned teachers of this cohort can participate in the community.",
+      "backToCourses": "Back to Courses"
+    },
+    "errorState": {
+      "title": "Could not load community",
+      "description": "An error occurred while contacting the server. Check your connection and try again.",
+      "retry": "Try again"
+    },
+    "forumsError": {
+      "title": "Error loading forums",
+      "description": "Could not retrieve the official forums.",
+      "retry": "Try again"
+    },
+    "help": {
+      "community": {
+        "title": "Community",
+        "step1": "The cohort community is a space for discussion and questions between students and teachers.",
+        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      }
+    }
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",

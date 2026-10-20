@@ -40,6 +40,27 @@
     [title]="navigationHint()"
     (valueChange)="navigationChange.emit($event)"
   />
+  <!-- HU100: the switch announces its own state, so the ON/OFF badge is only for the eye. -->
+  <div class="random-order-field">
+    <div class="random-order-head">
+      <generic-switch
+        [label]="'myQuiz.mode.randomOrder' | t"
+        [checked]="randomOrder()"
+        (checkedChange)="randomOrderChange.emit($event)"
+      />
+      <generic-badge
+        class="random-order-state"
+        size="sm"
+        aria-hidden="true"
+        [tone]="randomOrder() ? 'success' : 'danger'"
+      >
+        {{
+          (randomOrder() ? 'myQuiz.mode.randomOrderStateOn' : 'myQuiz.mode.randomOrderStateOff') | t
+        }}
+      </generic-badge>
+    </div>
+    <p class="random-order-hint">{{ randomOrderHint() }}</p>
+  </div>
   @if (submitError(); as message) {
     <p class="submit-error" role="alert">{{ message }}</p>
   }

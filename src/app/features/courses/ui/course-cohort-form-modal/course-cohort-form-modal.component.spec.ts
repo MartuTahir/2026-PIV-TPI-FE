@@ -97,10 +97,23 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     const placeholders = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('input[placeholder]'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
     ).map(input => input.getAttribute('placeholder'));
-    expect(placeholders).toContain('Ej. PROGRAMACION4-2028');
+    expect(placeholders).toContain('Ej. PROGRAMACION-IV-2028');
     expect(placeholders).toContain('Ej. organizacion-2028');
+  });
+
+  it('limits the course name to 100 characters and shows how many are used', () => {
+    component.startDate.set('2028-03-01');
+    component.displayName.set('PIV-2028');
+    fixture.detectChanges();
+
+    const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[placeholder="Ej. PROGRAMACION-IV-2028"]',
+    );
+    const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
+    expect(nameInput?.maxLength).toBe(100);
+    expect(count?.textContent).toContain('8/100');
   });
 
   it('keeps the course base chosen to create a course after trying the clone mode', () => {

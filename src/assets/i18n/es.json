@@ -86,7 +86,8 @@
       "provider-already-linked": "Ya tenés una cuenta de ese proveedor vinculada a esta cuenta.",
       "provider-account-taken": "Ese proveedor ya está usado por otra cuenta.",
       "provider-not-linked": "No tenés una cuenta vinculada con ese proveedor.",
-      "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde."
+      "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde.",
+      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura."
     }
   },
   "core": {
@@ -3091,7 +3092,7 @@
         "listTitle": "Ver una pregunta por línea"
       },
       "shuffle": "Mezclar preguntas",
-      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
+      "shuffleTitle": "Ordenar al azar tu lista una sola vez; cada pregunta conserva su puntaje",
       "gameMode": {
         "STANDARD": {
           "title": "Clásico"
@@ -3286,6 +3287,14 @@
       "navigationForward": "Solo avanzar",
       "navigationFreeHint": "Puede volver a preguntas anteriores y cambiar sus respuestas.",
       "navigationForwardHint": "Cada respuesta queda fija al pasar a la siguiente pregunta.",
+      "randomOrder": "Orden aleatorio",
+      "randomOrderOnHint": "Cada intento ve su propio orden, que queda guardado.",
+      "randomOrderOffHint": "Todos ven el orden en que las armaste.",
+      "randomOrderStateOn": "ON",
+      "randomOrderStateOff": "OFF",
+      "randomOrderReview": "Orden de las preguntas",
+      "randomOrderOn": "Aleatorio, uno por intento",
+      "randomOrderOff": "El que armaste",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -5469,6 +5478,58 @@
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva"
     },
+    "kpiDashboard": {
+      "tabs": {
+        "general": "General",
+        "courses": "Cursos"
+      },
+      "kpi": {
+        "satisfaction": {
+          "label": "Satisfacción (4-5)",
+          "hint": "Sobre respuestas emitidas"
+        },
+        "detractors": {
+          "label": "Detractores (1-2)",
+          "hint": "Sobre respuestas emitidas"
+        },
+        "responses": {
+          "label": "Respuestas",
+          "hint": "Sin abstención"
+        },
+        "abstentions": {
+          "label": "Abstenciones",
+          "hint": "Se informan aparte"
+        }
+      },
+      "card": {
+        "insufficientSample": "Muestra insuficiente: no se muestran los porcentajes.",
+        "availableAfterClose": "Disponible al cierre del curso: los porcentajes se habilitan cuando el curso cierra."
+      },
+      "emptyCourses": {
+        "title": "Sin cursos con KPIs",
+        "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
+      },
+      "csv": {
+        "download": "Descargar CSV",
+        "downloading": "Descargando..."
+      },
+      "toast": {
+        "downloaded": {
+          "title": "Reporte descargado",
+          "body": "Se descargó el CSV del curso {{ course }}"
+        },
+        "downloadFailed": {
+          "title": "Error al descargar",
+          "emptyFile": "El reporte CSV está vacío.",
+          "notCsv": "No se pudo generar el reporte CSV.",
+          "requestFailed": "No se pudo descargar el reporte CSV"
+        },
+        "saveFailed": {
+          "title": "Error al guardar",
+          "body": "No se pudo guardar el archivo en el navegador."
+        }
+      }
+    },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",
@@ -6980,82 +7041,126 @@
       }
     },
     "calibrationGovernance": {
+      "limits": {
+        "intro": "Los límites cuidan el costo y el tiempo de cada calibración. Valen para todos los cursos desde que los guardás, y el docente los ve en el asistente de calibración antes de lanzar.",
+        "saved": "Límites guardados: hasta {{ skills }} skills y {{ size }} KB entre todas, {{ tokens }} tokens de contexto y {{ requests }} calibraciones cada {{ minutes }} minutos.",
+        "saving": "Guardando…",
+        "save": "Guardar límites",
+        "reason": "Motivo del cambio",
+        "reasonHint": "Queda registrado en la auditoría. Entre {{ min }} y {{ max }} caracteres.",
+        "fields": {
+          "maxSkillCount": "Skills por calibración",
+          "maxSkillKilobytes": "Tamaño total de skills (KB)",
+          "maxContextTokens": "Tokens de contexto",
+          "maxRequestsPerWindow": "Calibraciones por período",
+          "windowMinutes": "Período (minutos)"
+        },
+        "errors": {
+          "number": "Poné un número entero desde 0.",
+          "window": "El período tiene que ser de al menos 1 minuto.",
+          "reason": "El motivo tiene que tener entre {{ min }} y {{ max }} caracteres.",
+          "save": "No se pudieron guardar los límites. Probá de nuevo."
+        },
+        "howTo": "llm-service no deja leer los valores vigentes: cargá los cinco y reemplazan a los anteriores. Mientras no se guarden límites, no hay tope de skills y el contexto lo limita el modelo de IA.",
+        "hints": {
+          "maxSkillCount": "Cuántos archivos de instrucciones (.md) puede sumar un docente a una calibración.",
+          "maxSkillKilobytes": "Lo que pueden pesar todas las skills de una calibración sumadas. 1 KB son unas 1.000 letras.",
+          "maxContextTokens": "Cuánto texto puede leer el Evaluador por cada respuesta que corrige: rúbrica, skills y respuesta. Si el modelo admite menos, manda el modelo.",
+          "maxRequestsPerWindow": "Cuántas calibraciones puede lanzar un curso dentro del período de al lado.",
+          "windowMinutes": "El período de la cuenta anterior. Por ejemplo, 5 calibraciones cada 60 minutos."
+        }
+      },
       "searching": "Consultando…",
-      "link": "Auditoría, borradores y verificación",
+      "link": "Auditoría, verificación y límites",
       "title": "Gobierno de la calibración",
-      "intro": "Auditoría de la calibración, borradores de todos los cursos y verificación periódica de un curso. Leer datos auditados pide un motivo, que queda registrado con el acceso.",
+      "intro": "Herramientas para controlar la calibración del Evaluador en todos los cursos: qué se hizo, si las calibraciones activas siguen corrigiendo bien y cuánto puede usar cada calibración.",
       "tabs": {
         "audit": "Auditoría",
-        "drafts": "Borradores",
-        "policy": "Verificación"
+        "policy": "Verificación periódica",
+        "limits": "Límites"
       },
-      "reason": "Motivo de la consulta",
-      "reasonHint": "Queda registrado con el acceso. Entre {{ min }} y {{ max }} caracteres.",
       "search": "Consultar",
       "audit": {
-        "intro": "Eventos de la calibración de todos los cursos: quién hizo qué y cuándo, sin contenido de las conversaciones.",
-        "action": "Acción (opcional)",
-        "actionHint": "Por ejemplo golden_set.import_committed.",
+        "intro": "Historial de lo que pasó con la calibración en cada curso: quién empezó o descartó un borrador, quién lanzó una calibración y quién cambió los límites. Sirve para revisar un reclamo o entender por qué cambió una calibración. No muestra el contenido de las conversaciones.",
+        "action": "Qué pasó",
         "caption": "Eventos de auditoría de la calibración",
         "noun": "eventos",
         "emptyTitle": "Sin eventos",
-        "emptyBody": "No hay eventos de auditoría con ese filtro.",
+        "emptyBody": "No hay movimientos de ese tipo.",
+        "allActions": "Todo",
+        "reason": "¿Para qué lo consultás?",
+        "reasonHint": "Es información auditada: llm-service guarda quién la consultó y por qué. Entre {{ min }} y {{ max }} caracteres.",
+        "wholePlatform": "Toda la plataforma",
         "columns": {
           "occurred": "Fecha",
-          "action": "Acción",
+          "action": "Qué pasó",
           "course": "Curso",
-          "run": "Corrida",
-          "actor": "Rol",
-          "reasonCode": "Motivo",
-          "requestId": "Solicitud"
-        }
-      },
-      "drafts": {
-        "intro": "Borradores de calibración de todos los cursos, solo con sus datos mínimos.",
-        "caption": "Borradores de calibración",
-        "noun": "borradores",
-        "emptyTitle": "Sin borradores",
-        "emptyBody": "Ningún curso tiene borradores de calibración.",
-        "columns": {
-          "draft": "Borrador",
-          "course": "Curso",
-          "target": "Alcance",
-          "state": "Estado",
-          "revision": "Revisión",
-          "updated": "Actualizado"
+          "actor": "Quién",
+          "reason": "Motivo"
+        },
+        "roles": {
+          "TEACHER": "Docente",
+          "ADMIN": "Administrador",
+          "SYSTEM": "Automático"
+        },
+        "reasons": {
+          "RUN_QUEUED": "Se lanzó la corrida"
+        },
+        "actions": {
+          "DRAFT_CREATED": "Un docente empezó un borrador de calibración",
+          "DRAFT_UPDATED": "Un docente cambió la rúbrica o el Golden Set de un borrador",
+          "DRAFT_SKILL_UPLOADED": "Un docente sumó una skill a un borrador",
+          "DRAFT_CONSUMED": "Se lanzó la calibración de un borrador",
+          "DRAFT_ABANDONED": "Se descartó un borrador",
+          "DRAFT_READ": "Un docente abrió un borrador",
+          "DRAFT_RESOURCES_READ": "Un docente revisó lo elegido en un borrador",
+          "ADMIN_DRAFT_READ": "Un administrador consultó borradores",
+          "LIMIT_POLICY_VERSION_CREATED": "Un administrador cambió los límites",
+          "EVALUATOR_PROMOTED": "El Evaluador calibrado empezó a corregir en el curso",
+          "EVALUATOR_PROMOTION_FAILED": "No se pudo poner en uso el Evaluador calibrado",
+          "other": "Otra acción"
         }
       },
       "policy": {
-        "intro": "La verificación periódica vuelve a comprobar la calibración activa de un curso cada cierto tiempo.",
-        "course": "Curso (id de la cohorte)",
-        "courseHint": "El id de la cohorte, como figura en la dirección del curso.",
-        "courseInvalid": "Ingresá un id de cohorte válido.",
-        "load": "Ver política",
+        "intro": "Una calibración aprobada puede dejar de corregir bien con el tiempo, por ejemplo si cambia el modelo de IA. Con la verificación periódica, llm-service vuelve a corregir el Golden Set del curso cada cierto tiempo y avisa si las notas del Evaluador se alejaron de las del docente. Elegí un curso para ver o cambiar su verificación.",
+        "course": "Curso",
+        "courseHint": "Buscalo por su nombre.",
         "state": "Estado",
         "on": "Activa",
         "off": "Apagada",
         "nextDue": "Próxima verificación",
         "lastRun": "Última verificación",
-        "updated": "Actualizada",
-        "enabled": "Verificar periódicamente",
-        "interval": "Cada cuántos segundos",
-        "intervalHint": "Entre {{ min }} y {{ max }} segundos (86400 es un día).",
+        "enabled": "Verificar este curso periódicamente",
+        "interval": "Cada cuánto",
+        "intervalHint": "Más seguido detecta antes un problema, pero cada verificación usa el modelo de IA y tiene costo.",
         "reason": "Motivo del cambio",
-        "reasonHint": "Obligatorio para apagarla.",
-        "save": "Guardar política",
+        "reasonHint": "Obligatorio para apagarla. Queda registrado.",
+        "none": "Este curso todavía no tiene verificación periódica. Podés activarla y guardarla.",
+        "save": "Guardar cambios",
         "saving": "Guardando…",
-        "saved": "Se guardó la política de verificación.",
+        "saved": "Se guardó la verificación del curso.",
         "errors": {
-          "interval": "El intervalo tiene que ser un número entero dentro del rango.",
+          "interval": "Elegí cada cuánto verificar.",
           "reasonRequired": "Para apagar la verificación hace falta un motivo.",
           "reasonTooLong": "El motivo admite hasta 500 caracteres."
+        },
+        "frequency": "Frecuencia",
+        "every": {
+          "days": "Cada {{ count }} días",
+          "daysOne": "Todos los días",
+          "hours": "Cada {{ count }} horas",
+          "hoursOne": "Cada hora",
+          "minutes": "Cada {{ count }} minutos",
+          "minutesOne": "Cada minuto",
+          "seconds": "Cada {{ count }} segundos",
+          "secondsOne": "Cada segundo"
         }
       },
       "errors": {
-        "badRequest": "La consulta no es válida: revisá el motivo y los filtros.",
-        "saveRejected": "Se rechazó el cambio: revisá el intervalo y el motivo, y que el curso siga existiendo.",
+        "badRequest": "La consulta no es válida: revisá el motivo.",
+        "saveRejected": "Se rechazó el cambio: revisá la frecuencia y el motivo, y que el curso siga existiendo.",
         "forbidden": "No tenés permiso para ver esto.",
-        "notFound": "No se encontró: el curso todavía no tiene una política de verificación. Podés crear una guardándola.",
+        "notFound": "No se encontró lo que pediste.",
         "conflict": "Otro cambio se guardó antes: volvé a cargar y probá de nuevo.",
         "unavailable": "El servicio no respondió. Probá de nuevo en unos minutos."
       }
@@ -7390,9 +7495,10 @@
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
+      "reachedFirst": "Desempate por llegar primero",
       "shared": "Puesto compartido",
-      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden.",
-      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden (la XP no entra)."
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
+      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a su XP actual, en ese orden (la cantidad de XP no entra)."
     },
     "picker": {
       "loading": "Cargando tus cursos...",
@@ -7763,7 +7869,6 @@
         "legend": "Invitaciones",
         "linkTtl": "Vigencia del link (horas)",
         "alertDays": "Días para avisar al profesor",
-        "hint": "El link de invitación vence a las {{ linkTtl }} horas (entre {{ minLinkTtl }} y {{ maxLinkTtl }}; por defecto {{ defaultLinkTtl }}). El aviso al profesor llega a los {{ alertDays }} días sin completar (entre {{ minAlertDays }} y {{ maxAlertDays }}; por defecto {{ defaultAlertDays }}).",
         "linkTtlError": "Ingresá un número entero entre {{ min }} y {{ max }}.",
         "alertDaysError": "Ingresá un número entero entre {{ min }} y {{ max }}."
       }
@@ -8484,6 +8589,8 @@
       "subject": "Materia: {{ name }}",
       "teachingTeam": "Equipo docente",
       "teachingTeamLabel": "Equipo docente:",
+      "showMoreTeam": "Ver más",
+      "showLessTeam": "Ver menos",
       "you": "(tú)",
       "code": "Código:",
       "copyCodeAria": "Copiar código de invitación: {{ code }}",
@@ -8651,7 +8758,7 @@
       "originEmpty": "No se encontraron cursos.",
       "originItemPeriod": "{{ name }} ({{ start }} a {{ end }})",
       "newName": "Nombre del nuevo curso *",
-      "newNamePlaceholder": "Ej. PROGRAMACION4-{{ year }}",
+      "newNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
       "gitOrg": "Organización de GitHub (opcional)",
       "gitOrgPlaceholder": "Ej. organizacion-{{ year }}",
       "cloneQuestion": "¿Qué querés copiar del curso origen?",
@@ -8680,7 +8787,7 @@
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
       "courseName": "Nombre del curso (opcional)",
-      "courseNamePlaceholder": "Ej. PROGRAMACION4-{{ year }}",
+      "courseNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
       "description": "Descripción corta (opcional)",
       "descriptionPlaceholder": "Por ejemplo: detalles de cursada, requisitos o modalidad.",
       "color": "Color",
@@ -8894,6 +9001,10 @@
       "back": "Volver a General"
     },
     "routes": {
+      "calibrationWizard": {
+        "title": "Calibrar con borrador",
+        "description": "Elegir los recursos, sumar skills y lanzar una calibración"
+      },
       "participants": {
         "title": "Participantes",
         "description": "Nómina completa de alumnos y equipo docente del curso."
@@ -8993,49 +9104,47 @@
         "configuration": "Configuración",
         "parameters": "Parámetros"
       },
-      "intro": "Personalizá cómo se identifica este curso y cómo se cursa: nombre, descripciones, color, modalidad, fechas de cursada, período de inscripción y cupo de alumnos.",
+      "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
         "ACTIVE": "Activo",
         "ARCHIVED": "Archivado",
         "DRAFT": "Borrador"
       },
       "readOnlyTitle": "Solo lectura",
-      "savedTitle": "Configuración guardada",
-      "savedBody": "Los cambios se guardaron correctamente.",
-      "saveErrorTitle": "No se pudo guardar",
       "clonedTitle": "Curso clonado",
       "cloneErrorTitle": "No se pudo clonar el curso",
       "activatedTitle": "Curso activado",
       "activateErrorTitle": "No se pudo activar el curso",
       "activateHelpAi": "Revisá el padrón y la calibración antes de volver a intentar.",
       "activateHelp": "Revisá el padrón antes de volver a intentar.",
-      "aiSavedBody": "El cambio se guardó correctamente.",
-      "aiErrorTitle": "No se pudo cambiar el uso de IA",
       "archivedTitle": "Curso archivado",
       "archivedBody": "El curso quedó archivado y en solo lectura.",
       "archiveErrorTitle": "No se pudo archivar el curso",
       "deleteErrorTitle": "No se pudo dar de baja el curso",
-      "actionsTitle": "Acciones del curso",
-      "actionsDesc": "Operaciones sobre el ciclo de vida y clonación de este curso.",
       "clone": "Clonar este curso",
       "delete": "Dar de baja este curso",
-      "activationTitle": "Activación",
       "activationCopy": "Al activar el curso se generará el código de invitación y quedará disponible para el inicio de la cursada, {{ ai }}.",
       "activationWithAi": "con el uso de IA habilitado",
       "activationWithoutAi": "sin uso de IA",
       "requirementsAria": "Requisitos para activar el curso",
+      "requirementState": {
+        "met": "Cumplido",
+        "unmet": "Falta",
+        "checking": "Verificando…",
+        "unknown": "No se pudo verificar"
+      },
       "requirements": {
-        "draft": "El curso debe estar en estado Borrador.",
         "roster": "El padrón debe tener al menos un estudiante activo.",
         "calibration": "La calibración de la IA debe estar aprobada."
       },
       "activate": "Activar curso",
       "activateNoPermission": "Solo el Gestor o un profesor con permiso de edición pueden realizar esta acción.",
-      "notDraft": "El curso ya no está en estado Borrador.",
       "aiTitle": "Inteligencia artificial",
       "aiDesc": "Habilitá o deshabilitá el uso de IA en este curso.",
       "aiSwitch": "Usar IA",
-      "aiBlocked": "Para habilitar la IA, la calibración de la IA debe estar aprobada en la materia.",
+      "aiBlocked": "Para activar el curso, la calibración de la IA debe estar aprobada.",
+      "aiBlockedActive": "Para habilitar la IA en un curso activo, la calibración de la IA debe estar aprobada.",
+      "activateUnsaved": "Guardá o descartá los cambios antes de activar el curso.",
       "aiEnabled": "IA habilitada",
       "aiDisabled": "IA deshabilitada",
       "activateModalTitle": "Activar curso",
@@ -9077,12 +9186,58 @@
         "conflict": "No se puede dar de baja el curso en su estado actual.",
         "generic": "No se pudo dar de baja el curso. Intentá nuevamente en unos minutos."
       },
-      "aiKeysLink": "Claves y modelos de IA del curso"
+      "aiKeysLink": "Claves y modelos de IA del curso",
+      "saveBar": {
+        "aria": "Guardar la configuración",
+        "unsaved": "Tenés cambios sin guardar",
+        "saved": "Cambios guardados"
+      },
+      "sections": {
+        "general": {
+          "title": "Información general",
+          "tags": "{{ count }} etiquetas"
+        },
+        "appearance": {
+          "title": "Apariencia",
+          "custom": "Personalizado"
+        },
+        "schedule": {
+          "title": "Cursada y horarios"
+        },
+        "enrollment": {
+          "title": "Inscripción e invitaciones",
+          "open": "Abierta",
+          "closed": "Cerrada",
+          "opensOn": "Abre el {{ date }}",
+          "maxSummary": "Cupo {{ max }}",
+          "linkTtlHint": "Entre {{ min }} y {{ max }} horas. Si no lo cambiás, vale {{ default }} horas."
+        },
+        "integrations": {
+          "title": "Integraciones",
+          "none": "Sin servicios conectados",
+          "one": "1 servicio conectado",
+          "many": "{{ count }} servicios conectados"
+        },
+        "ai": {
+          "title": "Inteligencia artificial"
+        },
+        "advanced": {
+          "title": "Configuración avanzada",
+          "summary": "Alerta de inscripción a los {{ days }} días",
+          "alertDaysHint": "Días sin completar la inscripción antes de avisarte. Entre {{ min }} y {{ max }}; si no lo cambiás, vale {{ default }}."
+        },
+        "danger": {
+          "title": "Zona de peligro",
+          "summary": "Archivar o dar de baja el curso"
+        }
+      }
     },
     "settingsForm": {
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",
+      "displayNamePlaceholder": "Ej. PROGRAMACION-IV-2026",
+      "displayNameCount": "{{ used }} de {{ max }} caracteres",
       "visibility": "Quién puede ver el curso",
       "shortDescription": "Descripción corta",
       "shortDescriptionPlaceholder": "Breve resumen de la materia / curso (se ve en las tarjetas)",
@@ -9110,7 +9265,8 @@
       "enrollmentDeadline": "Fecha límite de inscripción",
       "maxStudents": "Cupo máximo de alumnos",
       "maxStudentsPlaceholder": "Sin límite",
-      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo. Si dejás el cupo vacío no hay límite; como máximo podés poner {{ max }}.",
+      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo.",
+      "maxStudentsHint": "Entre 1 y {{ max }}. Si lo dejás vacío, el curso admite hasta {{ max }} alumnos activos.",
       "errors": {
         "maxLength": "Usá como máximo {{ max }} caracteres.",
         "datesRequired": "Completá la fecha de inicio y la de fin.",
@@ -10866,6 +11022,112 @@
       }
     },
     "calibration": {
+      "reason": {
+        "close": "Cerrar sin confirmar",
+        "label": "Motivo",
+        "hint": "Queda registrado en la auditoría. Hasta {{ max }} caracteres.",
+        "cancel": "Cancelar",
+        "working": "Enviando…",
+        "required": "Contá el motivo: llm-service lo pide para registrar la acción.",
+        "tooLong": "El motivo no puede pasar de {{ max }} caracteres."
+      },
+      "verification": {
+        "intro": "Podés verificar que la calibración activa siga dentro de la tolerancia: se corre de nuevo el Golden Set con el modelo calibrado.",
+        "verifyNow": "Verificar ahora",
+        "drawerTitle": "Verificar la calibración activa",
+        "drawerBody": "Se vuelve a correr el Golden Set con el modelo calibrado y se compara con PAR-14. La calibración no cambia mientras corre.",
+        "confirm": "Verificar",
+        "state": {
+          "QUEUED": "En cola",
+          "RUNNING": "Verificando",
+          "PASSED": "Sigue en tolerancia",
+          "FAILED_TOLERANCE": "Fuera de tolerancia",
+          "FAILED_OPERATIONAL": "No se pudo verificar",
+          "CANCELLED": "Cancelada"
+        },
+        "outcome": {
+          "passed": "La calibración activa sigue valiendo.",
+          "tolerance": "El modelo se desvió: conviene calibrar de nuevo.",
+          "operational": "El proveedor no respondió. La calibración sigue activa; probá más tarde.",
+          "running": "Te mostramos el resultado cuando termine."
+        },
+        "errors": {
+          "VERIFICATION_ALREADY_OPEN": "Ya hay una verificación en curso para este curso.",
+          "CALIBRATION_ACTIVATION_NOT_ACTIVE": "La calibración ya no está activa. Recargá la página.",
+          "CALIBRATED_PROVIDER_UNAVAILABLE": "El modelo calibrado no está disponible ahora. Probá más tarde.",
+          "CALIBRATION_VERIFICATION_PENDING": "La calibración tiene una verificación pendiente.",
+          "HISTORICAL_CALIBRATION_NOT_REACTIVATABLE": "Esa corrida no se puede reactivar: tiene que estar aprobada.",
+          "REACTIVATION_PRECONDITION_FAILED": "Esa calibración ya no sirve: cambió la rúbrica, el Golden Set, las skills o venció.",
+          "CALIBRATION_ACTIVATION_CONFLICT": "Otra activación llegó primero. Recargá la página.",
+          "forbidden": "No tenés permiso para esta acción en el curso.",
+          "generic": "No se pudo completar. Probá de nuevo en un rato."
+        }
+      },
+      "reactivation": {
+        "done": "La calibración volvió a estar activa.",
+        "aria": "Reactivar la calibración del {{ date }}",
+        "action": "Reactivar",
+        "drawerTitle": "Reactivar esta calibración",
+        "drawerBody": "Pasa a ser la calibración activa del curso, en lugar de la actual. llm-service revisa que sus recursos sigan vigentes.",
+        "confirm": "Reactivar"
+      },
+      "wizard": {
+        "back": "Volver a la calibración",
+        "title": "Calibrar con borrador",
+        "intro": "Elegí la rúbrica y el Golden Set, sumá skills si querés y lanzá la corrida. El borrador guarda lo que elegís mientras avanzás.",
+        "readOnlyTitle": "Solo lectura",
+        "readOnly": "Tu rol en el curso no permite lanzar calibraciones.",
+        "steps": {
+          "resources": "Rúbrica y Golden Set",
+          "skills": "Skills",
+          "confirm": "Confirmar"
+        },
+        "missingTitle": "Faltan recursos publicados",
+        "missing": "Necesitás una rúbrica publicada y un Golden Set publicado con al menos 3 casos.",
+        "saving": "Guardando…",
+        "next": "Siguiente",
+        "previous": "Anterior",
+        "skillsIntro": "Opcional: sumá archivos Markdown con instrucciones para el evaluador. Se guardan en el borrador.",
+        "skillLimits": "Hasta {{ count }} skills y {{ size }} KB entre todas.",
+        "attached": "Skills sumadas",
+        "noSkills": "No sumaste skills.",
+        "addSkill": "Sumar skill (.md)",
+        "version": "versión {{ version }}",
+        "cases": "{{ count }} casos",
+        "skillsLabel": "Skills",
+        "requestLimits": "El curso puede lanzar hasta {{ requests }} corridas cada {{ minutes }} minutos.",
+        "noCancel": "Una corrida en curso no se puede cancelar. Si te equivocaste, esperá que termine y lanzá otra.",
+        "launching": "Lanzando…",
+        "launch": "Lanzar calibración",
+        "backToCourse": "Volver a la calibración del curso",
+        "recalibrate": "Calibrar de nuevo con cambios",
+        "recalibrateHint": "Una corrida no se edita: arrancás una nueva con estas versiones elegidas.",
+        "wantedMissing": "La versión con la que llegaste no se puede usar para calibrar (no está publicada o su Golden Set tiene pocos casos), así que se eligió otra. Revisá la selección antes de seguir.",
+        "entryHint": "¿Querés sumar skills o retomar más tarde?",
+        "entry": "Calibrar con borrador",
+        "errors": {
+          "resources": "Elegí una rúbrica y un Golden Set publicados.",
+          "notMarkdown": "Las skills tienen que ser archivos .md.",
+          "tooManySkills": "Llegaste al máximo de {{ max }} skills.",
+          "skillTooLarge": "Con este archivo, las skills pasan de {{ max }} KB entre todas.",
+          "CALIBRATION_VERSIONS_NOT_PUBLISHED": "La rúbrica o el Golden Set ya no están publicados. Elegí otros.",
+          "CALIBRATION_MODEL_NOT_SELECTED": "Falta elegir el modelo del Evaluador para el curso.",
+          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "El Golden Set no tiene puntajes para todas las dimensiones de la rúbrica.",
+          "stale": "El borrador cambió en otro lado. Volvé a la calibración y empezá de nuevo.",
+          "payloadTooLarge": "La skill pasa los límites de calibración.",
+          "forbidden": "No tenés permiso para calibrar este curso.",
+          "rejected": "llm-service rechazó el pedido. Revisá lo elegido y probá de nuevo.",
+          "generic": "No se pudo completar. Probá de nuevo en un rato."
+        }
+      },
+      "goldenSetRuns": {
+        "title": "Corridas que lo usaron",
+        "calibrate": "Calibrar con este Golden Set",
+        "loadError": "No pudimos cargar las corridas del curso.",
+        "none": "Ninguna de las últimas {{ count }} corridas del curso usó esta versión.",
+        "open": "Ver corrida",
+        "scope": "Se miran las últimas {{ count }} corridas del curso."
+      },
       "challenge": {
         "title": "Calibración del desafío",
         "intro": "Un desafío usa la calibración del curso, salvo que le hagas una propia. Por ahora la propia solo cambia el Golden Set.",
@@ -15486,6 +15748,44 @@
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar"
+  },
+  "community": {
+    "title": "Comunidad",
+    "backToCohort": "Volver a la cohorte",
+    "askQuestion": "Preguntar",
+    "readOnlyTitle": "Comunidad archivada",
+    "readOnlyBody": "Esta comunidad se encuentra en modo solo lectura. No se permiten nuevas publicaciones ni respuestas.",
+    "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
+    "emptyForums": {
+      "title": "No hay foros disponibles",
+      "description": "Todavía no se crearon foros oficiales en esta comunidad."
+    },
+    "forumSelector": {
+      "ariaLabel": "Foros oficiales de la comunidad",
+      "newForum": "Nuevo foro"
+    },
+    "accessDenied": {
+      "title": "No tenés acceso a esta comunidad",
+      "description": "Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad.",
+      "backToCourses": "Volver a Cursos"
+    },
+    "errorState": {
+      "title": "No pudimos cargar la comunidad",
+      "description": "Ocurrió un error al consultar el servidor. Verificá tu conexión y volvé a intentar.",
+      "retry": "Reintentar"
+    },
+    "forumsError": {
+      "title": "Error al cargar los foros",
+      "description": "No se pudieron obtener los foros oficiales.",
+      "retry": "Reintentar"
+    },
+    "help": {
+      "community": {
+        "title": "Comunidad",
+        "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
+        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      }
+    }
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",

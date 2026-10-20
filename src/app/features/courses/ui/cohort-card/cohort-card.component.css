@@ -209,41 +209,45 @@
   stroke-linejoin: round;
 }
 
-/* Row / List layout */
+/* Row / List layout: name, code and actions share the first line; details go below. */
 .cohort-card-row {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 1.75rem;
+  justify-content: flex-start;
+  gap: var(--space-2);
   padding: 1.15rem 1.4rem;
   min-height: auto;
+  text-align: left;
   border-top-width: 4px;
 }
 
-.row-main {
+/* The name grows into the free space, so the code and actions sit at the right end of the
+   line. They only drop to the next line when they do not fit next to a 20rem name, and then
+   they start on the left. No breakpoint: it follows the room the row really has. */
+.row-head {
   display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.65rem;
-  min-width: 0;
-  text-align: left;
-}
-
-.row-title-section {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
 }
 
 .row-title-group {
   display: flex;
+  flex: 1 1 20rem;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.row-head-side {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
 }
 
 .cohort-card-row .course-name {
@@ -271,7 +275,9 @@
 .row-team-group,
 .row-tags-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-1) var(--space-2);
 }
 
 .row-tags-group {
@@ -279,44 +285,9 @@
   border-left: 1px solid var(--border-subtle);
 }
 
-.row-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-shrink: 0;
-}
-
-.row-side .row-code-group {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
-}
-
 .row-action {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-}
-
-@media (width <= 56rem) {
-  .cohort-card-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 1.25rem;
-  }
-
-  .row-side {
-    align-items: stretch;
-    gap: 0.75rem;
-  }
-
-  .row-side .row-code-group {
-    justify-content: flex-start;
-  }
-
-  .row-action {
-    justify-content: flex-end;
-  }
+  gap: var(--space-2) var(--space-3);
 }
