@@ -98,15 +98,21 @@ describe('DomainsRankingPageComponent', () => {
     });
   });
 
-  it('renders ranking title, notice, chart and table by default', async () => {
+  it('renders ranking title, help-hint, search, table and chart in order by default', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
     const host = harness.routeNativeElement!;
     expect(host.textContent).toContain('Consumo por dominio');
-    expect(host.textContent).toContain('Importes estimados');
-    expect(host.querySelector('app-domain-cost-share-chart')).not.toBeNull();
-    expect(host.querySelector('app-domains-ranking-table')).not.toBeNull();
+    expect(host.querySelector('app-help-hint')).not.toBeNull();
+    expect(host.querySelector('app-estimated-amounts-note')).toBeNull();
+    expect(host.querySelector('generic-search-field')).not.toBeNull();
+
+    const table = host.querySelector('app-domains-ranking-table');
+    const chart = host.querySelector('app-domain-cost-share-chart');
+    expect(table).not.toBeNull();
+    expect(chart).not.toBeNull();
+    expect(table!.compareDocumentPosition(chart!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 
@@ -217,5 +223,25 @@ describe('DomainsRankingPageComponent', () => {
     expect(router.url).toContain('from=2026-04-20');
     expect(router.url).toContain('to=2026-04-20');
     expect(component.filters().to).toBe('2026-04-20');
+  });
+
+  it('filters items reactively when user types in search field', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.filteredItems().length).toBe(2);
+
+    component.onSearchChange('tutor');
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].domain).toBe('tutor');
+
+    component.onSearchChange('inexistente');
+    expect(component.filteredItems().length).toBe(0);
+
+    component.onSearchChange('');
+    expect(component.filteredItems().length).toBe(2);
   });
 });

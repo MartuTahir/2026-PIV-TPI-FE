@@ -20,44 +20,46 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
     <ul class="cards-grid" role="list">
       @for (item of cards(); track item.domain) {
         <li class="card-item">
-          <generic-card>
-            <header class="card-header">
-              <h3 class="domain-title">{{ item.label }}</h3>
-              <generic-badge tone="primary">{{ item.costFormatted }}</generic-badge>
-            </header>
+          <generic-card class="domain-card">
+            <div class="card-content">
+              <header class="card-header">
+                <h3 class="domain-title">{{ item.label }}</h3>
+                <generic-badge tone="primary">{{ item.costFormatted }}</generic-badge>
+              </header>
 
-            <dl class="metrics-grid">
-              <div class="metric">
-                <dt>{{ 'admin.aiConsumption.domainsRanking.calls' | t }}</dt>
-                <dd>{{ item.callsFormatted }}</dd>
-              </div>
-              <div class="metric">
-                <dt>{{ 'admin.aiConsumption.domainsRanking.avgCost' | t }}</dt>
-                <dd>{{ item.avgCostFormatted }}</dd>
-              </div>
-              <div class="metric">
-                <dt>{{ 'admin.aiConsumption.domainsRanking.tokens' | t }}</dt>
-                <dd>{{ item.tokensFormatted }}</dd>
-              </div>
-              <div class="metric">
-                <dt>{{ 'admin.aiConsumption.domainsRanking.errors' | t }}</dt>
-                <dd [class.has-errors]="item.errors > 0">{{ item.errorsFormatted }}</dd>
-              </div>
-            </dl>
+              <dl class="metrics-grid">
+                <div class="metric">
+                  <dt>{{ 'admin.aiConsumption.domainsRanking.calls' | t }}</dt>
+                  <dd>{{ item.callsFormatted }}</dd>
+                </div>
+                <div class="metric">
+                  <dt>{{ 'admin.aiConsumption.domainsRanking.avgCost' | t }}</dt>
+                  <dd>{{ item.avgCostFormatted }}</dd>
+                </div>
+                <div class="metric">
+                  <dt>{{ 'admin.aiConsumption.domainsRanking.tokens' | t }}</dt>
+                  <dd>{{ item.tokensFormatted }}</dd>
+                </div>
+                <div class="metric">
+                  <dt>{{ 'admin.aiConsumption.domainsRanking.errors' | t }}</dt>
+                  <dd [class.has-errors]="item.errors > 0">{{ item.errorsFormatted }}</dd>
+                </div>
+              </dl>
 
-            <footer class="card-footer">
-              <generic-button
-                variant="quiet"
-                size="sm"
-                [ariaLabel]="
-                  'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
-                "
-                (click)="detailRequested.emit(item.domain)"
-              >
-                {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
-                <span aria-hidden="true">&rarr;</span>
-              </generic-button>
-            </footer>
+              <footer class="card-footer">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [ariaLabel]="
+                    'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
+                  "
+                  (click)="detailRequested.emit(item.domain)"
+                >
+                  {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
+                  <span aria-hidden="true">&rarr;</span>
+                </generic-button>
+              </footer>
+            </div>
           </generic-card>
         </li>
       }
@@ -76,7 +78,21 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       margin: 0;
     }
     .card-item {
-      display: block;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .domain-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+    }
+    .card-content {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      box-sizing: border-box;
     }
     .card-header {
       display: flex;
@@ -84,12 +100,14 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       align-items: flex-start;
       margin-bottom: 1rem;
       gap: 0.5rem;
+      min-height: 2.75rem;
     }
     .domain-title {
       font-size: 1.1rem;
       font-weight: 700;
       margin: 0;
       color: var(--tpi-text, #f8fafc);
+      line-height: 1.3;
     }
     .metrics-grid {
       display: grid;
@@ -98,7 +116,13 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       margin: 0 0 1.25rem 0;
       padding: 0.75rem;
       background: var(--tpi-surface-alt, #18191b);
-      border-radius: 4px;
+      border-radius: var(--radius-control, 4px);
+      flex: 1 1 auto;
+    }
+    .metric {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .metric dt {
       font-size: 0.75rem;
@@ -120,6 +144,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       justify-content: flex-end;
       border-top: 1px solid var(--tpi-border, #282f3d);
       padding-top: 0.75rem;
+      margin-top: auto;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

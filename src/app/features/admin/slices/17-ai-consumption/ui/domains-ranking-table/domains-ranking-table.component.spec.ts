@@ -58,14 +58,6 @@ describe('DomainsRankingTableComponent', () => {
     expect(rows[1].textContent).toContain('5 (1 %)');
   });
 
-  it('renders search input for filtering domains', () => {
-    fixture.componentRef.setInput('items', SAMPLE_ITEMS);
-    fixture.detectChanges();
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.tpi-search-bar')).not.toBeNull();
-  });
-
   it('emits detailRequested when clicking the domain name button', () => {
     fixture.componentRef.setInput('items', SAMPLE_ITEMS);
     fixture.detectChanges();
