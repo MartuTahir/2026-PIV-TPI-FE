@@ -6,6 +6,7 @@ import { emptyChallengePoolCatalog } from '../data-access/challenge-pool/challen
 import { ChallengePoolStore } from '../data-access/challenge-pool/challenge-pool.store';
 import { InMemoryRoadmapAdapter } from '../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../data-access/roadmap/roadmap-data.port';
+import { RoadmapSelection } from '../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../data-access/roadmap/roadmap.store';
 
 /**
@@ -16,6 +17,7 @@ import { RoadmapStore } from '../data-access/roadmap/roadmap.store';
 export function provideRoadmapEditorTesting(): Provider[] {
   return [
     { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+    RoadmapSelection,
     RoadmapStore,
     {
       provide: ChallengePoolStore,

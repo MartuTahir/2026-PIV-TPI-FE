@@ -19,6 +19,7 @@ import { Observable, of, switchMap, tap } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericTextarea,
   GenericPageLoading,
@@ -73,6 +74,8 @@ import {
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { injectHeldNavigation } from '../../../data-access/held-navigation';
+import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -372,6 +375,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     RouterLink,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericTextarea,
     InlineKeyEditorComponent,
@@ -633,7 +637,12 @@ const writeEditorHeight = (key: string, height: number): void => {
                   @if (modifiedPaths().includes(file.path)) {
                     <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
                   }
-                  <generic-button variant="ghost" size="sm" (click)="removeFile(file.path)">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    destructive
+                    (click)="requestRemoval(file.path)"
+                  >
                     {{ 'contentPage.removeFile' | t }}
                   </generic-button>
                 </div>
@@ -746,6 +755,35 @@ const writeEditorHeight = (key: string, height: number): void => {
           [title]="'contentPage.notFoundTitle' | t"
           [description]="'contentPage.notFoundDescription' | t"
         />
+      }
+
+      @if (pendingRemoval(); as path) {
+        <generic-confirm-modal
+          destructive
+          [open]="true"
+          [title]="'contentPage.removeConfirm.title' | t: { name: fileName(path) }"
+          [message]="'contentPage.removeConfirm.message' | t: { path: path }"
+          [confirmLabel]="'contentPage.removeConfirm.confirm' | t"
+          [cancelLabel]="'contentPage.removeConfirm.cancel' | t"
+          (confirmed)="confirmRemoval()"
+          (cancelled)="cancelRemoval()"
+        >
+          <p>{{ 'contentPage.removeConfirm.warning' | t }}</p>
+        </generic-confirm-modal>
+      }
+      @if (pendingLeave()) {
+        <generic-confirm-modal
+          destructive
+          [open]="true"
+          [title]="'contentPage.unsavedLeave.title' | t"
+          [message]="'contentPage.unsavedLeave.message.' + leaveScope() | t"
+          [confirmLabel]="'contentPage.unsavedLeave.confirm' | t"
+          [cancelLabel]="'contentPage.unsavedLeave.stay' | t"
+          (confirmed)="confirmLeave()"
+          (cancelled)="cancelLeave()"
+        >
+          <p>{{ 'contentPage.unsavedLeave.warning.' + leaveScope() | t }}</p>
+        </generic-confirm-modal>
       }
     </section>
   `,
@@ -949,7 +987,7 @@ const writeEditorHeight = (key: string, height: number): void => {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeContentPageComponent implements OnDestroy {
+export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmable {
   /**
    * Service that loads and edits the challenge content, exposed for the template.
    */
@@ -1471,8 +1509,32 @@ export class ChallengeContentPageComponent implements OnDestroy {
    */
   private seededWorkingCopyId: string | undefined;
 
+  /** File whose removal is waiting for confirmation, or null. */
+  readonly pendingRemoval = signal<string | null>(null);
+
+  /** Holds the navigation that leaves the page while its confirmation is open. */
+  private readonly leave = injectHeldNavigation();
+
+  /** Navigation held back by the leave guard while its confirmation is open. */
+  readonly pendingLeave = this.leave.pending;
+
+  /** What the leave confirmation says is at stake. */
+  readonly leaveScope = signal<'statement' | 'saving'>('statement');
+
   constructor() {
     this.teaching.load();
+
+    // The browser asks before the tab is closed or reloaded with work that is only in memory.
+    // In-app navigation is covered by the leave guard.
+    effect(onCleanup => {
+      if (!this.hasUnsavedWork() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
     // Angular reuses this instance when only the route parameter changes (for
     // example, browser back and forward between two authoring URLs), so the
     // per-challenge state resets first, before anything runs with the previous
@@ -1734,6 +1796,59 @@ export class ChallengeContentPageComponent implements OnDestroy {
   }
 
   /**
+   * Asks before removing a file: a file added in this draft loses what was written in it, and a
+   * saved one is retired from the template on the next save.
+   * @param path repository relative path
+   */
+  requestRemoval(path: string): void {
+    if (this.draft().some(file => file.path === path)) this.pendingRemoval.set(path);
+  }
+
+  /** Removes the file the confirmation named. */
+  confirmRemoval(): void {
+    const path = this.pendingRemoval();
+    this.pendingRemoval.set(null);
+    if (path) this.removeFile(path);
+  }
+
+  /** Keeps the file; focus returns to its Quitar archivo button. */
+  cancelRemoval(): void {
+    this.pendingRemoval.set(null);
+  }
+
+  /**
+   * Work that leaving the page would lose. The files survive in the local draft, but the
+   * statement lives only in memory until Guardar contenido, and a save in flight may not finish.
+   */
+  private hasUnsavedWork(): boolean {
+    const statementEdited = this.seededStatementId === this.challengeId() && this.statementDirty();
+    return this.savingContent() || statementEdited;
+  }
+
+  /**
+   * Asked by the route guard before any navigation leaves the page. An edited statement or a
+   * save in flight holds it back and opens the confirmation. The page's own redirects pass.
+   * @param targetUrl the URL the router was heading to
+   */
+  canLeave(targetUrl: string): boolean {
+    if (this.leave.isBypassed() || !this.hasUnsavedWork()) return true;
+    if (this.leave.hold(targetUrl)) {
+      this.leaveScope.set(this.savingContent() ? 'saving' : 'statement');
+    }
+    return false;
+  }
+
+  /** Leaves through the held-back navigation, dropping the unsaved statement. */
+  confirmLeave(): void {
+    this.leave.confirm();
+  }
+
+  /** Stays on the page; nothing that was edited is touched. */
+  cancelLeave(): void {
+    this.leave.cancel();
+  }
+
+  /**
    * Replaces the content of a file in the working copy and persists the local
    * draft. This is the handler of the editor's Guardar cambios: it updates the
    * local copy only, never the repository.
@@ -1769,14 +1884,16 @@ export class ChallengeContentPageComponent implements OnDestroy {
    */
   saveAndReturnToCatalog(): void {
     this.savingContent.set(true);
+    // Everything was just saved, but the statement only reads as clean once the detail reloads,
+    // so the return skips the leave guard.
     this.commitContent(() => {
       const returnUrl = this.authoringContext().returnUrl;
       if (returnUrl) {
-        void this.router
-          .navigateByUrl(returnUrl, { state: this.backState() })
-          .catch(() => undefined);
+        void this.leave.runUnguarded(() =>
+          this.router.navigateByUrl(returnUrl, { state: this.backState() }),
+        );
       } else {
-        void this.router.navigate(['/challenges']);
+        void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
       }
     });
   }
@@ -1884,12 +2001,13 @@ export class ChallengeContentPageComponent implements OnDestroy {
         // Inline challenges keep their answer key editor on this page.
         if (!isInlineType(type)) {
           const context = this.authoringContext();
-          const navigation = Object.keys(context).length
-            ? this.router.navigate(['/challenges/practical/edit', id], {
-                queryParams: { ...context },
-              })
-            : this.router.navigate(['/challenges/practical/edit', id]);
-          void navigation.catch(() => undefined);
+          void this.leave.runUnguarded(() =>
+            Object.keys(context).length
+              ? this.router.navigate(['/challenges/practical/edit', id], {
+                  queryParams: { ...context },
+                })
+              : this.router.navigate(['/challenges/practical/edit', id]),
+          );
         }
       },
       error: (error: unknown) => {
@@ -1952,9 +2070,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
       courseId: course,
       ...(cohort ? { cohortId: cohort } : {}),
     };
-    void this.router
-      .navigate([], { queryParams: nextQueryParams, replaceUrl: true })
-      .catch(() => undefined);
+    void this.leave.runUnguarded(() =>
+      this.router.navigate([], { queryParams: nextQueryParams, replaceUrl: true }),
+    );
   }
 
   /**

@@ -4,20 +4,45 @@
       <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
       @if (courseName()) {
         <span class="head-separator" aria-hidden="true">/</span>
+      }
+      @if (courseId()) {
         <div class="head-meta">
-          <span class="course-chip">
-            <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
-            {{ courseName() }}
-          </span>
-          @if (groupName()) {
-            <span class="group-chip">
-              <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
-              {{ groupName() }}
+          @if (courseName()) {
+            <span class="course-chip">
+              <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
+              {{ courseName() }}
             </span>
+            @if (groupName()) {
+              <span class="group-chip">
+                <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
+                {{ groupName() }}
+              </span>
+            }
           }
+          <span class="order-chip">
+            <span class="visually-hidden">{{ 'ranking.page.order.label' | t }}:</span>
+            {{
+              (currentOrder() === 'SCORE'
+                ? 'ranking.page.order.activeScore'
+                : 'ranking.page.order.activeXp'
+              ) | t
+            }}
+          </span>
         </div>
       }
     </div>
+    @if (staff() && roadmapId()) {
+      <div class="head-controls">
+        <app-ranking-order-selector
+          [currentOrder]="currentOrder()"
+          [saving]="isOrderSaving()"
+          [error]="orderError()"
+          (orderSelected)="onOrderSelected($event)"
+          (retry)="onOrderRetry()"
+          (cancelled)="onOrderCancel()"
+        />
+      </div>
+    }
   </header>
 
   <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on
@@ -372,9 +397,19 @@
           </span>
           <div class="me-summary">
             <div class="me-stats">
-              <strong class="me-xp" [title]="'ranking.page.metricTooltip.xp' | t">
-                {{ 'ranking.page.meXp' | t: { xp: m.xp } }}
-              </strong>
+              @if (currentOrder() === 'SCORE') {
+                @if (m.avgScore !== null) {
+                  <strong class="me-xp">
+                    {{ 'ranking.page.meScore' | t: { score: m.avgScore } }}
+                  </strong>
+                } @else {
+                  <strong class="me-xp">{{ 'ranking.page.noScore' | t }}</strong>
+                }
+              } @else {
+                <strong class="me-xp" [title]="'ranking.page.metricTooltip.xp' | t">
+                  {{ 'ranking.page.meXp' | t: { xp: m.xp } }}
+                </strong>
+              }
               @if (m.level !== null) {
                 <generic-badge
                   tone="primary"
@@ -400,14 +435,28 @@
               </generic-badge>
             </div>
             @if (meBar(); as bar) {
-              <generic-progress
-                [value]="m.xp"
-                [max]="bar.target"
-                [tone]="bar.done ? 'success' : 'primary'"
-                size="sm"
-                [label]="'ranking.page.meBar' | t"
-                [valueText]="'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }"
-              />
+              @if (currentOrder() === 'SCORE') {
+                <generic-progress
+                  [value]="m.avgScore ?? 0"
+                  [max]="bar.target"
+                  [tone]="bar.done ? 'success' : 'primary'"
+                  size="sm"
+                  [label]="'ranking.page.meBarScore' | t"
+                  [valueText]="
+                    'ranking.page.meBarScoreValue'
+                      | t: { score: m.avgScore ?? 0, target: bar.target }
+                  "
+                />
+              } @else {
+                <generic-progress
+                  [value]="m.xp"
+                  [max]="bar.target"
+                  [tone]="bar.done ? 'success' : 'primary'"
+                  size="sm"
+                  [label]="'ranking.page.meBar' | t"
+                  [valueText]="'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }"
+                />
+              }
             }
             @if (meGap(); as gap) {
               <span class="me-gap">
@@ -416,10 +465,23 @@
                     {{ 'ranking.page.gap.top' | t }}
                   }
                   @case ('tied') {
-                    {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
+                    @if (currentOrder() === 'SCORE') {
+                      {{ 'ranking.page.gap.tiedScore' | t: { position: gap.position } }}
+                    } @else {
+                      {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
+                    }
                   }
                   @case ('behind') {
-                    {{ 'ranking.page.gap.behind' | t: { xp: gap.xp, position: gap.position } }}
+                    @if (currentOrder() === 'SCORE') {
+                      {{
+                        'ranking.page.gap.behindScore'
+                          | t: { score: gap.score ?? 0, position: gap.position }
+                      }}
+                    } @else {
+                      {{
+                        'ranking.page.gap.behind' | t: { xp: gap.xp ?? 0, position: gap.position }
+                      }}
+                    }
                   }
                 }
               </span>
@@ -434,6 +496,23 @@
         </div>
       </generic-callout>
     }
+
+    <!-- How the zones and the promotion work (RF-RNK-05/06/09), for students and staff alike. -->
+    <generic-disclosure class="how-promo" [title]="'ranking.page.howPromo.summary' | t">
+      <p>{{ 'ranking.page.howPromo.intro' | t }}</p>
+      <ul>
+        <li>{{ 'ranking.page.howPromo.zone' | t }}</li>
+        <li>{{ 'ranking.page.howPromo.lives' | t }}</li>
+        <li>{{ 'ranking.page.howPromo.mandatory' | t }}</li>
+      </ul>
+      <p>{{ 'ranking.page.howPromo.risk' | t }}</p>
+      @if (currentOrder() === 'SCORE') {
+        <p>{{ 'ranking.tiebreak.legendScore' | t }}</p>
+      } @else {
+        <p>{{ 'ranking.tiebreak.legend' | t }}</p>
+      }
+      <p class="muted">{{ 'ranking.page.howPromo.min' | t }}</p>
+    </generic-disclosure>
 
     @if (!zonesActive()) {
       <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
@@ -844,7 +923,11 @@
                     class="th-sort-btn right"
                     (click)="toggleSort('xp')"
                   >
-                    {{ 'ranking.page.col.xp' | t }}
+                    @if (currentOrder() === 'SCORE') {
+                      {{ 'ranking.page.col.score' | t }}
+                    } @else {
+                      {{ 'ranking.page.col.xp' | t }}
+                    }
                     <span class="sort-icon" aria-hidden="true">{{ sortIcon('xp') }}</span>
                   </button>
                 </th>
@@ -956,7 +1039,13 @@
                     {{ row.line.level ?? '—' }}
                   </td>
                   <td class="num" [title]="'ranking.page.metricTooltip.xp' | t">
-                    {{ row.line.xp }}
+                    @if (currentOrder() === 'SCORE') {
+                      {{
+                        row.line.avgScore !== null ? row.line.avgScore : ('ranking.page.noScore' | t)
+                      }}
+                    } @else {
+                      {{ row.line.xp }}
+                    }
                   </td>
                   <td class="num" [title]="'ranking.page.metricTooltip.badges' | t">
                     {{ row.line.badges }}
@@ -1028,6 +1117,7 @@
           [total]="total()"
           [gap]="selectedGap()"
           [maxLives]="selectedMaxLives()"
+          [order]="currentOrder()"
         />
       </generic-drawer>
     }

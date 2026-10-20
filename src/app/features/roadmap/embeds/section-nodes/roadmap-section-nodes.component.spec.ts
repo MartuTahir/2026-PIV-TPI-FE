@@ -6,12 +6,13 @@ import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { NODE_TYPE_LABEL } from '../../ui/labels';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
@@ -102,6 +103,73 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(fixture.componentInstance.unit()?.id).toBe(section.id);
   });
 
+  describe('type of each node, under its name', () => {
+    function typeTexts(fixture: Fixture): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('li .node-type'),
+        el => el.textContent?.trim() ?? '',
+      );
+    }
+
+    it('writes the type of every node of the unit, in its order', () => {
+      const { fixture, section } = unitWhere(s => s.activities.length > 1);
+
+      expect(typeTexts(fixture)).toEqual(
+        section.activities.map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
+      );
+    });
+
+    it('puts the type right after the name, apart from it', () => {
+      const { fixture, node } = firstNodeWhere(() => true);
+      const copy = (fixture.nativeElement as HTMLElement).querySelector('li .node-copy');
+      const type = copy?.querySelector('.node-type');
+
+      expect(type?.previousElementSibling?.textContent).toContain(node.name);
+      expect(type?.textContent).not.toContain(node.name);
+    });
+
+    it('names a challenge node by its kind of challenge', () => {
+      const { fixture } = firstNodeWhere(a => a.type === 'practical-challenge');
+
+      expect(typeTexts(fixture)).toContain('Desafío práctico');
+    });
+
+    it('shows the type of a node created in the unit as soon as it is saved', () => {
+      const { fixture } = unitWhere(() => true);
+      const component = fixture.componentInstance;
+
+      component.addChallenge();
+      component.onSave({ title: 'Parcial', description: '', nodeType: 'boss' });
+      fixture.detectChanges();
+
+      expect(typeTexts(fixture).at(-1)).toBe('Examen final');
+    });
+
+    it('writes no type for a resource of the section that is not a node yet', () => {
+      const section = store().sections()[0];
+      const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+      fixture.componentRef.setInput('sectionTitle', section.name);
+      fixture.componentRef.setInput('resources', [
+        {
+          id: 'content-file-1',
+          title: 'Apunte suelto',
+          kind: 'FILE',
+          icon: 'pdf',
+          detail: 'Archivo · 240 KB',
+          url: null,
+        },
+      ] satisfies SectionResource[]);
+      fixture.detectChanges();
+      const row = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('li')).find(
+        li => li.textContent?.includes('Apunte suelto'),
+      );
+
+      expect(row).toBeDefined();
+      expect(row?.querySelector('.node-type')).toBeNull();
+      expect(typeTexts(fixture)).toHaveLength(section.activities.length);
+    });
+  });
+
   it('says the section is not a unit yet when the roadmap has no unit with its name', () => {
     const fixture = mount('Sección nueva que todavía no se sincronizó');
 
@@ -133,56 +201,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(node?.type).toBe('boss');
     expect(component.detailsOf({ kind: 'node', node: node! })).toContain('Examen final');
     expect(component.editing()).toBeNull();
-  });
-
-  it('shows «Obligatorio» / «Opcional» for challenge and exam nodes as well', () => {
-    const { fixture } = unitWhere(() => true);
-    const component = fixture.componentInstance;
-
-    const mandatoryChallenge: Activity = {
-      id: 'ch-1',
-      name: 'Desafío teórico',
-      type: 'theoretical-challenge',
-      isMandatory: true,
-      allowedRetries: 1,
-      positionX: 0,
-      positionY: 0,
-    };
-    const optionalChallenge: Activity = {
-      id: 'ch-2',
-      name: 'Desafío práctico',
-      type: 'practical-challenge',
-      isMandatory: false,
-      allowedRetries: 1,
-      positionX: 0,
-      positionY: 0,
-    };
-    const examNode: Activity = {
-      id: 'ex-1',
-      name: 'Examen final',
-      type: 'boss',
-      isMandatory: true,
-      allowedRetries: 1,
-      positionX: 0,
-      positionY: 0,
-    };
-    const milestoneNode: Activity = {
-      id: 'm-1',
-      name: 'Hito',
-      type: 'milestone',
-      isMandatory: true,
-      allowedRetries: 0,
-      positionX: 0,
-      positionY: 0,
-    };
-
-    expect(component.detailsOf({ kind: 'node', node: mandatoryChallenge })).toContain(
-      'Obligatorio',
-    );
-    expect(component.detailsOf({ kind: 'node', node: optionalChallenge })).toContain('Opcional');
-    expect(component.detailsOf({ kind: 'node', node: examNode })).toContain('Obligatorio');
-    expect(component.detailsOf({ kind: 'node', node: milestoneNode })).not.toContain('Obligatorio');
-    expect(component.detailsOf({ kind: 'node', node: milestoneNode })).not.toContain('Opcional');
   });
 
   it('opens the full node dialog for a new challenge of the unit («Añadir contenido → Desafío»)', () => {

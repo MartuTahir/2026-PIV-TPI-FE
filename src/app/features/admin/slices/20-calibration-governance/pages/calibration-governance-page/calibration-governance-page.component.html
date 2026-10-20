@@ -21,21 +21,21 @@
       @case ('audit') {
         <p class="hint">{{ 'admin.calibrationGovernance.audit.intro' | t }}</p>
         <div class="filters">
+          <generic-select
+            [label]="'admin.calibrationGovernance.audit.action' | t"
+            [options]="actionOptions()"
+            [value]="auditAction()"
+            (valueChange)="auditAction.set($event)"
+          />
           <generic-textarea
-            [label]="'admin.calibrationGovernance.reason' | t"
+            [label]="'admin.calibrationGovernance.audit.reason' | t"
             [hint]="
-              'admin.calibrationGovernance.reasonHint' | t: { min: minReason, max: maxReason }
+              'admin.calibrationGovernance.audit.reasonHint' | t: { min: minReason, max: maxReason }
             "
             [required]="true"
             [rows]="2"
             [value]="auditReason()"
             (valueChange)="auditReason.set($event)"
-          />
-          <generic-input
-            [label]="'admin.calibrationGovernance.audit.action' | t"
-            [hint]="'admin.calibrationGovernance.audit.actionHint' | t"
-            [value]="auditAction()"
-            (valueChange)="auditAction.set($event)"
           />
           <div class="actions">
             <generic-button
@@ -84,85 +84,18 @@
           }
         }
       }
-      @case ('drafts') {
-        <p class="hint">{{ 'admin.calibrationGovernance.drafts.intro' | t }}</p>
-        <div class="filters">
-          <generic-textarea
-            [label]="'admin.calibrationGovernance.reason' | t"
-            [hint]="
-              'admin.calibrationGovernance.reasonHint' | t: { min: minReason, max: maxReason }
-            "
-            [required]="true"
-            [rows]="2"
-            [value]="draftsReason()"
-            (valueChange)="draftsReason.set($event)"
-          />
-          <div class="actions">
-            <generic-button
-              variant="primary"
-              size="sm"
-              [disabled]="!draftsReasonOk() || draftsLoading()"
-              (click)="searchDrafts()"
-            >
-              {{ 'admin.calibrationGovernance.search' | t }}
-            </generic-button>
-          </div>
-        </div>
-        @if (draftsError(); as message) {
-          <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
-        }
-        @if (draftsLoading() && !drafts()) {
-          <generic-skeleton variant="text" [lines]="4" />
-        } @else if (drafts(); as result) {
-          @if (result.items.length === 0) {
-            <generic-empty-state
-              [title]="'admin.calibrationGovernance.drafts.emptyTitle' | t"
-              [description]="'admin.calibrationGovernance.drafts.emptyBody' | t"
-            />
-          } @else {
-            <generic-table
-              [columns]="draftColumns()"
-              [rows]="draftRows()"
-              rowKey="id"
-              [searchable]="false"
-              [pageSize]="pageSize"
-              [caption]="'admin.calibrationGovernance.drafts.caption' | t"
-            />
-            <generic-pagination
-              [page]="draftsPage()"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
-              [total]="result.total_elements"
-              [noun]="'admin.calibrationGovernance.drafts.noun' | t"
-              (pageChange)="searchDrafts($event)"
-            />
-          }
-        }
+      @case ('limits') {
+        <app-calibration-limits-panel />
       }
       @case ('policy') {
         <p class="hint">{{ 'admin.calibrationGovernance.policy.intro' | t }}</p>
         <div class="filters">
-          <generic-input
+          <app-course-picker
             [label]="'admin.calibrationGovernance.policy.course' | t"
             [hint]="'admin.calibrationGovernance.policy.courseHint' | t"
-            [error]="
-              policyCourse().trim() && !courseValid()
-                ? ('admin.calibrationGovernance.policy.courseInvalid' | t)
-                : ''
-            "
             [value]="policyCourse()"
-            (valueChange)="policyCourse.set($event)"
+            (valueChange)="pickCourse($event)"
           />
-          <div class="actions">
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="!courseValid() || policyLoading()"
-              (click)="loadPolicy()"
-            >
-              {{ 'admin.calibrationGovernance.policy.load' | t }}
-            </generic-button>
-          </div>
         </div>
 
         @if (policyError(); as message) {
@@ -187,6 +120,10 @@
                 </dd>
               </div>
               <div>
+                <dt>{{ 'admin.calibrationGovernance.policy.frequency' | t }}</dt>
+                <dd>{{ intervalLabel(current.interval_seconds) }}</dd>
+              </div>
+              <div>
                 <dt>{{ 'admin.calibrationGovernance.policy.nextDue' | t }}</dt>
                 <dd>{{ date(current.next_due_at) }}</dd>
               </div>
@@ -194,11 +131,11 @@
                 <dt>{{ 'admin.calibrationGovernance.policy.lastRun' | t }}</dt>
                 <dd>{{ date(current.last_run_at) }}</dd>
               </div>
-              <div>
-                <dt>{{ 'admin.calibrationGovernance.policy.updated' | t }}</dt>
-                <dd>{{ date(current.updated_at) }}</dd>
-              </div>
             </dl>
+          } @else {
+            <generic-callout tone="info" [live]="true">
+              {{ 'admin.calibrationGovernance.policy.none' | t }}
+            </generic-callout>
           }
           <div class="form">
             <generic-switch
@@ -206,16 +143,10 @@
               [checked]="policyEnabled()"
               (checkedChange)="policyEnabled.set($event)"
             />
-            <generic-input
-              type="number"
-              inputmode="numeric"
-              [min]="minInterval"
-              [max]="maxInterval"
+            <generic-select
               [label]="'admin.calibrationGovernance.policy.interval' | t"
-              [hint]="
-                'admin.calibrationGovernance.policy.intervalHint'
-                  | t: { min: minInterval, max: maxInterval }
-              "
+              [hint]="'admin.calibrationGovernance.policy.intervalHint' | t"
+              [options]="intervalOptions()"
               [value]="policyInterval()"
               (valueChange)="policyInterval.set($event)"
             />

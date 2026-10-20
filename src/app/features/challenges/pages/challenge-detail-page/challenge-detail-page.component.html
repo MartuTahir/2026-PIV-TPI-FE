@@ -209,7 +209,7 @@
                 type="button"
                 variant="primary"
                 [disabled]="!canPublish()"
-                (click)="onPublishChallenge('NOW')"
+                (click)="requestPublish('NOW')"
               >
                 {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishNow') | t }}
               </generic-button>
@@ -217,7 +217,7 @@
                 type="button"
                 variant="secondary"
                 [disabled]="!canPublish()"
-                (click)="onPublishChallenge('SCHEDULED')"
+                (click)="requestPublish('SCHEDULED')"
               >
                 {{ 'challengeForm.publishKeepOpening' | t: { date: scheduledOpeningLabel() } }}
               </generic-button>
@@ -228,7 +228,7 @@
               type="button"
               variant="primary"
               [disabled]="!canPublish()"
-              (click)="onPublishChallenge()"
+              (click)="requestPublish()"
             >
               {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
             </generic-button>
@@ -260,6 +260,18 @@
         }
       </footer>
     </form>
+
+    @if (pendingPublish()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'challengeForm.publishConfirm.title' | t: { title: challengeTitle() }"
+        [message]="publishConfirmMessage()"
+        [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
+        [cancelLabel]="'challengeForm.cancel' | t"
+        (confirmed)="confirmPublish()"
+        (cancelled)="dismissPublish()"
+      />
+    }
 
     @if (pendingNavigation()) {
       <generic-confirm-modal

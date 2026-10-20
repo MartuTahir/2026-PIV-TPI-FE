@@ -201,10 +201,6 @@
   padding-left: 1.1rem;
 }
 
-/*
- * The question editor needs more room than the kit's largest modal (960px): the answers of
- * each type go in the right column and got cramped. Wider, up to almost the whole window.
- */
 .type-picker ::ng-deep .tpi-tpl-grid {
   /* 12 types in 6 columns: two even rows, instead of a row of seven and one of five. */
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -214,11 +210,6 @@
   .type-picker ::ng-deep .tpi-tpl-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-}
-
-.editor-modal ::ng-deep .panel.size-xl {
-  width: min(1280px, 94vw);
-  max-width: none;
 }
 
 /* Narrow screens stack the header and let the page scroll instead. */

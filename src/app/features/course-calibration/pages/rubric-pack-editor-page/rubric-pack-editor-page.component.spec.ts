@@ -136,6 +136,16 @@ describe('RubricPackEditorPageComponent', () => {
     expect(page.errorOf('2.key')).toBe('');
   });
 
+  it('rejectsADecimalWeightBeforeSaving', () => {
+    render();
+    page.setWeight(0, '59.5');
+
+    page.save();
+
+    expect(page.errorOf('0.weight')).toBe('courses.calibration.rubricEditor.errors.weight');
+    expect(api['save']).not.toHaveBeenCalled();
+  });
+
   it('publishingNeedsWeightsThatAddUpTo100', () => {
     render();
     page.setWeight(1, '30');

@@ -894,6 +894,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.selectedPath()).toBe('Main.java');
   });
 
+  it('asks before the header Cancel discards the file changes and the local draft', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.cancelHeader();
+    expect(page.discardTarget()).toBeNull();
+
+    page.editContent('main edited');
+    page.cancelHeader();
+    fixture.detectChanges();
+
+    expect(page.discardTarget()).toBe('files');
+    expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
+      'borrador local de este navegador',
+    );
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).not.toBeNull();
+
+    page.cancelDiscard();
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+
+    page.cancelHeader();
+    page.confirmDiscard();
+
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
+  });
+
+  it('does not offer to discard while a save is in flight', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+
+    page.cancelHeader();
+
+    expect(page.discardTarget()).toBeNull();
+  });
+
   it('opens the creation menu on right click and positions it inside the viewport', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([]);
@@ -1007,6 +1051,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+    const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
 
     it('shows the header block on the rubric tab and hides it on calibration', () => {
       const host = openRubric();
@@ -1080,13 +1126,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('cancels from the header and restores the saved rubric', () => {
+    it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
       const host = openRubric();
       makeDirty();
 
       headerButtons(host)[0].click();
       fixture.detectChanges();
 
+      const dialog = host.querySelector('generic-confirm-modal');
+      expect(fixture.componentInstance.discardTarget()).toBe('rubric');
+      expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
+      expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
+      expect(editor().isDirty()).toBe(true);
+
+      confirmButtons(host)[0].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
+      expect(editor().isDirty()).toBe(true);
+    });
+
+    it('cancels from the header and restores the saved rubric once confirmed', () => {
+      const host = openRubric();
+      makeDirty();
+
+      headerButtons(host)[0].click();
+      fixture.detectChanges();
+      confirmButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
       expect(editor().isDirty()).toBe(false);
       expect(editor().draft().mode).toBe('preset');
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();

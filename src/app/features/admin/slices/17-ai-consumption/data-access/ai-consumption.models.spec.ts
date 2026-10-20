@@ -1,6 +1,37 @@
-import { AI_DOMAINS, isAiDomain, normalizeConsumptionFilters } from './ai-consumption.models';
+import {
+  AI_DOMAINS,
+  DomainConsumption,
+  isAiDomain,
+  normalizeConsumptionFilters,
+  withAllDomains,
+} from './ai-consumption.models';
 
 describe('ai-consumption.models', () => {
+  describe('withAllDomains', () => {
+    const tutor: DomainConsumption = {
+      domain: 'tutor',
+      calls: 3,
+      tokensIn: 30,
+      tokensOut: 10,
+      costUsd: '0.0300',
+      avgCostPerCallUsd: '0.0100',
+      errors: 0,
+      errorRatePct: '0.00',
+    };
+
+    it('keeps the domains that came first and adds the other nine in zero', () => {
+      const all = withAllDomains([tutor]);
+
+      expect(all.map(item => item.domain).sort()).toEqual([...AI_DOMAINS].sort());
+      expect(all[0]).toBe(tutor);
+      expect(all.slice(1).every(item => item.calls === 0 && item.costUsd === '0.0000')).toBe(true);
+    });
+
+    it('lists the ten domains in zero when nothing came', () => {
+      expect(withAllDomains([]).map(item => item.domain)).toEqual([...AI_DOMAINS]);
+    });
+  });
+
   it('lists the ten domains of the closed list, unattributed included', () => {
     expect(AI_DOMAINS.length).toBe(10);
     expect(AI_DOMAINS).toContain('unattributed');

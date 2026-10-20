@@ -20,7 +20,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { TPipe } from '../../../../../../core/i18n';
 import {
   CourseSetup,
-  FUNCTIONS,
+  COURSE_FUNCTIONS,
   LlmFunction,
   ModelChoice,
 } from '../../data-access/function-models.models';
@@ -91,7 +91,7 @@ export class LlmCourseSetupDrawerComponent {
   /** Embeddings only takes an embedding model; the other functions, a chat model. */
   readonly functions = computed(() => {
     const kind = this.model()?.kind ?? 'chat';
-    return FUNCTIONS.filter(spec => spec.kind === kind).map(spec => spec.key);
+    return COURSE_FUNCTIONS.filter(spec => spec.kind === kind).map(spec => spec.key);
   });
 
   readonly chosen = computed(() => this.functions().filter(fn => this.picked()[fn]));

@@ -78,11 +78,80 @@ describe('sortCohort', () => {
     expect(byExercises[0].studentId).toBe('mas');
   });
 
+  it('then puts first who reached that XP first, to the second; never earned XP goes last', () => {
+    const tied = { xpTotal: 1000, badges: 3, lostLives: 1, completedExercises: 10 };
+    const r = sortCohort([
+      row({ studentId: 'nunca', ...tied, xpReachedAt: null }),
+      row({ studentId: 'tarde', ...tied, xpReachedAt: '2026-10-20T14:03:28.200Z' }),
+      row({ studentId: 'antes', ...tied, xpReachedAt: '2026-10-20T14:03:27.900Z' }),
+    ]);
+    expect(r.map(x => x.studentId)).toEqual(['antes', 'tarde', 'nunca']);
+
+    const sameSecond = sortCohort([
+      row({ studentId: 'a', ...tied, xpReachedAt: '2026-10-20T14:03:27.900Z' }),
+      row({ studentId: 'b', ...tied, xpReachedAt: '2026-10-20T14:03:27.100Z' }),
+    ]);
+    expect(sameSecond.map(x => x.studentId)).toEqual(['a', 'b']);
+  });
+
   it('does not mutate the input array', () => {
     const entry = [row({ xpTotal: 1 }), row({ xpTotal: 2 })];
     const copy = [...entry];
     sortCohort(entry);
     expect(entry).toEqual(copy);
+  });
+
+  describe('in SCORE mode (T-45.11)', () => {
+    it('sorts by avgScore descending and sends nulls to the end', () => {
+      const r = sortCohort(
+        [
+          row({ studentId: 'no-grade', xpTotal: 9999, avgScore: null }),
+          row({ studentId: 'mid', xpTotal: 100, avgScore: 75.5 }),
+          row({ studentId: 'top', xpTotal: 50, avgScore: 98.0 }),
+          row({ studentId: 'low', xpTotal: 500, avgScore: 40.0 }),
+        ],
+        'SCORE',
+      );
+      expect(r.map(f => f.studentId)).toEqual(['top', 'mid', 'low', 'no-grade']);
+      expect(r.map(f => f.position)).toEqual([1, 2, 3, 4]);
+    });
+
+    it('tiebreaks in SCORE mode using the RF-RNK-11 cascade without XP', () => {
+      const r = sortCohort(
+        [
+          row({
+            studentId: 'more-xp-less-badges',
+            xpTotal: 5000,
+            avgScore: 90,
+            badges: 1,
+            lostLives: 0,
+            completedExercises: 10,
+          }),
+          row({
+            studentId: 'less-xp-more-badges',
+            xpTotal: 100,
+            avgScore: 90,
+            badges: 4,
+            lostLives: 0,
+            completedExercises: 10,
+          }),
+        ],
+        'SCORE',
+      );
+      expect(r[0].studentId).toBe('less-xp-more-badges');
+    });
+
+    it('breaks a full tie by who reached their XP first too', () => {
+      const tied = { avgScore: 90, badges: 3, lostLives: 1, completedExercises: 10 };
+      const r = sortCohort(
+        [
+          row({ studentId: 'later', ...tied, xpReachedAt: '2026-10-20T14:03:28.000Z' }),
+          row({ studentId: 'earlier', ...tied, xpReachedAt: '2026-10-20T14:00:00.000Z' }),
+        ],
+        'SCORE',
+      );
+      expect(r.map(f => f.studentId)).toEqual(['earlier', 'later']);
+    });
   });
 });
 
@@ -150,6 +219,50 @@ describe('positionGap (XP to the position above)', () => {
 
   it('returns null when the row above is not in the list', () => {
     expect(positionGap({ position: 5, xpTotal: 10 }, rows)).toBeNull();
+  });
+
+  describe('in SCORE mode (T-45.11)', () => {
+    const scoreRows = [
+      { position: 1, xpTotal: 100, avgScore: 95.0 },
+      { position: 2, xpTotal: 500, avgScore: 90.5 },
+      { position: 3, xpTotal: 200, avgScore: 90.5 },
+      { position: 4, xpTotal: 900, avgScore: null },
+      { position: 5, xpTotal: 800, avgScore: null },
+    ];
+
+    it('gives top for position 1', () => {
+      expect(positionGap(scoreRows[0], scoreRows, 'SCORE')).toEqual({ kind: 'top' });
+    });
+
+    it('gives score difference to position above', () => {
+      expect(positionGap(scoreRows[1], scoreRows, 'SCORE')).toEqual({
+        kind: 'behind',
+        position: 1,
+        score: 4.5,
+      });
+    });
+
+    it('detects tie on score with position above', () => {
+      expect(positionGap(scoreRows[2], scoreRows, 'SCORE')).toEqual({
+        kind: 'tied',
+        position: 2,
+      });
+    });
+
+    it('shows score difference when row has null score and position above has a score', () => {
+      expect(positionGap(scoreRows[3], scoreRows, 'SCORE')).toEqual({
+        kind: 'behind',
+        position: 3,
+        score: 90.5,
+      });
+    });
+
+    it('detects tie when both row and position above have null score', () => {
+      expect(positionGap(scoreRows[4], scoreRows, 'SCORE')).toEqual({
+        kind: 'tied',
+        position: 4,
+      });
+    });
   });
 });
 

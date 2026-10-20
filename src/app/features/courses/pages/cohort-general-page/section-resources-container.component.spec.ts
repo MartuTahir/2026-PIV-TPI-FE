@@ -201,6 +201,38 @@ describe('SectionResourcesContainerComponent', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
   });
 
+  describe('line under a challenge of the unit', () => {
+    const challenge = (overrides: Partial<Activity>): Activity =>
+      ({
+        id: 'node-1',
+        name: 'Java 21',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+        ...overrides,
+      }) as Activity;
+
+    it('names a practical challenge by its kind only', () => {
+      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe('Desafío práctico');
+    });
+
+    it('names a theoretical challenge by its kind only', () => {
+      const node = challenge({ type: 'theoretical-challenge' });
+
+      expect(fixture.componentInstance.challengeDetails(node)).toBe('Desafío teórico');
+    });
+
+    it('leaves out the difficulty and the XP of the challenge', () => {
+      const details = fixture.componentInstance.challengeDetails(
+        challenge({ difficulty: 'MEDIUM' }),
+      );
+
+      expect(details).toBe('Desafío práctico');
+      expect(details).not.toContain('XP');
+      expect(details).not.toContain('MEDIUM');
+      expect(details).not.toContain('·');
+    });
+  });
+
   it('does not reopen the cohort roadmap the page already opened', () => {
     const store = TestBed.inject(RoadmapStore);
     const open = vi.spyOn(store, 'open');

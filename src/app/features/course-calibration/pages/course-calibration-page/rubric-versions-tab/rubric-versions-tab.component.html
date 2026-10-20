@@ -100,11 +100,21 @@
       <p class="muted">{{ 'courses.calibration.rubric.noTemplates' | t }}</p>
     } @else {
       <div class="form">
-        <generic-select
-          [label]="'courses.calibration.rubric.template' | t"
-          [options]="templateOptions()"
-          [(value)]="templateId"
-        />
+        <div class="template-pick">
+          <generic-select
+            [label]="'courses.calibration.rubric.template' | t"
+            [options]="templateOptions()"
+            [(value)]="templateId"
+          />
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="!selectedTemplate()"
+            (click)="previewOpen.set(true)"
+          >
+            {{ 'courses.calibration.rubric.preview.open' | t }}
+          </generic-button>
+        </div>
         <generic-input
           [label]="'courses.calibration.rubric.name' | t"
           [required]="true"
@@ -119,4 +129,16 @@
       </div>
     }
   </section>
+
+  @if (selectedTemplate(); as template) {
+    <generic-drawer
+      [(open)]="previewOpen"
+      size="lg"
+      [title]="template.name"
+      [subtitle]="'courses.calibration.rubric.preview.subtitle' | t: { version: template.version }"
+      [closeLabel]="'courses.calibration.rubric.preview.close' | t"
+    >
+      <app-rubric-template-preview [template]="template" />
+    </generic-drawer>
+  }
 }

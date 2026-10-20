@@ -34,6 +34,10 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import {
+  consumeReturnPosition,
+  saveReturnPosition,
+} from '../../data-access/roadmap/return-position';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -561,6 +565,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
   // `read` is required: a template ref on a component host resolves to the instance, not the node.
   protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
+  /** Same pair for the unit's node list: Enter or Esc closes it (T-05.4). */
+  protected readonly contentsPanel = viewChild<ElementRef<HTMLElement>>('contentsPanel');
+  private readonly contentsToggle = viewChild('contentsToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
@@ -661,7 +668,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
-  readonly view = signal<View>(readCameraView());
+  readonly view = signal<View>(this.theme.cameraView());
+
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
@@ -934,6 +942,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       .then(() => {
         this.world3d.setView(this.view());
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.setView(this.theme.cameraView());
+        const savedPos = consumeReturnPosition(id, u.id);
+        if (savedPos) {
+          this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);
+        }
         this.loading.set(false);
         this.worldReady.set(true);
       })
@@ -949,22 +962,22 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Switches to a specific camera view and saves preference. */
   setCameraView(nextView: View): void {
-    this.view.set(nextView);
+    this.setView(nextView);
     storeCameraView(nextView);
-    this.world3d.setView(nextView);
   }
 
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
-    const views: View[] = ['third', 'first', 'free'];
-    const currentIndex = views.indexOf(this.view());
-    const next = views[(currentIndex + 1) % views.length];
-    this.setCameraView(next);
+    const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
+    this.view.set(next);
+    this.theme.setCameraView(next);
   }
 
   /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
   protected setView(view: View): void {
-    this.setCameraView(view);
+    const active = this.world3d.setView ? this.world3d.setView(view) : view;
+    this.view.set(active);
+    this.theme.setCameraView(active);
   }
 
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
@@ -1012,7 +1025,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
-    if (e.key === 'Escape' && this.reading()) {
+    // Enter does the same when the focus is not on one of its controls (Finalizar, Releer).
+    if (this.reading() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
       const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
       // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
       if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
@@ -1035,18 +1049,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.enterShop();
       return;
     }
-    // Enter closes contents or challenge when not focused on an interactive control.
-    if (e.key === 'Enter' && !onControl) {
-      if (this.contentsOpen()) {
-        this.contentsOpen.set(false);
-        e.preventDefault();
-        return;
-      }
-      if (this.challenge()) {
-        this.challenge.set(null);
-        e.preventDefault();
-        return;
-      }
+    // Same for the challenge panel: Esc leaves it, and so does Enter unless a control inside it
+    // has the focus (an answer option must keep its own Enter).
+    if (this.challenge() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
+      e.preventDefault();
+      this.challenge.set(null);
+      return;
     }
     if (
       (e.key === 'e' || e.key === 'E') &&
@@ -1081,6 +1089,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.enterShop();
       }
     }
+    // Last, so Enter keeps its world actions (Market) and only leaves the unit's node list when
+    // nothing else took the key. A control inside the list keeps its own Enter (HU-14, T-14.3).
+    if (
+      !e.defaultPrevented &&
+      (e.key === 'Escape' || (e.key === 'Enter' && !onControl)) &&
+      this.contentsOpen()
+    ) {
+      e.preventDefault();
+      this.closeContents();
+    }
   }
 
   /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
@@ -1090,12 +1108,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (hadFocus) this.focusInventoryToggle();
   }
 
+  /** Closes the unit's node list, returning the focus to its toggle only if the list had it. */
+  protected closeContents(): void {
+    const hadFocus = this.contentsPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.contentsOpen.set(false);
+    if (hadFocus) this.focusContentsToggle();
+  }
+
   /**
    * The toggle is a `generic-button`, so the element that can actually take the focus is the
    * native button it wraps. The world keeps the focus in every other case.
    */
   private focusInventoryToggle(): void {
     const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
+  }
+
+  /** Same, for the toggle of the unit's node list. */
+  private focusContentsToggle(): void {
+    const host = this.contentsToggle()?.nativeElement as HTMLElement | undefined;
     if (!host) return;
     if (host.tagName === 'BUTTON') host.focus();
     else host.querySelector('button')?.focus();
@@ -1394,12 +1427,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
       activity.challengeId
     ) {
+      // Real challenge: save the character pose before opening the attempt so
+      // returning to the island places the student back at this tower.
+      const pose = this.world3d.characterPose?.();
+      if (pose) {
+        saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+      }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
+        challengeName: activity.name,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,

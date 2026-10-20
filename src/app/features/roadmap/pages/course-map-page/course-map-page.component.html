@@ -212,7 +212,7 @@
               <g
                 [id]="'node-elem-' + n.id"
                 [attr.transform]="'translate(' + (n.x - 115) + ' ' + (n.y - 37) + ')'"
-                (click)="select(n.id); $event.stopPropagation()"
+                (click)="onNodeClick(n); $event.stopPropagation()"
                 (dblclick)="onDbl(n)"
                 (keydown)="handleNodeKey(n, $event)"
                 tabindex="0"
