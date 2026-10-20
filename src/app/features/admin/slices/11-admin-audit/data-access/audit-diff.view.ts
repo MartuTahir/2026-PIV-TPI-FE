@@ -30,7 +30,8 @@ export function isCreation(entry: AuditEntry): boolean {
  *
  * Two objects (e.g. PAR-12 `{initialLives, maxLives}`) are compared key by key: the keys of the
  * new value first, in their order, then the keys only the old one had. Anything else (numbers,
- * texts, lists, or an object against a plain value) is one line with the whole value.
+ * texts, lists, or an object against a plain value) is one line with the whole value, and so are
+ * two objects without a single key between them, so the comparison is never left empty.
  */
 export function diffRows(oldValue: unknown, newValue: unknown): AuditDiffRow[] {
   const before = isPresent(oldValue) ? oldValue : null;
@@ -40,15 +41,23 @@ export function diffRows(oldValue: unknown, newValue: unknown): AuditDiffRow[] {
     for (const key of Object.keys(before ?? {})) {
       if (!fields.includes(key)) fields.push(key);
     }
+    if (fields.length === 0) {
+      return [wholeValueRow(before, after)];
+    }
     return fields.map(field => {
       const previous = before === null ? null : textOf(before, field);
       const next = textOf(after, field);
       return { field, before: previous, after: next, changed: previous !== next };
     });
   }
+  return [wholeValueRow(before, after)];
+}
+
+/** One line with the whole values, for anything that is not compared key by key. */
+function wholeValueRow(before: unknown, after: unknown): AuditDiffRow {
   const previous = before === null ? null : valueText(before);
   const next = after === null ? null : valueText(after);
-  return [{ field: null, before: previous, after: next, changed: previous !== next }];
+  return { field: null, before: previous, after: next, changed: previous !== next };
 }
 
 /**

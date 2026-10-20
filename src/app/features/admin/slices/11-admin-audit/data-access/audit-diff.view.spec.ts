@@ -91,6 +91,18 @@ describe('audit diff view (S3-15)', () => {
       ]);
     });
 
+    it('diffRows_emptyObjects_answersOneLineInsteadOfAnEmptyComparison', () => {
+      // GIVEN
+      const before = null;
+      const after = {};
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([{ field: null, before: null, after: '{}', changed: true }]);
+    });
+
     it('diffRows_sameValue_marksTheLineAsUnchanged', () => {
       // GIVEN
       const value = 'dd/MM/yyyy';
