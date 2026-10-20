@@ -260,6 +260,32 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).not.toContain('PAR-21');
   });
 
+  it('should not list PAR-27: the system settings screen edits it', async () => {
+    await createFixture({
+      value: [
+        ...apiParameters,
+        { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED', valueType: 'INTEGER' },
+      ],
+    });
+
+    expect(rowKeys()).not.toContain('PAR-27');
+    expect(fixture.componentInstance.allParameters().map(param => param.key)).not.toContain(
+      'PAR-27',
+    );
+    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
+  });
+
+  it('should keep PAR-27 out of the download too', async () => {
+    await createFixture({
+      value: [...apiParameters, { key: 'PAR-27', value: 5, version: 1, status: 'CONFIRMED' }],
+    });
+
+    expect(fixture.componentInstance.exportableRows().map(row => row.key)).toEqual([
+      'PAR-01',
+      'PAR-19',
+    ]);
+  });
+
   it('should show the key as title when the backend sends no name', async () => {
     await createFixture();
 
