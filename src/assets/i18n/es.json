@@ -5473,6 +5473,58 @@
       "removeAria": "Eliminar {{ name }}",
       "newOption": "la opción nueva"
     },
+    "kpiDashboard": {
+      "tabs": {
+        "general": "General",
+        "courses": "Cursos"
+      },
+      "kpi": {
+        "satisfaction": {
+          "label": "Satisfacción (4-5)",
+          "hint": "Sobre respuestas emitidas"
+        },
+        "detractors": {
+          "label": "Detractores (1-2)",
+          "hint": "Sobre respuestas emitidas"
+        },
+        "responses": {
+          "label": "Respuestas",
+          "hint": "Sin abstención"
+        },
+        "abstentions": {
+          "label": "Abstenciones",
+          "hint": "Se informan aparte"
+        }
+      },
+      "card": {
+        "insufficientSample": "Muestra insuficiente: no se muestran los porcentajes.",
+        "availableAfterClose": "Disponible al cierre del curso: los porcentajes se habilitan cuando el curso cierra."
+      },
+      "emptyCourses": {
+        "title": "Sin cursos con KPIs",
+        "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
+      },
+      "csv": {
+        "download": "Descargar CSV",
+        "downloading": "Descargando..."
+      },
+      "toast": {
+        "downloaded": {
+          "title": "Reporte descargado",
+          "body": "Se descargó el CSV del curso {{ course }}"
+        },
+        "downloadFailed": {
+          "title": "Error al descargar",
+          "emptyFile": "El reporte CSV está vacío.",
+          "notCsv": "No se pudo generar el reporte CSV.",
+          "requestFailed": "No se pudo descargar el reporte CSV"
+        },
+        "saveFailed": {
+          "title": "Error al guardar",
+          "body": "No se pudo guardar el archivo en el navegador."
+        }
+      }
+    },
     "courseCatalog": {
       "unnamed": "Curso sin nombre",
       "allPlatform": "Toda la plataforma",

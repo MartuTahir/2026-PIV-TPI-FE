@@ -1,0 +1,34 @@
+<generic-card class="course-card" padding="md">
+  <div class="card-body">
+    <generic-title [level]="3">{{ name() || ('admin.courseCatalog.unnamed' | t) }}</generic-title>
+
+    @if (insufficientSample()) {
+      <p class="kpi-notice">{{ 'admin.kpiDashboard.card.insufficientSample' | t }}</p>
+    }
+
+    @if (availableAfterCourseClose()) {
+      <p class="kpi-notice">{{ 'admin.kpiDashboard.card.availableAfterClose' | t }}</p>
+    }
+
+    <dl class="kpi-list">
+      @for (item of items(); track item.labelKey) {
+        <div class="kpi-item">
+          <dt class="kpi-label">{{ item.labelKey | t }}</dt>
+          <dd class="kpi-value">{{ item.value }}</dd>
+          <dd class="kpi-hint">{{ item.hintKey | t }}</dd>
+        </div>
+      }
+    </dl>
+
+    <div class="card-actions">
+      <app-course-csv-button
+        [courseId]="kpi().courseId"
+        [from]="from()"
+        [to]="to()"
+        [disabled]="downloadBlocked()"
+        [downloading]="downloading()"
+        (download)="download.emit($event)"
+      />
+    </div>
+  </div>
+</generic-card>

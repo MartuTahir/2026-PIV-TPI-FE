@@ -15,9 +15,12 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -26,6 +29,7 @@ import {
   periodDays as countPeriodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
+import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
@@ -35,30 +39,41 @@ import {
   CourseCsvButtonComponent,
   CourseCsvDownloadRequest,
 } from '../../ui/course-csv-button/course-csv-button.component';
+import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
 
+/** Tabs of the page: the consolidated view and one card per course (HU22 / S3-25). */
+export type KpiTab = 'general' | 'courses';
+
+/** Ids of the tabs, in order; each one has its label under `admin.kpiDashboard.tabs`. */
+const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
+
 /**
- * KPI dashboard page (HU13 / #322, HU22 / S3-26): the CSAT cards with the sample-insufficient
- * and course-close warnings, plus the per-star distribution and course CSV export action.
- * They are the consolidated ones of the platform until the admin picks a course by its name,
- * which shows that course's. Data comes from the Backoffice platform endpoint, which already
- * answers one entry per course.
+ * KPI dashboard page (HU13 / #322, HU22 / S3-25 and S3-26): the CSAT cards with the
+ * sample-insufficient and course-close warnings, plus the per-star distribution and course CSV
+ * export action. The "General" tab shows the consolidated ones of the platform until the admin
+ * picks a course by its name, which shows that course's; the "Cursos" tab shows one card per
+ * course. Data comes from the Backoffice platform endpoint, which already answers one entry per
+ * course.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
     CourseCsvButtonComponent,
+    CourseKpiCardComponent,
     CoursePickerComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
     GenericSpinner,
+    GenericTabs,
     GenericTitle,
     KpiStatCardComponent,
+    TPipe,
   ],
   providers: [CourseLookupService],
   templateUrl: './kpi-dashboard-page.component.html',
@@ -70,10 +85,26 @@ export class KpiDashboardPageComponent {
   private readonly courses = inject(CourseLookupService);
   private readonly exportService = inject(ExportService);
   private readonly toastService = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
+
+  /** Formatters of the KPI values, shared with the course cards. */
+  readonly formatPercent = formatPercent;
+  readonly formatCount = formatCount;
+
+  /** Tabs of the page, named in the language on screen. */
+  readonly tabs = computed<GenericTabItem[]>(() =>
+    KPI_TAB_IDS.map(id => ({ id, label: this.i18n.t(`admin.kpiDashboard.tabs.${id}`) })),
+  );
+
+  /** Tab on screen: the page opens on the consolidated KPIs. */
+  readonly activeTab = signal<KpiTab>('general');
+
+  /** The KPIs of each course, one card each in the "Cursos" tab. */
+  readonly courseKpis = this.service.courseKpis;
 
   /** Id of the course picked; empty for the whole platform. */
   readonly course = signal('');
@@ -136,6 +167,9 @@ export class KpiDashboardPageComponent {
   /** Whether a CSV download request is currently executing. */
   readonly isDownloading = signal(false);
 
+  /** Course whose CSV is being downloaded, so only its card says so; null when none is. */
+  readonly downloadingCourseId = signal<string | null>(null);
+
   /** Whether the platform KPIs are loading. */
   readonly isLoading = this.service.platformKpis.isLoading;
 
@@ -156,6 +190,27 @@ export class KpiDashboardPageComponent {
   }
 
   /**
+   * Switches the tab on screen; an id that is not a tab of the page is ignored.
+   *
+   * @param id the id of the tab the user picked.
+   */
+  selectTab(id: string): void {
+    if (id === 'general' || id === 'courses') {
+      this.activeTab.set(id);
+    }
+  }
+
+  /**
+   * Name the card of a course shows: the one the lookup gives, never a piece of the id.
+   *
+   * @param courseId the course the card belongs to, or null.
+   * @returns the readable name, or an unnamed-course text while it is unknown.
+   */
+  courseName(courseId: string | null): string {
+    return this.courses.label(courseId ?? '');
+  }
+
+  /**
    * Handles course KPI CSV download request.
    *
    * @param request optional parameters from the button event
@@ -172,6 +227,7 @@ export class KpiDashboardPageComponent {
     }
 
     this.isDownloading.set(true);
+    this.downloadingCourseId.set(courseId);
 
     const fromDate = request?.from ?? this.fromDate();
     const toDate = request?.to ?? this.toDate();
@@ -189,47 +245,39 @@ export class KpiDashboardPageComponent {
       .subscribe({
         next: blob => {
           if (!blob || blob.size === 0) {
-            this.isDownloading.set(false);
-            this.toastService.error('Error al descargar', 'El reporte CSV está vacío.');
+            this.finishDownload();
+            this.downloadFailed('emptyFile');
             return;
           }
 
           if (blob.type.includes('application/json') || blob.type.includes('text/json')) {
-            this.isDownloading.set(false);
-            this.toastService.error('Error al descargar', 'No se pudo generar el reporte CSV.');
+            this.finishDownload();
+            this.downloadFailed('notCsv');
             return;
           }
 
           try {
             this.exportService.saveBlob(blob, filename);
             this.toastService.success(
-              'Reporte descargado',
-              `Se descargó el CSV del curso ${courseId}`,
+              this.i18n.t('admin.kpiDashboard.toast.downloaded.title'),
+              this.i18n.t('admin.kpiDashboard.toast.downloaded.body', {
+                course: this.courseName(courseId),
+              }),
             );
           } catch {
             this.toastService.error(
-              'Error al guardar',
-              'No se pudo guardar el archivo en el navegador.',
+              this.i18n.t('admin.kpiDashboard.toast.saveFailed.title'),
+              this.i18n.t('admin.kpiDashboard.toast.saveFailed.body'),
             );
           } finally {
-            this.isDownloading.set(false);
+            this.finishDownload();
           }
         },
         error: () => {
-          this.isDownloading.set(false);
-          this.toastService.error('Error al descargar', 'No se pudo descargar el reporte CSV');
+          this.finishDownload();
+          this.downloadFailed('requestFailed');
         },
       });
-  }
-
-  /**
-   * Formats a percentage for a card.
-   *
-   * @param value the percentage or null when not shown.
-   * @returns the formatted percentage or an em dash.
-   */
-  formatPercent(value: number | null): string {
-    return value == null ? '–' : `${value.toFixed(1)} %`;
   }
 
   /**
@@ -240,12 +288,22 @@ export class KpiDashboardPageComponent {
   }
 
   /**
-   * Formats a count for a card.
+   * Tells the user that the CSV could not be downloaded.
    *
-   * @param value the count or null while hidden.
-   * @returns the formatted count or an em dash.
+   * @param reason which failure it was; its text lives under `admin.kpiDashboard.toast.downloadFailed`.
    */
-  formatCount(value: number | null): string {
-    return value == null ? '–' : value.toString();
+  private downloadFailed(reason: 'emptyFile' | 'notCsv' | 'requestFailed'): void {
+    this.toastService.error(
+      this.i18n.t('admin.kpiDashboard.toast.downloadFailed.title'),
+      this.i18n.t(`admin.kpiDashboard.toast.downloadFailed.${reason}`),
+    );
+  }
+
+  /**
+   * Ends the CSV download in course: every download button is free again.
+   */
+  private finishDownload(): void {
+    this.isDownloading.set(false);
+    this.downloadingCourseId.set(null);
   }
 }
