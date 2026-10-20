@@ -7514,9 +7514,10 @@
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
+      "reachedFirst": "Tie broken by reaching it first",
       "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order.",
-      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives and more completed exercises, in that order (XP does not apply)."
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives, more completed exercises and who reached that XP first, in that order.",
+      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives, more completed exercises and who reached their current XP first, in that order (the amount of XP does not count)."
     },
     "picker": {
       "loading": "Loading your courses...",
