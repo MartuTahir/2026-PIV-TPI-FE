@@ -24,8 +24,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../../core/accent/accent.service';
-
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
   PairingFailureView,
@@ -36,10 +37,7 @@ import { AssessmentPairingService } from '../../data-access/assessment-pairing.s
 import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-left';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
-import {
-  Difficulty,
-  PROGRAMMING_LANGUAGE_LABELS,
-} from '../../data-access/practical-challenges.models';
+import { Difficulty } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import {
   RunCommandResult,
@@ -129,6 +127,9 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
           [chipsLoading]="chipsLoading()"
         />
 
+        @if (firstLanguageDownload()) {
+          <p role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
+        }
         <div class="launch-cols">
           <div class="launch-flow">
             @if (failure(); as fail) {
@@ -335,6 +336,11 @@ export class AttemptLaunchPageComponent {
   readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
   readonly statement = computed(() => this.attemptDetail()?.statement ?? null);
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly firstLanguageDownload = computed(() => {
+    const language = this.challengeDetail()?.language;
+    return !!language && language !== 'JAVA';
+  });
   readonly chips = computed((): readonly LaunchBriefChip[] => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
@@ -343,7 +349,7 @@ export class AttemptLaunchPageComponent {
     }
     const chips: LaunchBriefChip[] = [
       {
-        label: PROGRAMMING_LANGUAGE_LABELS[challenge.language] ?? challenge.language,
+        label: this.languageCatalog.definition(challenge.language).label,
         tone: 'neutral',
       },
     ];

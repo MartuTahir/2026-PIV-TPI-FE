@@ -90,6 +90,9 @@ describe('PracticalReviewPageComponent', () => {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     fixture.detectChanges();
+    http
+      .match('/api/practical-challenge/challenges/c1')
+      .forEach(request => request.flush({ id: 'c1', language: 'JAVA' }));
   };
 
   const open = async (query: Record<string, string> = { challengeId: 'c1' }): Promise<void> => {

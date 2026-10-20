@@ -6,15 +6,17 @@ import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   AppearanceService,
   GenericCountdownTimer,
   PaletteService,
   ThemeService,
 } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AccentService } from '../../../../../core/accent/accent.service';
 
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -33,7 +35,6 @@ import {
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
-
 import {
   AttemptLaunchPageComponent,
   SESSION_STATUS_POLL_MS,
@@ -141,6 +142,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -987,5 +989,17 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(attemptResource.id()).toBeUndefined();
       expect(challengeResource.id()).toBeUndefined();
     });
+  });
+  it('announces the first language environment download only for a non-Java challenge', () => {
+    render();
+    challengeResource.answer.set({ ...challengeDetail, language: ProgrammingLanguage.JavaScript });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.firstLanguageDownload()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="status"]')?.textContent,
+    ).toContain('primera ejecución');
+    challengeResource.answer.set(challengeDetail);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.firstLanguageDownload()).toBe(false);
   });
 });
