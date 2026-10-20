@@ -5538,6 +5538,13 @@
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
       },
+      "help": {
+        "estimatedAmounts": {
+          "title": "Estimated amounts",
+          "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
+          "step2": "That is why they may differ from what the provider charges."
+        }
+      },
       "state": {
         "loading": "Loading AI usage…",
         "errorTitle": "AI usage could not be loaded",
@@ -5874,7 +5881,8 @@
         },
         "actions": {
           "setFunds": "Set total balance",
-          "setFundsAria": "Set total balance for {{ provider }}"
+          "setFundsAria": "Set total balance for {{ provider }}",
+          "rowActionsAria": "Actions for {{ provider }}"
         },
         "filters": {
           "search": "Search provider",

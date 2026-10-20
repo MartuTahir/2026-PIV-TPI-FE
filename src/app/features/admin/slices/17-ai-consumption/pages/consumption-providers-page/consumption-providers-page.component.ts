@@ -15,7 +15,9 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericDropdown,
   GenericInput,
+  GenericMenuItem,
   GenericPagination,
   GenericSelect,
   GenericSelectOption,
@@ -29,12 +31,13 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import { ProviderConsumption } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
-import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import { ProviderFundsDrawerComponent } from '../../ui/provider-funds-drawer/provider-funds-drawer.component';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
@@ -113,6 +116,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericDropdown,
     GenericInput,
     GenericPagination,
     GenericSelect,
@@ -121,16 +125,19 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
     GenericViewToggle,
     TPipe,
     ConsumptionStateComponent,
-    EstimatedAmountsNoteComponent,
+    HelpHintComponent,
     ProviderFundsDrawerComponent,
   ],
   template: `
     <section class="providers-page" aria-labelledby="providers-page-title">
       <header class="page-header">
         <div class="header-intro">
-          <h1 id="providers-page-title" class="page-title">
-            {{ 'admin.aiConsumption.providers.title' | t }}
-          </h1>
+          <div class="title-row">
+            <h1 id="providers-page-title" class="page-title">
+              {{ 'admin.aiConsumption.providers.title' | t }}
+            </h1>
+            <app-help-hint [topic]="help.estimatedAmounts" />
+          </div>
           <p class="page-subtitle">
             {{ 'admin.aiConsumption.providers.subtitle' | t }}
           </p>
@@ -193,8 +200,6 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
         [emptyDescriptionKey]="'admin.aiConsumption.providers.emptyDescription'"
         (retry)="query.reload()"
       >
-        <app-estimated-amounts-note />
-
         @if (rawItems().length > 0 && filteredItems().length === 0) {
           <div class="no-results" role="status">
             <p>{{ 'admin.aiConsumption.providers.noFilteredResults' | t }}</p>
@@ -256,17 +261,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
 
               <ng-template genericTableCell="actions" let-row>
                 <div class="actions-cell">
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [attr.aria-label]="
-                      'admin.aiConsumption.providers.actions.setFundsAria'
+                  <generic-dropdown
+                    iconOnly
+                    align="right"
+                    [attr.data-row-key]="row.id"
+                    [label]="
+                      'admin.aiConsumption.providers.actions.rowActionsAria'
                         | t: { provider: row['displayName'] }
                     "
-                    (click)="openFundsDrawerByKey(row.id)"
-                  >
-                    {{ 'admin.aiConsumption.providers.actions.setFunds' | t }}
-                  </generic-button>
+                    [items]="rowMenuItems()"
+                    (itemSelect)="onRowAction(row.id, $event.id)"
+                  />
                 </div>
               </ng-template>
             </generic-table>
@@ -352,7 +357,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
               [noun]="'admin.aiConsumption.providers.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[6, 8, 12, 24]"
+              [pageSizeOptions]="[10, 12, 20]"
               [total]="filteredItems().length"
               [navLabel]="'admin.aiConsumption.providers.pagination.nav' | t"
               [previousLabel]="'admin.aiConsumption.providers.pagination.previous' | t"
@@ -393,6 +398,15 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
       display: flex;
       flex-direction: column;
       gap: var(--space-1, 0.25rem);
+      min-width: 0;
+    }
+
+    /* A heading and its help, side by side: the button is beside the heading, never inside it. */
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
       min-width: 0;
     }
 
@@ -632,6 +646,8 @@ export class ConsumptionProvidersPageComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
+
   readonly fundsDrawer = viewChild<ProviderFundsDrawerComponent>('fundsDrawer');
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
@@ -693,7 +709,7 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal(8);
+  readonly pageSize = signal(10);
 
   /** Table by default; `view=cards` in the URL shows the cards. */
   readonly viewMode = computed<ViewMode>(() =>
@@ -798,6 +814,14 @@ export class ConsumptionProvidersPageComponent {
         value: 'lastUpdate-desc',
         label: this.i18n.t('admin.aiConsumption.providers.filters.sortLastUpdateDesc'),
       },
+    ];
+  });
+
+  /** Entries of the three-dots menu of every table row. */
+  readonly rowMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'setFunds', label: this.i18n.t('admin.aiConsumption.providers.actions.setFunds') },
     ];
   });
 
@@ -938,6 +962,12 @@ export class ConsumptionProvidersPageComponent {
 
   openFundsDrawer(provider: ProviderConsumption): void {
     this.fundsDrawer()?.openFor(provider);
+  }
+
+  protected onRowAction(providerKey: string, actionId: string): void {
+    if (actionId === 'setFunds') {
+      this.openFundsDrawerByKey(providerKey);
+    }
   }
 
   protected openFundsDrawerByKey(providerKey: string): void {

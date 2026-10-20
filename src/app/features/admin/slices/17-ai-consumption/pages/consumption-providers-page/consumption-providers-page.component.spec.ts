@@ -96,9 +96,22 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     expect(host().textContent).toContain('Saldo por proveedor');
-    expect(host().textContent).toContain('Importes estimados');
     expect(host().querySelector('generic-table')).not.toBeNull();
     expect(host().querySelector('.cards-grid')).toBeNull();
+  });
+
+  it('estimatedAmounts_help_besideTheTitleNotInsideIt_andNoCalloutBanner', async () => {
+    await createComponent();
+
+    const button = host().querySelector<HTMLElement>('app-help-hint button');
+    const title = host().querySelector('#providers-page-title')!;
+
+    expect(button).not.toBeNull();
+    expect(button!.getAttribute('aria-label')).toBe('Ayuda: Importes estimados');
+    expect(title.contains(button)).toBe(false);
+    expect(button!.closest('h1, legend, label')).toBeNull();
+    expect(host().querySelector('generic-callout')).toBeNull();
+    expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
   });
 
   it('view_inTheUrl_opensTheCardsView', async () => {
@@ -270,6 +283,30 @@ describe('ConsumptionProvidersPageComponent', () => {
     component.onSortChange('remaining-asc');
     await harness.fixture.whenStable();
     expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+  });
+
+  it('rowActions_rendered_asTheLibraryIconButtonWithAnAccessibleName', async () => {
+    await createComponent();
+
+    const triggers = host().querySelectorAll<HTMLElement>(
+      'generic-dropdown button.tpi-btn.tpi-btn-ghost.tpi-btn-sm.tpi-btn-icon',
+    );
+
+    expect(triggers.length).toBe(2);
+    expect(triggers[0].getAttribute('aria-label')).toBe('Acciones de Anthropic');
+    expect(host().querySelector('td generic-button')).toBeNull();
+  });
+
+  it('rowActions_setFundsSelected_opensTheDrawerForThatProvider', async () => {
+    await createComponent();
+    const open = vi.spyOn(component, 'openFundsDrawer');
+
+    (component as unknown as { onRowAction(key: string, id: string): void }).onRowAction(
+      'openai',
+      'setFunds',
+    );
+
+    expect(open).toHaveBeenCalledWith(MOCK_PROVIDERS_DATA.items[0]);
   });
 
   it('sortHeader_renderedForEveryDataColumn_exceptActions', async () => {

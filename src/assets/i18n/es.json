@@ -5538,6 +5538,13 @@
         "title": "Importes estimados",
         "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
       },
+      "help": {
+        "estimatedAmounts": {
+          "title": "Importes estimados",
+          "step1": "Los importes se calculan con los tokens consumidos y una tabla de precios, no con la factura.",
+          "step2": "Por eso pueden diferir de lo que cobra el proveedor."
+        }
+      },
       "state": {
         "loading": "Cargando el consumo de IA…",
         "errorTitle": "No se pudo cargar el consumo",
@@ -5874,7 +5881,8 @@
         },
         "actions": {
           "setFunds": "Fijar saldo total",
-          "setFundsAria": "Fijar saldo total de {{ provider }}"
+          "setFundsAria": "Fijar saldo total de {{ provider }}",
+          "rowActionsAria": "Acciones de {{ provider }}"
         },
         "filters": {
           "search": "Buscar proveedor",
