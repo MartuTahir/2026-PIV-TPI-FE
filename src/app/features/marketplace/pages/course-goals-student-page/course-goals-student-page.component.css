@@ -9,8 +9,10 @@
   padding: 0;
 }
 
+/* minmax(0, 1fr): a long title or a wide table never makes the column wider than the page. */
 .goals-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   max-width: 75rem;
   margin-inline: auto;
@@ -81,6 +83,23 @@
 .goal-item {
   display: grid;
   min-width: 0;
+}
+
+/* The kit tooltip is inline by default; the title needs the width of its cell. */
+.title-tip {
+  display: block;
+}
+
+/* Long titles stop at two lines in the table; the full text stays in the tooltip and the detail.
+   On a phone the column keeps a readable width and the table scrolls sideways instead. */
+.table-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-inline-size: 12rem;
+  overflow-wrap: anywhere;
 }
 
 .results:focus {

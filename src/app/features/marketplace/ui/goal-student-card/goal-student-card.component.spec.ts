@@ -95,4 +95,18 @@ describe('GoalStudentCardComponent', () => {
     expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1000 monedas (40%)');
     expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
   });
+
+  it('keeps the full title reachable when a long one is cut on screen', () => {
+    const longTitle = 'Escudo para el parcial '.repeat(12).trim();
+    fixture.componentRef.setInput('goal', { ...goal, title: longTitle });
+    fixture.detectChanges();
+
+    expect(native().querySelector('.goal-title')?.textContent.trim()).toBe(longTitle);
+
+    native()
+      .querySelector('generic-tooltip')
+      ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    fixture.detectChanges();
+    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
+  });
 });
