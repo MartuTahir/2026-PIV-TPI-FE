@@ -1,3 +1,4 @@
+import { LANGUAGE_REGISTRY } from './language-registry';
 /**
  * Domain models for the practical-challenge attempt workspace (G05).
  *
@@ -12,6 +13,7 @@
  */
 export enum ProgrammingLanguage {
   Java = 'JAVA',
+  JavaScript = 'JAVASCRIPT',
 }
 
 /**
@@ -86,7 +88,7 @@ export interface PracticalChallengeDetail {
   readonly statement: string;
   readonly difficulty: Difficulty;
   readonly type: ChallengeType;
-  readonly language: ProgrammingLanguage;
+  readonly language: ProgrammingLanguage | string;
   readonly repositoryUrl: string;
   readonly versionCommitSha: string;
 }
@@ -268,14 +270,14 @@ export const isSupportedModality = (value: string | null | undefined): value is 
 /**
  * End-user labels for every supported programming language.
  */
-export const PROGRAMMING_LANGUAGE_LABELS: Record<ProgrammingLanguage, string> = {
-  [ProgrammingLanguage.Java]: 'Java',
-};
+export const PROGRAMMING_LANGUAGE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.values(LANGUAGE_REGISTRY).map(language => [language.code, language.label]),
+);
 
 /**
  * Monaco language identifiers used to configure the embedded IDE for every
  * supported practical programming language.
  */
-export const PROGRAMMING_LANGUAGE_MONACO_IDS: Record<ProgrammingLanguage, string> = {
-  [ProgrammingLanguage.Java]: 'java',
-};
+export const PROGRAMMING_LANGUAGE_MONACO_IDS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.values(LANGUAGE_REGISTRY).map(language => [language.code, language.monacoId]),
+);

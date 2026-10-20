@@ -7,6 +7,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
  * Problem details returned by the practical-challenge API.
  */
 export interface WriteHttpErrorDetails {
+  readonly code?: string;
   readonly type: string | undefined;
   readonly title: string | undefined;
   readonly detail: string | undefined;
@@ -17,6 +18,7 @@ export interface WriteHttpErrorDetails {
  * Shared HTTP error for the feature's fetch-based write operations.
  */
 export class WriteHttpError extends Error {
+  readonly code: string | undefined;
   readonly type: string | undefined;
   readonly title: string | undefined;
   readonly detail: string | undefined;
@@ -34,6 +36,7 @@ export class WriteHttpError extends Error {
   ) {
     super(message);
     this.name = 'WriteHttpError';
+    this.code = details.code;
     this.type = details.type;
     this.title = details.title;
     this.detail = details.detail;
@@ -76,6 +79,7 @@ export function writeHttpFailure(
     return {
       status: problem.status,
       details: {
+        code: 'code' in problem && typeof problem.code === 'string' ? problem.code : undefined,
         type: problem.type,
         title: problem.title,
         detail: problem.detail,
@@ -93,6 +97,7 @@ export function writeHttpFailure(
     return {
       status: error.status,
       details: {
+        code: stringProperty(record, 'code'),
         type: stringProperty(record, 'type'),
         title: stringProperty(record, 'title'),
         detail: textDetail ?? stringProperty(record, 'detail'),
@@ -155,6 +160,9 @@ export function describeWriteHttpError(
     return undefined;
   }
 
+  const language_message = languageFailureKey(error.code ?? error.type);
+  if (language_message) return i18n.t(language_message);
+
   const explanation = [error.title, error.detail].filter(isNonEmpty).join(' — ');
   const fallback = i18n.t('writeError.httpFallback', { status: error.status });
   const problemType = error.type ? i18n.t('writeError.type', { type: error.type }) : '';
@@ -171,6 +179,20 @@ export function describeWriteHttpError(
     problemType +
     retry
   );
+}
+
+/** Stable backend codes and their legacy problem slugs share the same recovery copy. */
+export function languageFailureKey(code: string | undefined): string | undefined {
+  const key = code?.split('/').pop()?.toUpperCase().replaceAll('-', '_');
+  if (
+    key === 'PRACTICAL_LANGUAGE_UNSUPPORTED' ||
+    key === 'LANGUAGE_UNSUPPORTED' ||
+    key === 'UNSUPPORTED_LANGUAGE'
+  )
+    return 'practicalLanguages.unsupported';
+  if (key === 'PRACTICAL_WORKSPACE_NOT_CONFIGURED' || key === 'WORKSPACE_NOT_CONFIGURED')
+    return 'practicalLanguages.workspaceNotConfigured';
+  return undefined;
 }
 
 /**

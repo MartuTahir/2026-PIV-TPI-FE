@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+
 import {
   ChallengeType,
   Difficulty,
@@ -126,7 +127,7 @@ export class AttemptContextPanelComponent {
   /**
    * Programming language of the challenge.
    */
-  readonly language = input.required<ProgrammingLanguage>();
+  readonly language = input.required<ProgrammingLanguage | string>();
 
   /**
    * Difficulty of the challenge, when available.
