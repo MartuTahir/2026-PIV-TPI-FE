@@ -41,6 +41,7 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
+import { registerSandboxDryRunMock } from './sandbox-dry-run-api.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -731,6 +732,8 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+// --- Sandbox dry-run (HU-9.2-T8): try the grading config on the model solution --------
+registerSandboxDryRunMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);
