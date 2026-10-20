@@ -1,0 +1,183 @@
+<generic-drawer
+  [open]="open()"
+  side="right"
+  size="lg"
+  [title]="'admin.backoffice.parameters.create.title' | t"
+  [subtitle]="'admin.backoffice.parameters.create.subtitle' | t"
+  [closeLabel]="'admin.backoffice.parameters.create.cancel' | t"
+  [dismissable]="!submitting()"
+  (closed)="onCancel()"
+>
+  <form
+    id="param-create-form"
+    class="create-form-body"
+    (submit)="$event.preventDefault(); onSubmit()"
+  >
+    @if (requestError()) {
+      <generic-callout tone="danger" [title]="'admin.backoffice.parameters.create.errorTitle' | t">
+        <p>{{ requestError() }}</p>
+      </generic-callout>
+    }
+
+    <div class="fields-grid">
+      <!-- Clave única -->
+      <generic-input
+        class="field-span-2"
+        [label]="'admin.backoffice.parameters.create.keyLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.keyHint' | t"
+        [placeholder]="'admin.backoffice.parameters.create.keyPlaceholder' | t"
+        [required]="true"
+        [maxlength]="50"
+        [error]="touched() ? keyError() : ''"
+        [disabled]="submitting()"
+        [(value)]="paramKey"
+      />
+
+      <!-- Nombre descriptivo -->
+      <generic-input
+        class="field-span-2"
+        [label]="'admin.backoffice.parameters.create.nameLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.nameHint' | t"
+        [placeholder]="'admin.backoffice.parameters.create.namePlaceholder' | t"
+        [required]="true"
+        [maxlength]="100"
+        [error]="touched() ? nameError() : ''"
+        [disabled]="submitting()"
+        [(value)]="name"
+      />
+
+      <!-- Módulo responsable -->
+      <generic-select
+        class="field-span-2"
+        [label]="'admin.backoffice.parameters.create.serviceLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.serviceHint' | t"
+        [options]="ownerMicroserviceOptions()"
+        [disabled]="submitting()"
+        [(value)]="ownerMicroservice"
+      />
+
+      <!-- Clasificación (parameter_type) -->
+      <generic-select
+        [label]="'admin.backoffice.parameters.create.paramTypeLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.paramTypeHint' | t"
+        [options]="parameterTypeOptions()"
+        [disabled]="submitting()"
+        [(value)]="parameterType"
+      />
+
+      <!-- Tipo de dato (value_type) -->
+      <generic-select
+        [label]="'admin.backoffice.parameters.create.valueTypeLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
+        [options]="valueTypeOptions()"
+        [disabled]="submitting()"
+        [(value)]="valueType"
+      />
+
+      <!-- Valor inicial por defecto (default_value) -->
+      @if (isJsonStructureType()) {
+        <generic-textarea
+          class="field-span-2"
+          [label]="'admin.backoffice.parameters.create.defaultValueLabel' | t"
+          [hint]="'admin.backoffice.parameters.create.defaultValueHint' | t"
+          [placeholder]="defaultValuePlaceholder()"
+          [required]="true"
+          [error]="touched() ? defaultValueError() : ''"
+          [disabled]="submitting()"
+          [(value)]="defaultValue"
+        />
+      } @else {
+        <generic-input
+          class="field-span-2"
+          [type]="defaultValueInputType()"
+          [label]="'admin.backoffice.parameters.create.defaultValueLabel' | t"
+          [hint]="'admin.backoffice.parameters.create.defaultValueHint' | t"
+          [placeholder]="defaultValuePlaceholder()"
+          [required]="true"
+          [error]="touched() ? defaultValueError() : ''"
+          [disabled]="submitting()"
+          [(value)]="defaultValue"
+        />
+      }
+
+      <!-- Descripción funcional -->
+      <generic-textarea
+        class="field-span-2"
+        [label]="'admin.backoffice.parameters.create.descriptionLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.descriptionHint' | t"
+        [placeholder]="'admin.backoffice.parameters.create.descriptionPlaceholder' | t"
+        [disabled]="submitting()"
+        [(value)]="description"
+      />
+
+      <!-- Restricciones según tipo de dato -->
+      <fieldset class="rules-fieldset field-span-2">
+        <legend class="rules-legend">
+          {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
+        </legend>
+
+        @if (isNumericType()) {
+          <div class="numeric-rules-grid">
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.minLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.minPlaceholder' | t"
+              [error]="touched() ? minValError() : ''"
+              [disabled]="submitting()"
+              [(value)]="minVal"
+            />
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.maxLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.maxPlaceholder' | t"
+              [error]="touched() ? maxValError() : ''"
+              [disabled]="submitting()"
+              [(value)]="maxVal"
+            />
+          </div>
+          @if (touched() && numericRangeError()) {
+            <p class="rules-range-error" role="alert">{{ numericRangeError() }}</p>
+          }
+        } @else if (isJsonStructureType()) {
+          <generic-textarea
+            [label]="'admin.backoffice.parameters.create.jsonRulesLabel' | t"
+            [hint]="'admin.backoffice.parameters.create.jsonRulesHint' | t"
+            [placeholder]="'admin.backoffice.parameters.create.jsonRulesPlaceholder' | t"
+            [error]="touched() ? jsonRulesError() : ''"
+            [disabled]="submitting()"
+            [(value)]="jsonRules"
+          />
+        } @else {
+          <p class="rules-hint">{{ 'admin.backoffice.parameters.create.noRulesHint' | t }}</p>
+        }
+      </fieldset>
+    </div>
+  </form>
+
+  <!-- Footer Actions Slot -->
+  <div footer class="drawer-actions">
+    <generic-button
+      type="button"
+      variant="secondary"
+      [disabled]="submitting()"
+      (click)="onCancel()"
+    >
+      {{ 'admin.backoffice.parameters.create.cancel' | t }}
+    </generic-button>
+
+    <generic-button
+      type="submit"
+      form="param-create-form"
+      variant="primary"
+      [disabled]="submitting()"
+      (click)="onSubmit()"
+    >
+      {{
+        (submitting()
+          ? 'admin.backoffice.parameters.create.saving'
+          : 'admin.backoffice.parameters.create.submit'
+        ) | t
+      }}
+    </generic-button>
+  </div>
+</generic-drawer>
