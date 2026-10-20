@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, inject, signal, viewChild } from '@ang
 import { RouterLink } from '@angular/router';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
@@ -188,6 +189,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericEmptyState,
     GenericModal,
     GenericSpinner,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './course-map-page.component.html',
