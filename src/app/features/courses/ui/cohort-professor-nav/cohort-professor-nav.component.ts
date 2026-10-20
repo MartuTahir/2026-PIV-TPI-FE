@@ -219,6 +219,8 @@ export class CohortProfessorNavComponent {
     },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    // HU111: the professor's question bank of this course.
+    { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
   ];
 

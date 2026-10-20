@@ -39,6 +39,7 @@ import {
   isTheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { editQuestionUrl, newQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
@@ -112,7 +113,10 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     TPipe,
   ],
   template: `
-    <app-theory-nav />
+    <!-- HU111: inside a course the course tabs are the navigation, not the hub of theory challenges. -->
+    @if (!cohortId()) {
+      <app-theory-nav />
+    }
     <section class="bank-page" [attr.aria-busy]="items.isLoading()">
       <header class="bank-header">
         <div class="bank-title">
@@ -127,14 +131,19 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
         </div>
         <div class="bank-header-actions">
-          @if (generatorEnabled) {
-            <generic-button variant="secondary" (click)="goToGenerator()">
-              {{ 'theoryBankUi.generate' | t }}
+          <!-- HU111: questions are created only in the bank of a course. -->
+          @if (cohortId()) {
+            @if (generatorEnabled) {
+              <generic-button variant="secondary" (click)="goToGenerator()">
+                {{ 'theoryBankUi.generate' | t }}
+              </generic-button>
+            }
+            <generic-button variant="primary" (click)="goToCreateQuestion()">
+              {{ 'theoryBankUi.newQuestion' | t }}
             </generic-button>
+          } @else {
+            <p class="bank-course-hint">{{ 'theoryBankUi.createInCourse' | t }}</p>
           }
-          <generic-button variant="primary" (click)="goToCreateQuestion()">
-            {{ 'theoryBankUi.newQuestion' | t }}
-          </generic-button>
         </div>
       </header>
 
@@ -214,7 +223,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             <generic-button action variant="ghost" (click)="clearSearch()">
               {{ 'theoryBankUi.clearSearch' | t }}
             </generic-button>
-          } @else {
+          } @else if (cohortId()) {
             <generic-button action variant="primary" (click)="goToCreateQuestion()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </generic-button>
@@ -363,6 +372,12 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       .nowrap-cell {
         white-space: nowrap;
       }
+
+      .bank-course-hint {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -374,12 +389,20 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
   protected readonly generatorEnabled = GENERATOR_ENABLED;
 
+  /** HU111: the course whose bank this is, or undefined for the whole bank outside a course. */
+  protected readonly cohortId = routeCohortId();
+
+  /** Moving to another course reuses this page, so the listing follows the course of the route. */
+  private readonly followCourse = effect(() => this.service.useCourse(this.cohortId()));
+
   /** Optional item ID when arriving from question-editor-page upon creation. */
   readonly created = input<string | undefined>();
   readonly createdDismissed = signal(false);
   readonly showCreatedBanner = computed(() => !!this.created() && !this.createdDismissed());
 
   ngOnInit(): void {
+    // Before the first reload, so it never lists the bank of the course seen before.
+    this.service.useCourse(this.cohortId());
     if (this.created()) {
       this.service.resetFilters();
       this.searchInput.set('');
@@ -561,7 +584,10 @@ export class TheoryBankPageComponent implements OnInit {
    * Navigates to create a new question in the bank.
    */
   goToCreateQuestion(): void {
-    void this.router.navigate(['/challenges/theoretical/questions/new']);
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate(newQuestionUrl(cohortId));
+    }
   }
 
   /**
@@ -577,7 +603,7 @@ export class TheoryBankPageComponent implements OnInit {
    */
   onRowClick(row: GenericTableRow): void {
     if (row['itemId']) {
-      void this.router.navigate(['/challenges/theoretical/questions', row['itemId'], 'edit']);
+      void this.router.navigate(editQuestionUrl(String(row['itemId']), this.cohortId()));
     }
   }
 
