@@ -16793,6 +16793,18 @@
       "cardErrors": "Hay errores en las pruebas configuradas.",
       "sandboxInvalid": "La configuración contiene errores según la validación del Sandbox.",
       "sandboxValidating": "Validando la configuración en el Sandbox…"
+    },
+    "yamlPanel": {
+      "open": "Ver YAML y cambios",
+      "title": "YAML y cambios",
+      "subtitle": "Mirá el YAML que se guardaría y qué cambia respecto de la versión guardada.",
+      "compiledTitle": "YAML de esta versión",
+      "diffTitle": "Cambios respecto de lo guardado",
+      "diffLoading": "Cargando el comparador de cambios...",
+      "noChanges": "No hay cambios respecto de la versión guardada.",
+      "lineSummary": "{{ added }} líneas agregadas y {{ removed }} líneas eliminadas.",
+      "neverPublishedTitle": "Todavía no hay una versión guardada",
+      "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar."
     }
   },
   "studentAttempts": {

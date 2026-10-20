@@ -134,6 +134,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     allTouched: autoGradingAllTouchedSignal,
     markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     setLanguage: vi.fn(),
+    compiledYaml: signal('schemaVersion: 1\nprofile: java21-junit\n'),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {

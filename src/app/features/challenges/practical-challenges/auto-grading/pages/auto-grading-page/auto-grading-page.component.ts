@@ -49,6 +49,7 @@ import { serverErrorsText } from '../../data-access/validation/server-error-text
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
+import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /**
@@ -70,6 +71,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     HelpHintComponent,
     DryRunSectionComponent,
     ExecutionLimitsFormComponent,
+    GradingYamlPanelComponent,
     OverlayFocusDirective,
     TestCardsSectionComponent,
     TPipe,
@@ -91,12 +93,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     () => languageDefinition(this.languageCode()).javaTestSelectors,
   );
   readonly gradingYaml = input<string | null>(null);
+  /**
+   * `tests/grading.yml` as the branch already has it committed, or null when the challenge
+   * has no grading file yet. The "Ver YAML y cambios" panel compares the working copy
+   * against it; with null, the panel explains that there is nothing to compare against.
+   */
+  readonly publishedGradingYaml = input<string | null>(null);
   /** Working copy of the template files; the tests section reads its test classes from them. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
   readonly gradingYamlChange = output<string>();
 
   readonly patchError = signal(false);
   readonly drawerOpen = signal(false);
+  readonly yamlDrawerOpen = signal(false);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,

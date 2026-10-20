@@ -458,6 +458,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
                 [testFiles]="draftFiles()"
+                [publishedGradingYaml]="publishedGradingYamlPreview()"
                 (gradingYamlChange)="editContent($event, file.path)"
               />
             } @else {
@@ -812,6 +813,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   readonly gradingFile = computed(() =>
     this.draftFiles().find(file => file.path === GRADING_YAML_PATH),
+  );
+  /**
+   * `tests/grading.yml` of this version, as the branch already has it committed: the
+   * baseline the diff compares the working copy against (HU-9.3-T3, CA1). Null while the
+   * file does not exist yet, which is when the panel explains that there is nothing to
+   * compare against.
+   */
+  readonly publishedGradingYamlPreview = computed(
+    () => this.baseline().find(file => file.path === GRADING_YAML_PATH)?.content ?? null,
   );
   isDirty(path?: string): boolean {
     const baseline = this.baseline();

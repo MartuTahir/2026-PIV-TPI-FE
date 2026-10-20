@@ -1,0 +1,60 @@
+<div class="grading-yaml-panel">
+  <section class="grading-yaml-panel-section" [attr.aria-labelledby]="yamlTitleId">
+    <generic-title [id]="yamlTitleId" [level]="3" tabindex="-1">
+      {{ 'autoGrading.yamlPanel.compiledTitle' | t }}
+    </generic-title>
+    <generic-code-block
+      [code]="compiledYaml()"
+      language="yaml"
+      [filename]="'grading.yml'"
+      [showCopyButton]="true"
+    />
+  </section>
+
+  <section class="grading-yaml-panel-section" [attr.aria-labelledby]="diffTitleId">
+    <generic-title [id]="diffTitleId" [level]="3">
+      {{ 'autoGrading.yamlPanel.diffTitle' | t }}
+    </generic-title>
+
+    @if (hasPublishedVersion()) {
+      @let summary = lineSummary();
+      @if (summary.identical) {
+        <generic-text size="sm" [muted]="true">
+          {{ 'autoGrading.yamlPanel.noChanges' | t }}
+        </generic-text>
+      } @else {
+        <generic-text size="sm" [muted]="true">
+          {{
+            'autoGrading.yamlPanel.lineSummary'
+              | t: { added: summary.addedLines, removed: summary.removedLines }
+          }}
+        </generic-text>
+      }
+
+      <div class="grading-yaml-panel-diff">
+        @defer {
+          <app-monaco-diff-editor
+            class="grading-yaml-panel-editor"
+            [original]="publishedYaml() ?? ''"
+            [modified]="compiledYaml()"
+            language="yaml"
+          />
+        } @placeholder {
+          <div class="grading-yaml-panel-loading">
+            <generic-spinner size="sm" [label]="'autoGrading.yamlPanel.diffLoading' | t" />
+          </div>
+        } @loading {
+          <div class="grading-yaml-panel-loading">
+            <generic-spinner size="sm" [label]="'autoGrading.yamlPanel.diffLoading' | t" />
+          </div>
+        }
+      </div>
+    } @else {
+      <generic-callout tone="info" [title]="'autoGrading.yamlPanel.neverPublishedTitle' | t">
+        <p class="grading-yaml-panel-notice">
+          {{ 'autoGrading.yamlPanel.neverPublishedBody' | t }}
+        </p>
+      </generic-callout>
+    }
+  </section>
+</div>
