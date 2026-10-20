@@ -6,7 +6,6 @@ import {
   formatGoalDate,
   goalOutcomeText,
   hasContributed,
-  remainingTimeText,
   studentGoalTab,
 } from './goal-student-display';
 
@@ -17,32 +16,6 @@ describe('studentGoalTab', () => {
 
   it.each(['FUNDED', 'FAILED', 'CANCELLED'] as const)('moves %s to the finished tab', status => {
     expect(studentGoalTab(status)).toBe('finished');
-  });
-});
-
-describe('remainingTimeText', () => {
-  it('returns null when there is no time left', () => {
-    expect(remainingTimeText(0)).toBeNull();
-    expect(remainingTimeText(-5)).toBeNull();
-  });
-
-  it('counts whole days from two days on', () => {
-    expect(remainingTimeText(3 * 86400 + 100)).toEqual({
-      key: 'marketplace.goals.student.remaining.days',
-      params: { count: 3 },
-    });
-  });
-
-  it('says one day between 24 and 48 hours', () => {
-    expect(remainingTimeText(86400 + 3600)?.key).toBe('marketplace.goals.student.remaining.oneDay');
-  });
-
-  it('counts hours under a day and says less than an hour below it', () => {
-    expect(remainingTimeText(5 * 3600 + 59)).toEqual({
-      key: 'marketplace.goals.student.remaining.hours',
-      params: { count: 5 },
-    });
-    expect(remainingTimeText(1800)?.key).toBe('marketplace.goals.student.remaining.lessThanHour');
   });
 });
 

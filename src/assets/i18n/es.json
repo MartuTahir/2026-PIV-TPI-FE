@@ -4083,11 +4083,18 @@
       "progress": {
         "label": "Progreso de la meta"
       },
+      "remaining": {
+        "days": "quedan {{ count }} días",
+        "oneDay": "queda 1 día",
+        "hours": "quedan {{ count }} horas",
+        "oneHour": "queda 1 hora",
+        "lessThanHour": "queda menos de 1 hora"
+      },
       "manage": {
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
         "subtitle": "Objetivos grupales donde los alumnos colaboran juntando monedas.",
-        "backToCatalog": "Volver a la vitrina",
+        "backToCatalog": "Volver a la gestión de la vitrina",
         "backToGoals": "Volver a metas",
         "create": "Nueva meta",
         "createFirst": "Crear la primera meta",
@@ -4113,9 +4120,6 @@
           "chargesCount": "{{ count }} cargas",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} días restantes",
-          "hoursRemaining": "{{ count }} horas restantes",
-          "minutesRemaining": "{{ count }} minutos restantes",
           "closingAt": "Cierra el {{ date }}"
         },
         "table": {
@@ -4141,7 +4145,6 @@
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
-        "remainingSeconds": "{{ seconds }}s restantes",
         "deadline": {
           "closingSoon": "Cierra pronto",
           "closing": "Cierre en proceso",
@@ -4344,6 +4347,7 @@
         "targetAmountRequired": "El monto objetivo debe ser mayor a 0.",
         "targetAmountPositive": "El monto objetivo debe ser mayor a 0.",
         "targetAmountWhole": "El monto objetivo debe ser un número entero de monedas.",
+        "targetAmountMax": "El monto objetivo no puede superar las {{ max }} monedas.",
         "targetAmountOnlyDownward": "El monto objetivo solo puede reducirse en una meta con aportes.",
         "targetAmountBelowCommitted": "El monto objetivo no puede ser menor a las monedas ya comprometidas.",
         "benefitTypeRequired": "Tenés que elegir un tipo de beneficio.",
@@ -4366,19 +4370,22 @@
         "fixedAmountForbiddenInFree": "El monto fijo no aplica en modalidad libre.",
         "minContributionPositive": "El aporte mínimo debe ser al menos 1 moneda.",
         "minContributionWhole": "El aporte mínimo debe ser un número entero de monedas.",
+        "minContributionMax": "El aporte mínimo no puede superar las {{ max }} monedas.",
         "minContributionExceedsTarget": "El aporte mínimo no puede superar el monto objetivo.",
         "maxPerStudentBelowMin": "El tope por alumno no puede ser inferior al aporte mínimo.",
         "maxPerStudentWhole": "El tope por alumno debe ser un número entero de monedas.",
+        "maxPerStudentMax": "El tope por alumno no puede superar las {{ max }} monedas.",
         "minContributionForbiddenInFixed": "El aporte mínimo no aplica en cuota fija.",
         "maxPerStudentForbiddenInFixed": "El tope por alumno no aplica en cuota fija.",
         "fixedAmountRequiredInFixed": "La cuota fija es obligatoria.",
         "fixedAmountPositive": "La cuota fija debe ser mayor a 0.",
         "fixedAmountWhole": "La cuota fija debe ser un número entero de monedas.",
+        "fixedAmountMax": "La cuota fija no puede superar las {{ max }} monedas.",
         "fixedAmountExceedsTarget": "La cuota fija no puede superar el monto objetivo.",
         "closesAtRequired": "La fecha de cierre es obligatoria.",
         "closesAtInvalid": "La fecha de cierre es inválida.",
         "closesAtMustBeFuture": "La fecha de cierre debe ser posterior a la fecha actual.",
-        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la fecha de publicación.",
+        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la publicación. La fecha máxima es {{ date }}.",
         "immutableWithContributions": "Este parámetro no se puede modificar porque la meta ya tiene aportes.",
         "immutableClosesAtWithContributions": "La fecha de cierre no se puede modificar en una meta con aportes.",
         "onFailureOnlyRefundWithContributions": "La política ante fallo solo puede cambiarse a favor de los alumnos (Reembolso).",
@@ -4434,12 +4441,6 @@
         "contributors": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
-        "remaining": {
-          "days": "quedan {{ count }} días",
-          "oneDay": "queda 1 día",
-          "hours": "quedan {{ count }} h",
-          "lessThanHour": "queda menos de 1 h"
-        },
         "table": {
           "title": "Meta",
           "status": "Estado",

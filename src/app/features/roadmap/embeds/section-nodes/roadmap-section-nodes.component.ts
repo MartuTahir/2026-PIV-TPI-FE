@@ -280,6 +280,9 @@ export class RoadmapSectionNodesComponent {
   /** Biome of a unit that never chose one, as the worlds draw it. */
   protected readonly defaultBiome: Biome = 'Forest';
 
+  /** Name of each node type, written under the node's name in its row. */
+  protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+
   /** Every biome the roadmap draws, with its name. */
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
