@@ -578,12 +578,11 @@ describe('BadgesCatalogPageComponent', () => {
         pendingIcon: false,
       };
       const comp = await open([noCriterion]);
-      const button = editButtons()[0].querySelector('button')!;
+      const note = harness.routeNativeElement!.querySelector('.catalog-card-note');
 
-      expect(button.disabled).toBe(true);
-      expect(button.getAttribute('aria-label')).toBe(
-        'No se puede editar la insignia Sin regla: le falta el criterio de su regla',
-      );
+      // No dead button: the reason is visible text, which a screen reader reads in the card.
+      expect(editButtons()).toHaveLength(0);
+      expect(note?.textContent).toContain('No se puede editar: a su regla le falta el criterio.');
 
       // Reaching it another way does not open a form that could never be saved.
       comp.startEdit(noCriterion);

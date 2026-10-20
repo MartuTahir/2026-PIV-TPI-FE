@@ -1972,7 +1972,7 @@
       "editTitle": "Edit badge",
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
-      "editBlockedAria": "The badge {{ name }} cannot be edited: its rule has no criterion",
+      "editBlocked": "It cannot be edited: its rule has no criterion.",
       "description": "Description",
       "save": "save changes",
       "saving": "saving…",
