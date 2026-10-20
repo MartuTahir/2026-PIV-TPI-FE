@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -49,6 +50,40 @@ import { NotificationFiltersComponent } from '../notification-filters/notificati
 const PANEL_PAGE_SIZE = 20;
 const HISTORY_ROUTE = '/notifications';
 
+/** Item texts the panel clamps to two lines. */
+const CLAMPED_TEXT = '.bell-clamp';
+
+/** Whether a rendered item has a title or body cut by the two-line clamp. */
+export function isClamped(item: Element): boolean {
+  return [...item.querySelectorAll<HTMLElement>(CLAMPED_TEXT)].some(
+    text => text.scrollHeight > text.clientHeight + 1,
+  );
+}
+
+/** Items in the lower half of the panel open their full card upwards, so it stays visible. */
+function opensAbove(item: Element): boolean {
+  const panel = item.closest('.bell-panel');
+  if (!panel) return false;
+  const itemBox = item.getBoundingClientRect();
+  const panelBox = panel.getBoundingClientRect();
+  return itemBox.top - panelBox.top > panelBox.bottom - itemBox.bottom;
+}
+
+/** Focus that came from the keyboard; a mouse click already shows the card through hover. */
+function isKeyboardFocus(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
+/** Item whose full text floats over the list, and whether it opens upwards. */
+interface PeekState {
+  readonly id: string;
+  readonly above: boolean;
+}
+
 /**
  * Bell trigger and floating history panel, with the compact filters. The kit GenericPopover
  * anchors the panel and handles Escape, outside clicks and the focus return to the bell.
@@ -65,6 +100,7 @@ const HISTORY_ROUTE = '/notifications';
     GenericEmptyState,
     GenericPopover,
     GenericSpinner,
+    NgTemplateOutlet,
     CountBubbleDirective,
     NotificationFiltersComponent,
     TPipe,
@@ -93,6 +129,12 @@ export class NotificationBellComponent {
 
   /** ID of the notification currently executing a direct action, or null if none. */
   protected readonly executingActionId = signal<string | null>(null);
+
+  /**
+   * Full card of a clamped item, shown over the list while the pointer is on the item or the
+   * item has keyboard focus.
+   */
+  protected readonly peek = signal<PeekState | null>(null);
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
@@ -140,6 +182,7 @@ export class NotificationBellComponent {
    * Escape or a click outside, which also returns the focus to the bell) closes the panel.
    */
   onOpenChange(open: boolean): void {
+    this.peek.set(null);
     if (!open) {
       this.service.closePanel();
       return;
@@ -191,7 +234,26 @@ export class NotificationBellComponent {
     return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
   }
 
+  /** Shows the full card of an item whose title or body is cut. */
+  showPeek(item: UserNotification, event: Event): void {
+    const element = event.currentTarget;
+    if (!(element instanceof Element)) return;
+    if (event.type === 'focus' && !isKeyboardFocus(element)) return;
+    if (!isClamped(element)) {
+      this.peek.set(null);
+      return;
+    }
+    this.peek.set({ id: item.id, above: opensAbove(element) });
+  }
+
+  hidePeek(item: UserNotification): void {
+    if (this.peek()?.id === item.id) {
+      this.peek.set(null);
+    }
+  }
+
   openItem(item: UserNotification): void {
+    this.peek.set(null);
     this.service.markAsRead(item.id);
     this.service.closePanel();
     // A chat notice opens this panel on its conversation, including the mentioned message.

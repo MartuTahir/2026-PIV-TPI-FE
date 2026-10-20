@@ -115,7 +115,7 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('400 de 1000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
-    expect(text()).toContain('quedan 2 h');
+    expect(text()).toContain('quedan 2 horas');
   });
 
   it('lists the contribution rules of a free goal', () => {

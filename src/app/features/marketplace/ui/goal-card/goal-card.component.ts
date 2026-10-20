@@ -11,15 +11,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
-import {
-  goalDeadlineState,
-  goalOverTargetPercent,
-  goalRemainingMs,
-} from '../../data-access/goal-deadline';
+import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
+import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
-
-const MINUTE_MS = 60_000;
 
 /** Tone mapping for goal lifecycle status badges. */
 export const GOAL_STATUS_TONE: Record<
@@ -105,8 +101,8 @@ export const GOAL_STATUS_TONE: Record<
           <div class="progress-labels">
             <span class="coins-progress">
               <generic-icon name="coin" [size]="14" />
-              <strong>{{ goal().confirmedAmount }}</strong>
-              / {{ goal().targetAmount }}
+              <strong>{{ coins(goal().confirmedAmount) }}</strong>
+              / {{ coins(goal().targetAmount) }}
             </span>
             <span class="percent">{{ displayPercent() }}%</span>
           </div>
@@ -122,13 +118,16 @@ export const GOAL_STATUS_TONE: Record<
         <div class="meta-row">
           <span class="contributors">
             <generic-icon name="users" [size]="14" />
-            {{ 'marketplace.goals.manage.detail.stats.contributors' | t }}:
+            {{ 'marketplace.goals.manage.table.contributors' | t }}:
             <strong>{{ goal().contributorsCount }}</strong>
           </span>
 
           <span class="deadline">
             <generic-icon name="clock" [size]="14" />
-            {{ deadlineLabel() }}
+            {{ deadlineDate() }}
+            @if (remainingLabel(); as remaining) {
+              <span class="deadline-remaining">({{ remaining }})</span>
+            }
           </span>
         </div>
 
@@ -222,11 +221,15 @@ export class GoalCardComponent {
   /** The real percentage once the target is passed; tpi-market caps `progressPercent` at 100. */
   readonly displayPercent = computed(() => this.overTargetPercent() ?? this.goal().progressPercent);
 
-  readonly deadlineLabel = computed(() => {
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
+
+  readonly deadlineDate = computed(() => {
     this.i18n.lang();
     const g = this.goal();
     const date = parseMarketDateTime(g.closesAt);
-    const formattedDate = date
+    return date
       ? date.toLocaleDateString(this.i18n.locale(), {
           day: '2-digit',
           month: 'short',
@@ -235,28 +238,12 @@ export class GoalCardComponent {
           minute: '2-digit',
         })
       : g.closesAt;
-
-    const remainingMs = goalRemainingMs(g, this.now());
-    const state = this.deadlineState();
-    if ((state === 'RUNNING' || state === 'CLOSING_SOON') && remainingMs && remainingMs > 0) {
-      return `${formattedDate} (${this.remainingText(remainingMs)})`;
-    }
-    return formattedDate;
   });
 
-  /** Days while more than one is left, then hours, and minutes for the last two hours. */
-  private remainingText(remainingMs: number): string {
-    const minutes = Math.floor(remainingMs / MINUTE_MS);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-    if (days > 1) {
-      return this.i18n.t('marketplace.goals.manage.units.daysRemaining', { count: days });
-    }
-    if (hours >= 2) {
-      return this.i18n.t('marketplace.goals.manage.units.hoursRemaining', { count: hours });
-    }
-    return this.i18n.t('marketplace.goals.manage.units.minutesRemaining', {
-      count: Math.max(1, minutes),
-    });
-  }
+  /** Time left of an OPEN goal on the page clock, with the same wording as the detail page. */
+  readonly remainingLabel = computed(() => {
+    this.i18n.lang();
+    const remaining = goalRemainingTimeText(this.goal(), this.now());
+    return remaining ? this.i18n.t(remaining.key, remaining.params) : null;
+  });
 }

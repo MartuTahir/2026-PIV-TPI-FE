@@ -4,6 +4,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { GenericButtonStyle, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 
 interface StudentAttendanceTab {
@@ -21,12 +23,23 @@ interface StudentAttendanceTab {
 @Component({
   selector: 'app-attendance-student-layout-page',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, GenericButtonStyle, GenericTitle, TPipe],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    GenericButtonStyle,
+    GenericTitle,
+    HelpHintComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="attendance">
       <header class="page-header">
-        <generic-title [level]="1">{{ 'courses.attendance.mine.title' | t }}</generic-title>
+        <div class="title-row">
+          <generic-title [level]="1">{{ 'courses.attendance.mine.title' | t }}</generic-title>
+          <app-help-hint [topic]="help.attendancePercent" />
+        </div>
         <nav class="tabs" [attr.aria-label]="'courses.attendance.nav.aria' | t">
           @for (tab of tabs; track tab.path) {
             <a
@@ -66,6 +79,14 @@ interface StudentAttendanceTab {
       gap: 1rem;
     }
 
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     .tabs {
       display: flex;
       flex-wrap: wrap;
@@ -79,6 +100,9 @@ interface StudentAttendanceTab {
   `,
 })
 export class AttendanceStudentLayoutPageComponent {
+  /** Help of the attendance percentage, the same one the teaching staff reads. */
+  protected readonly help = COURSES_HELP_TOPICS;
+
   private readonly facade = inject(CohortContextFacade);
 
   /** Cohort bound from the route; the facade covers a router that does not inherit params. */

@@ -127,4 +127,23 @@ export class HttpBadgesAdapter extends BadgesDataPort {
         this.fail('create'),
       );
   }
+
+  override update(
+    courseCohortId: string,
+    badgeId: string,
+    dto: NewBadge,
+  ): Observable<BadgeCatalog> {
+    const body = toBackendBadgeRequest(dto);
+    return this.http
+      .put<ApiResponse<BackendBadgeResponse>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendBadgeResponse>) =>
+          backendBadgeToBadgeCatalog(response.data),
+        ),
+        this.fail('update'),
+      );
+  }
 }
