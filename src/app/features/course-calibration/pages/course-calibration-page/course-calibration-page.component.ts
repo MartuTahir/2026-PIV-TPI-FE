@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 
-import { GenericBackLink, GenericSkeleton, GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericSkeleton, GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CalibrationRunsTabComponent } from './calibration-runs-tab/calibration-runs-tab.component';
 import { GoldenSetVersionsTabComponent } from './golden-set-versions-tab/golden-set-versions-tab.component';
@@ -25,11 +26,12 @@ const TABS: readonly CalibrationTab[] = ['calibration', 'rubric', 'golden-set'];
   selector: 'app-course-calibration-page',
   imports: [
     CalibrationRunsTabComponent,
-    GenericBackLink,
+    GenericButtonStyle,
     GenericSkeleton,
     GenericTabs,
     GoldenSetVersionsTabComponent,
     RubricVersionsTabComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './course-calibration-page.component.html',
@@ -41,15 +43,16 @@ export class CourseCalibrationPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
 
   readonly courseId = computed<string | null>(() => this.facade.cohort()?.id ?? null);
+  /**
+   * The AI governance console (alerts and the calibration state of this course) is for the same
+   * roles that open it; this is the way to it from the interface, besides an alert's own link.
+   */
+  readonly canSeeAiGovernance = computed(() => this.permissions.can('viewIaGovernanceAlerts'));
   /** Read-only teachers and archived cohorts see everything and change nothing. */
   readonly canWrite = this.facade.canWrite;
-
-  readonly backHref = computed(() => {
-    const id = this.courseId();
-    return id ? `/courses/${id}/settings` : '/courses';
-  });
 
   private readonly tabParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('tab'))),

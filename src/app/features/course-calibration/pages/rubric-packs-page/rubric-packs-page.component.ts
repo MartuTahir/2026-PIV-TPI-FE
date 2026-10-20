@@ -10,7 +10,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -25,6 +24,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { failureAnswer } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import { PACK_NAME_MAX } from '../../data-access/catalogs.models';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Rubric packs of a course (`/courses/:cohortId/settings/calibration/rubric-packs`).
@@ -36,7 +36,7 @@ import { PACK_NAME_MAX } from '../../data-access/catalogs.models';
 @Component({
   selector: 'app-rubric-packs-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -66,6 +66,9 @@ export class RubricPacksPageComponent {
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
   );
+
+  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
 
   readonly name = signal('');
   readonly creating = signal(false);

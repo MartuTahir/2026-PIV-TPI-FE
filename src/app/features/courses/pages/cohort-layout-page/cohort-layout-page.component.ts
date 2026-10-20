@@ -97,7 +97,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          (back)="goBack()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
           (manageInvitations)="goToInvitations(currentCohort.id)"

@@ -128,14 +128,12 @@ describe('CatalogManagePageComponent', () => {
     expect(element().querySelector('h1')?.textContent).toContain('Catálogo');
   });
 
-  it('links back to the vitrinas list', async () => {
+  it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
     await renderAs('PROFESSOR');
     http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    const back = element().querySelector<HTMLAnchorElement>('a.back');
-    expect(back?.textContent).toContain('Vitrinas');
-    expect(back?.getAttribute('href')).toBe('/marketplace');
+    expect(element().querySelector('a.back')).toBeNull();
   });
 
   const managementOffers = [
@@ -366,11 +364,10 @@ describe('CatalogManagePageComponent', () => {
       expect(status()).toBe('Ninguna oferta coincide con esos filtros.');
     });
 
-    it('groups the back link and the heading in one header block', async () => {
+    it('keeps the heading in its own header block', async () => {
       await renderOffers();
 
       const block = element().querySelector('.head-block');
-      expect(block?.querySelector('a.back')).not.toBeNull();
       expect(block?.querySelector('h1')).not.toBeNull();
     });
 

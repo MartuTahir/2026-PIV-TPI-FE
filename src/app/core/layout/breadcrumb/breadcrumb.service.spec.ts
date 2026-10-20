@@ -1,9 +1,11 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { Role } from '../../models/auth.model';
+import { TokenStoreService } from '../../services/token-store.service';
 import { BreadcrumbService } from './breadcrumb.service';
 
 @Component({ template: '' })
@@ -65,5 +67,59 @@ describe('BreadcrumbService', () => {
       service.bindPageCrumbs(() => [{ label: 'Programación IV' }]),
     );
     expect(service.items().at(-1)?.label).toBe('Programación IV');
+  });
+
+  it('sends the crumb of a grouping route to its breadcrumbPath, not to its own URL', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            children: [
+              {
+                path: '',
+                title: 'Grupo',
+                data: { breadcrumbPath: '/area/lista' },
+                children: [
+                  { path: 'lista', component: PageStub, title: 'Grupo' },
+                  { path: 'detalle', component: PageStub, title: 'Detalle' },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/area/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+
+    service.go(service.items()[0]);
+    await vi.waitFor(() => expect(router.url).toBe('/area/lista'));
+  });
+
+  it.each<[Role, string[]]>([
+    ['ADMIN', ['Monitoreo', 'Alertas de IA']],
+    ['PROFESSOR', ['Alertas de IA']],
+  ])('takes the section from the menu of the %s session', async (role, expected) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'admin/ia-governance',
+            children: [{ path: 'alerts', component: PageStub, title: 'Alertas de IA' }],
+          },
+        ]),
+        provideFakeI18n({ 'admin.backoffice.groups.monitoring': 'Monitoreo' }),
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => [role] } },
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/admin/ia-governance/alerts');
+
+    expect(service.items().map(item => item.label)).toEqual(expected);
   });
 });

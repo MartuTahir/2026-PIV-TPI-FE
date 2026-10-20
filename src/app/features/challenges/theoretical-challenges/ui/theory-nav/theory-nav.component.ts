@@ -1,11 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import {
-  GenericBackLink,
-  GenericNavTabItem,
-  GenericNavTabLink,
-  GenericNavTabs,
-} from '@2026-p4-fe/ui';
+import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { GENERATOR_ENABLED } from '../../generator-flag';
@@ -16,16 +11,8 @@ import { GENERATOR_ENABLED } from '../../generator-flag';
  */
 @Component({
   selector: 'app-theory-nav',
-  imports: [
-    GenericBackLink,
-    GenericNavTabLink,
-    GenericNavTabs,
-    RouterLink,
-    RouterLinkActive,
-    TPipe,
-  ],
+  imports: [GenericNavTabLink, GenericNavTabs, RouterLink, RouterLinkActive, TPipe],
   template: `
-    <generic-back-link class="back" link="/challenges" [label]="'theoryNav.back' | t" />
     <generic-nav-tabs class="theory-nav" [items]="items()" [navLabel]="'theoryNav.aria' | t">
       <ng-template genericNavTabLink let-item>
         <a
@@ -45,11 +32,6 @@ import { GENERATOR_ENABLED } from '../../generator-flag';
       :host {
         display: block;
         min-width: 0;
-      }
-
-      .back {
-        display: inline-block;
-        margin-bottom: var(--space-2);
       }
 
       .theory-nav {

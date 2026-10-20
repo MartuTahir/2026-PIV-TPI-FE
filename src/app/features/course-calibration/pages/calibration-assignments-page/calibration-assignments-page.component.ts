@@ -10,7 +10,6 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -44,7 +43,6 @@ const DAY_MS = 24 * HOUR_MS;
 @Component({
   selector: 'app-calibration-assignments-page',
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -76,9 +74,6 @@ export class CalibrationAssignmentsPageComponent {
   readonly assignments = this.status.assignmentsResource(() => this.courseId());
   readonly pending = this.status.pendingResource(() => this.courseId());
 
-  readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=calibration`,
-  );
   readonly assignmentItems = computed(() => this.assignments.value()?.items ?? []);
   readonly pendingItems = computed(() => this.pending.value()?.items ?? []);
   /** How many challenges already have their grading run fixed. */

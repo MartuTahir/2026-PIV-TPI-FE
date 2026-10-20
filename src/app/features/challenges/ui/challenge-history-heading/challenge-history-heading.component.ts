@@ -1,19 +1,16 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { GenericBackLink, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 @Component({
   selector: 'app-challenge-history-heading',
-  imports: [GenericBackLink, GenericTitle, TPipe],
+  imports: [BackLinkComponent, GenericTitle, TPipe],
   template: `
     <div class="breadcrumbs">
-      <generic-back-link
-        [href]="backHref()"
-        [label]="'challengeHistory.back' | t"
-        (click)="$event.preventDefault(); back.emit()"
-      />
+      <app-back-link [to]="backHref()" [label]="'challengeHistory.back' | t" />
     </div>
     <header>
       <generic-title [level]="1">{{ 'challengeHistory.title' | t }}</generic-title>
@@ -38,5 +35,4 @@ export class ChallengeHistoryHeadingComponent {
   readonly version = input('');
   readonly challengeType = input('');
   readonly backHref = input('/challenges');
-  readonly back = output<void>();
 }

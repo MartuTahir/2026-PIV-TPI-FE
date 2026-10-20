@@ -14,7 +14,7 @@ import { Router } from '@angular/router';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 
 import {
-  GenericBackLink,
+  GenericButtonStyle,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -45,6 +45,7 @@ import {
   IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Anchor levels of a dimension, low to high. */
 export const LEVELS = ['low', 'medium', 'high'] as const;
@@ -79,7 +80,8 @@ function withAllAnchors(dimension: RubricDimension): RubricDimension {
 @Component({
   selector: 'app-rubric-editor-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
+    GenericButtonStyle,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -155,6 +157,9 @@ export class RubricEditorPageComponent {
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
   );
+
+  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
   /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
   readonly state = computed(() => this.rubric.value()?.state ?? null);
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');

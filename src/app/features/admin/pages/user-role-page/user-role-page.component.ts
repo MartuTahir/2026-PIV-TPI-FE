@@ -19,7 +19,6 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -35,7 +34,6 @@ import {
     NgTemplateOutlet,
     SidePanelComponent,
     GenericCard,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericRadioGroup,

@@ -61,3 +61,8 @@
   padding: 0;
   list-style: none;
 }
+
+/* The way back sits at the start, above the title, not centered in the grid. */
+.header > a {
+  justify-self: start;
+}

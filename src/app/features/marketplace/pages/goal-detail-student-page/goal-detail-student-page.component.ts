@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -61,7 +60,6 @@ const LONG_TITLE_LENGTH = 60;
   selector: 'app-goal-detail-student-page',
   providers: [GoalContributionSubmissionService],
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -87,11 +85,6 @@ const LONG_TITLE_LENGTH = 60;
 
     <section class="detail-page">
       <div class="head-block">
-        <generic-back-link
-          [link]="['/marketplace/course', courseId(), 'goals']"
-          [label]="'marketplace.goals.student.backToGoals' | t"
-        />
-
         <header class="page-head">
           <h2 class="page-title" [class.is-long]="longTitle()">
             {{ goal()?.title ?? ('marketplace.goals.student.title' | t) }}

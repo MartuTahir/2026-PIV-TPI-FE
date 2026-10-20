@@ -51,8 +51,9 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   template: `
     @if (activeGroup()) {
       <header class="section-header">
-        <!-- One section left to choose from is no choice: the top bar breadcrumb already says where it is. -->
-        @if (tabs().length > 1) {
+        <!-- One section left to choose from is no choice: the top bar breadcrumb already says where it is.
+             A screen that hangs from a section has no tabs either: its crumb is the way back. -->
+        @if (tabs().length > 1 && !onDetail()) {
           <generic-nav-tabs
             [items]="tabs()"
             [activeId]="activeRoute()"
@@ -139,6 +140,19 @@ export class BackofficeShellComponent {
       .sort((a, b) => prefixOf(b).length - prefixOf(a).length)
       .find(section => path === prefixOf(section) || path.startsWith(`${prefixOf(section)}/`));
     return match?.id ?? '';
+  });
+
+  /**
+   * Whether the screen on display hangs from a section (a record, a form, a run): it keeps the
+   * group of its section but not the tabs, so the page title is the one thing to read first.
+   */
+  protected readonly onDetail = computed(() => {
+    const path = this.url().split(/[?#]/)[0];
+    const section = SECTIONS.find(candidate => candidate.id === this.activeId());
+    return (
+      SUB_SCREENS.some(screen => matchScreen(path, screen.segments) !== null) ||
+      (section !== undefined && path.startsWith(`${section.route}/`))
+    );
   });
 
   /** Route of the active section; the id of its tab, so a guard that holds the navigation back

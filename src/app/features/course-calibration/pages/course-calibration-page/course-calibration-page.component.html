@@ -1,10 +1,24 @@
 <section class="page" aria-labelledby="course-calibration-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.back' | t" />
     <h2 id="course-calibration-title">{{ 'courses.calibration.title' | t }}</h2>
     <p class="intro">{{ 'courses.calibration.intro' | t }}</p>
     @if (!canWrite()) {
       <p class="read-only">{{ 'courses.calibration.readOnly' | t }}</p>
+    }
+    @if (canSeeAiGovernance() && courseId(); as id) {
+      <nav class="links" [attr.aria-label]="'courses.calibration.aiLinksAria' | t">
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="['/admin/ia-governance/calibration', id]"
+        >
+          {{ 'courses.calibration.aiStatusLink' | t }}
+        </a>
+        <a genericButton variant="secondary" size="sm" routerLink="/admin/ia-governance/alerts">
+          {{ 'courses.calibration.aiAlertsLink' | t }}
+        </a>
+      </nav>
     }
   </header>
 

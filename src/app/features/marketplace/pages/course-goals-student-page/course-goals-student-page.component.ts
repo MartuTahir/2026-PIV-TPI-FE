@@ -14,7 +14,6 @@ import {
 import { Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -56,7 +55,6 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
 @Component({
   selector: 'app-course-goals-student-page',
   imports: [
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -80,11 +78,6 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
 
     <section class="goals-page">
       <div class="head-block">
-        <generic-back-link
-          [link]="['/marketplace/course', courseId()]"
-          [label]="'marketplace.goals.student.backToHub' | t"
-        />
-
         <header class="page-head">
           <div class="head-text">
             <h2 class="page-title">{{ 'marketplace.goals.student.title' | t }}</h2>

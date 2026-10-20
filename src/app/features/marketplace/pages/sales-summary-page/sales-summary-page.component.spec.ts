@@ -276,14 +276,12 @@ describe('SalesSummaryPageComponent', () => {
     expect(dateInput('Hasta').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('links back to the course catalog', async () => {
+  it('has no back link of its own: the breadcrumb goes up to the catalog', async () => {
     await renderAs('PROFESSOR');
     http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
     await settle();
 
-    const back = elementOf(fixture).querySelector<HTMLAnchorElement>('a.back');
-    expect(back?.getAttribute('href')).toBe('/marketplace/manage/C1');
-    expect(back?.textContent).toContain('Volver a la gestión');
+    expect(elementOf(fixture).querySelector('a.back')).toBeNull();
   });
 
   describe('offers pagination', () => {

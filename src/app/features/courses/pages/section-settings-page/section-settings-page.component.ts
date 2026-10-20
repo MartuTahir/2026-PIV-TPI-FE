@@ -91,11 +91,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
             <p>{{ current.title }}</p>
           }
         </div>
-        <div class="header-actions">
-          <generic-button variant="ghost" size="sm" (click)="goBack()">
-            {{ 'courses.sectionSettings.back' | t }}
-          </generic-button>
-        </div>
       </header>
 
       @if (nodeReturnUrl()) {
@@ -249,11 +244,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       min-height: 18rem;
       place-items: center;
     }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
     .restriction-loading {
       display: grid;
       padding: 2rem;
@@ -288,9 +278,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       .page-header {
         align-items: flex-start;
         flex-direction: column;
-      }
-      .header-actions {
-        width: 100%;
       }
       .restrictions-footer {
         align-items: flex-start;

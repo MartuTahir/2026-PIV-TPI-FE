@@ -6,9 +6,13 @@ import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
 
-/** Path (relative to /roadmap) of the home of the current mock role. */
+/**
+ * Where `/roadmap` goes: the teacher home, relative to /roadmap, or Courses for a student, whose
+ * former home only redirects there. Redirecting to the `student` path instead chains two redirects
+ * and the router leaves a blank screen.
+ */
 function homeOfCurrentRole(): string {
-  return inject(RoadmapRoleService).role() === 'TEACHER' ? 'teacher' : 'student';
+  return inject(RoadmapRoleService).role() === 'TEACHER' ? 'teacher' : '/courses';
 }
 
 /**

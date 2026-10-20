@@ -64,6 +64,7 @@ import {
   CourseSwitcherComponent,
   SwitchableCourse,
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
@@ -92,6 +93,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 @Component({
   selector: 'app-accounting-page',
   imports: [
+    BackLinkComponent,
     TPipe,
     NgTemplateOutlet,
     RouterLink,

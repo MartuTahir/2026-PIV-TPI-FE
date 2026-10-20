@@ -7,7 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
@@ -38,7 +38,6 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   selector: 'app-publish-goal-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
@@ -53,13 +52,6 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     } @else {
       <section class="editor-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToGoals' | t }}
-          </a>
           <header>
             <h1>{{ 'marketplace.goals.manage.createTitle' | t }}</h1>
             <p class="subtitle">{{ subtitle() }}</p>

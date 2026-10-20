@@ -13,7 +13,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericCallout,
   GenericCard,
@@ -30,6 +29,7 @@ import {
   AttemptReviewService,
   AttemptReviewSource,
 } from '../../data-access/attempt-review.service';
+import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -100,8 +100,8 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
 @Component({
   selector: 'app-attempt-review-page',
   imports: [
+    BackLinkComponent,
     StatementViewComponent,
-    GenericBackLink,
     GenericBadge,
     GenericCallout,
     GenericCard,
@@ -112,7 +112,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   ],
   template: `
     <main class="review-page">
-      <generic-back-link [link]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
+      <app-back-link [to]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>

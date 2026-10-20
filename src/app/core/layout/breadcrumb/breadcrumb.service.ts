@@ -6,7 +6,8 @@ import { filter, map } from 'rxjs';
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../i18n';
-import { NAVIGATION_BY_ROLE, isNavItemActive } from '../navigation/navigation';
+import { TokenStoreService } from '../../services/token-store.service';
+import { NAVIGATION_BY_ROLE, isNavItemActive, primaryRole } from '../navigation/navigation';
 
 const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
@@ -27,13 +28,15 @@ export interface PageCrumb {
  *
  * Built from the router: the shell section that owns the URL, then every route of the active
  * branch that declares a `title` (resolved at navigation time, so it follows the language on the
- * next navigation). A page whose label comes from loaded data (a course name) adds it with
+ * next navigation). A route that only groups others sets `data: { breadcrumbPath }` so its crumb
+ * goes to the screen it stands for, not to the URL it happens to sit at. A page whose label comes from loaded data (a course name) adds it with
  * `bindPageCrumbs`.
  */
 @Injectable({ providedIn: 'root' })
 export class BreadcrumbService {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly tokenStore = inject(TokenStoreService);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -53,9 +56,10 @@ export class BreadcrumbService {
     this.paths.clear();
     const trail: PageCrumb[] = [];
 
-    const section = Object.values(NAVIGATION_BY_ROLE)
-      .flatMap(nav => [...nav.primary, ...nav.secondary])
-      .find(item => isNavItemActive(item, url));
+    // The menu of this session: a section of another role's menu (the Backoffice groups, for a
+    // professor on a screen both open) is not one the user can see, so it is not in their trail.
+    const menu = NAVIGATION_BY_ROLE[primaryRole(this.tokenStore.roles())];
+    const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     if (section && !HOME_PATHS.has(section.path))
       trail.push({ label: this.i18n.t(section.labelKey), path: section.path });
@@ -98,7 +102,9 @@ export class BreadcrumbService {
 
   private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
-    const own = node.title ? [{ label: node.title, path: `/${path}` }] : [];
+    // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
+    const target = node.routeConfig?.data?.['breadcrumbPath'] as string | undefined;
+    const own = node.title ? [{ label: node.title, path: target ?? `/${path}` }] : [];
     return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
   }
 }

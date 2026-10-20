@@ -230,9 +230,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
   });
 
-  it('links back to the course market', () => {
-    const back = native().querySelector('generic-back-link a');
-    expect(back?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026');
-    expect(back?.textContent).toContain('Volver al mercado del curso');
+  it('has no back link of its own: the breadcrumb goes up to the course market', () => {
+    expect(native().querySelector('generic-back-link')).toBeNull();
   });
 });

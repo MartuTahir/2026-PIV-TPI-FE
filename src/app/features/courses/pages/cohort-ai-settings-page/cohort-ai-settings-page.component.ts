@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericBackLink, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -20,13 +20,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
  */
 @Component({
   selector: 'app-cohort-ai-settings-page',
-  imports: [
-    GenericBackLink,
-    GenericSkeleton,
-    LlmFunctionsPanelComponent,
-    LlmProvidersPanelComponent,
-    TPipe,
-  ],
+  imports: [GenericSkeleton, LlmFunctionsPanelComponent, LlmProvidersPanelComponent, TPipe],
   templateUrl: './cohort-ai-settings-page.component.html',
   styleUrl: './cohort-ai-settings-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,12 +40,6 @@ export class CohortAiSettingsPageComponent {
   readonly scope = computed<LlmScope | null>(() => {
     const id = this.facade.cohort()?.id;
     return id ? { kind: 'course', courseId: id } : null;
-  });
-
-  /** Back to Curso → Configuración, where the AI card links here from. */
-  readonly backHref = computed(() => {
-    const id = this.facade.cohort()?.id;
-    return id ? `/courses/${id}/settings` : '/courses';
   });
 
   /** The course evaluator waits for the course calibration: open that page. */

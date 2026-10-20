@@ -65,10 +65,6 @@ import {
   template: `
     <section class="detail-page">
       <nav class="detail-top-nav" [attr.aria-label]="'courses.sectionDetail.navAria' | t">
-        <generic-button variant="ghost" size="sm" (click)="goBack()">
-          {{ 'courses.sectionDetail.back' | t }}
-        </generic-button>
-
         @if (section()) {
           <generic-button
             variant="primary"
@@ -221,7 +217,7 @@ import {
     .detail-top-nav {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 0.75rem;
       flex-wrap: wrap;
     }
@@ -546,14 +542,5 @@ export class CohortSectionDetailPageComponent {
 
   goToCourses(): void {
     void this.router.navigate(['/courses']);
-  }
-
-  goBack(): void {
-    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
-    if (cohortId) {
-      void this.router.navigate(['/courses', cohortId, 'general']);
-    } else {
-      void this.router.navigate(['/courses']);
-    }
   }
 }

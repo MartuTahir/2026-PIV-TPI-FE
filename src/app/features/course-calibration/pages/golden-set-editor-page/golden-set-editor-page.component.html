@@ -1,9 +1,6 @@
 <section class="page" aria-labelledby="golden-set-editor-title">
   <header class="header">
-    <generic-back-link
-      [href]="backHref()"
-      [label]="'courses.calibration.goldenSetEditor.back' | t"
-    />
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.goldenSetEditor.back' | t" />
     @if (detail.value(); as version) {
       <div class="title-row">
         <h2 id="golden-set-editor-title">{{ version.name }}</h2>

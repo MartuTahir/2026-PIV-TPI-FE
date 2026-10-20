@@ -125,18 +125,6 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
   });
 
-  it('navigates back to the sections list', () => {
-    const router = TestBed.inject(Router);
-    let navigated: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      navigated = [...commands];
-      return Promise.resolve(true);
-    };
-
-    component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
-  });
-
   it('navigates to roadmap when openInRoadmap is called', () => {
     const router = TestBed.inject(Router);
     let navigated: unknown[] = [];

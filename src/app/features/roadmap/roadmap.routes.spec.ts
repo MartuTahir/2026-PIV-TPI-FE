@@ -1,4 +1,5 @@
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -7,6 +8,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { provideSessionRole } from './data-access/session/roadmap-role.testing';
 import { ROADMAP_ROUTES } from './roadmap.routes';
+
+@Component({ template: '' })
+class CoursesStub {}
 
 describe('ROADMAP_ROUTES', () => {
   beforeEach(() => {
@@ -52,4 +56,20 @@ describe('ROADMAP_ROUTES', () => {
       expect(() => TestBed.inject(RoadmapDataPort)).toThrow();
     },
   );
+});
+
+describe('ROADMAP_ROUTES for a student', () => {
+  it('sends the feature root straight to Courses, not to a blank screen', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: 'courses', component: CoursesStub }, ...ROADMAP_ROUTES]),
+        provideSessionRole('student'),
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/');
+
+    expect(TestBed.inject(Router).url).toBe('/courses');
+  });
 });

@@ -10,5 +10,9 @@ export const AI_TUTOR_ROUTES: Routes = [
     title: () => inject(I18nPort).t('navbar.items.aiTutor'),
     component: AiChatPageComponent,
   },
-  { path: ':challengeId/chat', component: AiChatPageComponent },
+  {
+    path: ':challengeId/chat',
+    title: () => inject(I18nPort).t('navbar.items.aiTutor'),
+    component: AiChatPageComponent,
+  },
 ];

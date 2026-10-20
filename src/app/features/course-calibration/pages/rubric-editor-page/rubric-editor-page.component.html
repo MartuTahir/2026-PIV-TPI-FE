@@ -1,6 +1,6 @@
 <section class="page" aria-labelledby="rubric-editor-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.rubricEditor.back' | t" />
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.rubricEditor.back' | t" />
     <div class="title-row">
       <h2 id="rubric-editor-title">{{ 'courses.calibration.rubricEditor.title' | t }}</h2>
       @if (rubric.value(); as version) {

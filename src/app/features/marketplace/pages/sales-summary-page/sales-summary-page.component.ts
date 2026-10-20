@@ -8,7 +8,6 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
 
@@ -36,7 +35,6 @@ const PERIOD_DEBOUNCE_MS = 400;
 @Component({
   selector: 'app-sales-summary-page',
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
     GenericInput,
@@ -54,15 +52,6 @@ const PERIOD_DEBOUNCE_MS = 400;
       <section class="sales">
         <div class="top">
           <div class="head-block">
-            <!-- ui-kit#104: GenericBackLink has no routerLink; ui-kit#103: no arrow-left icon -->
-            <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
-              <!-- ui-kit#103 -->
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m12 19-7-7 7-7" />
-                <path d="M19 12H5" />
-              </svg>
-              {{ 'salesSummary.back' | t }}
-            </a>
             <header>
               <h1>{{ 'salesSummary.title' | t }}</h1>
               <p class="subtitle">{{ 'salesSummary.subtitle' | t }}</p>

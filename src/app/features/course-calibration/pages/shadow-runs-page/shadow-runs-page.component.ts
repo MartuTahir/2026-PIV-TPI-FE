@@ -12,7 +12,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -72,7 +71,6 @@ const STATE_TONE: Record<ShadowState, Tone> = {
 @Component({
   selector: 'app-shadow-runs-page',
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -106,10 +104,6 @@ export class ShadowRunsPageComponent {
   /** 404 means the course has no active calibration: nothing to compare with yet. */
   readonly noActive = computed(() => isNotFound(this.active.error()));
   readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
-
-  readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=calibration`,
-  );
 
   /** The last runs that loaded: a failed check keeps them on screen while polling recovers. */
   private readonly knownRuns = linkedSignal<ShadowRun[] | undefined, ShadowRun[]>({

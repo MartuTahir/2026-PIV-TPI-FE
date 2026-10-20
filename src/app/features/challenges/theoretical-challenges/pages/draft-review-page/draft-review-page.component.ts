@@ -11,7 +11,6 @@ import {
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -77,7 +76,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
   imports: [
     TPipe,
     DraftQuestionCardComponent,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -90,10 +88,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
   template: `
     <app-theory-nav />
     <main class="review-page">
-      <generic-back-link
-        link="/challenges/theoretical/generator"
-        [label]="'theoretical.draftReview.back' | t"
-      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>

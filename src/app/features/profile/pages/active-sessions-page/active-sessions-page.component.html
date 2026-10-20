@@ -1,11 +1,7 @@
 <div class="page">
   <header class="page-header">
     <div>
-      <generic-back-link
-        [href]="profileReturnUrl"
-        [label]="'profile.sessions.back' | t"
-        (click)="navigateBack($event)"
-      />
+      <app-back-link [to]="backTree()" [label]="'profile.sessions.back' | t" />
       <generic-title #heading tabindex="-1" [level]="1">
         {{ 'profile.sessions.title' | t }}
       </generic-title>

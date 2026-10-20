@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,14 +172,10 @@ describe('ActiveSessionsPageComponent', () => {
     expect(host.textContent).toContain('Reintentar');
   });
 
-  it('uses in-app navigation for an ordinary back-link click', () => {
-    const router = TestBed.inject(Router);
-    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const backLink = host.querySelector<HTMLAnchorElement>('generic-back-link a');
+  it('links back to the security tab of the profile inside the app', () => {
+    const backLink = host.querySelector<HTMLAnchorElement>('.page-header a');
 
-    backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-
-    expect(navigateByUrl).toHaveBeenCalledWith(PROFILE_RETURN_URL);
+    expect(backLink?.getAttribute('href')).toBe(PROFILE_RETURN_URL);
   });
 
   it('confirms one remote session and restores focus to the page heading', async () => {

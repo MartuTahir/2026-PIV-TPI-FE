@@ -381,7 +381,7 @@ describe('AccountingPageComponent', () => {
 
     it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
-      const back = host.querySelector<HTMLAnchorElement>('a.back');
+      const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
       expect(back?.textContent).toContain('Volver a la billetera');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);

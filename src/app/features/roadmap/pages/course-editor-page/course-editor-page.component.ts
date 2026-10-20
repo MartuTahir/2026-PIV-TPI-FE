@@ -23,6 +23,7 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
 import { MentorEditorComponent } from '../../ui/mentor-editor/mentor-editor.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Tabs of the course editor (T-69.2). */
 type EditorTab = 'nodes' | 'guide';
@@ -40,6 +41,7 @@ const GUIDE_TAB_PARAM = 'guia';
   selector: 'app-course-editor-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     GenericTitle,
     RouterLink,
     RouterOutlet,

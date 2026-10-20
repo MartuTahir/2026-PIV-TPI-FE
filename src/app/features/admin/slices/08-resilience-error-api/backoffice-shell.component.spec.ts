@@ -30,6 +30,16 @@ function configure(providers: unknown[] = []): void {
       provideHttpClient(),
       provideHttpClientTesting(),
       provideSpanishI18n(),
+      // The Backoffice groups are in the menu of the ADMIN session, which the trail reads.
+      {
+        provide: TokenStoreService,
+        useValue: {
+          roles: (): Role[] => ['ADMIN'],
+          hasAnyRole: (): boolean => true,
+          isAdmin: (): boolean => true,
+          userId: signal<string | null>(null),
+        },
+      },
       ...(providers as never[]),
     ],
   });
@@ -131,12 +141,11 @@ describe('BackofficeShellComponent', () => {
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
-    it('keeps the group of a screen that hangs from one of its sections', async () => {
+    it('keeps the group of a screen that hangs from one of its sections, without the tabs', async () => {
       const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
 
       expect(trail(host)).toContain('IA');
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
-      expect(selected.map(tabName)).toEqual(['Calibración']);
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
     it('shows the AI usage screens as the tabs of their own group, with no nested row', async () => {
@@ -162,11 +171,26 @@ describe('BackofficeShellComponent', () => {
       ]);
     });
 
-    it('keeps Dominios selected on the detail of a domain', async () => {
-      const { host } = await renderAt('/admin/ai-consumption/domains/rag', [allowing('all')]);
+    it('shows no tabs on a screen that hangs from a section, the crumb is the way back', async () => {
+      const withTabs: string[] = [];
+      for (const url of [
+        '/admin/ai-consumption/domains/rag',
+        '/admin/users/new',
+        '/admin/users/7/role',
+        '/admin/parameters/xp/history',
+        '/admin/ingestion/T02',
+      ]) {
+        const { host } = await renderAt(url, [allowing('all')]);
+        if (host.querySelector('generic-nav-tabs')) withTabs.push(url);
+      }
 
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
-      expect(selected.map(tabName)).toEqual(['Dominios']);
+      expect(withTabs).toEqual([]);
+    });
+
+    it('shows the tabs again on the section the detail hangs from', async () => {
+      const { host } = await renderAt('/admin/ai-consumption/domains', [allowing('all')]);
+
+      expect(host.querySelector('generic-nav-tabs')).not.toBeNull();
     });
 
     it('selects the summary only on its own route, not on the screens below it', async () => {

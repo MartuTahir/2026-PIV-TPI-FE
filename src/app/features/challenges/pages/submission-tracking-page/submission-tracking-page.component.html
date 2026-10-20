@@ -1,10 +1,6 @@
 <section class="tracking" aria-labelledby="tracking-title" [attr.aria-busy]="resource.isLoading()">
   <div class="breadcrumb">
-    <generic-back-link
-      [href]="backUrl()"
-      [label]="'submissionTracking.back' | t"
-      (click)="navigateBack($event)"
-    />
+    <app-back-link [to]="backTree()" [label]="'submissionTracking.back' | t" />
   </div>
   <header>
     <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">

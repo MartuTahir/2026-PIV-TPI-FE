@@ -3,8 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericSectionCard,
   GenericStat,
@@ -25,6 +25,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainModelsTableComponent } from '../../ui/domain-models-table/domain-models-table.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Container page for the detailed consumption view of a specific AI domain (Prompt 3).
@@ -34,8 +35,9 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   selector: 'app-domain-detail-page',
   standalone: true,
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericSectionCard,
     GenericStat,
@@ -47,10 +49,9 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   template: `
     <article class="domain-detail-page" aria-labelledby="domain-detail-title">
       <nav class="back-nav" [attr.aria-label]="'admin.aiConsumption.domainDetail.backNavAria' | t">
-        <generic-back-link
-          [href]="backUrl()"
+        <app-back-link
+          [to]="backTree()"
           [label]="'admin.aiConsumption.domainDetail.backToRanking' | t"
-          (click)="onBackClick($event)"
         />
       </nav>
 
@@ -273,15 +274,12 @@ export class DomainDetailPageComponent {
     };
   });
 
-  readonly backUrl = computed(() => {
-    const params = new URLSearchParams();
-    const p = this.queryParams();
-    for (const [k, v] of Object.entries(p)) {
-      params.set(k, String(v));
-    }
-    const queryStr = params.toString();
-    return queryStr ? `/admin/ai-consumption/domains?${queryStr}` : '/admin/ai-consumption/domains';
-  });
+  /** Back to the ranking with the period, filter and view it was opened from (the crumb drops them). */
+  readonly backTree = computed(() =>
+    this.router.createUrlTree(['/admin/ai-consumption/domains'], {
+      queryParams: this.queryParams(),
+    }),
+  );
 
   readonly query = this.service.domainDetailResource(this.targetDomain, this.filters);
 
@@ -296,14 +294,6 @@ export class DomainDetailPageComponent {
     const error = this.query.error();
     return error ? toConsumptionProblem(error) : null;
   });
-
-  protected onBackClick(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    this.goToRanking();
-  }
 
   protected goToRanking(): void {
     void this.router.navigate(['/admin/ai-consumption/domains'], {

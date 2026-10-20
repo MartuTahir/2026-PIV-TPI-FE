@@ -670,9 +670,12 @@ describe('ChallengeLibraryPageComponent', () => {
 
   it('registers a guarded lazy route before the challenge-id matcher', async () => {
     await respond();
-    const index = CHALLENGES_ROUTES.findIndex(route => route.path === 'library');
-    const route = CHALLENGES_ROUTES[index];
-    expect(index).toBeLessThan(CHALLENGES_ROUTES.findIndex(item => item.path === ':challengeId'));
+    // The screens hang from the "Desafíos" group, which keeps their order.
+    const siblings = CHALLENGES_ROUTES.find(item => item.children)?.children ?? [];
+    const index = siblings.findIndex(route => route.path === 'library');
+    const route = siblings[index];
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(index).toBeLessThan(siblings.findIndex(item => item.path === ':challengeId'));
     expect(route.canMatch).toHaveLength(1);
     expect(route.loadComponent).toBeDefined();
     expect(typeof route.title).toBe('function');
