@@ -73,7 +73,7 @@ step. The professor picks the offer icon from an anchored popover instead of a m
 - [x] **T01 #11572** — container decision per case (this document).
 - [x] **T02 #11574** — detail link to the page; purchase confirmation without result step; result
       via toast / `app-order-status`.
-- [ ] **T03 #11576** — `item-icon-picker` to `GenericPopover`.
+- [x] **T03 #11576** — `item-icon-picker` to `GenericPopover`.
 - [ ] **T04 #11577** — remove the detail rows duplicated with the page, i18n es/en, Vitest specs.
 
 ## T02 implementation and evidence
@@ -195,6 +195,86 @@ heap out-of-memory error inside `ng lint`. After the review fixes, `npm run veri
 check:commits and ui-review. It ends with **exit 1** only because of the pre-existing
 `courses/ui/student-course-card` failure (see Known limitations): 1036 / 1037 test files, 14415
 passed, 1 failed.
+
+## T03 implementation and evidence
+
+### What changed
+
+- **Popover instead of modal** (`ui/item-icon-picker`): `GenericModal` (`md`) is replaced by
+  `GenericPopover` (`placement="bottom"`, `alignment="end"`, `width` 400, `viewportMargin` 16). It
+  opens below the slot and towards the left, because the slot sits at the right edge of
+  `offer-form`'s `pane-aside`. `offer-form` is unchanged.
+- **Trigger**: the kit owns the trigger `<button>`. It sets `aria-label` from `triggerLabel`
+  (`marketplace.offerForm.icon.changeAria`, "Cambiar ícono (actual: …)"), plus
+  `aria-haspopup="dialog"` (correct: the panel is a non-modal `role="dialog"`), `aria-expanded`
+  and `aria-controls`. Our own `<button genericButton>` and its `aria-haspopup` are gone. The 4rem
+  slot (sprite, pencil, caption) is now a `<span popoverTrigger class="icon-slot">`. Its
+  `:focus-visible` rule is removed because the kit trigger draws the focus ring.
+- **Panel**: named by `panelLabel` (`panelTitle`, "Elegí el ícono"). It shows that title
+  (`aria-hidden`, so it is not read twice) and the local preview note, then the same option grid:
+  `role="group"`, `aria-pressed` on the picked one, options styled through `genericButton`
+  `variant="quiet"`. The grid's minimum column is now `4.5rem` (was `5.5rem`): the `4rem` art
+  plus its `--space-1` padding. That gives 4 columns at 400px and 3 at a 320px viewport (a `5rem`
+  minimum, tried first, dropped to 2 columns below about 330px, per the T03 review).
+- **Focus**: from the kit. On open the focus goes to the panel, and Tab goes to the first option.
+  Esc closes. Picking an option emits `variantSelect` and closes. Both return the focus to the
+  slot. `OverlayFocusDirective` is no longer imported, since no `generic-modal`/`generic-drawer`
+  is left in the component.
+- **i18n**: `marketplace.offerForm.icon.modalTitle` / `modalSub` are renamed to `panelTitle` /
+  `panelNote` in `es.json` and `en.json` (same values). No dynamic usage was found; the only
+  dynamic key is `icon.variants.<id>`.
+
+### TDD evidence
+
+- RED (`item-icon-picker.component.spec.ts`, rewritten from 7 to 9 tests): **8 failed / 1
+  passed**. Only "renders nothing for a kind without variants" passed. Example: "shows the current
+  icon on a closed popover trigger that names it" failed with
+  `expected undefined to be 'Cambiar ícono (actual: Clásico)'` (no `generic-popover` trigger yet).
+  New tests cover:
+  - the trigger's `aria-expanded`
+  - focus moving into the panel
+  - the panel's accessible name and note
+  - a pick closing the popover and returning focus to the slot
+  - Esc closing without a pick and returning focus to the slot
+  - the kit trigger plus the `tpi-btn` options
+- GREEN: item-icon-picker folder **16 / 16** (2 files). `offer-form`, `core/i18n` (dictionary
+  parity) and offer pages: **220 / 220** (10 files). `npm run check:fast`: exit 0.
+
+### Changed files
+
+| File                                                     | +   | −   |
+| -------------------------------------------------------- | --- | --- |
+| `ui/item-icon-picker/item-icon-picker.component.ts`      | 69  | 74  |
+| `ui/item-icon-picker/item-icon-picker.component.css`     | 26  | 12  |
+| `ui/item-icon-picker/item-icon-picker.component.spec.ts` | 74  | 28  |
+| `src/assets/i18n/es.json`                                | 2   | 2   |
+| `src/assets/i18n/en.json`                                | 2   | 2   |
+
+### Verify
+
+`NODE_OPTIONS=--max-old-space-size=8192 npm run verify` passed:
+
+- lint:all: 0 errors; 91 warnings, none in T03 files
+- Prettier
+- overlay focus coverage: OK, 599 components
+- tokens and UI kit: OK; both report debt below baseline, baselines not touched
+- check:commits and ui-review
+
+It ends with **exit 1** only because of the pre-existing `courses/ui/student-course-card` failure
+(`expected 3 to be 2`): 1036 / 1037 test files, 14417 passed, 1 failed. `git diff --check`: clean.
+
+### Not checked / open points
+
+- Not checked in a browser. Still to check by hand:
+  - panel placement and flip next to `pane-aside`
+  - the kit trigger's focus ring (`radius-control`) around the slot (`radius-card`)
+  - hover and active lift of the slot inside the kit button
+  - the panel's height (4 rows plus title and note)
+  - 320px and 200% zoom, light and dark themes
+  - NVDA reading the dialog name
+- The kit focuses the panel, not the picked option. The panel has no description input, so the
+  note is not announced on open. Neither blocks T03; both could become a UI-kit request
+  (`initialFocus` / `panelDescription`).
 
 ## Known limitations / follow-ups
 

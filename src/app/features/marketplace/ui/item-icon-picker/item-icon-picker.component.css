@@ -2,16 +2,16 @@
   display: block;
 }
 
-/* The current icon, staged like an inventory slot: framed, lit from the centre, a pencil to edit. */
+/*
+ * The current icon, staged like an inventory slot: framed, lit from the centre, a pencil to edit.
+ * It is the visual of the kit popover trigger, which owns the button and its focus ring.
+ */
 .icon-slot {
   position: relative;
   display: grid;
   place-items: center;
   width: 4rem;
   height: 4rem;
-  padding: 0;
-  white-space: normal;
-  cursor: pointer;
   background:
     radial-gradient(circle at 50% 42%, var(--accent-primary-fill), transparent 70%),
     var(--bg-surface-alt);
@@ -32,12 +32,6 @@
 
 .icon-slot:active {
   transform: translateY(0) scale(0.97);
-}
-
-.icon-slot:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 3px;
-  box-shadow: var(--focus-glow);
 }
 
 .slot-art {
@@ -71,10 +65,30 @@
   transform: translateX(-50%);
 }
 
-/* Modal: every option as a small slot, the picked one lit and checked. */
+/* Popover: a short heading and note, then every option as a small slot, the picked one lit. */
+.icon-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.panel-note {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+/* Four columns at the panel's width, three at a 320px viewport (4rem art plus its padding). */
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   gap: var(--space-3);
 }
 

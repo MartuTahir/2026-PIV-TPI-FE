@@ -3902,8 +3902,8 @@
       "icon": {
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: {{ name }})",
-        "modalTitle": "Elegí el ícono",
-        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelTitle": "Elegí el ícono",
+        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
         "variants": {
           "classic": "Clásico",
           "ruby": "Rubí",
