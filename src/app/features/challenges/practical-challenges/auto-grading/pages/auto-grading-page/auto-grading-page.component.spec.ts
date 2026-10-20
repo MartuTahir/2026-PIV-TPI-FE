@@ -7,7 +7,10 @@ import { WorkspaceFileDto } from '../../../data-access/practical-challenges.mode
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
-import { compileGradingYaml } from '../../data-access/compile/compile-grading-yaml';
+import {
+  compileGradingYaml,
+  compileSuitesYaml,
+} from '../../data-access/compile/compile-grading-yaml';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
 
@@ -553,6 +556,41 @@ suites: []
         }),
       ]);
       expect(emitted[0]).toContain('id: base-tests');
+    });
+
+    it('writesOnlyTheSuitesAndKeepsTheRestOfTheFile', () => {
+      open();
+      const handWritten =
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+        'limits: {timeoutSec: 60, memoryMb: 512}\nsuites: []\n';
+      fixture.componentRef.setInput('gradingYaml', handWritten);
+      fixture.detectChanges();
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([
+        '# Challenge 3\nschemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\n' +
+          `limits: {timeoutSec: 60, memoryMb: 512}\n${compileSuitesYaml([LOADED_CARD])}`,
+      ]);
+    });
+
+    it('compilesTheWholeFileWhenThereIsNone', () => {
+      open();
+      fixture.componentRef.setInput('gradingYaml', null);
+      fixture.detectChanges();
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([
+        compileGradingYaml({
+          profileId: 'java21-junit',
+          timeoutSec: 60,
+          memoryMb: 512,
+          cards: [LOADED_CARD],
+        }),
+      ]);
     });
 
     it('openingWithSuitesDoesNotEmit', () => {

@@ -25,12 +25,9 @@ const CLASS_CARD_TYPE_ID = 'class';
 const VISIBILITIES: readonly TestCardVisibility[] = ['tests', 'status', 'score'];
 
 /**
- * Keys `compileGradingYaml` writes back. Any other key would be lost on the next card change, except
- * `image`: deprecated and ignored by the Sandbox (the profile defines the image, decision 14 of the
- * proposal v3.3), so dropping it does not change how the challenge runs.
+ * Suite keys `compileSuitesYaml` writes back. The form rewrites only `suites`
+ * (`patchGradingSuites`), so the rest of the file is never checked here.
  */
-const ROOT_KEYS = new Set(['schemaVersion', 'profile', 'image', 'limits', 'suites']);
-const LIMITS_KEYS = new Set(['timeoutSec', 'memoryMb']);
 const SUITE_KEYS = new Set(['id', 'name', 'points', 'scoring', 'visibility', 'select']);
 const SELECT_KEYS = new Set(['classes', 'methods']);
 
@@ -64,18 +61,10 @@ export function readGradingSuites(text: string | null): GradingSuitesRead {
     if (!isMap(root)) {
       return NO_SUITES;
     }
-    assertOnlyKeys(root, ROOT_KEYS);
+    // Suites of another schema version may mean something else.
     const schemaVersion = root.get('schemaVersion', true);
     if (schemaVersion !== undefined && optionalInteger(schemaVersion) !== 1) {
       throw new UnsupportedSuiteError();
-    }
-    const image = root.get('image', true);
-    if (image !== undefined && !(isScalar(image) && typeof image.value === 'string')) {
-      throw new UnsupportedSuiteError();
-    }
-    const limits = root.get('limits', true);
-    if (limits !== undefined) {
-      assertOnlyKeys(mapOrThrow(limits), LIMITS_KEYS);
     }
     const suites = root.get('suites', true);
     if (suites === undefined) {

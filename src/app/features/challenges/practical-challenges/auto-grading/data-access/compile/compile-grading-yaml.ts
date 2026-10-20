@@ -40,18 +40,26 @@ export function compileGradingYaml(model: GradingFormModel): string {
     }
   }
 
-  if (model.cards.length === 0) {
-    lines.push('suites: []');
-  } else {
-    lines.push('suites:');
-    model.cards.forEach((card, index) => {
-      if (index > 0) {
-        lines.push('');
-      }
-      lines.push(...suiteLines(card));
-    });
-  }
+  return `${lines.join('\n')}\n${compileSuitesYaml(model.cards)}`;
+}
 
+/**
+ * Compiles the cards to the `suites` block of `grading.yml`, the same text `compileGradingYaml`
+ * writes. The form writes it into an existing file with `patchGradingSuites`.
+ * @param cards cards of the form, in suite order
+ * @returns the `suites` key and its list, with LF line endings and a trailing newline
+ */
+export function compileSuitesYaml(cards: readonly TestCard[]): string {
+  if (cards.length === 0) {
+    return 'suites: []\n';
+  }
+  const lines = ['suites:'];
+  cards.forEach((card, index) => {
+    if (index > 0) {
+      lines.push('');
+    }
+    lines.push(...suiteLines(card));
+  });
   return `${lines.join('\n')}\n`;
 }
 

@@ -167,3 +167,34 @@ export function patchGradingExecution(
 
   return toYamlString(doc);
 }
+
+/**
+ * Replaces the `suites` of `grading.yml` with the given block and keeps every other byte of the file
+ * (comments, formatting, `profile`, `limits` and any other key), so editing a card only rewrites
+ * the suites. Appends the block when the file has no `suites`.
+ * @param text current `grading.yml` text
+ * @param suitesYaml the `suites` block from `compileSuitesYaml`, with LF line endings
+ * @returns the patched text, keeping the line endings of the file
+ * @throws GradingYamlParseError when the text is not a valid YAML mapping
+ */
+export function patchGradingSuites(text: string, suitesYaml: string): string {
+  const doc = parseOrThrow(text);
+  const block = text.includes('\r\n') ? suitesYaml.replace(/\n/g, '\r\n') : suitesYaml;
+  const pair = isMap(doc.contents)
+    ? doc.contents.items.find(item => isScalar(item.key) && item.key.value === 'suites')
+    : undefined;
+  if (!pair || !isScalar(pair.key) || !pair.key.range) {
+    const newline = text.includes('\r\n') ? '\r\n' : '\n';
+    const head = text.trim() === '' || /\r?\n$/.test(text) ? text : `${text}${newline}`;
+    return `${head}${block}`;
+  }
+  const start = pair.key.range[0];
+  const node = pair.value as { range?: [number, number, number] } | null;
+  let end = node?.range?.[2] ?? pair.key.range[2];
+  // A block value already ends after its last line break; a flow or empty value ends on its line.
+  if (text[end - 1] !== '\n') {
+    const lineEnd = text.indexOf('\n', end);
+    end = lineEnd === -1 ? text.length : lineEnd + 1;
+  }
+  return `${text.slice(0, start)}${block}${text.slice(end)}`;
+}

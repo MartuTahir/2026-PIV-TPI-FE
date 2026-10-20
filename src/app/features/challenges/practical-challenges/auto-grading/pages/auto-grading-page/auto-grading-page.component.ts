@@ -28,8 +28,15 @@ import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard'
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
-import { compileGradingYaml } from '../../data-access/compile/compile-grading-yaml';
-import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
+import {
+  compileGradingYaml,
+  compileSuitesYaml,
+} from '../../data-access/compile/compile-grading-yaml';
+import {
+  GradingYamlParseError,
+  patchGradingExecution,
+  patchGradingSuites,
+} from '../../data-access/grading-yaml.util';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
@@ -167,7 +174,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * Writes the cards to `gradingYaml` through the single compile point. Skipped when their suites
+   * Writes the cards to `gradingYaml`: only its `suites` when the file exists, the whole compiled file
+   * otherwise. The compiler stays the single place that writes a suite. Skipped when their suites
    * did not change (cards just loaded, a collapsed card), before a profile is selected, and when the
    * file is invalid or not editable as cards, so opening the tab never marks the template as modified.
    * @param cards current cards of the store
@@ -183,13 +191,17 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     ) {
       return;
     }
-    const compiled = compileGradingYaml({
-      profileId,
-      timeoutSec: this.store.timeoutSec(),
-      memoryMb: this.store.memoryMb(),
-      cards,
-    });
-    if (compiled === this.gradingYaml()) {
+    const current = this.gradingYaml();
+    const compiled =
+      current !== null && current.trim() !== ''
+        ? patchGradingSuites(current, compileSuitesYaml(cards))
+        : compileGradingYaml({
+            profileId,
+            timeoutSec: this.store.timeoutSec(),
+            memoryMb: this.store.memoryMb(),
+            cards,
+          });
+    if (compiled === current) {
       return;
     }
     this.writtenSuites = suites;

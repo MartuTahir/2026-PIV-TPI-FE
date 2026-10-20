@@ -141,7 +141,6 @@ describe('readGradingSuites', () => {
   const UNSUPPORTED_CASES: [string, string][] = [
     ['suites is not a list', `${HEADER}suites: nope\n`],
     ['a schemaVersion other than 1', 'schemaVersion: 2\nprofile: java21-junit\nsuites: []\n'],
-    ['limits that are not a mapping', `${HEADER}limits: 20\nsuites: []\n`],
     [
       'points written as a decimal',
       withSuites('  - scoring: proportional\n    points: 30.0\n    select:\n      classes: []\n'),
@@ -214,18 +213,6 @@ describe('readGradingSuites', () => {
       withSuites('  - scoring: proportional\n    timeoutSec: 5\n    select:\n      classes: []\n'),
     ],
     ['a select that is not a mapping', withSuites('  - scoring: proportional\n    select: all\n')],
-    [
-      'an unknown top-level key',
-      `${HEADER}runner: custom\nsuites:\n  - scoring: proportional\n    select:\n      classes: []\n`,
-    ],
-    [
-      'an image that is not text',
-      `${HEADER}image: 12\nsuites:\n  - scoring: proportional\n    select:\n      classes: []\n`,
-    ],
-    [
-      'an unknown limits key',
-      `${HEADER}limits:\n  cpus: 2\nsuites:\n  - scoring: proportional\n    select:\n      classes: []\n`,
-    ],
   ];
   for (const [label, text] of UNSUPPORTED_CASES) {
     it(`marksUnsupportedWhen ${label}`, () => {
@@ -233,7 +220,21 @@ describe('readGradingSuites', () => {
     });
   }
 
-  it('readsAFileWithTheDeprecatedImageAndDropsItOnCompile', () => {
+  const KEPT_OUTSIDE_SUITES: [string, string][] = [
+    ['an unknown top-level key', `${HEADER}runner: custom\n`],
+    ['an image that is not text', `${HEADER}image: 12\n`],
+    ['limits that are not a mapping', `${HEADER}limits: 20\n`],
+    ['an unknown limits key', `${HEADER}limits:\n  cpus: 2\n`],
+  ];
+  for (const [label, header] of KEPT_OUTSIDE_SUITES) {
+    it(`readsTheSuitesWhenTheFileHas ${label}`, () => {
+      const text = `${header}suites:\n  - scoring: proportional\n    select:\n      classes: []\n`;
+
+      expect(readGradingSuites(text)).toEqual({ unsupported: false, cards: [draft()] });
+    });
+  }
+
+  it('readsAFileWithTheDeprecatedImage', () => {
     const text = `schemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\nsuites:\n  - id: all\n    scoring: proportional\n    select:\n      classes:\n        - a.B\n`;
     const read = readGradingSuites(text);
 
@@ -241,14 +242,6 @@ describe('readGradingSuites', () => {
       unsupported: false,
       cards: [draft({ id: 'all', className: 'a.B' })],
     });
-    expect(
-      compileGradingYaml({
-        profileId: 'java21-junit',
-        timeoutSec: null,
-        memoryMb: null,
-        cards: read.cards.map(loaded => ({ ...loaded, uid: 'uid-1' })),
-      }),
-    ).not.toContain('image');
   });
 
   it('roundTripsTheGolden', () => {
