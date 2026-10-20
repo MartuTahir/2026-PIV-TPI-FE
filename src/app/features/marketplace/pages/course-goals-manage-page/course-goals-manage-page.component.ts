@@ -17,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericModal,
   GenericPagination,
@@ -70,6 +71,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     RouterLink,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericModal,
     GenericPagination,
@@ -195,7 +197,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                         [readOnly]="readOnly()"
                         [now]="now()"
                         [busy]="actionInFlight() === goal.goalId"
-                        (publish)="onPublishDraft($event)"
+                        (publish)="openPublishModal($event)"
                         (cancelGoal)="openCancelModal($event)"
                         (discard)="openDiscardModal($event)"
                       />
@@ -227,7 +229,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                             size="sm"
                             [disabled]="actionInFlight() !== null"
                             [ariaLabel]="rowActionLabel('publish', row)"
-                            (click)="onPublishDraft(rowGoalId(row))"
+                            (click)="openPublishModal(rowGoalId(row))"
                           >
                             {{ 'marketplace.goals.manage.actions.publish' | t }}
                           </generic-button>
@@ -292,6 +294,15 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
           }
         </div>
       </section>
+
+      <generic-confirm-modal
+        [(open)]="publishModalOpen"
+        [title]="'marketplace.goals.manage.modals.publishTitle' | t"
+        [message]="'marketplace.goals.manage.modals.publishBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.publishConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.publishKeep' | t"
+        (confirmed)="confirmPublish()"
+      />
 
       <!-- Cancel Confirmation Modal (D11) -->
       @if (cancelModalOpen()) {
@@ -564,6 +575,8 @@ export class CourseGoalsManagePageComponent {
   });
 
   // Action modals state
+  readonly publishModalOpen = signal(false);
+  private readonly publishTargetId = signal<number | null>(null);
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly activeGoalId = signal<number | null>(null);
@@ -572,6 +585,18 @@ export class CourseGoalsManagePageComponent {
   goToCreate(): void {
     if (this.readOnly()) return;
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', 'publish']);
+  }
+
+  openPublishModal(goalId: number): void {
+    if (this.readOnly() || this.actionInFlight() !== null) return;
+    this.publishTargetId.set(goalId);
+    this.publishModalOpen.set(true);
+  }
+
+  confirmPublish(): void {
+    const goalId = this.publishTargetId();
+    this.publishTargetId.set(null);
+    if (goalId !== null) this.onPublishDraft(goalId);
   }
 
   onPublishDraft(goalId: number): void {

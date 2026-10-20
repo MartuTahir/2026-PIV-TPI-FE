@@ -17,6 +17,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
+  GenericConfirmModal,
   GenericModal,
   GenericProgress,
   GenericSkeleton,
@@ -57,6 +58,7 @@ const CLOCK_TICK_MS = 30_000;
     GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
+    GenericConfirmModal,
     GenericModal,
     GenericProgress,
     GenericSkeleton,
@@ -91,7 +93,7 @@ const CLOCK_TICK_MS = 30_000;
                   <generic-button
                     variant="primary"
                     [disabled]="actionInFlight()"
-                    (click)="onPublishDraft()"
+                    (click)="publishModalOpen.set(true)"
                   >
                     {{ 'marketplace.goals.manage.actions.publish' | t }}
                   </generic-button>
@@ -318,6 +320,15 @@ const CLOCK_TICK_MS = 30_000;
         }
       </section>
 
+      <generic-confirm-modal
+        [(open)]="publishModalOpen"
+        [title]="'marketplace.goals.manage.modals.publishTitle' | t"
+        [message]="'marketplace.goals.manage.modals.publishBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.publishConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.publishKeep' | t"
+        (confirmed)="onPublishDraft()"
+      />
+
       <!-- Cancel Confirmation Modal -->
       @if (cancelModalOpen()) {
         <generic-modal
@@ -485,6 +496,7 @@ export class GoalDetailManagePageComponent {
     return remaining ? this.i18n.t(remaining.key, remaining.params) : null;
   });
 
+  readonly publishModalOpen = signal(false);
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly actionInFlight = signal(false);
