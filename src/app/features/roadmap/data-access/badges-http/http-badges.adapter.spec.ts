@@ -181,6 +181,76 @@ describe('HttpBadgesAdapter', () => {
     });
   });
 
+  describe('update (HU-20, T-30.1)', () => {
+    it('replaces the badge with PUT, keeping its rule and sending the edited texts and icon', () => {
+      const edited: NewBadge = {
+        name: 'Experto en funciones',
+        description: 'Completá el desafío de Funciones.',
+        icon: 'GENERIC_GEM',
+        type: 'PER_NODE',
+        criterion: 'SPECIFIC_MANDATORY_NODE',
+        nodeId: 'node-7',
+      };
+      let result: unknown;
+
+      adapter.update(COURSE_ID, 'badge-9', edited).subscribe(badge => (result = badge));
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/badge-9`);
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({
+        name: 'Experto en funciones',
+        description: 'Completá el desafío de Funciones.',
+        type: 'PER_NODE',
+        criterion: 'SPECIFIC_MANDATORY_NODE',
+        criterionValue: null,
+        nodeId: 'node-7',
+        iconCode: 'GENERIC_GEM',
+      });
+      req.flush({
+        success: true,
+        timestamp: '2026-10-17T00:00:00Z',
+        data: {
+          id: 'badge-9',
+          origin: 'TEACHER',
+          type: 'PER_NODE',
+          name: 'Experto en funciones',
+          description: 'Completá el desafío de Funciones.',
+          criterion: 'SPECIFIC_MANDATORY_NODE',
+          criterionValue: null,
+          nodeId: 'node-7',
+          iconCode: 'GENERIC_GEM',
+        },
+      });
+
+      expect((result as { badgeId: string }).badgeId).toBe('badge-9');
+      expect((result as { name: string }).name).toBe('Experto en funciones');
+    });
+
+    it('propagates a typed BadgesApiError when the backend refuses a system badge (403)', () => {
+      let error: unknown;
+
+      adapter
+        .update(COURSE_ID, 'system-1', {
+          name: 'X',
+          icon: 'GENERIC_GEM',
+          type: 'CROSS_CUTTING',
+          criterion: 'MIN_XP',
+          valueCriterion: 1,
+        })
+        .subscribe({ error: (err: unknown) => (error = err) });
+
+      httpTesting
+        .expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/system-1`)
+        .flush(
+          { type: 'about:blank', title: 'Forbidden' },
+          { status: 403, statusText: 'Forbidden' },
+        );
+
+      expect(error).toBeInstanceOf(BadgesApiError);
+      expect((error as BadgesApiError).status).toBe(403);
+    });
+  });
+
   describe('error handling', () => {
     it('propagates typed BadgesApiError on 409 conflict (duplicate name)', () => {
       let apiError: BadgesApiError | undefined;

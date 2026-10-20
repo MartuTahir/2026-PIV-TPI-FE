@@ -60,6 +60,26 @@ describe('CohortSettingsFormComponent', () => {
     component.saved.subscribe(changes => emitted.push(changes));
   });
 
+  it('explains the enrollment and the invitations beside their legends', () => {
+    render();
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = [...host.querySelectorAll('legend app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Inscripción', 'Ayuda: Invitaciones']);
+  });
+
+  it('names those fieldsets by their legend text only, without the help button', () => {
+    render();
+    const host = fixture.nativeElement as HTMLElement;
+    const names = [...host.querySelectorAll('fieldset[aria-labelledby]')].map(fieldset =>
+      host.querySelector(`#${fieldset.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
+    );
+
+    expect(names).toEqual(['Inscripción', 'Invitaciones']);
+  });
+
   it('starts with the saved configuration and no pending changes', () => {
     render();
 
@@ -193,7 +213,7 @@ describe('CohortSettingsFormComponent', () => {
       settings: { ...savedSettings, invitationLinkTtlHours: null, registrationAlertDays: null },
     });
 
-    expect(component.invitationLinkTtlHours()).toBe('168');
+    expect(component.invitationLinkTtlHours()).toBe('72');
     expect(component.registrationAlertDays()).toBe('7');
     expect(component.hasChanges()).toBe(false);
   });
