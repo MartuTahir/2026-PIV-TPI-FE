@@ -37,9 +37,12 @@ export class ResolvedPersonNameComponent {
         this.label.set(given);
         return;
       }
-      const request = this.profiles.get(this.userId()).subscribe(card => {
-        const name = joinedPersonName(card.firstNames, card.lastNames);
-        if (name) this.label.set(name);
+      const request = this.profiles.get(this.userId()).subscribe({
+        next: card => {
+          const name = joinedPersonName(card.firstNames, card.lastNames);
+          if (name) this.label.set(name);
+        },
+        error: () => undefined,
       });
       onCleanup(() => request.unsubscribe());
     });
