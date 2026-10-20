@@ -5641,7 +5641,29 @@
         "empty": "No hay consumo en el rango",
         "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
-        "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+        "view": {
+          "label": "Ver como",
+          "chart": "Gráfico",
+          "table": "Tabla"
+        },
+        "legend": {
+          "label": "Referencias del gráfico",
+          "closed": "el período terminó y suma todos sus días.",
+          "partial": "el período sigue en curso: su monto todavía puede crecer.",
+          "clipped": "el período empieza o termina fuera del rango y solo suma los días de adentro.",
+          "upcoming": "el período todavía no empezó: su cero no es un resultado cerrado."
+        },
+        "table": {
+          "columns": {
+            "period": "Período",
+            "cost": "Costo exacto",
+            "calls": "Llamadas",
+            "average": "Costo por llamada",
+            "tokensIn": "Tokens de entrada",
+            "tokensOut": "Tokens de salida",
+            "status": "Estado"
+          }
+        },
         "showDetail": "Ver detalle",
         "hideDetail": "Ocultar detalle",
         "detail": {
@@ -5806,7 +5828,8 @@
           "calls": "Llamadas",
           "tokens": "Tokens"
         },
-        "userNameless": "Usuario {{ id }}",
+        "userNameless": "Usuario sin nombre",
+        "courseUnnamed": "Curso sin nombre",
         "noApplicable": "No aplica",
         "pools": {
           "title": "Bolsas de los cursos de esta página",
@@ -5824,9 +5847,43 @@
           "previous": "Página anterior",
           "next": "Página siguiente",
           "page": "Página {{ number }} de {{ totalPages }}",
-          "nav": "Paginación de usuarios",
+          "nav": "Paginación de",
+          "pageButton": "Página",
+          "professorsNoun": "profesores por curso",
           "showing": "Mostrando",
           "of": "de"
+        },
+        "professors": {
+          "caption": "Consumo de IA de cada profesor por curso, del mayor costo al menor",
+          "unnamed": "Profesor sin nombre",
+          "detail": "Ver detalle",
+          "detailFor": "Ver detalle de {{ name }}",
+          "columns": {
+            "professor": "Profesor",
+            "course": "Curso",
+            "cost": "Costo",
+            "calls": "Llamadas",
+            "tokens": "Tokens",
+            "detail": "Detalle"
+          },
+          "drawer": {
+            "subtitle": "Consumo de IA por curso. Los importes son estimados.",
+            "close": "Cerrar detalle",
+            "totals": "Totales",
+            "cost": "Costo total",
+            "calls": "Llamadas",
+            "tokens": "Tokens",
+            "courses": "Cursos",
+            "byCourse": "Por curso",
+            "share": "{{ percent }} de su costo",
+            "usage": "{{ calls }} llamadas · {{ tokens }} tokens",
+            "partial": "El servicio devolvió solo una parte de los cursos. Filtrá por curso para ver el resto.",
+            "history": "Historial mensual",
+            "historyPendingTitle": "Todavía no hay historial por mes",
+            "historyPendingDescription": "El servicio de IA solo informa el total de cada profesor por curso. El desglose mes a mes va a aparecer acá cuando lo publique.",
+            "emptyTitle": "Sin consumo para mostrar",
+            "emptyDescription": "Este profesor ya no figura en el consumo con el curso elegido."
+          }
         },
         "setBudget": "Fijar total del curso",
         "saving": "Guardando…",
@@ -5988,6 +6045,88 @@
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}"
+        },
+        "create": {
+          "button": "Crear parámetro",
+          "title": "Nuevo parámetro dinámico",
+          "subtitle": "Registra una nueva definición en el catálogo global",
+          "errorTitle": "No se pudo crear el parámetro",
+          "errorFallback": "Ocurrió un error inesperado al registrar el parámetro.",
+          "forbidden": "No tenés permisos para crear definiciones de parámetros.",
+          "conflict": "Ya existe una definición de parámetro con esta clave.",
+          "successToast": "El parámetro {{ key }} fue creado exitosamente.",
+          "keyLabel": "Clave única",
+          "keyHint": "Identificador alfanumérico (ej. t10.unit.characters_limit)",
+          "keyPlaceholder": "ej. t10.unit.characters_limit",
+          "nameLabel": "Nombre descriptivo",
+          "nameHint": "Nombre legible para el panel",
+          "namePlaceholder": "ej. Límite de caracteres por unidad",
+          "descriptionLabel": "Descripción funcional",
+          "descriptionHint": "Explica el propósito de este parámetro",
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su impacto...",
+          "defaultValueLabel": "Valor inicial por defecto",
+          "defaultValueHint": "Valor de fábrica con el que se inicializa el parámetro",
+          "defaultValuePlaceholder": "ej. 250",
+          "placeholderString": "Texto",
+          "placeholderBoolean": "true / false",
+          "serviceLabel": "Módulo responsable",
+          "serviceHint": "Módulo de la plataforma que administra esta regla",
+          "paramTypeLabel": "Clasificación",
+          "paramTypeHint": "Curso si puede anularse por cohorte, Sistema si es global",
+          "valueTypeLabel": "Tipo de dato",
+          "valueTypeHint": "Tipo de valor admitido por la regla",
+          "rulesTitle": "Restricciones de validación (opcional)",
+          "noRulesHint": "Este tipo de dato no requiere restricciones adicionales.",
+          "jsonRulesLabel": "Estructura JSON de validación",
+          "jsonRulesHint": "Esquema declarativo con claves esperadas o restricciones",
+          "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
+          "minLabel": "Valor mínimo",
+          "minPlaceholder": "Sin mínimo",
+          "maxLabel": "Valor máximo",
+          "maxPlaceholder": "Sin máximo",
+          "submit": "Crear parámetro",
+          "saving": "Guardando...",
+          "cancel": "Cancelar",
+          "services": {
+            "t01": "Usuarios y Autenticación",
+            "t02": "Cursos y Cohortes",
+            "t03": "Desafíos de Código",
+            "t05": "Trabajos Prácticos",
+            "t07": "Evaluación IA y Feedback",
+            "t08": "Banco y Vidas",
+            "t09": "Mercado y Tienda",
+            "t10": "Roadmap y Módulos",
+            "t12": "Backoffice y Gobernanza"
+          },
+          "paramTypes": {
+            "course": "Curso",
+            "system": "Sistema"
+          },
+          "valueTypes": {
+            "integer": "Entero",
+            "decimal": "Decimal",
+            "boolean": "Booleano",
+            "string": "Texto",
+            "object": "Estructura JSON",
+            "array": "Lista / Array"
+          },
+          "validation": {
+            "keyRequired": "La clave es obligatoria.",
+            "keyMaxLength": "La clave no puede superar los 50 caracteres.",
+            "keyPattern": "Solo letras, números, puntos, guiones y guiones bajos.",
+            "nameRequired": "El nombre es obligatorio.",
+            "nameMaxLength": "El nombre no puede superar los 100 caracteres.",
+            "defaultValueRequired": "El valor inicial es obligatorio.",
+            "defaultValueInvalidInteger": "Debe ser un número entero válido.",
+            "defaultValueInvalidDecimal": "Debe ser un número decimal válido.",
+            "defaultValueOutOfRange": "El valor inicial debe respetar el rango mínimo y máximo.",
+            "defaultValueInvalidJson": "El formato JSON del valor inicial es inválido.",
+            "defaultValueInvalidBoolean": "El valor debe ser true o false.",
+            "jsonRulesInvalid": "El formato JSON de las reglas debe ser un objeto válido.",
+            "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
+            "numericMinInvalid": "El valor mínimo no es un número válido.",
+            "numericMaxInvalid": "El valor máximo no es un número válido."
+          }
         }
       },
       "home": {
@@ -13116,14 +13255,28 @@
       "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
       "question": "¿Qué unidades tiene que completar antes?",
       "firstTitle": "Es la primera unidad",
-      "firstBody": "No hay unidades antes: se abre desde el inicio del curso.",
+      "firstBody": "No hay unidades antes que exigir: sin otro requisito se abre desde el inicio del curso.",
       "reviewSubject": "Unidad",
       "open": "Unidad abierta desde el inicio",
       "requiresOne": "Se abre al completar: {{ name }}",
       "requiresAll": "Se abre al completar: {{ names }} (todas)",
-      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)"
+      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)",
+      "requiresTree": "Se abre al completar: {{ rule }}",
+      "onlyXp": "Se abre con {{ xp }} XP como mínimo",
+      "withXp": "{{ rule }} · XP mínimo: {{ xp }}",
+      "misplaced": "Ya no va antes de esta unidad: destildala para sacarla de la regla.",
+      "allPrevious": "Elegir todas las anteriores",
+      "allPreviousOne": "Se marcó la unidad anterior y se eligió «todas»: se abre al completarla.",
+      "allPreviousDone": "Se marcaron las {{ n }} unidades anteriores y se eligió «todas»: se abre al completarlas todas.",
+      "xpLabel": "XP mínimo (opcional)",
+      "xpHint": "Dejalo vacío si no pedís un mínimo. Es un número entero, 0 o más.",
+      "xpInvalid": "Escribí un número entero de 0 o más, sin signo ni decimales.",
+      "unsupportedTitle": "Esta regla tiene grupos",
+      "unsupportedBody": "Las reglas de unidad se arman con unidades y un XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá."
     },
     "combinedHint": "Este nodo tiene reglas combinadas (con grupos): editalas desde el editor de reglas del nodo.",
+    "xpUnsupportedTitle": "Esta regla pide XP mínimo",
+    "xpUnsupportedBody": "El editor de nodos todavía no cambia el XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "unsupportedTitle": "Esta regla tiene más niveles de grupos",
     "unsupportedBody": "El editor todavía arma un solo nivel de grupos. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "group": {
@@ -13141,7 +13294,8 @@
       "errorsTitle": "Falta completar los grupos",
       "empty": "El grupo {{ n }} está vacío: marcá al menos un nodo o quitalo.",
       "and": "y",
-      "or": "o"
+      "or": "o",
+      "atLeastXp": "al menos {{ xp }} XP"
     }
   },
   "inventoryRm": {
