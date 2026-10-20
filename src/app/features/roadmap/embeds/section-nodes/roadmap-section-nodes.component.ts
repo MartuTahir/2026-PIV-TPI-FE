@@ -1112,6 +1112,23 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
+   * «Añadir contenido → Crear desafío» of the section: takes the teacher to the challenge authoring
+   * form. On the way back, the created challenge becomes a node of this unit.
+   */
+  createChallenge(): void {
+    const unit = this.unit();
+    if (!unit) return;
+    void this.router.navigate(['/challenges', 'new'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: this.store.courseCohortId(),
+        nodeUnitId: unit.id,
+        returnUrl: this.router.url,
+      },
+    });
+  }
+
+  /**
    * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
    * the unit. False until the section is a unit of the roadmap, so the page can do what it did
    * before (its resources page).
@@ -1246,28 +1263,6 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Opens the challenge creation form filled with what the node editor holds. Once the challenge
-   * is created, the form comes back to this page and the node is created with it.
-   */
-  onCreateChallenge(sectionId: string, r: EditorResult): void {
-    const returnUrl = this.router.url;
-    this.cancelEditing();
-    void this.router.navigate(['/challenges', 'new'], {
-      queryParams: {
-        title: r.title || null,
-        description: r.description || null,
-        difficulty: r.difficulty ?? null,
-        origin: 'course',
-        courseCohortId: this.store.courseCohortId(),
-        nodeUnitId: sectionId,
-        // Only to reopen the editor as it was on cancel; it does not fix the form's modality.
-        nodeChallengeType: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
-        returnUrl,
-      },
-    });
-  }
-
-  /**
    * Creates the node of a challenge authored from this unit's editor: its id travels in the history
    * state when the author leaves the authoring flow, and the rest is read from the Motor. The state
    * is cleared first, so a reload never creates it twice, and a node that already has that
@@ -1323,7 +1318,7 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
-  /** Reopens the node editor the teacher left to create a challenge and then cancelled. */
+  /** Reopens the node editor after the teacher left to create a challenge and then cancelled. */
   private reopenNodeEditor(unitId: string): void {
     const state = this.location.getState() as Record<string, unknown> | null;
     const draft = state?.[NODE_EDITOR_DRAFT_STATE_KEY] as NodeEditorDraft | undefined;

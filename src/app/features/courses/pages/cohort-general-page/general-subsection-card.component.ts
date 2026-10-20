@@ -456,6 +456,10 @@ export class GeneralSubsectionCardComponent {
     item: GenericMenuItem,
     resources: SectionResourcesContainerComponent,
   ): void {
+    if (item.id === 'create-challenge') {
+      resources.createChallenge();
+      return;
+    }
     if (item.id === 'add-challenge') {
       resources.addChallenge();
       return;

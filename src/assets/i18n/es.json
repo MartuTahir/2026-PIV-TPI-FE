@@ -9061,6 +9061,8 @@
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
       "challenge": "Desafío",
+      "createChallenge": "Crear desafío",
+      "addChallenge": "Agregar desafío",
       "subsection": "Subsección"
     },
     "sectionErrors": {

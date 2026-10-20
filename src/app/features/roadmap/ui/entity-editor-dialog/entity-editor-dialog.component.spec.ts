@@ -821,7 +821,7 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
   });
 });
 
-describe('EntityEditorDialogComponent — create a challenge for a new node', () => {
+describe('EntityEditorDialogComponent — node type hidden when the challenge sets it', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
@@ -829,41 +829,20 @@ describe('EntityEditorDialogComponent — create a challenge for a new node', ()
     });
   });
 
-  async function openNewChallengeNode(
-    isNew: boolean,
-  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+  async function openNewChallengeNode(): Promise<ComponentFixture<EntityEditorDialogComponent>> {
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     fixture.componentRef.setInput('kind', 'node');
-    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('isNew', true);
     fixture.componentRef.setInput('initialTitle', 'Bucles');
-    fixture.componentRef.setInput('initialDescription', ' Practicar for ');
     fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
-    fixture.componentRef.setInput('initialDifficulty', 'ADVANCED');
     fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
     await fixture.whenStable();
     fixture.detectChanges();
     return fixture;
   }
 
-  it('hands what the dialog holds to the challenge creation', async () => {
-    const fixture = await openNewChallengeNode(true);
-    let requested: EditorResult | undefined;
-    fixture.componentInstance.createChallenge.subscribe(r => (requested = r));
-
-    const button = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button button'),
-    ).find(b => b.textContent?.includes(es.entityEditor.createChallenge));
-    button?.click();
-
-    expect(requested).toEqual({
-      title: 'Bucles',
-      description: 'Practicar for',
-      nodeType: 'practical-challenge',
-    });
-  });
-
   it('hides the node type when the challenge sets it', async () => {
-    const fixture = await openNewChallengeNode(true);
+    const fixture = await openNewChallengeNode();
     const labels = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(labels()).toContain('Tipo de nodo');
 
@@ -871,13 +850,5 @@ describe('EntityEditorDialogComponent — create a challenge for a new node', ()
     fixture.detectChanges();
 
     expect(labels()).not.toContain('Tipo de nodo');
-  });
-
-  it('does not offer it when editing an existing node', async () => {
-    const fixture = await openNewChallengeNode(false);
-
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-      es.entityEditor.createChallenge,
-    );
   });
 });

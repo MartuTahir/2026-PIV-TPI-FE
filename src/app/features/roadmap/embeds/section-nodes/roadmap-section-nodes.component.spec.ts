@@ -1203,32 +1203,35 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     }
   });
 
-  it('opens the challenge creation filled with the node editor choices', () => {
+  it('opens the challenge creation of the unit, with the way back to the section', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    component.addChallenge();
-    component.onCreateChallenge(section.id, {
-      title: 'Bucles',
-      description: 'Practicar for',
-      nodeType: 'practical-challenge',
-      difficulty: 'ADVANCED',
-    });
+    component.createChallenge();
 
     expect(component.editing()).toBeNull();
     expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
     const queryParams = navigate.mock.calls[0]?.[1]?.queryParams;
-    // The modality is chosen in the creation form, not fixed by the node editor.
-    expect(queryParams).not.toHaveProperty('type');
     expect(queryParams).toMatchObject({
-      nodeChallengeType: 'PRACTICAL',
-      title: 'Bucles',
-      description: 'Practicar for',
-      difficulty: 'ADVANCED',
       origin: 'course',
+      courseCohortId: store().courseCohortId(),
       nodeUnitId: section.id,
+      returnUrl: router.url,
     });
+    // The creation form chooses everything else: no title, description nor modality travel.
+    expect(queryParams).not.toHaveProperty('title');
+    expect(queryParams).not.toHaveProperty('nodeChallengeType');
+  });
+
+  it('does not leave for the challenge creation while the section is not a roadmap unit', () => {
+    const fixture = mount('Sección que no está en el roadmap');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.createChallenge();
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   /**

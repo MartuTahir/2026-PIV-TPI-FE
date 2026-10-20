@@ -9042,6 +9042,8 @@
       "add": "+ Add content",
       "resource": "Activity or resource",
       "challenge": "Challenge",
+      "createChallenge": "Create challenge",
+      "addChallenge": "Add challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
