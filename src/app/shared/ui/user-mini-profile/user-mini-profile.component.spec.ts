@@ -96,6 +96,85 @@ describe('UserMiniProfileComponent', () => {
     expect(link.getAttribute('href')).toBe('/profile/public/u-1');
   });
 
+  describe('profile details', () => {
+    const DETAILED: MiniProfile = {
+      ...CARD,
+      country: 'AR',
+      city: 'Córdoba',
+      timeZone: 'America/Argentina/Cordoba',
+      workplace: 'Techforb',
+      socialLinks: [
+        'https://www.linkedin.com/in/ana-torres',
+        'https://github.com/anat',
+        'https://anatorres.dev/',
+      ],
+    };
+
+    const links = (): HTMLAnchorElement[] =>
+      Array.from(document.body.querySelectorAll<HTMLAnchorElement>('.socials a'));
+
+    it('shows where the person is, their local time and their workplace', async () => {
+      await open();
+      service.response.next(DETAILED);
+      fixture.detectChanges();
+
+      expect(panelText()).toContain('Córdoba, Argentina');
+      expect(panelText()).toContain('ahora son las');
+      expect(panelText()).toContain('Techforb');
+    });
+
+    it('shows one link per saved address, each naming the network and opening in a new tab', async () => {
+      await open();
+      service.response.next(DETAILED);
+      fixture.detectChanges();
+
+      expect(links().map(link => link.getAttribute('href'))).toEqual([
+        'https://www.linkedin.com/in/ana-torres',
+        'https://github.com/anat',
+        'https://anatorres.dev/',
+      ]);
+      expect(links().map(link => link.getAttribute('aria-label'))).toEqual([
+        'LinkedIn de Ana Torres (se abre en una pestaña nueva)',
+        'GitHub de Ana Torres (se abre en una pestaña nueva)',
+        'Sitio web de Ana Torres (se abre en una pestaña nueva)',
+      ]);
+      for (const link of links()) {
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      }
+    });
+
+    it('shows only the time when the person set a time zone but no place', async () => {
+      await open();
+      service.response.next({ ...CARD, timeZone: 'America/Argentina/Cordoba' });
+      fixture.detectChanges();
+
+      expect(panelText()).toContain('ahora son las');
+      expect(panelText()).not.toContain('·');
+    });
+
+    it('leaves out everything the person did not fill in', async () => {
+      await open();
+      service.response.next({ ...CARD, city: '  ', workplace: '', socialLinks: [] });
+      fixture.detectChanges();
+
+      expect(document.body.querySelector('.facts')).toBeNull();
+      expect(document.body.querySelector('.socials')).toBeNull();
+      expect(panelText()).not.toContain('Sin especificar');
+    });
+
+    it('does not draw a link for an address that is not http(s)', async () => {
+      await open();
+      service.response.next({
+        ...CARD,
+        socialLinks: ['javascript:alert(1)', 'https://github.com/anat'],
+      });
+      fixture.detectChanges();
+
+      expect(links().map(link => link.getAttribute('href'))).toEqual(['https://github.com/anat']);
+    });
+  });
+
   it('says the person is unavailable when the account answers 404', async () => {
     await open();
     service.response.error(new HttpErrorResponse({ status: 404 }));
