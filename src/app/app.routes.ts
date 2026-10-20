@@ -153,6 +153,13 @@ export const routes: Routes = [
               ),
           },
 
+          // ── G04: Surveys (CSAT) ──────────────────────────────────────
+          {
+            path: 'surveys',
+            loadChildren: () =>
+              import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+          },
+
           // ── G11: AI governance (HU 2/6) ─────────────────────────────
           // Before `admin`: notifications stamps `/admin/ia-governance/...` into
           // alerts, and the recipients are the professor and ADMIN, not the
