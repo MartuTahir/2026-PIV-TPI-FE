@@ -574,12 +574,16 @@ export class AiConsumptionTimeseriesPageComponent {
   /**
    * One bar per period of the page on screen (a range of days has up to 366, only
    * {@link PERIODS_PER_PAGE} are shown); its length is measured against {@link chartScale}. An
-   * incomplete period says why in its label, not only in a color. The exact figures of each period
-   * live in the table view, so the chart only compares the amounts.
+   * incomplete period says why in its label, not only in a color. Each bar carries the exact figures
+   * of its period (every decimal the server sends), shown under its row only when the admin opens
+   * its detail.
    */
   readonly pageBars = computed<TimeseriesBar[]>(() => {
     const locale = this.locale();
-    return this.pagePeriods().map(({ point, reason, label }) => ({
+    const { count } = this.formats();
+    const term = (key: string): string =>
+      this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
+    return this.pagePeriods().map(({ point, reason, label, average }) => ({
       key: point.periodStart,
       label: reason
         ? `${label} ${this.i18n.t(`admin.aiConsumption.timeseries.suffix.${reason}`)}`
@@ -587,6 +591,16 @@ export class AiConsumptionTimeseriesPageComponent {
       value: toChartValue(point.costUsd),
       amount: formatUsd(point.costUsd, locale, SHORT_USD_DIGITS),
       isIncomplete: reason !== null,
+      details: [
+        { term: term('periodStart'), value: formatUtcDate(point.periodStart, locale) },
+        { term: term('periodEnd'), value: formatUtcDate(point.periodEnd, locale) },
+        { term: term('cost'), value: formatUsd(point.costUsd, locale, USD_SCALE) },
+        { term: term('calls'), value: count.format(point.calls) },
+        { term: term('average'), value: average },
+        { term: term('tokensIn'), value: count.format(point.tokensIn) },
+        { term: term('tokensOut'), value: count.format(point.tokensOut) },
+        { term: term('status'), value: this.statusText(reason) },
+      ],
     }));
   });
 

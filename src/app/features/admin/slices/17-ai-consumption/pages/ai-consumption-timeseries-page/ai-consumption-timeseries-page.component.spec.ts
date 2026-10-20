@@ -371,16 +371,12 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     });
   });
 
-  /**
-   * Shows the table view, where the exact figures of each period live, and returns the text of the
-   * row of the period at index.
-   */
-  function tableRowText(index: number): string {
-    Array.from(host().querySelectorAll<HTMLButtonElement>('.view-switch button'))
-      .find(button => button.textContent?.trim() === 'Tabla')
-      ?.click();
+  /** Opens the detail of the period in row index of the chart and returns its text. */
+  function openDetail(index: number): string {
+    const row = host().querySelectorAll('app-timeseries-chart .bar-row')[index];
+    row.querySelector<HTMLButtonElement>('.bar-toggle button')?.click();
     fixture!.detectChanges();
-    return host().querySelectorAll('app-timeseries-table tbody tr')[index]?.textContent ?? '';
+    return host().querySelectorAll('app-timeseries-chart .bar-row')[index].textContent ?? '';
   }
 
   it('opens on the chart with no table: the periods are listed once', async () => {
@@ -388,20 +384,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
 
     expect(host().querySelector('table')).toBeNull();
     expect(text()).not.toContain('Detalle por período');
-  });
-
-  it('render_chartView_offersNoVerDetallePerRowAndPointsToTheTable', async () => {
-    // GIVEN
-    const body = WHOLE_WEEKS_BODY;
-
-    // WHEN
-    await respond(body);
-
-    // THEN: the chart compares; the note says where the exact figures are
-    const chart = host().querySelector('app-timeseries-chart')!;
-    expect(chart.querySelector('button')).toBeNull();
-    expect(chart.textContent).not.toContain('Ver detalle');
-    expect(chart.querySelector('.note')?.textContent).toContain('elegí «Tabla»');
+    expect(host().querySelector('.bar-detail')).toBeNull();
   });
 
   describe('table view', () => {
@@ -515,17 +498,19 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     });
   });
 
-  it('shows the exact figures of each period in the table view', async () => {
+  it('opens the exact figures of one period under its row, with UTC dates', async () => {
     await respond(WHOLE_WEEKS_BODY);
 
-    const first = tableRowText(0);
-    expect(first).toContain('28/09');
+    const first = openDetail(0);
+    expect(first).toContain('28/09/2026');
+    expect(first).toContain('04/10/2026');
     expect(first).toContain('US$ 1,8000');
     expect(first).toContain('150');
     expect(first).toContain('70.000');
     expect(first).toContain('Cerrado');
+    expect(host().querySelectorAll('.bar-detail')).toHaveLength(1);
 
-    expect(tableRowText(1)).toContain('Parcial');
+    expect(openDetail(1)).toContain('Parcial');
   });
 
   it('marks incomplete periods in the chart labels, not only with color', async () => {
@@ -544,9 +529,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('marks a closed period the range cuts as clipped and says what that means', async () => {
     await respond(WEEK_BODY);
 
-    // The legend of the chart says what clipped means; the table names the state of the row.
+    expect(openDetail(0)).toContain('Recortado');
     expect(text()).toContain('solo suma los días de adentro');
-    expect(tableRowText(0)).toContain('Recortado');
   });
 
   it('marks a period after today as upcoming, not as a closed period in zero', async () => {
@@ -556,7 +540,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       label => label.textContent?.trim(),
     );
     expect(labels).toEqual(['12/10 (parcial)', '19/10 (por venir)']);
-    const upcoming = tableRowText(1);
+    const upcoming = openDetail(1);
     expect(upcoming).toContain('Por venir');
     expect(upcoming).not.toContain('Cerrado');
   });
@@ -777,19 +761,36 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(chartLabels()[0]).toBe('20/07');
     });
 
-    it('keeps the page while new filters load, until their answer arrives', async () => {
+    it('keeps the page and its open detail while new filters load, until their answer arrives', async () => {
       await respond(TWELVE_WEEKS_BODY);
       nextPage();
+      openDetail(0);
 
       pickDomain('tutor');
       await settle();
       expect(page().page()).toBe(1);
       expect(chartLabels()[0]).toBe('14/09');
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
 
       lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
       await afterResponse();
       expect(page().page()).toBe(0);
       expect(chartLabels()[0]).toBe('20/07');
+    });
+
+    it('closes an open detail when the admin leaves its page, and does not reopen it on return', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      openDetail(0);
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+
+      nextPage();
+      host()
+        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página anterior"]')!
+        .click();
+      fixture!.detectChanges();
+
+      expect(chartLabels()[0]).toBe('20/07');
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).toBeNull();
     });
 
     it('shows no pager when every period fits in one page', async () => {

@@ -5652,7 +5652,7 @@
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
         "emptyHint": "Probá con otro rango de fechas u otro dominio.",
-        "chartNote": "Montos redondeados al centavo. Para ver las cifras exactas de cada período, elegí «Tabla».",
+        "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
         "view": {
           "label": "Ver como",
           "chart": "Gráfico",
@@ -5675,6 +5675,18 @@
             "tokensOut": "Tokens de salida",
             "status": "Estado"
           }
+        },
+        "showDetail": "Ver detalle",
+        "hideDetail": "Ocultar detalle",
+        "detail": {
+          "periodStart": "Desde",
+          "periodEnd": "Hasta",
+          "cost": "Costo exacto",
+          "calls": "Llamadas",
+          "average": "Costo por llamada",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "status": "Estado"
         },
         "periodsNoun": "períodos",
         "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",

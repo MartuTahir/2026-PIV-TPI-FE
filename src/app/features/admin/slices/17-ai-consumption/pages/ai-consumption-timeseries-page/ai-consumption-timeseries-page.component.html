@@ -93,6 +93,8 @@
                 [note]="'admin.aiConsumption.timeseries.chartNote' | t"
                 [legend]="legendItems()"
                 [legendLabel]="'admin.aiConsumption.timeseries.legend.label' | t"
+                [showDetailLabel]="'admin.aiConsumption.timeseries.showDetail' | t"
+                [hideDetailLabel]="'admin.aiConsumption.timeseries.hideDetail' | t"
               />
             } @else {
               <app-timeseries-table [rows]="tableRows()" [caption]="tableCaption()" />
