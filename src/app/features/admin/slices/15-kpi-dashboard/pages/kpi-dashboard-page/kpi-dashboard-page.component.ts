@@ -15,6 +15,8 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -35,28 +37,40 @@ import {
   CourseCsvButtonComponent,
   CourseCsvDownloadRequest,
 } from '../../ui/course-csv-button/course-csv-button.component';
+import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
 
+/** Tabs of the page: the consolidated view and one card per course (HU22 / S3-25). */
+export type KpiTab = 'general' | 'courses';
+
+const KPI_TABS: GenericTabItem[] = [
+  { id: 'general', label: 'General' },
+  { id: 'courses', label: 'Cursos' },
+];
+
 /**
- * KPI dashboard page (HU13 / #322, HU22 / S3-26): the CSAT cards with the sample-insufficient
- * and course-close warnings, plus the per-star distribution and course CSV export action.
- * They are the consolidated ones of the platform until the admin picks a course by its name,
- * which shows that course's. Data comes from the Backoffice platform endpoint, which already
- * answers one entry per course.
+ * KPI dashboard page (HU13 / #322, HU22 / S3-25 and S3-26): the CSAT cards with the
+ * sample-insufficient and course-close warnings, plus the per-star distribution and course CSV
+ * export action. The "General" tab shows the consolidated ones of the platform until the admin
+ * picks a course by its name, which shows that course's; the "Cursos" tab shows one card per
+ * course. Data comes from the Backoffice platform endpoint, which already answers one entry per
+ * course.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
     CourseCsvButtonComponent,
+    CourseKpiCardComponent,
     CoursePickerComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
     GenericSpinner,
+    GenericTabs,
     GenericTitle,
     KpiStatCardComponent,
   ],
@@ -74,6 +88,15 @@ export class KpiDashboardPageComponent {
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
+
+  /** Tabs of the page. */
+  readonly tabs = KPI_TABS;
+
+  /** Tab on screen: the page opens on the consolidated KPIs. */
+  readonly activeTab = signal<KpiTab>('general');
+
+  /** The KPIs of each course, one card each in the "Cursos" tab. */
+  readonly courseKpis = this.service.courseKpis;
 
   /** Id of the course picked; empty for the whole platform. */
   readonly course = signal('');
@@ -153,6 +176,27 @@ export class KpiDashboardPageComponent {
   constructor() {
     // The picker names each course: ask for the names of the ones that have KPIs.
     effect(() => this.courses.request(this.courseIds()));
+  }
+
+  /**
+   * Switches the tab on screen; an id that is not a tab of the page is ignored.
+   *
+   * @param id the id of the tab the user picked.
+   */
+  selectTab(id: string): void {
+    if (id === 'general' || id === 'courses') {
+      this.activeTab.set(id);
+    }
+  }
+
+  /**
+   * Name the card of a course shows: the one the lookup gives, never a piece of the id.
+   *
+   * @param courseId the course the card belongs to, or null.
+   * @returns the readable name, or an unnamed-course text while it is unknown.
+   */
+  courseName(courseId: string | null): string {
+    return this.courses.label(courseId ?? '');
   }
 
   /**

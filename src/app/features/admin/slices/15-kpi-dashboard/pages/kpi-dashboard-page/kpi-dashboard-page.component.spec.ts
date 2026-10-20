@@ -36,6 +36,17 @@ const COURSE_KPI: CsatKpi = {
   availableAfterCourseClose: false,
 };
 
+const OTHER_COURSE_KPI: CsatKpi = {
+  ...COURSE_KPI,
+  courseId: 'C-102',
+  responses: 8,
+  satisfiedPct: 90,
+  detractorPct: 0,
+};
+
+/** Names the lookup knows; any other course is shown as unnamed, never by its id. */
+const COURSE_NAMES = new Map([['C-101', 'Programación IV']]);
+
 describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
   let component: KpiDashboardPageComponent;
@@ -112,7 +123,7 @@ describe('KpiDashboardPageComponent', () => {
               useValue: {
                 names: signal(new Map<string, string>()),
                 request: vi.fn(),
-                label: vi.fn((id: string) => id),
+                label: vi.fn((id: string) => COURSE_NAMES.get(id) ?? 'Curso sin nombre'),
               },
             },
           ],
@@ -253,6 +264,99 @@ describe('KpiDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('app-course-picker')).toBeNull();
+    });
+  });
+
+  describe('General and Cursos tabs (HU22 / S3-25)', () => {
+    beforeEach(() => {
+      courseKpis.set([COURSE_KPI, OTHER_COURSE_KPI]);
+      fixture.detectChanges();
+    });
+
+    const tabs = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]'));
+    const selectedTab = (): HTMLElement | undefined =>
+      tabs().find(tab => tab.getAttribute('aria-selected') === 'true');
+    const panel = (): HTMLElement | null => host().querySelector<HTMLElement>('[role="tabpanel"]');
+    const courseCards = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('app-course-kpi-card'));
+
+    function openTab(label: string): void {
+      const tab = tabs().find(candidate => candidate.textContent?.trim() === label);
+      expect(tab, `the "${label}" tab`).toBeDefined();
+      tab?.click();
+      fixture.detectChanges();
+    }
+
+    it('offers the General and Cursos tabs, with General selected first', () => {
+      expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['General', 'Cursos']);
+      expect(selectedTab()?.textContent?.trim()).toBe('General');
+    });
+
+    it('shows one named card per course in Cursos and none in General', () => {
+      // GIVEN the page opens on General
+      expect(courseCards().length).toBe(0);
+
+      // WHEN the user opens Cursos
+      openTab('Cursos');
+
+      // THEN every course has its card, with the name the lookup gives and its own KPIs
+      expect(courseCards().length).toBe(2);
+      expect(
+        courseCards().map(card => card.querySelector('generic-title')?.textContent?.trim()),
+      ).toEqual(['Programación IV', 'Curso sin nombre']);
+      expect(courseCards()[0].textContent).toContain('60.0 %');
+      expect(courseCards()[1].textContent).toContain('90.0 %');
+    });
+
+    it('never shows the id of a course on its card', () => {
+      openTab('Cursos');
+
+      expect(courseCards().length).toBe(2);
+      for (const card of courseCards()) {
+        expect(card.textContent).not.toContain('C-10');
+      }
+    });
+
+    it('swaps the consolidated KPIs of General for the course cards, and back', () => {
+      // GIVEN General shows the four consolidated cards and the distribution
+      expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(4);
+
+      // WHEN the user goes to Cursos
+      openTab('Cursos');
+
+      // THEN the consolidated content is gone
+      expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(0);
+      expect(host().querySelector('.kpi-distribution')).toBeNull();
+
+      // AND coming back to General restores it
+      openTab('General');
+      expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(4);
+      expect(courseCards().length).toBe(0);
+    });
+
+    it('does not repeat the consolidated warnings in Cursos', () => {
+      // GIVEN the consolidated KPIs are hidden by anonymity
+      kpi.set({ ...PLATFORM_KPI, insufficientSample: true });
+      fixture.detectChanges();
+      expect(host().textContent).toContain('Muestra insuficiente');
+
+      // WHEN the user opens Cursos, whose cards carry their own notices
+      openTab('Cursos');
+
+      // THEN the consolidated callout stays in General
+      expect(host().textContent).not.toContain('Muestra insuficiente');
+    });
+
+    it('links the panel to the tab that is selected', () => {
+      expect(panel()).not.toBeNull();
+      expect(selectedTab()?.id).toBeTruthy();
+      expect(panel()?.getAttribute('aria-labelledby')).toBe(selectedTab()?.id);
+
+      openTab('Cursos');
+
+      expect(selectedTab()?.textContent?.trim()).toBe('Cursos');
+      expect(panel()?.getAttribute('aria-labelledby')).toBe(selectedTab()?.id);
     });
   });
 
