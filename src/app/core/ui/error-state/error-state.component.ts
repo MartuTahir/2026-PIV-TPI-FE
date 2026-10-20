@@ -1,0 +1,82 @@
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+
+/**
+ * Error of a region that has nothing else to show: a failed load or a denied access. It wraps
+ * `GenericEmptyState` in `role="alert"`, so the error is announced as it appears, and puts the
+ * retry and the way out in the same place on every screen.
+ *
+ * Texts arrive already translated, so the component does not depend on any feature's keys:
+ *
+ * ```html
+ * <app-error-state
+ *   [title]="'x.error.title' | t"
+ *   [description]="'x.error.description' | t"
+ *   [retryLabel]="'x.error.retry' | t"
+ *   (retry)="resource.reload()"
+ * >
+ *   <a stateAction genericButton variant="primary" size="sm" routerLink="/x">{{ 'x.back' | t }}</a>
+ *   <p>Reference: <code>{{ requestId }}</code></p>
+ * </app-error-state>
+ * ```
+ *
+ * - `retryLabel`: shows the retry button; leave it out for a 403 or 404, where retrying is useless.
+ * - `[stateAction]` content: the way out next to the retry (back to a list, clear filters).
+ * - Any other content goes under the state, e.g. a request id for the team.
+ *
+ * When one section fails but other data stays on screen, use `GenericCallout tone="danger"`
+ * instead of this component.
+ *
+ * TODO(ui-kit K7): `GenericEmptyState` will take an error tone and the `role="alert"` itself;
+ * then this wrapper only sets the tone.
+ */
+@Component({
+  selector: 'app-error-state',
+  imports: [GenericButton, GenericEmptyState],
+  template: `
+    <div class="error-state" role="alert">
+      <generic-empty-state [title]="title()" [description]="description()">
+        <div action class="actions">
+          @if (retryLabel(); as label) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="retryDisabled()"
+              (click)="retry.emit()"
+            >
+              {{ label }}
+            </generic-button>
+          }
+          <ng-content select="[stateAction]" />
+        </div>
+      </generic-empty-state>
+      <ng-content />
+    </div>
+  `,
+  styles: [
+    `
+      .error-state {
+        display: grid;
+        gap: var(--space-3);
+        justify-items: center;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--space-2);
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ErrorStateComponent {
+  readonly title = input.required<string>();
+  readonly description = input.required<string>();
+  /** Text of the retry button; without it no retry is offered. */
+  readonly retryLabel = input<string | null>(null);
+  /** Keeps the retry disabled, e.g. while the server asks to wait. */
+  readonly retryDisabled = input(false);
+  readonly retry = output<void>();
+}
