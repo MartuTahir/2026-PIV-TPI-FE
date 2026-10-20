@@ -7,10 +7,17 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -18,6 +25,8 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -51,6 +60,7 @@ import {
     GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
+    GenericConfirmModal,
     OfferEditorHeadComponent,
     OfferFormComponent,
     ManageForbiddenStateComponent,
@@ -127,11 +137,23 @@ import {
         }
       </section>
     }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
+    }
   `,
   styleUrl: './edit-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditOfferPageComponent {
+export class EditOfferPageComponent implements FormLeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -209,6 +231,15 @@ export class EditOfferPageComponent {
     );
   });
 
+  private readonly form = viewChild(OfferFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
+
   constructor() {
     // Reset a sticky forbidden state whenever the route navigates to a different course/offer.
     effect(() => {
@@ -254,7 +285,8 @@ export class EditOfferPageComponent {
       next: updated => {
         this.isSubmitting.set(false);
         this.toast.success(this.i18n.t('marketplace.manage.saved', { name: updated.customName }));
-        this.goBack();
+        this.form()?.markSaved();
+        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

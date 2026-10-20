@@ -4131,6 +4131,12 @@
       "noun": "purchases",
       "buyAgain": "Buy again"
     },
+    "unsavedLeave": {
+      "title": "You have unsaved changes",
+      "message": "You have unsaved changes. Leave anyway?",
+      "confirm": "Leave anyway",
+      "stay": "Keep editing"
+    },
     "goals": {
       "progress": {
         "label": "Goal progress"

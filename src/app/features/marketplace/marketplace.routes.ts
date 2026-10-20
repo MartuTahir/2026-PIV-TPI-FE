@@ -22,6 +22,7 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { unsavedFormGuard } from './data-access/unsaved-form.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
@@ -120,11 +121,13 @@ export const MARKETPLACE_ROUTES: Routes = [
           { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
           {
             path: 'publish',
+            canDeactivate: [unsavedFormGuard],
             title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
             component: PublishOfferPageComponent,
           },
           {
             path: 'edit/:offerId',
+            canDeactivate: [unsavedFormGuard],
             title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
             component: EditOfferPageComponent,
           },
@@ -140,6 +143,7 @@ export const MARKETPLACE_ROUTES: Routes = [
               { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
               {
                 path: 'publish',
+                canDeactivate: [unsavedFormGuard],
                 title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
                 component: PublishGoalPageComponent,
               },
@@ -150,6 +154,7 @@ export const MARKETPLACE_ROUTES: Routes = [
                   { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
                   {
                     path: 'edit',
+                    canDeactivate: [unsavedFormGuard],
                     title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
                     component: EditGoalPageComponent,
                   },

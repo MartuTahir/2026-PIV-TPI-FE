@@ -4131,6 +4131,12 @@
       "noun": "compras",
       "buyAgain": "Volver a comprar"
     },
+    "unsavedLeave": {
+      "title": "Tenés cambios sin guardar",
+      "message": "Tenés cambios sin guardar. ¿Salir igual?",
+      "confirm": "Salir igual",
+      "stay": "Seguir editando"
+    },
     "goals": {
       "progress": {
         "label": "Progreso de la meta"
