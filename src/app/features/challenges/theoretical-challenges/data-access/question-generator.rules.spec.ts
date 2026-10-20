@@ -173,6 +173,12 @@ describe('failureMessage (HU85 CA6)', () => {
     expect(failureMessage('INSUFFICIENT_MATERIAL')).toContain('más documentos o más páginas');
   });
 
+  it('explains AI_DISABLED as a course without AI, not as something to try again', () => {
+    const message = failureMessage('AI_DISABLED');
+    expect(message).toContain('no usa IA');
+    expect(message).not.toContain('Probá de nuevo');
+  });
+
   it('never shows an unknown code as the cause', () => {
     expect(failureMessage('SOMETHING_NEW')).toBe(
       'No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo.',
@@ -188,7 +194,7 @@ describe('isRetryableFailure (HU92 CA4)', () => {
     },
   );
 
-  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'])(
+  it.each(['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST', 'AI_DISABLED'])(
     'does not offer to retry %s, because the same request would fail again',
     code => {
       expect(isRetryableFailure(code)).toBe(false);
@@ -278,6 +284,10 @@ describe('failureMessage pointing to the adjustment (HU92 CA4)', () => {
   it('does not mention the adjustment for a failure that is retried as it is', () => {
     expect(failureMessage('GENERATION_FAILED', undefined, true)).not.toContain('Ajustar');
   });
+
+  it('does not mention the adjustment for AI_DISABLED, which no change to the request fixes', () => {
+    expect(failureMessage('AI_DISABLED', undefined, true)).not.toContain('Ajustar');
+  });
 });
 
 describe('adjustmentReasonOf (HU92 CA4)', () => {
@@ -295,6 +305,10 @@ describe('adjustmentReasonOf (HU92 CA4)', () => {
       expect(adjustmentReasonOf(code)).toBeUndefined();
     },
   );
+
+  it('does not adjust AI_DISABLED: no change to the request makes the course use AI', () => {
+    expect(adjustmentReasonOf('AI_DISABLED')).toBeUndefined();
+  });
 });
 
 describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', () => {
@@ -465,6 +479,12 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     expect(describeGeneratorError(problem(429, { error: 'budget_exceeded' })).message).toContain(
       'presupuesto',
     );
+  });
+
+  it('says the course does not use AI on a 409 ai_disabled, and does not offer to retry', () => {
+    const view = describeGeneratorError(problem(409, { error: 'ai_disabled', code: 'AI_DISABLED' }));
+    expect(view.message).toContain('no usa IA');
+    expect(view.retryable).toBe(false);
   });
 
   it('decides by status, not by detail', () => {

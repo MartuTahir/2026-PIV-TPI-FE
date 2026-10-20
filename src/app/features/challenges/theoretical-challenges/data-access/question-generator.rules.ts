@@ -247,13 +247,21 @@ export const failureMessage = (
       return pointToAdjust(t('theoretical.generator.failure.invalid'));
     case 'ATTEMPTS_EXHAUSTED':
       return t('theoretical.generator.failure.exhausted');
+    case 'AI_DISABLED':
+      return t('theoretical.generator.failure.aiDisabled');
     default:
       return t('theoretical.generator.failure.generic');
   }
 };
 
-/** Failures that the same request would hit again: the professor has to change it instead. */
-const NON_RETRYABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'];
+/** Failures the professor fixes by changing the request: fewer questions, more material, valid data. */
+const ADJUSTABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INVALID_REQUEST'];
+
+/**
+ * Failures that the same request would hit again. `AI_DISABLED` is one of them but is not
+ * adjustable: the course does not use AI, and no change to the request changes that.
+ */
+const NON_RETRYABLE_FAILURES: readonly string[] = [...ADJUSTABLE_FAILURES, 'AI_DISABLED'];
 
 /**
  * Whether retrying a `FAILED` request with the same parameters makes sense
@@ -338,12 +346,12 @@ export type AdjustmentReason = 'insufficient' | 'invalid';
 /**
  * Why a failed request is adjusted instead of retried.
  * @param failureCode why the request failed, when the service said it
- * @returns the reason, or undefined when the failure is retried as it is
+ * @returns the reason, or undefined when the failure is retried as it is or no adjustment fixes it
  */
 export const adjustmentReasonOf = (
   failureCode: string | undefined,
 ): AdjustmentReason | undefined => {
-  if (isRetryableFailure(failureCode)) {
+  if (!ADJUSTABLE_FAILURES.includes(failureCode ?? '')) {
     return undefined;
   }
   return failureCode === 'INSUFFICIENT_MATERIAL' ? 'insufficient' : 'invalid';
@@ -491,6 +499,11 @@ export const describeGeneratorError = (
       return view(t('theoretical.generator.errors.forbidden'));
     case 404:
       return view(t('theoretical.generator.errors.notFound'));
+    case 409:
+      // The course does not use AI: sending it again gets the same 409.
+      return problem.error === 'ai_disabled'
+        ? view(t('theoretical.generator.errors.aiDisabled'))
+        : view(t('theoretical.generator.errors.generic'), true);
     case 422:
       return view(t('theoretical.generator.errors.reused'), true);
     case 429: {

@@ -5157,6 +5157,7 @@
         "insufficient": "El material elegido no alcanzó para todas las preguntas, o ya se usó en preguntas aprobadas. Probá con más documentos o más páginas.",
         "invalid": "El generador no pudo usar este pedido. Revisá el reparto y el material, y armá uno nuevo.",
         "exhausted": "El generador lo intentó varias veces y no pudo terminar. Probá de nuevo más tarde.",
+        "aiDisabled": "Este curso no usa IA, o no pudimos confirmar que la use, así que el generador no puede armar preguntas. Revisá la configuración de IA del curso.",
         "generic": "No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo."
       },
       "wait": {
@@ -5174,6 +5175,7 @@
         "forbidden": "No sos profesor de este curso, así que no podés generar preguntas para él.",
         "notFound": "El pedido no existe o no es tuyo.",
         "reused": "Este envío ya se usó con otros datos. Volvé a enviar el formulario.",
+        "aiDisabled": "Este curso no usa IA, o no pudimos confirmar que la use, así que el generador no puede armar preguntas. Revisá la configuración de IA del curso.",
         "retryRejected": "Este pedido no se puede repetir tal cual: el material o las indicaciones ya no son válidos. Armá uno nuevo desde el formulario.",
         "budget": "El generador no tiene presupuesto disponible ahora. Probá más tarde.",
         "limit": "Llegaste al tope de pedidos de hoy en este curso.",

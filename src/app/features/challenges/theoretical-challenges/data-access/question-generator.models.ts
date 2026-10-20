@@ -19,7 +19,11 @@ export type GenerationRequestStatus = 'PENDING' | 'GENERATING' | 'READY' | 'FAIL
 
 /** Why a generation request ended in `FAILED`. Unknown codes are shown generically. */
 export type GenerationFailureCode =
-  'GENERATION_FAILED' | 'INSUFFICIENT_MATERIAL' | 'INVALID_REQUEST' | 'ATTEMPTS_EXHAUSTED';
+  | 'GENERATION_FAILED'
+  | 'INSUFFICIENT_MATERIAL'
+  | 'INVALID_REQUEST'
+  | 'ATTEMPTS_EXHAUSTED'
+  | 'AI_DISABLED';
 
 /** Every generated question type, in the order the form shows them. */
 export const GENERATED_QUESTION_TYPES: readonly GeneratedQuestionType[] = [
