@@ -550,6 +550,29 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(input?.value).toBe('500');
   });
 
+  it('reads a unit rule with groups and XP as it is, not as a flat «all»', () => {
+    const [first, second, third] = store().sections();
+    const fixture = mount(third.name);
+    fixture.componentInstance.onUnitRulesSave(third.id, {
+      mode: 'AND',
+      prerequisiteIds: [first.id, second.id],
+      rule: {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: second.id }], minXp: 100 },
+        ],
+        minXp: 500,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain(
+      `Se abre al completar: ${first.name} y (${second.name}, al menos 100 XP), al menos 500 XP`,
+    );
+    expect(text(fixture)).not.toContain('(todas)');
+  });
+
   it('keeps the editor open and the rule as it was when the unit rule is rejected', () => {
     const [first, second] = store().sections();
     const fixture = mount(second.name);

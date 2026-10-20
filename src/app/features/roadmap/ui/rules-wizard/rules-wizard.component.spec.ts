@@ -548,6 +548,69 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       expect(text()).not.toContain('Ya no va antes de este nodo');
     });
 
+    it('shows a saved unit rule with groups and XP faithfully, in unit words, and never rewrites it', () => {
+      const component = openUnit({
+        rule: {
+          op: 'AND',
+          operands: [
+            { elementId: 'u1' },
+            { op: 'OR', operands: [{ elementId: 'u2' }, { elementId: 'u3' }], minXp: 100 },
+          ],
+          minXp: 500,
+        },
+      });
+      const results = emitted(component);
+
+      expect(text()).toContain(
+        'Se abre al completar: Unidad 1 y (Unidad 2 o Unidad 3, al menos 100 XP), al menos 500 XP',
+      );
+      expect(text()).not.toContain('Requiere:');
+      component.save();
+      expect(results).toEqual([]);
+    });
+
+    it('shows a node rule that asks for XP, says the node editor does not change it and keeps it', () => {
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'a' }, { elementId: 'b' }],
+        minXp: 200,
+      };
+      const component = open(CANDIDATES, { selected: ['a', 'b'], rule });
+      const results = emitted(component);
+
+      expect(text()).toContain('Esta regla pide XP mínimo');
+      expect(text()).toContain('Requiere: Nodo a y Nodo b, al menos 200 XP');
+      expect(root().querySelector('generic-checkbox')).toBeNull();
+      component.save();
+      expect(results).toEqual([]);
+    });
+
+    it('announces a single previous unit in the singular', () => {
+      const component = open([candidate('u1', { name: 'Unidad 1' })], {
+        kind: 'unit',
+        subject: 'Unidad 2',
+      });
+
+      press('Elegir todas las anteriores');
+
+      const live = Array.from(root().querySelectorAll('[aria-live="polite"]')).map(
+        item => item.textContent ?? '',
+      );
+      expect(live.some(item => item.includes('Se marcó la unidad anterior'))).toBe(true);
+      expect(live.some(item => item.includes('1 unidades'))).toBe(false);
+      expect(component.selectedIds()).toEqual(['u1']);
+    });
+
+    it('hides the shortcut when no unit before can be picked', () => {
+      open([candidate('u6', { name: 'Unidad 6', misplaced: true })], {
+        kind: 'unit',
+        subject: 'Unidad 5',
+        selected: ['u6'],
+      });
+
+      expect(root().querySelector('.shortcut')).toBeNull();
+    });
+
     it('does not take XP into a node rule even if it is set', () => {
       const component = open();
       const results = emitted(component);

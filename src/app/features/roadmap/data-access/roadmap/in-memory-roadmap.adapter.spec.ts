@@ -324,6 +324,51 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('a node rule that asks for XP (backend accepts min_xp on nodes too)', () => {
+    it('keeps the flat rule with XP as a tree and reports it, and drops it when saved without XP', async () => {
+      const [a, b, target] = nodeIds.slice(-3);
+      const withXp: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: a }, { elementId: b }],
+        minXp: 200,
+      };
+
+      const saved = await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, withXp));
+      expect(saved.rule).toEqual(withXp);
+      const after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(after, target)?.rule).toEqual(withXp);
+
+      await firstValueFrom(
+        adapter.updateRuleTree(COURSE_SEED_ID, target, { op: 'AND', operands: [{ elementId: a }] }),
+      );
+      expect(
+        node(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID)), target)?.rule,
+      ).toBeUndefined();
+    });
+
+    it('does not rewrite it flat when an edge is added, and keeps the XP when a node goes away', async () => {
+      const [a, b, target] = nodeIds.slice(-3);
+      await firstValueFrom(
+        adapter.updateRuleTree(COURSE_SEED_ID, target, {
+          op: 'AND',
+          operands: [{ elementId: a }, { elementId: b }],
+          minXp: 200,
+        }),
+      );
+      const sectionOf = (id: string): string =>
+        seed.sections.find(s => s.activities.some(x => x.id === id))!.id;
+
+      await firstValueFrom(adapter.removeActivity(COURSE_SEED_ID, sectionOf(b), b));
+
+      const after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(after, target)?.rule).toEqual({
+        op: 'AND',
+        operands: [{ elementId: a }],
+        minXp: 200,
+      });
+    });
+  });
+
   describe('updateRuleTree (HU-59, mirror of PATCH /nodes/{id}/rules with { rule })', () => {
     const combined = (a: string, b: string, c: string): RuleGroup => ({
       op: 'AND',

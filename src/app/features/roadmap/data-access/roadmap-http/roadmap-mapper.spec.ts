@@ -824,3 +824,27 @@ describe('unit rules with a minimum XP (HU-58)', () => {
     expect(backendSectionToSection({ ...unit, rule: { op: 'XOR' } as never }).rule).toBeUndefined();
   });
 });
+
+describe('rule shapes that carry XP where it does not belong (HU-58 review)', () => {
+  it('reads nothing from a leaf that asks for XP, so the XP is never dropped silently', () => {
+    expect(
+      fromBackendRule({
+        op: 'AND',
+        operands: [{ elementId: 'a', minXp: 100 }],
+      }),
+    ).toBeUndefined();
+    expect(fromBackendRule({ elementId: 'a', minXp: 100 })).toBeUndefined();
+  });
+
+  it('keeps the XP of a nested group', () => {
+    const nested = {
+      op: 'AND' as const,
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR' as const, operands: [{ elementId: 'b' }], minXp: 10 },
+      ],
+    };
+
+    expect(fromBackendRule(nested)).toEqual(nested);
+  });
+});
