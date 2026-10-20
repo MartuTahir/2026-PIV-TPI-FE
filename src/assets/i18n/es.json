@@ -6515,6 +6515,28 @@
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
+      "chatModeration": {
+        "name": "Moderador del chat",
+        "readOnly": "Solo lectura",
+        "description": "Revisa los mensajes del chat entre personas. Sus modelos los fija la configuración del servicio y no se cambian desde acá.",
+        "loading": "Cargando los proveedores de moderación",
+        "loadError": "No se pudieron cargar los proveedores de moderación",
+        "empty": "No hay proveedores de moderación configurados.",
+        "mode": {
+          "PRIORITY": "Decide el primero; el siguiente responde solo si el primero falla.",
+          "ROUND_ROBIN": "Los proveedores se turnan, un mensaje cada uno."
+        },
+        "deciding": "Decide",
+        "fallback": "Respaldo",
+        "notRegistered": "Sin clave",
+        "breaker": {
+          "CLOSED": "Disponible",
+          "HALF_OPEN": "Recuperándose",
+          "OPEN": "Cortado"
+        },
+        "timeout": "Límite de {{ ms }} ms",
+        "hint": "Para cambiar un modelo hay que cambiar la configuración de llm-service."
+      },
       "functions": {
         "title": "Modelos por función",
         "lede": "Elegí qué modelo usa cada función de IA. Los modelos salen de los proveedores que cargaste.",
@@ -6530,12 +6552,16 @@
           "description": "Responde a los alumnos en el chat del curso."
         },
         "MODERATOR": {
-          "name": "Moderador",
+          "name": "Clasificador del tutor",
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
           "name": "Evaluador",
-          "description": "Corrige los intentos contra la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+        },
+        "GENERATOR": {
+          "name": "Generador",
+          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
         },
         "EMBEDDING": {
           "name": "Embeddings",
