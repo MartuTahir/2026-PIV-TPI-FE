@@ -1,4 +1,3 @@
-import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { RecentCourseCard } from '../../data-access/dashboard-home.models';
@@ -17,8 +16,8 @@ describe('RecentCoursesComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function navButtons(): HTMLButtonElement[] {
-    return [...element().querySelectorAll<HTMLButtonElement>('.recent-nav button')];
+  function cardButtons(css: string): HTMLButtonElement[] {
+    return [...element().querySelectorAll<HTMLButtonElement>(`.recent-card ${css} button`)];
   }
 
   async function render(list: readonly RecentCourseCard[]): Promise<void> {
@@ -35,16 +34,11 @@ describe('RecentCoursesComponent', () => {
     fixture = TestBed.createComponent(RecentCoursesComponent);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('renders one card per course, without a period', async () => {
+  it('renders one card per course', async () => {
     await render(courses);
 
     expect(element().querySelectorAll('.recent-card').length).toBe(2);
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().querySelector('.recent-period')).toBeNull();
   });
 
   it('emits the cohort id of the clicked card', async () => {
@@ -52,36 +46,25 @@ describe('RecentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    const buttons = element().querySelectorAll<HTMLElement>('.recent-card .enter button');
-    buttons[1].click();
+    cardButtons('.enter')[1].click();
 
     expect(opened).toEqual(['cohort-gds']);
   });
 
-  it('names the scroll buttons on the inner button for screen readers', async () => {
+  it('emits the cohort id when the roadmap button is clicked', async () => {
     await render(courses);
+    const roadmap: string[] = [];
+    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
-    expect(navButtons().map(button => button.getAttribute('aria-label'))).toEqual([
-      'Cursos anteriores',
-      'Cursos siguientes',
-    ]);
+    cardButtons('.roadmap')[0].click();
+
+    expect(roadmap).toEqual(['cohort-msi']);
   });
 
   it('shows the empty state without courses', async () => {
     await render([]);
 
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
-    expect(element().querySelector('.recent-track')).toBeNull();
-  });
-
-  it('enables "next" when courses arrive after the first render and overflow', async () => {
-    await render([]);
-    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1200);
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
-
-    await render(courses);
-
-    expect(fixture.componentInstance.canGoPrev()).toBe(false);
-    expect(fixture.componentInstance.canGoNext()).toBe(true);
+    expect(element().querySelector('.recent-grid')).toBeNull();
   });
 });
