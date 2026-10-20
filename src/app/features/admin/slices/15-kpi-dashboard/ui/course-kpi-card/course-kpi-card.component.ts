@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
+import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import {
   CourseCsvButtonComponent,
@@ -10,9 +11,6 @@ import {
 
 /** Title shown while the name of the course is unknown: the id is never shown instead. */
 export const UNNAMED_COURSE_TITLE = 'Curso sin nombre';
-
-/** Shown instead of a value the backend hides. */
-const HIDDEN_VALUE = '–';
 
 /** One KPI row of the card: every course shows the same four. */
 interface KpiItem {
@@ -88,19 +86,9 @@ export class CourseKpiCardComponent {
       { label: 'Respuestas', value: kpi.responses.toString(), hint: 'Sin abstención' },
       {
         label: 'Abstenciones',
-        value: kpi.abstentions === null ? HIDDEN_VALUE : kpi.abstentions.toString(),
+        value: formatCount(kpi.abstentions),
         hint: 'Se informan aparte',
       },
     ];
   });
-}
-
-/**
- * Formats a percentage for the card.
- *
- * @param value the percentage, or null when the backend hides it.
- * @returns the percentage with one decimal, or a dash.
- */
-function formatPercent(value: number | null): string {
-  return value === null ? HIDDEN_VALUE : `${value.toFixed(1)} %`;
 }

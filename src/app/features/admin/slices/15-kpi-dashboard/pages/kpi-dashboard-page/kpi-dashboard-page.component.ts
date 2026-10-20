@@ -28,6 +28,7 @@ import {
   periodDays as countPeriodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
+import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
@@ -88,6 +89,10 @@ export class KpiDashboardPageComponent {
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
+
+  /** Formatters of the KPI values, shared with the course cards. */
+  readonly formatPercent = formatPercent;
+  readonly formatCount = formatCount;
 
   /** Tabs of the page. */
   readonly tabs = KPI_TABS;
@@ -271,30 +276,10 @@ export class KpiDashboardPageComponent {
   }
 
   /**
-   * Formats a percentage for a card.
-   *
-   * @param value the percentage or null when not shown.
-   * @returns the formatted percentage or an em dash.
-   */
-  formatPercent(value: number | null): string {
-    return value == null ? '–' : `${value.toFixed(1)} %`;
-  }
-
-  /**
    * Retries the platform KPIs load after a failure.
    */
   reload(): void {
     this.service.platformKpis.reload();
-  }
-
-  /**
-   * Formats a count for a card.
-   *
-   * @param value the count or null while hidden.
-   * @returns the formatted count or an em dash.
-   */
-  formatCount(value: number | null): string {
-    return value == null ? '–' : value.toString();
   }
 
   /**
