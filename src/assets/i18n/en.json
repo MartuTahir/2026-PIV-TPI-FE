@@ -3371,7 +3371,7 @@
       "cancelling": "Cancelling…",
       "confirmTitle": "Cancel purchase?",
       "confirmBody": "Are you sure you want to cancel this in-progress purchase? If you cancel it, no coins will be deducted.",
-      "confirmButton": "Yes, cancel",
+      "confirmButton": "Yes, cancel purchase",
       "keepOrder": "Keep purchase"
     },
     "orderStatus": {

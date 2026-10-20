@@ -3371,7 +3371,7 @@
       "cancelling": "Cancelando…",
       "confirmTitle": "¿Cancelar compra?",
       "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
-      "confirmButton": "Sí, cancelar",
+      "confirmButton": "Sí, cancelar compra",
       "keepOrder": "Seguir con la compra"
     },
     "orderStatus": {
