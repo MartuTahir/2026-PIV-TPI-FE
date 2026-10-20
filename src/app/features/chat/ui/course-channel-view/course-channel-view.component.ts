@@ -159,6 +159,9 @@ let nextMentionListId = 0;
           />
         }
 
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
+
         <form
           #composer
           class="channel__composer"
