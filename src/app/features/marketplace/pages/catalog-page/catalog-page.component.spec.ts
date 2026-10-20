@@ -31,10 +31,7 @@ import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
-import {
-  CatalogPageComponent,
-  catalogErrorMessage,
-} from './catalog-page.component';
+import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
 
 const trackingStub = {
   event: signal<OrderStatusEvent | null>(null),
