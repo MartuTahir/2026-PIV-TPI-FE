@@ -56,8 +56,8 @@ export const LIMIT_FIELDS = [
 type LimitField = (typeof LIMIT_FIELDS)[number];
 
 /**
- * Institutional calibration limits (ADMIN): how many skills a calibration may attach and how big,
- * the context budget and how many runs fit in a window. They apply to every course from the
+ * Institutional calibration limits (ADMIN): how many skills a calibration may attach and how much
+ * they may weigh together, the context budget and how many runs fit in a window. They apply to every course from the
  * moment they are saved; llm-service records the reason. There is no admin read of the current
  * limits, so the form starts empty and the saved values are shown back.
  */
@@ -134,6 +134,11 @@ export class CalibrationLimitsPanelComponent {
   /** @param field a number field @returns the i18n key of its label */
   labelKey(field: LimitField): string {
     return `admin.calibrationGovernance.limits.fields.${field}`;
+  }
+
+  /** @param field a number field @returns the i18n key of what it limits, in plain words */
+  hintKey(field: LimitField): string {
+    return `admin.calibrationGovernance.limits.hints.${field}`;
   }
 
   submit(event: Event): void {

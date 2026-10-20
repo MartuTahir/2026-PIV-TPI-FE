@@ -194,6 +194,18 @@ describe('CalibrationWizardPageComponent', () => {
     expect(drafts.attachSkill).not.toHaveBeenCalled();
   });
 
+  it('counts the skills already attached against the size limit', () => {
+    render();
+    page.saveResources();
+    page.addSkills([new File(['x'.repeat(600)], 'first.md')]);
+    expect(drafts.attachSkill).toHaveBeenCalledTimes(1);
+
+    page.addSkills([new File(['x'.repeat(600)], 'second.md')]);
+
+    expect(page.error()).toBe('courses.calibration.wizard.errors.skillTooLarge');
+    expect(drafts.attachSkill).toHaveBeenCalledTimes(1);
+  });
+
   it('starts the run of the draft and opens it', () => {
     render();
     page.saveResources();

@@ -46,10 +46,11 @@ import {
 export const WIZARD_STEPS = ['resources', 'skills', 'confirm'] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
-/** A skill file attached to the draft. */
+/** A skill file attached to the draft, with its size: the limit counts all of them together. */
 interface AttachedSkill {
   readonly id: string;
   readonly name: string;
+  readonly bytes: number;
 }
 
 /** Codes of a rejected start or draft write that the wizard explains. */
@@ -240,7 +241,10 @@ export class CalibrationWizardPageComponent {
       ),
       attached => {
         this.draft.set({ ...draft, revision: attached.revision });
-        this.skills.update(list => [...list, { id: attached.skill_version_id, name: file.name }]);
+        this.skills.update(list => [
+          ...list,
+          { id: attached.skill_version_id, name: file.name, bytes: file.size },
+        ]);
         if (files.length > 1) {
           this.addSkills(files.slice(1));
         }
@@ -288,7 +292,9 @@ export class CalibrationWizardPageComponent {
         max: limits.max_skill_count,
       });
     }
-    if (limits?.max_skill_bytes !== undefined && file.size > limits.max_skill_bytes) {
+    // llm-service adds up every skill of the draft, so the new file counts with the others.
+    const total = this.skills().reduce((sum, skill) => sum + skill.bytes, file.size);
+    if (limits?.max_skill_bytes !== undefined && total > limits.max_skill_bytes) {
       return this.i18n.t('courses.calibration.wizard.errors.skillTooLarge', {
         max: this.kilobytes(limits.max_skill_bytes),
       });

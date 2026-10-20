@@ -10,7 +10,6 @@ import {
   CalibrationLimitsUpdate,
 } from '../../../../course-calibration/data-access/calibration-verification.models';
 import {
-  AdminCalibrationDraft,
   AdminPage,
   AuditQuery,
   CalibrationAuditEvent,
@@ -26,9 +25,9 @@ const BASE = '/llm/admin';
 const WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
 
 /**
- * Administrative view of the calibration: the audit trail, the calibration drafts of every course
- * and the periodic verification policy of a course. Reading audited data asks for a reason, which
- * llm-service records with the access.
+ * Administrative view of the calibration: the audit trail of every course, the periodic
+ * verification policy of a course and the institutional limits. Reading audited data asks for a
+ * reason, which llm-service records with the access.
  */
 @Injectable({ providedIn: 'root' })
 export class CalibrationGovernanceService {
@@ -52,13 +51,6 @@ export class CalibrationGovernanceService {
     return this.http.get<AdminPage<CalibrationAuditEvent>>(`${BASE}/audit-events`, {
       ...WIRE,
       params,
-    });
-  }
-
-  drafts(reason: string, page: number, size: number): Observable<AdminPage<AdminCalibrationDraft>> {
-    return this.http.get<AdminPage<AdminCalibrationDraft>>(`${BASE}/calibration-drafts`, {
-      ...WIRE,
-      params: { reason, page, size },
     });
   }
 

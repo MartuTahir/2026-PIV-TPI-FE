@@ -126,14 +126,6 @@ describe('CalibrationGovernanceService (wire contract)', () => {
     request.flush({ items: [], page: 0, size: 20, total_elements: 0 });
   });
 
-  it('reads the drafts with the reason and pages', () => {
-    service.drafts('auditoría mensual', 0, 20).subscribe();
-
-    const request = http.expectOne(req => req.url === '/api/llm/admin/calibration-drafts');
-    expect(request.request.params.get('reason')).toBe('auditoría mensual');
-    request.flush({ items: [], page: 0, size: 20, total_elements: 0 });
-  });
-
   it('reads and saves the verification policy of a course with an idempotency key', () => {
     service.policy(COURSE).subscribe();
     service

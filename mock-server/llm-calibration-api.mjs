@@ -1139,6 +1139,17 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   // ---- Administrative governance (ADMIN only) -----------------------------------------------
 
   const policies = new Map();
+  // The calibration audit trail, with the codes llm-service records (resource_type CALIBRATION).
+  const auditLog = [];
+  const recordAudit = event =>
+    auditLog.push({
+      event_id: randomUUID(),
+      calibration_run_id: null,
+      reason_code: null,
+      request_id: randomUUID(),
+      occurred_at: now(),
+      ...event,
+    });
   const adminRoute = handler => (req, res) => {
     const user = requireSession(req, res);
     if (!user) return;
@@ -1164,42 +1175,9 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/audit-events',
     adminRoute((req, res) => {
       if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
-      const events = [...courses.values()].flatMap(state =>
-        state.runs.map(run => ({
-          event_id: `${run.id}-started`,
-          course_id: state.id,
-          calibration_run_id: run.id,
-          actor_role: 'PROFESSOR',
-          action: 'calibration.run_started',
-          reason_code: 'MANUAL',
-          request_id: randomUUID(),
-          occurred_at: run.createdAt,
-        })),
-      );
       const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
-      const filtered = action ? events.filter(item => item.action === action) : events;
-      return send(res, 200, pageOf(filtered.reverse(), paging(req)));
-    }),
-  );
-  app.get(
-    '/api/llm/admin/calibration-drafts',
-    adminRoute((req, res) => {
-      if (!reasonOk(req)) return problem(res, 400, 'ADMIN_REASON_REQUIRED', 'Falta el motivo');
-      const drafts = [...courses.values()].flatMap(state =>
-        [...state.challenges.entries()]
-          .filter(([, entry]) => entry.overlay)
-          .map(([challengeId, entry]) => ({
-            draft_id: entry.overlay.id,
-            course_id: state.id,
-            challenge_id: challengeId,
-            target_type: 'CHALLENGE',
-            revision: entry.overlay.revision ?? 1,
-            state: entry.overlay.state ?? 'DRAFT',
-            created_at: now(),
-            updated_at: now(),
-          })),
-      );
-      return send(res, 200, pageOf(drafts, paging(req)));
+      const filtered = action ? auditLog.filter(item => item.action === action) : auditLog;
+      return send(res, 200, pageOf([...filtered].reverse(), paging(req)));
     }),
   );
   app.get(
@@ -1335,6 +1313,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         updatedAt: now(),
       };
       draftsOf(state).set(draft.id, draft);
+      recordAudit({ course_id: state.id, actor_role: 'TEACHER', action: 'DRAFT_CREATED' });
       remember(req, 201, draftView(draft));
       return send(res, 201, draftView(draft));
     }),
@@ -1372,6 +1351,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         revision: draft.revision + 1,
         updatedAt: now(),
       });
+      recordAudit({ course_id: state.id, actor_role: 'TEACHER', action: 'DRAFT_UPDATED' });
       remember(req, 200, draftView(draft));
       return send(res, 200, draftView(draft));
     }),
@@ -1391,6 +1371,7 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       draft.skills.push(skill);
       draft.revision += 1;
       const body = { skill_version_id: skill, revision: draft.revision };
+      recordAudit({ course_id: state.id, actor_role: 'TEACHER', action: 'DRAFT_SKILL_UPLOADED' });
       remember(req, 201, body);
       return send(res, 201, body);
     }),
@@ -1428,6 +1409,13 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         outOfTolerance: scenario === 'fail',
       });
       const view = runView(run);
+      recordAudit({
+        course_id: state.id,
+        calibration_run_id: run.id,
+        actor_role: 'TEACHER',
+        action: 'DRAFT_CONSUMED',
+        reason_code: 'RUN_QUEUED',
+      });
       remember(req, 202, view);
       return send(res, 202, view);
     }),
@@ -1518,6 +1506,12 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         effective_to: null,
         ...Object.fromEntries(fields.map(key => [key, next[key]])),
       };
+      recordAudit({
+        course_id: null,
+        actor_role: 'ADMIN',
+        action: 'LIMIT_POLICY_VERSION_CREATED',
+        reason_code: req.query.reason.trim(),
+      });
       return send(res, 200, limits);
     }),
   );

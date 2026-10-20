@@ -4,8 +4,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 
 /**
  * Wire types of the administrative calibration endpoints of llm-service
- * (`/api/llm/admin/audit-events`, `/admin/calibration-drafts`,
- * `/admin/calibration-verification-policy`). They keep the backend's snake_case: every request
+ * (`/api/llm/admin/audit-events`, `/admin/calibration-verification-policy`). They keep the backend's snake_case: every request
  * skips the case converter.
  */
 
@@ -41,18 +40,6 @@ export interface AuditQuery {
   to?: string;
   page: number;
   size: number;
-}
-
-/** `GET /admin/calibration-drafts` items: minimized metadata of a calibration draft. */
-export interface AdminCalibrationDraft {
-  draft_id: string;
-  course_id: string;
-  challenge_id?: string | null;
-  target_type: string;
-  revision: number;
-  state: string;
-  created_at: string;
-  updated_at: string;
 }
 
 /** `GET` and `PUT /admin/calibration-verification-policy`: periodic re-verification of a course. */
