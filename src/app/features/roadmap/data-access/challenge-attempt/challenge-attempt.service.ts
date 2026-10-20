@@ -125,10 +125,16 @@ export class ChallengeAttemptService {
    */
   private pending:
     { command: OpenAttemptCommand; studentId: string; challengeId: string } | undefined;
+  /**
+   * The navigation back to the preparing screen, while it is unresolved. The student is only
+   * considered back once it resolves true: until then the attempt stays a late notice, so a
+   * refused navigation can never open the attempt behind their back.
+   */
+  private reattaching: Promise<boolean> | null = null;
 
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
-    if (this._opening()) {
+    if (this._opening() || this.reattaching) {
       if (this.detached) this.reattach(command);
       return;
     }
@@ -151,7 +157,11 @@ export class ChallengeAttemptService {
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
-            if (practical) this.leavePreparing(command);
+            if (practical) {
+              const reattaching = this.reattaching;
+              if (reattaching) void reattaching.then(() => this.leavePreparing(command));
+              else this.leavePreparing(command);
+            }
             return EMPTY;
           }
           const challengeId = eligibility?.challengeId ?? command.challengeId;
@@ -188,23 +198,46 @@ export class ChallengeAttemptService {
         next: attempt => {
           if (command.nodeType === 'theoretical-challenge') {
             void this.navigate(command, attempt, studentId);
-          } else if (this.detached) {
-            // The student left while the Motor was creating it: never open it behind their back.
-            this.handoff.announceLate({
-              attemptId: attempt.attemptId,
-              queryParams: {
-                desafioId: attempt.challengeId,
-                alumnoId: studentId,
-                ...this.backParams(command),
-              },
-            });
-          } else {
-            this.handoff.finish(attempt.attemptId);
-            void this.navigate(command, attempt, studentId);
+            return;
           }
+          const settle = (): void => this.settleAttempt(command, attempt, studentId);
+          if (this.reattaching) {
+            // The way back is still unresolved: its outcome decides whether to open the attempt.
+            void this.reattaching.then(settle);
+            return;
+          }
+          settle();
         },
-        error: (error: unknown) => this.onOpenFailure(command, error),
+        error: (error: unknown) => {
+          if (command.nodeType !== 'theoretical-challenge' && this.reattaching) {
+            void this.reattaching.then(() => this.onOpenFailure(command, error));
+            return;
+          }
+          this.onOpenFailure(command, error);
+        },
       });
+  }
+
+  /** Opens the created attempt when the student is on the preparing screen, otherwise announces it. */
+  private settleAttempt(
+    command: OpenAttemptCommand,
+    attempt: StartAttemptResponse,
+    studentId: string,
+  ): void {
+    if (this.detached) {
+      // The student left while the Motor was creating it: never open it behind their back.
+      this.handoff.announceLate({
+        attemptId: attempt.attemptId,
+        queryParams: {
+          desafioId: attempt.challengeId,
+          alumnoId: studentId,
+          ...this.backParams(command),
+        },
+      });
+      return;
+    }
+    this.handoff.finish(attempt.attemptId);
+    void this.navigate(command, attempt, studentId);
   }
 
   /**
@@ -258,21 +291,35 @@ export class ChallengeAttemptService {
       this.toast.info(this.i18n.t('attemptPreparing.opening'));
       return;
     }
-    this.detached = false;
-    void this.showPreparing(pending.command, pending.studentId, pending.challengeId).then(
+    if (this.reattaching) return;
+    this.reattaching = this.showPreparing(
+      pending.command,
+      pending.studentId,
+      pending.challengeId,
+    ).then(
       opened => {
-        if (!opened) this.cancelReattach();
+        this.reattaching = null;
+        if (opened && this.auth.currentUser()?.id === pending.studentId) {
+          this.detached = false;
+        } else {
+          this.cancelReattach();
+        }
+        return opened && !this.detached;
       },
-      () => this.cancelReattach(),
+      () => {
+        this.reattaching = null;
+        this.cancelReattach();
+        return false;
+      },
     );
   }
 
   /**
-   * The navigation back to the preparing screen was refused: the student never returned, so the
-   * attempt keeps its late opening (never opens behind their back).
+   * The way back to the preparing screen was refused: the student never returned, so the attempt
+   * keeps its late opening (never opens behind their back). Any screen state the attempt left
+   * pending is cleared, because the student is not on it.
    */
   private cancelReattach(): void {
-    if (!this._opening()) return;
     this.detached = true;
     this.handoff.leave();
   }

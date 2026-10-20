@@ -780,7 +780,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       });
     });
 
-    it('re-attaches to the attempt in flight when the student clicks the node again', () => {
+    it('re-attaches to the attempt in flight when the student clicks the node again', async () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
       const request = httpTesting.expectOne(intentos);
@@ -808,6 +808,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       httpTesting.expectNone(intentos);
 
       request.flush({ attempt_id: 'att-late', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
 
       // The original request now takes the student to its attempt instead of a late notice.
       expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-late'], {
@@ -820,7 +821,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       httpTesting.expectNone(intentos);
     });
 
-    it('shows the refusal of the original request on the screen after the student comes back', () => {
+    it('shows the refusal of the original request on the screen after the student comes back', async () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
       const request = httpTesting.expectOne(intentos);
@@ -833,6 +834,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
         { status: 409, statusText: 'Conflict' },
       );
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
 
       // The refusal belongs to the screen the student just returned to, not to a toast.
       expect(handoff.progress()?.phase).toBe('failed');
@@ -857,7 +859,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
     });
 
-    it('re-attaches even while the gate is still being asked and opens the attempt it creates', () => {
+    it('re-attaches even while the gate is still being asked and opens the attempt it creates', async () => {
       service.open(command);
       handoff.leave();
       expect(handoff.progress()).toBeNull();
@@ -870,6 +872,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       httpTesting
         .expectOne(intentos)
         .flush({ attempt_id: 'att-back', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
 
       expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-back'], {
         queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
@@ -927,6 +930,162 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       request.flush({ attempt_id: 'att-first', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
 
       expect(navigate).not.toHaveBeenCalled();
+      expect(service.opening()).toBe(false);
+    });
+
+    interface DeferredNavigation {
+      settle: (opened: boolean) => void;
+      reject: () => void;
+    }
+
+    function deferNavigation(): DeferredNavigation {
+      let settle!: (opened: boolean) => void;
+      let reject!: (error: unknown) => void;
+      navigate.mockReturnValueOnce(
+        new Promise<boolean>((resolve, fail) => {
+          settle = resolve;
+          reject = fail;
+        }),
+      );
+      return { settle, reject: () => reject(new Error('guard')) };
+    }
+
+    async function flushMicrotasks(): Promise<void> {
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+    }
+
+    it.each([
+      ['resolves false', (navigation: DeferredNavigation): void => navigation.settle(false)],
+      ['rejects', (navigation: DeferredNavigation): void => navigation.reject()],
+    ] as const)(
+      'keeps the attempt as a late notice when the way back %s after the Motor answered',
+      async (_outcome, refuse: (navigation: DeferredNavigation) => void) => {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        const request = httpTesting.expectOne(intentos);
+
+        handoff.leave();
+        navigate.mockClear();
+
+        const navigation = deferNavigation();
+        service.open(command);
+        expect(navigate).toHaveBeenCalledTimes(1);
+
+        // The Motor answers while the way back to the preparing screen is still unresolved.
+        request.flush({ attempt_id: 'att-late', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+        expect(navigate).not.toHaveBeenCalledWith(
+          ['/challenges/practical/attempts', 'att-late'],
+          expect.anything(),
+        );
+        expect(handoff.lateAttempt()).toBeNull();
+
+        refuse(navigation);
+        await flushMicrotasks();
+
+        // The student never returned: the attempt stays a late notice, never opened behind them.
+        expect(navigate).not.toHaveBeenCalledWith(
+          ['/challenges/practical/attempts', 'att-late'],
+          expect.anything(),
+        );
+        expect(handoff.lateAttempt()?.attemptId).toBe('att-late');
+        expect(handoff.progress()).toBeNull();
+        expect(service.opening()).toBe(false);
+        expect(handoff.consumeCodeRequest('att-late')).toBe(false);
+      },
+    );
+
+    it('opens the attempt it created when the way back resolves after the Motor answered', async () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      handoff.leave();
+      navigate.mockClear();
+
+      const navigation = deferNavigation();
+      service.open(command);
+      expect(navigate).toHaveBeenCalledTimes(1);
+
+      request.flush({ attempt_id: 'att-back', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(handoff.lateAttempt()).toBeNull();
+
+      navigation.settle(true);
+      await flushMicrotasks();
+
+      expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-back'], {
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      expect(handoff.lateAttempt()).toBeNull();
+      expect(handoff.progress()).toBeNull();
+      expect(service.opening()).toBe(false);
+      httpTesting.expectNone(intentos);
+    });
+
+    it('returns once and creates no second attempt when the student clicks again during the way back', async () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      handoff.leave();
+      navigate.mockClear();
+
+      const navigation = deferNavigation();
+      service.open(command);
+      service.open(command);
+
+      // Concurrent clicks share the return already in flight and never send another Motor POST.
+      expect(navigate).toHaveBeenCalledTimes(1);
+      httpTesting.expectNone(gateUrl);
+      httpTesting.expectNone(intentos);
+
+      navigation.settle(true);
+      await flushMicrotasks();
+
+      request.flush({
+        attempt_id: 'att-concurrent',
+        challenge_id: 'chal-1',
+        status: 'IN_PROGRESS',
+      });
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-concurrent'], {
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      expect(navigate).toHaveBeenCalledTimes(2);
+      expect(handoff.lateAttempt()).toBeNull();
+      expect(handoff.progress()).toBeNull();
+      expect(service.opening()).toBe(false);
+      httpTesting.expectNone(intentos);
+    });
+
+    it('leaves the preparing screen when the gate refuses while the way back is unresolved', async () => {
+      service.open(command);
+      handoff.leave();
+      navigate.mockClear();
+
+      const navigation = deferNavigation();
+      service.open(command);
+      expect(navigate).toHaveBeenCalledTimes(1);
+
+      httpTesting.expectOne(gateUrl).flush({
+        ...eligible,
+        data: { ...eligible.data, eligible: false, reason: 'no_lives' },
+      });
+
+      // Still unresolved: the student is not on the screen yet, so the attempt is not abandoned.
+      expect(handoff.progress()?.phase).toBe('preparing');
+
+      navigation.settle(true);
+      await flushMicrotasks();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
+      expect(handoff.progress()).toBeNull();
+      expect(navigate).toHaveBeenLastCalledWith(['/roadmap/play', 'c-1', 's-1'], {
+        replaceUrl: true,
+      });
+      httpTesting.expectNone(intentos);
       expect(service.opening()).toBe(false);
     });
 
