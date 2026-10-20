@@ -1317,6 +1317,10 @@
         "serverTime": "Received by the server",
         "clientTime": "Time reported by the device"
       },
+      "technical": {
+        "title": "Technical details",
+        "summary": "Identifiers and hashes to verify the record."
+      },
       "drawer": {
         "title": "Fact: {{ type }} · {{ timestamp }}",
         "subtitle": "{{ confidence }}",
@@ -1422,11 +1426,25 @@
         },
         "fields": {
           "payload": "Content"
+        },
+        "clipboard": {
+          "file": "File",
+          "range": "Range",
+          "lines": "Copied lines",
+          "characters": "Copied characters",
+          "content": "Pasted text",
+          "applied": "Applied in the editor",
+          "bytes": "Recorded size",
+          "textHash": "Text hash",
+          "copyNote": "The copy keeps the file, the range and the size; it does not store the copied text.",
+          "truncatedNote": "The stored text is truncated: only part of it was kept."
         }
       },
       "values": {
         "linesChanged": "+{{ added }} / −{{ removed }}",
         "milliseconds": "{{ value }} ms",
+        "yes": "Yes",
+        "no": "No",
         "op": {
           "create": "Created",
           "modify": "Modified",

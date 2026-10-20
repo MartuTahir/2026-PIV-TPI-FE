@@ -1317,6 +1317,10 @@
         "serverTime": "Recepción en el servidor",
         "clientTime": "Hora declarada por el equipo"
       },
+      "technical": {
+        "title": "Detalles técnicos",
+        "summary": "Identificadores y hashes para verificar el registro."
+      },
       "drawer": {
         "title": "Hecho: {{ type }} · {{ timestamp }}",
         "subtitle": "{{ confidence }}",
@@ -1422,11 +1426,25 @@
         },
         "fields": {
           "payload": "Contenido"
+        },
+        "clipboard": {
+          "file": "Archivo",
+          "range": "Rango",
+          "lines": "Líneas copiadas",
+          "characters": "Caracteres copiados",
+          "content": "Texto pegado",
+          "applied": "Aplicado en el editor",
+          "bytes": "Tamaño registrado",
+          "textHash": "Hash del texto",
+          "copyNote": "La copia conserva el archivo, el rango y el tamaño; no guarda el texto copiado.",
+          "truncatedNote": "El texto guardado está truncado: se conservó solo una parte."
         }
       },
       "values": {
         "linesChanged": "+{{ added }} / −{{ removed }}",
         "milliseconds": "{{ value }} ms",
+        "yes": "Sí",
+        "no": "No",
         "op": {
           "create": "Creación",
           "modify": "Modificación",

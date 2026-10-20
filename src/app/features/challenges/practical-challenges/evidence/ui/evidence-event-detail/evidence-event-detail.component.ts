@@ -4,9 +4,12 @@ import {
   GenericButton,
   GenericCallout,
   GenericCodeBlock,
+  GenericDataList,
+  GenericDisclosure,
   GenericEmptyState,
   GenericSpinner,
   GenericText,
+  type GenericDataItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -80,6 +83,13 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   payload: 'families.fields.payload',
   question: 'families.ai.question',
   response: 'families.ai.answer',
+  file: 'families.clipboard.file',
+  clipboardLines: 'families.clipboard.lines',
+  clipboardCharacters: 'families.clipboard.characters',
+  applied: 'families.clipboard.applied',
+  textHash: 'families.clipboard.textHash',
+  range: 'families.clipboard.range',
+  recordedBytes: 'families.clipboard.bytes',
 };
 
 /** Translation key suffixes of the enum codes rendered as values. */
@@ -126,6 +136,8 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericButton,
     GenericCallout,
     GenericCodeBlock,
+    GenericDataList,
+    GenericDisclosure,
     GenericEmptyState,
     GenericSpinner,
     GenericText,
@@ -156,31 +168,8 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         </header>
         <h2 class="detail__title">{{ eventName() }}</h2>
       }
-      <p>{{ eventSummary() }}</p>
-      @if (contextual()) {
-        <p class="detail__explanation">{{ eventHelp() }}</p>
-        <dl class="detail__fields">
-          <div class="detail__field">
-            <dt>{{ 'evidencePanel.detail.context.source' | t }}</dt>
-            <dd>{{ sourceText() }}</dd>
-          </div>
-          <div class="detail__field">
-            <dt>{{ 'evidencePanel.detail.context.serverTime' | t }}</dt>
-            <dd>{{ timestamp(item().serverTs) }}</dd>
-          </div>
-          @if (item().clientTs) {
-            <div class="detail__field">
-              <dt>{{ 'evidencePanel.detail.context.clientTime' | t }}</dt>
-              <dd>{{ timestamp(item().clientTs) }}</dd>
-            </div>
-          }
-        </dl>
-      } @else {
-        <app-evidence-event-help [type]="item().type" helpId="evidence-detail-help" />
-      }
-      <p class="detail__confidence">{{ drawerSubtitle() }}</p>
-      @if (contextual()) {
-        <p class="detail__confidence">{{ confidenceHelp() }}</p>
+      @if (!contextual()) {
+        <p>{{ eventSummary() }}</p>
       }
       @switch (state()) {
         @case ('loading') {
@@ -220,12 +209,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('path') }}</dt>
                       <dd class="detail__mono">{{ d.path }}</dd>
-                    </div>
-                  }
-                  @if (d.contentHash) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('contentHash') }}</dt>
-                      <dd class="detail__mono">{{ d.contentHash }}</dd>
                     </div>
                   }
                 </dl>
@@ -268,24 +251,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('kind') }}</dt>
                       <dd>{{ valueLabel('runKind', d.runKind) }}</dd>
-                    </div>
-                  }
-                  @if (d.runId) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('runId') }}</dt>
-                      <dd class="detail__mono">{{ d.runId }}</dd>
-                    </div>
-                  }
-                  @if (d.toolchainAlias) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('toolchainAlias') }}</dt>
-                      <dd>{{ d.toolchainAlias }}</dd>
-                    </div>
-                  }
-                  @if (d.imageDigest) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('imageDigest') }}</dt>
-                      <dd class="detail__mono">{{ d.imageDigest }}</dd>
                     </div>
                   }
                 </dl>
@@ -344,24 +309,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       </dd>
                     </div>
                   }
-                  @if (d.runId) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('runId') }}</dt>
-                      <dd class="detail__mono">{{ d.runId }}</dd>
-                    </div>
-                  }
-                  @if (d.toolchainAlias) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('toolchainAlias') }}</dt>
-                      <dd>{{ d.toolchainAlias }}</dd>
-                    </div>
-                  }
-                  @if (d.imageDigest) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('imageDigest') }}</dt>
-                      <dd class="detail__mono">{{ d.imageDigest }}</dd>
-                    </div>
-                  }
                 </dl>
                 @if (d.command; as command) {
                   <generic-code-block [code]="command" />
@@ -372,28 +319,10 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   <generic-code-block [code]="message" />
                 }
                 <dl class="detail__fields">
-                  @if (d.interactionKey) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('interactionKey') }}</dt>
-                      <dd class="detail__mono">{{ d.interactionKey }}</dd>
-                    </div>
-                  }
-                  @if (d.clientRequestId) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('clientRequestId') }}</dt>
-                      <dd class="detail__mono">{{ d.clientRequestId }}</dd>
-                    </div>
-                  }
                   @if (d.aiPolicy) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('aiPolicy') }}</dt>
                       <dd>{{ d.aiPolicy }}</dd>
-                    </div>
-                  }
-                  @if (d.contextDigest) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('contextDigest') }}</dt>
-                      <dd class="detail__mono">{{ d.contextDigest }}</dd>
                     </div>
                   }
                 </dl>
@@ -427,24 +356,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       <dd>{{ d.tokens }}</dd>
                     </div>
                   }
-                  @if (d.interactionKey) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('interactionKey') }}</dt>
-                      <dd class="detail__mono">{{ d.interactionKey }}</dd>
-                    </div>
-                  }
-                  @if (d.conversationId) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('conversationId') }}</dt>
-                      <dd class="detail__mono">{{ d.conversationId }}</dd>
-                    </div>
-                  }
-                  @if (d.llmInteractionId) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('llmInteractionId') }}</dt>
-                      <dd class="detail__mono">{{ d.llmInteractionId }}</dd>
-                    </div>
-                  }
                   @if (d.guardAction) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('guardAction') }}</dt>
@@ -471,24 +382,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('addedLines') }}</dt>
                       <dd>{{ lineCounts(d.addedLines, d.removedLines) }}</dd>
-                    </div>
-                  }
-                  @if (d.oldSha) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('oldSha') }}</dt>
-                      <dd class="detail__mono">{{ shortSha(d.oldSha) }}</dd>
-                    </div>
-                  }
-                  @if (d.newSha) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('newSha') }}</dt>
-                      <dd class="detail__mono">{{ shortSha(d.newSha) }}</dd>
-                    </div>
-                  }
-                  @if (d.packBytes !== undefined) {
-                    <div class="detail__field">
-                      <dt>{{ fieldLabel('packBytes') }}</dt>
-                      <dd>{{ d.packBytes }}</dd>
                     </div>
                   }
                   @if (d.clientTrigger) {
@@ -523,19 +416,56 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       <dd>{{ valueLabel('pushReason', d.pushReason) }}</dd>
                     </div>
                   }
-                  @if (d.claimedOldSha) {
+                </dl>
+              }
+              @case ('editor-copy') {
+                <dl class="detail__fields">
+                  @if (d.file) {
                     <div class="detail__field">
-                      <dt>{{ fieldLabel('claimedOldSha') }}</dt>
-                      <dd class="detail__mono">{{ shortSha(d.claimedOldSha) }}</dd>
+                      <dt>{{ fieldLabel('file') }}</dt>
+                      <dd class="detail__mono">{{ d.file }}</dd>
                     </div>
                   }
-                  @if (d.claimedNewSha) {
+                  @if (d.lines !== undefined) {
                     <div class="detail__field">
-                      <dt>{{ fieldLabel('claimedNewSha') }}</dt>
-                      <dd class="detail__mono">{{ shortSha(d.claimedNewSha) }}</dd>
+                      <dt>{{ fieldLabel('clipboardLines') }}</dt>
+                      <dd>{{ d.lines }}</dd>
+                    </div>
+                  }
+                  @if (d.characters !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('clipboardCharacters') }}</dt>
+                      <dd>{{ d.characters }}</dd>
                     </div>
                   }
                 </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.clipboard.copyNote' | t }}
+                </p>
+              }
+              @case ('editor-paste') {
+                <dl class="detail__fields">
+                  @if (d.file) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('file') }}</dt>
+                      <dd class="detail__mono">{{ d.file }}</dd>
+                    </div>
+                  }
+                  @if (d.applied !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('applied') }}</dt>
+                      <dd>{{ appliedLabel(d.applied) }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (d.content; as content) {
+                  <generic-code-block [code]="content" [filename]="d.file ?? ''" />
+                }
+                @if (d.truncated) {
+                  <p class="detail__note" role="note">
+                    {{ 'evidencePanel.detail.families.clipboard.truncatedNote' | t }}
+                  </p>
+                }
               }
               @case ('fields') {
                 @if (d.fields.length > 0) {
@@ -627,6 +557,28 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
             </generic-button>
           </generic-callout>
         }
+      }
+
+      @if (contextual()) {
+        <p class="detail__explanation">{{ eventHelp() }}</p>
+      } @else {
+        <app-evidence-event-help [type]="item().type" helpId="evidence-detail-help" />
+      }
+
+      <generic-data-list [items]="contextItems()" [dense]="true" />
+
+      <p class="detail__confidence">{{ drawerSubtitle() }}</p>
+      @if (contextual()) {
+        <p class="detail__confidence">{{ confidenceHelp() }}</p>
+      }
+
+      @if (technicalItems().length > 0) {
+        <generic-disclosure
+          [title]="'evidencePanel.detail.technical.title' | t"
+          [summary]="'evidencePanel.detail.technical.summary' | t"
+        >
+          <generic-data-list [items]="technicalItems()" [dense]="true" />
+        </generic-disclosure>
       }
     </section>
   `,
@@ -822,6 +774,99 @@ export class EvidenceEventDetailComponent {
   readonly eventSummary = computed(() => evidenceEventSummary(this.i18n, this.item()));
   readonly eventHelp = computed(() => evidenceEventText(this.i18n, this.item().type, 'help'));
   readonly sourceText = computed(() => evidenceValueText(this.i18n, 'source', this.item().source));
+
+  /**
+   * What the record is and when it was received. These are the facts a
+   * professor reads before the content, never an identifier.
+   */
+  readonly contextItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const item = this.item();
+    const items: GenericDataItem[] = [
+      {
+        key: 'source',
+        label: this.i18n.t('evidencePanel.detail.context.source'),
+        value: this.sourceText(),
+      },
+      {
+        key: 'serverTime',
+        label: this.i18n.t('evidencePanel.detail.context.serverTime'),
+        value: this.timestamp(item.serverTs),
+      },
+    ];
+    if (item.clientTs) {
+      items.push({
+        key: 'clientTime',
+        label: this.i18n.t('evidencePanel.detail.context.clientTime'),
+        value: this.timestamp(item.clientTs),
+      });
+    }
+    return items;
+  });
+
+  /**
+   * The identifiers and hashes of the fact. They let someone verify the record;
+   * they do not help a professor decide, so they stay behind a closed disclosure
+   * instead of competing with the content.
+   */
+  readonly technicalItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const detail = this.detail();
+    const items: GenericDataItem[] = [];
+    const add = (labelKey: string, value: string | number | undefined): void => {
+      if (value === undefined || value === '') {
+        return;
+      }
+      items.push({ label: this.fieldLabel(labelKey), value });
+    };
+    switch (detail.kind) {
+      case 'file-snapshot':
+        add('contentHash', detail.contentHash);
+        break;
+      case 'run-started':
+      case 'run-finished':
+        add('runId', detail.runId);
+        add('toolchainAlias', detail.toolchainAlias);
+        add('imageDigest', detail.imageDigest);
+        break;
+      case 'ai-request':
+        add('clientRequestId', detail.clientRequestId);
+        add('interactionKey', detail.interactionKey);
+        add('contextDigest', detail.contextDigest);
+        break;
+      case 'ai-response':
+        add('interactionKey', detail.interactionKey);
+        add('conversationId', detail.conversationId);
+        add('llmInteractionId', detail.llmInteractionId);
+        break;
+      case 'push-accepted':
+        add('oldSha', detail.oldSha ? this.shortSha(detail.oldSha) : undefined);
+        add('newSha', detail.newSha ? this.shortSha(detail.newSha) : undefined);
+        add('packBytes', detail.packBytes);
+        break;
+      case 'push-rejected':
+        add(
+          'claimedOldSha',
+          detail.claimedOldSha ? this.shortSha(detail.claimedOldSha) : undefined,
+        );
+        add(
+          'claimedNewSha',
+          detail.claimedNewSha ? this.shortSha(detail.claimedNewSha) : undefined,
+        );
+        break;
+      case 'editor-copy':
+      case 'editor-paste':
+        add('textHash', detail.textHash);
+        add('range', detail.range);
+        break;
+      default:
+        break;
+    }
+    if (detail.kind === 'editor-paste') {
+      add('recordedBytes', detail.recordedBytes);
+    }
+    return items;
+  });
   readonly confidenceHelp = computed(() => {
     this.i18n.lang();
     const confidence = this.item().confidence;
@@ -868,16 +913,27 @@ export class EvidenceEventDetailComponent {
 
   /**
    * The label of a payload field: the translated label of a known key, or the
-   * raw key verbatim (same rule as unknown flag codes).
+   * raw payload key (a data name, never a wire code) so an unknown field is
+   * readable instead of five identical placeholders.
    * @param key the payload key
    * @returns the label to show
    */
   fieldLabel(key: string): string {
     this.i18n.lang();
     const suffix = FIELD_LABEL_KEYS[key];
-    return suffix
-      ? evidenceText(this.i18n, `evidencePanel.detail.${suffix}`)
-      : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
+    return suffix ? evidenceText(this.i18n, `evidencePanel.detail.${suffix}`) : key;
+  }
+
+  /**
+   * Whether the agent applied a pasted block to the document.
+   * @param value the recorded flag
+   * @returns the localized yes / no
+   */
+  appliedLabel(value: boolean): string {
+    this.i18n.lang();
+    return this.i18n.t(
+      value ? 'evidencePanel.detail.values.yes' : 'evidencePanel.detail.values.no',
+    );
   }
 
   /**

@@ -215,6 +215,35 @@ export interface PushRejectedEventDetail {
   readonly claimedNewSha?: string;
 }
 
+/**
+ * `EDITOR_COPY` — text copied inside the attempt editor. The agent records the
+ * counts and the hash, never the copied text, so no excerpt exists to show.
+ */
+export interface ClipboardCopyEventDetail {
+  readonly kind: 'editor-copy';
+  readonly file?: string;
+  readonly range?: string;
+  readonly lines?: number;
+  readonly characters?: number;
+  readonly textHash?: string;
+}
+
+/**
+ * `EDITOR_PASTE` — text pasted inside the attempt editor. The stored `content`
+ * is the pasted text itself, which is what the professor needs to read.
+ */
+export interface ClipboardPasteEventDetail {
+  readonly kind: 'editor-paste';
+  readonly file?: string;
+  readonly range?: string;
+  readonly content?: string;
+  readonly applied?: boolean;
+  readonly originalBytes?: number;
+  readonly recordedBytes?: number;
+  readonly truncated?: boolean;
+  readonly textHash?: string;
+}
+
 /** Any other type: the generic field list, with an unknown type never breaking the drawer. */
 export interface FieldsEventDetail {
   readonly kind: 'fields';
@@ -237,6 +266,8 @@ export type EventDetail =
   | AiResponseEventDetail
   | PushAcceptedEventDetail
   | PushRejectedEventDetail
+  | ClipboardCopyEventDetail
+  | ClipboardPasteEventDetail
   | FieldsEventDetail;
 
 /** Reads a string field, or undefined when it is missing or wrongly typed. */
@@ -416,6 +447,27 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         pushReason: asString(record['reasonCode']),
         claimedOldSha: asString(record['claimedOldSha']),
         claimedNewSha: asString(record['claimedNewSha']),
+      };
+    case 'EDITOR_COPY':
+      return {
+        kind: 'editor-copy',
+        file: asString(record['file']),
+        range: asString(record['range']),
+        lines: asNumber(record['lines']),
+        characters: asNumber(record['characters']),
+        textHash: asString(record['textHash']),
+      };
+    case 'EDITOR_PASTE':
+      return {
+        kind: 'editor-paste',
+        file: asString(record['file']),
+        range: asString(record['range']),
+        content: asString(record['content']),
+        applied: asBoolean(record['applied']),
+        originalBytes: asNumber(record['originalBytes']),
+        recordedBytes: asNumber(record['recordedBytes']),
+        truncated: asBoolean(record['truncated']),
+        textHash: asString(record['textHash']),
       };
     default:
       return { kind: 'fields', fields: genericFields(payload) };

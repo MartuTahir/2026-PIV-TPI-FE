@@ -296,7 +296,67 @@ describe('EvidenceEventDetailComponent', () => {
 
     expect(text()).toContain('alive');
     expect(text()).toContain('{"a":1}');
-    expect(text()).toContain('Información no clasificada');
+    // An unknown payload key is a data name: it stays readable instead of five
+    // identical placeholders.
+    expect(text()).toContain('note');
+    expect(text()).toContain('nested');
+  });
+
+  it('renders an EDITOR_PASTE with the pasted text and where it went', () => {
+    render(
+      'ready',
+      { file: 'src/Main.java', content: 'int x = 1;', applied: true, recordedBytes: 420 },
+      null,
+      { type: 'EDITOR_PASTE' },
+    );
+
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('int x = 1;');
+    expect(text()).toContain('Sí');
+  });
+
+  it('renders an EDITOR_COPY without inventing the copied text', () => {
+    render(
+      'ready',
+      { file: 'src/Main.java', lines: 12, characters: 340, textHash: 'sha256:xyz' },
+      null,
+      { type: 'EDITOR_COPY' },
+    );
+
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('12');
+    expect(text()).toContain('340');
+    expect(text()).toContain('no guarda el texto copiado');
+  });
+
+  it('keeps identifiers and hashes behind a closed technical disclosure', () => {
+    render(
+      'ready',
+      { runId: 'run-1', kind: 'TEST', toolchainAlias: 'java-21', imageDigest: 'sha256:abc' },
+      null,
+      { type: 'RUN_STARTED' },
+    );
+
+    const details = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      'generic-disclosure details',
+    );
+    expect(details).not.toBeNull();
+    expect(details!.open).toBe(false);
+    expect(details!.textContent).toContain('sha256:abc');
+    expect(details!.textContent).toContain('Detalles técnicos');
+  });
+
+  it('shows the captured content before the record context', () => {
+    render('ready', {
+      path: 'src/Main.java',
+      op: 'MODIFY',
+      linesAdded: 4,
+      linesRemoved: 2,
+      diff: '@@ -1 +1 @@',
+    });
+
+    const body = text();
+    expect(body.indexOf('@@ -1 +1 @@')).toBeLessThan(body.indexOf('Origen del registro'));
   });
 
   it('states the erasure and shows the permitted audit when it is provided', () => {
