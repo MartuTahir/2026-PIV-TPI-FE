@@ -1,9 +1,13 @@
 import '@angular/compiler';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injector, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import type {
   ChatReportCreatedResponse,
@@ -34,7 +38,7 @@ class HttpGenericServiceStub {
     reasonCategory: 'HARASSMENT',
     reasonComment: 'Agresión en sala',
     reportedAt: '2026-10-19T18:00:00Z',
-    status: 'ABIERTO',
+    status: 'PENDING',
     llmEvaluation: {
       decision: 'BLOCK',
       severity: 'MEDIUM',
@@ -66,7 +70,7 @@ class HttpGenericServiceStub {
     const response: ChatReportCreatedResponse = {
       incidentId: 'inc-1',
       messageId: 'msg-1',
-      status: 'ABIERTO',
+      status: 'PENDING',
       reason: 'HARASSMENT',
       reportedAt: '2026-10-19T18:00:00Z',
     };
@@ -97,7 +101,7 @@ describe('ChatReportsService', () => {
     service = injector.get(ChatReportsService);
   });
 
-  it('submits a new report via POST to /chat/reports/messages/:messageId', () => {
+  it('submits a new report via POST to /notifications/chat/messages/:messageId/report', () => {
     const payload: CreateChatReportPayload = {
       reason: 'HARASSMENT',
       comment: 'Lenguaje agresivo.',
@@ -108,20 +112,22 @@ describe('ChatReportsService', () => {
       result = res;
     });
 
-    expect(httpStub.postEndpoint).toBe('/chat/reports/messages/msg-1');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/msg-1/report');
     expect(httpStub.postBody).toEqual(payload);
     expect(result?.incidentId).toBe('inc-1');
-    expect(result?.status).toBe('ABIERTO');
+    expect(result?.status).toBe('PENDING');
   });
 
-  it('declares reactive resource targeting GET /chat/reports/professor/courses/:courseId/reports', () => {
+  it('declares reactive resource targeting GET /notifications/chat/professor/courses/:courseId/reports', () => {
     const courseId = signal<string | null>('course-101');
     const status = signal<string>('PENDING');
 
     service.getReportsResource(courseId, status);
 
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe('/chat/reports/professor/courses/course-101/reports?status=PENDING');
+    expect(request.url).toBe(
+      '/notifications/chat/professor/courses/course-101/reports?status=PENDING',
+    );
   });
 
   it('returns undefined from resource requestFn when courseId is null', () => {
@@ -133,7 +139,7 @@ describe('ChatReportsService', () => {
     expect(request).toBeUndefined();
   });
 
-  it('executes resolveReport PATCH mutation with resolution payload', () => {
+  it('executes resolveReport PATCH mutation to /notifications/chat/incidents/:id/resolve with compatible payload', () => {
     const payload: ResolveReportPayload = {
       resolution: 'ACCEPTED',
       comment: 'Infracción confirmada.',
@@ -144,9 +150,99 @@ describe('ChatReportsService', () => {
       result = res;
     });
 
-    expect(httpStub.patchEndpoint).toBe('/chat/reports/professor/reports/rep-1/resolve');
-    expect(httpStub.patchBody).toEqual(payload);
+    expect(httpStub.patchEndpoint).toBe('/notifications/chat/incidents/rep-1/resolve');
+    expect(httpStub.patchBody).toEqual({
+      resolution: 'ACCEPTED',
+      comment: 'Infracción confirmada.',
+      notes: 'Infracción confirmada.',
+      resolutionNotes: 'Infracción confirmada.',
+    });
     expect(result?.reportId).toBe('rep-1');
     expect(result?.status).toBe('ACCEPTED');
+  });
+});
+
+describe('ChatReportsService HTTP wire integration', () => {
+  let service: ChatReportsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(ChatReportsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  it('verifies real HTTP URL and POST method for reporting a message', () => {
+    const payload: CreateChatReportPayload = {
+      reason: 'HATE_SPEECH',
+      comment: 'Mensaje de odio',
+    };
+
+    let response: ChatReportCreatedResponse | undefined;
+    service.createReport('msg-456', payload).subscribe(res => {
+      response = res;
+    });
+
+    const req = http.expectOne('/api/notifications/chat/messages/msg-456/report');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+
+    req.flush({
+      incident_id: 'inc-999',
+      message_id: 'msg-456',
+      status: 'PENDING',
+      reason: 'HATE_SPEECH',
+      reported_at: '2026-10-20T12:00:00Z',
+    });
+
+    expect(response).toEqual({
+      incidentId: 'inc-999',
+      messageId: 'msg-456',
+      status: 'PENDING',
+      reason: 'HATE_SPEECH',
+      reportedAt: '2026-10-20T12:00:00Z',
+    });
+  });
+
+  it('verifies real HTTP URL and PATCH method for resolving an incident with backend-compatible notes', () => {
+    const payload: ResolveReportPayload = {
+      resolution: 'REJECTED',
+      comment: 'Falso positivo, desestimado.',
+    };
+
+    let result: ResolveReportResult | undefined;
+    service.resolveReport('inc-999', payload).subscribe(res => {
+      result = res;
+    });
+
+    const req = http.expectOne('/api/notifications/chat/incidents/inc-999/resolve');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({
+      resolution: 'REJECTED',
+      comment: 'Falso positivo, desestimado.',
+      notes: 'Falso positivo, desestimado.',
+      resolution_notes: 'Falso positivo, desestimado.',
+    });
+
+    req.flush({
+      report_id: 'inc-999',
+      status: 'REJECTED',
+      resolved_at: '2026-10-20T12:05:00Z',
+    });
+
+    expect(result).toEqual({
+      reportId: 'inc-999',
+      status: 'REJECTED',
+      resolvedAt: '2026-10-20T12:05:00Z',
+    });
   });
 });

@@ -79,7 +79,7 @@ describe('ChatReportDockComponent', () => {
     const successResponse: ChatReportCreatedResponse = {
       incidentId: 'inc-1',
       messageId: 'msg-101',
-      status: 'ABIERTO',
+      status: 'PENDING',
       reason: 'HARASSMENT',
       reportedAt: '2026-10-19T14:30:00Z',
     };
@@ -142,7 +142,7 @@ describe('ChatReportDockComponent', () => {
       of({
         incidentId: 'inc-1',
         messageId: 'msg-101',
-        status: 'ABIERTO',
+        status: 'PENDING',
         reason: 'HARASSMENT',
         reportedAt: '2026-10-19T14:30:00Z',
       }),

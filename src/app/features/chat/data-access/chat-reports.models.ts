@@ -8,7 +8,7 @@ export type ReportReasonCategory =
   'HARASSMENT' | 'INAPPROPRIATE_CONTENT' | 'HATE_SPEECH' | 'SPAM' | 'VIOLENCE' | 'OTHER';
 
 /** Lifecycle status of a message report incident. */
-export type ReportStatus = 'ABIERTO' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export type ReportStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
 /**
  * Request payload for creating a message report.
@@ -72,11 +72,13 @@ export interface ProfessorReportQueueItem {
 
 /**
  * Verdict payload submitted by a professor to resolve a reported message incident.
- * PATCH /api/notifications/chat/professor/reports/{reportId}/resolve
+ * PATCH /api/notifications/chat/incidents/{incidentId}/resolve
  */
 export interface ResolveReportPayload {
   readonly resolution: 'ACCEPTED' | 'REJECTED';
   readonly comment?: string;
+  readonly notes?: string;
+  readonly resolutionNotes?: string;
 }
 
 /**

@@ -11,7 +11,7 @@ import type {
   ResolveReportResult,
 } from './chat-reports.models';
 
-const REPORTS_API = '/chat/reports';
+const NOTIFICATIONS_CHAT_API = '/notifications/chat';
 
 /**
  * Service orchestrating chat message report operations for students and professors (HU 5/3).
@@ -22,6 +22,7 @@ export class ChatReportsService {
 
   /**
    * Reports a chat message as inappropriate or violating community guidelines.
+   * POST /api/notifications/chat/messages/{messageId}/report
    *
    * @param messageId Identifier of the message being reported.
    * @param payload Reason category and optional contextual comment.
@@ -32,7 +33,7 @@ export class ChatReportsService {
     payload: CreateChatReportPayload,
   ): Observable<ChatReportCreatedResponse> {
     return this.http.post<ChatReportCreatedResponse, CreateChatReportPayload>(
-      `${REPORTS_API}/messages/${messageId}`,
+      `${NOTIFICATIONS_CHAT_API}/messages/${messageId}/report`,
       payload,
     );
   }
@@ -55,22 +56,33 @@ export class ChatReportsService {
         return undefined;
       }
       return {
-        url: `${REPORTS_API}/professor/courses/${id}/reports?status=${status()}`,
+        url: `${NOTIFICATIONS_CHAT_API}/professor/courses/${id}/reports?status=${status()}`,
       };
     });
   }
 
   /**
    * Submits a professor verdict for a reported message incident.
+   * PATCH /api/notifications/chat/incidents/{incidentId}/resolve
+   * Sends both `resolution` and `notes`/`resolutionNotes` to maintain compatibility with backend contracts.
    *
-   * @param reportId Unique report identifier.
+   * @param incidentId Unique report or incident identifier.
    * @param payload Verdict payload containing resolution (ACCEPTED / REJECTED) and comment.
    * @returns Observable with the resolution result.
    */
-  resolveReport(reportId: string, payload: ResolveReportPayload): Observable<ResolveReportResult> {
+  resolveReport(
+    incidentId: string,
+    payload: ResolveReportPayload,
+  ): Observable<ResolveReportResult> {
+    const body: ResolveReportPayload = {
+      resolution: payload.resolution,
+      comment: payload.comment,
+      notes: payload.notes ?? payload.comment,
+      resolutionNotes: payload.resolutionNotes ?? payload.comment,
+    };
     return this.http.patch<ResolveReportResult, ResolveReportPayload>(
-      `${REPORTS_API}/professor/reports/${reportId}/resolve`,
-      payload,
+      `${NOTIFICATIONS_CHAT_API}/incidents/${incidentId}/resolve`,
+      body,
     );
   }
 }
