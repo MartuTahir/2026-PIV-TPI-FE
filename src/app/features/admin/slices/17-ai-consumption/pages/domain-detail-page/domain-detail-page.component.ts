@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericEmptyState,
-  GenericSectionCard,
-  GenericStat,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -37,7 +31,6 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
   imports: [
     BackLinkComponent,
     GenericButton,
-    GenericButtonStyle,
     GenericEmptyState,
     GenericSectionCard,
     GenericStat,

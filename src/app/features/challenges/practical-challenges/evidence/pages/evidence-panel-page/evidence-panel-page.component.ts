@@ -14,7 +14,6 @@ import {
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
@@ -66,7 +65,6 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
   imports: [
     BackLinkComponent,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,

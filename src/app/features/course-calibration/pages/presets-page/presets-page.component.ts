@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import {
-  GenericButtonStyle,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -51,7 +50,6 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
   selector: 'app-presets-page',
   imports: [
     BackLinkComponent,
-    GenericButtonStyle,
     GenericBadge,
     GenericButton,
     GenericCallout,

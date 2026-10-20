@@ -12,7 +12,6 @@ import {
 import { Router } from '@angular/router';
 import {
   GenericBadge,
-  GenericButtonStyle,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -45,7 +44,6 @@ export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
     BackLinkComponent,
     OverlayFocusDirective,
     GenericBadge,
-    GenericButtonStyle,
     GenericButton,
     GenericCallout,
     GenericCard,

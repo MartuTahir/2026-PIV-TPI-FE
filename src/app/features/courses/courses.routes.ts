@@ -481,6 +481,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'survey',
+        title: titleOf('breadcrumb.survey'),
         loadComponent: () =>
           import('./pages/survey-respond-page/survey-respond-page.component').then(
             m => m.SurveyRespondPageComponent,

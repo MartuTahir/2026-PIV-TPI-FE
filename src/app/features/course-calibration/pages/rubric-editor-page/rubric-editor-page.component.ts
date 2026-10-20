@@ -14,7 +14,6 @@ import { Router } from '@angular/router';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 
 import {
-  GenericButtonStyle,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -81,7 +80,6 @@ function withAllAnchors(dimension: RubricDimension): RubricDimension {
   selector: 'app-rubric-editor-page',
   imports: [
     BackLinkComponent,
-    GenericButtonStyle,
     GenericBadge,
     GenericButton,
     GenericCallout,

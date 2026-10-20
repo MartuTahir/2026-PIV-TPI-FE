@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import {
-  GenericButtonStyle,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -88,7 +87,6 @@ export interface PendingCorrection extends ScoreCorrection {
   selector: 'app-calibration-run-page',
   imports: [
     BackLinkComponent,
-    GenericButtonStyle,
     GenericBadge,
     GenericButton,
     GenericCallout,
