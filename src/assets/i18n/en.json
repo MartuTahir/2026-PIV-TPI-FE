@@ -5779,6 +5779,8 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "disabledTitle": "Per-user view disabled",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
         "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",

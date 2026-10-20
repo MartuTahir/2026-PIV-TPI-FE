@@ -96,10 +96,18 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
     <app-consumption-state
       [loading]="loading()"
-      [problem]="problem()"
-      [empty]="isEmpty()"
-      [emptyTitleKey]="'admin.aiConsumption.users.emptyTitle'"
-      [emptyDescriptionKey]="'admin.aiConsumption.users.emptyDescription'"
+      [problem]="viewDisabled() ? null : problem()"
+      [empty]="viewDisabled() || isEmpty()"
+      [emptyTitleKey]="
+        viewDisabled()
+          ? 'admin.aiConsumption.users.disabledTitle'
+          : 'admin.aiConsumption.users.emptyTitle'
+      "
+      [emptyDescriptionKey]="
+        viewDisabled()
+          ? 'admin.aiConsumption.users.disabledDescription'
+          : 'admin.aiConsumption.users.emptyDescription'
+      "
       (retry)="reload()"
     >
       <p class="tpi-sr-only" aria-live="polite">
@@ -308,6 +316,12 @@ export class AiConsumptionUsersPageComponent {
     const error = this.usersResource.error();
     return error ? toConsumptionProblem(error) : null;
   });
+
+  /**
+   * The service answers 404 while `LLM_CONSUMPTION_USER_VIEW_ENABLED` is off, pending the privacy
+   * decision: that is a closed view, not a failure to retry.
+   */
+  readonly viewDisabled = computed(() => this.problem()?.status === 404);
 
   /** Whether the answer has no rows at all: the shared component shows its empty state. */
   readonly isEmpty = computed(() => {
