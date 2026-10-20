@@ -77,13 +77,29 @@
         </div>
       </generic-callout>
     } @else if (activeTab() === 'courses') {
-      <ul class="course-cards">
-        @for (entry of courseKpis(); track entry.courseId) {
-          <li class="course-card-item">
-            <app-course-kpi-card [kpi]="entry" [courseName]="courseName(entry.courseId)" />
-          </li>
-        }
-      </ul>
+      @if (courseKpis().length > 0) {
+        <ul class="course-cards">
+          @for (entry of courseKpis(); track entry.courseId) {
+            <li class="course-card-item">
+              <app-course-kpi-card
+                [kpi]="entry"
+                [courseName]="courseName(entry.courseId)"
+                [from]="fromDate()"
+                [to]="toDate()"
+                [periodInvalid]="isPeriodInvalid()"
+                [disabled]="isDownloading()"
+                [downloading]="downloadingCourseId() === entry.courseId"
+                (download)="downloadCourseCsv($event)"
+              />
+            </li>
+          }
+        </ul>
+      } @else {
+        <generic-empty-state
+          [title]="'Sin cursos con KPIs'"
+          description="Todavía no hay cursos con métricas de satisfacción para mostrar."
+        />
+      }
     } @else {
       @if (insufficientSample()) {
         <generic-callout tone="danger" [title]="'Muestra insuficiente'">

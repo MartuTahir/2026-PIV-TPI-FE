@@ -21,5 +21,16 @@
         </div>
       }
     </dl>
+
+    <div class="card-actions">
+      <app-course-csv-button
+        [courseId]="kpi().courseId"
+        [from]="from()"
+        [to]="to()"
+        [disabled]="downloadBlocked()"
+        [downloading]="downloading()"
+        (download)="download.emit($event)"
+      />
+    </div>
   </div>
 </generic-card>

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CsatKpi } from '../../data-access/csat-kpi.models';
+import { CourseCsvDownloadRequest } from '../course-csv-button/course-csv-button.component';
 import { CourseKpiCardComponent } from './course-kpi-card.component';
 
 const COURSE_ID = 'CURS-2W2';
@@ -102,6 +103,49 @@ describe('CourseKpiCardComponent', () => {
     fixture.detectChanges();
 
     expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
+  });
+
+  describe('CSV download (HU22 / S3-25)', () => {
+    const csvButton = (): HTMLElement | null =>
+      host().querySelector<HTMLElement>('app-course-csv-button');
+    const nativeButton = (): HTMLButtonElement | null =>
+      csvButton()?.querySelector<HTMLButtonElement>('button') ?? null;
+
+    it('offers the CSV of its course', () => {
+      expect(csvButton()).not.toBeNull();
+      expect(csvButton()?.textContent).toContain('Descargar CSV');
+    });
+
+    it('asks for the CSV of its own course for the period on screen', () => {
+      // GIVEN the page passes the period on screen
+      const requests: CourseCsvDownloadRequest[] = [];
+      fixture.componentInstance.download.subscribe(request => requests.push(request));
+      fixture.componentRef.setInput('from', '2026-09-21');
+      fixture.componentRef.setInput('to', '2026-10-20');
+      fixture.detectChanges();
+
+      // WHEN the user presses the button
+      nativeButton()?.click();
+
+      // THEN the request names this course and that period
+      expect(requests).toEqual([{ courseId: COURSE_ID, from: '2026-09-21', to: '2026-10-20' }]);
+    });
+
+    it('blocks the download while the period is invalid', () => {
+      fixture.componentRef.setInput('periodInvalid', true);
+      fixture.detectChanges();
+
+      expect(csvButton()).not.toBeNull();
+      expect(nativeButton()?.disabled).toBe(true);
+    });
+
+    it('says in text that the download is in progress', () => {
+      fixture.componentRef.setInput('downloading', true);
+      fixture.detectChanges();
+
+      expect(csvButton()?.textContent).toContain('Descargando...');
+      expect(nativeButton()?.disabled).toBe(true);
+    });
   });
 
   function host(): HTMLElement {

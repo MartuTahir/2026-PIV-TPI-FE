@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -357,6 +357,110 @@ describe('KpiDashboardPageComponent', () => {
 
       expect(selectedTab()?.textContent?.trim()).toBe('Cursos');
       expect(panel()?.getAttribute('aria-labelledby')).toBe(selectedTab()?.id);
+    });
+
+    describe('states of the Cursos tab', () => {
+      it('shows an empty state when no course has KPIs', () => {
+        courseKpis.set([]);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(host().textContent).toContain('Sin cursos con KPIs');
+        expect(host().querySelector('.course-cards')).toBeNull();
+      });
+
+      it('keeps the spinner while the KPIs load without data yet', () => {
+        openTab('Cursos');
+
+        kpi.set(null);
+        isLoading.set(true);
+        fixture.detectChanges();
+
+        expect(host().innerHTML).toContain('Cargando KPIs');
+        expect(courseCards().length).toBe(0);
+      });
+
+      it('keeps the load error and its retry', () => {
+        openTab('Cursos');
+
+        kpi.set(null);
+        loadError.set(new Error('boom'));
+        fixture.detectChanges();
+
+        expect(host().textContent).toContain('Error al cargar KPIs');
+        const retry = Array.from(host().querySelectorAll('button')).find(button =>
+          (button.textContent ?? '').includes('Reintentar'),
+        );
+        expect(retry).toBeDefined();
+        retry?.click();
+        expect(reloadMock).toHaveBeenCalled();
+      });
+
+      it('keeps the insufficient-sample notice on the card of that course only', () => {
+        courseKpis.set([
+          { ...COURSE_KPI, insufficientSample: true, satisfiedPct: null, detractorPct: null },
+          OTHER_COURSE_KPI,
+        ]);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(courseCards().length).toBe(2);
+        expect(courseCards()[0].textContent).toContain('Muestra insuficiente');
+        expect(courseCards()[1].textContent).not.toContain('Muestra insuficiente');
+      });
+    });
+
+    describe('CSV download on each card', () => {
+      const cardCsvButtons = (): HTMLButtonElement[] =>
+        Array.from(
+          host().querySelectorAll<HTMLButtonElement>(
+            'app-course-kpi-card app-course-csv-button button',
+          ),
+        );
+
+      it('downloads the CSV of the course of the card, for the period on screen', () => {
+        openTab('Cursos');
+
+        expect(cardCsvButtons().length).toBe(2);
+        cardCsvButtons()[1]?.click();
+
+        expect(downloadCourseKpisCsvMock).toHaveBeenCalledWith('C-102', {
+          from: component.fromDate(),
+          to: component.toDate(),
+        });
+        expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-102.csv');
+      });
+
+      it('blocks the download of every card while the period is too short', () => {
+        component.fromDate.set('2026-10-13');
+        component.toDate.set('2026-10-18');
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(cardCsvButtons().length).toBe(2);
+        expect(cardCsvButtons().map(button => button.disabled)).toEqual([true, true]);
+      });
+
+      it('marks as downloading only the card of the course being downloaded', () => {
+        // GIVEN a download that has not answered yet
+        downloadCourseKpisCsvMock.mockReturnValue(new Subject<Blob>());
+        openTab('Cursos');
+
+        // WHEN the user asks for the CSV of the first course
+        cardCsvButtons()[0]?.click();
+        fixture.detectChanges();
+
+        // THEN only that card says so in text, and the other waits since one download goes at a time
+        expect(
+          courseCards().map(card =>
+            card.querySelector('app-course-csv-button')?.textContent?.trim(),
+          ),
+        ).toEqual(['Descargando...', 'Descargar CSV']);
+        expect(cardCsvButtons().map(button => button.disabled)).toEqual([true, true]);
+      });
     });
   });
 

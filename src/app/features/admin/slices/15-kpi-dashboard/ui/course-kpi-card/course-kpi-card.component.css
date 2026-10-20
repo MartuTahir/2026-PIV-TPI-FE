@@ -10,8 +10,15 @@
 }
 
 .card-body {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
+  block-size: 100%;
+}
+
+/* The button sits at the bottom of every card, whatever the height of its content. */
+.card-actions {
+  margin-block-start: auto;
 }
 
 .kpi-notice {

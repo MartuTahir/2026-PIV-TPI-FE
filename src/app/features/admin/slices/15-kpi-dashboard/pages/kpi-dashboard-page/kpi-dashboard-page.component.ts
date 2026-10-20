@@ -159,6 +159,9 @@ export class KpiDashboardPageComponent {
   /** Whether a CSV download request is currently executing. */
   readonly isDownloading = signal(false);
 
+  /** Course whose CSV is being downloaded, so only its card says so; null when none is. */
+  readonly downloadingCourseId = signal<string | null>(null);
+
   /** Whether the platform KPIs are loading. */
   readonly isLoading = this.service.platformKpis.isLoading;
 
@@ -216,6 +219,7 @@ export class KpiDashboardPageComponent {
     }
 
     this.isDownloading.set(true);
+    this.downloadingCourseId.set(courseId);
 
     const fromDate = request?.from ?? this.fromDate();
     const toDate = request?.to ?? this.toDate();
@@ -233,13 +237,13 @@ export class KpiDashboardPageComponent {
       .subscribe({
         next: blob => {
           if (!blob || blob.size === 0) {
-            this.isDownloading.set(false);
+            this.finishDownload();
             this.toastService.error('Error al descargar', 'El reporte CSV está vacío.');
             return;
           }
 
           if (blob.type.includes('application/json') || blob.type.includes('text/json')) {
-            this.isDownloading.set(false);
+            this.finishDownload();
             this.toastService.error('Error al descargar', 'No se pudo generar el reporte CSV.');
             return;
           }
@@ -256,11 +260,11 @@ export class KpiDashboardPageComponent {
               'No se pudo guardar el archivo en el navegador.',
             );
           } finally {
-            this.isDownloading.set(false);
+            this.finishDownload();
           }
         },
         error: () => {
-          this.isDownloading.set(false);
+          this.finishDownload();
           this.toastService.error('Error al descargar', 'No se pudo descargar el reporte CSV');
         },
       });
@@ -291,5 +295,13 @@ export class KpiDashboardPageComponent {
    */
   formatCount(value: number | null): string {
     return value == null ? '–' : value.toString();
+  }
+
+  /**
+   * Ends the CSV download in course: every download button is free again.
+   */
+  private finishDownload(): void {
+    this.isDownloading.set(false);
+    this.downloadingCourseId.set(null);
   }
 }
