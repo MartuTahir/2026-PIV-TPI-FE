@@ -6,7 +6,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
-  GenericCheckbox,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -44,8 +43,8 @@ export interface ProviderView {
  *
  * Displays AI providers with their current funded balance, consumed cost, remaining funds,
  * and live credit state. Allows administrators to update funded balance via a side drawer
- * with idempotent mutations. The view (`view=cards`) and the filter (`include_non_ai`) live in
- * the URL, as in the other screens of the slice.
+ * with idempotent mutations. The view (`view=cards`) lives in the URL, as in the other
+ * screens of the slice.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -54,7 +53,6 @@ export interface ProviderView {
     GenericBadge,
     GenericButton,
     GenericCard,
-    GenericCheckbox,
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
@@ -85,18 +83,6 @@ export interface ProviderView {
           />
         </div>
       </header>
-
-      <div
-        class="filters-bar"
-        role="search"
-        [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
-      >
-        <generic-checkbox
-          [label]="'admin.aiConsumption.providers.includeNonAi' | t"
-          [checked]="includeNonAi()"
-          (checkedChange)="onIncludeNonAiChange($event)"
-        />
-      </div>
 
       <app-consumption-state
         [loading]="query.isLoading()"
@@ -162,67 +148,73 @@ export interface ProviderView {
         } @else {
           <div class="cards-grid" role="list">
             @for (item of cards(); track item.providerKey) {
-              <generic-card role="listitem" class="provider-card">
-                <div class="card-header">
-                  <div>
-                    <h3 class="card-title">{{ item.displayName }}</h3>
-                    <span class="provider-key">{{ item.providerKey }}</span>
-                  </div>
-                  @if (item.liveStatus === 'LIVE') {
-                    <generic-badge tone="success" size="sm">
-                      {{ 'admin.aiConsumption.providers.status.live' | t }}
-                    </generic-badge>
-                  } @else {
-                    <generic-badge tone="neutral" size="sm">
-                      {{ 'admin.aiConsumption.providers.status.declaredOnly' | t }}
-                    </generic-badge>
-                  }
-                </div>
+              <generic-card role="listitem" class="provider-card" padding="none">
+                <article class="card-content">
+                  <header class="card-header">
+                    <div class="card-identity">
+                      <h3 class="card-title">{{ item.displayName }}</h3>
+                      @if (item.displayName.toLowerCase() !== item.providerKey.toLowerCase()) {
+                        <span class="provider-key">{{ item.providerKey }}</span>
+                      }
+                    </div>
+                    @if (item.liveStatus === 'LIVE') {
+                      <generic-badge tone="success" size="sm">
+                        {{ 'admin.aiConsumption.providers.status.live' | t }}
+                      </generic-badge>
+                    } @else {
+                      <generic-badge tone="neutral" size="sm">
+                        {{ 'admin.aiConsumption.providers.status.declaredOnly' | t }}
+                      </generic-badge>
+                    }
+                  </header>
 
-                <div class="card-metrics">
-                  <div class="metric">
-                    <span class="metric-label">
-                      {{ 'admin.aiConsumption.providers.cards.funded' | t }}
-                    </span>
-                    <span class="metric-value">{{ item.funded }}</span>
-                  </div>
-                  <div class="metric">
-                    <span class="metric-label">
-                      {{ 'admin.aiConsumption.providers.cards.consumed' | t }}
-                    </span>
-                    <span class="metric-value">{{ item.consumed }}</span>
-                  </div>
-                  <div class="metric">
-                    <span class="metric-label">
-                      {{ 'admin.aiConsumption.providers.cards.remaining' | t }}
-                    </span>
-                    <span class="metric-value remaining">{{ item.remaining }}</span>
-                  </div>
-                  <div class="metric">
-                    <span class="metric-label">
-                      {{ 'admin.aiConsumption.providers.cards.consumedPct' | t }}
-                    </span>
-                    <span class="metric-value">{{ item.consumedPct }}</span>
-                  </div>
-                </div>
+                  <dl class="card-metrics">
+                    <div class="metric">
+                      <dt class="metric-label">
+                        {{ 'admin.aiConsumption.providers.cards.funded' | t }}
+                      </dt>
+                      <dd class="metric-value">{{ item.funded }}</dd>
+                    </div>
+                    <div class="metric">
+                      <dt class="metric-label">
+                        {{ 'admin.aiConsumption.providers.cards.consumed' | t }}
+                      </dt>
+                      <dd class="metric-value">{{ item.consumed }}</dd>
+                    </div>
+                    <div class="metric">
+                      <dt class="metric-label">
+                        {{ 'admin.aiConsumption.providers.cards.remaining' | t }}
+                      </dt>
+                      <dd class="metric-value remaining">{{ item.remaining }}</dd>
+                    </div>
+                    <div class="metric">
+                      <dt class="metric-label">
+                        {{ 'admin.aiConsumption.providers.cards.consumedPct' | t }}
+                      </dt>
+                      <dd class="metric-value">{{ item.consumedPct }}</dd>
+                    </div>
+                  </dl>
 
-                <div class="card-footer">
-                  <span class="update-info">
-                    {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}:
-                    {{ item.lastUpdate ?? '—' }}
-                  </span>
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [attr.aria-label]="
-                      'admin.aiConsumption.providers.actions.setFundsAria'
-                        | t: { provider: item.displayName }
-                    "
-                    (click)="openFundsDrawerByKey(item.providerKey)"
-                  >
-                    {{ 'admin.aiConsumption.providers.actions.setFunds' | t }}
-                  </generic-button>
-                </div>
+                  <footer class="card-footer">
+                    <div class="update-info">
+                      <span class="update-label">
+                        {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}:
+                      </span>
+                      <span class="update-value">{{ item.lastUpdate ?? '—' }}</span>
+                    </div>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [attr.aria-label]="
+                        'admin.aiConsumption.providers.actions.setFundsAria'
+                          | t: { provider: item.displayName }
+                      "
+                      (click)="openFundsDrawerByKey(item.providerKey)"
+                    >
+                      {{ 'admin.aiConsumption.providers.actions.setFunds' | t }}
+                    </generic-button>
+                  </footer>
+                </article>
               </generic-card>
             }
           </div>
@@ -252,14 +244,14 @@ export interface ProviderView {
     }
 
     .page-title {
-      font-size: 1.5rem;
+      font-size: var(--fs-title-1, 1.5rem);
       font-weight: 700;
       margin: 0 0 0.25rem 0;
       color: var(--tpi-text);
     }
 
     .page-subtitle {
-      font-size: 0.875rem;
+      font-size: var(--fs-small, 0.875rem);
       color: var(--tpi-text-secondary);
       margin: 0;
     }
@@ -268,15 +260,6 @@ export interface ProviderView {
       display: flex;
       align-items: center;
       gap: 0.75rem;
-    }
-
-    .filters-bar {
-      display: flex;
-      align-items: center;
-      padding: 0.75rem 1rem;
-      background: var(--tpi-surface);
-      border: 1px solid var(--tpi-border);
-      border-radius: 6px;
     }
 
     .table-container {
@@ -295,13 +278,13 @@ export interface ProviderView {
     }
 
     .provider-key {
-      font-size: 0.75rem;
+      font-size: var(--fs-small, 0.75rem);
       color: var(--tpi-text-secondary);
-      font-family: monospace;
+      font-family: var(--font-mono, ui-monospace, monospace);
     }
 
     .update-date {
-      font-size: 0.8125rem;
+      font-size: var(--fs-small, 0.8125rem);
       color: var(--tpi-text-secondary);
     }
 
@@ -311,16 +294,24 @@ export interface ProviderView {
 
     .cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
       gap: 1rem;
       margin-top: 1rem;
+      align-items: stretch;
     }
 
     .provider-card {
+      display: grid;
+      height: 100%;
+    }
+
+    .card-content {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      height: 100%;
       padding: 1.25rem;
+      gap: 1rem;
+      box-sizing: border-box;
     }
 
     .card-header {
@@ -330,17 +321,29 @@ export interface ProviderView {
       gap: 0.5rem;
     }
 
+    .card-identity {
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+
     .card-title {
-      font-size: 1.125rem;
+      font-size: var(--fs-title-3, 1.125rem);
       font-weight: 600;
       margin: 0;
       color: var(--tpi-text);
+      overflow-wrap: anywhere;
     }
 
     .card-metrics {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.75rem;
+      margin: 0;
+      padding: 0.75rem 0;
+      border-top: 1px solid var(--tpi-border);
+      border-bottom: 1px solid var(--tpi-border);
     }
 
     .metric {
@@ -350,16 +353,18 @@ export interface ProviderView {
     }
 
     .metric-label {
-      font-size: 0.75rem;
+      font-size: var(--fs-small, 0.75rem);
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--tpi-text-secondary);
     }
 
     .metric-value {
-      font-size: 0.9375rem;
+      margin: 0;
+      font-size: var(--fs-title-3, 0.9375rem);
       font-weight: 600;
       color: var(--tpi-text);
+      font-variant-numeric: tabular-nums;
     }
 
     .metric-value.remaining {
@@ -372,13 +377,25 @@ export interface ProviderView {
       align-items: center;
       gap: 0.5rem;
       margin-top: auto;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--tpi-border);
+      padding-top: 0.25rem;
     }
 
     .update-info {
-      font-size: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
+      font-size: var(--fs-small, 0.75rem);
       color: var(--tpi-text-secondary);
+    }
+
+    .update-label {
+      font-size: var(--fs-small, 0.6875rem);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .update-value {
+      font-variant-numeric: tabular-nums;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -393,14 +410,12 @@ export class ConsumptionProvidersPageComponent {
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  /** Whether courses without AI are counted (`include_non_ai=true` in the URL). */
-  readonly includeNonAi = computed(() => this.queryParamMap().get('include_non_ai') === 'true');
   /** Table by default; `view=cards` in the URL shows the cards. */
   readonly viewMode = computed<ViewMode>(() =>
     this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
   );
 
-  readonly query = this.service.providersResource(this.includeNonAi);
+  readonly query = this.service.providersResource();
 
   readonly items = computed<ProviderConsumption[]>(() =>
     this.query.hasValue() ? (this.query.value()?.items ?? []) : [],
@@ -483,10 +498,6 @@ export class ConsumptionProvidersPageComponent {
 
   onViewModeChange(mode: ViewMode): void {
     this.navigate({ view: mode === 'cards' ? 'cards' : null });
-  }
-
-  onIncludeNonAiChange(checked: boolean): void {
-    this.navigate({ include_non_ai: checked ? 'true' : null });
   }
 
   openFundsDrawer(provider: ProviderConsumption): void {

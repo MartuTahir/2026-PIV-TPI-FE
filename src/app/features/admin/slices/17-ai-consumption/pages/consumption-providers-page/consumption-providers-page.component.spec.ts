@@ -62,7 +62,6 @@ describe('ConsumptionProvidersPageComponent', () => {
   let mockResource: HttpResourceRef<ProvidersConsumption | undefined> & {
     reload: ReturnType<typeof vi.fn>;
   };
-  let includeNonAiAsked: (() => boolean) | undefined;
 
   const createComponent = async (
     serviceResponse: ProvidersConsumption | null = MOCK_PROVIDERS_DATA,
@@ -71,12 +70,7 @@ describe('ConsumptionProvidersPageComponent', () => {
   ): Promise<void> => {
     mockResource = createMockResource(serviceResponse, serviceError);
     const mockService: Partial<AiConsumptionService> = {
-      providersResource: (
-        includeNonAi: () => boolean,
-      ): HttpResourceRef<ProvidersConsumption | undefined> => {
-        includeNonAiAsked = includeNonAi;
-        return mockResource;
-      },
+      providersResource: () => mockResource,
       updateProviderFunds: vi.fn(),
     };
 
@@ -106,14 +100,12 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(host().querySelector('.cards-grid')).toBeNull();
   });
 
-  it('viewAndFilter_inTheUrl_openTheCardsAndCountCoursesWithoutAi', async () => {
-    // GIVEN / WHEN: a link to the cards, counting the courses without AI
-    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards&include_non_ai=true`);
+  it('view_inTheUrl_opensTheCardsView', async () => {
+    // GIVEN / WHEN: a link to the cards
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
 
     // THEN
     expect(component.viewMode()).toBe('cards');
-    expect(component.includeNonAi()).toBe(true);
-    expect(includeNonAiAsked?.()).toBe(true);
     expect(host().querySelector('.cards-grid')).not.toBeNull();
     expect(host().querySelector('generic-table')).toBeNull();
   });
@@ -139,25 +131,6 @@ describe('ConsumptionProvidersPageComponent', () => {
     // THEN
     expect(router.url).not.toContain('view=');
     expect(host().querySelector('generic-table')).not.toBeNull();
-  });
-
-  it('includeNonAiCheckbox_checked_keepsTheFilterInTheUrlAndAsksForIt', async () => {
-    // GIVEN
-    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
-    const router = TestBed.inject(Router);
-    const input = host().querySelector<HTMLInputElement>('input[type="checkbox"]');
-    expect(input).not.toBeNull();
-
-    // WHEN
-    input!.checked = true;
-    input!.dispatchEvent(new Event('change'));
-    await harness.fixture.whenStable();
-
-    // THEN: the filter joins the view already in the URL
-    expect(router.url).toContain('include_non_ai=true');
-    expect(router.url).toContain('view=cards');
-    expect(component.includeNonAi()).toBe(true);
-    expect(includeNonAiAsked?.()).toBe(true);
   });
 
   it('formats rows accurately with locale currency and percentages', async () => {

@@ -91,16 +91,23 @@ export class AiConsumptionService {
   /**
    * Providers with usage and their funds.
    *
-   * @param includeNonAi whether courses without AI are counted.
+   * @param includeNonAi whether courses without AI are counted (optional).
    * @returns the reactive query.
    */
   providersResource(
-    includeNonAi: () => boolean,
+    includeNonAi?: () => boolean,
   ): HttpResourceRef<ProvidersConsumption | undefined> {
-    return this.query<ProvidersConsumption>(() => ({
-      url: `${AI_CONSUMPTION_API_BASE}/providers`,
-      params: { include_non_ai: includeNonAi() },
-    }));
+    return this.query<ProvidersConsumption>(() => {
+      const include = includeNonAi?.();
+      const params: QueryParams = {};
+      if (include !== undefined) {
+        params['include_non_ai'] = include;
+      }
+      return {
+        url: `${AI_CONSUMPTION_API_BASE}/providers`,
+        params,
+      };
+    });
   }
 
   /**
