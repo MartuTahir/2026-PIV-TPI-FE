@@ -80,16 +80,17 @@ order root → suites by index and field → global (`suites`); one entry per (f
 
 ## Tasks
 
-| ID                                                                                                                                                           | Specs         | Route                        | Status                                                       | Commit |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ---------------------------- | ------------------------------------------------------------ | ------ |
-| U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop) | done (RED: modules missing; GREEN 1636 practical-challenges) | see L5 |
-| U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | delegated (context backstop) | pending                                                      |        |
+| ID                                                                                                                                                           | Specs         | Route                                     | Status                                                       | Commit |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------- | ------------------------------------------------------------ | ------ |
+| U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop)              | done (RED: modules missing; GREEN 1636 practical-challenges) | see L5 |
+| U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | inline (fresh session, no writer trigger) | done (RED per spec; GREEN 1667 practical-challenges)         | see L6 |
 
 Route evidence: U2 needs U1 (not independent), so they run one after the other. Each one is delegated only because
 the parent session is past the ~150k context backstop, not for size.
 
 Risk: item 6 is not met (each mapping has a spec); none of items 1-5 apply (read-only call, no stored data, no shared
-contract changed). Risk: none, pending the U2 diff check of shared card components.
+contract changed). Risk: none. U2 diff check: the changed card, selector, totals and limits components are only used inside
+`auto-grading`, and every new input is optional with an empty default, so existing callers keep their behavior.
 
 ## Log
 
@@ -114,3 +115,19 @@ errorCount}`; `validateGradingYaml()` (button), `gradingYamlChanged(yaml)` (page
   auto-validation; a failed call keeps the previous `yaml`/`errors`; loading a new file clears the result. Full `npm run
 verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n), then full verify, push only when
   asked, never the PR.
+- L6 (20/10/2026): U2 done inline in a fresh session (the previous one was past the context backstop). The user's
+  hand-off asked to finish U2, then: "Luego de que termines eso tirá el verify de gentle-ai, y si da todo bien hace el
+  push a remoto, sin hacer la PR." What changed: `ui/validation-errors` lists Sandbox errors through the `t` pipe
+  (`grading.errors.<RULE>`, never `detail`; an unknown rule uses `UNSPECIFIED`; `otherSuiteIndex` shown 1-based;
+  `allowed` joined); `server-error-text.ts` holds the key/params helpers. `test-card` shows server errors under name, id,
+  points and scoring (local error first), card-level and `select` errors with their path, and counts the shown ones in
+  the header; `class-methods-selector` takes the class/methods texts. `test-totals` got the secondary "Validar" button
+  (disabled with "Validando…" while validating), the overlaps indicator (sin validar / ninguno / k) replacing the fixed
+  callout, the result in a polite status, the 400/401-403/5xx texts and the `suites` errors. `execution-limits-form`
+  and the section 1 summary show the `profile` and `limits.*` errors. The section shows the general list above the tests
+  plus "Hay N errores más" when `errorCount` exceeds the errors received; while the suites cannot be cards the `suites`
+  errors join that list. Editing a field calls `clearServerErrors` with its target (class or methods also clear
+  `select`), and `clearServerErrors` now lowers `errorCount` by the cleared errors so the hidden count stays right.
+  Keys removed: `autoGrading.totals.overlapsNotValidatedTitle/Description`. Evidence: each spec observed RED first;
+  `ng test --include=practical-challenges/**` → 119 files, 1667 passed (1 expected fail). Next: full `npm run verify`
+  through the pre-push hook, push, no PR.
