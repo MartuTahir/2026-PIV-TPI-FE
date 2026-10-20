@@ -13778,12 +13778,22 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
-    "rubricLeave": {
-      "title": "Leave without saving the rubric?",
-      "description": "If you leave now, the rubric changes you have not saved will be lost.",
-      "warning": "Rubric changes are not saved automatically.",
+    "unsavedLeave": {
+      "title": "Leave without saving your changes?",
+      "message": {
+        "files": "There are unsaved changes in the files: {{ files }}.",
+        "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
+        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "saving": "A save is still in progress."
+      },
+      "warning": {
+        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "saving": "If you leave now, the save may not complete."
+      },
       "stay": "Keep editing",
-      "confirm": "Leave and discard"
+      "confirm": "Leave without saving"
     },
     "discarded": "Changes discarded",
     "saved": "Changes saved",
