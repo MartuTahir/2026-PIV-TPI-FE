@@ -1,5 +1,7 @@
 import { GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { countryName } from '../../../core/utils/profile-place.util';
+
 /** ISO-3166-1 alpha-2 codes; users-service validates against the same standard. */
 const COUNTRY_CODES = [
   'AD',
@@ -253,18 +255,9 @@ const COUNTRY_CODES = [
   'ZW',
 ];
 
-/** Spanish country name for an ISO code, falling back to the code itself. */
-function countryLabel(code: string): string {
-  try {
-    return new Intl.DisplayNames(['es-AR'], { type: 'region' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
-
 /** Country options sorted by Spanish name. */
 export function countryOptions(): GenericSelectOption[] {
-  return COUNTRY_CODES.map(code => ({ value: code, label: countryLabel(code) })).sort((a, b) =>
+  return COUNTRY_CODES.map(code => ({ value: code, label: countryName(code) })).sort((a, b) =>
     a.label.localeCompare(b.label, 'es'),
   );
 }

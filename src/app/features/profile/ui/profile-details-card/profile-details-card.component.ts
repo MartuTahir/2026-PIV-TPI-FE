@@ -27,18 +27,18 @@ import {
   ProfileDetails,
   ProfileNetwork,
   SOCIAL_LINK_MAX_LENGTH,
-  SocialNetwork,
   UpdateProfileDetailsRequest,
   WORKPLACE_MAX_LENGTH,
   assignLinkSlots,
   buildProfileDetailsUpdate,
   containsHtml,
-  describeSocialLink,
   normalizeText,
   socialLinkError,
 } from '../../data-access/profile-details.models';
+import { localTimeIn } from '../../../../core/utils/profile-place.util';
+import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
 import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
-import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
+import { SocialNetworkIconComponent } from '../../../../shared/ui/social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
 function textOrNull(value: string | null): string | null {
@@ -49,20 +49,6 @@ interface SocialRow {
   network: SocialNetwork;
   visible: string;
   href: string | null;
-}
-
-/** Current time in an IANA zone, or `null` when the browser does not know the zone. */
-function localTime(timeZone: string | null, locale: string, now: number): string | null {
-  if (!timeZone) return null;
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone,
-    }).format(new Date(now));
-  } catch {
-    return null;
-  }
 }
 
 /** How often the clock below ticks: the local time it feeds never needs finer. */
@@ -162,7 +148,7 @@ export class ProfileDetailsCardComponent {
         key: 'timeZone',
         label: 'profile.details.timeZone',
         value: details.timeZone?.replace(/_/g, ' ') ?? null,
-        extra: localTime(details.timeZone, this.locale(), this.clock()),
+        extra: localTimeIn(details.timeZone, this.locale(), this.clock()),
         wide: false,
       },
       {

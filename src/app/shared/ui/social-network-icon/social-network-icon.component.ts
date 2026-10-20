@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { SocialNetwork } from '../../data-access/profile-details.models';
+import { SocialNetwork } from '../../../core/utils/social-link.util';
 
-/** Feature-specific mark for a social profile row. */
+/** Mark of a social network (LinkedIn, GitHub, Instagram or a website), drawn in the current text color. */
 @Component({
   selector: 'app-social-network-icon',
   standalone: true,
