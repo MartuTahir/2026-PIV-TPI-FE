@@ -188,7 +188,7 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView | 
 
 /**
  * Student-facing texts of an order status in the active language, shared by the order
- * status banner and the result step of the purchase dialog.
+ * status banner and the purchase announcement of the storefront.
  * @param i18n translation port, read in the active language
  * @param event the order status event
  * @param includeConfirmed whether the purchase history also needs the successful status

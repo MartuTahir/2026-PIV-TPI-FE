@@ -3711,7 +3711,6 @@
       "processing": "Processing the purchase, please wait a moment.",
       "purchaseSuccessTitle": "Purchase successful!",
       "purchaseSuccessDetail": "{{ name }} is now in your inventory.",
-      "done": "Done",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "This reward has no additional description.",

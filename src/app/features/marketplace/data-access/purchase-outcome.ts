@@ -3,7 +3,7 @@ import { OrderStatusEvent } from './order-status.models';
 import { translateOrderStatus } from './order-status.text';
 
 /**
- * How a purchase ended, as the result step of the purchase dialog shows it:
+ * How a purchase ended (the storefront toasts only `success`; the rest stays in its tracking bar):
  * - `success`: the item is in the inventory;
  * - `warning`: the coins were charged but the item was not credited;
  * - `failure`: the order was rejected, cancelled or expired and nothing was charged.
@@ -22,7 +22,7 @@ export interface PurchaseOutcome {
  * @param i18n translation port, read in the active language
  * @param event the final order status event
  * @param offerName name of the purchased offer
- * @returns the outcome shown by the purchase dialog
+ * @returns the outcome the storefront announces
  */
 export function describePurchaseOutcome(
   i18n: I18nPort,

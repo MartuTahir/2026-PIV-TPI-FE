@@ -1,20 +1,9 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  afterRenderEffect,
-  computed,
-  inject,
-  input,
-  output,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { describePrice } from '../../data-access/offer-effect.text';
-import { PurchaseOutcome } from '../../data-access/purchase-outcome';
 import { KeyHintComponent } from '../key-hint/key-hint.component';
 import { PurchaseButtonComponent } from '../purchase-button/purchase-button.component';
 
@@ -25,14 +14,15 @@ const SELF_ACTIVATING =
 /**
  * Purchase confirmation area shown in the offer detail modal (US-138).
  *
- * Keyboard: `Enter` confirms the purchase (or closes the result step) and `Esc` cancels,
+ * Keyboard: `Enter` confirms the purchase and `Esc` cancels,
  * which the modal already handles. Both shortcuts are shown on the buttons and exposed
  * with `aria-keyshortcuts`. `Enter` on another control (e.g. "Cancelar") keeps that
  * control's own action, so it never buys by surprise.
  *
  * Presentational component: the container owns the order request, decides when
  * the purchase is processing or blocked. Failure details stay in the dialog
- * so the student can read the reason before retrying.
+ * so the student can read the reason before retrying; how the order ends is
+ * announced by the page, never here.
  */
 @Component({
   selector: 'app-offer-purchase',
@@ -45,45 +35,28 @@ const SELF_ACTIVATING =
         {{ errorMessage() }}
       </generic-callout>
     }
-    @if (outcome()) {
-      <div class="actions">
-        <button
-          #doneButton
-          genericButton
-          variant="primary"
-          size="md"
-          type="button"
-          aria-keyshortcuts="Enter"
-          (click)="done.emit()"
-        >
-          {{ 'marketplace.shop.done' | t }}
-          <app-key-hint [key]="'marketplace.shop.keyEnter' | t" />
-        </button>
-      </div>
-    } @else {
-      <div class="actions">
-        <button
-          genericButton
-          variant="quiet"
-          size="md"
-          type="button"
-          aria-keyshortcuts="Escape"
-          (click)="cancelled.emit()"
-        >
-          {{ 'marketplace.shop.cancel' | t }}
-          <app-key-hint [key]="'marketplace.shop.keyEscape' | t" />
-        </button>
-        <app-purchase-button
-          [label]="label()"
-          [processing]="processing()"
-          [disabled]="disabled()"
-          keyShortcut="Enter"
-          [keyHint]="'marketplace.shop.keyEnter' | t"
-          [initialFocus]="true"
-          (purchase)="purchase.emit()"
-        />
-      </div>
-    }
+    <div class="actions">
+      <button
+        genericButton
+        variant="quiet"
+        size="md"
+        type="button"
+        aria-keyshortcuts="Escape"
+        (click)="cancelled.emit()"
+      >
+        {{ 'marketplace.shop.cancel' | t }}
+        <app-key-hint [key]="'marketplace.shop.keyEscape' | t" />
+      </button>
+      <app-purchase-button
+        [label]="label()"
+        [processing]="processing()"
+        [disabled]="disabled()"
+        keyShortcut="Enter"
+        [keyHint]="'marketplace.shop.keyEnter' | t"
+        [initialFocus]="true"
+        (purchase)="purchase.emit()"
+      />
+    </div>
   `,
   styleUrl: './offer-purchase.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,9 +73,6 @@ export class OfferPurchaseComponent {
   /** Price in coins, shown on the confirm action. */
   readonly price = input<number | null>(null);
 
-  /** Result of the finished order: switches the actions to the single "Listo" button. */
-  readonly outcome = input<PurchaseOutcome | null>(null);
-
   /** Reason a purchase request failed, shown in the confirmation dialog for retry. */
   readonly errorMessage = input<string | null>(null);
 
@@ -111,11 +81,6 @@ export class OfferPurchaseComponent {
 
   /** Emitted when the student backs out from the modal. */
   readonly cancelled = output<void>();
-
-  /** Emitted when the student closes the result step. */
-  readonly done = output<void>();
-
-  private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('doneButton');
 
   protected readonly label = computed(() => {
     this.i18n.lang();
@@ -127,11 +92,6 @@ export class OfferPurchaseComponent {
 
   private readonly canPurchase = computed(() => !this.processing() && !this.disabled());
 
-  constructor() {
-    // The confirm button disappears with the result step, so focus moves to "Listo" with it.
-    afterRenderEffect(() => this.doneButton()?.nativeElement.focus());
-  }
-
   protected onEnter(event: Event): void {
     const key = event as KeyboardEvent;
     if (key.defaultPrevented || key.repeat || key.isComposing) {
@@ -140,10 +100,7 @@ export class OfferPurchaseComponent {
     if (key.target instanceof Element && key.target.closest(SELF_ACTIVATING)) {
       return;
     }
-    if (this.outcome()) {
-      key.preventDefault();
-      this.done.emit();
-    } else if (this.canPurchase()) {
+    if (this.canPurchase()) {
       key.preventDefault();
       this.purchase.emit();
     }
