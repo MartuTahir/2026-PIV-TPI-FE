@@ -37,7 +37,7 @@ import { ThemeService } from '../../data-access/theme/theme.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   prerequisitesOf,
   sectionLockState,
@@ -124,6 +124,15 @@ import {
 
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
+
+const CAMERA_KEYS: Record<string, View> = {
+  Digit1: 'first',
+  Numpad1: 'first',
+  Digit2: 'third',
+  Numpad2: 'third',
+  Digit3: 'free',
+  Numpad3: 'free',
+};
 
 @Component({
   selector: 'app-hex-world-page',
@@ -255,11 +264,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const byNpc = !!this.layout?.annexesByNpc;
     // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
     // elsewhere those are chests too
-    const loose = new Set(
-      (this.layout?.modules ?? [])
+    const loose = new Set([
+      ...(this.layout?.modules ?? [])
         .filter(m => byNpc && !m.moduleId.startsWith('__') && !m.challenge)
         .map(m => m.moduleId),
-    );
+      // A unit without challenges has no tower, so no keeper: its chests are the librarian's too.
+      ...(this.layout?.attachments ?? [])
+        .filter(x => byNpc && isContentStretch(x.moduleId))
+        .map(x => x.moduleId),
+    ]);
     const all = this.annexesOf();
     const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
     return {
@@ -340,9 +353,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly nodeDetail = rxResource({
     params: () => {
-      // Students only: the detail endpoint is gated by progress and 403s for a teacher preview.
+      // Staff read it too (backend #205): the teacher preview sees the same detail and material as
+      // the student, with no enrolment or unlock. An older backend answers 403: the panel then
+      // falls back to what the roadmap knows.
       const nodeId = this.detailNodeId();
-      return this.isStudentSession() && nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -627,19 +642,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
+
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    const camera = this.i18n.t(
-      this.view() === 'third'
-        ? 'hexWorld.camThird'
-        : this.view() === 'first'
-          ? 'hexWorld.camFirst'
-          : 'hexWorld.camFree',
-    );
+    const view = this.view();
     const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
     const items: GenericMenuItem[] = [
-      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      {
+        id: 'camera:first',
+        label: `${view === 'first' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam1Title')}`,
+      },
+      {
+        id: 'camera:third',
+        label: `${view === 'third' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam2Title')}`,
+      },
+      {
+        id: 'camera:free',
+        label: `${view === 'free' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam3Title')}`,
+      },
       { id: 'effects', label: `✨ ${effects}` },
     ];
     if (this.avatarName()) {
@@ -653,7 +674,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected onSetting(item: GenericMenuItem): void {
-    if (item.id === 'camera') this.toggleView();
+    if (item.id.startsWith('camera:')) {
+      const view = item.id.slice('camera:'.length) as View;
+      this.setView(view);
+    }
     if (item.id === 'effects') this.toggleEffects();
   }
 
@@ -908,6 +932,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.view.set(this.world3d.toggleView());
   }
 
+  /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
+  protected setView(view: View): void {
+    this.view.set(this.world3d.setView(view));
+  }
+
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
   protected toggleEffects(): void {
     const next = this.theme.toggleEffects();
@@ -917,8 +946,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
+      return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
@@ -953,22 +984,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     ) {
       e.preventDefault();
       this.openTalk();
-    } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
-      this.toggleView();
-    } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
-      this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+      (e.key === 'v' || e.key === 'V') &&
       !this.inShop() &&
-      this.nearMarket() &&
-      !this.reading() &&
-      !this.challenge()
+      !(e.ctrlKey || e.metaKey || e.altKey)
     ) {
-      e.preventDefault();
-      this.enterShop();
-    } else if (e.key === 'Escape' && this.inShop()) {
-      e.preventDefault();
-      this.closeShop();
+      this.toggleView();
+    } else {
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
+      const camView = CAMERA_KEYS[e.code];
+      if (camView && !this.inShop() && !this.reading() && !this.challenge() && !hasModifier) {
+        this.setView(camView);
+      } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
+        this.toggleEffects();
+      } else if (
+        (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+        !this.inShop() &&
+        this.nearMarket() &&
+        !this.reading() &&
+        !this.challenge()
+      ) {
+        e.preventDefault();
+        this.enterShop();
+      } else if (e.key === 'Escape' && this.inShop()) {
+        e.preventDefault();
+        this.closeShop();
+      }
     }
   }
 
@@ -1044,7 +1085,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   allComplete(): boolean {
-    return this.towerIds().every(id => this.moduleComplete(id));
+    // Every chest too: a unit without challenges has none to pass, only chests to read.
+    const read = new Set(this.visitedIds());
+    const chestsRead = (this.layout?.attachments ?? []).every(x => read.has(x.attachmentId));
+    return chestsRead && this.towerIds().every(id => this.moduleComplete(id));
   }
 
   /**
@@ -1073,7 +1117,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
     }
 
-    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    const unreadOpen = attachments.find(
+      a => (open.has(a.moduleId) || isContentStretch(a.moduleId)) && !visited.has(a.attachmentId),
+    );
     return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
 
@@ -1143,6 +1189,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   isOpenGroup(key: string): boolean {
     if (key === '__start') return true;
     if (key === '__end') return this.allComplete();
+    // Start stretch and the chests of a unit without challenges: nothing to unlock them.
+    if (key.startsWith('__')) return true;
     return this.worldUnlock().open.has(key);
   }
 
@@ -1213,6 +1261,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   finishReading(): void {
     const m = this.reading();
+    // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
+    // say it was saved. On the moon it still brings them back to the character that handed it.
+    if (!this.isStudentSession()) {
+      this.reading.set(null);
+      this.world3d.finishReading();
+      if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk();
+      return;
+    }
     if (m && !this.visitedIds().includes(m.attachmentId)) {
       this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
       // Chests keep the node id (worldSectionOf), so this registers the reading in the backend

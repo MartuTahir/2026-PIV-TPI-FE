@@ -28,6 +28,10 @@ function normalize(text: string): string {
  * select: a click opens the whole list; typing filters it, ignoring case and accents. Arrow keys
  * move through the list, Enter picks, Escape closes and keeps the current value. Same look and
  * motion as the Backoffice multi-select filters. The parent owns the value.
+ *
+ * Shared because the kit has no searchable combobox yet; the standard picker for more than ~15
+ * options or options read from the server.
+ * TODO(ui-kit#162): replace with the kit searchable combobox once it ships.
  */
 @Component({
   selector: 'app-searchable-select',

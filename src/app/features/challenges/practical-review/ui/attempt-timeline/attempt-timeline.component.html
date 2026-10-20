@@ -5,7 +5,6 @@
         genericButton
         variant="quiet"
         size="sm"
-        iconOnly
         [routerLink]="
           previousEntry() ? ['/attempts', previousEntry()?.attempt.attemptId, 'review'] : null
         "
@@ -14,7 +13,8 @@
         [attr.aria-disabled]="previousEntry() ? null : true"
         [attr.tabindex]="previousEntry() ? null : -1"
       >
-        <generic-icon name="arrow-left" [size]="16" />
+        <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+        {{ 'common.actions.previous' | t }}
       </a>
       <span class="position">
         {{
@@ -30,14 +30,14 @@
         genericButton
         variant="quiet"
         size="sm"
-        iconOnly
         [routerLink]="nextEntry() ? ['/attempts', nextEntry()?.attempt.attemptId, 'review'] : null"
         [queryParams]="{ challengeId: challengeId(), courseId: courseId() }"
         [attr.aria-label]="'practicalReview.timeline.next' | t"
         [attr.aria-disabled]="nextEntry() ? null : true"
         [attr.tabindex]="nextEntry() ? null : -1"
       >
-        <generic-icon name="arrow-right" [size]="16" />
+        {{ 'common.actions.next' | t }}
+        <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
       </a>
       @if (selected.date) {
         <span class="date">{{ selected.date }}</span>

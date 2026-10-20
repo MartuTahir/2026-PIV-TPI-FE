@@ -138,13 +138,7 @@ interface MembershipChangeResult {
                 </div>
                 <div class="group-actions">
                   @if (canWrite()) {
-                    <generic-button
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      [ariaLabel]="'courses.groups.edit' | t"
-                      (click)="openEditModal(group)"
-                    >
+                    <generic-button variant="quiet" size="sm" (click)="openEditModal(group)">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         viewBox="0 0 24 24"
@@ -160,13 +154,12 @@ interface MembershipChangeResult {
                         <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                         <path d="m15 5 4 4" />
                       </svg>
+                      {{ 'courses.groups.edit' | t }}
                     </generic-button>
                     <generic-button
                       variant="quiet"
                       size="sm"
-                      iconOnly
                       destructive
-                      [ariaLabel]="'courses.groups.delete' | t"
                       (click)="openDeleteModal(group)"
                     >
                       <svg
@@ -187,6 +180,7 @@ interface MembershipChangeResult {
                         <line x1="10" x2="10" y1="11" y2="17" />
                         <line x1="14" x2="14" y1="11" y2="17" />
                       </svg>
+                      {{ 'courses.groups.delete' | t }}
                     </generic-button>
                   }
                   @if (groups().length === 1) {
@@ -307,7 +301,7 @@ interface MembershipChangeResult {
   styles: `
     .groups-page {
       display: grid;
-      gap: 1.5rem;
+      gap: var(--page-gap);
     }
 
     .page-header,

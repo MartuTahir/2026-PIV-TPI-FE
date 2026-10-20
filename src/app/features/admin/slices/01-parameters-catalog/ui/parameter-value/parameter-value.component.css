@@ -58,16 +58,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.value-raw summary {
-  cursor: pointer;
-  font-size: 0.8rem;
-  color: var(--tpi-primary);
-}
-
-.value-raw summary:hover {
-  color: var(--tpi-text);
-}
-
 .value-raw pre {
   max-height: 10rem;
   margin: 0.4rem 0 0;

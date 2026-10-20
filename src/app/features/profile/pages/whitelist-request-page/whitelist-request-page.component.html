@@ -30,9 +30,14 @@
         "
       />
 
-      <generic-button variant="primary" type="submit" [disabled]="loading()" class="submit">
-        {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
-      </generic-button>
+      <div class="actions">
+        <generic-button variant="ghost" type="button" [disabled]="loading()" (click)="cancel()">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
+        </generic-button>
+      </div>
     </form>
   </generic-card>
 

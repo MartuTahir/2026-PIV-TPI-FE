@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type {
   BackendCoinsMovement,
@@ -60,13 +60,22 @@ describe('accounting movements', () => {
     expect(movements.map(m => m.id)).toEqual(['coins-a', 'lives-c', 'coins-b']);
   });
 
-  it('falls back to the movement kind when there is no description', () => {
-    expect(movements[1].title).toBe('Desafío');
+  it('names each movement from its kind, never from the backend description', () => {
+    const [purchase] = toWalletMovements(
+      [coin('p', -150, '2026-10-07T10:00:00', 'Coin hold 3cd62bbc-fd1f-4ab9-abdd confirmed')],
+      [],
+      translateEs,
+    );
+
+    expect(purchase.title).toBe('Compra en Mercado');
+    expect(movements[0].title).toBe('Desafío resuelto');
+    expect(movements[1].title).toBe('Vida perdida en un desafío');
   });
 
-  it('filters by resource and accent-insensitive query', () => {
+  it('filters by resource and accent-insensitive query on the title', () => {
     expect(filterMovements(movements, 'lives', '')).toHaveLength(1);
-    expect(filterMovements(movements, 'all', 'pocion')).toHaveLength(1);
+    expect(filterMovements(movements, 'all', 'compra')).toHaveLength(1);
+    expect(filterMovements(movements, 'all', 'DESAFIO')).toHaveLength(2);
   });
 
   it('summarizes gained, spent and lives', () => {
@@ -81,6 +90,66 @@ describe('accounting movements', () => {
     const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('movement origin and state', () => {
+  const at = '2026-10-07T10:00:00';
+  const rowOf = (
+    coins: BackendCoinsMovement[],
+    lives: BackendLivesMovement[] = [],
+  ): ReturnType<typeof toWalletMovements> => toWalletMovements(coins, lives, translateEs);
+
+  it('names the starting lives and a reversal from their kind', () => {
+    const [initial] = rowOf([], [{ ...life('l', 3, at), movementType: 'INITIAL_CREDIT' }]);
+    const [reversal] = rowOf([coin('r', 300, at, null, 'COINS_REVERSAL')]);
+
+    expect(initial.title).toBe('Vidas iniciales');
+    expect(reversal.title).toBe('Reversión de un movimiento');
+    expect(reversal.reversal).toBe(true);
+  });
+
+  it('names both collective goal debits instead of falling back to the generic title', () => {
+    const [settled, forfeited] = rowOf([
+      coin('s', -50, '2026-10-07T11:00:00', null, 'COLLECTIVE_PURCHASE_DEBIT'),
+      coin('f', -30, at, null, 'COLLECTIVE_FORFEIT_DEBIT'),
+    ]);
+
+    expect(settled.title).toBe('Aporte a una meta colectiva');
+    expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
+  });
+
+  it('names a movement type the front does not know yet, instead of showing its key', () => {
+    const unknown = (type: string): BackendCoinsMovement['movementType'] =>
+      type as BackendCoinsMovement['movementType'];
+    const [coins] = rowOf([coin('n', 10, at, null, unknown('ADMIN_ADJUSTMENT'))]);
+    const [lives] = rowOf([], [{ ...life('m', 1, at), movementType: 'ADMIN_ADJUSTMENT' as never }]);
+    const [inherited] = rowOf([coin('o', 10, at, null, unknown('toString'))]);
+
+    expect(coins.title).toBe('Otro movimiento de monedas');
+    expect(lives.title).toBe('Otro movimiento de vidas');
+    expect(inherited.title).toBe('Otro movimiento de monedas');
+  });
+
+  it('translates each kind once, however many entries share it', () => {
+    const translate = vi.fn(translateEs);
+    toWalletMovements(
+      [coin('a', -150, at), coin('b', -80, at), coin('c', 20, at)],
+      [life('d', -1, at), life('e', -1, at)],
+      translate,
+    );
+
+    expect(translate).toHaveBeenCalledTimes(3);
+  });
+
+  it('marks as reverted only the movement a later entry undid', () => {
+    const [reverted, plain] = rowOf([
+      { ...coin('a', -150, at), reversedByEntryId: 'entry-1' },
+      coin('b', 20, at),
+    ]);
+
+    expect(reverted.reversed).toBe(true);
+    expect(plain.reversed).toBe(false);
   });
 });
 

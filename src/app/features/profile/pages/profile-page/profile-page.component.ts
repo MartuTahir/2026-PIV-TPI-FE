@@ -29,9 +29,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericModal,
+  GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
@@ -85,6 +87,7 @@ import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profi
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
+import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trusted-devices-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
@@ -132,9 +135,11 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericModal,
+    GenericPageLoading,
     GenericSegmented,
     GenericSpinner,
     GenericSwitch,
@@ -146,6 +151,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
+    TrustedDevicesPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
@@ -304,6 +310,8 @@ export class ProfilePageComponent {
     return !!upcoming && this.me()?.termsLastSeenVersion === upcoming.versionCode;
   });
   protected readonly upcomingWithdrawing = signal(false);
+  /** Open while the user confirms withdrawing the early acceptance. */
+  protected readonly withdrawConfirmOpen = signal(false);
   protected readonly upcomingActionError = signal<string | null>(null);
 
   protected readonly revokeConfirmOpen = signal(false);
@@ -346,10 +354,6 @@ export class ProfilePageComponent {
     this.i18n.lang();
     return [{ id: 'profile', label: this.i18n.t('navbar.account.profile') }];
   });
-
-  protected readonly activeTabLabel = computed(
-    () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
-  );
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -851,6 +855,12 @@ export class ProfilePageComponent {
     );
   }
 
+  /** Asks before withdrawing the early acceptance, which the user has to give again later. */
+  protected requestWithdrawUpcoming(): void {
+    if (this.upcomingWithdrawing()) return;
+    this.withdrawConfirmOpen.set(true);
+  }
+
   /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */
   protected withdrawUpcomingAcceptance(): void {
     if (this.upcomingWithdrawing()) return;
@@ -943,10 +953,6 @@ export class ProfilePageComponent {
 
   protected requestLogout(): void {
     this.logoutConfirmOpen.set(true);
-  }
-
-  protected cancelLogout(): void {
-    this.logoutConfirmOpen.set(false);
   }
 
   /** Closes the confirm dialog and ends the session. */

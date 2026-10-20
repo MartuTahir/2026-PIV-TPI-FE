@@ -1,12 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .history {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
+  gap: var(--page-gap);
 }
 
 .history-header {
@@ -24,13 +22,6 @@
 
 .history-lead {
   color: var(--tpi-text-secondary);
-}
-
-.history-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1rem;
 }
 
 .history-filters {

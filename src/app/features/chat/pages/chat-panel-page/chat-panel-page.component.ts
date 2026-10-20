@@ -12,7 +12,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
-import { GenericButtonStyle, GenericEmptyState, GenericSearchField } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -60,6 +66,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     GenericButtonStyle,
     GenericEmptyState,
     GenericSearchField,
+    GenericSegmented,
     ProfessorAppealsInboxComponent,
     TPipe,
   ],
@@ -90,6 +97,15 @@ export class ChatPanelPageComponent {
     if (role === 'ADMIN') return ['ALL', 'ADMIN', 'PROFESSOR'];
     if (role === 'PROFESSOR') return ['ALL', 'STUDENT', 'PROFESSOR', 'ADMIN'];
     return ['ALL', 'STUDENT', 'PROFESSOR'];
+  });
+
+  /** The role filters as segmented options, in the active language. */
+  readonly roleFilterOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return this.roleFilters().map(filter => ({
+      value: filter,
+      label: this.i18n.t(`chat.panel.filters.${filter}`),
+    }));
   });
 
   readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => {
@@ -262,6 +278,12 @@ export class ChatPanelPageComponent {
 
   setRoleFilter(filter: ChatRoleFilter): void {
     this.roleFilter.set(filter);
+  }
+
+  /** Value picked in the segmented control; only the role's own filters are accepted. */
+  selectRoleFilter(value: string): void {
+    const filter = this.roleFilters().find(option => option === value);
+    if (filter) this.setRoleFilter(filter);
   }
 
   openAppeals(): void {

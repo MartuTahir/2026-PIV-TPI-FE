@@ -18,11 +18,11 @@
       <generic-callout tone="danger" [title]="'profile.totp.loadErrorTitle' | t">
         {{ 'profile.totp.loadErrorText' | t }}
       </generic-callout>
-      <generic-button [block]="true" variant="secondary" size="md" (click)="retry.emit()">
+      <generic-button [block]="true" variant="ghost" size="md" (click)="retry.emit()">
         {{ 'profile.totp.retry' | t }}
       </generic-button>
     } @else if (!status()) {
-      <generic-text size="md">{{ 'profile.totp.loading' | t }}</generic-text>
+      <generic-spinner size="sm" [label]="'profile.totp.loading' | t" />
     } @else if (status()?.enabled) {
       <generic-text size="md">{{ 'profile.totp.onHint' | t }}</generic-text>
       <generic-text size="md">
@@ -164,7 +164,7 @@
             [disabled]="busy() || !password()"
             (click)="submitPassword()"
           >
-            {{ 'profile.totp.next' | t }}
+            {{ (busy() ? 'profile.busy.verifying' : 'profile.totp.next') | t }}
           </generic-button>
         }
         @case ('key') {
@@ -179,7 +179,7 @@
             [disabled]="busy() || code().length !== 6"
             (click)="submitCode()"
           >
-            {{ 'profile.totp.confirm' | t }}
+            {{ (busy() ? 'profile.busy.confirming' : 'profile.totp.confirm') | t }}
           </generic-button>
         }
       }
@@ -245,7 +245,7 @@
       [disabled]="busy() || !canDisable()"
       (click)="submitDisable()"
     >
-      {{ 'profile.totp.disable' | t }}
+      {{ (busy() ? 'profile.busy.disabling' : 'profile.totp.disable') | t }}
     </generic-button>
   </div>
 </generic-modal>

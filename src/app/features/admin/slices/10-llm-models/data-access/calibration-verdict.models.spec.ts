@@ -112,7 +112,7 @@ describe('calibration verdict models (#284)', () => {
 
       expect(view.verdict).toBe('OUT_OF_TOLERANCE');
       expect(view.label).toBe('Fuera de tolerancia');
-      expect(view.tone).toBe('red');
+      expect(view.tone).toBe('danger');
       expect(view.summary).toContain('sigue activo');
       expect(view.measures.length).toBe(2);
     });
@@ -121,7 +121,7 @@ describe('calibration verdict models (#284)', () => {
       const view = toVerdictView(run(), TOLERANCE);
 
       expect(view.label).toBe('Dentro de tolerancia');
-      expect(view.tone).toBe('green');
+      expect(view.tone).toBe('success');
     });
 
     it('words a cancelled run as not calibrated, never as calibrating', () => {

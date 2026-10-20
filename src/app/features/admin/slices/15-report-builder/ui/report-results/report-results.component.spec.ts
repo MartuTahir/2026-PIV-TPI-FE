@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { ReportRunResponse } from '../../../../data-access/reports.models';
 import { MISSING_VALUE, ReportResultsComponent } from './report-results.component';
 
@@ -24,7 +26,10 @@ describe('ReportResultsComponent', () => {
   let requestedPages: number[];
 
   async function render(value: ReportRunResponse): Promise<void> {
-    await TestBed.configureTestingModule({ imports: [ReportResultsComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [ReportResultsComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
     fixture = TestBed.createComponent(ReportResultsComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('response', value);
@@ -166,61 +171,79 @@ describe('ReportResultsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
   });
 
-  it('previous_onTheFirstPage_requestsNothing', async () => {
+  it('requestPage_onTheFirstPage_askingForThePreviousOne_requestsNothing', async () => {
     // GIVEN
     await render(response());
 
     // WHEN
-    component.previous();
+    component.requestPage(-1);
 
     // THEN
     expect(requestedPages).toEqual([]);
   });
 
-  it('next_withMorePages_requestsTheNextOne', async () => {
+  it('requestPage_withMorePages_requestsThatPage', async () => {
     // GIVEN: 120 rows of 50 per page -> 3 pages
     await render(response({ totalElements: 120 }));
 
     // WHEN
-    component.next();
+    component.requestPage(1);
 
     // THEN
     expect(component.totalPages()).toBe(3);
     expect(requestedPages).toEqual([1]);
   });
 
-  it('next_onTheLastPage_requestsNothing', async () => {
+  it('requestPage_pastTheLastPage_requestsNothing', async () => {
     // GIVEN: page 2 of 3
     await render(response({ page: 2, totalElements: 120 }));
 
     // WHEN
-    component.next();
+    component.requestPage(3);
 
     // THEN
     expect(requestedPages).toEqual([]);
   });
 
-  it('previous_fromALaterPage_requestsThePreviousOne', async () => {
+  it('requestPage_theCurrentPage_requestsNothing', async () => {
     // GIVEN
     await render(response({ page: 2, totalElements: 120 }));
 
     // WHEN
-    component.previous();
+    component.requestPage(2);
 
     // THEN
-    expect(requestedPages).toEqual([1]);
+    expect(requestedPages).toEqual([]);
   });
 
-  it('next_whileLoading_requestsNothing', async () => {
-    // GIVEN
+  it('requestPage_whileLoading_stillRequestsThatPage', async () => {
+    // GIVEN: the pager moves on click, so ignoring it would leave the pager and the rows apart
     await render(response({ totalElements: 120 }));
     fixture.componentRef.setInput('loading', true);
 
     // WHEN
-    component.next();
+    component.requestPage(2);
 
     // THEN
-    expect(requestedPages).toEqual([]);
+    expect(requestedPages).toEqual([2]);
+  });
+
+  it('render_severalPages_showsTheKitPagerCentered', async () => {
+    // GIVEN / WHEN
+    await render(response({ totalElements: 120 }));
+
+    // THEN
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-pagination.pager')).not.toBeNull();
+    expect(host.querySelector('nav.pager generic-button')).toBeNull();
+  });
+
+  it('render_singlePage_hidesThePager', async () => {
+    // GIVEN / WHEN
+    await render(response({ totalElements: 10 }));
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
   });
 
   it('totalPages_withNoRows_isOne', async () => {

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
@@ -28,18 +29,33 @@ import type { Section } from '../../domain/world-gen/world-types';
           <p class="island-desc">{{ section().description || ('islandCard.noDescription' | t) }}</p>
           <div class="island-badges">
             <generic-badge tone="primary" size="sm">
-              {{
-                'islandCard.towers'
-                  | t
-                    : {
-                        n: section().modules.length,
-                        word:
-                          (section().modules.length === 1
-                            ? 'islandCard.towerOne'
-                            : 'islandCard.towerMany'
-                          ) | t,
-                      }
-              }}
+              @if (towerCount() > 0 || total() === 0) {
+                {{
+                  'islandCard.towers'
+                    | t
+                      : {
+                          n: towerCount(),
+                          word:
+                            (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany')
+                            | t,
+                        }
+                }}
+              }
+              @if (towerCount() > 0 && total() > 0) {
+                ·
+              }
+              @if (total() > 0) {
+                {{
+                  'islandCard.contents'
+                    | t
+                      : {
+                          n: total(),
+                          word:
+                            (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany')
+                            | t,
+                        }
+                }}
+              }
             </generic-badge>
             <generic-badge tone="primary" size="sm">
               {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
@@ -181,6 +197,11 @@ import type { Section } from '../../domain/world-gen/world-types';
 })
 export class IslandDockCardComponent {
   readonly section = input.required<Section>();
+
+  /** Towers of the island: the stretch of chests of a unit without challenges is not one. */
+  protected readonly towerCount = computed(
+    () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
+  );
   readonly emoji = input.required<string>();
   readonly biomeLabel = input.required<string>();
   readonly complete = input(false);

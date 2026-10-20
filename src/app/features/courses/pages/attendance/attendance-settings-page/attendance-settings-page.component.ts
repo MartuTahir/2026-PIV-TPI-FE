@@ -304,7 +304,7 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     .settings {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     h3 {
