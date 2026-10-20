@@ -11,16 +11,6 @@
   </generic-callout>
 
   @if (courseIds().length > 0) {
-    <div class="course-filter">
-      <app-course-picker
-        label="Curso"
-        [allowAll]="true"
-        [restrictTo]="courseIds()"
-        [value]="course()"
-        (valueChange)="course.set($event)"
-      />
-    </div>
-
     <div class="export-toolbar">
       <div class="toolbar-field">
         <generic-input
@@ -39,18 +29,6 @@
           (valueChange)="toDate.set($event)"
         />
       </div>
-      @if (activeCourseId(); as courseId) {
-        <div class="toolbar-action">
-          <app-course-csv-button
-            [courseId]="courseId"
-            [from]="fromDate()"
-            [to]="toDate()"
-            [disabled]="isPeriodInvalid()"
-            [downloading]="isDownloading()"
-            (download)="downloadCourseCsv($event)"
-          />
-        </div>
-      }
     </div>
   }
 
@@ -101,6 +79,30 @@
         />
       }
     } @else {
+      @if (courseIds().length > 0) {
+        <div class="course-actions">
+          <div class="course-filter">
+            <app-course-picker
+              label="Curso"
+              [allowAll]="true"
+              [restrictTo]="courseIds()"
+              [value]="course()"
+              (valueChange)="course.set($event)"
+            />
+          </div>
+          @if (activeCourseId(); as courseId) {
+            <app-course-csv-button
+              [courseId]="courseId"
+              [from]="fromDate()"
+              [to]="toDate()"
+              [disabled]="isPeriodInvalid()"
+              [downloading]="isDownloading()"
+              (download)="downloadCourseCsv($event)"
+            />
+          }
+        </div>
+      }
+
       @if (insufficientSample()) {
         <generic-callout tone="danger" [title]="'Muestra insuficiente'">
           <p>Las respuestas no alcanzan el umbral mínimo: no se muestran los porcentajes.</p>

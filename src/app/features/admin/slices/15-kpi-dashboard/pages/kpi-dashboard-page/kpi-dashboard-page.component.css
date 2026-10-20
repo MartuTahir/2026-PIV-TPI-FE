@@ -26,7 +26,16 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The picker and the CSV of the course on screen: the "General" tab only. */
+.course-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .course-filter {
+  flex: 1 1 16rem;
   max-width: 28rem;
 }
 
@@ -44,12 +53,6 @@
 .toolbar-field {
   min-width: 10rem;
   flex: 1 1 12rem;
-}
-
-.toolbar-action {
-  display: flex;
-  align-items: flex-end;
-  padding-top: 1.5rem;
 }
 
 .tab-panel {

@@ -359,6 +359,41 @@ describe('KpiDashboardPageComponent', () => {
       expect(panel()?.getAttribute('aria-labelledby')).toBe(selectedTab()?.id);
     });
 
+    describe('what belongs to each tab', () => {
+      const picker = (): HTMLElement | null => host().querySelector('app-course-picker');
+      const csvButtons = (): NodeListOf<Element> =>
+        host().querySelectorAll('app-course-csv-button');
+      const periodInputs = (): NodeListOf<Element> =>
+        host().querySelectorAll('.export-toolbar generic-input');
+
+      it('offers the course picker and a single CSV button in General, below the tabs', () => {
+        expect(picker()).not.toBeNull();
+        expect(csvButtons().length).toBe(1);
+
+        // The tab row must not jump when the picker comes and goes, so the picker sits under it.
+        const tabRow = host().querySelector('generic-tabs');
+        expect(tabRow?.compareDocumentPosition(picker() as Node)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      });
+
+      it('leaves only the period and the cards in Cursos', () => {
+        openTab('Cursos');
+
+        expect(picker()).toBeNull();
+        expect(csvButtons().length).toBe(2);
+        expect(periodInputs().length).toBe(2);
+      });
+
+      it('brings the picker and the CSV button back in General', () => {
+        openTab('Cursos');
+        openTab('General');
+
+        expect(picker()).not.toBeNull();
+        expect(csvButtons().length).toBe(1);
+      });
+    });
+
     describe('states of the Cursos tab', () => {
       it('shows an empty state when no course has KPIs', () => {
         courseKpis.set([]);
