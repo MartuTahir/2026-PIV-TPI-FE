@@ -14,6 +14,7 @@ import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-lay
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
+import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 
 /**
  * Routes for the courses feature.
@@ -249,6 +250,41 @@ export const COURSES_ROUTES: Routes = [
           title: 'courses.routes.gradesCorrections.title',
           description: 'courses.routes.gradesCorrections.description',
         },
+      },
+      {
+        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        path: 'question-bank',
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('theoryBankUi.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/theory-bank-page/theory-bank-page.component').then(
+                m => m.TheoryBankPageComponent,
+              ),
+          },
+          {
+            path: 'questions/new',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
+                m => m.QuestionEditorPageComponent,
+              ),
+          },
+          {
+            path: 'questions/:itemId/edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
+                m => m.QuestionEditorPageComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'groups',

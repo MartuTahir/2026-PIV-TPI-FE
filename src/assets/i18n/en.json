@@ -3269,6 +3269,7 @@
     "save": {
       "errorTitle": "Couldn't save",
       "genericError": "The quiz couldn't be saved.",
+      "needsCourse": "New questions are created in the bank of a course: open the challenge from its course to save them.",
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
@@ -8864,6 +8865,7 @@
       "participants": "Participants",
       "attendance": "Attendance",
       "grades": "Grades",
+      "questionBank": "Question bank",
       "groups": "Groups",
       "settings": "Settings"
     },
@@ -14091,6 +14093,7 @@
     "emptyBank": "You have not added any question yet",
     "emptyTryOther": "Try other words or another question type.",
     "emptyStart": "When you add a question, it will appear here with its version number.",
+    "createInCourse": "Questions are created from the bank of each course.",
     "sort": {
       "newest": "Newest first",
       "oldest": "Oldest first",

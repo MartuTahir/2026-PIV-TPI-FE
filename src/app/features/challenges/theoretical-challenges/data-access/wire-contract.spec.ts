@@ -247,17 +247,22 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('creates a bank question in snake_case and reads ItemResponseDto as camelCase', () => {
     let item: TheoryItem | undefined;
     TestBed.inject(TheoryBankService)
-      .createItem({
-        statement: '¿2 + 2?',
-        type: 'MULTIPLE_CHOICE',
-        payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
-        criterion: { correctIndex: 1 },
-      })
+      .createItem(
+        {
+          statement: '¿2 + 2?',
+          type: 'MULTIPLE_CHOICE',
+          payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
+          criterion: { correctIndex: 1 },
+        },
+        'course-1',
+      )
       .subscribe(created => (item = created));
 
     const req = controller.expectOne(
       r => r.method === 'POST' && r.url === '/api/theoretical-challenge/items',
     );
+    // HU111: the question is created in the bank of the course it is loaded from.
+    expect(req.request.params.get('cohortId')).toBe('course-1');
     // The canonical field is `type`; the payload and criterion are stored and graded in snake_case.
     expect(req.request.body).toEqual({
       statement: '¿2 + 2?',
@@ -337,14 +342,17 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('marks the bank form field the validator names in snake_case', () => {
     let error: unknown;
     TestBed.inject(TheoryBankService)
-      .createItem({
-        statement: '¿2 + 2?',
-        type: 'MULTIPLE_CHOICE',
-        payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
-      })
+      .createItem(
+        {
+          statement: '¿2 + 2?',
+          type: 'MULTIPLE_CHOICE',
+          payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
+        },
+        'course-1',
+      )
       .subscribe({ error: (e: unknown) => (error = e) });
 
-    controller.expectOne('/api/theoretical-challenge/items').flush(
+    controller.expectOne('/api/theoretical-challenge/items?cohortId=course-1').flush(
       {
         status: 400,
         error: 'Bad Request',

@@ -21,6 +21,8 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
+/** HU111: the course the challenge is opened from, where new questions of the bank land. */
+const courseCohortId = '22222222-2222-4222-8222-222222222222';
 const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
@@ -101,6 +103,8 @@ describe('ComposeQuizPageComponent', () => {
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
+    // The roadmap of a course opens the composer with the course in the query (HU111).
+    await router.navigateByUrl(`/challenges/theoretical/quizzes?courseCohortId=${courseCohortId}`);
     fixture = TestBed.createComponent(ComposeQuizPageComponent);
     page = fixture.componentInstance;
     element = fixture.nativeElement as HTMLElement;
@@ -852,6 +856,7 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
+        courseCohortId,
       );
       expect(compose).toHaveBeenCalledWith(
         challengeId,
@@ -864,6 +869,21 @@ describe('ComposeQuizPageComponent', () => {
         'FREE',
         'WALKWAY',
       );
+    });
+
+    it('HU111 - opened without a course, it creates no question and says why', async () => {
+      await router.navigateByUrl('/challenges/theoretical/quizzes');
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      await start();
+      page.addItem(firstQuestion);
+      createOpenAnswer('HTTP no guarda estado.');
+
+      page.save();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toContain('abrí el desafío desde su curso');
     });
 
     it('keeps a question the bank rejected, opens it, and never creates the saved ones twice', async () => {

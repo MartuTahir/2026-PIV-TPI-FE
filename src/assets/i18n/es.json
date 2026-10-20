@@ -3269,6 +3269,7 @@
     "save": {
       "errorTitle": "No se pudo guardar",
       "genericError": "No se pudo guardar el cuestionario.",
+      "needsCourse": "Las preguntas nuevas se crean en el banco de un curso: abrí el desafío desde su curso para guardarlas.",
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
@@ -8864,6 +8865,7 @@
       "participants": "Participantes",
       "attendance": "Asistencias",
       "grades": "Calificaciones",
+      "questionBank": "Banco de preguntas",
       "groups": "Grupos",
       "settings": "Configuración"
     },
@@ -14091,6 +14093,7 @@
     "emptyBank": "Todavía no cargaste ninguna pregunta",
     "emptyTryOther": "Probá con otras palabras o con otro tipo de pregunta.",
     "emptyStart": "Cuando cargues una pregunta, va a aparecer acá con su número de versión.",
+    "createInCourse": "Las preguntas se crean desde el banco de cada curso.",
     "sort": {
       "newest": "Más nuevas primero",
       "oldest": "Más antiguas primero",
