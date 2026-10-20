@@ -99,6 +99,7 @@ class MockChatChannelStateService {
   readonly pendingCount = signal(0);
   readonly replyTarget = signal<LocalChatMessage | null>(null);
   initializeChannel = vi.fn();
+  leaveChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
   startReply = vi.fn();
@@ -192,6 +193,14 @@ describe('DirectConversationPageComponent', () => {
       'app-chat-mute-toggle button.chat-mute',
     );
   }
+
+  it('leaves the channel when the view goes away, so the server stops counting it as open', () => {
+    expect(channelState.leaveChannel).not.toHaveBeenCalled();
+
+    fixture.destroy();
+
+    expect(channelState.leaveChannel).toHaveBeenCalledWith(ROOM_ID);
+  });
 
   it('shows the mute control with the state the access answer carries', () => {
     chatService.accessValue.set(room(true));

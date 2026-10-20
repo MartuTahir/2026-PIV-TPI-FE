@@ -77,7 +77,7 @@
         (retry)="reload()"
       />
     }
-  } @else {
+  } @else if (state.isOpen()) {
     <div class="panel-conversation">
       @if (directConversationId(); as conversationId) {
         <app-direct-conversation-page [conversationId]="conversationId" />
