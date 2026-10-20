@@ -57,6 +57,7 @@
       "invitation-locked": "You ran out of attempts. Request a new invitation to try again.",
       "course-unavailable": "The courses service is not available. Wait a moment and try again: no attempt is consumed.",
       "edit-conflict": "Another change modified the challenge. Reload the page and try again.",
+      "conflict": "Someone else changed this at the same time. Reload and try again.",
       "validation-failed": "Check the data you entered.",
       "invalid-state-transition": "That state change is not allowed.",
       "incomplete-challenge": "The challenge does not have its content confirmed yet.",
@@ -4740,6 +4741,17 @@
       },
       "mutedIndicator": "Muted"
     },
+    "reply": {
+      "inReplyTo": "In reply to",
+      "participant": "Participant",
+      "you": "You",
+      "unavailable": "Message not available",
+      "replyingTo": "Replying to {{ name }}",
+      "replyingToSomeone": "Replying to a participant",
+      "barLabel": "Reply in progress",
+      "cancel": "Cancel reply",
+      "parentGone": "The message you are replying to is no longer available."
+    },
     "mute": {
       "actionMute": "Mute chat",
       "actionUnmute": "Unmute chat",
@@ -6714,7 +6726,8 @@
         "organization": "Organization",
         "region": "Language and region",
         "formats": "Formats",
-        "reports": "Report period"
+        "reports": "Report period",
+        "gitLink": "Repository linking"
       },
       "fields": {
         "institutionalDomain": {
@@ -6754,6 +6767,10 @@
         "maxDays": {
           "label": "Maximum",
           "hint": "Days of the longest period."
+        },
+        "gitLinkRequired": {
+          "label": "Require linking a repository provider",
+          "hint": "When off, onboarding ends with the tour and each student can link their account later from the profile."
         }
       },
       "languages": {
@@ -6788,7 +6805,10 @@
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
-        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})"
+        "periodValue": "{{ days }} days (between {{ min }} and {{ max }})",
+        "gitLink": "Repository linking",
+        "gitLinkRequired": "Required",
+        "gitLinkOptional": "Optional"
       },
       "actions": {
         "save": "Save changes",
@@ -6862,7 +6882,20 @@
           "title": "Report period",
           "step1": "A report's period is the number of days its data covers.",
           "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+        },
+        "gitLink": {
+          "title": "Repository linking",
+          "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
+          "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
+          "step3": "It is on by default, and while no provider is configured nobody has to link."
         }
+      },
+      "gitLink": {
+        "lastChange": "Last change: {{ by }}, {{ date }}.",
+        "unknownAuthor": "an administrator",
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again.",
+        "conflict": "Someone else changed this option at the same time. Showing the current value."
       }
     }
   },
@@ -13062,14 +13095,28 @@
       "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
       "question": "Which units have to be completed before?",
       "firstTitle": "It is the first unit",
-      "firstBody": "There are no units before it: it is open from the start of the course.",
+      "firstBody": "There are no units before it to require: without another requirement it is open from the start of the course.",
       "reviewSubject": "Unit",
       "open": "Unit open from the start",
       "requiresOne": "Opens on completing: {{ name }}",
       "requiresAll": "Opens on completing: {{ names }} (all)",
-      "requiresAny": "Opens on completing: {{ names }} (any)"
+      "requiresAny": "Opens on completing: {{ names }} (any)",
+      "requiresTree": "Opens on completing: {{ rule }}",
+      "onlyXp": "Opens with at least {{ xp }} XP",
+      "withXp": "{{ rule }} · Minimum XP: {{ xp }}",
+      "misplaced": "It no longer comes before this unit: untick it to take it out of the rule.",
+      "allPrevious": "Pick all the previous ones",
+      "allPreviousOne": "The previous unit was ticked and «all» was chosen: it opens once it is completed.",
+      "allPreviousDone": "The {{ n }} previous units were ticked and «all» was chosen: it opens once every one is completed.",
+      "xpLabel": "Minimum XP (optional)",
+      "xpHint": "Leave it empty if you do not ask for a minimum. A whole number, 0 or more.",
+      "xpInvalid": "Type a whole number of 0 or more, without sign or decimals.",
+      "unsupportedTitle": "This rule has groups",
+      "unsupportedBody": "Unit rules are made of units and a minimum XP. The saved rule is shown, but it cannot be changed from here."
     },
     "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
+    "xpUnsupportedTitle": "This rule asks for a minimum XP",
+    "xpUnsupportedBody": "The node editor does not change the minimum XP yet. The saved rule is shown, but it cannot be changed from here.",
     "unsupportedTitle": "This rule has more levels of groups",
     "unsupportedBody": "The editor only builds one level of groups for now. The saved rule is shown, but it cannot be changed from here.",
     "group": {
@@ -13087,7 +13134,8 @@
       "errorsTitle": "Some groups are incomplete",
       "empty": "Group {{ n }} is empty: tick at least one node or remove it.",
       "and": "and",
-      "or": "or"
+      "or": "or",
+      "atLeastXp": "at least {{ xp }} XP"
     }
   },
   "inventoryRm": {
@@ -13778,12 +13826,22 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
-    "rubricLeave": {
-      "title": "Leave without saving the rubric?",
-      "description": "If you leave now, the rubric changes you have not saved will be lost.",
-      "warning": "Rubric changes are not saved automatically.",
+    "unsavedLeave": {
+      "title": "Leave without saving your changes?",
+      "message": {
+        "files": "There are unsaved changes in the files: {{ files }}.",
+        "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
+        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "saving": "A save is still in progress."
+      },
+      "warning": {
+        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "saving": "If you leave now, the save may not complete."
+      },
       "stay": "Keep editing",
-      "confirm": "Leave and discard"
+      "confirm": "Leave without saving"
     },
     "discarded": "Changes discarded",
     "saved": "Changes saved",

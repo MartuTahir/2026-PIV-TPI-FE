@@ -79,6 +79,24 @@ Las unidades (secciones) son de Cursos, y sus nodos se editan donde vive la secc
   unidad» cambia solo el bioma (el nombre y el orden son de Cursos). Los diálogos se dibujan en un contenedor
   propio al final del `body`, fuera del contexto de apilado de la tarjeta.
 
+### Reglas de unidad (HU-58, T-58.3)
+
+«Reglas de la unidad» (menú ⋮ de la sección) abre `RulesWizardComponent` en modo `unit`: qué unidades tiene que
+completar el alumno antes, «todos / cualquiera», un **XP mínimo opcional** y el atajo «Elegir todas las anteriores»
+(marca las unidades anteriores y guarda un AND). El XP es un entero de 0 o más; vacío es «sin mínimo» y 0 es un
+mínimo explícito.
+
+- **Guardado**: `RoadmapStore.saveUnitRules`. Una regla con XP viaja como `{ rule }` con `minXp` en el grupo raíz
+  (`min_xp` en el cable, por el interceptor de case-converter) por `updateSectionRuleTree`; una plana sin XP sigue
+  con `mode` + `prerequisiteSectionIds` (`updateSectionRules`). Raíz vacía y sin XP quita las reglas.
+- **Lectura**: `Section.rule` solo existe cuando dice más que modo + unidades (hoy, el XP). Si el back manda solo
+  `rule`, el modo y las unidades se arman con sus hojas (`backendSectionToSection`).
+- **Código**: el árbol y sus validaciones están en `domain/rule-tree.ts` (`needsRuleTree`, `parseMinXp`,
+  `validateRule`); el texto de la regla, en `describeUnitRule`. Una regla de unidad con grupos se muestra pero
+  no se reescribe: el editor de unidad no arma grupos.
+- **Pendiente — back**: `develop` de tpi-roadmap rechaza `min_xp` con 400 `rule.min-xp-not-enforced` hasta que se
+  mergee la PR 268 (T-58.1 + T-20.2). El motivo de bloqueo para el alumno es de T-58.4.
+
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.
 

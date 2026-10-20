@@ -60,6 +60,9 @@ import { NotificationsService } from '../../data-access/services/notifications.s
     >
       <header class="card-header">
         <div class="header-main">
+          @if (!item().isRead) {
+            <span class="unread-dot" aria-hidden="true"></span>
+          }
           @if (isUrgent()) {
             <span class="urgent-icon-wrapper" aria-hidden="true">
               <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" />
@@ -72,16 +75,10 @@ import { NotificationsService } from '../../data-access/services/notifications.s
           <h3 class="card-title">{{ item().title }}</h3>
         </div>
 
-        <div class="badges-row">
+        <div class="card-meta">
           @if (isUrgent()) {
             <generic-badge [tone]="alertTone()" appearance="solid" size="sm">
               {{ alertLabel() }}
-            </generic-badge>
-          }
-
-          @if (!item().isRead) {
-            <generic-badge tone="primary" appearance="outline" size="sm">
-              {{ 'notifications.card.new' | t }}
             </generic-badge>
           }
 
@@ -146,31 +143,41 @@ import { NotificationsService } from '../../data-access/services/notifications.s
     `
       :host {
         display: block;
-        margin-bottom: 0.75rem;
+        height: 100%;
+        container-type: inline-size;
       }
 
       .notification-card {
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #374151);
-        border-radius: var(--tpi-radius-md, 0.5rem);
-        background: var(--tpi-surface, #111827);
-        color: var(--tpi-text, #f3f4f6);
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        box-sizing: border-box;
+        height: 100%;
+        align-content: start;
+        row-gap: var(--space-1);
+        padding: var(--space-3) var(--space-4);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--tpi-radius-md);
+        background: var(--bg-surface);
+        color: var(--tpi-text);
         cursor: pointer;
         transition:
           border-color 0.2s ease,
-          box-shadow 0.2s ease,
-          transform 0.1s ease;
+          background-color 0.2s ease;
         outline: none;
       }
 
       .notification-card:hover {
-        border-color: var(--tpi-cyan-neon, #06b6d4);
-        transform: translateY(-1px);
+        border-color: var(--accent-primary);
       }
 
       .notification-card:focus-visible {
-        outline: 2px solid var(--tpi-cyan-neon, #06b6d4);
+        outline: 2px solid var(--accent-primary);
         outline-offset: 2px;
+      }
+
+      .notification-card.unread {
+        background: color-mix(in srgb, var(--accent-primary) 8%, var(--bg-surface));
       }
 
       .notification-card.urgent {
@@ -178,14 +185,12 @@ import { NotificationsService } from '../../data-access/services/notifications.s
         background: linear-gradient(
           180deg,
           color-mix(in srgb, var(--tpi-danger) 8%, transparent) 0%,
-          var(--tpi-surface, #111827) 100%
+          var(--bg-surface) 100%
         );
-        box-shadow: 0 0 12px color-mix(in srgb, var(--tpi-danger) 15%, transparent);
       }
 
       .notification-card.urgent:hover {
         border-color: color-mix(in srgb, var(--tpi-danger) 75%, white);
-        box-shadow: 0 0 16px color-mix(in srgb, var(--tpi-danger) 25%, transparent);
       }
 
       .notification-card.urgent:focus-visible {
@@ -193,12 +198,9 @@ import { NotificationsService } from '../../data-access/services/notifications.s
         outline-offset: 2px;
       }
 
-      .notification-card.unread {
-        border-left: 4px solid var(--tpi-cyan-neon, #06b6d4);
-      }
-
-      .notification-card.urgent.unread {
-        border-left: 4px solid var(--tpi-danger);
+      .card-header,
+      .mobile-warning-wrapper {
+        grid-column: 1 / -1;
       }
 
       .card-header {
@@ -206,14 +208,23 @@ import { NotificationsService } from '../../data-access/services/notifications.s
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
-        margin-bottom: 0.5rem;
+        gap: var(--space-2);
+        margin-bottom: var(--space-1);
       }
 
       .header-main {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      .unread-dot {
+        flex: none;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: var(--accent-primary);
       }
 
       .urgent-icon-wrapper {
@@ -223,38 +234,41 @@ import { NotificationsService } from '../../data-access/services/notifications.s
       }
 
       .normal-icon-wrapper {
-        color: var(--tpi-text-secondary, #9ca3af);
+        color: var(--tpi-text-secondary);
         display: flex;
         align-items: center;
       }
 
       .card-title {
         margin: 0;
-        font-size: 1rem;
+        font-size: var(--fs-h3);
         font-weight: 600;
-        color: var(--tpi-text, #ffffff);
+        color: var(--tpi-text);
+        overflow-wrap: anywhere;
       }
 
-      .badges-row {
+      .card-meta {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem;
+        gap: var(--space-2);
       }
 
       .timestamp {
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary, #9ca3af);
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
       }
 
       .card-body {
-        margin: 0 0 0.75rem;
-        font-size: 0.875rem;
+        margin: 0;
+        font-size: var(--fs-body);
         line-height: 1.4;
-        color: var(--tpi-text-secondary, #d1d5db);
+        color: var(--tpi-text);
+        overflow-wrap: anywhere;
       }
 
       .mobile-warning-wrapper {
-        margin: 0.5rem 0;
+        margin: var(--space-2) 0;
       }
 
       .card-footer {
@@ -264,6 +278,15 @@ import { NotificationsService } from '../../data-access/services/notifications.s
         justify-content: flex-end;
         gap: 0.5rem;
         margin-top: 0.5rem;
+      }
+
+      /* A wide card (the list view) puts the action next to the text; a narrow one stacks it. */
+      @container (min-width: 32rem) {
+        .notification-card {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          column-gap: var(--space-3);
+        }
       }
     `,
   ],
