@@ -403,7 +403,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </generic-callout>
         }
         @if (arcade()) {
-          <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
+          <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
           @for (run of [run()]; track run) {
             <!-- HU74: levelKind (TOWER) has no layout yet: pass [levelLayout] here when the tower exists. -->
