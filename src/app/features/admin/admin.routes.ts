@@ -131,6 +131,26 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Gobierno de la calibración' },
       },
+      // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
+      // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
+      {
+        path: 'llm/golden-set/rubric-templates',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component').then(
+            m => m.RubricTemplatesPageComponent,
+          ),
+        data: { sectionTitle: 'Plantillas de rúbrica' },
+      },
+      {
+        path: 'llm/golden-set/rubric-templates/:id',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
+            m => m.RubricTemplateEditorPageComponent,
+          ),
+        data: { sectionTitle: 'Plantilla de rúbrica' },
+      },
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {

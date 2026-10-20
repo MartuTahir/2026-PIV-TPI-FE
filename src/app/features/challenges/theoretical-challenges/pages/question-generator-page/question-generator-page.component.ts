@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   untracked,
@@ -298,13 +299,19 @@ export class QuestionGeneratorPageComponent {
     })),
   );
 
-  /** The selected cohort: the first one until the professor picks another. */
+  /** HU111: the course whose bank opened the generator (`?course=`), so its questions land there. */
+  readonly course = input<string | undefined>();
+
+  /**
+   * The selected cohort: the course the bank came from, or the first one, until the professor picks
+   * another.
+   */
   protected readonly cohortId = linkedSignal<GenericSelectOption[], string | undefined>({
     source: this.cohortOptions,
-    computation: (options, previous) =>
-      options.some(option => option.value === previous?.value)
-        ? previous?.value
-        : options[0]?.value,
+    computation: (options, previous) => {
+      const wanted = previous?.value ?? this.course();
+      return options.some(option => option.value === wanted) ? wanted : options[0]?.value;
+    },
   });
 
   /** Documents the generator can read for the selected cohort (E10). */

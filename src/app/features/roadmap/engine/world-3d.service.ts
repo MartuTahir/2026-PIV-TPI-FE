@@ -2954,6 +2954,45 @@ export class World3dService {
     return active;
   }
 
+  /** Current character position, orientation, and camera yaw. */
+  characterPose(): { x: number; z: number; rotY: number; camYaw: number } | null {
+    const char = this.charController?.char;
+    if (!char) return null;
+    return {
+      x: char.position.x,
+      z: char.position.z,
+      rotY: char.rotation.y,
+      camYaw: this.camController?.yaw ?? 0,
+    };
+  }
+
+  /**
+   * Places the character at a specific position if the tile is walkable, and immediately
+   * aligns the camera without swoop/interpolation from spawn.
+   */
+  placeCharacter(x: number, z: number, rotY: number, camYaw?: number): boolean {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return false;
+    if (!this.walk.has(ctl.hexAt(x, z))) return false;
+
+    ctl.clearTarget();
+    char.position.set(x, 0, z);
+    char.rotation.y = rotY;
+
+    if (this.guideIndicator?.group.visible) {
+      this.guideIndicator.group.position.set(x, 0.05, z);
+    }
+
+    if (this.camController) {
+      if (typeof camYaw === 'number') {
+        this.camController.yaw = camYaw;
+      }
+      this.camController.snapTo(char);
+    }
+    return true;
+  }
+
   /**
    * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
    * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,

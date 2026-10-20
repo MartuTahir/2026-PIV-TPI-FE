@@ -79,9 +79,21 @@
           <generic-badge size="sm" [tone]="stateTone(row)">{{ stateText(row) }}</generic-badge>
         </ng-template>
         <ng-template genericTableCell="detail" let-row>
-          <a class="detail-link" [routerLink]="runLink(row)">
-            {{ 'courses.calibration.history.open' | t }}
-          </a>
+          <span class="row-actions">
+            <a class="detail-link" [routerLink]="runLink(row)">
+              {{ 'courses.calibration.history.open' | t }}
+            </a>
+            @if (canReactivate(row)) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'courses.calibration.reactivation.aria' | t: { date: row['created'] }"
+                (click)="openReactivate(row)"
+              >
+                {{ 'courses.calibration.reactivation.action' | t }}
+              </generic-button>
+            }
+          </span>
         </ng-template>
       </generic-table>
     }
@@ -102,3 +114,14 @@
     />
   }
 </section>
+
+<app-reason-drawer
+  [open]="reactivating() !== null"
+  (openChange)="setReactivateOpen($event)"
+  [heading]="'courses.calibration.reactivation.drawerTitle' | t"
+  [description]="'courses.calibration.reactivation.drawerBody' | t"
+  [confirmLabel]="'courses.calibration.reactivation.confirm' | t"
+  [busy]="reactivateBusy()"
+  [error]="reactivateError()"
+  (confirmed)="reactivate($event)"
+/>

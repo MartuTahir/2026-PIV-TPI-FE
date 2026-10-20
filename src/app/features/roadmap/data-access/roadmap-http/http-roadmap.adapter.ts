@@ -35,6 +35,7 @@ import {
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
+import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
@@ -200,7 +201,7 @@ function errorCode(rawType: string, bodyCode: unknown): string {
 }
 
 /** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
-function toRoadmapApiError(
+export function toRoadmapApiError(
   operation: string,
   error: unknown,
   forcedCode?: string,
@@ -250,6 +251,19 @@ function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
 @Injectable()
 export class HttpRoadmapAdapter extends RoadmapDataPort {
   private readonly http = inject(HttpGenericService);
+  private readonly selection = inject(RoadmapSelection, { optional: true });
+
+  /**
+   * Path of the roadmap a course-scoped call works on: the one picked for the teacher map
+   * (`GET /roadmaps/{id}`, T-57.3) when it belongs to this course, else the primary one
+   * (`GET /courses/{id}`). Every mutation that re-reads the roadmap goes through `getRoadmap`.
+   */
+  private roadmapPath(courseCohortId: string): string {
+    const roadmapId = this.selection?.roadmapIdFor(courseCohortId);
+    return roadmapId
+      ? `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`
+      : `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`;
+  }
 
   /**
    * Catches HTTP failures and rethrows them as `RoadmapApiError`. An error an inner step already
@@ -297,7 +311,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Roadmap> {
     return this.http
       .get<ApiResponse<BackendRoadmapResponse>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`,
+        this.roadmapPath(courseCohortId),
         groupRequestOptions(groupId, options?.quiet === true),
       )
       .pipe(
@@ -323,7 +337,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       ),
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
-          `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
+          `${this.roadmapPath(courseCohortId)}/sections`,
           toBackendSectionBody(dto.name, sortOrder ?? roadmap.sections.length + 1, dto.biome),
         ),
       ),

@@ -46,13 +46,11 @@
 .editor-body {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
-@media (width <= 64rem) {
-  .editor-body {
-    overflow-y: auto;
-  }
+.editor-body > app-theory-item-form {
+  height: auto;
 }
 
 /* Footer Actions */
@@ -76,4 +74,17 @@
   font-size: var(--fs-small);
   color: var(--text-primary);
   overflow-wrap: anywhere;
+}
+
+.editor-categories {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.editor-categories-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
 }

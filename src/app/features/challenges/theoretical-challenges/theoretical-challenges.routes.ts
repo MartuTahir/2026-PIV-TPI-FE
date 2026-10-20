@@ -80,16 +80,8 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
           ),
       },
       ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
-      {
-        path: 'questions/new',
-        canActivate: [localRoleGuard('PROFESSOR')],
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
-        loadComponent: () =>
-          import('./pages/question-editor-page/question-editor-page.component').then(
-            m => m.QuestionEditorPageComponent,
-          ),
-      },
+      // HU111: no `questions/new` here. A question of the bank is created only inside a course
+      // (`/courses/:cohortId/question-bank/questions/new`); this bank lists them all and edits them.
       {
         path: 'questions/:itemId/edit',
         canActivate: [localRoleGuard('PROFESSOR')],

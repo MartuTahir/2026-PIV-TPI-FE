@@ -52,8 +52,3 @@
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
 }
-
-/* The way back sits at the start, above the title, not centered in the grid. */
-.header > a {
-  justify-self: start;
-}

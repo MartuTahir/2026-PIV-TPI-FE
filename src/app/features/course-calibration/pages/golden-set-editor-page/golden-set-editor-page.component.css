@@ -88,8 +88,3 @@
   gap: var(--space-2);
   justify-content: center;
 }
-
-/* The way back sits at the start, above the title, not centered in the grid. */
-.header > a {
-  justify-self: start;
-}

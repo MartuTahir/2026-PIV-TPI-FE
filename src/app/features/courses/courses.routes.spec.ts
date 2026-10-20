@@ -245,6 +245,7 @@ describe('COURSES_ROUTES', () => {
       'presets',
       'rubric-packs',
       'shadow-runs',
+      'new',
       'runs/:runId',
       'rubrics/:versionId',
       'golden-sets/:versionId',

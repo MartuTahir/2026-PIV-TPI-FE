@@ -663,7 +663,7 @@ export class DraftReviewPageComponent {
         concatMap(question => {
           const request = toImportedItem(question, generationRequestId);
           const result: Observable<ImportResult> = request
-            ? this.importer.importItem(request).pipe(
+            ? this.importer.importItem(request, this.cohortId()).pipe(
                 map(({ created }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',

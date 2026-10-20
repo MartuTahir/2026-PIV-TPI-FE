@@ -42,6 +42,7 @@ import {
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
 import { GoldenSetImportModalComponent } from '../../ui/golden-set-import-modal/golden-set-import-modal.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { GoldenSetRunsPanelComponent } from '../golden-set-runs-panel/golden-set-runs-panel.component';
 
 /** How long a case excerpt is in the list. */
 const EXCERPT_LENGTH = 120;
@@ -66,6 +67,7 @@ const EXCERPT_LENGTH = 120;
     GenericModal,
     GenericSkeleton,
     GoldenSetImportModalComponent,
+    GoldenSetRunsPanelComponent,
     OverlayFocusDirective,
     PublishConfirmComponent,
     RouterLink,

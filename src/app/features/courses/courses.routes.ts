@@ -14,6 +14,7 @@ import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-lay
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
+import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -46,6 +47,10 @@ export const COURSES_ROUTES: Routes = [
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
+  },
+  {
+    path: ':cohortId/community',
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
   },
   {
     path: 'surveys',
@@ -275,6 +280,42 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        path: 'question-bank',
+        title: () => inject(I18nPort).t('theoryBankUi.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('theoryBankUi.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/theory-bank-page/theory-bank-page.component').then(
+                m => m.TheoryBankPageComponent,
+              ),
+          },
+          {
+            path: 'questions/new',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
+                m => m.QuestionEditorPageComponent,
+              ),
+          },
+          {
+            path: 'questions/:itemId/edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component').then(
+                m => m.QuestionEditorPageComponent,
+              ),
+          },
+        ],
+      },
+      {
         path: 'groups',
         title: titleOf('courses.routes.groups.title'),
         canActivate: [cohortProfessorGuard],
@@ -418,6 +459,18 @@ export const COURSES_ROUTES: Routes = [
                 data: {
                   title: 'courses.routes.calibrationShadow.title',
                   description: 'courses.routes.calibrationShadow.description',
+                },
+              },
+              {
+                path: 'new',
+                title: titleOf('courses.routes.calibrationWizard.title'),
+                loadComponent: () =>
+                  import('../course-calibration/pages/calibration-wizard-page/calibration-wizard-page.component').then(
+                    m => m.CalibrationWizardPageComponent,
+                  ),
+                data: {
+                  title: 'courses.routes.calibrationWizard.title',
+                  description: 'courses.routes.calibrationWizard.description',
                 },
               },
               {

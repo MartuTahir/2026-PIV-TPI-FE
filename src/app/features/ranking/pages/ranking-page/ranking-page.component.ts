@@ -156,6 +156,7 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
   badges: 'ranking.tiebreak.badges',
   lostLives: 'ranking.tiebreak.lostLives',
   completedExercises: 'ranking.tiebreak.completedExercises',
+  reachedFirst: 'ranking.tiebreak.reachedFirst',
   shared: 'ranking.tiebreak.shared',
 };
 

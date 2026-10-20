@@ -73,6 +73,20 @@
           {{ 'courses.calibration.run.expired' | t }}
         </generic-callout>
       }
+      @if (recalibrateParams(); as params) {
+        <div class="recalibrate">
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'new']"
+            [queryParams]="params"
+          >
+            {{ 'courses.calibration.wizard.recalibrate' | t }}
+          </a>
+          <span class="hint">{{ 'courses.calibration.wizard.recalibrateHint' | t }}</span>
+        </div>
+      }
     </section>
 
     @if (hasNumbers()) {

@@ -88,6 +88,23 @@ describe('CameraController (views)', () => {
     expect(c.setView('free')).toBe('free');
     expect(c.view).toBe('free');
   });
+
+  it('snapTo aligns third-person camera immediately without smoothing delay', () => {
+    const c = ctrl();
+    c.setView('third');
+    const pj = character();
+    pj.rotation.y = Math.PI / 2;
+    c.update(1, pj); // smoothYaw is now PI / 2
+
+    // Rotate character and snap immediately
+    pj.position.set(10, 0, 20);
+    pj.rotation.y = 0; // facing +z
+    c.snapTo(pj);
+
+    // Camera must immediately be at (10, 3.2, 20 - 5.5) without delay
+    expect(c.camera.position.toArray()).toEqual([10, 3.2, 20 - 5.5]);
+    expect(c.mode).toBe('follow');
+  });
 });
 
 describe('yawMovement', () => {

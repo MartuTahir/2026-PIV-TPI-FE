@@ -10,11 +10,12 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericModal,
@@ -89,6 +90,7 @@ export interface PendingCorrection extends ScoreCorrection {
     BackLinkComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericModal,
@@ -98,6 +100,7 @@ export interface PendingCorrection extends ScoreCorrection {
     GenericTable,
     GenericTableCell,
     OverlayFocusDirective,
+    RouterLink,
     ScoreReviewModalComponent,
     TPipe,
   ],
@@ -130,6 +133,19 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   });
 
   readonly current = computed(() => this.run.value());
+  /**
+   * A finished run cannot be edited nor cancelled: changing it means calibrating again. The
+   * wizard opens with this run's versions selected, for the teacher to change one of them.
+   */
+  readonly recalibrateParams = computed(() => {
+    const run = this.current();
+    return run && isFinalRun(run.state) && this.facade.canWrite()
+      ? {
+          rubricVersionId: run.rubric_version_id ?? null,
+          goldenSetVersionId: run.golden_set_version_id ?? null,
+        }
+      : null;
+  });
   readonly finished = computed(() => {
     const run = this.current();
     return !!run && isFinalRun(run.state);

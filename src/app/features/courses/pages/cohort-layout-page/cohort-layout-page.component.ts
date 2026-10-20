@@ -262,6 +262,7 @@ export class CohortLayoutPageComponent {
   });
 
   private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
   readonly isNavSticky = signal(false);
 
   constructor() {
@@ -282,13 +283,18 @@ export class CohortLayoutPageComponent {
       const sentinel = this.navSentinel()?.nativeElement;
       if (!sentinel || typeof IntersectionObserver === 'undefined') return;
 
+      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
       const observer = new IntersectionObserver(
         entries => {
           for (const entry of entries) {
-            this.isNavSticky.set(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+            this.isNavSticky.set(
+              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
+            );
           }
         },
-        { threshold: [0, 1] },
+        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
       );
 
       observer.observe(sentinel);

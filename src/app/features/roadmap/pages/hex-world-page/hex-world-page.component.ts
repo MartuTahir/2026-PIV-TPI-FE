@@ -34,6 +34,10 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import {
+  consumeReturnPosition,
+  saveReturnPosition,
+} from '../../data-access/roadmap/return-position';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -644,7 +648,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
-  readonly view = signal<View>('free');
+  readonly view = signal<View>(this.theme.cameraView());
 
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
@@ -917,6 +921,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       )
       .then(() => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.setView(this.theme.cameraView());
+        const savedPos = consumeReturnPosition(id, u.id);
+        if (savedPos) {
+          this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);
+        }
         this.loading.set(false);
         this.worldReady.set(true);
       })
@@ -932,12 +941,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
-    this.view.set(this.world3d.toggleView());
+    const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
+    this.view.set(next);
+    this.theme.setCameraView(next);
   }
 
   /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
   protected setView(view: View): void {
-    this.view.set(this.world3d.setView(view));
+    const active = this.world3d.setView ? this.world3d.setView(view) : view;
+    this.view.set(active);
+    this.theme.setCameraView(active);
   }
 
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
@@ -1360,12 +1373,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
       activity.challengeId
     ) {
+      // Real challenge: save the character pose before opening the attempt so
+      // returning to the island places the student back at this tower.
+      const pose = this.world3d.characterPose?.();
+      if (pose) {
+        saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+      }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
+        challengeName: activity.name,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,

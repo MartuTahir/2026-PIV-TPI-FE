@@ -94,6 +94,7 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
+import { PersonalNotificationPreferencesComponent } from '../../../notifications/ui/personal-notification-preferences/personal-notification-preferences.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -162,6 +163,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
+    PersonalNotificationPreferencesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',

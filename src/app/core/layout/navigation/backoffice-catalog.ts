@@ -236,6 +236,16 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
+    segments: ['admin', 'llm', 'golden-set', 'rubric-templates'],
+    sectionId: 'calibration',
+    labelKey: 'admin.rubricTemplates.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
+    sectionId: 'calibration',
+    labelKey: 'admin.rubricTemplates.editor.title',
+  },
+  {
     segments: ['admin', 'llm', 'golden-set', 'governance'],
     sectionId: 'calibration',
     labelKey: 'admin.backoffice.screens.goldenSetGovernance',
