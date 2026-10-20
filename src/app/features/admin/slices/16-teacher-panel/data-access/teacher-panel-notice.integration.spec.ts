@@ -108,12 +108,14 @@ describe('TeacherPanelService.sendManualNotice on the wire (cross-testing S3-33)
     retry.flush({ notice_id: 'notice-1', event_id: 'evt-1', created_at: 'x', replayed: true });
   });
 
-  it('sendManualNotice_backendRejectsTheReason_propagatesTheErrorApi', async () => {
-    // GIVEN
-    const result = firstValueFrom(service.sendManualNotice('COH-1', 'stu-1', 'x', 'key-3'));
+  it('sendManualNotice_reasonOverTheBackendLimit_sendsItWholeAndPropagatesTheErrorApi', async () => {
+    // GIVEN one character over REASON_MAX_LENGTH (450) of ManualNoticeRequestDto
+    const reason = 'x'.repeat(451);
+    const result = firstValueFrom(service.sendManualNotice('COH-1', 'stu-1', reason, 'key-3'));
 
-    // WHEN: the ErrorApi of a reason over the backend limit
-    httpTesting.expectOne(NOTICES_URL).flush(
+    // WHEN: the backend answers the ErrorApi of its limit
+    const request = httpTesting.expectOne(NOTICES_URL);
+    request.flush(
       {
         timestamp: '2026-10-20T22:00:00Z',
         status: 400,
@@ -123,7 +125,8 @@ describe('TeacherPanelService.sendManualNotice on the wire (cross-testing S3-33)
       { status: 400, statusText: 'Bad Request' },
     );
 
-    // THEN
+    // THEN: the front does not cut the reason, and the page gets the backend message
+    expect((request.request.body as { reason: string }).reason).toBe(reason);
     const failure = await result.then(
       () => null,
       (error: unknown) => error,
