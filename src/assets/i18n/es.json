@@ -1295,6 +1295,12 @@
       "flagCountMany": "{{ count }} señales",
       "payloadErased": "Contenido borrado",
       "payloadAvailable": "Contenido disponible",
+      "preview": {
+        "linesOne": "{{ count }} línea copiada",
+        "linesMany": "{{ count }} líneas copiadas",
+        "bytes": "{{ count }} B",
+        "applied": "aplicado en el editor"
+      },
       "paging": {
         "failedTitle": "No se pudo cargar más",
         "failedDescription": "Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.",

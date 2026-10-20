@@ -66,6 +66,18 @@ describe('EvidenceTimelineComponent', () => {
     fixture.detectChanges();
   };
 
+  /** Paints the virtual rows: the viewport only renders them once it has a height. */
+  const renderRows = async (count = 1): Promise<void> => {
+    const viewport = fixture.debugElement.query(By.directive(CdkVirtualScrollViewport))
+      .componentInstance as CdkVirtualScrollViewport;
+    Object.defineProperty(viewport.elementRef.nativeElement, 'clientHeight', { value: 500 });
+    viewport.checkViewportSize();
+    viewport.setRenderedRange({ start: 0, end: count });
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
   afterEach(() => {
     try {
       fixture.destroy();
@@ -74,6 +86,44 @@ describe('EvidenceTimelineComponent', () => {
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+
+  it('names the subject of a fact in its row, not only its type', async () => {
+    render([
+      item({
+        preview: {
+          subject: 'src/Main.java',
+          detail: 'MODIFY',
+          addedLines: 4,
+          removedLines: 2,
+          lines: null,
+          characters: null,
+          bytes: null,
+          applied: null,
+        },
+      }),
+    ]);
+    await renderRows();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('.timeline__row');
+    expect(row?.querySelector('.timeline__subject')?.textContent).toContain('src/Main.java');
+    expect(row?.querySelector('.timeline__qualifier')?.textContent).toContain('Modificación');
+    expect(row?.querySelector('.timeline__qualifier')?.textContent).toContain('+4');
+    // The type stays visible as its own label, so group > type > fact reads in order.
+    expect(row?.querySelector('.timeline__kind')?.textContent).toContain(
+      'Cambio de archivo capturado',
+    );
+  });
+
+  it('falls back to the event type when the record carries no preview', async () => {
+    render([item({ preview: null })]);
+    await renderRows();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('.timeline__row');
+    expect(row?.querySelector('.timeline__subject')?.textContent).toContain(
+      'Cambio de archivo capturado',
+    );
+    expect(row?.querySelector('.timeline__kind')).toBeNull();
   });
 
   it('filters the list and chronology by the five shared evidence groups', () => {

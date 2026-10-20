@@ -34,6 +34,7 @@ import {
   EvidenceGroup,
   evidenceEventGroup,
   evidenceEventText,
+  evidencePreviewDetailText,
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
@@ -486,8 +487,16 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   <span class="timeline__time">{{ timestamp(row.item.serverTs) }}</span>
                   <span class="timeline__type">{{ eventGroupName(row.item.type) }}</span>
                 </span>
-                <span class="timeline__summary">{{ eventName(row.item.type) }}</span>
+                <span class="timeline__summary">
+                  <span class="timeline__subject">{{ rowSubject(row.item) }}</span>
+                  @if (rowQualifier(row.item); as qualifier) {
+                    <span class="timeline__qualifier">{{ qualifier }}</span>
+                  }
+                </span>
                 <span class="timeline__labels">
+                  @if (row.item.preview?.subject) {
+                    <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
+                  }
                   <app-confidence-label [compact]="true" [label]="row.item.confidence" />
                   @if (row.item.flagCodes.length > 0) {
                     <span class="timeline__flag">
@@ -1148,6 +1157,19 @@ const PREFETCH_THRESHOLD_ROWS = 10;
          would stretch the virtual scroll wrapper's shrink-to-fit width. */
       overflow-wrap: anywhere;
       font-weight: 600;
+    }
+    .timeline__subject {
+      font-family: var(--font-mono);
+      overflow-wrap: anywhere;
+    }
+    .timeline__qualifier {
+      margin-inline-start: 0.5rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .timeline__kind {
+      color: var(--text-secondary);
+      font-size: var(--fs-small);
     }
     .timeline__labels {
       display: flex;
@@ -1925,7 +1947,83 @@ export class EvidenceTimelineComponent {
             status: evidenceValueText(this.i18n, 'gap', gap.status),
           });
     }
-    return `${this.eventName(row.item.type)} · ${this.confidenceName(row.item.confidence)}`;
+    const subject = row.item.preview?.subject;
+    const name = subject
+      ? `${subject} · ${this.eventName(row.item.type)}`
+      : this.eventName(row.item.type);
+    return `${name} · ${this.confidenceName(row.item.confidence)}`;
+  }
+
+  /**
+   * The primary name of a row: the subject of the fact when the record carries one
+   * (a path, a command, a ref), or the event type when it does not.
+   * @param item the timeline item
+   * @returns the name to show on the summary line
+   */
+  rowSubject(item: TimelineItem): string {
+    return item.preview?.subject ?? this.eventName(item.type);
+  }
+
+  /**
+   * The counts that tell two facts of the same subject apart on the summary line,
+   * or an empty string when the record carries none.
+   * @param item the timeline item
+   * @returns the qualifier text
+   */
+  rowQualifier(item: TimelineItem): string {
+    const preview = item.preview;
+    if (!preview) {
+      return '';
+    }
+    this.i18n.lang();
+    const parts: string[] = [];
+    if (preview.detail) {
+      parts.push(evidencePreviewDetailText(this.i18n, preview.detail));
+    }
+    const changed = this.changedLines(preview.addedLines, preview.removedLines);
+    if (changed) {
+      parts.push(changed);
+    }
+    if (preview.lines !== null && preview.lines !== undefined) {
+      parts.push(
+        this.i18n.t(
+          preview.lines === 1
+            ? 'evidencePanel.timeline.preview.linesOne'
+            : 'evidencePanel.timeline.preview.linesMany',
+          { count: preview.lines },
+        ),
+      );
+    }
+    if (preview.bytes !== null && preview.bytes !== undefined) {
+      parts.push(this.i18n.t('evidencePanel.timeline.preview.bytes', { count: preview.bytes }));
+    }
+    if (preview.applied === true) {
+      parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
+    }
+    return parts.join(' · ');
+  }
+
+  /**
+   * The added / removed line counts of a preview, or an empty string when it has none.
+   * @param added lines added
+   * @param removed lines removed
+   * @returns the localized counts
+   */
+  private changedLines(
+    added: number | null | undefined,
+    removed: number | null | undefined,
+  ): string {
+    if (added === null && removed === null) {
+      return '';
+    }
+    if (added === undefined && removed === undefined) {
+      return '';
+    }
+    this.i18n.lang();
+    return this.i18n.t('evidencePanel.detail.values.linesChanged', {
+      added: added ?? 0,
+      removed: removed ?? 0,
+    });
   }
 
   eventName(type: string): string {

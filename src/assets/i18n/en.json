@@ -1295,6 +1295,12 @@
       "flagCountMany": "{{ count }} flags",
       "payloadErased": "Content erased",
       "payloadAvailable": "Content available",
+      "preview": {
+        "linesOne": "{{ count }} copied line",
+        "linesMany": "{{ count }} copied lines",
+        "bytes": "{{ count }} B",
+        "applied": "applied in the editor"
+      },
       "paging": {
         "failedTitle": "Could not load more",
         "failedDescription": "The connection was lost while requesting more events. You can retry without losing the events already loaded.",
