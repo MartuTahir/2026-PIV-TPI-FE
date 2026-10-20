@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
+
 /**
  * Payload emitted when the user requests a course KPI CSV download.
  */
@@ -25,7 +27,7 @@ export interface CourseCsvDownloadRequest {
  */
 @Component({
   selector: 'app-course-csv-button',
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     <generic-button
       [variant]="variant()"
@@ -33,7 +35,10 @@ export interface CourseCsvDownloadRequest {
       [disabled]="isDisabled()"
       (click)="requestDownload()"
     >
-      {{ label() }}
+      {{
+        (downloading() ? 'admin.kpiDashboard.csv.downloading' : 'admin.kpiDashboard.csv.download')
+          | t
+      }}
     </generic-button>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,9 +77,6 @@ export class CourseCsvButtonComponent {
   readonly isDisabled = computed(
     () => this.disabled() || this.downloading() || !this.courseId()?.trim(),
   );
-
-  /** Text label displayed on the button. */
-  readonly label = computed(() => (this.downloading() ? 'Descargando...' : 'Descargar CSV'));
 
   /**
    * Triggers the course KPI CSV download event.

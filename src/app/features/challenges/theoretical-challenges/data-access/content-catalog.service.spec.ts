@@ -32,6 +32,7 @@ describe('ContentCatalogService', () => {
         presentationMode: 'CLASSIC',
         navigation: 'FREE',
         levelKind: 'WALKWAY',
+        shuffleQuestions: false,
       });
     });
   });
@@ -46,6 +47,7 @@ describe('ContentCatalogService', () => {
         presentationMode: 'ARCADE',
         navigation: 'FORWARD_ONLY',
         levelKind: 'TOWER',
+        shuffleQuestions: false,
       });
     });
 
@@ -53,6 +55,20 @@ describe('ContentCatalogService', () => {
       service().compose('challenge-1', ITEMS, 'ARCADE').subscribe();
 
       expect(post.mock.calls[0]?.[1]).toMatchObject({ navigation: 'FREE', levelKind: 'WALKWAY' });
+    });
+  });
+
+  describe('random question order (HU100)', () => {
+    it('sends the random order when the professor turned it on', () => {
+      service().compose('challenge-1', ITEMS, 'CLASSIC', 'FREE', 'WALKWAY', true).subscribe();
+
+      expect(post.mock.calls[0]?.[1]).toMatchObject({ shuffleQuestions: true });
+    });
+
+    it("keeps the professor's order when nothing is said (CA4)", () => {
+      service().compose('challenge-1', ITEMS).subscribe();
+
+      expect(post.mock.calls[0]?.[1]).toMatchObject({ shuffleQuestions: false });
     });
   });
 });

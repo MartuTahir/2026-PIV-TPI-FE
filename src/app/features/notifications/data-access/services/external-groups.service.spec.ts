@@ -31,12 +31,23 @@ class HttpGenericServiceStub {
       discord_join_url: null,
       telegram_ready: true,
       discord_ready: false,
+      status: 'ACTIVE',
     } as unknown as T);
   }
 
   post<T>(endpoint: string, _body: unknown, options?: RequestOptions): Observable<T> {
     this.postEndpoint = endpoint;
     this.options = options;
+    if (endpoint.endsWith('/close')) {
+      return of({
+        telegram_join_url: null,
+        discord_join_url: null,
+        telegram_ready: false,
+        discord_ready: false,
+        status: 'CLOSED',
+        closed_at: '2026-10-18T12:00:00Z',
+      } as unknown as T);
+    }
     return of({
       deep_link: 'https://t.me/bot?start=BIND-1',
       expires_at: '2026-10-08T12:00:00Z',
@@ -100,5 +111,17 @@ describe('ExternalGroupsService', () => {
     expect(httpStub.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(saved?.telegram_join_url).toBe('https://t.me/piv');
     expect(code?.deep_link).toBe('https://t.me/bot?start=BIND-1');
+  });
+
+  it('closes external groups campaign with POST', () => {
+    let closed: ExternalGroupView | undefined;
+
+    service.closeCampaign('course-1').subscribe(response => {
+      closed = response;
+    });
+
+    expect(httpStub.postEndpoint).toBe('/notifications/courses/course-1/external-groups/close');
+    expect(httpStub.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(closed?.status).toBe('CLOSED');
   });
 });

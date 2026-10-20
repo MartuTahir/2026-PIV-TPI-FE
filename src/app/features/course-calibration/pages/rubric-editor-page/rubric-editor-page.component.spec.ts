@@ -151,6 +151,19 @@ describe('RubricEditorPageComponent', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('rejects a decimal weight even when the total is 100: weights are whole numbers', () => {
+    render(rubric('DRAFT', [20.5, 19.5, 20, 20, 20]));
+
+    expect(page.balance()).toEqual({ total: 100, missing: 0, valid: false });
+
+    page.requestPublish();
+
+    expect(page.errorOf('AUTONOMY.weight')).toBe('courses.calibration.rubricEditor.errors.weight');
+    expect(page.errorOf('CLARITY.weight')).toBe('courses.calibration.rubricEditor.errors.weight');
+    expect(rubrics.save).not.toHaveBeenCalled();
+    expect(rubrics.publish).not.toHaveBeenCalled();
+  });
+
   it('rejects a decimal anchor score before saving, since the backend only takes whole numbers', () => {
     render(rubric('DRAFT', [20, 20, 20, 20, 20]));
     page.setAnchor('AUTONOMY', 'medium', 'reference_score', '60.5');

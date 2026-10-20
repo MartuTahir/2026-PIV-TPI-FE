@@ -121,6 +121,13 @@ export class CameraController {
     return this.view;
   }
 
+  /** Snaps the camera immediately behind/around the character with no swoop or smoothing delay. */
+  snapTo(char: THREE.Object3D): void {
+    this.mode = 'follow';
+    this.smoothYaw = char.rotation.y;
+    this.update(0, char);
+  }
+
   startReading(): void {
     this.savedCam = { yaw: this.yaw, dist: this.dist, height: this.height };
     this.mode = 'reading';

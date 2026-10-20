@@ -11,11 +11,18 @@ try {
 }
 
 import { ChatPanelDataService } from './chat-panel-data.service';
-import { CHAT_UNREAD_POLL_MS, ChatUnreadPollingService } from './chat-unread-polling.service';
+import { ChatActivityService } from './chat-activity.service';
+import {
+  CHAT_UNREAD_POLL_MS,
+  CHAT_UNREAD_SLOW_POLL_MS,
+  ChatUnreadPollingService,
+} from './chat-unread-polling.service';
 
 describe('ChatUnreadPollingService', () => {
   const unread = signal<ReadonlyMap<string, number>>(new Map());
   const refreshUnread = vi.fn();
+  const live = signal(false);
+  const activity = { live, start: vi.fn(), stop: vi.fn() };
   let visibility: DocumentVisibilityState;
   let service: ChatUnreadPollingService;
 
@@ -30,9 +37,15 @@ describe('ChatUnreadPollingService', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
     unread.set(new Map());
     refreshUnread.mockReset();
+    live.set(false);
+    activity.start.mockReset();
+    activity.stop.mockReset();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [{ provide: ChatPanelDataService, useValue: { unread, refreshUnread } }],
+      providers: [
+        { provide: ChatPanelDataService, useValue: { unread, refreshUnread } },
+        { provide: ChatActivityService, useValue: activity },
+      ],
     });
     service = TestBed.inject(ChatUnreadPollingService);
   });
@@ -68,6 +81,38 @@ describe('ChatUnreadPollingService', () => {
 
     vi.advanceTimersByTime(CHAT_UNREAD_POLL_MS);
     expect(refreshUnread).toHaveBeenCalledTimes(3);
+  });
+
+  it('starts and stops the live activity together with the polling', () => {
+    service.start();
+    expect(activity.start).toHaveBeenCalledTimes(1);
+
+    service.stop();
+    expect(activity.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('polls only as a slow fallback while the live connection is up', () => {
+    service.start();
+    live.set(true);
+    refreshUnread.mockClear();
+
+    vi.advanceTimersByTime(CHAT_UNREAD_POLL_MS * 3);
+    expect(refreshUnread).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(CHAT_UNREAD_SLOW_POLL_MS);
+    expect(refreshUnread).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back to the normal pace when the live connection drops', () => {
+    service.start();
+    live.set(true);
+    vi.advanceTimersByTime(CHAT_UNREAD_POLL_MS);
+    refreshUnread.mockClear();
+
+    live.set(false);
+    vi.advanceTimersByTime(CHAT_UNREAD_POLL_MS);
+
+    expect(refreshUnread).toHaveBeenCalledTimes(1);
   });
 
   it('polls every 30 seconds', () => {

@@ -100,6 +100,7 @@ export class SectionResourcesContainerComponent {
       courseId: this.courseCohortId(),
       nodeId: node.id,
       challengeId: node.challengeId,
+      challengeName: node.name,
       nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
       sectionId: unit.id,
       livesPolicy: node.livesPolicy,

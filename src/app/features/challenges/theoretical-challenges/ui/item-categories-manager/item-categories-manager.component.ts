@@ -1,0 +1,254 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  model,
+  output,
+  viewChild,
+} from '@angular/core';
+
+import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+import { CATEGORY_NAME_MAX_LENGTH, ItemCategory } from '../../data-access/item-category.models';
+
+/** A rename the professor confirmed. */
+export interface CategoryRename {
+  id: number;
+  name: string;
+}
+
+/**
+ * HU110: creates, renames and deletes the professor's categories, inside the drawer of the bank.
+ * Presentational: the page calls the backend and hands back the errors, which stay next to their
+ * field without closing anything (a repeated name is shown on the form). "Sin categoría" is not
+ * listed: it is not a category, so it cannot be renamed nor deleted.
+ */
+@Component({
+  selector: 'app-item-categories-manager',
+  imports: [GenericButton, GenericCallout, GenericInput, GenericSkeleton, TPipe],
+  template: `
+    <form class="create-form" (submit)="$event.preventDefault(); submitCreate()">
+      <generic-input
+        [label]="'theoryBankUi.categories.newLabel' | t"
+        [placeholder]="'theoryBankUi.categories.newPlaceholder' | t"
+        [hint]="'theoryBankUi.categories.nameHint' | t: { max: nameMax }"
+        [maxlength]="nameMax"
+        [error]="createError()"
+        [disabled]="busy()"
+        [(value)]="newName"
+      />
+      <generic-button variant="primary" [type]="'submit'" [disabled]="busy() || !newName().trim()">
+        {{ 'theoryBankUi.categories.add' | t }}
+      </generic-button>
+    </form>
+
+    <p class="tpi-sr-only" role="status">{{ status() }}</p>
+
+    @if (loading()) {
+      <generic-skeleton variant="text" [lines]="3" />
+    } @else if (failed()) {
+      <generic-callout tone="danger" [title]="'theoryBankUi.categories.loadFailed' | t">
+        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'theoryBankUi.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (categories().length === 0) {
+      <p class="categories-empty">{{ 'theoryBankUi.categories.empty' | t }}</p>
+    } @else {
+      <!-- Focus comes back here after a deletion, so the keyboard does not fall to the page. -->
+      <ul
+        #list
+        class="category-list"
+        tabindex="-1"
+        [attr.aria-label]="'theoryBankUi.categories.listLabel' | t"
+      >
+        @for (category of categories(); track category.id) {
+          <li class="category-row">
+            @if (editingId() === category.id) {
+              <form class="rename-form" (submit)="$event.preventDefault(); submitRename(category)">
+                <generic-input
+                  [label]="'theoryBankUi.categories.renameLabel' | t: { name: category.name }"
+                  [maxlength]="nameMax"
+                  [error]="renameError()"
+                  [disabled]="busy()"
+                  [(value)]="editName"
+                />
+                <div class="row-actions">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    [type]="'submit'"
+                    [disabled]="busy() || !editName().trim()"
+                  >
+                    {{ 'theoryBankUi.categories.save' | t }}
+                  </generic-button>
+                  <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
+                    {{ 'theoryBankUi.categories.cancel' | t }}
+                  </generic-button>
+                </div>
+              </form>
+            } @else {
+              <span class="category-name">{{ category.name }}</span>
+              <span class="category-count">
+                {{
+                  (category.itemCount === 1
+                    ? 'theoryBankUi.categories.countOne'
+                    : 'theoryBankUi.categories.countMany'
+                  ) | t: { n: category.itemCount }
+                }}
+              </span>
+              <div class="row-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy()"
+                  [ariaLabel]="'theoryBankUi.categories.renameAction' | t: { name: category.name }"
+                  (click)="startRename(category)"
+                >
+                  {{ 'theoryBankUi.categories.rename' | t }}
+                </generic-button>
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="busy()"
+                  [ariaLabel]="'theoryBankUi.categories.deleteAction' | t: { name: category.name }"
+                  (click)="remove.emit(category)"
+                >
+                  {{ 'theoryBankUi.categories.delete' | t }}
+                </generic-button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  `,
+  styles: [
+    `
+      :host {
+        display: grid;
+        gap: var(--space-4);
+        min-width: 0;
+      }
+
+      .create-form,
+      .rename-form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
+      .create-form generic-input,
+      .rename-form generic-input {
+        flex: 1 1 14rem;
+        min-width: 0;
+      }
+
+      .create-form generic-button {
+        margin-top: var(--space-5);
+      }
+
+      .category-list {
+        display: grid;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .category-list:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
+      .category-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-md);
+      }
+
+      .category-name {
+        flex: 1 1 10rem;
+        min-width: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+
+      .category-count,
+      .categories-empty {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ItemCategoriesManagerComponent {
+  /** The professor's categories, by name. */
+  readonly categories = input.required<readonly ItemCategory[]>();
+  readonly loading = input(false);
+  readonly failed = input(false);
+  /** True while a create, rename or delete is running. */
+  readonly busy = input(false);
+  /** Why the last create failed, next to its field (a repeated name, a name too long). */
+  readonly createError = input('');
+  /** Why the last rename failed, next to its field. */
+  readonly renameError = input('');
+  /** Result of the last action, read by screen readers. */
+  readonly status = input('');
+
+  /** Name typed for the new category (two-way: the page empties it once created). */
+  readonly newName = model('');
+  /** The category being renamed, or null (two-way: the page closes it once renamed). */
+  readonly editingId = model<number | null>(null);
+  /** Name typed for the rename. */
+  readonly editName = model('');
+
+  readonly create = output<string>();
+  readonly rename = output<CategoryRename>();
+  readonly remove = output<ItemCategory>();
+  readonly retry = output<void>();
+
+  protected readonly nameMax = CATEGORY_NAME_MAX_LENGTH;
+
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+
+  /** Moves the focus back to the list, e.g. after a deletion closes its confirmation. */
+  focusList(): void {
+    this.list()?.nativeElement.focus();
+  }
+
+  protected submitCreate(): void {
+    const name = this.newName().trim();
+    if (name) {
+      this.create.emit(name);
+    }
+  }
+
+  protected startRename(category: ItemCategory): void {
+    this.editName.set(category.name);
+    this.editingId.set(category.id);
+  }
+
+  protected submitRename(category: ItemCategory): void {
+    const name = this.editName().trim();
+    if (name) {
+      this.rename.emit({ id: category.id, name });
+    }
+  }
+}

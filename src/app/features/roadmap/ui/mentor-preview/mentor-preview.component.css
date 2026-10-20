@@ -20,3 +20,13 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+.preview.transparent {
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+}
+
+.preview.companion {
+  aspect-ratio: 1;
+}

@@ -50,6 +50,15 @@ export class QuizBankPanelComponent {
   readonly searchInput = input('');
   readonly typeOptions = input.required<GenericSelectOption[]>();
   readonly typeValue = input.required<string>();
+  /** HU110: every question, the ones without a category, and each category of the professor. */
+  readonly categoryOptions = input.required<GenericSelectOption[]>();
+  readonly categoryValue = input.required<string>();
+  /** HU110: a category filter is applied, so its questions can be added all at once. */
+  readonly canAddAll = input(false);
+  /** True while every question of the filter is being fetched. */
+  readonly addingAll = input(false);
+  /** The last "add all" could not fetch the questions. */
+  readonly addAllFailed = input(false);
   readonly loading = input(false);
   /** True while a refetch replaces a list that is already on screen. */
   readonly refreshing = input(false);
@@ -65,6 +74,9 @@ export class QuizBankPanelComponent {
 
   readonly searchChange = output<string>();
   readonly typeChange = output<string>();
+  readonly categoryChange = output<string>();
+  /** HU110: adds the questions of the active filter that are not in the quiz yet. */
+  readonly addAll = output<void>();
   readonly add = output<TheoryItemSummary>();
   readonly checkChange = output<{ item: TheoryItemSummary; checked: boolean }>();
   readonly addChecked = output<void>();
