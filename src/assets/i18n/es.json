@@ -7446,7 +7446,6 @@
         "legend": "Invitaciones",
         "linkTtl": "Vigencia del link (horas)",
         "alertDays": "Días para avisar al profesor",
-        "hint": "El link de invitación vence a las {{ linkTtl }} horas (entre {{ minLinkTtl }} y {{ maxLinkTtl }}; por defecto {{ defaultLinkTtl }}). El aviso al profesor llega a los {{ alertDays }} días sin completar (entre {{ minAlertDays }} y {{ maxAlertDays }}; por defecto {{ defaultAlertDays }}).",
         "linkTtlError": "Ingresá un número entero entre {{ min }} y {{ max }}.",
         "alertDaysError": "Ingresá un número entero entre {{ min }} y {{ max }}."
       }
@@ -8048,6 +8047,8 @@
       "subject": "Materia: {{ name }}",
       "teachingTeam": "Equipo docente",
       "teachingTeamLabel": "Equipo docente:",
+      "showMoreTeam": "Ver más",
+      "showLessTeam": "Ver menos",
       "you": "(tú)",
       "code": "Código:",
       "copyCodeAria": "Copiar código de invitación: {{ code }}",
@@ -8215,7 +8216,7 @@
       "originEmpty": "No se encontraron cursos.",
       "originItemPeriod": "{{ name }} ({{ start }} a {{ end }})",
       "newName": "Nombre del nuevo curso *",
-      "newNamePlaceholder": "Ej. PROGRAMACION4-{{ year }}",
+      "newNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
       "gitOrg": "Organización de GitHub (opcional)",
       "gitOrgPlaceholder": "Ej. organizacion-{{ year }}",
       "cloneQuestion": "¿Qué querés copiar del curso origen?",
@@ -8244,7 +8245,7 @@
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
       "courseName": "Nombre del curso (opcional)",
-      "courseNamePlaceholder": "Ej. PROGRAMACION4-{{ year }}",
+      "courseNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
       "description": "Descripción corta (opcional)",
       "descriptionPlaceholder": "Por ejemplo: detalles de cursada, requisitos o modalidad.",
       "color": "Color",
@@ -8556,49 +8557,47 @@
         "configuration": "Configuración",
         "parameters": "Parámetros"
       },
-      "intro": "Personalizá cómo se identifica este curso y cómo se cursa: nombre, descripciones, color, modalidad, fechas de cursada, período de inscripción y cupo de alumnos.",
+      "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
         "ACTIVE": "Activo",
         "ARCHIVED": "Archivado",
         "DRAFT": "Borrador"
       },
       "readOnlyTitle": "Solo lectura",
-      "savedTitle": "Configuración guardada",
-      "savedBody": "Los cambios se guardaron correctamente.",
-      "saveErrorTitle": "No se pudo guardar",
       "clonedTitle": "Curso clonado",
       "cloneErrorTitle": "No se pudo clonar el curso",
       "activatedTitle": "Curso activado",
       "activateErrorTitle": "No se pudo activar el curso",
       "activateHelpAi": "Revisá el padrón y la calibración antes de volver a intentar.",
       "activateHelp": "Revisá el padrón antes de volver a intentar.",
-      "aiSavedBody": "El cambio se guardó correctamente.",
-      "aiErrorTitle": "No se pudo cambiar el uso de IA",
       "archivedTitle": "Curso archivado",
       "archivedBody": "El curso quedó archivado y en solo lectura.",
       "archiveErrorTitle": "No se pudo archivar el curso",
       "deleteErrorTitle": "No se pudo dar de baja el curso",
-      "actionsTitle": "Acciones del curso",
-      "actionsDesc": "Operaciones sobre el ciclo de vida y clonación de este curso.",
       "clone": "Clonar este curso",
       "delete": "Dar de baja este curso",
-      "activationTitle": "Activación",
       "activationCopy": "Al activar el curso se generará el código de invitación y quedará disponible para el inicio de la cursada, {{ ai }}.",
       "activationWithAi": "con el uso de IA habilitado",
       "activationWithoutAi": "sin uso de IA",
       "requirementsAria": "Requisitos para activar el curso",
+      "requirementState": {
+        "met": "Cumplido",
+        "unmet": "Falta",
+        "checking": "Verificando…",
+        "unknown": "No se pudo verificar"
+      },
       "requirements": {
-        "draft": "El curso debe estar en estado Borrador.",
         "roster": "El padrón debe tener al menos un estudiante activo.",
         "calibration": "La calibración de la IA debe estar aprobada."
       },
       "activate": "Activar curso",
       "activateNoPermission": "Solo el Gestor o un profesor con permiso de edición pueden realizar esta acción.",
-      "notDraft": "El curso ya no está en estado Borrador.",
       "aiTitle": "Inteligencia artificial",
       "aiDesc": "Habilitá o deshabilitá el uso de IA en este curso.",
       "aiSwitch": "Usar IA",
-      "aiBlocked": "Para habilitar la IA, la calibración de la IA debe estar aprobada en la materia.",
+      "aiBlocked": "Para activar el curso, la calibración de la IA debe estar aprobada.",
+      "aiBlockedActive": "Para habilitar la IA en un curso activo, la calibración de la IA debe estar aprobada.",
+      "activateUnsaved": "Guardá o descartá los cambios antes de activar el curso.",
       "aiEnabled": "IA habilitada",
       "aiDisabled": "IA deshabilitada",
       "activateModalTitle": "Activar curso",
@@ -8640,12 +8639,58 @@
         "conflict": "No se puede dar de baja el curso en su estado actual.",
         "generic": "No se pudo dar de baja el curso. Intentá nuevamente en unos minutos."
       },
-      "aiKeysLink": "Claves y modelos de IA del curso"
+      "aiKeysLink": "Claves y modelos de IA del curso",
+      "saveBar": {
+        "aria": "Guardar la configuración",
+        "unsaved": "Tenés cambios sin guardar",
+        "saved": "Cambios guardados"
+      },
+      "sections": {
+        "general": {
+          "title": "Información general",
+          "tags": "{{ count }} etiquetas"
+        },
+        "appearance": {
+          "title": "Apariencia",
+          "custom": "Personalizado"
+        },
+        "schedule": {
+          "title": "Cursada y horarios"
+        },
+        "enrollment": {
+          "title": "Inscripción e invitaciones",
+          "open": "Abierta",
+          "closed": "Cerrada",
+          "opensOn": "Abre el {{ date }}",
+          "maxSummary": "Cupo {{ max }}",
+          "linkTtlHint": "Entre {{ min }} y {{ max }} horas. Si no lo cambiás, vale {{ default }} horas."
+        },
+        "integrations": {
+          "title": "Integraciones",
+          "none": "Sin servicios conectados",
+          "one": "1 servicio conectado",
+          "many": "{{ count }} servicios conectados"
+        },
+        "ai": {
+          "title": "Inteligencia artificial"
+        },
+        "advanced": {
+          "title": "Configuración avanzada",
+          "summary": "Alerta de inscripción a los {{ days }} días",
+          "alertDaysHint": "Días sin completar la inscripción antes de avisarte. Entre {{ min }} y {{ max }}; si no lo cambiás, vale {{ default }}."
+        },
+        "danger": {
+          "title": "Zona de peligro",
+          "summary": "Archivar o dar de baja el curso"
+        }
+      }
     },
     "settingsForm": {
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",
+      "displayNamePlaceholder": "Ej. PROGRAMACION-IV-2026",
+      "displayNameCount": "{{ used }} de {{ max }} caracteres",
       "visibility": "Quién puede ver el curso",
       "shortDescription": "Descripción corta",
       "shortDescriptionPlaceholder": "Breve resumen de la materia / curso (se ve en las tarjetas)",
@@ -8673,7 +8718,8 @@
       "enrollmentDeadline": "Fecha límite de inscripción",
       "maxStudents": "Cupo máximo de alumnos",
       "maxStudentsPlaceholder": "Sin límite",
-      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo (hasta {{ max }}).",
+      "enrollmentHint": "Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo definís, los alumnos pueden inscribirse mientras el curso esté activo.",
+      "maxStudentsHint": "Entre 1 y {{ max }}. Si lo dejás vacío, el curso admite hasta {{ max }} alumnos activos.",
       "errors": {
         "maxLength": "Usá como máximo {{ max }} caracteres.",
         "datesRequired": "Completá la fecha de inicio y la de fin.",

@@ -7445,7 +7445,6 @@
         "legend": "Invitations",
         "linkTtl": "Link validity (hours)",
         "alertDays": "Days before notifying the professor",
-        "hint": "The invitation link expires after {{ linkTtl }} hours (between {{ minLinkTtl }} and {{ maxLinkTtl }}; default {{ defaultLinkTtl }}). The professor is notified after {{ alertDays }} days without completion (between {{ minAlertDays }} and {{ maxAlertDays }}; default {{ defaultAlertDays }}).",
         "linkTtlError": "Enter an integer between {{ min }} and {{ max }}.",
         "alertDaysError": "Enter an integer between {{ min }} and {{ max }}."
       }
@@ -8029,6 +8028,8 @@
       "subject": "Subject: {{ name }}",
       "teachingTeam": "Teaching team",
       "teachingTeamLabel": "Teaching team:",
+      "showMoreTeam": "Show more",
+      "showLessTeam": "Show less",
       "you": "(you)",
       "code": "Code:",
       "copyCodeAria": "Copy invitation code: {{ code }}",
@@ -8196,7 +8197,7 @@
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
-      "newNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
+      "newNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
       "gitOrg": "GitHub organization (optional)",
       "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
@@ -8225,7 +8226,7 @@
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
       "courseName": "Course name (optional)",
-      "courseNamePlaceholder": "E.g. PROGRAMMING4-{{ year }}",
+      "courseNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",
       "color": "Color",
@@ -8537,49 +8538,47 @@
         "configuration": "Configuration",
         "parameters": "Parameters"
       },
-      "intro": "Customize how this course is identified and run: name, descriptions, color, modality, course dates, enrollment period and student capacity.",
+      "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
         "ACTIVE": "Active",
         "ARCHIVED": "Archived",
         "DRAFT": "Draft"
       },
       "readOnlyTitle": "Read only",
-      "savedTitle": "Settings saved",
-      "savedBody": "Your changes were saved successfully.",
-      "saveErrorTitle": "Couldn't save",
       "clonedTitle": "Course cloned",
       "cloneErrorTitle": "Couldn't clone the course",
       "activatedTitle": "Course activated",
       "activateErrorTitle": "Couldn't activate the course",
       "activateHelpAi": "Check the roster and the calibration before trying again.",
       "activateHelp": "Check the roster before trying again.",
-      "aiSavedBody": "The change was saved successfully.",
-      "aiErrorTitle": "Couldn't change AI usage",
       "archivedTitle": "Course archived",
       "archivedBody": "The course is now archived and read-only.",
       "archiveErrorTitle": "Couldn't archive the course",
       "deleteErrorTitle": "Couldn't remove the course",
-      "actionsTitle": "Course actions",
-      "actionsDesc": "Lifecycle and cloning operations for this course.",
       "clone": "Clone this course",
       "delete": "Remove this course",
-      "activationTitle": "Activation",
       "activationCopy": "Activating the course generates the invitation code and makes it available for the start of classes, {{ ai }}.",
       "activationWithAi": "with AI usage enabled",
       "activationWithoutAi": "without AI usage",
       "requirementsAria": "Requirements to activate the course",
+      "requirementState": {
+        "met": "Done",
+        "unmet": "Missing",
+        "checking": "Checking…",
+        "unknown": "Couldn't check"
+      },
       "requirements": {
-        "draft": "The course must be in Draft status.",
         "roster": "The roster must have at least one active student.",
         "calibration": "The AI calibration must be approved."
       },
       "activate": "Activate course",
       "activateNoPermission": "Only the Manager or a professor with edit permission can do this.",
-      "notDraft": "The course is no longer in Draft status.",
       "aiTitle": "Artificial intelligence",
       "aiDesc": "Enable or disable AI usage in this course.",
       "aiSwitch": "Use AI",
-      "aiBlocked": "To enable AI, the subject's AI calibration must be approved.",
+      "aiBlocked": "To activate the course, the AI calibration must be approved.",
+      "aiBlockedActive": "To enable AI in an active course, the AI calibration must be approved.",
+      "activateUnsaved": "Save or discard your changes before activating the course.",
       "aiEnabled": "AI enabled",
       "aiDisabled": "AI disabled",
       "activateModalTitle": "Activate course",
@@ -8621,12 +8620,58 @@
         "conflict": "The course can't be removed in its current status.",
         "generic": "Couldn't remove the course. Try again in a few minutes."
       },
-      "aiKeysLink": "Course AI keys and models"
+      "aiKeysLink": "Course AI keys and models",
+      "saveBar": {
+        "aria": "Save the settings",
+        "unsaved": "You have unsaved changes",
+        "saved": "Changes saved"
+      },
+      "sections": {
+        "general": {
+          "title": "General information",
+          "tags": "{{ count }} tags"
+        },
+        "appearance": {
+          "title": "Appearance",
+          "custom": "Custom"
+        },
+        "schedule": {
+          "title": "Course dates and schedule"
+        },
+        "enrollment": {
+          "title": "Enrollment and invitations",
+          "open": "Open",
+          "closed": "Closed",
+          "opensOn": "Opens on {{ date }}",
+          "maxSummary": "Capacity {{ max }}",
+          "linkTtlHint": "Between {{ min }} and {{ max }} hours. If you leave it, it lasts {{ default }} hours."
+        },
+        "integrations": {
+          "title": "Integrations",
+          "none": "No connected services",
+          "one": "1 connected service",
+          "many": "{{ count }} connected services"
+        },
+        "ai": {
+          "title": "Artificial intelligence"
+        },
+        "advanced": {
+          "title": "Advanced settings",
+          "summary": "Enrollment alert after {{ days }} days",
+          "alertDaysHint": "Days without finishing the enrollment before you are alerted. Between {{ min }} and {{ max }}; if you leave it, it is {{ default }}."
+        },
+        "danger": {
+          "title": "Danger zone",
+          "summary": "Archive or remove the course"
+        }
+      }
     },
     "settingsForm": {
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
+      "displayNamePlaceholder": "E.g. PROGRAMACION-IV-2026",
+      "displayNameCount": "{{ used }} of {{ max }} characters",
       "visibility": "Who can see the course",
       "shortDescription": "Short description",
       "shortDescriptionPlaceholder": "Brief summary of the subject / course (shown on cards)",
@@ -8654,7 +8699,8 @@
       "enrollmentDeadline": "Enrollment deadline",
       "maxStudents": "Maximum number of students",
       "maxStudentsPlaceholder": "No limit",
-      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active (up to {{ max }}).",
+      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active.",
+      "maxStudentsHint": "Between 1 and {{ max }}. If you leave it empty, the course accepts up to {{ max }} active students.",
       "errors": {
         "maxLength": "Use at most {{ max }} characters.",
         "datesRequired": "Fill in the start and end dates.",
