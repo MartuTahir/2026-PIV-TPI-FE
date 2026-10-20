@@ -14862,5 +14862,97 @@
     "alerts": {
       "noun": "alerts"
     }
+  },
+  "surveys": {
+    "header": {
+      "institution": "National Technological University",
+      "faculty": "Córdoba Regional Faculty",
+      "defaultTitle": "Satisfaction Survey",
+      "subject": "Subject",
+      "anonymityTitle": "100% Anonymous Survey",
+      "anonymityText": "Your responses are strictly confidential and consolidated in aggregate to guarantee your anonymity."
+    },
+    "banner": {
+      "title": "Pending academic evaluation",
+      "description": "You have a mandatory survey to complete for {{ course }}.",
+      "action": "Complete evaluation"
+    },
+    "list": {
+      "title": "Course Evaluations",
+      "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
+      "loading": "Loading pending surveys...",
+      "errorTitle": "Error loading surveys",
+      "retry": "Retry",
+      "emptyTitle": "You're all caught up!",
+      "emptyDescription": "You have no pending surveys to complete right now.",
+      "startSurvey": "Complete evaluation"
+    },
+    "respond": {
+      "title": "Satisfaction Survey",
+      "loading": "Loading evaluation form...",
+      "errorTitle": "Error loading evaluation",
+      "retry": "Retry",
+      "noProfessorsTitle": "No instructors assigned",
+      "noProfessorsText": "This section does not have instructors to evaluate.",
+      "textPlaceholder": "Write your feedback or suggestions here...",
+      "allCompleted": "All mandatory questions completed!",
+      "missingRequired": "You have {{ count }} mandatory questions remaining",
+      "prevStep": "Previous",
+      "nextStep": "Next",
+      "submit": "Submit evaluation",
+      "submitting": "Submitting...",
+      "successToastTitle": "Survey submitted successfully!",
+      "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
+      "errorToastTitle": "Error submitting evaluation",
+      "errorToastBody": "Please make sure all mandatory questions are answered and try again."
+    },
+    "matrix": {
+      "label": "Evaluation matrix",
+      "promptHeader": "Criterion",
+      "empty": "No questions in this category.",
+      "required": "Required"
+    },
+    "frequency": {
+      "label": "Frequency matrix",
+      "promptHeader": "Criterion"
+    },
+    "professor": {
+      "anonymous": "Confidential evaluation",
+      "criteriaAnswered": "criteria answered"
+    },
+    "nps": {
+      "notLikely": "Not likely at all",
+      "veryLikely": "Extremely likely"
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excellent",
+        "muyBueno": "Very Good",
+        "bueno": "Good",
+        "regular": "Fair",
+        "malo": "Poor",
+        "noContesta": "Doesn't know / Prefer not to say"
+      },
+      "frequency": {
+        "siempre": "Always",
+        "muchasVeces": "Often",
+        "aVeces": "Sometimes",
+        "casiNunca": "Rarely",
+        "nunca": "Never",
+        "noDeseaContestar": "Prefer not to say"
+      },
+      "importance": {
+        "muyImportante": "Very important",
+        "importante": "Important",
+        "pocoImportante": "Low importance",
+        "sinImportancia": "Not important",
+        "noDeseaContestar": "Prefer not to say"
+      }
+    },
+    "error": {
+      "loadTitle": "Error checking mandatory surveys",
+      "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
+      "retry": "Retry check"
+    }
   }
 }
