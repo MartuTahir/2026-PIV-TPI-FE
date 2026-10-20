@@ -265,10 +265,14 @@ const NON_RETRYABLE_FAILURES: readonly string[] = ['INSUFFICIENT_MATERIAL', 'INV
 export const isRetryableFailure = (failureCode: string | undefined): boolean =>
   !NON_RETRYABLE_FAILURES.includes(failureCode ?? '');
 
-/** A request's parameters, read in English whatever the case of the wire. The case converter keeps the snake_case key of each percent map, so both keys are accepted. */
+/**
+ * A request's parameters as the case converter leaves them: it keeps the snake_case key of the
+ * percent maps and of the focus topic, so both spellings are accepted.
+ */
 type WireParameters = GenerationRequestParameters & {
   type_percent?: TypePercent;
   difficulty_percent?: DifficultyPercent;
+  focus_topic?: string;
 };
 
 /**
@@ -287,6 +291,7 @@ export const parametersOf = (
     ...wire,
     typePercent: wire.typePercent ?? wire.type_percent,
     difficultyPercent: wire.difficultyPercent ?? wire.difficulty_percent,
+    focusTopic: wire.focusTopic ?? wire.focus_topic,
   };
 };
 /**

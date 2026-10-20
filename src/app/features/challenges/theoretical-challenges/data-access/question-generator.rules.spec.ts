@@ -479,3 +479,39 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     );
   });
 });
+
+describe('parameters as the case converter leaves them (HU92 CA4, review)', () => {
+  // The converter keeps the snake_case keys of `parameters` (type_percent, focus_topic) and converts their children.
+  const wire = {
+    type_percent: { multipleChoice: 100, trueFalse: 0, shortAnswer: 0, openAnswer: 0 },
+    difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+    documents: [{ documentId: 'doc-1' }],
+    focus_topic: 'normalización',
+    instructions: 'Preguntas cortas.',
+  } as unknown as GenerationRequestParameters;
+  const failed: GenerationRequest = {
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 5,
+    createdAt: '2026-10-10T10:00:00Z',
+    parameters: wire,
+  };
+
+  it('sends the focus topic again when the retry is built from the wire keys', () => {
+    expect(toRetryPayload(failed)).toEqual({
+      kind: 'THEORY',
+      totalQuestions: 5,
+      typePercent: { multipleChoice: 100, trueFalse: 0, shortAnswer: 0, openAnswer: 0 },
+      difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+      documents: [{ documentId: 'doc-1' }],
+      focusTopic: 'normalización',
+      instructions: 'Preguntas cortas.',
+    });
+  });
+
+  it('loads the focus topic into the adjusted form', () => {
+    expect(toAdjustedForm(failed, material)?.value.focusTopic).toBe('normalización');
+  });
+});
