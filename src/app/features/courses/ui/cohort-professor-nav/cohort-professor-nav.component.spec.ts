@@ -19,6 +19,7 @@ describe('CohortProfessorNavComponent', () => {
         provideSpanishI18n(),
         provideRouter([
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/community', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
           { path: 'courses/:cohortId/roster', component: DummyRouteComponent },
         ]),
@@ -44,10 +45,11 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(6);
+    expect(links.length).toBe(7);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
+    expect(textContent).toContain('Comunidad');
     expect(textContent).not.toContain('Chat');
     expect(textContent).toContain('Participantes');
     expect(textContent).not.toContain('Invitaciones');
@@ -67,12 +69,13 @@ describe('CohortProfessorNavComponent', () => {
     expect(participantsLink.getAttribute('aria-label')).toBe('Participantes');
   });
 
-  it('constructs correct routerLinks with cohortId including participants', () => {
+  it('constructs correct routerLinks with cohortId including participants and community', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(l => l.getAttribute('href'));
 
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/general'))).toBe(true);
+    expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/community'))).toBe(true);
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/participants'))).toBe(true);
   });
 
@@ -93,7 +96,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(generalLink.classList.contains('active')).toBe(false);
   });
 
-  it('shows a student content, their own attempts and their own attendance', () => {
+  it('shows a student content, community, their own attempts and their own attendance', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -104,9 +107,11 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/community',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
     ]);
+    expect(compiled.textContent).toContain('Comunidad');
     expect(compiled.textContent).toContain('Asistencias');
     expect(compiled.textContent).toContain('Mis intentos');
   });
