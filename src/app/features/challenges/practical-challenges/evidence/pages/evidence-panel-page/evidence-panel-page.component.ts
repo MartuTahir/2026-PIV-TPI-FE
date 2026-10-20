@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  afterRenderEffect,
   Component,
   ElementRef,
   computed,
@@ -22,6 +23,8 @@ import {
   GenericIcon,
   GenericPageLoading,
   GenericText,
+  GenericTabs,
+  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -36,12 +39,14 @@ import {
   TimelineItem,
 } from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
+import { EvidenceStudentService } from '../../data-access/evidence-student.service';
 import {
   evidenceErrorSlug,
   evidenceErrorStatus,
   resolveEvidencePanelState,
 } from '../../evidence-panel.state';
 
+import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-review-marks.component';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
@@ -53,6 +58,13 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
+import {
+  evidenceReviewSignals,
+  evidenceReviewSignalTone,
+} from '../../data-access/evidence-review-signals';
+import { EvidenceReviewSignalsComponent } from '../../ui/evidence-review-signals/evidence-review-signals.component';
+import { EvidenceChallengeInfoComponent } from '../evidence-challenge-info/evidence-challenge-info.component';
+import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 
 /**
  * The teacher evidence panel container (DSH-001, DSH-007). It resolves the panel
@@ -62,9 +74,12 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
  */
 @Component({
   selector: 'app-evidence-panel-page',
-  providers: [EvidenceTimelineSnapshot],
-  host: { '[attr.data-shell-panel]': "selectedItem() ? 'right' : null" },
+  providers: [EvidenceTimelineSnapshot, EvidenceAttemptInfoService],
+  host: { '[attr.data-shell-panel]': "activeTab() === 'marks' && selectedItem() ? 'right' : null" },
   imports: [
+    GenericTabs,
+    EvidenceReviewSignalsComponent,
+    EvidenceChallengeInfoComponent,
     GenericButton,
     GenericButtonStyle,
     RouterLink,
@@ -76,6 +91,7 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
     GenericText,
     TPipe,
     EvidenceSummaryHeaderComponent,
+    EvidenceReviewMarksComponent,
     EvidenceTimelineComponent,
     EvidenceTelemetryComponent,
   ],
@@ -146,60 +162,166 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
           @if (summary(); as data) {
             <app-evidence-summary-header
               [summary]="data"
+              [studentName]="studentName()"
               [timeRange]="selectedRange()"
               (flagClicked)="onFlagClicked($event)"
             />
-            <app-evidence-telemetry
-              [attemptId]="data.attemptId"
-              [fromTs]="telemetryRange().from"
-              [toTs]="telemetryRange().to"
-              [selectedRange]="selectedRange()"
-              (rangeChanged)="onRangeChanged($event)"
-              (recordedTypesChanged)="onRecordedTypesChanged($event)"
-              (referenceSelected)="onTelemetryReference($event)"
-              (recordsSelected)="onChartSelection($event)"
-            />
-          }
-          <generic-card class="evidence-page__timeline">
-            <section aria-labelledby="evidence-timeline-title">
-              <h2 #recordsTitle id="evidence-timeline-title" tabindex="-1">
-                {{ 'evidencePanel.timeline.title' | t }}
-              </h2>
-              @if (chartSelection()) {
-                <div class="evidence-page__selection" role="status" aria-live="polite">
-                  <p>{{ selectionLabel() }}</p>
-                  <generic-button variant="ghost" size="sm" (click)="clearChartSelection()">
-                    {{ 'evidencePanel.dashboard.clearFilters' | t }}
-                  </generic-button>
-                </div>
-              }
-              <app-evidence-timeline
-                [items]="items()"
-                [gaps]="visibleGaps()"
-                [typeFilter]="typeFilter()"
-                [typeSelections]="typeSelections()"
-                [groupSelections]="groupSelections()"
-                [availableTypes]="recordedTypes()"
-                [timeRange]="chartSelection()?.eventId ? null : selectedRange()"
-                [confidenceFilter]="confidenceFilter()"
-                [loading]="loading()"
-                [hasMore]="hasMore()"
-                [pageFailed]="pageFailed()"
-                [highlightEventId]="highlightEventId()"
-                [selectedItem]="selectedItem()"
-                [detailState]="detailState()"
-                [detailPayload]="detailPayload()"
-                [detailAudit]="detailAudit()"
-                (filtersChanged)="onFiltersChanged($event)"
-                (loadMore)="loadNextPage()"
-                (retryPage)="loadNextPage(true)"
-                (detailRequested)="onDetailRequested($event)"
-                (rowSelected)="onRowSelected()"
-                (detailClosed)="onDetailClosed()"
-                (detailRetry)="onDetailRetry()"
-              />
+            <generic-tabs idPrefix="professor-review" [tabs]="tabs()" [(activeId)]="activeTab" />
+            <section
+              class="evidence-tab"
+              role="tabpanel"
+              id="professor-review-panel-summary"
+              aria-labelledby="professor-review-tab-summary"
+              [hidden]="activeTab() !== 'summary'"
+              tabindex="0"
+            >
+              <header class="tab-intro tpi-sr-only">
+                <h2>{{ 'evidencePanel.tabs.summary.title' | t }}</h2>
+              </header>
+              <div class="summary-dashboard">
+                <aside
+                  class="summary-review"
+                  [attr.aria-label]="'evidencePanel.tabs.overview.title' | t"
+                >
+                  <h3>{{ 'evidencePanel.tabs.overview.title' | t }}</h3>
+                  <dl class="summary-facts">
+                    <div>
+                      <dt>{{ 'evidencePanel.tabs.overview.sessions' | t }}</dt>
+                      <dd>{{ data.sessions.length }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'evidencePanel.tabs.overview.captures' | t }}</dt>
+                      <dd>{{ captureCount() }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'evidencePanel.tabs.overview.linked' | t }}</dt>
+                      <dd>{{ signals().eventCount }}</dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'evidencePanel.tabs.overview.gaps' | t }}</dt>
+                      <dd>{{ unexplainedGapCount() }}</dd>
+                    </div>
+                  </dl>
+                  <generic-callout
+                    [tone]="signalTone()"
+                    [title]="'evidencePanel.tabs.signalSummary' | t: { count: signals().count }"
+                  >
+                    {{ 'evidencePanel.tabs.signalScope' | t }}
+                  </generic-callout>
+                  <div class="tab-actions">
+                    <generic-button variant="primary" (click)="openTab('marks')">
+                      {{ 'evidencePanel.tabs.openMarks' | t }}
+                    </generic-button>
+                    <generic-button variant="secondary" (click)="openTab('challenge')">
+                      {{ 'evidencePanel.tabs.openChallenge' | t }}
+                    </generic-button>
+                  </div>
+                </aside>
+                <app-evidence-telemetry
+                  [showReviewSignals]="false"
+                  [attemptId]="data.attemptId"
+                  [eventMetadata]="eventMetadata()"
+                  [fromTs]="telemetryRange().from"
+                  [toTs]="telemetryRange().to"
+                  [selectedRange]="selectedRange()"
+                  (rangeChanged)="onRangeChanged($event)"
+                  (recordedTypesChanged)="onRecordedTypesChanged($event)"
+                  (referenceSelected)="onTelemetryReference($event)"
+                  (recordsSelected)="onChartSelection($event)"
+                />
+              </div>
             </section>
-          </generic-card>
+            <section
+              class="evidence-tab"
+              role="tabpanel"
+              id="professor-review-panel-challenge"
+              aria-labelledby="professor-review-tab-challenge"
+              [hidden]="activeTab() !== 'challenge'"
+              tabindex="0"
+            >
+              <header class="tab-intro">
+                <h2>{{ 'evidencePanel.tabs.challenge.title' | t }}</h2>
+                <p>{{ 'evidencePanel.tabs.challenge.description' | t }}</p>
+              </header>
+              @if (challengeInfoRequested()) {
+                <app-evidence-challenge-info [attemptId]="data.attemptId" />
+              }
+            </section>
+          }
+          <section
+            class="evidence-tab"
+            role="tabpanel"
+            id="professor-review-panel-marks"
+            aria-labelledby="professor-review-tab-marks"
+            [hidden]="activeTab() !== 'marks'"
+            tabindex="0"
+          >
+            <header class="tab-intro">
+              <h2>{{ 'evidencePanel.tabs.marks.title' | t }}</h2>
+              <p>{{ 'evidencePanel.tabs.marks.description' | t }}</p>
+            </header>
+            <app-evidence-review-signals
+              [flags]="summary()?.flags ?? []"
+              [metadata]="eventMetadata()"
+              (eventSelected)="onTelemetryReference($event)"
+            />
+            <generic-card class="evidence-page__timeline">
+              <section aria-labelledby="evidence-timeline-title">
+                <h2 #recordsTitle id="evidence-timeline-title" tabindex="-1">
+                  {{ 'evidencePanel.timeline.title' | t }}
+                </h2>
+                <p class="tab-description">{{ 'evidencePanel.tabs.captureScope' | t }}</p>
+                @if (chartSelection()) {
+                  <div class="evidence-page__selection" role="status" aria-live="polite">
+                    <p>{{ selectionLabel() }}</p>
+                    <generic-button variant="ghost" size="sm" (click)="clearChartSelection()">
+                      {{ 'evidencePanel.dashboard.clearFilters' | t }}
+                    </generic-button>
+                  </div>
+                }
+                <app-evidence-timeline
+                  [items]="items()"
+                  [gaps]="visibleGaps()"
+                  [typeFilter]="typeFilter()"
+                  [typeSelections]="typeSelections()"
+                  [groupSelections]="groupSelections()"
+                  [availableTypes]="recordedTypes()"
+                  [timeRange]="chartSelection()?.eventId ? null : selectedRange()"
+                  [confidenceFilter]="confidenceFilter()"
+                  [loading]="loading()"
+                  [hasMore]="hasMore()"
+                  [pageFailed]="pageFailed()"
+                  [highlightEventId]="highlightEventId()"
+                  [selectedItem]="selectedItem()"
+                  [detailState]="detailState()"
+                  [detailPayload]="detailPayload()"
+                  [detailAudit]="detailAudit()"
+                  (filtersChanged)="onFiltersChanged($event)"
+                  (loadMore)="loadNextPage()"
+                  (retryPage)="loadNextPage(true)"
+                  (detailRequested)="onDetailRequested($event)"
+                  (rowSelected)="onRowSelected()"
+                  (detailClosed)="onDetailClosed()"
+                  (detailRetry)="onDetailRetry()"
+                />
+              </section>
+            </generic-card>
+
+            @if (intentoId(); as marked) {
+              <generic-card class="evidence-page__marks">
+                <app-evidence-review-marks
+                  [eventMetadata]="eventMetadata()"
+                  (eventSelected)="onTelemetryReference($event)"
+                  [attemptId]="marked"
+                  [selectedFact]="selectedItem()"
+                  [candidates]="citationCandidates()"
+                  [hasMoreCandidates]="hasMoreCitationCandidates()"
+                  [candidatesLoading]="loading()"
+                  (moreCandidates)="loadNextPage(true)"
+                />
+              </generic-card>
+            }
+          </section>
         </div>
       }
     }
@@ -215,6 +337,91 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
       flex-direction: column;
       gap: var(--page-gap);
       width: 100%;
+    }
+    .evidence-tab:not([hidden]) {
+      display: grid;
+      gap: var(--page-gap);
+      min-width: 0;
+    }
+    .evidence-tab[hidden] {
+      display: none;
+    }
+    .tab-intro h2 {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: var(--fs-h2);
+    }
+    .tab-intro p,
+    .tab-description {
+      margin: var(--space-2) 0 0;
+      max-width: 70ch;
+      color: var(--tpi-text-secondary);
+    }
+    .tab-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+    }
+    .summary-dashboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+      align-items: stretch;
+      gap: var(--space-4);
+    }
+    .summary-dashboard > app-evidence-telemetry {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .summary-review {
+      grid-column: 2;
+      display: grid;
+      gap: var(--space-4);
+      min-width: 0;
+      align-content: space-between;
+    }
+    .summary-review h3 {
+      margin: 0;
+      font-size: var(--fs-h3);
+      font-family: var(--font-ui);
+    }
+    .summary-facts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-4);
+      margin: 0;
+    }
+    .summary-facts div {
+      min-width: 0;
+      border-bottom: 1px solid var(--tpi-border);
+      padding-bottom: var(--space-3);
+    }
+    .summary-facts dt {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
+    .summary-facts dd {
+      margin: var(--space-1) 0 0;
+      font-size: var(--fs-h2);
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+    }
+    .summary-review .tab-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    @media (max-width: 60rem) {
+      .summary-dashboard {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .summary-review,
+      .summary-dashboard > app-evidence-telemetry {
+        grid-column: auto;
+        grid-row: auto;
+      }
+      .summary-review .tab-actions {
+        flex-direction: row;
+        align-items: center;
+      }
     }
     .evidence-back {
       gap: var(--space-2);
@@ -257,8 +464,44 @@ export class EvidencePanelPageComponent {
   readonly cohortId = input<string>();
   readonly studentId = input<string>();
   readonly challengeId = input<string>();
+  readonly activeTab = linkedSignal<string | undefined, string>({
+    source: this.intentoId,
+    computation: () => 'summary',
+  });
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return ['summary', 'challenge', 'marks'].map(id => ({
+      id,
+      label: this.i18n.t(`evidencePanel.tabs.${id}.title`),
+    }));
+  });
+  readonly signals = computed(() => evidenceReviewSignals(this.summary()?.flags ?? []));
+  readonly captureCount = computed(() => {
+    const counts = this.summary()?.confidenceCounts;
+    return counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
+  });
+  readonly unexplainedGapCount = computed(
+    () => this.summary()?.gaps.filter(gap => gap.status === 'UNEXPLAINED').length ?? 0,
+  );
+  readonly signalTone = computed(() => evidenceReviewSignalTone(this.signals().count));
+  readonly challengeInfoRequested = linkedSignal({
+    source: () => ({ id: this.intentoId(), tab: this.activeTab() }),
+    computation: (source, previous): boolean =>
+      source.tab === 'challenge' || (previous?.source.id === source.id && previous?.value === true),
+  });
+  private readonly pendingRecordsFocus = signal(false);
+  private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  openTab(id: string): void {
+    if (!['summary', 'challenge', 'marks'].includes(id)) return;
+    this.activeTab.set(id);
+    this.hostElement.nativeElement
+      .querySelector<HTMLElement>(`#professor-review-tab-${id}`)
+      ?.focus();
+  }
 
   private readonly service = inject(EvidencePanelService);
+  private readonly students = inject(EvidenceStudentService);
   private readonly snapshot = inject(EvidenceTimelineSnapshot);
   private readonly i18n = inject(I18nPort);
   private readonly recordsTitle = viewChild<ElementRef<HTMLElement>>('recordsTitle');
@@ -277,12 +520,19 @@ export class EvidencePanelPageComponent {
   readonly selectionLabel = computed(() => {
     const selection = this.chartSelection();
     if (!selection) return '';
+    if (selection.eventId) {
+      const event = this.snapshot.items().find(item => item.eventId === selection.eventId);
+      return this.i18n.t('evidencePanel.linkedEvents.selection', {
+        name: event
+          ? evidenceEventText(this.i18n, event.type)
+          : this.i18n.t('evidencePanel.linkedEvents.title'),
+      });
+    }
     const parts: string[] = [];
     if (selection.type) parts.push(evidenceEventText(this.i18n, selection.type));
     if (selection.origin) parts.push(evidenceValueText(this.i18n, 'source', selection.origin));
     if (selection.outcome)
       parts.push(this.i18n.t(`evidencePanel.charts.outcomes.${selection.outcome}`));
-    if (selection.eventId) parts.push(this.i18n.t('evidencePanel.dashboard.sourceRecord'));
     if (selection.sessionId) parts.push(this.i18n.t('evidencePanel.dashboard.selectedSession'));
     return this.i18n.t('evidencePanel.dashboard.appliedFilters', {
       filters: parts.length ? parts.join(' · ') : this.i18n.t('evidencePanel.dashboard.allEvents'),
@@ -336,6 +586,13 @@ export class EvidencePanelPageComponent {
       );
     });
   });
+  readonly citationCandidates = computed(() =>
+    this.usesRemoteTimeline() ? this.items() : this.localItems(),
+  );
+  readonly eventMetadata = computed(() => this.snapshot.items());
+  readonly hasMoreCitationCandidates = computed(() =>
+    this.usesRemoteTimeline() ? this.hasMore() : !this.snapshot.complete(),
+  );
 
   /** The event id to highlight and scroll to, set when a flag is clicked. */
   readonly highlightEventId = signal<string | null>(null);
@@ -375,6 +632,24 @@ export class EvidencePanelPageComponent {
 
   /** The current summary value, or undefined when the resource has no value. */
   readonly summary = computed(() => this.service.summaryValue);
+  private readonly studentIdentity = computed(() => {
+    const summary = this.summary();
+    return this.state() === 'ready' &&
+      summary &&
+      summary.attemptId === this.intentoId() &&
+      summary.studentId &&
+      summary.courseCohortId
+      ? {
+          attemptId: summary.attemptId,
+          studentId: summary.studentId,
+          cohortId: summary.courseCohortId,
+        }
+      : undefined;
+  });
+  private readonly studentResource = this.students.nameResource(this.studentIdentity);
+  readonly studentName = computed(() =>
+    this.studentIdentity() && this.studentResource.hasValue() ? this.studentResource.value() : null,
+  );
   /** Historical windows end at closure, not at an empty current-time window. */
   readonly telemetryRange = computed(() => {
     return evidenceDefaultRange(this.summary()?.sessions ?? [], Date.now());
@@ -434,6 +709,14 @@ export class EvidencePanelPageComponent {
   );
 
   constructor() {
+    afterRenderEffect(() => {
+      if (!this.pendingRecordsFocus() || this.activeTab() !== 'marks') return;
+      const title = this.recordsTitle()?.nativeElement;
+      if (!title) return;
+      title.focus();
+      title.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      this.pendingRecordsFocus.set(false);
+    });
     effect(() => {
       const attemptId = this.intentoId();
       // Reset the timeline and close the detail whenever the attempt changes:
@@ -697,6 +980,8 @@ export class EvidencePanelPageComponent {
    * @param flag the flag that was clicked
    */
   onFlagClicked(flag: EvidenceFlag): void {
+    this.activeTab.set('marks');
+    this.pendingRecordsFocus.set(true);
     const targetEventId = flag.evidenceEventIds[0];
     if (!targetEventId) {
       return;
@@ -737,31 +1022,13 @@ export class EvidencePanelPageComponent {
   /** References only select timeline context; payload remains an explicit, authorized action. */
   onTelemetryReference(eventId: string): void {
     if (!EVIDENCE_UUID.test(eventId)) return;
-    if (
-      this.typeFilter() ||
-      this.typeSelections().length ||
-      this.groupSelections().length ||
-      this.confidenceFilter() ||
-      this.chartSelection()
-    ) {
-      this.chartSelection.set(null);
-      this.service.clearTimelineQuery();
-      this.typeFilter.set(null);
-      this.typeSelections.set([]);
-      this.groupSelections.set([]);
-      this.confidenceFilter.set(null);
-      this.resetTimeline();
-    }
-    this.highlightEventId.set(eventId);
-    this.timeline()?.showExternalSelection();
-    if (!this.items().some(item => item.eventId === eventId)) {
-      this.searchTargetEventId = eventId;
-      this.revealSearchTarget(this.localItems(), this.snapshot.complete());
-    }
+    // Exact references must remain reachable even outside the selected chart range.
+    this.onChartSelection({ type: null, eventId });
   }
 
   /** A selection replaces the query before paging: never filter only the currently loaded rows. */
   onChartSelection(selection: EvidenceDrilldown): void {
+    this.activeTab.set('marks');
     this.service.clearTimelineQuery();
     this.resetDetail();
     this.resetTimeline();
@@ -774,8 +1041,7 @@ export class EvidencePanelPageComponent {
     this.timeline()?.showExternalSelection();
     this.highlightEventId.set(selection.eventId ?? null);
     this.loadFirstPage();
-    this.recordsTitle()?.nativeElement.focus();
-    this.recordsTitle()?.nativeElement.scrollIntoView({ block: 'start', behavior: 'instant' });
+    this.pendingRecordsFocus.set(true);
   }
 
   clearChartSelection(): void {

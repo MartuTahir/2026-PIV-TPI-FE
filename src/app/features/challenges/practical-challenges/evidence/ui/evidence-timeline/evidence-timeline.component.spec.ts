@@ -546,6 +546,30 @@ describe('EvidenceTimelineComponent', () => {
     ).toBe(true);
   });
 
+  it('keeps signal frames on chart markers and captured rows independently of selection', async () => {
+    render([
+      item({ eventId: 'evt-flagged', flagCodes: ['CLOCK_SKEW'] }),
+      item({ eventId: 'evt-plain', serverTs: '2026-01-01T00:01:00Z' }),
+    ]);
+    await renderRows(2);
+
+    const rows = (): NodeListOf<HTMLElement> =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.timeline__row');
+    expect(rows()[0].classList.contains('timeline__row--flagged')).toBe(true);
+    expect(rows()[1].classList.contains('timeline__row--flagged')).toBe(false);
+    expect(component.eventDots().map(dot => dot.highlighted)).toEqual([true, false]);
+
+    fixture.componentRef.setInput('highlightEventId', 'evt-plain');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('highlightEventId', null);
+    fixture.detectChanges();
+
+    expect(rows()[0].classList.contains('timeline__row--flagged')).toBe(true);
+    expect(rows()[0].textContent).toContain('1 señal');
+    expect(rows()[1].classList.contains('timeline__row--highlighted')).toBe(false);
+    expect(component.eventDots().map(dot => dot.highlighted)).toEqual([true, false]);
+  });
+
   it('interleaves a time-anchored gap between the events around its window (DSH-003)', () => {
     render([
       item({ eventId: 'evt-a', serverTs: '2026-01-01T00:05:00Z' }),

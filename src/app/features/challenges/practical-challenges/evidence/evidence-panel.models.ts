@@ -42,6 +42,9 @@ export type FlagCode = KnownFlagCode | (string & {});
 /** The summary of an attempt (CON-502). */
 export interface EvidenceSummary {
   readonly attemptId: string;
+  /** Authorized attempt identity; never substitute navigation query parameters. */
+  readonly studentId?: string | null;
+  readonly courseCohortId?: string | null;
   readonly sessions: readonly EvidenceSession[];
   readonly chainVerdict: string;
   readonly gaps: readonly EvidenceGap[];

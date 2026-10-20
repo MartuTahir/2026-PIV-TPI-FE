@@ -171,6 +171,35 @@
     }
   },
   "practicalReview": {
+    "tabs": {
+      "summary": {
+        "title": "Summary",
+        "description": "Check the grade and result for this attempt. Submission review explains the feedback; Your submission shows the saved code and execution."
+      },
+      "review": {
+        "title": "Submission review",
+        "description": "Understand what was assessed and what you can improve. Technical correction, AI-use assessment and teacher marks are shown separately: they are not the same thing."
+      },
+      "technical": {
+        "title": "Your submission",
+        "description": "Inspect submitted files and available execution data. This is the saved submission, not later workspace changes."
+      },
+      "openReview": "Read feedback",
+      "openTechnical": "View your submission",
+      "markNotice": "A teacher mark is available",
+      "markNoticeBody": "Read its rationale and status in Submission review. The mark does not change your grade.",
+      "runScope": "These data describe available tests and execution resources; they do not measure time spent working or establish authorship.",
+      "noRun": "No execution data are published for this attempt. This does not mean that tests failed."
+    },
+    "reviewMark": {
+      "loadError": "We could not retrieve the teacher review",
+      "loadErrorBody": "This does not tell you whether a review mark exists. The published grade and technical correction are retrieved separately.",
+      "title": "The course marked this attempt",
+      "body": "The course marked this attempt for {{ motive }}.",
+      "grade": "The attempt grade did not change.",
+      "rationaleTitle": "The course's rationale",
+      "next": "The course will tell you how to give your account."
+    },
     "help": {
       "grade": {
         "title": "How to interpret your grade",
@@ -288,7 +317,7 @@
       "unavailable": "Technical feedback not available",
       "unavailableBody": "There is no technical feedback for this attempt.",
       "failed": "We could not load the technical feedback",
-      "failedBody": "The score above is still valid. Try again in a few moments.",
+      "failedBody": "This issue does not change the grade published in Summary. Try again in a few moments.",
       "pending": "The technical correction is pending",
       "pendingBody": "There is no technical quality or per-dimension breakdown yet. Any observations the grader already found appear below.",
       "noCompile": "The code did not compile",
@@ -339,6 +368,8 @@
     },
     "findings": {
       "title": "Findings",
+      "singleCasePassed": "The recorded test case passed",
+      "passedScope": "This result covers the tests recorded by the grader; it is neither a teacher review nor an additional grade.",
       "noText": "Observation without a description.",
       "line": "line {{ line }}"
     },
@@ -348,7 +379,7 @@
       "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "You passed all {{ total }} test cases.",
       "PRACTICAL_FEEDBACK_CASE_FAILED": "Case \"{{ caseName }}\" did not pass.",
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
-      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms."
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided."
     },
     "aiEvaluation": {
       "title": "AI-use evaluation",
@@ -391,7 +422,7 @@
       "title": "Code not available",
       "loading": "Loading the submitted code",
       "file": "File",
-      "readOnly": "Read-only: this is the frozen code of your submission.",
+      "readOnly": "Read-only: this is the code saved with the submission.",
       "empty": "The submission has no files to show.",
       "noSubmission": "This attempt has no saved submission.",
       "tooLarge": "The submission is too large to show here.",
@@ -559,7 +590,76 @@
     }
   },
   "evidencePanel": {
+    "tabs": {
+      "overview": {
+        "title": "At a glance",
+        "sessions": "Recorded sessions",
+        "captures": "Classified captures",
+        "linked": "Events with signals",
+        "gaps": "Unexplained gaps"
+      },
+      "summary": {
+        "title": "Summary",
+        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions."
+      },
+      "challenge": {
+        "title": "Challenge info",
+        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope."
+      },
+      "marks": {
+        "title": "Review marks",
+        "description": "Inspect signals, the complete capture timeline and table, then record a decision with rationale and citations. Events without signals remain available."
+      },
+      "signalSummary": "Automatic signals for this attempt: {{ count }}",
+      "signalScope": "Signals indicate where to look; they do not prove misconduct. Teacher marks are inspected and managed separately in Review marks.",
+      "openMarks": "Review signals, captures and marks",
+      "openChallenge": "Inspect challenge and submission",
+      "activity": "Explore recorded activity",
+      "activityHint": "Period charts for files, runs, tutor and capture continuity",
+      "captureScope": "The timeline and table represent the same authorized records. Filters narrow what you see without deleting captures. Open a record to inspect its content and cite it in a mark.",
+      "info": {
+        "attemptResult": "Attempt result",
+        "notSubmitted": "No submission has been recorded yet.",
+        "loadFailed": "This information could not be loaded",
+        "loadFailedBody": "The request failed, not the student's submission. Retry to check the actual state.",
+        "status": {
+          "completed": "Technical correction has finished.",
+          "pending": "Technical correction is still pending.",
+          "noCompile": "The submission could not be compiled. Read the findings for its cause.",
+          "error": "A technical problem occurred during evaluation; this does not mean the student's answer was incorrect.",
+          "unknown": "The service reported a correction state that cannot yet be interpreted."
+        },
+        "summaryUnavailable": "No technical result is available yet. Check its status and retry in Challenge info.",
+        "gradeScope": "This is the submission's technical result. The counted academic grade is available in the course grade breakdown.",
+        "requested": "Requested work",
+        "currentStatement": "Currently available instructions",
+        "statementScope": "Current instructions; they may differ from those available during this attempt.",
+        "noStatement": "No instructions are available.",
+        "contextError": "Challenge could not be read",
+        "contextErrorBody": "Instructions are unavailable or could not be loaded. Retry without losing the rest of the review.",
+        "delivered": "The submission",
+        "submissionScope": "Files come from the saved submission, never the student's current workspace.",
+        "submissionError": "Submission unavailable",
+        "submissionErrorBody": "No submission is available to inspect with your current access.",
+        "correction": "Technical score",
+        "correctionScope": "Technical quality describes this submission; it does not replace the counted academic grade. A technical failure does not necessarily mean the student solved the challenge incorrectly.",
+        "correctionError": "Correction unavailable",
+        "correctionErrorBody": "No correction is available to inspect with your current access yet. This does not mean the student failed.",
+        "technicalQuality": "Technical quality out of 100",
+        "pending": "No result published",
+        "rubricScope": "Criteria stored with this correction, not the current challenge configuration"
+      }
+    },
     "help": {
+      "reviewMarks": {
+        "step1": "A mark documents a teacher’s review with a reason, severity and rationale.",
+        "step2": "Once confirmed, the student can read the rationale; it does not change their grade."
+      },
+      "reviewFields": {
+        "motive": "The situation you want to document with the mark; you choose it, not the system.",
+        "severity": "The mark’s severity: observation, presumption or grave. Presumption and grave require at least two distinct events.",
+        "rationale": "Your explanation of the review and cited facts, between 20 and 2000 characters. The student reads it once you confirm the mark."
+      },
       "capture": {
         "title": "What evidence records",
         "step1": "Evidence brings together the available activity records for this attempt.",
@@ -792,6 +892,14 @@
         }
       }
     },
+    "linkedEvents": {
+      "selection": "Linked event: {{ name }}",
+      "title": "Linked events",
+      "open": "View in timeline",
+      "openNamed": "View in timeline: {{ name }} · {{ time }}",
+      "empty": "No individual events are linked.",
+      "unavailable": "Linked record details are unavailable"
+    },
     "charts": {
       "title": "Evidence overview",
       "intro": "A starting point for reviewing the attempt.",
@@ -847,10 +955,11 @@
       "refresh": "Refresh charts",
       "changeRange": "Filter the entire page by date and time",
       "rangeScope": "This range applies to charts, chronology and events.",
-      "rangeTitle": "UTC time range",
-      "from": "From (UTC)",
-      "to": "To (UTC)",
-      "rangeHint": "Choose dates and times in UTC, or a quick range relative to the attempt's end. Maximum: 24 hours.",
+      "rangeTitle": "Time range (local time)",
+      "localRangeTitle": "Period in your time zone ({{ zone }})",
+      "from": "From (local time)",
+      "to": "To (local time)",
+      "rangeHint": "Choose dates and times in your time zone, or a quick range relative to the attempt's end. Maximum: 24 hours.",
       "rangeError": "Select both dates and times, with the start before the end and a maximum range of 24 hours.",
       "presets": "Quick attempt ranges",
       "entireAttempt": "Entire attempt",
@@ -858,9 +967,35 @@
       "lastHour": "Final hour of attempt",
       "customRange": "Custom range",
       "autoRefresh": "Charts update automatically every 30 seconds while this tab is visible.",
-      "hour": "Hour (UTC)",
+      "hour": "Local hour",
       "minute": "Minutes",
       "hourHint": "0–23, 24-hour format",
+      "localTime": "Local time",
+      "timeHint": "Choose a time in your time zone. The format depends on your browser.",
+      "reviewSignals": {
+        "priority": {
+          "info": "Automatic attempt signals",
+          "warning": "Attention: several signals to review",
+          "danger": "Prioritize review: more than 5 signals"
+        },
+        "found": "Review signals in this attempt: {{ count }} · Linked events: {{ events }}",
+        "empty": "No automatic review signals were detected in this attempt.",
+        "counts": "Signals: {{ count }} · Events: {{ events }}",
+        "chainReason": "These records have a continuity link that does not match the expected value. This is a sequence-integrity issue, not a conclusion about the content or the student's conduct.",
+        "notice": "This summary covers the entire attempt, not just the selected period. These signals may guide a review of possible copying or unauthorized use; they do not prove plagiarism or cheating. An event may appear in several signal types.",
+        "types": {
+          "chainBreak": "Inconsistent event sequence",
+          "unexplainedGap": "Unexplained gap in recorded activity",
+          "pushWithoutTelemetry": "Submission without prior recorded activity",
+          "pasteBurstVsAi": "Large paste shortly after an AI response",
+          "clockSkew": "Difference between sending and recording times",
+          "unexplainedDiffLines": "Changes without recorded editing",
+          "imageDigestMismatch": "Environment differs from configuration",
+          "deviceChanged": "Device change",
+          "egressBlocked": "Blocked unauthorized connection",
+          "unknown": "Other review signal"
+        }
+      },
       "minuteHint": "0–59",
       "chooseDate": "Choose date",
       "applyRange": "Apply to entire page",
@@ -871,6 +1006,70 @@
       "errorDetail": "Check the time range. Charts retry automatically every 30 seconds while this tab is visible; the evidence timeline remains available.",
       "contextTitle": "Sessions, sources and interpretation",
       "contextHint": "A summary of sessions, data sources and possible interruptions."
+    },
+    "review": {
+      "title": "Course review",
+      "marks": {
+        "title": "Review marks",
+        "notice": "A mark is a decision signed by a person, not an automatic signal. It does not change the attempt grade.",
+        "formTitle": "Mark the attempt",
+        "formSummary": "Motive, severity and rationale.",
+        "motive": "Motive",
+        "severity": "Severity",
+        "rationale": "Rationale",
+        "stateLabel": "Status",
+        "visibleToStudent": "Visible to the student",
+        "teacherOnly": "Visible to teachers only",
+        "citedEventsHint": "Inspect the events supporting this mark",
+        "rationaleHint": "Between 20 and 2000 characters. The student will read it.",
+        "cite": "Select events ({{ count }})",
+        "pickerTitle": "Events supporting the mark",
+        "search": "Search by event or content",
+        "clearSearch": "Clear search",
+        "selectedOnly": "Selected only",
+        "selectedCount": "Selected events: {{ count }} of a maximum of 100",
+        "matchCount": "Matching events: {{ count }}",
+        "done": "Done",
+        "loadMore": "Load more timeline events",
+        "eventType": "Event type",
+        "allEventTypes": "All types",
+        "pickerHint": "Search loaded events matching the timeline filters. Citations are preserved when searching, filtering or closing the panel. Use Selected only to review or remove them.",
+        "noCandidates": "No matching events. Check the search and filters; if more records are available, load more events.",
+        "events": "facts",
+        "citeHint": "A presumption or a grave mark needs at least two cited facts.",
+        "removeFact": "Remove citation",
+        "validationHint": "Choose a motive and severity, and write 20–2000 characters. Above an observation, cite two different facts. The student will see the rationale when you confirm.",
+        "error": "The mark could not be saved",
+        "errorDetail": "Check the rationale and the cited facts, and try again.",
+        "submit": "Mark and affirm",
+        "saving": "Saving the mark",
+        "loading": "Loading the review marks",
+        "emptyTitle": "No marks yet",
+        "emptyBody": "Automatic signals are not marks: a mark is written and signed by a professor.",
+        "factOne": "{{ count }} cited fact",
+        "factMany": "{{ count }} cited facts",
+        "confirm": "Affirm",
+        "appeal": "Mark as appealed",
+        "discard": "Discard"
+      },
+      "motive": {
+        "COPIA_EXTERNA": "Copy from outside the environment",
+        "USO_IA_NO_DECLARADO": "Undeclared AI use",
+        "SUPLANTACION": "Impersonation",
+        "EVIDENCIA_INCOMPLETA": "Unobserved work",
+        "OTRO": "Other motive"
+      },
+      "severity": {
+        "OBSERVACION": "Observation",
+        "PRESUNCION": "Presumption",
+        "GRAVE": "Grave"
+      },
+      "state": {
+        "ABIERTA": "Open",
+        "CONFIRMADA": "Affirmed",
+        "DESCARTADA": "Discarded",
+        "APELADA": "Appealed"
+      }
     },
     "catalog": {
       "sectionCount": "{{ title }} · {{ count }}",
@@ -1315,6 +1514,7 @@
       }
     },
     "detail": {
+      "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",
       "ariaAvailable": "View event details",
       "ariaErased": "View the erased-content notice",
       "ariaUnavailable": "Details unavailable",

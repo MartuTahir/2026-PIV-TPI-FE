@@ -5,7 +5,6 @@ import {
   GenericCallout,
   GenericCodeBlock,
   GenericDataList,
-  GenericDisclosure,
   GenericEmptyState,
   GenericSpinner,
   GenericText,
@@ -137,7 +136,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericCallout,
     GenericCodeBlock,
     GenericDataList,
-    GenericDisclosure,
     GenericEmptyState,
     GenericSpinner,
     GenericText,
@@ -468,26 +466,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 }
               }
               @case ('fields') {
-                @if (d.fields.length > 0) {
-                  <dl class="detail__fields">
-                    @for (field of d.fields; track field.key) {
-                      <div class="detail__field">
-                        <dt>{{ fieldLabel(field.key) }}</dt>
-                        @if (field.json) {
-                          <dd>
-                            <generic-code-block
-                              [code]="field.value"
-                              language="json"
-                              [showCopyButton]="false"
-                            />
-                          </dd>
-                        } @else {
-                          <dd class="detail__literal">{{ field.value }}</dd>
-                        }
-                      </div>
-                    }
-                  </dl>
-                }
+                <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
               }
             }
           }
@@ -511,11 +490,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                 </div>
                 <div class="detail__field">
                   <dt>{{ 'evidencePanel.detail.erased.erasedAt' | t }}</dt>
-                  <dd>{{ record.erasedAt }}</dd>
-                </div>
-                <div class="detail__field">
-                  <dt>{{ 'evidencePanel.detail.erased.actorId' | t }}</dt>
-                  <dd class="detail__mono">{{ record.actorId }}</dd>
+                  <dd>{{ timestamp(record.erasedAt) }}</dd>
                 </div>
               </dl>
             </section>
@@ -570,15 +545,6 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       <p class="detail__confidence">{{ drawerSubtitle() }}</p>
       @if (contextual()) {
         <p class="detail__confidence">{{ confidenceHelp() }}</p>
-      }
-
-      @if (technicalItems().length > 0) {
-        <generic-disclosure
-          [title]="'evidencePanel.detail.technical.title' | t"
-          [summary]="'evidencePanel.detail.technical.summary' | t"
-        >
-          <generic-data-list [items]="technicalItems()" [dense]="true" />
-        </generic-disclosure>
       }
     </section>
   `,
@@ -804,69 +770,6 @@ export class EvidenceEventDetailComponent {
     return items;
   });
 
-  /**
-   * The identifiers and hashes of the fact. They let someone verify the record;
-   * they do not help a professor decide, so they stay behind a closed disclosure
-   * instead of competing with the content.
-   */
-  readonly technicalItems = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    const detail = this.detail();
-    const items: GenericDataItem[] = [];
-    const add = (labelKey: string, value: string | number | undefined): void => {
-      if (value === undefined || value === '') {
-        return;
-      }
-      items.push({ label: this.fieldLabel(labelKey), value });
-    };
-    switch (detail.kind) {
-      case 'file-snapshot':
-        add('contentHash', detail.contentHash);
-        break;
-      case 'run-started':
-      case 'run-finished':
-        add('runId', detail.runId);
-        add('toolchainAlias', detail.toolchainAlias);
-        add('imageDigest', detail.imageDigest);
-        break;
-      case 'ai-request':
-        add('clientRequestId', detail.clientRequestId);
-        add('interactionKey', detail.interactionKey);
-        add('contextDigest', detail.contextDigest);
-        break;
-      case 'ai-response':
-        add('interactionKey', detail.interactionKey);
-        add('conversationId', detail.conversationId);
-        add('llmInteractionId', detail.llmInteractionId);
-        break;
-      case 'push-accepted':
-        add('oldSha', detail.oldSha ? this.shortSha(detail.oldSha) : undefined);
-        add('newSha', detail.newSha ? this.shortSha(detail.newSha) : undefined);
-        add('packBytes', detail.packBytes);
-        break;
-      case 'push-rejected':
-        add(
-          'claimedOldSha',
-          detail.claimedOldSha ? this.shortSha(detail.claimedOldSha) : undefined,
-        );
-        add(
-          'claimedNewSha',
-          detail.claimedNewSha ? this.shortSha(detail.claimedNewSha) : undefined,
-        );
-        break;
-      case 'editor-copy':
-      case 'editor-paste':
-        add('textHash', detail.textHash);
-        add('range', detail.range);
-        break;
-      default:
-        break;
-    }
-    if (detail.kind === 'editor-paste') {
-      add('recordedBytes', detail.recordedBytes);
-    }
-    return items;
-  });
   readonly confidenceHelp = computed(() => {
     this.i18n.lang();
     const confidence = this.item().confidence;
@@ -988,14 +891,5 @@ export class EvidenceEventDetailComponent {
   durationLabel(value: number): string {
     this.i18n.lang();
     return this.i18n.t('evidencePanel.detail.values.milliseconds', { value });
-  }
-
-  /**
-   * The short form of a git sha, as GitHub shows it.
-   * @param value the full sha
-   * @returns its first seven characters
-   */
-  shortSha(value: string): string {
-    return value.slice(0, 7);
   }
 }

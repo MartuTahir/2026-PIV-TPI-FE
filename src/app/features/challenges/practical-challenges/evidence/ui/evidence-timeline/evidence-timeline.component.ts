@@ -456,6 +456,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             [class.timeline__row--highlighted]="
               row.kind === 'item' && isRowHighlighted(row.item.eventId)
             "
+            [class.timeline__row--flagged]="row.kind === 'item' && row.item.flagCodes.length > 0"
           >
             @if (row.kind === 'gap') {
               <button
@@ -1055,6 +1056,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     /* The whole row is the selection control: clicking it marks its dot on the
        chart above (the mock's master-detail). */
     .timeline__row-hit {
+      font-family: var(--font-ui);
       display: flex;
       flex: 1 1 auto;
       min-width: 0;
@@ -1110,7 +1112,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       content: '';
     }
     /* Dashed frame: the shape, not only the warning color, tells it apart from the selection. */
-    .timeline__row--highlighted {
+    .timeline__row--highlighted,
+    .timeline__row--flagged {
       background: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface));
       box-shadow: inset 3px 0 0 var(--tpi-warning);
       outline: 2px dashed var(--tpi-warning);
@@ -1143,6 +1146,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       white-space: nowrap;
     }
     .timeline__summary {
+      font-family: var(--font-ui);
       margin: 0.125rem 0;
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -1154,7 +1158,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-weight: 600;
     }
     .timeline__subject {
-      font-family: var(--font-mono);
       overflow-wrap: anywhere;
     }
     .timeline__qualifier {
@@ -1167,6 +1170,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-size: var(--fs-small);
     }
     .timeline__labels {
+      font-family: var(--font-ui);
       display: flex;
       gap: 0.5rem;
       align-items: center;
@@ -1860,7 +1864,7 @@ export class EvidenceTimelineComponent {
           name: this.eventName(row.item.type),
           icon: TIMELINE_GROUP_ICONS[this.eventGroup(row.item.type)],
           selected: this.selectedTimelineRow() === rowIndex,
-          highlighted: this.isRowHighlighted(row.item.eventId),
+          highlighted: row.item.flagCodes.length > 0 || this.isRowHighlighted(row.item.eventId),
           ariaLabel: `${this.rowLabel(row)} · ${this.timestamp(row.item.serverTs)}`,
         };
       })

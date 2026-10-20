@@ -136,6 +136,10 @@ describe('PracticalReviewPageComponent', () => {
     http
       .match(req => req.url.includes('/courses/'))
       .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
+    // The review-mark warning reads the attempt's mark; most attempts have none.
+    http
+      .match(req => req.url.includes('/review-mark'))
+      .forEach(req => req.flush(null, { status: 204, statusText: 'No Content' }));
   };
 
   /** Opens the page with a visible grade and answers the Motor reads. */
@@ -147,6 +151,50 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  it('provides three associated panels and preserves the code selection when switching tabs', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(3);
+    expect(root.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
+    for (const tab of root.querySelectorAll('[role="tab"]')) {
+      expect(
+        root
+          .querySelector('#' + tab.getAttribute('aria-controls'))
+          ?.getAttribute('aria-labelledby'),
+      ).toBe(tab.id);
+    }
+    const component = fixture.componentInstance;
+    component.selectTab('technical');
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'submission/files'))
+      .flush({ attempt_id: 'a1', files: [{ path: 'Main.java', content: 'class Main {}' }] });
+    await tick();
+    const code = root.querySelector('app-submitted-code');
+    component.selectTab('summary');
+    await tick();
+    component.selectTab('technical');
+    await tick();
+    expect(root.querySelector('app-submitted-code')).toBe(code);
+    expect(component.selectedPath()).toBe('Main.java');
+    http.expectNone(PRACTICAL('a1', 'submission/files'));
+    component.selectTab('review');
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+      .flush({}, { status: 404, statusText: 'Not found' });
+    await tick();
+    expect(root.querySelector<HTMLElement>('#student-review-panel-review')?.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>('#student-review-panel-technical')?.hidden).toBe(true);
+    component.selectTab('unknown');
+    expect(component.activeTab()).toBe('review');
+  });
 
   it('loads AI evaluation on disclosure, retries failures and resets it on another attempt', async () => {
     await openReady();
@@ -274,7 +322,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
   });
 
-  it('keeps six attempts individually navigable and marks only the current one', async () => {
+  it('shows only the selected attempt even when the challenge has six attempts', async () => {
     await openReady(
       Array.from({ length: 6 }, (_, index) => listRow(`a${index + 1}`, index + 1, 75)),
     );
@@ -284,12 +332,8 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: false });
     await tick();
     const timeline = (fixture.nativeElement as HTMLElement).querySelector('app-attempt-timeline');
-    expect(timeline?.querySelectorAll('li.step')).toHaveLength(6);
-    expect(timeline?.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-    expect(timeline?.querySelectorAll('a.entry')).toHaveLength(5);
-    expect(timeline?.querySelector<HTMLAnchorElement>('a.entry')?.getAttribute('href')).toBe(
-      '/attempts/a2/review?challengeId=c1',
-    );
+    expect(timeline).toBeNull();
+    expect(fixture.componentInstance.attemptNumber()).toBe(1);
   });
 
   it('returns to the same course and challenge when opened from its own history', async () => {
@@ -513,10 +557,13 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(fixture.componentInstance.current()?.attemptId).toBe('a1');
     expect(text()).toContain('practicalReview.findings.title');
+    http
+      .expectOne(PRACTICAL('a1', 'review-mark'))
+      .flush(null, { status: 204, statusText: 'No Content' });
     http.expectNone(() => true);
   });
 
-  it('prioritizes the selected grade and verdict while keeping secondary information collapsed', async () => {
+  it('shows selected grade and verdict without duplicate counted grades or nested disclosures', async () => {
     await openReady([listRow('a1', 1, 75), listRow('a2', 2, 60)]);
     http.expectOne(PRACTICAL('a1', 'correction')).flush(correction('a1'));
     http
@@ -533,14 +580,10 @@ describe('PracticalReviewPageComponent', () => {
     const disclosures = Array.from(
       host.querySelectorAll<HTMLDetailsElement>('generic-disclosure details'),
     );
-    expect(disclosures).toHaveLength(3);
-    expect(disclosures.every(disclosure => !disclosure.open)).toBe(true);
-    expect(
-      host.querySelector('a[aria-label="practicalReview.timeline.previous"]')?.hasAttribute('href'),
-    ).toBe(false);
-    expect(
-      host.querySelector('a[aria-label="practicalReview.timeline.next"]')?.getAttribute('href'),
-    ).toBe('/attempts/a2/review?challengeId=c1');
+    expect(disclosures).toHaveLength(0);
+    expect(host.querySelector('generic-stat')).not.toBeNull();
+    expect(host.querySelector('[data-metric="counted"]')).toBeNull();
+    expect(host.querySelector('app-attempt-timeline')).toBeNull();
     http.expectNone(PRACTICAL('a1', 'submission/files'));
   });
 
@@ -553,9 +596,7 @@ describe('PracticalReviewPageComponent', () => {
       .flush({ attempt_id: 'a1', files_available: false });
     await tick();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('app-attempt-timeline li:nth-child(2) a')?.getAttribute('href')).toBe(
-      '/attempts/a2/review?challengeId=c1',
-    );
+    expect(host.querySelector('app-attempt-timeline')).toBeNull();
 
     attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
     await tick();
@@ -574,12 +615,8 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(fixture.componentInstance.view()).toBe('notCorrected');
     expect(text()).toContain('practicalReview.states.notCorrected.title');
-    expect(
-      host.querySelector('app-attempt-timeline li:nth-child(2) [aria-current="page"]'),
-    ).not.toBeNull();
-    expect(host.querySelector('app-attempt-timeline li:first-child a')?.getAttribute('href')).toBe(
-      '/attempts/a1/review?challengeId=c1',
-    );
+    expect(host.querySelector('app-attempt-timeline')).toBeNull();
+    expect(fixture.componentInstance.attemptNumber()).toBe(2);
     http.expectNone(PRACTICAL('a2', 'correction'));
     http.expectNone(PRACTICAL('a2', 'submission'));
   });
