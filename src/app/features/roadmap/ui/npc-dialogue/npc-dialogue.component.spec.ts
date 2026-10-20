@@ -23,13 +23,15 @@ describe('NpcDialogueComponent', () => {
   function render(frame: NpcDialogueFrame = FRAME): {
     fixture: ComponentFixture<NpcDialogueComponent>;
     el: HTMLElement;
+    body: HTMLButtonElement;
   } {
     const fixture = TestBed.createComponent(NpcDialogueComponent);
     fixture.componentRef.setInput('speaker', 'Zorg');
     fixture.componentRef.setInput('frame', frame);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el };
+    const body = el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!;
+    return { fixture, el, body };
   }
 
   it('types the text out and only then shows the code and the options', () => {
@@ -67,7 +69,7 @@ describe('NpcDialogueComponent', () => {
   it('hides generic "Chau" / "Bye" option button while keeping the close button', () => {
     const { fixture, el } = render({
       text: 'Nos vemos',
-      options: [{ id: 'bye', label: 'Chau' }],
+      options: [{ id: 'bye', label: 'Chau', hidden: true }],
     });
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
@@ -151,8 +153,9 @@ describe('NpcDialogueComponent', () => {
       const picked = listen(fixture);
       expect(picked).toEqual([]);
 
-      pressEnter();
+      const firstEnter = pressEnter();
       fixture.detectChanges();
+      expect(firstEnter.defaultPrevented).toBe(true);
       expect(el.querySelector('.npc-dialogue-text')?.textContent?.trim()).toBe(TALK.text);
       expect(picked).toEqual([]);
 
@@ -223,6 +226,8 @@ describe('NpcDialogueComponent', () => {
           ],
         });
         const body = el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!;
+        body.click();
+        fixture.detectChanges();
         return {
           fixture,
           options: Array.from(
@@ -286,6 +291,7 @@ describe('NpcDialogueComponent', () => {
             { id: 'bye', label: 'Todavía no' },
           ],
         });
+        body.focus();
         const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
           '.npc-dialogue',
         );
@@ -309,7 +315,16 @@ describe('NpcDialogueComponent', () => {
 
       it('keeps the focus in the dialogue after picking, when the next line replaces the options', async () => {
         const { fixture, options } = choices();
-        options[0].focus();
+        const picked: string[] = [];
+        fixture.componentInstance.choose.subscribe(id => picked.push(id));
+        const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+          '.npc-dialogue',
+        );
+        options[0].click();
+        fixture.detectChanges();
+        expect(picked).toEqual(['go']);
+        expect(document.activeElement).toBe(box);
+
         fixture.componentRef.setInput('frame', {
           text: 'Segunda línea',
           options: [{ id: 'next', label: 'Seguir' }],

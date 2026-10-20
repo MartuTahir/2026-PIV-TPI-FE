@@ -6923,8 +6923,6 @@
     "waitNote": "The medieval merchant's bazaar awaits you"
   },
   "market": {
-    "title": "Market",
-    "open": "OPEN",
     "pressAction": "Press",
     "enterShop": "or tap to enter the Market",
     "openMarket": "or tap to open the Market",
@@ -12353,6 +12351,7 @@
       "toTower": "I am off to the tower ⚔️",
       "quizPassed": "You already passed my challenge. Well done! If you want, you can try it again.",
       "retry": "Try again",
+      "annexAgain": "Read again {{ title }}",
       "quizOpen": "You have seen everything you need. Ready to solve «{{ title }}»?",
       "toQuiz": "Go to the challenge 🚀",
       "kindTheoretical": "theoretical",
@@ -12474,9 +12473,6 @@
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit"
-  },
-  "npcDialogue": {
-    "close": "Esc ✕"
   },
   "roadmapLabels": {
     "biome": {

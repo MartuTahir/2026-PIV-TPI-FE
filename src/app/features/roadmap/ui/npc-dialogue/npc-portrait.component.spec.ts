@@ -30,24 +30,26 @@ describe('NpcPortraitComponent', () => {
     const librarianChar: NpcCharacter = {
       name: 'Hernán',
       kind: 'adventurer',
-      role: 'librarian',
+      file: '',
       emoji: '🧙',
+      greeting: 'npc.greeting.archibaldo',
     };
     fixture.componentRef.setInput('character', librarianChar);
     fixture.detectChanges();
 
-    const canvas = (fixture.nativeElement as HTMLElement).querySelector<HTMLCanvasElement>(
-      'canvas.npc-portrait-canvas',
+    const emoji = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.npc-portrait-emoji',
     );
-    expect(canvas).toBeTruthy();
+    expect(emoji?.textContent?.trim()).toBe('🧙');
   });
 
   it('renders svg for alien character', () => {
     const alienChar: NpcCharacter = {
       name: 'Zorg',
       kind: 'alien',
-      role: 'guardian',
+      file: 'alien_npc.glb',
       emoji: '👽',
+      greeting: 'npc.greeting.zorg',
     };
     fixture.componentRef.setInput('character', alienChar);
     fixture.detectChanges();
@@ -62,8 +64,9 @@ describe('NpcPortraitComponent', () => {
     const astronautChar: NpcCharacter = {
       name: 'Nova',
       kind: 'astronaut',
-      role: 'guardian',
+      file: 'astronaut_1.glb',
       emoji: '🧑‍🚀',
+      greeting: 'npc.greeting.nova',
     };
     fixture.componentRef.setInput('character', astronautChar);
     fixture.detectChanges();
@@ -78,8 +81,9 @@ describe('NpcPortraitComponent', () => {
     const mechChar: NpcCharacter = {
       name: 'Unit-7',
       kind: 'mech',
-      role: 'guardian',
+      file: 'mech_1.glb',
       emoji: '🤖',
+      greeting: 'npc.greeting.unit7',
     };
     fixture.componentRef.setInput('character', mechChar);
     fixture.detectChanges();

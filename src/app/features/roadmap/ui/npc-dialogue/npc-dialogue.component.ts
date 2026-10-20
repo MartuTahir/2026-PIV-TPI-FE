@@ -16,17 +16,20 @@ import {
 
 import { A11yModule } from '@angular/cdk/a11y';
 
-import { GenericButton, GenericCard, GenericIconButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import type { MentorLook } from '../../domain/npc/mentor-look';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
+import type { Biome } from '../../domain/world-gen/world-types';
 import { NpcPortraitComponent } from './npc-portrait.component';
 
 /** One option the student can pick at the end of a frame. */
 export interface NpcDialogueOption {
   id: string;
   label: string;
+  /** Options the close button already covers (e.g. a generic "Chau"/"Bye") are hidden from the list. */
+  hidden?: boolean;
 }
 
 /** One frame of the conversation. The options appear once the text has finished typing. */
@@ -49,12 +52,19 @@ let nextDialogueId = 0;
  *
  * Appears as a modal card at the bottom of the screen, named after the speaker (`aria-labelledby`).
  * The text types out character by character; clicking the card or pressing Enter finishes the
- * line immediately. Once typed, the options appear and the first one receives the focus so
- * keyboard and screen-reader users can continue without tabbing across the page (WCAG 2.1.1 / 2.4.3).
+ * line immediately. Once typed, options appear and Tab from the box focuses the first option (T-69.1).
  */
 @Component({
   selector: 'app-npc-dialogue',
-  imports: [A11yModule, GenericButton, GenericCard, GenericIconButton, NpcPortraitComponent, TPipe],
+  imports: [
+    A11yModule,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    GenericIconButton,
+    NpcPortraitComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.enter)': 'onEnter($event)', '(keydown.tab)': 'onTab($event)' },
   template: `
@@ -87,14 +97,7 @@ let nextDialogueId = 0;
             [attr.aria-label]="'common.actions.close' | t"
             (click)="choose.emit('bye')"
           >
-            <svg class="npc-dialogue-close-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M18 6 6 18M6 6l12 12"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-            </svg>
+            <generic-icon name="close" [size]="14" />
           </button>
         </header>
         <div class="npc-dialogue-content">
@@ -163,6 +166,10 @@ let nextDialogueId = 0;
         left: 0.5rem;
         top: -2.5rem;
       }
+
+      .npc-dialogue-head {
+        padding-left: 4.5rem;
+      }
     }
 
     .npc-dialogue-head {
@@ -182,11 +189,6 @@ let nextDialogueId = 0;
       font-weight: 700;
       line-height: 1.4;
       color: var(--accent-primary);
-    }
-
-    .npc-dialogue-close-icon {
-      width: 14px;
-      height: 14px;
     }
 
     .npc-dialogue-body {
@@ -268,7 +270,7 @@ export class NpcDialogueComponent {
   /** Course mentor look when talking to the librarian. */
   readonly look = input<MentorLook | null>(null);
   /** Biome of the active world (snow, meadow, pirate, etc.) */
-  readonly biome = input<string | null>(null);
+  readonly biome = input<Biome | null>(null);
   /** Emoji next to the speaker's name (alien, astronaut, robot...). */
   readonly avatar = input('👽');
   readonly frame = input.required<NpcDialogueFrame>();
@@ -279,22 +281,15 @@ export class NpcDialogueComponent {
 
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly document = inject(DOCUMENT);
-  private readonly i18n = inject(I18nPort);
 
   private readonly revealed = signal(0);
   protected readonly typed = computed(() => this.revealed() >= this.frame().text.length);
   protected readonly shownText = computed(() => this.frame().text.slice(0, this.revealed()));
 
-  /**
-   * Hide only generic bye options ("Chau" / "Bye") since the close button ✕ is always present,
-   * while keeping actionable buttons like "Voy a la torre", "Después", "Todavía no", etc.
-   */
-  protected readonly visibleOptions = computed(() => {
-    const byeLabel = this.i18n.t('npc.talk.bye');
-    return this.frame().options.filter(
-      option => !(option.id === 'bye' && option.label === byeLabel),
-    );
-  });
+  /** Options the close button already covers (a generic "Chau"/"Bye") are hidden from the list. */
+  protected readonly visibleOptions = computed(() =>
+    this.frame().options.filter(option => !option.hidden),
+  );
 
   constructor() {
     // Take the focus on open and give it back on close (keyboard and screen reader users).
@@ -340,7 +335,7 @@ export class NpcDialogueComponent {
       this.skipTyping();
       return;
     }
-    const options = this.frame().options;
+    const options = this.visibleOptions();
     const id = options.some(option => option.id === NEXT_OPTION)
       ? NEXT_OPTION
       : options.length === 1
@@ -370,6 +365,7 @@ export class NpcDialogueComponent {
   }
 
   protected pick(id: string): void {
+    this.box().nativeElement.focus();
     this.choose.emit(id);
   }
 }

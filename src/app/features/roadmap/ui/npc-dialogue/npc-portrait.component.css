@@ -33,6 +33,10 @@
 }
 
 /* SVG Palette via Design Tokens */
+.portrait-bg {
+  fill: var(--bg-surface-alt);
+}
+
 .alien-body {
   fill: var(--accent-success-fill);
 }

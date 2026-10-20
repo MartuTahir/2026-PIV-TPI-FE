@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   input,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -29,7 +30,7 @@ export class NpcPortraitComponent {
   readonly character = input<NpcCharacter | null>(null);
   readonly look = input<MentorLook | null>(null);
   readonly fallbackEmoji = input('🧙');
-  readonly biome = input<string | null>(null);
+  readonly biome = input<Biome | null>(null);
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly avatars = inject(AvatarModularService, { optional: true });
@@ -39,13 +40,13 @@ export class NpcPortraitComponent {
   private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.05, 50);
   private guide: THREE.Group | null = null;
   private destroyed = false;
+  private renderToken = 0;
+  private themeObserver: MutationObserver | null = null;
 
-  protected readonly isLibrarian = computed(() => {
-    const c = this.character();
-    return (
-      c?.kind === 'adventurer' || c?.name === 'npc.name.archibaldo' || (!c && !this.fallbackEmoji())
-    );
-  });
+  /** Falls back to emoji if WebGL fails to initialize or render. */
+  protected readonly webgl = signal(true);
+
+  protected readonly isLibrarian = computed(() => this.character()?.kind === 'adventurer');
 
   protected readonly mentorLook = computed<MentorLook>(() => {
     return this.look() ?? DEFAULT_MENTOR_LOOK;
@@ -61,9 +62,9 @@ export class NpcPortraitComponent {
     // Reactive update if look or biome changes while portrait is alive
     effect(() => {
       const look = this.mentorLook();
-      const _biome = this.biome();
+      const biome = this.biome();
       if (this.renderer && !this.destroyed && this.isLibrarian()) {
-        void this.renderHead(look);
+        void this.renderHead(look, biome);
       }
     });
 
@@ -81,18 +82,27 @@ export class NpcPortraitComponent {
         alpha: false,
       });
     } catch {
+      this.webgl.set(false);
       return;
     }
 
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(80, 80, false);
 
-    // Resolve background color from CSS variable or dark theme default
+    /* ui-review: 3D scene colors (WebGL clear color and lights), not UI theme tokens */
     const bgColor =
       typeof window !== 'undefined'
         ? getComputedStyle(canvasEl).getPropertyValue('--bg-surface-alt').trim()
         : '';
     this.scene.background = new THREE.Color(bgColor || 0x1e222d);
+
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+      this.themeObserver = new MutationObserver(() => this.refreshSceneBackground());
+      this.themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme'],
+      });
+    }
 
     const hemi = new THREE.HemisphereLight(0xffedd5, 0x334155, 1.6);
     this.scene.add(hemi);
@@ -100,27 +110,26 @@ export class NpcPortraitComponent {
     sun.position.set(-1.5, 3, 2.5);
     this.scene.add(sun);
 
-    void this.renderHead(this.mentorLook());
+    void this.renderHead(this.mentorLook(), this.biome());
   }
 
-  private async renderHead(look: MentorLook): Promise<void> {
+  private async renderHead(look: MentorLook, biome: Biome | null): Promise<void> {
+    const token = ++this.renderToken;
     if (!this.avatars || this.destroyed || !this.renderer) return;
 
     let group: THREE.Group;
     try {
-      group = (
-        await this.avatars.buildAvatar(
-          mentorAvatarConfig(look, (this.biome() as Biome) ?? undefined),
-        )
-      ).group;
+      group = (await this.avatars.buildAvatar(mentorAvatarConfig(look, biome ?? undefined))).group;
     } catch {
+      this.webgl.set(false);
       return;
     }
 
-    if (this.destroyed) return;
+    if (this.destroyed || token !== this.renderToken) return;
     if (this.guide) {
       this.disposeGuide(this.guide);
       this.scene.remove(this.guide);
+      this.guide = null;
     }
 
     // Turn slightly towards camera
@@ -140,25 +149,29 @@ export class NpcPortraitComponent {
     this.camera.position.set(center.x, headTargetY, center.z + distance);
     this.camera.lookAt(center.x, headTargetY, center.z);
 
+    this.refreshSceneBackground();
     this.renderer.render(this.scene, this.camera);
   }
 
+  private refreshSceneBackground(): void {
+    if (!this.renderer) return;
+    const canvasEl = this.canvas()?.nativeElement;
+    const bgColor =
+      typeof window !== 'undefined' && canvasEl
+        ? getComputedStyle(canvasEl).getPropertyValue('--bg-surface-alt').trim()
+        : '';
+    this.scene.background = new THREE.Color(bgColor || 0x1e222d);
+  }
+
   private disposeGuide(group: THREE.Group): void {
-    group.traverse(child => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        mesh.geometry?.dispose();
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach(m => m.dispose());
-        } else {
-          mesh.material?.dispose();
-        }
-      }
-    });
+    // The avatar shares geometries/materials with AvatarModularService caches; do not dispose them.
+    group.clear();
   }
 
   private cleanupThree(): void {
     this.destroyed = true;
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
     if (this.guide) {
       this.disposeGuide(this.guide);
       this.scene.remove(this.guide);

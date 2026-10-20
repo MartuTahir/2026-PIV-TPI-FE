@@ -1,5 +1,5 @@
 <div class="npc-portrait-frame" aria-hidden="true">
-  @if (isLibrarian()) {
+  @if (isLibrarian() && webgl()) {
     <!-- 3D Canvas rendering the active Hernán mentor model -->
     <canvas #canvas class="npc-portrait-canvas" width="80" height="80"></canvas>
   } @else if (character()?.kind === 'alien') {
@@ -9,7 +9,7 @@
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <circle cx="16" cy="16" r="16" class="alien-bg" fill="var(--bg-surface-alt)" />
+      <circle cx="16" cy="16" r="16" class="portrait-bg" />
       <path d="M8 32 C8 25 12 22 16 22 C20 22 24 25 24 32 Z" class="alien-body" />
       <ellipse cx="16" cy="15" rx="7.5" ry="9" class="alien-head" />
       <ellipse cx="13" cy="14" rx="2.5" ry="3.5" transform="rotate(-15 13 14)" class="alien-eye" />
@@ -32,7 +32,7 @@
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <circle cx="16" cy="16" r="16" fill="var(--bg-surface-alt)" />
+      <circle cx="16" cy="16" r="16" class="portrait-bg" />
       <path d="M8 32 C8 24 11 21 16 21 C21 21 24 24 24 32 Z" class="astronaut-suit" />
       <circle cx="16" cy="14" r="8" class="astronaut-helmet" stroke-width="1.5" />
       <rect x="10.5" y="10" width="11" height="7" rx="3.5" class="astronaut-visor" />
@@ -50,7 +50,7 @@
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <circle cx="16" cy="16" r="16" fill="var(--bg-surface-alt)" />
+      <circle cx="16" cy="16" r="16" class="portrait-bg" />
       <path d="M9 32 C9 24 12 21 16 21 C20 21 23 24 23 32 Z" class="mech-body" />
       <rect x="10" y="9" width="12" height="11" rx="2" class="mech-head" stroke-width="1" />
       <rect x="12" y="12.5" width="8" height="3" rx="1.5" class="mech-visor" />

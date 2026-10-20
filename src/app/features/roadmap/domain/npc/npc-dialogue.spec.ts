@@ -162,7 +162,7 @@ describe('librarianTalk', () => {
     expect(last.text).toContain('Tengo 1 anexo de la unidad para vos');
     expect(last.text).toContain('Tenés guardado 1 anexo:');
     expect(last.options.map(o => o.id)).toEqual(['annex:h', 'annex:a', 'bye']);
-    expect(last.options[1].label).toBe('📄 Anexo a');
+    expect(last.options[1].label).toBe('Releer 📄 Anexo a');
   });
 });
 
