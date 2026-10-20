@@ -20,6 +20,19 @@ import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../d
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
+  type CatalogRelationType,
+  type GenericGraphEdge,
+  type GenericGraphGroup,
+  type GenericGraphNode,
+  type GraphEdgeCreateEvent,
+  type GraphGroupToggleEvent,
+  type GraphNodeMovedEvent,
+  mapActivitiesToGraphNodes,
+  mapConnectionsToGraphEdges,
+  mapSectionsToGraphGroups,
+  validateGraphConnection,
+} from '../../data-access/roadmap/generic-graph.models';
+import {
   EntityEditorDialogComponent,
   type EditorResult,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
@@ -43,12 +56,12 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
+  GenericModal,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-export type CatalogRelationType =
-  'REQUIRES' | 'RECOMMENDS' | 'BELONGS_TO' | 'PART_OF' | 'RELATED_TO';
+export type { CatalogRelationType };
 
 export interface N {
   id: string;
@@ -59,6 +72,8 @@ export interface N {
   x: number;
   y: number;
   r: number;
+  width?: number;
+  height?: number;
   sectionId?: string;
   nodeType?: NodeType;
   url?: string;
@@ -83,6 +98,7 @@ export interface E {
   lineStyle: 'solid' | 'dashed' | 'dotted';
   directed: boolean;
   variant: 'default' | 'accent' | 'muted';
+  pathD?: string;
 }
 
 export interface SectionGroupBounds {
@@ -116,9 +132,6 @@ interface Dlg {
   difficulty?: Difficulty;
 }
 
-const DX = 230;
-const DY = 160;
-
 const SECTION_COLOR = '#6366f1';
 
 const NODE_COLOR: Record<NodeType, string> = {
@@ -145,19 +158,19 @@ function nodeRadius(type: NodeType): number {
 
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
-  if (t.length <= 16) return [t];
+  if (t.length <= 22) return [t];
   const words = t.split(/\s+/);
   const l1: string[] = [];
   let len = 0;
   for (const w of words) {
-    if (!l1.length || len + 1 + w.length <= 16) {
+    if (!l1.length || len + 1 + w.length <= 22) {
       l1.push(w);
       len += (l1.length > 1 ? 1 : 0) + w.length;
     } else break;
   }
   const rest = t.slice(l1.join(' ').length).trim();
   if (!rest) return [l1.join(' ')];
-  return [l1.join(' '), rest.length > 17 ? rest.slice(0, 16) + '…' : rest];
+  return [l1.join(' '), rest.length > 23 ? rest.slice(0, 22) + '…' : rest];
 }
 
 @Component({
@@ -173,6 +186,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericBadge,
     GenericButton,
     GenericEmptyState,
+    GenericModal,
     GenericSpinner,
     TPipe,
   ],
@@ -210,7 +224,23 @@ export class CourseMapPageComponent {
     const id = this.store.courseCohortId();
     return id ? this.visits.passed(id) : [];
   });
+
+  readonly graphNodes = computed<GenericGraphNode[]>(() =>
+    mapActivitiesToGraphNodes(this.sections(), this.visitedIds(), this.passedIds()),
+  );
+
+  readonly graphGroups = computed<GenericGraphGroup[]>(() =>
+    mapSectionsToGraphGroups(this.sections(), this.collapsed()),
+  );
+
+  readonly graphEdges = computed<GenericGraphEdge[]>(() =>
+    mapConnectionsToGraphEdges(this.store.connections(), undefined, undefined, key =>
+      this.i18n.t(key),
+    ),
+  );
   readonly dlg = signal<Dlg | null>(null);
+  readonly shortcutsModalOpen = signal(false);
+
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
   private dragging = false;
   private last = { x: 0, y: 0 };
@@ -225,10 +255,18 @@ export class CourseMapPageComponent {
     this.i18n.lang();
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
-    void this.collapsed();
     const hide = new Set(this.collapsed());
     const name = this.courseName();
     const courseName = name === undefined ? '' : name || this.i18n.t('courseEditor.newCourse');
+
+    const NODE_WIDTH = 230;
+    const NODE_HEIGHT = 74;
+    const COL_GAP = 70;
+    const ROW_GAP = 30;
+    const PADDING_X = 36;
+    const HEADER_H = 50;
+    const PADDING_Y = 28;
+    const SECTION_GAP = 90;
 
     const ns: N[] = [
       {
@@ -238,60 +276,134 @@ export class CourseMapPageComponent {
         detail: courseName,
         color: '#8b5cf6',
         x: 0,
-        y: 0,
+        y: -40,
         r: 34,
+        width: 320,
+        height: 60,
       },
     ];
 
-    let ux = 0;
+    let currentSectionX = 0;
     for (const u of roadmap.sections) {
-      const uNode: N = {
+      if (hide.has(u.id)) {
+        const uWidth = 260;
+        const uHeight = 60;
+        ns.push({
+          id: u.id,
+          label: u.name,
+          kind: 'section',
+          detail: u.name,
+          color: SECTION_COLOR,
+          x: currentSectionX + uWidth / 2,
+          y: 70,
+          r: 26,
+          width: uWidth,
+          height: uHeight,
+        });
+        currentSectionX += uWidth + SECTION_GAP;
+        continue;
+      }
+
+      // Determine column based on prerequisites within the roadmap
+      const colMap = new Map<string, number>();
+      for (const a of u.activities) {
+        colMap.set(a.id, 0);
+      }
+      let changed = true;
+      let it = 0;
+      while (changed && it < u.activities.length) {
+        changed = false;
+        it++;
+        for (const conn of roadmap.connections) {
+          if (colMap.has(conn.nodeOriginId) && colMap.has(conn.nodeDestinationId)) {
+            const originCol = colMap.get(conn.nodeOriginId)!;
+            const destCol = colMap.get(conn.nodeDestinationId)!;
+            if (destCol <= originCol) {
+              colMap.set(conn.nodeDestinationId, originCol + 1);
+              changed = true;
+            }
+          }
+        }
+      }
+
+      const byCol = new Map<number, Activity[]>();
+      for (const a of u.activities) {
+        const c = colMap.get(a.id) ?? 0;
+        const list = byCol.get(c) ?? [];
+        list.push(a);
+        byCol.set(c, list);
+      }
+
+      const totalCols = byCol.size > 0 ? Math.max(...byCol.keys()) + 1 : 1;
+      let maxRowsInCol = 1;
+      for (const acts of byCol.values()) {
+        if (acts.length > maxRowsInCol) maxRowsInCol = acts.length;
+      }
+
+      const uWidth = Math.max(
+        300,
+        u.name.length * 10 + 140,
+        PADDING_X * 2 + totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP,
+      );
+      const uHeight = Math.max(
+        150,
+        HEADER_H +
+          PADDING_Y +
+          maxRowsInCol * NODE_HEIGHT +
+          (maxRowsInCol - 1) * ROW_GAP +
+          PADDING_Y,
+      );
+
+      ns.push({
         id: u.id,
         label: u.name,
         kind: 'section',
         detail: u.name,
         color: SECTION_COLOR,
-        x: ux,
-        y: DY * 1.4,
+        x: currentSectionX + uWidth / 2,
+        y: 70,
         r: 26,
-      };
-      ns.push(uNode);
-      if (hide.has(u.id)) {
-        ux += DX * 1.5;
-        continue;
-      }
-      const leafCount = Math.max(1, u.activities.length);
-      let nx = ux - ((leafCount - 1) * DX) / 2;
-      for (const a of u.activities) {
-        const ruleNode = combinedRuleOf(a);
-        const ruleSummary = ruleNode
-          ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
-          : undefined;
+        width: uWidth,
+        height: uHeight,
+      });
 
-        ns.push({
-          id: a.id,
-          label: a.name,
-          kind: 'node',
-          detail: nodeDetail(this.i18n, a),
-          color: NODE_COLOR[a.type],
-          x: nx,
-          y: DY * 2.8,
-          r: nodeRadius(a.type),
-          sectionId: u.id,
-          nodeType: a.type,
-          url: a.resourceUrl,
-          available: a.available ?? true,
-          challengeUnavailable: a.challengeUnavailable ?? false,
-          visited: done.has(a.id),
-          passed: passed.has(a.id),
-          ruleSummary,
+      for (const [col, acts] of byCol.entries()) {
+        acts.forEach((a, row) => {
+          const nx = currentSectionX + PADDING_X + col * (NODE_WIDTH + COL_GAP) + NODE_WIDTH / 2;
+          const ny = 70 + HEADER_H + PADDING_Y + row * (NODE_HEIGHT + ROW_GAP) + NODE_HEIGHT / 2;
+          const ruleNode = combinedRuleOf(a);
+          const ruleSummary = ruleNode
+            ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
+            : undefined;
+
+          ns.push({
+            id: a.id,
+            label: a.name,
+            kind: 'node',
+            detail: nodeDetail(this.i18n, a),
+            color: NODE_COLOR[a.type],
+            x: nx,
+            y: ny,
+            r: nodeRadius(a.type),
+            width: NODE_WIDTH,
+            height: NODE_HEIGHT,
+            sectionId: u.id,
+            nodeType: a.type,
+            url: a.resourceUrl,
+            available: a.available ?? true,
+            challengeUnavailable: a.challengeUnavailable ?? false,
+            visited: done.has(a.id),
+            passed: passed.has(a.id),
+            ruleSummary,
+          });
         });
-        nx += DX;
       }
-      ux = (u.activities.length ? nx : ux + DX) + DX / 2;
+
+      currentSectionX += uWidth + SECTION_GAP;
     }
-    const kids = ns.filter(n => n.kind === 'section');
-    if (kids.length) ns[0].x = (kids[0].x + kids[kids.length - 1].x) / 2;
+
+    const totalWidth = Math.max(currentSectionX - SECTION_GAP, 280);
+    ns[0].x = totalWidth / 2;
     return ns;
   });
 
@@ -300,51 +412,23 @@ export class CourseMapPageComponent {
     if (!roadmap) return [];
     const hide = new Set(this.collapsed());
     const ns = this.nodes();
-    const bySection = new Map<string, N[]>();
-    for (const n of ns) {
-      if (n.kind === 'node' && n.sectionId) {
-        const list = bySection.get(n.sectionId) ?? [];
-        list.push(n);
-        bySection.set(n.sectionId, list);
-      }
-    }
 
     return roadmap.sections.map(section => {
       const sectionNode = ns.find(n => n.id === section.id);
       const isCollapsed = hide.has(section.id);
-      const childNodes = bySection.get(section.id) ?? [];
       const sx = sectionNode ? sectionNode.x : 0;
-      const sy = sectionNode ? sectionNode.y : 0;
-
-      if (isCollapsed || childNodes.length === 0) {
-        return {
-          id: section.id,
-          name: section.name,
-          x: sx - 100,
-          y: sy - 40,
-          width: 200,
-          height: 80,
-          collapsed: isCollapsed,
-          nodeCount: section.activities.length,
-          biome: section.biome,
-        };
-      }
-
-      const xs = [sx, ...childNodes.map(c => c.x)];
-      const ys = [sy, ...childNodes.map(c => c.y)];
-      const minX = Math.min(...xs) - 80;
-      const maxX = Math.max(...xs) + 80;
-      const minY = Math.min(...ys) - 50;
-      const maxY = Math.max(...ys) + 70;
+      const sy = sectionNode ? sectionNode.y : 70;
+      const sw = sectionNode?.width ?? 300;
+      const sh = sectionNode?.height ?? (isCollapsed ? 60 : 150);
 
       return {
         id: section.id,
         name: section.name,
-        x: minX,
-        y: minY,
-        width: Math.max(220, maxX - minX),
-        height: Math.max(120, maxY - minY),
-        collapsed: false,
+        x: sx - sw / 2,
+        y: sy,
+        width: sw,
+        height: sh,
+        collapsed: isCollapsed,
         nodeCount: section.activities.length,
         biome: section.biome,
       };
@@ -392,6 +476,23 @@ export class CourseMapPageComponent {
           }
         }
 
+        const halfW = 115;
+        const startX = p.kind === 'node' ? x1 + halfW : x1;
+        const startY = y1;
+        const endX = q.kind === 'node' ? x2 - halfW : x2;
+        const endY = y2;
+        const dx = Math.abs(endX - startX);
+
+        let pathD = '';
+        if (endX >= startX) {
+          const cx1 = startX + Math.max(dx * 0.45, 30);
+          const cx2 = endX - Math.max(dx * 0.45, 30);
+          pathD = `M ${startX} ${startY} C ${cx1} ${startY}, ${cx2} ${endY}, ${endX} ${endY}`;
+        } else {
+          const cy = Math.max(startY, endY) + 70;
+          pathD = `M ${startX} ${startY} C ${startX + 50} ${cy}, ${endX - 50} ${cy}, ${endX} ${endY}`;
+        }
+
         const lineStyle =
           relType === 'REQUIRES' ? 'solid' : relType === 'RECOMMENDS' ? 'dashed' : 'dotted';
         const directed = relType !== 'RELATED_TO';
@@ -411,6 +512,7 @@ export class CourseMapPageComponent {
           lineStyle,
           directed,
           variant: 'default',
+          pathD,
         });
       }
     };
@@ -455,13 +557,24 @@ export class CourseMapPageComponent {
 
   readonly frame = computed(() => {
     const ns = this.nodes();
-    if (!ns.length) return { minX: 0, minY: 0, w: 900, h: 760 };
-    const xs = ns.map(n => n.x);
-    const ys = ns.map(n => n.y);
-    const minX = Math.min(...xs) - 240;
-    const minY = Math.min(...ys) - 170;
-    const w = Math.max(Math.max(...xs) - Math.min(...xs) + 480, 900);
-    const h = Math.max(Math.max(...ys) - Math.min(...ys) + 340, 760);
+    const gs = this.groupBounds();
+    if (!ns.length && !gs.length) return { minX: 0, minY: 0, w: 900, h: 760 };
+    const xs = [
+      ...ns.map(n => n.x - (n.width ?? 40) / 2),
+      ...ns.map(n => n.x + (n.width ?? 40) / 2),
+      ...gs.map(g => g.x),
+      ...gs.map(g => g.x + g.width),
+    ];
+    const ys = [
+      ...ns.map(n => n.y - (n.height ?? 40) / 2),
+      ...ns.map(n => n.y + (n.height ?? 40) / 2),
+      ...gs.map(g => g.y),
+      ...gs.map(g => g.y + g.height),
+    ];
+    const minX = Math.min(...xs) - 80;
+    const minY = Math.min(...ys) - 60;
+    const w = Math.max(Math.max(...xs) - Math.min(...xs) + 160, 900);
+    const h = Math.max(Math.max(...ys) - Math.min(...ys) + 120, 600);
     return { minX, minY, w, h };
   });
 
@@ -713,17 +826,50 @@ export class CourseMapPageComponent {
   }
 
   canConnect(sourceId: string, targetId: string): boolean {
-    if (sourceId === targetId) return false;
     const all = this.nodes();
     const src = all.find(n => n.id === sourceId);
     const dst = all.find(n => n.id === targetId);
-    if (!src || !dst) return false;
-    if (src.kind !== 'node' || dst.kind !== 'node') return false;
-    const existing = this.store.connections();
-    if (existing.some(c => c.nodeOriginId === sourceId && c.nodeDestinationId === targetId)) {
-      return false;
+    if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
+    return validateGraphConnection(sourceId, targetId, all, this.store.connections());
+  }
+
+  onNodeMoved(event: GraphNodeMovedEvent): void {
+    this.liveAnnouncement.set(`Node ${event.id} moved to (${event.x}, ${event.y})`);
+  }
+
+  onEdgeCreate(event: GraphEdgeCreateEvent): void {
+    if (!this.canConnect(event.source, event.target)) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+      return;
     }
-    return true;
+    this.store.addConnection(event.source, event.target);
+    this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+  }
+
+  onEdgeRemove(edgeId: string): void {
+    this.store.removeConnection(edgeId);
+    if (this.selectedEdgeId() === edgeId) {
+      this.selectedEdgeId.set(null);
+    }
+  }
+
+  onEdgeActivate(edgeId: string): void {
+    this.selectEdge(edgeId);
+  }
+
+  onNodeActivate(nodeId: string): void {
+    this.select(nodeId);
+    const node = this.nodes().find(n => n.id === nodeId);
+    if (node) {
+      this.onDbl(node);
+    }
+  }
+
+  onGroupToggle(event: GraphGroupToggleEvent): void {
+    const isCurrentlyCollapsed = this.isCollapsed(event.id);
+    if (isCurrentlyCollapsed !== event.collapsed) {
+      this.toggleCollapse(event.id);
+    }
   }
 
   startConnectMode(): void {

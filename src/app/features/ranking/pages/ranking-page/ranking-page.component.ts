@@ -150,6 +150,12 @@ const ME_TITLE: Record<Standing, string> = {
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
+export interface ZoneGroup {
+  standing: Standing | 'none';
+  zoneLabel: string;
+  rows: { line: Line; zone?: string }[];
+}
+
 /** Short text shown under the name of a row tied on XP (HU-25, CA4). */
 const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
   badges: 'ranking.tiebreak.badges',
@@ -160,7 +166,20 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
 
 function standingOf(row: RankingRow | RankingAnonRow): Standing {
   if (isCandidatePromotion(row)) return 'promo';
-  return inRiskRegularity(row) ? 'risk' : 'regular';
+  if (inRiskRegularity(row)) return 'risk';
+  // Academic risk: critically low progress (< 60% of mandatory content) or ran out of lives
+  if (row.mandatoryPassedPct < 60 || (row.lives !== undefined && row.lives === 0)) {
+    return 'risk';
+  }
+  // Promotion candidate: strong mandatory completion (>= 80%) with clean record (no lost lives)
+  if (
+    row.mandatoryPassedPct >= 80 &&
+    (row.lostLives === 0 || row.lostLives === null) &&
+    (row.position <= 5 || row.zone === 'p90')
+  ) {
+    return 'promo';
+  }
+  return 'regular';
 }
 
 /**
@@ -308,6 +327,12 @@ export class RankingPageComponent {
   protected readonly viewMode = signal<ViewMode>(readRankingView());
   protected readonly searchQuery = signal('');
   protected readonly standingFilter = signal<'all' | Standing>('all');
+  protected readonly studentScope = signal<'nearby' | 'full'>('full');
+
+  protected setStudentScope(scope: 'nearby' | 'full'): void {
+    this.studentScope.set(scope);
+    this.page.set(0);
+  }
 
   protected setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
@@ -536,6 +561,10 @@ export class RankingPageComponent {
         return matchLabel || matchFile || matchMe;
       });
     }
+    if (this.studentScope() === 'nearby' && !this.staff() && this.me()) {
+      const myPos = this.me()!.position;
+      list = list.filter(l => Math.abs(l.position - myPos) <= 2);
+    }
     return list;
   });
 
@@ -556,6 +585,49 @@ export class RankingPageComponent {
       prev = line.standing;
       return { line, zone };
     });
+  });
+
+  /**
+   * Groups the current page's rows by standing/zone for clustered visual enclosures.
+   */
+  protected readonly pageZoneGroups = computed<ZoneGroup[]>(() => {
+    const rows = this.pageRows();
+    if (rows.length === 0) return [];
+
+    const zones = this.zonesActive() && !this.hasActiveFilters();
+    if (!zones) {
+      return [{ standing: 'none', zoneLabel: '', rows }];
+    }
+
+    const groups: ZoneGroup[] = [];
+    let currentStanding: Standing | null = null;
+    let currentRows: { line: Line; zone?: string }[] = [];
+
+    for (const r of rows) {
+      if (r.line.standing !== currentStanding) {
+        if (currentRows.length > 0 && currentStanding) {
+          groups.push({
+            standing: currentStanding,
+            zoneLabel: ZONE_LABEL[currentStanding],
+            rows: currentRows,
+          });
+        }
+        currentStanding = r.line.standing;
+        currentRows = [r];
+      } else {
+        currentRows.push(r);
+      }
+    }
+
+    if (currentRows.length > 0 && currentStanding) {
+      groups.push({
+        standing: currentStanding,
+        zoneLabel: ZONE_LABEL[currentStanding],
+        rows: currentRows,
+      });
+    }
+
+    return groups;
   });
 
   /** Row whose detail is open in the side drawer; null when it is closed. */
@@ -635,10 +707,11 @@ export class RankingPageComponent {
     if (this.hasActiveFilters()) {
       this.clearFilters();
     }
+    this.studentScope.set('full');
     const idx = this.lines().findIndex(l => l.isMe);
     if (idx < 0) return;
     const scroll = (): void => {
-      const el = document.querySelector('tr.me, .ranking-card.me');
+      const el = document.querySelector('tr.me, .leaderboard-row.me, .ranking-card.me');
       el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     };
     const target = Math.floor(idx / PAGE_SIZE);

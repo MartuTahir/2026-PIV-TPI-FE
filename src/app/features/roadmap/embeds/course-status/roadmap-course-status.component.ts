@@ -18,11 +18,11 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
   imports: [GenericButton, GenericCallout, TPipe],
   template: `
     @let sync = store.sectionSync();
-    <p class="sync-status" aria-live="polite">
-      @if (sync.status === 'syncing') {
+    @if (sync.status === 'syncing') {
+      <p class="sync-status" aria-live="polite">
         {{ 'courseEditor.syncing' | t }}
-      }
-    </p>
+      </p>
+    }
     @if (sync.status === 'error') {
       <generic-callout class="sync-error" tone="danger" [title]="'courseEditor.syncErrorTitle' | t">
         <p>{{ sync.message }}</p>
@@ -63,6 +63,9 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
   styles: `
     :host {
       display: block;
+    }
+    :host:empty {
+      display: none;
     }
     .sync-status {
       min-height: 1.25rem;

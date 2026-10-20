@@ -5383,7 +5383,9 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "alerts": {
+      "thresholdsCaption": "Configured alert thresholds"
+    },
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results"
@@ -5916,7 +5918,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
+      "ingestion": {
+        "eventsCaption": "Latest ingestion events of the topic"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
@@ -7034,7 +7038,7 @@
       "badges": "Tie broken by badges",
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
-      "shared": "Shared position",
+      "shared": "Tie · Shared position",
       "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
     },
     "picker": {
@@ -7146,7 +7150,7 @@
         "searchLabel": "Search student",
         "standingLabel": "Status",
         "standingAll": "All statuses",
-        "standingPromo": "Candidates for promotion",
+        "standingPromo": "Promoted",
         "standingRegular": "Regular",
         "standingRisk": "At risk"
       },
@@ -7172,7 +7176,22 @@
         "medalGold": "Gold medal",
         "medalSilver": "Silver medal",
         "medalBronze": "Bronze medal"
-      }
+      },
+      "promoRequirement": "Promotion requirement: Top 10% (P90), 100% mandatory items passed, and 0 lost lives.",
+      "personalProgress": "Your mandatory progress: {{ pct }}% completed",
+      "scopeFull": "Full ranking",
+      "scopeNearby": "My nearby peers",
+      "howPromoSummaryBlock": "Promotion rewards academic consistency: it requires placing in the top decile of XP (P90), passing all mandatory activities, and having 0 lost lives.",
+      "metricTooltip": {
+        "xp": "Experience points earned by completing activities and challenges.",
+        "mandatory": "Percentage of mandatory course activities completed.",
+        "lostLives": "Number of lives lost in challenges with limited attempts.",
+        "badges": "Special badges and achievements earned in the course.",
+        "level": "Level reached based on total experience points."
+      },
+      "zoneBadgePromo": "{{ count }} top performing students",
+      "zoneBadgeRisk": "⚠️ {{ count }} at risk",
+      "zoneBadgeRegular": "{{ count }} students"
     },
     "detail": {
       "title": "Ranking detail",
@@ -12808,6 +12827,8 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "courseOverviewSub": "Course structure and curriculum graph",
+    "collapsedUnitPill": "＋{{ n }} nodes (Collapsed)",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
     "cancelConnect": "Cancel connect mode",
@@ -12865,7 +12886,24 @@
     "edgeType": "Relationship type",
     "edgeLabel": "Label",
     "shortcuts": "Keyboard shortcuts",
-    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom"
+    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom",
+    "viewPath": "Learning path",
+    "viewGraph": "Author graph",
+    "nextStepTitle": "Your next step",
+    "continueButton": "Continue",
+    "startActivity": "Start activity",
+    "statusLocked": "Locked",
+    "statusAvailable": "Available",
+    "statusInProgress": "In progress",
+    "statusCompleted": "Completed",
+    "requiresPrefix": "Requires:",
+    "emptyUnitNotice": "No nodes yet",
+    "emptyUnitStudent": "You haven't started this unit yet · Start",
+    "shortcutsButton": "Keyboard shortcuts",
+    "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
+    "legendMandatory": "Mandatory",
+    "legendRecommended": "Recommended",
+    "nodesBadgeLabel": "{{ n }} nodes"
   },
   "entityEditor": {
     "challengeList": {

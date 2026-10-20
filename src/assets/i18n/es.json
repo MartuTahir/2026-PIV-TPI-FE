@@ -5383,7 +5383,9 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Umbrales de alerta configurados" },
+    "alerts": {
+      "thresholdsCaption": "Umbrales de alerta configurados"
+    },
     "reportBuilder": {
       "rowsNoun": "filas",
       "resultsCaption": "Resultados del reporte"
@@ -5916,7 +5918,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Últimos eventos de ingesta del tema" },
+      "ingestion": {
+        "eventsCaption": "Últimos eventos de ingesta del tema"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Resumen",
@@ -7034,7 +7038,7 @@
       "badges": "Desempate por insignias",
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
-      "shared": "Puesto compartido",
+      "shared": "Empate · Puesto compartido",
       "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
     },
     "picker": {
@@ -7146,7 +7150,7 @@
         "searchLabel": "Buscar estudiante",
         "standingLabel": "Estado",
         "standingAll": "Todos los estados",
-        "standingPromo": "Candidatos a promoción",
+        "standingPromo": "Promocionados",
         "standingRegular": "Regulares",
         "standingRisk": "En riesgo"
       },
@@ -7172,7 +7176,22 @@
         "medalGold": "Medalla de oro",
         "medalSilver": "Medalla de plata",
         "medalBronze": "Medalla de bronce"
-      }
+      },
+      "promoRequirement": "Requisito de promoción: Estar en P90, 100% de obligatorios aprobados y 0 vidas perdidas.",
+      "personalProgress": "Tu avance obligatorio: {{ pct }}% completado",
+      "scopeNearby": "Mi entorno cercano",
+      "howPromoSummaryBlock": "La promoción premia la consistencia académica: requiere ubicarse en el decil superior de XP (P90), aprobar todas las actividades obligatorias y no haber perdido vidas.",
+      "metricTooltip": {
+        "xp": "Puntos de experiencia acumulados por completar actividades y desafíos.",
+        "mandatory": "Porcentaje de actividades obligatorias del curso completadas.",
+        "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
+        "badges": "Insignias especiales obtenidas en el curso.",
+        "level": "Nivel alcanzado según la experiencia acumulada."
+      },
+      "scopeFull": "Ranking completo",
+      "zoneBadgePromo": "{{ count }} estudiantes destacados",
+      "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
+      "zoneBadgeRegular": "{{ count }} estudiantes"
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -12808,6 +12827,8 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "courseOverviewSub": "Estructura del curso y grafo curricular",
+    "collapsedUnitPill": "＋{{ n }} nodos (Plegada)",
     "expandAll": "Expandir todo",
     "collapseAll": "Colapsar todo",
     "cancelConnect": "Cancelar el modo conexión",
@@ -12865,7 +12886,24 @@
     "edgeType": "Tipo de relación",
     "edgeLabel": "Etiqueta",
     "shortcuts": "Atajos de teclado",
-    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom"
+    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom",
+    "viewPath": "Camino de aprendizaje",
+    "viewGraph": "Grafo de autor",
+    "nextStepTitle": "Tu próximo paso",
+    "continueButton": "Continuar",
+    "startActivity": "Iniciar actividad",
+    "statusLocked": "Bloqueado",
+    "statusAvailable": "Disponible",
+    "statusInProgress": "En curso",
+    "statusCompleted": "Completado",
+    "requiresPrefix": "Requiere:",
+    "emptyUnitNotice": "Sin nodos todavía",
+    "emptyUnitStudent": "Aún no empezaste esta unidad · Empezar",
+    "shortcutsButton": "Atajos de teclado",
+    "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
+    "legendMandatory": "Obligatoria",
+    "legendRecommended": "Recomendada",
+    "nodesBadgeLabel": "{{ n }} nodos"
   },
   "entityEditor": {
     "challengeList": {
