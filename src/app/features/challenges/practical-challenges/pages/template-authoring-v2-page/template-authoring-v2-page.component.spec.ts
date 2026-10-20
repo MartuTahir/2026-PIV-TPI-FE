@@ -48,6 +48,7 @@ import {
   AutoGradingStore,
 } from '../../auto-grading/data-access/auto-grading.store';
 import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
+import { initialGradingValidationState } from '../../auto-grading/data-access/validation/grading-validation.store-slice';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 /** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
@@ -141,6 +142,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     }),
     reset: vi.fn(),
     gradingYamlChanged: vi.fn(),
+    validation: signal(initialGradingValidationState),
+    clearServerErrors: vi.fn(),
   };
 
   const resource = (): {

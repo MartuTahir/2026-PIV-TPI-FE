@@ -71,6 +71,11 @@
         @if (errors().typeId) {
           <p class="test-card-error">{{ 'autoGrading.cards.errors.typeUnavailable' | t }}</p>
         }
+        @if (cardServerErrors().length > 0) {
+          <div data-testid="card-server-errors">
+            <app-validation-errors [errors]="cardServerErrors()" [showField]="true" />
+          </div>
+        }
 
         <div class="test-card-fields">
           <generic-input
@@ -118,6 +123,8 @@
           [selectsMethods]="selectsMethods()"
           [className]="card().className"
           [methods]="card().methods"
+          [classServerError]="classServerError()"
+          [methodsServerError]="methodsServerError()"
           (classNameChange)="patch.emit({ className: $event })"
           (methodsChange)="patch.emit({ methods: $event })"
         />

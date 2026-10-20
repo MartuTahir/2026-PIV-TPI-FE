@@ -347,9 +347,13 @@ describe('withGradingValidation (without TestBed)', () => {
     store.validateGradingYaml();
     http.calls[0].response.error(httpError(422, THREE_ERRORS));
 
+    const countBefore = store.validation.errorCount();
+
     store.clearServerErrors({ kind: 'card', cardUid: 'uid-b', field: 'classes' });
 
     expect(store.validation.errors().map(error => error.field)).toEqual(['suites[0].id', 'suites']);
+    // The errors the Sandbox did not send stay the same: only the cleared one leaves the total.
+    expect(store.validation.errorCount()).toBe(countBefore - 1);
   });
 
   it('resetValidation clears the state and cancels the pending work', () => {

@@ -14383,7 +14383,14 @@
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
     "validation": {
-      "profileRequired": "Debe seleccionar un perfil"
+      "profileRequired": "Debe seleccionar un perfil",
+      "badRequest": "La solicitud no es válida",
+      "forbidden": "No tenés permiso para validar la corrección",
+      "unavailable": "No se pudo validar; reintentá",
+      "generalTitle": "Errores generales de la configuración",
+      "executionTitle": "Errores de ejecución y límites",
+      "moreErrors": "Hay {{ n }} errores más que el Sandbox no detalló. Corregí estos y validá de nuevo.",
+      "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y validá de nuevo."
     },
     "totals": {
       "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
@@ -14392,13 +14399,17 @@
       "over": "se pasa por {{ n }}",
       "overlaps": "Solapamientos: {{ value }}",
       "overlapsNotValidated": "sin validar",
-      "overlapsNotValidatedTitle": "Solapamientos sin validar",
-      "overlapsNotValidatedDescription": "Todavía no se comprobó si una misma prueba está en más de una tarjeta. Se verifica al validar la configuración contra el Sandbox.",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "splitEvenly": "Repartir puntos en partes iguales",
       "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
-      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)"
+      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "overlapsNone": "ninguno",
+      "validate": "Validar",
+      "validating": "Validando…",
+      "validationValid": "El Sandbox validó la configuración: no tiene errores.",
+      "validationInvalid": "El Sandbox encontró {{ n }} errores en la configuración.",
+      "validationInvalidOne": "El Sandbox encontró 1 error en la configuración."
     },
     "testTree": {
       "classLabel": "Clase de prueba",
@@ -14654,6 +14665,27 @@
   "iaGovernance": {
     "alerts": {
       "noun": "alertas"
+    }
+  },
+  "grading": {
+    "errors": {
+      "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido.",
+      "REQUIRED": "Este campo es obligatorio.",
+      "INVALID_FORMAT": "El valor no tiene el formato esperado.",
+      "TOO_LONG": "Supera el máximo de {{ max }}.",
+      "UNKNOWN_KEY": "El Sandbox no reconoce esta clave.",
+      "UNSUPPORTED_SCHEMA_VERSION": "Versión de esquema no soportada. Versión admitida: {{ supported }}.",
+      "UNSUPPORTED_PROFILE": "El perfil no está disponible en el Sandbox.",
+      "NON_POSITIVE": "Tiene que ser al menos {{ min }}.",
+      "LIMIT_EXCEEDED": "Supera el máximo de {{ max }}.",
+      "UNKNOWN_SCORING": "Modo de puntaje no válido. Opciones: {{ allowed }}.",
+      "UNKNOWN_VISIBILITY": "Visibilidad no válida. Opciones: {{ allowed }}.",
+      "DUPLICATE_ID": "El id ya lo usa la prueba {{ otherSuiteIndex }}.",
+      "DUPLICATE_ENTRY": "Hay un valor repetido.",
+      "OVERLAP": "Se solapa con la prueba {{ otherSuiteIndex }}: un mismo test de JUnit no puede contar en dos pruebas.",
+      "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
+      "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
+      "UNSPECIFIED": "El Sandbox rechazó este valor."
     }
   }
 }

@@ -1,10 +1,21 @@
 <div class="test-totals">
   <div class="test-totals-head">
-    <p class="test-totals-summary" data-testid="totals-summary">
-      <generic-status-icon [tone]="statusTone()" [size]="16" />
-      <span>{{ summary() }}</span>
-    </p>
+    <div class="test-totals-counters">
+      <p class="test-totals-summary" data-testid="totals-summary">
+        <generic-status-icon [tone]="statusTone()" [size]="16" />
+        <span>{{ summary() }}</span>
+      </p>
+      <p class="test-totals-overlaps" data-testid="totals-overlaps">{{ overlapsText() }}</p>
+    </div>
     <div class="test-totals-split">
+      <generic-button
+        data-testid="validate"
+        variant="secondary"
+        [disabled]="validating()"
+        (click)="validate.emit()"
+      >
+        {{ (validating() ? 'autoGrading.totals.validating' : 'autoGrading.totals.validate') | t }}
+      </generic-button>
       <generic-tooltip
         position="top"
         [text]="splitDisabledReason()"
@@ -22,9 +33,21 @@
     </div>
   </div>
 
-  <generic-callout tone="warning" [title]="'autoGrading.totals.overlapsNotValidatedTitle' | t">
-    {{ 'autoGrading.totals.overlapsNotValidatedDescription' | t }}
-  </generic-callout>
+  <div data-testid="totals-server-errors">
+    <app-validation-errors [errors]="serverErrors()" />
+  </div>
+
+  <p class="test-totals-result" role="status" data-testid="validation-status">
+    {{ validationResultText() }}
+  </p>
+
+  @if (validationStatus() === 'error' && validationErrorKind(); as errorKind) {
+    <div data-testid="validation-error">
+      <generic-callout tone="danger">
+        {{ 'autoGrading.validation.' + errorKind | t }}
+      </generic-callout>
+    </div>
+  }
 
   @for (error of limitErrors(); track error) {
     <generic-callout tone="danger">

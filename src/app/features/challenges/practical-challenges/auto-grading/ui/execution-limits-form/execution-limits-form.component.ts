@@ -71,6 +71,10 @@ export class ExecutionLimitsFormComponent {
   readonly timeoutOptions = input<readonly number[]>([]);
   readonly memoryOptions = input<readonly number[]>([]);
   readonly disabled = input<boolean>(false);
+  /** Sandbox error texts of `profile`, `limits.timeoutSec` and `limits.memoryMb` (HU-8.3-T9). */
+  readonly profileServerError = input('');
+  readonly timeoutServerError = input('');
+  readonly memoryServerError = input('');
 
   readonly profileChange = output<string>();
   readonly timeoutChange = output<number>();
@@ -107,12 +111,13 @@ export class ExecutionLimitsFormComponent {
 
   /**
    * Validation error message for `GenericSelect`.
-   * Signal Forms outputs errors for required(path.profileId) when empty.
+   * Signal Forms outputs errors for required(path.profileId) when empty; without a local error the
+   * Sandbox one is shown.
    */
   readonly profileError = computed(() => {
     const errors = this.executionForm.profileId().errors();
     if (errors.length === 0) {
-      return '';
+      return this.profileServerError();
     }
     return this.i18n.t('autoGrading.validation.profileRequired');
   });

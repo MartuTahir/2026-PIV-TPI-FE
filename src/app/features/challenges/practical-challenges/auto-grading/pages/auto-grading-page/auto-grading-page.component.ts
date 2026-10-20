@@ -23,6 +23,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
+import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
@@ -37,7 +38,11 @@ import {
   patchGradingExecution,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
+import { errorsForTarget } from '../../data-access/validation/field-error-map';
+import { ExecutionServerErrorField } from '../../data-access/validation/grading-validation.models';
+import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /**
@@ -61,6 +66,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     OverlayFocusDirective,
     TestCardsSectionComponent,
     TPipe,
+    ValidationErrorsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
@@ -68,6 +74,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
 })
 export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
+  private readonly i18n = inject(I18nPort);
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly challengeId = input<string | null>(null);
@@ -83,6 +90,25 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
   );
   readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
+
+  /** Sandbox errors of each control of section 1 (HU-8.3-T9). */
+  readonly executionErrors = computed(() => {
+    const errors = this.store.validation().errors;
+    const of = (field: ExecutionServerErrorField) =>
+      errorsForTarget(errors, { kind: 'execution', field });
+    return { profile: of('profile'), timeoutSec: of('timeoutSec'), memoryMb: of('memoryMb') };
+  });
+
+  /** The same errors as text, for the controls of the limits form. */
+  readonly executionErrorTexts = computed(() => {
+    this.i18n.lang();
+    const { profile, timeoutSec, memoryMb } = this.executionErrors();
+    return {
+      profile: serverErrorsText(this.i18n, profile),
+      timeoutSec: serverErrorsText(this.i18n, timeoutSec),
+      memoryMb: serverErrorsText(this.i18n, memoryMb),
+    };
+  });
 
   private lastEmittedYaml: string | null = null;
   /**
@@ -141,6 +167,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   onProfileChange(profileId: string): void {
+    this.store.clearServerErrors({ kind: 'execution', field: 'profile' });
     const previous = this.store.selectedProfileId();
     this.store.selectProfile(profileId);
     this.emitPatch(() => {
@@ -151,6 +178,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   onTimeoutChange(timeoutSec: number): void {
+    this.store.clearServerErrors({ kind: 'execution', field: 'timeoutSec' });
     const previous = this.store.timeoutSec();
     this.store.setTimeoutSec(timeoutSec);
     this.emitPatch(() => {
@@ -161,6 +189,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   onMemoryChange(memoryMb: number): void {
+    this.store.clearServerErrors({ kind: 'execution', field: 'memoryMb' });
     const previous = this.store.memoryMb();
     this.store.setMemoryMb(memoryMb);
     this.emitPatch(() => {

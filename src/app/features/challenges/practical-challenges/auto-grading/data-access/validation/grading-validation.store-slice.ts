@@ -161,15 +161,19 @@ export function withGradingValidation(deps: GradingValidationDeps) {
         },
 
         /**
-         * Drops the server errors shown under one control, when its field is edited.
+         * Drops the server errors shown under one control, when its field is edited. The total
+         * drops by the same amount, so the errors the Sandbox did not send keep their count.
          * @param target control whose errors are cleared
          */
         clearServerErrors(target: ValidationTarget): void {
           const key = targetKey(target);
           const validation = store.validation();
           const errors = validation.errors.filter(error => targetKey(error.target) !== key);
-          if (errors.length !== validation.errors.length) {
-            patchState(store, { validation: { ...validation, errors } });
+          const cleared = validation.errors.length - errors.length;
+          if (cleared > 0) {
+            patchState(store, {
+              validation: { ...validation, errors, errorCount: validation.errorCount - cleared },
+            });
           }
         },
 

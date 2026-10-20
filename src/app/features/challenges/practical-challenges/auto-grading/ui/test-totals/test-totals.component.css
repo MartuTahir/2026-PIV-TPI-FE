@@ -13,6 +13,19 @@
   color: var(--tpi-text);
 }
 
+.test-totals-counters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+}
+
+.test-totals-overlaps,
+.test-totals-result {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .test-totals-split {
   display: flex;
   flex-wrap: wrap;

@@ -6,6 +6,10 @@ import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n
 import { CardErrors } from '../../data-access/cards/card-validation';
 import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import {
+  CardServerErrorField,
+  ServerFieldError,
+} from '../../data-access/validation/grading-validation.models';
 import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { TestCardComponent } from './test-card.component';
 
@@ -32,7 +36,7 @@ describe('TestCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TestCardComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
     });
     fixture = TestBed.createComponent(TestCardComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -140,6 +144,67 @@ describe('TestCardComponent', () => {
     button('move-down')?.click();
 
     expect(moves).toEqual(['up', 'down']);
+  });
+
+  function serverError(field: CardServerErrorField, rule: string, params = {}): ServerFieldError {
+    return {
+      field: `suites[0].${field}`,
+      rule,
+      params,
+      target: { kind: 'card', cardUid: CARD.uid, field },
+    };
+  }
+
+  it('shows a Sandbox error under its field when the field has no local error', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('id', 'DUPLICATE_ID', { otherSuiteIndex: 1 }),
+    ]);
+    render();
+
+    expect(host.textContent).toContain('El id ya lo usa la prueba 2.');
+  });
+
+  it('shows the local error instead of the Sandbox one on the same field', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('id', 'DUPLICATE_ID', { otherSuiteIndex: 1 }),
+    ]);
+    render({ errors: { id: 'required' } });
+
+    expect(host.textContent).toContain('Escribí un ID.');
+    expect(host.textContent).not.toContain('El id ya lo usa la prueba 2.');
+  });
+
+  it('shows an overlap under the class selector, naming the other test', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('classes', 'OVERLAP', { otherSuiteIndex: 0 }),
+    ]);
+    render({ position: 2, total: 2 });
+
+    expect(host.querySelector('app-class-methods-selector')?.textContent).toContain(
+      'Se solapa con la prueba 1',
+    );
+  });
+
+  it('shows the card-level Sandbox errors with their path', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      { ...serverError('card', 'UNKNOWN_KEY'), field: 'suites[0].weight' },
+    ]);
+    render();
+
+    const cardErrors = host.querySelector('[data-testid="card-server-errors"]');
+    expect(cardErrors?.textContent).toContain('suites[0].weight');
+    expect(cardErrors?.textContent).toContain('El Sandbox no reconoce esta clave.');
+  });
+
+  it('counts the Sandbox errors in the collapsed header, once per shown error', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('points', 'NON_POSITIVE', { min: 1 }),
+      serverError('card', 'UNKNOWN_KEY'),
+      serverError('name', 'REQUIRED'),
+    ]);
+    render({ card: { collapsed: true }, errors: { name: 'required' } });
+
+    expect(host.querySelector('.test-card-header')?.textContent).toContain('3 errores');
   });
 });
 

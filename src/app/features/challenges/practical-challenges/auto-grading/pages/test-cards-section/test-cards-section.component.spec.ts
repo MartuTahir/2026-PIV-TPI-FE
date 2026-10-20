@@ -45,7 +45,7 @@ describe('TestCardsSectionComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeI18n(spanishSubset('autoGrading')),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading')),
       ],
     });
     store = TestBed.inject(AutoGradingStore);
@@ -221,6 +221,88 @@ describe('TestCardsSectionComponent', () => {
     expect(host.querySelector('generic-dropdown')).toBeNull();
     expect(host.querySelector('app-test-totals')).toBeNull();
     expect(host.textContent).not.toContain('Todavía no hay pruebas');
+  });
+
+  describe('Sandbox validation (HU-8.3-T9)', () => {
+    const SANDBOX_422 = {
+      code: 'SANDBOX_INVALID_GRADING_CONFIG',
+      detail: 'server detail that must never be shown',
+      params: { errorCount: 5 },
+      errors: [
+        { field: 'schemaVersion', code: 'VALIDATION_INVALID_VALUE', params: { rule: 'REQUIRED' } },
+        {
+          field: 'suites[1].select.classes',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'OVERLAP', otherSuiteIndex: 0 },
+        },
+        {
+          field: 'suites',
+          code: 'VALIDATION_INVALID_VALUE',
+          params: { rule: 'POINTS_SUM', expected: 100, actual: 90 },
+        },
+      ],
+    };
+
+    async function validateWith422(): Promise<void> {
+      await loadProfiles();
+      store.addCard('class', 'Uno');
+      store.addCard('class', 'Dos');
+      // Both select the same class, so the overlap has no local error hiding it.
+      for (const card of store.cards()) {
+        store.updateCard(card.uid, { className: 'ar.edu.utn.SharedTest' });
+      }
+      store.resetValidation('yaml-1');
+      fixture.detectChanges();
+
+      host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+      http
+        .expectOne(request => request.url.endsWith('/grading/config/validate'))
+        .flush(SANDBOX_422, { status: 422, statusText: 'Unprocessable Entity' });
+      fixture.detectChanges();
+    }
+
+    const cards = (): HTMLElement[] => Array.from(host.querySelectorAll('app-test-card'));
+
+    it('shows POINTS_SUM under the counters and the overlap on the right card', async () => {
+      await validateWith422();
+
+      expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent).toContain(
+        'Los puntos suman 90 y tienen que sumar 100.',
+      );
+      expect(cards()[0].textContent).not.toContain('Se solapa');
+      expect(cards()[1].textContent).toContain('Se solapa con la prueba 1');
+      expect(host.querySelector('[data-testid="totals-overlaps"]')?.textContent).toContain(
+        'Solapamientos: 1',
+      );
+    });
+
+    it('lists the general errors above the tests and says how many more there are', async () => {
+      await validateWith422();
+
+      const general = host.querySelector('[data-testid="general-server-errors"]');
+      expect(general?.textContent).toContain('schemaVersion');
+      expect(general?.textContent).toContain('Este campo es obligatorio.');
+      expect(general?.textContent).toContain('Hay 2 errores más que el Sandbox no detalló.');
+      expect(host.textContent).not.toContain('server detail');
+    });
+
+    it('clears the overlap of a card when its class is edited', async () => {
+      await validateWith422();
+      const classInput = cards()[1].querySelector<HTMLInputElement>(
+        'app-class-methods-selector generic-input input',
+      );
+      if (!classInput) {
+        throw new Error('class input not rendered');
+      }
+
+      classInput.value = 'ar.edu.utn.OtherTest';
+      classInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(cards()[1].textContent).not.toContain('Se solapa');
+      expect(store.cards()[1].className).toBe('ar.edu.utn.OtherTest');
+      expect(host.textContent).toContain('Los puntos suman 90 y tienen que sumar 100.');
+    });
   });
 });
 

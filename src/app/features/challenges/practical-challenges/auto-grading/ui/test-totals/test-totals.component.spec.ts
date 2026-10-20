@@ -7,6 +7,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import {
+  GradingValidationErrorKind,
+  ServerFieldError,
+} from '../../data-access/validation/grading-validation.models';
+import { GradingValidationStatus } from '../../data-access/validation/grading-validation.store-slice';
 import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { TestTotalsComponent } from './test-totals.component';
 
@@ -40,7 +45,7 @@ describe('TestTotalsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TestTotalsComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
     });
     fixture = TestBed.createComponent(TestTotalsComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -124,11 +129,95 @@ describe('TestTotalsComponent', () => {
     expect(host.textContent).toContain('Hay más de 500 métodos en total.');
   });
 
-  it('warns that the overlaps are not validated until the Sandbox validates', () => {
-    render([card(1, 100)]);
+  const overlaps = (): string =>
+    host.querySelector('[data-testid="totals-overlaps"]')?.textContent?.trim() ?? '';
+  const validateButton = (): HTMLButtonElement | null =>
+    host.querySelector<HTMLButtonElement>('[data-testid="validate"] button');
+  const validationStatus = (): string =>
+    host.querySelector('[data-testid="validation-status"]')?.textContent?.trim() ?? '';
 
-    const callout = host.querySelector('generic-callout');
-    expect(callout?.textContent).toContain('Solapamientos sin validar');
+  function renderValidation(options: {
+    status: GradingValidationStatus;
+    errorKind?: GradingValidationErrorKind | null;
+    serverErrors?: ServerFieldError[];
+    overlapCount?: number;
+    errorCount?: number;
+  }): void {
+    fixture.componentRef.setInput('cards', [card(1, 90)]);
+    fixture.componentRef.setInput('validationStatus', options.status);
+    fixture.componentRef.setInput('validationErrorKind', options.errorKind ?? null);
+    fixture.componentRef.setInput('serverErrors', options.serverErrors ?? []);
+    fixture.componentRef.setInput('overlapCount', options.overlapCount ?? 0);
+    fixture.componentRef.setInput('errorCount', options.errorCount ?? 0);
+    fixture.detectChanges();
+  }
+
+  it('says the overlaps are not validated before validating, with no fixed callout', () => {
+    renderValidation({ status: 'idle' });
+
+    expect(overlaps()).toBe('Solapamientos: sin validar');
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('says there are no overlaps when the configuration is valid', () => {
+    renderValidation({ status: 'valid' });
+
+    expect(overlaps()).toBe('Solapamientos: ninguno');
+    expect(validationStatus()).toBe('El Sandbox validó la configuración: no tiene errores.');
+  });
+
+  it('counts the OVERLAP errors when the configuration is invalid', () => {
+    renderValidation({ status: 'invalid', overlapCount: 2, errorCount: 3 });
+
+    expect(overlaps()).toBe('Solapamientos: 2');
+    expect(validationStatus()).toBe('El Sandbox encontró 3 errores en la configuración.');
+  });
+
+  it('shows the POINTS_SUM error under the counters with its expected and actual points', () => {
+    renderValidation({
+      status: 'invalid',
+      errorCount: 1,
+      serverErrors: [
+        {
+          field: 'suites',
+          rule: 'POINTS_SUM',
+          params: { expected: 100, actual: 90 },
+          target: { kind: 'totals' },
+        },
+      ],
+    });
+
+    const errors = host.querySelector('[data-testid="totals-server-errors"]');
+    expect(errors?.textContent).toContain('Los puntos suman 90 y tienen que sumar 100.');
+  });
+
+  it('emits validate from the secondary "Validar" button', () => {
+    let validations = 0;
+    fixture.componentInstance.validate.subscribe(() => validations++);
+    renderValidation({ status: 'idle' });
+
+    validateButton()?.click();
+
+    expect(validateButton()?.textContent?.trim()).toBe('Validar');
+    expect(validations).toBe(1);
+  });
+
+  it('disables the button and changes its label while validating', () => {
+    renderValidation({ status: 'validating' });
+
+    expect(validateButton()?.disabled).toBe(true);
+    expect(validateButton()?.textContent?.trim()).toBe('Validando…');
+  });
+
+  it.each([
+    ['badRequest', 'La solicitud no es válida'],
+    ['forbidden', 'No tenés permiso para validar la corrección'],
+    ['unavailable', 'No se pudo validar; reintentá'],
+  ] as const)('explains a %s failure and keeps the button enabled', (errorKind, text) => {
+    renderValidation({ status: 'error', errorKind });
+
+    expect(host.querySelector('[data-testid="validation-error"]')?.textContent).toContain(text);
+    expect(validateButton()?.disabled).toBe(false);
   });
 });
 

@@ -50,6 +50,10 @@ export class ClassMethodsSelectorComponent {
   readonly selectsMethods = input(false);
   readonly className = input('');
   readonly methods = input<readonly string[]>([]);
+  /** Sandbox error text of `select.classes` (HU-8.3-T9); a local error is shown instead. */
+  readonly classServerError = input('');
+  /** Sandbox error text of `select.methods` (HU-8.3-T9); a local error is shown instead. */
+  readonly methodsServerError = input('');
 
   readonly classNameChange = output<string>();
   readonly methodsChange = output<readonly string[]>();
@@ -123,6 +127,12 @@ export class ClassMethodsSelectorComponent {
       .methods.map(error => this.methodsErrorText(error))
       .join(' ');
   });
+
+  /** Error shown under the class control: the local one first, else the Sandbox one. */
+  readonly shownClassError = computed(() => this.classError() || this.classServerError());
+
+  /** Error shown under the methods: the local one first, else the Sandbox one. */
+  readonly shownMethodsError = computed(() => this.methodsError() || this.methodsServerError());
 
   /** Typed method list; keeps what the user wrote while it still parses to the stored methods. */
   readonly methodsText = linkedSignal<readonly string[], string>({

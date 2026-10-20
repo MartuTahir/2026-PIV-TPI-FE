@@ -36,6 +36,11 @@
         [options]="timeoutSegmentOptions()"
         (valueChange)="onTimeoutChange($event)"
       />
+      @if (timeoutServerError(); as serverError) {
+        <p class="execution-limits-form-error" data-testid="timeout-server-error">
+          {{ serverError }}
+        </p>
+      }
     </div>
   }
 
@@ -49,6 +54,11 @@
         [options]="memorySegmentOptions()"
         (valueChange)="onMemoryChange($event)"
       />
+      @if (memoryServerError(); as serverError) {
+        <p class="execution-limits-form-error" data-testid="memory-server-error">
+          {{ serverError }}
+        </p>
+      }
     </div>
   }
 </form>

@@ -24,3 +24,9 @@
   gap: var(--space-1);
   flex-shrink: 0;
 }
+
+.execution-limits-form-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}

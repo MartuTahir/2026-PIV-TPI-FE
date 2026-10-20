@@ -307,6 +307,58 @@ describe('ExecutionLimitsFormComponent', () => {
     });
   });
 
+  describe('HU-8.3-T9: Sandbox errors', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('profiles', MOCK_PROFILES);
+      fixture.componentRef.setInput('selectedProfileId', 'java21-junit');
+      fixture.componentRef.setInput('timeoutOptions', [30, 60]);
+      fixture.componentRef.setInput('memoryOptions', [256, 512]);
+    });
+
+    it('shows the Sandbox profile error under the profile select', () => {
+      fixture.componentRef.setInput('profileServerError', 'El perfil no está disponible.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-select .tpi-err')?.textContent).toContain(
+        'El perfil no está disponible.',
+      );
+    });
+
+    it('keeps the local profile error when the profile also has a Sandbox error', () => {
+      fixture.componentRef.setInput('selectedProfileId', '');
+      fixture.componentRef.setInput('profileServerError', 'El perfil no está disponible.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const error = host.querySelector('generic-select .tpi-err')?.textContent ?? '';
+      expect(error).toContain('Debe seleccionar un perfil');
+      expect(error).not.toContain('El perfil no está disponible.');
+    });
+
+    it('shows the time and memory Sandbox errors as text under their controls', () => {
+      fixture.componentRef.setInput('timeoutServerError', 'Supera el máximo de 60.');
+      fixture.componentRef.setInput('memoryServerError', 'Tiene que ser al menos 1.');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="timeout-server-error"]')?.textContent).toContain(
+        'Supera el máximo de 60.',
+      );
+      expect(host.querySelector('[data-testid="memory-server-error"]')?.textContent).toContain(
+        'Tiene que ser al menos 1.',
+      );
+    });
+
+    it('shows no Sandbox error text when there is none', () => {
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="timeout-server-error"]')).toBeNull();
+      expect(host.querySelector('[data-testid="memory-server-error"]')).toBeNull();
+    });
+  });
+
   describe('T8: accessibility and keyboard navigation', () => {
     it('shows the image with the kit code block instead of a hand-made read-only control', () => {
       fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');

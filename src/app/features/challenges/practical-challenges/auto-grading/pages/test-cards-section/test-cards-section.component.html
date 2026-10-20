@@ -8,7 +8,27 @@
       <generic-text>{{ 'autoGrading.cards.unsupportedDescription' | t }}</generic-text>
     </generic-callout>
   } @else {
-    <app-test-totals [cards]="store.cards()" (split)="onSplit($event)" />
+    <app-test-totals
+      [cards]="store.cards()"
+      [validationStatus]="store.validation().status"
+      [validationErrorKind]="store.validation().errorKind"
+      [serverErrors]="totalsServerErrors()"
+      [overlapCount]="overlapCount()"
+      [errorCount]="store.validation().errorCount"
+      (split)="onSplit($event)"
+      (validate)="store.validateGradingYaml()"
+    />
+  }
+
+  @if (generalServerErrors().length > 0 || hiddenErrorCount() > 0) {
+    <div data-testid="general-server-errors">
+      <generic-callout tone="danger" [title]="'autoGrading.validation.generalTitle' | t">
+        <app-validation-errors [errors]="generalServerErrors()" [showField]="true" />
+        @if (hiddenErrorCount() > 0) {
+          <generic-text size="sm">{{ hiddenErrorsText() }}</generic-text>
+        }
+      </generic-callout>
+    </div>
   }
 
   <div class="test-cards-section-toolbar">
@@ -48,7 +68,8 @@
             [canDuplicate]="store.canAddCard()"
             [treeStatus]="treeStatus()"
             [classes]="treeClasses()"
-            (patch)="store.updateCard(card.uid, $event)"
+            [serverErrors]="cardServerErrors().get(card.uid) ?? []"
+            (patch)="onPatch(card.uid, $event)"
             (move)="onMove(card.uid, $event, index + 1)"
             (duplicate)="onDuplicate(card.uid)"
             (remove)="onRemove(card.uid)"

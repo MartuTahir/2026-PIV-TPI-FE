@@ -1,5 +1,6 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -11,6 +12,11 @@ import {
   compileGradingYaml,
   compileSuitesYaml,
 } from '../../data-access/compile/compile-grading-yaml';
+import {
+  GradingValidationState,
+  initialGradingValidationState,
+} from '../../data-access/validation/grading-validation.store-slice';
+import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
 
@@ -51,6 +57,7 @@ describe('AutoGradingPageComponent', () => {
   const yamlInvalidSignal = signal<boolean>(false);
   const cardsSignal = signal<TestCard[]>([]);
   const suitesUnsupportedSignal = signal<boolean>(false);
+  const validationSignal = signal<GradingValidationState>(initialGradingValidationState);
 
   const loadProfilesMock = vi.fn();
   const applyGradingYamlMock = vi.fn();
@@ -59,6 +66,7 @@ describe('AutoGradingPageComponent', () => {
   const setMemoryMbMock = vi.fn();
   const resetMock = vi.fn();
   const gradingYamlChangedMock = vi.fn();
+  const clearServerErrorsMock = vi.fn();
 
   const storeMock = {
     profiles: profilesSignal,
@@ -79,6 +87,8 @@ describe('AutoGradingPageComponent', () => {
     setMemoryMb: setMemoryMbMock,
     reset: resetMock,
     gradingYamlChanged: gradingYamlChangedMock,
+    validation: validationSignal,
+    clearServerErrors: clearServerErrorsMock,
   };
 
   beforeEach(() => {
@@ -94,6 +104,7 @@ describe('AutoGradingPageComponent', () => {
     yamlInvalidSignal.set(false);
     cardsSignal.set([]);
     suitesUnsupportedSignal.set(false);
+    validationSignal.set(initialGradingValidationState);
 
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
@@ -110,6 +121,8 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.invalidYamlTitle': 'Archivo YAML inválido',
           'autoGrading.invalidYamlDescription':
             'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
+          'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
+          'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
         }),
       ],
     });
@@ -312,6 +325,71 @@ describe('AutoGradingPageComponent', () => {
       fixture.destroy();
 
       expect(resetMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Sandbox errors of section 1 (HU-8.3-T9)', () => {
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      validationSignal.set({
+        ...initialGradingValidationState,
+        status: 'invalid',
+        yaml: 'yaml-1',
+        errorCount: 2,
+        errors: [
+          {
+            field: 'profile',
+            rule: 'UNSUPPORTED_PROFILE',
+            params: {},
+            target: { kind: 'execution', field: 'profile' },
+          },
+          {
+            field: 'limits.timeoutSec',
+            rule: 'LIMIT_EXCEEDED',
+            params: { max: 60 },
+            target: { kind: 'execution', field: 'timeoutSec' },
+          },
+        ],
+      });
+    });
+
+    it('shows each error under its value in the section 1 summary', () => {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const items = Array.from(host.querySelectorAll('.auto-grading-summary-item'));
+
+      expect(items[0].textContent).toContain('El perfil no está disponible en el Sandbox.');
+      expect(items[1].textContent).toContain('Supera el máximo de 60.');
+      expect(items[2].querySelector('app-validation-errors li')).toBeNull();
+    });
+
+    it('passes each error to its control of the limits form', () => {
+      component.drawerOpen.set(true);
+      fixture.detectChanges();
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+
+      expect(form.profileServerError()).toBe('El perfil no está disponible en el Sandbox.');
+      expect(form.timeoutServerError()).toBe('Supera el máximo de 60.');
+      expect(form.memoryServerError()).toBe('');
+    });
+
+    it('clears the errors of the control that is edited', () => {
+      fixture.detectChanges();
+
+      component.onProfileChange('python3-pytest');
+      component.onTimeoutChange(60);
+      component.onMemoryChange(512);
+
+      expect(clearServerErrorsMock.mock.calls).toEqual([
+        [{ kind: 'execution', field: 'profile' }],
+        [{ kind: 'execution', field: 'timeoutSec' }],
+        [{ kind: 'execution', field: 'memoryMb' }],
+      ]);
     });
   });
 
