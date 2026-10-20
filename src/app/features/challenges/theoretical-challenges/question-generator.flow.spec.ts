@@ -224,8 +224,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await typeInto('Preguntas a generar', '5');
     await typeInto('Opción múltiple', '100');
     await typeInto('Verdadero o falso', '0');
-    await typeInto('Una palabra', '0');
-    await typeInto('Desarrollo', '0');
+    await typeInto('Respuesta corta', '0');
+    await typeInto('Respuesta abierta', '0');
     buttonByText('Generar preguntas').click();
     await settle();
 

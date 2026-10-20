@@ -5270,8 +5270,8 @@
       "types": {
         "MULTIPLE_CHOICE": "Multiple choice",
         "TRUE_FALSE": "True / False",
-        "SHORT_ANSWER": "Single word",
-        "OPEN_ANSWER": "Essay"
+        "SHORT_ANSWER": "Short answer",
+        "OPEN_ANSWER": "Open answer"
       },
       "difficulty": {
         "EASY": "Easy",

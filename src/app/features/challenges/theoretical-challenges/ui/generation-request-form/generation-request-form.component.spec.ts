@@ -74,7 +74,7 @@ describe('GenerationRequestFormComponent (HU85)', () => {
   it('shows the running total of the split by type', () => {
     expect(text()).toContain('Suma: 100 %');
 
-    inputLabelled('Desarrollo').value.set('');
+    inputLabelled('Respuesta abierta').value.set('');
     fixture.detectChanges();
 
     expect(text()).toContain('Suma: 80 %');
@@ -105,8 +105,8 @@ describe('GenerationRequestFormComponent (HU85)', () => {
       expect(valueOf('Preguntas a generar')).toBe('5');
       expect(valueOf('Opción múltiple')).toBe('40');
       expect(valueOf('Verdadero o falso')).toBe('30');
-      expect(valueOf('Una palabra')).toBe('10');
-      expect(valueOf('Desarrollo')).toBe('20');
+      expect(valueOf('Respuesta corta')).toBe('10');
+      expect(valueOf('Respuesta abierta')).toBe('20');
       expect(valueOf('Fácil')).toBe('20');
       expect(valueOf('Media')).toBe('50');
       expect(valueOf('Difícil')).toBe('30');

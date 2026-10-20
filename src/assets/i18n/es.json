@@ -5270,8 +5270,8 @@
       "types": {
         "MULTIPLE_CHOICE": "Opción múltiple",
         "TRUE_FALSE": "Verdadero o falso",
-        "SHORT_ANSWER": "Una palabra",
-        "OPEN_ANSWER": "Desarrollo"
+        "SHORT_ANSWER": "Respuesta corta",
+        "OPEN_ANSWER": "Respuesta abierta"
       },
       "difficulty": {
         "EASY": "Fácil",
