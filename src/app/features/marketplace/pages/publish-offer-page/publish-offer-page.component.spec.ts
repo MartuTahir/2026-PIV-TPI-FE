@@ -618,4 +618,86 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       });
     });
   });
+
+  describe('unsaved changes (US-11556)', () => {
+    const COURSE_URL = '/marketplace/manage/COURSE_PROG4_2026';
+
+    function makeDirty(): void {
+      const form = fixture.debugElement.query(By.directive(OfferFormComponent));
+      (form.componentInstance as OfferFormComponent).customName.set('Oferta a medias');
+      fixture.detectChanges();
+    }
+
+    function modal(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    }
+
+    it('leaves without asking while the form is untouched', () => {
+      expect(fixture.componentInstance.canLeave(COURSE_URL)).toBe(true);
+      expect(modal()).toBeNull();
+    });
+
+    it('asks before leaving with changes and shows the destructive confirmation', () => {
+      makeDirty();
+
+      expect(fixture.componentInstance.canLeave(COURSE_URL)).toBe(false);
+      fixture.detectChanges();
+
+      expect(modal()).not.toBeNull();
+      expect(text()).toContain('Tenés cambios sin guardar. ¿Salir igual?');
+      expect(text()).toContain('Seguir editando');
+      expect(text()).toContain('Salir igual');
+    });
+
+    it('stays on the page with the form untouched when the user keeps editing', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+      fixture.componentInstance.canLeave(COURSE_URL);
+      fixture.detectChanges();
+
+      fixture.componentInstance.leave.stay();
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
+    });
+
+    it('resumes the held navigation when the user confirms', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+      fixture.componentInstance.canLeave(COURSE_URL);
+
+      fixture.componentInstance.leave.confirm();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(navigate).toHaveBeenCalledWith(COURSE_URL, { replaceUrl: false });
+      expect(modal()).toBeNull();
+    });
+
+    it('sends the form Back/Cancel action through the router, so the guard can ask', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      makeDirty();
+
+      fixture.debugElement.query(By.directive(OfferFormComponent)).triggerEventHandler('cancelled');
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    });
+
+    it('leaves without asking after a successful save, even if the form still holds its values', async () => {
+      const router = TestBed.inject(Router);
+      makeDirty();
+      const navigate = vi.spyOn(router, 'navigate').mockImplementation(() => {
+        expect(fixture.componentInstance.canLeave(COURSE_URL)).toBe(true);
+        return Promise.resolve(true);
+      });
+      service.publishResult = of({ customName: 'x' });
+      fixture.componentInstance.onSubmit(PAYLOAD);
+      await Promise.resolve();
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(modal()).toBeNull();
+    });
+  });
 });
