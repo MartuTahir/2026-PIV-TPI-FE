@@ -54,7 +54,13 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(2);
+    const actions = element().querySelector('.row-action')!;
+    expect(actions.querySelectorAll('button').length).toBe(2);
+    expect(actions.querySelector('.action-roadmap')).not.toBeNull();
+    expect(actions.querySelector('a[href="/ranking/cohort-1"]')).not.toBeNull();
+    expect(actions.querySelector('generic-button[variant="primary"]')?.textContent).toContain(
+      'Continuar cursada',
+    );
   });
 
   it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
