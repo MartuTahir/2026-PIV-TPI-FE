@@ -168,7 +168,7 @@ const CLASS_COLUMN_PREFIX = 'class-';
     .attendance {
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
+      gap: var(--page-gap);
     }
 
     /* The alert sits in the corner of the number it is about. */

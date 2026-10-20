@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -61,6 +62,7 @@ class CourseContentServiceStub {
 describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
+  let browserWindow: Window;
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -72,6 +74,7 @@ describe('SectionResourcesContainerComponent', () => {
         { provide: CourseContentService, useValue: service },
       ],
     }).compileComponents();
+    browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
@@ -93,12 +96,12 @@ describe('SectionResourcesContainerComponent', () => {
   it('opens a file in a new tab and requests an inline download URL', () => {
     const replace = vi.fn();
     const popup = {
-      opener: window,
+      opener: browserWindow,
       document: { title: '' },
       location: { replace },
       close: vi.fn(),
     } as unknown as Window;
-    vi.spyOn(window, 'open').mockReturnValue(popup);
+    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
@@ -111,7 +114,7 @@ describe('SectionResourcesContainerComponent', () => {
   });
 
   it('shows an error without requesting a URL when the browser blocks the popup', () => {
-    vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.spyOn(browserWindow, 'open').mockReturnValue(null);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
@@ -124,12 +127,12 @@ describe('SectionResourcesContainerComponent', () => {
     const download = new Subject<CourseContentDownload>();
     service.getDownloadUrl.mockReturnValue(download);
     const popup = {
-      opener: window,
+      opener: browserWindow,
       document: { title: '' },
       location: { replace: vi.fn() },
       close: vi.fn(),
     } as unknown as Window;
-    vi.spyOn(window, 'open').mockReturnValue(popup);
+    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
@@ -196,6 +199,38 @@ describe('SectionResourcesContainerComponent', () => {
 
   it('opens the cohort roadmap for a read-only viewer so the unit challenges can be listed', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
+  });
+
+  describe('line under a challenge of the unit', () => {
+    const challenge = (overrides: Partial<Activity>): Activity =>
+      ({
+        id: 'node-1',
+        name: 'Java 21',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+        ...overrides,
+      }) as Activity;
+
+    it('names a practical challenge by its kind only', () => {
+      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe('Desafío práctico');
+    });
+
+    it('names a theoretical challenge by its kind only', () => {
+      const node = challenge({ type: 'theoretical-challenge' });
+
+      expect(fixture.componentInstance.challengeDetails(node)).toBe('Desafío teórico');
+    });
+
+    it('leaves out the difficulty and the XP of the challenge', () => {
+      const details = fixture.componentInstance.challengeDetails(
+        challenge({ difficulty: 'MEDIUM' }),
+      );
+
+      expect(details).toBe('Desafío práctico');
+      expect(details).not.toContain('XP');
+      expect(details).not.toContain('MEDIUM');
+      expect(details).not.toContain('·');
+    });
   });
 
   it('does not reopen the cohort roadmap the page already opened', () => {

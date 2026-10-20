@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -115,7 +116,7 @@ describe('CohortGradeBreakdownComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
   });
@@ -182,5 +183,49 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(host())).toContain('No pudimos cargar el desglose');
     host().querySelector<HTMLButtonElement>('generic-button button')?.click();
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('links each practical attempt to its own telemetry and keeps the course/student context', () => {
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', breakdown);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+    const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('li.attempt a'));
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/challenges/practical/attempts/a1/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
+      '/challenges/practical/attempts/a2/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
+      '/challenges/practical/attempts/a3/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
+    ]);
+    expect(links.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
+    expect(links.every(link => !link.hasAttribute('target'))).toBe(true);
+  });
+
+  it('does not offer telemetry for theoretical or unknown challenge types', () => {
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      challenges: breakdown.challenges.map(challenge => ({
+        ...challenge,
+        contentType: challenge.challengeId === 'c1' ? 'THEORETICAL' : null,
+      })),
+    });
+    fixture.detectChanges();
+    expect(host().querySelectorAll('li.attempt a')).toHaveLength(0);
+  });
+
+  it('offers existing student feedback only for corrected attempts, never teacher telemetry', () => {
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', breakdown);
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+    const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('li.attempt a'));
+    expect(links).toHaveLength(2);
+    expect(links.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
+    expect(links[0].getAttribute('href')).toBe(
+      '/attempts/a1/review?challengeId=c1&courseId=cohort-1',
+    );
+    expect(text(host())).not.toContain('Ver telemetría');
   });
 });

@@ -10,8 +10,9 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
   standalone: true,
   imports: [GenericSelect, TPipe],
   template: `
-    <div class="language-switcher" role="group" [attr.aria-label]="'navbar.language' | t">
+    <div class="language-switcher">
       <generic-select
+        [ariaLabel]="'navbar.language' | t"
         [options]="options()"
         [value]="i18n.lang()"
         (valueChange)="onChange($event)"

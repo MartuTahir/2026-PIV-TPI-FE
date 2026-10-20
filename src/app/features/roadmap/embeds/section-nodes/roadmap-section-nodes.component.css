@@ -51,6 +51,7 @@ ul {
 }
 
 li {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -80,6 +81,100 @@ li.drop-before {
 
 li.drop-after {
   box-shadow: inset 0 -3px 0 0 var(--tpi-primary);
+}
+
+/*
+ * Dependency focus: while a node is hovered or focused, the rows it needs are marked, the rest
+ * fade, and links and a panel say what it depends on. Nothing of it shows at rest.
+ */
+.node-list {
+  position: relative;
+}
+
+li.dep-focus {
+  z-index: 1;
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+li.dep-prerequisite {
+  border-color: var(--tpi-primary);
+}
+
+li.dep-dimmed {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  li {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
+}
+
+/*
+ * Sits on the row's top border, out of the flow: growing the row would push the rows below away
+ * from the pointer, drop the hover and loop (grow, shrink, grow...).
+ */
+.dep-badge {
+  position: absolute;
+  top: 0;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.dep-panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: var(--space-3);
+  z-index: 1;
+  max-width: min(22rem, 90%);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+}
+
+.dep-panel-title,
+.dep-panel-rule {
+  margin: 0;
+}
+
+.dep-panel-title {
+  font-weight: 700;
+}
+
+.dep-panel-mode,
+.dep-panel-rule,
+.dep-panel-unit {
+  color: var(--tpi-text-secondary);
+  font-weight: 400;
+}
+
+.dep-panel-rule {
+  margin-top: var(--space-1);
+}
+
+ul.dep-panel-list {
+  gap: 0.15rem;
+  margin-top: var(--space-1);
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+ul.dep-panel-list > li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.dep-panel-unit::before {
+  content: ' · ';
 }
 
 li.empty {
@@ -129,6 +224,15 @@ li.empty {
   color: var(--tpi-primary);
   text-decoration: none;
   cursor: pointer;
+}
+
+/* Same look as the subtitle of the library's GenericCellName: small and muted under the name. */
+.node-type {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .node-actions {

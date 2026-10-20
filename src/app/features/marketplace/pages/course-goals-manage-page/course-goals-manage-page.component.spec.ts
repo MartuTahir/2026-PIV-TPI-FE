@@ -135,6 +135,34 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(text()).toContain('Borrador de meta');
   });
 
+  it('names the back link after the showcase management it leads to (issue #11153)', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    const back = element().querySelector<HTMLAnchorElement>('a.back');
+    expect(back?.textContent?.trim()).toBe('Volver a la gestión de la vitrina');
+    expect(back?.getAttribute('href')).toBe('/marketplace/manage/C1');
+  });
+
+  it('groups the thousands of the progress amounts in the list view (G11)', async () => {
+    await renderAs('PROFESSOR');
+    const big = { ...sampleGoals[0], confirmedAmount: 123456789, targetAmount: 987654321 };
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({ content: [big], page: { size: 12, number: 0, totalElements: 1, totalPages: 1 } });
+    await settle();
+
+    expect(fixture.componentInstance.tableRows()[0]['progress']).toBe(
+      '123.456.789 / 987.654.321 (50%)',
+    );
+  });
+
   it('renders empty state when no goals exist and links to create', async () => {
     await renderAs('PROFESSOR');
     http
@@ -405,6 +433,62 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.cancelModalOpen()).toBe(true);
     localStorage.removeItem('tpi.view.marketplace.goals');
+  });
+
+  describe('closing and over-target states (issue #11155)', () => {
+    const closingGoals: GoalSummary[] = [
+      { ...sampleGoals[0], closesAt: '2026-11-01T12:00:00' },
+      {
+        ...sampleGoals[0],
+        goalId: 12,
+        title: 'Meta superada',
+        status: 'FUNDED',
+        targetAmount: 200,
+        confirmedAmount: 500,
+        progressPercent: 100,
+      },
+    ];
+
+    async function renderGoals(view: 'cards' | 'list'): Promise<void> {
+      localStorage.setItem('tpi.view.marketplace.goals', view);
+      await renderAs('PROFESSOR');
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: closingGoals,
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+        });
+      // Two hours before an OPEN goal closes, with its deadline read as UTC.
+      fixture.componentInstance.now.set(new Date(Date.UTC(2026, 10, 1, 10, 0, 0)));
+      await settle();
+      localStorage.removeItem('tpi.view.marketplace.goals');
+    }
+
+    it('hands the page clock to the cards', async () => {
+      await renderGoals('cards');
+
+      expect(text()).toContain('Cierra pronto');
+      expect(text()).toContain('Objetivo superado');
+
+      fixture.componentInstance.now.set(new Date(Date.UTC(2026, 10, 1, 12, 0, 0)));
+      fixture.detectChanges();
+      expect(text()).toContain('Cierre en proceso');
+    });
+
+    it('shows the same states, the real percentage and the UTC deadline in the list view', async () => {
+      await renderGoals('list');
+      const [open, funded] = fixture.componentInstance.tableRows();
+
+      expect(open['status']).toBe('Abierta · Cierra pronto');
+      expect(open['closesAt']).toBe(
+        new Date(Date.UTC(2026, 10, 1, 12, 0, 0)).toLocaleString('es-AR', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }),
+      );
+      expect(funded['status']).toBe('Financiada · Objetivo superado');
+      expect(funded['progress']).toBe('500 / 200 (250%)');
+    });
   });
 
   it('hides every mutation in the list view for a read-only professor', async () => {

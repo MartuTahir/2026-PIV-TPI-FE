@@ -5,12 +5,6 @@
   --profile-action-width: 16rem;
 }
 
-.loading {
-  display: grid;
-  place-items: center;
-  min-height: 40vh;
-}
-
 .profile {
   display: flex;
   flex-direction: column;
@@ -31,6 +25,25 @@
  */
 .tabs ::ng-deep .tpi-tabs {
   justify-content: safe center;
+}
+
+/* Dot after the "Security and session" label while there is a terms notice waiting. */
+
+/* ui-review: GenericTabs has no per-tab indicator yet; it exposes data-tab-id on each button. */
+.tabs.terms-pending ::ng-deep .tpi-tab[data-tab-id='security']::after {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+
+.title-with-dot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .pane {
@@ -59,8 +72,27 @@
  * clustering them at the end. `.row.end`'s own `justify-content: flex-end` already pins a
  * single button just as well, so clearing the margin here is safe for that case too.
  */
-.row.end > generic-button {
+.row.end > generic-button,
+.row.start > generic-button {
   margin-left: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.row.start {
+  justify-content: flex-start;
+}
+
+.upcoming-summary {
+  margin: var(--space-2) 0 0;
+  font-weight: 600;
 }
 
 .upcoming-text {
@@ -122,8 +154,19 @@ app-accent-picker {
 .security-row > app-linked-providers,
 .security-row > app-google-account-panel,
 .security-row > app-secondary-email-panel,
-.security-row > app-totp-panel {
+.security-row > app-totp-panel,
+.security-row > app-trusted-devices-panel {
   display: grid;
+}
+
+/* The devices list is taller than the account cards: it takes its own full-width row. */
+.security-row > app-trusted-devices-panel {
+  grid-column: 1 / -1;
+}
+
+/* Limit 0 hides the card: an empty host must not leave a blank row (and its gap) behind. */
+.security-row > app-trusted-devices-panel:empty {
+  display: none;
 }
 
 /* The stretched password card keeps its action at the bottom, like the others. */
@@ -180,13 +223,15 @@ app-accent-picker {
 
 /* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
 .panel.inline > generic-button,
-.security-row .panel .row > generic-button,
-.pane > generic-card .panel .row > generic-button {
+.security-row .panel .row:not(.start) > generic-button,
+.pane > generic-card .panel .row:not(.start) > generic-button {
   display: block;
   width: var(--profile-action-width, 16rem);
   max-width: 100%;
   margin-left: auto;
 }
+
+/* `.row.start` (the terms notices) is left out of the rule above: its actions stay compact. */
 
 /* Title, help and action on a single line: title (?) ........ [action]. */
 .security-row > generic-card .panel.inline {

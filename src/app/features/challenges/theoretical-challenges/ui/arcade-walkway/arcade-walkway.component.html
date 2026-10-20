@@ -173,6 +173,7 @@
               [skinned]="skinned()"
               [kind]="'plank'"
               [label]="spot.label"
+              [gap]="spot.gap + 1"
               [image]="prop('plank')"
               [style.background-image]="prop('plank')"
               [class.near]="isNear(i, k)"
@@ -369,6 +370,7 @@
             [class.skinned]="skinned()"
             [kind]="'plank'"
             [label]="load.label"
+            [gap]="load.gap + 1"
             [image]="prop('plank')"
             [style.background-image]="prop('plank')"
           ></div>

@@ -56,6 +56,7 @@
 }
 
 .me-chip {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -73,6 +74,17 @@
 .me-chip:hover,
 .me-chip[aria-expanded='true'] {
   background: var(--bg-surface-alt);
+}
+
+.chip-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  pointer-events: none;
+}
+
+.item-dot {
+  margin-left: auto;
 }
 
 .me-name {
@@ -270,14 +282,9 @@
   height: min(640px, 70vh);
 }
 
-/* The unread badge sits on the corner of the chat icon, like the bell's. */
-.actions > generic-popover {
+/* The chat trigger wears what the bell wears: the kit ghost icon button (frame, hover and press
+   animation). The popover owns the real button, so the classes go on the element it projects. The
+   unread bubble pins on the corner of that frame. */
+.chat-trigger {
   position: relative;
-}
-
-.chat-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  pointer-events: none;
 }

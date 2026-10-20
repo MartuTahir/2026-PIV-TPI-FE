@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -34,15 +35,19 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
+import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 const PAGE_SIZE = 12;
+const CLOCK_TICK_MS = 30_000;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   'ALL',
@@ -188,6 +193,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                         [courseId]="courseId()"
                         [goal]="goal"
                         [readOnly]="readOnly()"
+                        [now]="now()"
                         [busy]="actionInFlight() === goal.goalId"
                         (publish)="onPublishDraft($event)"
                         (cancelGoal)="openCancelModal($event)"
@@ -412,7 +418,16 @@ export class CourseGoalsManagePageComponent {
     this.goalsResource.error() ? 0 : (this.goalsResource.value()?.page.totalElements ?? 0),
   );
 
+  /**
+   * Clock the goal closing states are resolved against. It ticks so a goal whose deadline
+   * approaches or passes while the page is open is flagged without a reload.
+   */
+  readonly now = signal(new Date());
+
   constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+
     // Any mutation, filter or course change can leave the requested page past the
     // end (e.g. cancelling the only OPEN goal of the last filtered page). The pager
     // is hidden on an empty page, so the list moves back to the last page that exists.
@@ -475,18 +490,20 @@ export class CourseGoalsManagePageComponent {
   /** Same data and actions as the cards, so switching views never hides anything. */
   readonly tableRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
+    const now = this.now();
     return this.goals().map(g => ({
       id: String(g.goalId),
       goalId: g.goalId,
       rawStatus: g.status,
       title: g.title,
-      status: this.i18n.t(`marketplace.goals.manage.status.${g.status}`),
-      progress: `${g.confirmedAmount} / ${g.targetAmount} (${g.progressPercent}%)`,
+      status: this.statusText(g, now),
+      progress: `${formatCoinAmount(this.i18n, g.confirmedAmount)} / ${formatCoinAmount(this.i18n, g.targetAmount)} (${goalOverTargetPercent(g) ?? g.progressPercent}%)`,
       contributors: String(g.contributorsCount),
-      closesAt: new Date(g.closesAt).toLocaleString(this.i18n.locale(), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }),
+      closesAt:
+        parseMarketDateTime(g.closesAt)?.toLocaleString(this.i18n.locale(), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }) ?? g.closesAt,
       benefit: this.i18n.t(`marketplace.goals.manage.benefitType.${g.benefitType}`),
       mode: this.i18n.t(
         g.contributionMode === 'FREE'
@@ -496,6 +513,21 @@ export class CourseGoalsManagePageComponent {
       actions: '',
     }));
   });
+
+  /** The status plus the warnings the card shows as badges (closing, over target). */
+  private statusText(goal: GoalSummary, now: Date): string {
+    const parts = [this.i18n.t(`marketplace.goals.manage.status.${goal.status}`)];
+    const deadline = goalDeadlineState(goal, now);
+    if (deadline === 'CLOSING_SOON') {
+      parts.push(this.i18n.t('marketplace.goals.manage.deadline.closingSoon'));
+    } else if (deadline === 'CLOSING') {
+      parts.push(this.i18n.t('marketplace.goals.manage.deadline.closing'));
+    }
+    if (goalOverTargetPercent(goal) !== null) {
+      parts.push(this.i18n.t('marketplace.goals.manage.overTarget.label'));
+    }
+    return parts.join(' · ');
+  }
 
   rowGoalId(row: GenericTableRow): number {
     return Number(row['goalId']);

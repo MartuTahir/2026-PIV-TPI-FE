@@ -10,7 +10,9 @@
   position: relative;
   container-type: size;
   width: 100%;
-  aspect-ratio: 16 / 9;
+
+  /* The page gives the scene its height, so it takes no ratio there: with both, a narrow window stretched the page. */
+  aspect-ratio: var(--walk-ratio, 16 / 9);
   height: var(--walk-height, auto);
   max-height: calc(100vh - var(--walk-chrome, 11rem));
   min-height: 18rem;
@@ -114,7 +116,9 @@
 } /* * RPG dialog box over the trees, so the characters on the path stay in * sight: the portrait on the left, the question and its options on the right. */
 .dialog {
   position: absolute;
-  top: 3cqh;
+
+  /* Under the page controls (way back, view, time), as the question sign. */
+  top: max(3cqh, 4.5rem);
   left: 3cqh;
   right: 3cqh;
   max-height: 54cqh;

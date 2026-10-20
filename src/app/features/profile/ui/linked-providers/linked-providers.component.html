@@ -1,6 +1,6 @@
 <ng-template #providerList>
   @if (links() === null) {
-    <generic-spinner size="md" />
+    <generic-spinner size="sm" [label]="'profile.busy.loadingProviders' | t" />
   } @else {
     <ul class="provider-list">
       @for (provider of providers; track provider.id) {
@@ -18,6 +18,7 @@
               [block]="true"
               variant="ghost"
               size="md"
+              [destructive]="true"
               [disabled]="busyProvider() !== null"
               (click)="askUnlink(provider.id)"
             >
@@ -49,12 +50,13 @@
   <ng-container [ngTemplateOutlet]="providerList" />
 }
 
-<generic-modal [(open)]="confirmOpen" title="Desvincular proveedor" size="sm">
-  <p>¿Estás seguro de que querés desvincular {{ confirmLabel() }}?</p>
-  <div footer class="confirm-actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">Cancelar</generic-button>
-    <generic-button variant="danger" size="sm" (click)="confirmUnlink()">
-      Sí, desvincular
-    </generic-button>
-  </div>
-</generic-modal>
+<generic-confirm-modal
+  [(open)]="confirmOpen"
+  [title]="'profile.linkedProviders.unlinkTitle' | t"
+  [message]="'profile.linkedProviders.unlinkText' | t: { provider: confirmLabel() }"
+  [confirmLabel]="'profile.linkedProviders.unlink' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="confirmUnlink()"
+  (cancelled)="cancelUnlink()"
+/>

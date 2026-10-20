@@ -6,7 +6,7 @@
 .shop {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--page-gap);
   width: 100%;
 }
 
@@ -156,14 +156,30 @@
   gap: var(--space-3);
 }
 
+/* Phones and short windows, where the page scrolls: the area's own width picks the columns. A
+   compact card needs 22rem for a grouped seven-digit price ("2.000.000") beside its buy button, so
+   a column is only added when every card keeps that width. */
 .is-showcase .offers-area {
   gap: var(--space-3);
+  container-type: inline-size;
 }
 
 .is-showcase .offers {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: none;
   grid-auto-rows: 1fr;
+}
+
+@container (width >= 44.75rem) {
+  .is-showcase .offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width >= 67.5rem) {
+  .is-showcase .offers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* Desktop: the page is the viewport; the results area takes what is left and never scrolls. */
@@ -191,6 +207,10 @@
   }
 }
 
+/* Desktop: the widget is as tall as the screen leaves it and never scrolls. It always shows its six
+   offers (3 x 2): each card fills its cell and, on a smaller screen, its content shrinks by the
+   factor the page measures (`--card-scale`), so the card keeps its layout. `zoom` scales lengths
+   but not percentages, so the card still fills the whole cell. */
 @media (width > 900px) and (height > 600px) {
   .is-showcase {
     overflow: hidden;
@@ -203,17 +223,13 @@
   }
 
   .is-showcase .offers {
-    grid-template-rows: repeat(2, minmax(min-content, 1fr));
-
-    /* A row grows to fit a two-line name or the "coins missing" line; the grid scrolls then. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     min-height: 0;
-    overflow-y: auto;
   }
-}
 
-@media (width <= 1200px) {
-  .is-showcase .offers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .is-showcase .offers app-shop-offer-card {
+    zoom: var(--card-scale, 1);
   }
 }
 
@@ -234,12 +250,6 @@
   .shop:not(.is-showcase) .offers {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-  }
-}
-
-@media (width <= 900px) {
-  .is-showcase .offers {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

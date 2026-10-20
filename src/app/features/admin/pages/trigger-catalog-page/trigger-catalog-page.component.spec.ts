@@ -3,6 +3,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import {
   NotificationTrigger,
   UpdateNotificationTriggerRequest,
@@ -36,6 +38,7 @@ class NotificationTriggerServiceStub {
 
   readonly triggersResource = {
     value: this.triggersSignal,
+    hasValue: () => this.triggersSignal() !== undefined,
     isLoading: this.isLoadingSignal,
     error: this.errorSignal,
     status: signal('resolved'),
@@ -95,7 +98,10 @@ describe('TriggerCatalogPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TriggerCatalogPageComponent],
-      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: NotificationTriggerService, useValue: serviceStub },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerCatalogPageComponent);
@@ -105,7 +111,7 @@ describe('TriggerCatalogPageComponent', () => {
   });
 
   it('renders trigger items when catalog is loaded', () => {
-    const rows = compiled.querySelectorAll('.table-row');
+    const rows = compiled.querySelectorAll('generic-table tbody tr');
     expect(rows.length).toBe(2);
 
     const firstRowText = rows[0]?.textContent ?? '';
@@ -121,12 +127,23 @@ describe('TriggerCatalogPageComponent', () => {
     expect(secondRowText).toContain('Protegido');
   });
 
-  it('renders loading spinner when resource is loading', () => {
+  it('renders a loading skeleton on the first load', () => {
+    serviceStub.triggersSignal.set(undefined);
     serviceStub.isLoadingSignal.set(true);
     fixture.detectChanges();
 
-    const spinner = compiled.querySelector('.loading-state');
-    expect(spinner).not.toBeNull();
+    const loading = compiled.querySelector('.loading-state');
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.textContent).toContain('Cargando catálogo de disparadores...');
+  });
+
+  it('keeps the table while the catalog reloads', () => {
+    serviceStub.isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.loading-state')).toBeNull();
+    expect(compiled.querySelector('tbody tr')).not.toBeNull();
   });
 
   it('renders error callout and calls reload() on retry', () => {
@@ -147,6 +164,19 @@ describe('TriggerCatalogPageComponent', () => {
     const emptyState = compiled.querySelector('.empty-state');
     expect(emptyState).not.toBeNull();
     expect(compiled.textContent).toContain('No hay disparadores configurados');
+  });
+
+  it('projects the create button into the empty state action slot', () => {
+    serviceStub.triggersSignal.set([]);
+    fixture.detectChanges();
+
+    const createButton = compiled.querySelector(
+      'generic-empty-state generic-button[aria-label="Crear el primer disparador del sistema"]',
+    );
+    expect(createButton).not.toBeNull();
+
+    createButton!.querySelector<HTMLButtonElement>('button')!.click();
+    expect(component.activeModal()).toBe('create');
   });
 
   it('sets activeModal to create when onCreateTrigger is called', () => {
@@ -171,7 +201,7 @@ describe('TriggerCatalogPageComponent', () => {
 
   describe('T18 Status Transition & Quick Controls', () => {
     it('renders quick action buttons: Pausar for active and Activar for inactive triggers', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const firstRowActions = rows[0]?.querySelector('.actions-group');
       const secondRowActions = rows[1]?.querySelector('.actions-group');
 
@@ -283,7 +313,7 @@ describe('TriggerCatalogPageComponent', () => {
     });
 
     it('provides accessible names on action buttons referencing trigger context', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const firstRow = rows[0];
 
       const editBtn = firstRow.querySelector('[aria-label^="Editar disparador"]');
@@ -295,13 +325,16 @@ describe('TriggerCatalogPageComponent', () => {
       expect(pauseBtn?.getAttribute('aria-label')).toContain('Nuevo Curso Creado');
     });
 
-    it('identifies system-required trigger with accessible label in table', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+    it('identifies system-required trigger with a visible badge in table', () => {
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const secondRow = rows[1]; // systemRequired = true
 
-      const protectedBadge = secondRow.querySelector('.type-cell generic-badge');
-      expect(protectedBadge?.getAttribute('aria-label')).toContain(
-        'Disparador obligatorio del sistema: no puede desactivarse',
+      expect(secondRow.querySelector('generic-badge')?.textContent).toContain('Protegido');
+    });
+
+    it('names the catalog table with a caption', () => {
+      expect(compiled.querySelector('generic-table caption')?.textContent).toContain(
+        'Disparadores de notificación',
       );
     });
   });
