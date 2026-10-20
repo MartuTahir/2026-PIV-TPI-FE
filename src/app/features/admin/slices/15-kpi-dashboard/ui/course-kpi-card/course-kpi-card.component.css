@@ -1,11 +1,15 @@
 :host {
   display: block;
   min-width: 0;
+  block-size: 100%;
 }
 
-/* Every card of the grid takes the height of its row, so they all measure the same. */
+/*
+ * Every card of the grid takes the height of its row. The card is a grid so the bordered box the
+ * kit draws inside it stretches too, instead of stopping where its content ends.
+ */
 .course-card {
-  display: block;
+  display: grid;
   block-size: 100%;
 }
 
