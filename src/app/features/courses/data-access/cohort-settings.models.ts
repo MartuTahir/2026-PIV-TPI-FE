@@ -17,10 +17,10 @@ export const MAX_STUDENTS_LIMIT = 350;
 
 /**
  * Hours an invitation link stays valid when the cohort configures none.
- * 168 h is the default agreed in the shared contract: the Courses backend
- * must resolve missing settings to this same value.
+ * 72 h is the default of the Courses backend (CohortInvitationRules), which
+ * resolves missing settings to this same value.
  */
-export const DEFAULT_INVITATION_LINK_TTL_HOURS = 168;
+export const DEFAULT_INVITATION_LINK_TTL_HOURS = 72;
 
 /** Lowest link lifetime a cohort may configure, per the Courses rules. */
 export const MIN_INVITATION_LINK_TTL_HOURS = 1;
@@ -64,7 +64,7 @@ export interface CohortSettings {
   maxStudents: number | null;
   tags: string[];
   visibility: 'PUBLIC' | 'PRIVATE';
-  /** Hours an invitation link stays valid (1–720, default 168). */
+  /** Hours an invitation link stays valid (1–720, default 72). */
   invitationLinkTtlHours: number | null;
   /** Days before the professor is alerted about an unfinished invitation (1–60, default 7). */
   registrationAlertDays: number | null;

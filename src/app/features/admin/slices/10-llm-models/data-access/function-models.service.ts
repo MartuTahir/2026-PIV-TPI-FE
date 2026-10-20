@@ -1,12 +1,14 @@
-import { HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import {
   BackupEntry,
+  ChatModerationStatus,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
@@ -23,6 +25,15 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 
 /** Evaluator candidates and calibration target. */
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
+
+/** Chat moderation providers, read only: their models come from the service configuration. */
+export const CHAT_MODERATION_PROVIDERS = '/llm/admin/moderation/providers';
+
+/** Functions with a single platform model, without backups or calibration. */
+type SingleFunction = 'MODERATOR' | 'GENERATOR' | 'EMBEDDING';
+
+/** The screen explains these read failures in place, so they raise no global toast. */
+const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /** A list response of llm-service: `{ items: [...] }`. */
 interface Page<T> {
@@ -56,16 +67,34 @@ export class FunctionModelsService {
   }
 
   /**
-   * @param fn Moderator or Embeddings
+   * A function without a model answers 409 and the card shows it empty; any other failure is shown
+   * by the screen, so neither raises a toast.
+   *
+   * @param fn Moderator, Generator or Embeddings
    * @param when whether to fetch
    * @returns the platform model of that function
    */
   singleResource(
-    fn: 'MODERATOR' | 'EMBEDDING',
+    fn: SingleFunction,
     when: () => boolean,
   ): HttpResourceRef<SingleAssignment | undefined> {
     return this.http.resource<SingleAssignment>(() =>
-      when() ? `${MODEL_ASSIGNMENTS_BASE}/${fn.toLowerCase()}` : undefined,
+      when()
+        ? {
+            url: `${MODEL_ASSIGNMENTS_BASE}/${fn.toLowerCase()}`,
+            context: quiet(),
+          }
+        : undefined,
+    );
+  }
+
+  /**
+   * @param when whether to fetch (platform only)
+   * @returns the routing of the chat moderation: providers in order, model and breaker
+   */
+  chatModerationResource(when: () => boolean): HttpResourceRef<ChatModerationStatus | undefined> {
+    return this.http.resource<ChatModerationStatus>(() =>
+      when() ? { url: CHAT_MODERATION_PROVIDERS, context: quiet() } : undefined,
     );
   }
 
@@ -132,7 +161,7 @@ export class FunctionModelsService {
   }
 
   /**
-   * Saves the platform Moderator or Embeddings model.
+   * Saves the platform Moderator, Generator or Embeddings model.
    *
    * @param fn the function
    * @param deploymentId the model
@@ -140,7 +169,7 @@ export class FunctionModelsService {
    * @returns the saved assignment
    */
   saveSingle(
-    fn: 'MODERATOR' | 'EMBEDDING',
+    fn: SingleFunction,
     deploymentId: string,
     idempotencyKey: string,
   ): Observable<SingleAssignment> {

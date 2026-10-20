@@ -18,39 +18,6 @@ export function studentGoalTab(status: GoalStatus): StudentGoalTab {
   return IN_PROGRESS_STATUSES.has(status) ? 'inProgress' : 'finished';
 }
 
-/** Translation key and params of the time left until a goal closes. */
-export interface RemainingTimeText {
-  key: string;
-  params?: Record<string, number>;
-}
-
-const HOUR = 3600;
-const DAY = 24 * HOUR;
-
-/**
- * Time left until the goal closes, from the server's `remainingSeconds` (never the
- * local clock, which may be skewed).
- * @param remainingSeconds seconds until `closesAt`; 0 when the goal is not OPEN
- * @returns the text to show, or `null` when there is no time left to show
- */
-export function remainingTimeText(remainingSeconds: number): RemainingTimeText | null {
-  if (remainingSeconds <= 0) return null;
-  if (remainingSeconds >= 2 * DAY) {
-    return {
-      key: 'marketplace.goals.student.remaining.days',
-      params: { count: Math.floor(remainingSeconds / DAY) },
-    };
-  }
-  if (remainingSeconds >= DAY) return { key: 'marketplace.goals.student.remaining.oneDay' };
-  if (remainingSeconds >= HOUR) {
-    return {
-      key: 'marketplace.goals.student.remaining.hours',
-      params: { count: Math.floor(remainingSeconds / HOUR) },
-    };
-  }
-  return { key: 'marketplace.goals.student.remaining.lessThanHour' };
-}
-
 /**
  * Formats a goal date (tpi-market sends a zoneless `LocalDateTime`) for the active locale.
  * @param value the ISO date

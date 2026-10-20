@@ -44,6 +44,7 @@ describe('InvitationCodeChipComponent', () => {
   it('copies the code to the clipboard', async () => {
     render('FRONT-2026');
     let copiedText = '';
+    // defineProperty and not assign: another spec of the same run may leave clipboard read-only.
     Object.defineProperty(navigator, 'clipboard', {
       value: {
         writeText: (text: string) => {

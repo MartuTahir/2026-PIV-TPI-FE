@@ -226,6 +226,15 @@ li.empty {
   cursor: pointer;
 }
 
+/* Same look as the subtitle of the library's GenericCellName: small and muted under the name. */
+.node-type {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .node-actions {
   display: flex;
   flex-wrap: wrap;

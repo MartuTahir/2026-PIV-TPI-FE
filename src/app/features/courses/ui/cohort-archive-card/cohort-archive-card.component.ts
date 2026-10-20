@@ -20,7 +20,9 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortStatus } from '../../data-access/course-cohort.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Archive action of a Course Cohort (US-06): lists the requirements and asks for
@@ -38,6 +40,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
     GenericModal,
     GenericSpinner,
     OverlayFocusDirective,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -45,6 +48,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
       <div class="card-title">
         <generic-icon name="lock" [size]="20" [label]="'courses.archive.title' | t" />
         <h3>{{ 'courses.archive.title' | t }}</h3>
+        <app-help-hint [topic]="help.archiveCohort" />
       </div>
 
       <p class="card-desc">{{ 'courses.archive.description' | t }}</p>
@@ -221,6 +225,8 @@ export class CohortArchiveCardComponent {
   readonly endsInFuture = input(false);
   /** Whether the user can archive (GESTOR or professor with write access). */
   readonly canWrite = input(false);
+  /** Help of the archive, beside the card title. */
+  protected readonly help = COURSES_HELP_TOPICS;
   /** Whether the archive request is in flight. */
   readonly archiving = input(false);
   /** Whether the confirmation modal is open. */

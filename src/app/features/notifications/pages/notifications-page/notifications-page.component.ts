@@ -24,8 +24,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import { readHistoryView, saveHistoryView } from '../../data-access/history-view-preference';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
@@ -67,9 +70,11 @@ export const HISTORY_PAGE_SIZE = 20;
   templateUrl: './notifications-page.component.html',
   styleUrl: './notifications-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [UserLookupService],
 })
 export class NotificationsPageComponent {
   readonly service = inject(NotificationsService);
+  private readonly names = inject(UserLookupService);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -121,6 +126,12 @@ export class NotificationsPageComponent {
       const { filters, page } = this.state();
       untracked(() => this.feed.showPage(filters, page, HISTORY_PAGE_SIZE));
     });
+    effect(() => {
+      const ids = this.visibleItems()
+        .map(item => chatNotificationAuthorId(item.title))
+        .filter((id): id is string => id !== null);
+      untracked(() => this.names.request(ids));
+    });
     this.service.fetchCategories();
     this.service.connectStream();
     inject(DestroyRef).onDestroy(() => {
@@ -160,6 +171,12 @@ export class NotificationsPageComponent {
   setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
     saveHistoryView(mode);
+  }
+
+  cardSenderName(item: UserNotification): string | null {
+    const authorId = chatNotificationAuthorId(item.title);
+    const person = authorId ? this.names.users().get(authorId) : undefined;
+    return person ? joinedPersonName(person.firstNames, person.lastNames) : null;
   }
 
   itemCategory(item: UserNotification): string | null {
