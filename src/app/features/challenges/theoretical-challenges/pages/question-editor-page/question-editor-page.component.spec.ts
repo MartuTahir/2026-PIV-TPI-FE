@@ -37,9 +37,11 @@ describe('QuestionEditorPageComponent', () => {
     { id: 8, name: 'Angular moderno – subjects', itemCount: 0 },
   ];
   const assign = vi.fn();
+  const reloadCategories = vi.fn();
   const categoryStub = {
     categories: { value: (): ItemCategory[] => CATEGORIES, hasValue: (): boolean => true },
     assign,
+    reload: reloadCategories,
   };
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
@@ -148,6 +150,7 @@ describe('QuestionEditorPageComponent', () => {
       .mockImplementation((_itemId: number, ids: number[]) =>
         of(CATEGORIES.filter(category => ids.includes(category.id))),
       );
+    reloadCategories.mockReset();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
 
     TestBed.configureTestingModule({
@@ -1480,6 +1483,16 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalled();
       expect(sentRequest(createItem).categoryIds).toEqual([7, 8]);
+      expect(reloadCategories).toHaveBeenCalledTimes(1);
+    });
+
+    it('CA1 - deleting a question reloads the category counts before returning to the bank', () => {
+      render('7');
+      clickButton('Dar de baja');
+      clickButton('Dar de baja', query<HTMLElement>('[role="alertdialog"]'));
+
+      expect(deleteItem).toHaveBeenCalledWith(7);
+      expect(reloadCategories).toHaveBeenCalledTimes(1);
     });
 
     it('CA2 - a new question without categories does not send the field', () => {

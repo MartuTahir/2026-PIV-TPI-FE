@@ -57,13 +57,11 @@
 .editor-body {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
-@media (width <= 64rem) {
-  .editor-body {
-    overflow-y: auto;
-  }
+.editor-body > app-theory-item-form {
+  height: auto;
 }
 
 /* Footer Actions */

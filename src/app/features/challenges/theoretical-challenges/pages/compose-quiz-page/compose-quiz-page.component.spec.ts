@@ -80,6 +80,7 @@ describe('ComposeQuizPageComponent', () => {
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
+  let fetchAll: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -89,6 +90,7 @@ describe('ComposeQuizPageComponent', () => {
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
+    fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -99,7 +101,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
-        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
+        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem, fetchAll } },
         {
           provide: ItemCategoryService,
           useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
@@ -1080,6 +1082,28 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.navigation()).toBe('FREE');
       expect(page.openDetails().size).toBe(0);
       expect(page.bankOpen()).toBe(false);
+    });
+
+    it('HU110 - cancels a bulk category fetch in flight so its questions never land on the next challenge', async () => {
+      const pendingFetchAll = new Subject<TheoryItemSummary[]>();
+      fetchAll.mockReturnValue(pendingFetchAll);
+      await start();
+      page.onCategoryChange('7');
+      TestBed.tick();
+      flushBank([firstQuestion]);
+
+      page.addAllOfFilter();
+      expect(page.addingAll()).toBe(true);
+      expect(pendingFetchAll.observed).toBe(true);
+
+      fixture.componentRef.setInput('challengeId', otherChallengeId);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(pendingFetchAll.observed).toBe(false);
+      expect(page.addingAll()).toBe(false);
+      pendingFetchAll.next([firstQuestion]);
+      expect(page.selected()).toEqual([]);
     });
   });
 

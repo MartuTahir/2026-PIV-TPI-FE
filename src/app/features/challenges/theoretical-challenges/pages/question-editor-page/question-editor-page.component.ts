@@ -232,6 +232,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       this.bankService.createItem(request, cohortId).subscribe({
         next: response => {
           this.isSaving.set(false);
+          this.categoryService.reload();
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
           void this.leave.runUnguarded(() =>
             this.router.navigate(this.bankLink(), {
@@ -317,6 +318,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.bankService.deleteItem(Number(id)).subscribe({
       next: () => {
         this.isDeleting.set(false);
+        this.categoryService.reload();
         // The question is gone: pending edits have nothing left to be saved into.
         void this.leave.runUnguarded(() => this.router.navigate(this.bankLink()));
       },

@@ -238,6 +238,8 @@ export class ComposeQuizPageComponent {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** The save in flight, kept so it can be cancelled when the composition is abandoned. */
   private saveSubscription: Subscription | undefined;
+  /** The bulk bank fetch in flight, cancelled when the composition is reset or left. */
+  private addAllSubscription: Subscription | undefined;
   /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
   private leaveConfirmed = false;
 
@@ -641,6 +643,7 @@ export class ComposeQuizPageComponent {
     });
     this.destroyRef.onDestroy(() => {
       this.cancelSave();
+      this.cancelAddAll();
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
   }
@@ -691,17 +694,21 @@ export class ComposeQuizPageComponent {
    */
   addAllOfFilter(): void {
     if (this.addingAll()) return;
+    const requestedChallengeId = this.challengeId();
     this.addingAll.set(true);
     this.addAllFailed.set(false);
-    this.bankService
+    this.cancelAddAll();
+    this.addAllSubscription = this.bankService
       .fetchAll({ type: this.bankType(), q: this.bankSearch(), category: this.bankCategory() })
       .subscribe({
         next: items => {
           this.addingAll.set(false);
+          if (this.challengeId() !== requestedChallengeId) return;
           this.addItems(items);
         },
         error: () => {
           this.addingAll.set(false);
+          if (this.challengeId() !== requestedChallengeId) return;
           this.addAllFailed.set(true);
         },
       });
@@ -1216,6 +1223,12 @@ export class ComposeQuizPageComponent {
     this.saveSubscription = undefined;
   }
 
+  /** Drops the bulk bank fetch in flight, so its result never lands on another challenge. */
+  private cancelAddAll(): void {
+    this.addAllSubscription?.unsubscribe();
+    this.addAllSubscription = undefined;
+  }
+
   /** Lets one navigation through the leave guard, whatever its outcome. */
   private leaveWith(navigation: Promise<boolean>): void {
     this.leaveConfirmed = true;
@@ -1224,6 +1237,9 @@ export class ComposeQuizPageComponent {
 
   private resetComposition(): void {
     this.cancelSave();
+    this.cancelAddAll();
+    this.addingAll.set(false);
+    this.addAllFailed.set(false);
     this.step.set('compose');
     this.selected.set([]);
     this.submitting.set(false);
