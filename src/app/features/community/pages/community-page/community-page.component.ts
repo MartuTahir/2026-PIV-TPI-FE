@@ -59,12 +59,10 @@ export class CommunityPageComponent {
       '',
   );
   readonly community = this.store.community;
-  readonly me = this.store.me;
   readonly activeForums = this.store.activeForums;
   readonly selectedForumId = this.store.selectedForumId;
   readonly selectedForum = this.store.selectedForum;
   readonly isReadOnly = this.store.isReadOnly;
-  readonly canCreatePosts = this.store.canCreatePosts;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
 
@@ -85,18 +83,8 @@ export class CommunityPageComponent {
     this.store.setError(null);
 
     this.communityService.loadCohortData(cohortId).subscribe({
-      next: ({ me, community, forums }) => {
-        this.store.setMe(me);
-        this.store.setCommunity(community);
-        this.store.setForums(forums);
-
-        const active = forums
-          .filter(f => !f.isArchived)
-          .sort((a, b) => a.displayOrder - b.displayOrder);
-        const currentSelected = this.store.selectedForumId();
-        const matched = currentSelected ? active.find(f => f.id === currentSelected) : null;
-        this.store.setSelectedForumId(matched ? matched.id : (active[0]?.id ?? null));
-
+      next: data => {
+        this.store.applyCohortData(data);
         this.store.setLoading(false);
       },
       error: (err: unknown) => {

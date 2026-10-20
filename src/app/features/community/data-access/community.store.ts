@@ -70,6 +70,23 @@ export class CommunityStore {
     this.selectedForumId.set(forumId);
   }
 
+  /**
+   * Applies loaded cohort data (me, community info, forums) and resolves the active forum selection.
+   */
+  applyCohortData(
+    data: { me: CohortMe; community: CohortCommunity; forums: Forum[] },
+    preferredForumId?: string | null,
+  ): void {
+    this.me.set(data.me);
+    this.community.set(data.community);
+    this.forums.set(data.forums);
+
+    const active = this.activeForums();
+    const candidate = preferredForumId ?? this.selectedForumId();
+    const matched = candidate ? active.find(f => f.id === candidate) : null;
+    this.selectedForumId.set(matched ? matched.id : (active[0]?.id ?? null));
+  }
+
   setLoading(isLoading: boolean): void {
     this.isLoading.set(isLoading);
   }

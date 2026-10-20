@@ -136,6 +136,60 @@ describe('CommunityStore', () => {
     expect(store.selectedForum()?.title).toBe('Foro General');
   });
 
+  it('applies cohort data and sets preferred active forum with fallback', () => {
+    const forums: Forum[] = [
+      {
+        id: 'f-1',
+        cohortId: mockCohortId,
+        title: 'Foro General',
+        description: null,
+        displayOrder: 1,
+        isOfficial: true,
+        isArchived: false,
+        createdByUserId: 'u-1',
+        createdAt: '2026-10-19T00:00:00Z',
+      },
+      {
+        id: 'f-2',
+        cohortId: mockCohortId,
+        title: 'Foro Práctico',
+        description: null,
+        displayOrder: 2,
+        isOfficial: true,
+        isArchived: false,
+        createdByUserId: 'u-1',
+        createdAt: '2026-10-19T00:00:00Z',
+      },
+      {
+        id: 'f-archived',
+        cohortId: mockCohortId,
+        title: 'Foro Viejo',
+        description: null,
+        displayOrder: 0,
+        isOfficial: true,
+        isArchived: true,
+        createdByUserId: 'u-1',
+        createdAt: '2026-10-19T00:00:00Z',
+      },
+    ];
+
+    // With valid preferred forum
+    store.applyCohortData({ me: mockMe, community: mockCommunity, forums }, 'f-2');
+    expect(store.community()).toEqual(mockCommunity);
+    expect(store.me()).toEqual(mockMe);
+    expect(store.forums()).toEqual(forums);
+    expect(store.selectedForumId()).toBe('f-2');
+
+    // With archived preferred forum -> falls back to first active
+    store.applyCohortData({ me: mockMe, community: mockCommunity, forums }, 'f-archived');
+    expect(store.selectedForumId()).toBe('f-1');
+
+    // Without preferred forum -> preserves existing if active
+    store.setSelectedForumId('f-2');
+    store.applyCohortData({ me: mockMe, community: mockCommunity, forums });
+    expect(store.selectedForumId()).toBe('f-2');
+  });
+
   it('resets state properly', () => {
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);
