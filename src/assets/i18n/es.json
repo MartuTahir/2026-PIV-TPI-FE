@@ -4268,13 +4268,18 @@
           "contributionBelowMinimum": "El aporte es inferior al monto mínimo permitido."
         },
         "modals": {
-          "cancelTitle": "¿Cancelar meta colectiva?",
+          "publishTitle": "¿Publicar la meta?",
+          "publishBody": "La meta pasa a estar visible y los estudiantes podrán aportar monedas.",
+          "publishConfirm": "Publicar meta",
+          "publishKeep": "Volver",
+          "cancelTitle": "¿Cancelar la meta?",
           "cancelBody": "Se devuelven todas las monedas aportadas, aunque la meta tenga pérdida",
-          "cancelConfirm": "Sí, cancelar meta",
-          "discardTitle": "¿Descartar borrador?",
+          "cancelConfirm": "Cancelar meta",
+          "discardTitle": "¿Descartar el borrador?",
           "discardBody": "Esta acción eliminará el borrador permanentemente.",
-          "discardConfirm": "Sí, descartar",
-          "keep": "Conservar"
+          "discardConfirm": "Descartar borrador",
+          "keepGoal": "Mantener meta",
+          "keepDraft": "Conservar borrador"
         },
         "detail": {
           "titleFallback": "Detalle de la meta",

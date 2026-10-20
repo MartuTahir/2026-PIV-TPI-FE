@@ -4268,13 +4268,18 @@
           "contributionBelowMinimum": "The contribution is below the required minimum amount."
         },
         "modals": {
-          "cancelTitle": "Cancel collective goal?",
+          "publishTitle": "Publish the goal?",
+          "publishBody": "The goal becomes visible and students will be able to contribute coins.",
+          "publishConfirm": "Publish goal",
+          "publishKeep": "Go back",
+          "cancelTitle": "Cancel the goal?",
           "cancelBody": "All contributed coins are refunded, even if the goal incurs a loss",
-          "cancelConfirm": "Yes, cancel goal",
-          "discardTitle": "Discard draft?",
+          "cancelConfirm": "Cancel goal",
+          "discardTitle": "Discard the draft?",
           "discardBody": "This action will permanently delete the draft.",
-          "discardConfirm": "Yes, discard",
-          "keep": "Keep"
+          "discardConfirm": "Discard draft",
+          "keepGoal": "Keep goal",
+          "keepDraft": "Keep draft"
         },
         "detail": {
           "titleFallback": "Goal detail",
