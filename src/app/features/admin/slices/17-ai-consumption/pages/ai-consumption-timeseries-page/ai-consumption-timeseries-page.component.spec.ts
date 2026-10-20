@@ -375,12 +375,123 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     return host().querySelectorAll('app-timeseries-chart .bar-row')[index].textContent ?? '';
   }
 
-  it('shows no second table: the periods are listed once, in the chart', async () => {
+  it('opens on the chart with no table: the periods are listed once', async () => {
     await respond(WHOLE_WEEKS_BODY);
 
     expect(host().querySelector('table')).toBeNull();
     expect(text()).not.toContain('Detalle por período');
     expect(host().querySelector('.bar-detail')).toBeNull();
+  });
+
+  describe('table view', () => {
+    /** Picks "Gráfico" or "Tabla" in the switch over the periods. */
+    function pickView(label: string): void {
+      const option = Array.from(
+        host().querySelectorAll<HTMLButtonElement>('.view-switch button'),
+      ).find(button => button.textContent?.trim() === label);
+      expect(option).toBeDefined();
+      option!.click();
+      fixture!.detectChanges();
+    }
+
+    /** Text of the cells of the given columns (zero-based) of every body row. */
+    const tableCells = (columns: number[]): (string | undefined)[][] =>
+      Array.from(host().querySelectorAll('app-timeseries-table tbody tr')).map(tr => {
+        const tds = tr.querySelectorAll('td');
+        return columns.map(column => tds[column]?.textContent?.trim());
+      });
+
+    it('offers a labelled switch between the chart and the table', async () => {
+      await respond(WHOLE_WEEKS_BODY);
+
+      const group = host().querySelector('.view-switch [role="group"]');
+      expect(group?.getAttribute('aria-label')).toBe('Ver como');
+      const pressed = host().querySelector('.view-switch button[aria-pressed="true"]');
+      expect(pressed?.textContent?.trim()).toBe('Gráfico');
+    });
+
+    it('shows the same periods as a table with every exact figure, in place of the bars', async () => {
+      await respond(WHOLE_WEEKS_BODY);
+
+      pickView('Tabla');
+
+      expect(host().querySelector('app-timeseries-chart')).toBeNull();
+      // Period, exact cost, calls, input tokens and state.
+      expect(tableCells([0, 1, 2, 4, 6])).toEqual([
+        ['28/09', 'US$ 1,8000', '150', '70.000', 'Cerrado'],
+        ['05/10', 'US$ 3,2000', '262', '113.200', 'Parcial'],
+      ]);
+    });
+
+    it('goes back to the bars from the same switch', async () => {
+      await respond(WHOLE_WEEKS_BODY);
+      pickView('Tabla');
+
+      pickView('Gráfico');
+
+      expect(host().querySelector('app-timeseries-table')).toBeNull();
+      expect(host().querySelectorAll('app-timeseries-chart .bar-row')).toHaveLength(2);
+    });
+
+    it('pages with the pager of the chart and names the table after the periods on screen', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+      pickView('Tabla');
+
+      const caption = (): string =>
+        host().querySelector('app-timeseries-table caption')?.textContent?.trim() ?? '';
+      expect(tableCells([0])).toHaveLength(8);
+      expect(caption()).toBe('Costo por semana. Períodos 1 a 8 de 12');
+      expect(host().querySelectorAll('generic-pagination')).toHaveLength(1);
+
+      host()
+        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página siguiente"]')!
+        .click();
+      fixture!.detectChanges();
+
+      expect(tableCells([0])).toEqual([['14/09'], ['21/09'], ['28/09'], ['05/10']]);
+      expect(caption()).toBe('Costo por semana. Períodos 9 a 12 de 12');
+    });
+
+    it('keeps the table when new filters arrive', async () => {
+      await respond(WHOLE_WEEKS_BODY);
+      pickView('Tabla');
+
+      pickGranularity('Mes');
+      await respond({ ...WHOLE_WEEKS_BODY, granularity: 'month' });
+
+      expect(host().querySelector('app-timeseries-table table')).not.toBeNull();
+      expect(host().querySelector('app-timeseries-chart')).toBeNull();
+    });
+  });
+
+  describe('legend of the chart', () => {
+    const legendItems = (): string[] =>
+      Array.from(host().querySelectorAll('app-timeseries-chart .legend-item')).map(
+        item => item.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    it('names only the states the periods of the range are in, with their meaning', async () => {
+      await respond(WEEK_BODY);
+
+      const items = legendItems();
+      expect(items).toHaveLength(2);
+      expect(items[0]).toMatch(/^Parcial el período sigue en curso/);
+      expect(items[1]).toMatch(/^Recortado el período empieza o termina fuera del rango/);
+    });
+
+    it('lists the closed periods too, so every color on screen is named', async () => {
+      await respond(WHOLE_WEEKS_BODY);
+
+      expect(legendItems().map(item => item.split(' ')[0])).toEqual(['Cerrado', 'Parcial']);
+    });
+
+    it('is a labelled list', async () => {
+      await respond(WEEK_BODY);
+
+      expect(
+        host().querySelector('app-timeseries-chart ul.legend')?.getAttribute('aria-label'),
+      ).toBe('Referencias del gráfico');
+    });
   });
 
   it('opens the exact figures of one period under its row, with UTC dates', async () => {
