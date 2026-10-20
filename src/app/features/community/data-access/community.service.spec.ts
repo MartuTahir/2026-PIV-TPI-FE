@@ -1,14 +1,26 @@
+import '@angular/compiler';
 import { Injector } from '@angular/core';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import { CohortCommunity, CohortMe, Forum, VoteResponse } from './community.models';
+import {
+  CohortCommunity,
+  CohortMe,
+  Forum,
+  PostDetail,
+  ThreadAnswer,
+  VoteResponse,
+} from './community.models';
 import { CommunityService } from './community.service';
 
 describe('CommunityService', () => {
   let service: CommunityService;
-  let httpMock: { get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn> };
+  let httpMock: {
+    get: ReturnType<typeof vi.fn>;
+    put: ReturnType<typeof vi.fn>;
+    post: ReturnType<typeof vi.fn>;
+  };
 
   const mockCohortId = 'c1234567-89ab-cdef-0123-456789abcdef';
 
@@ -64,6 +76,7 @@ describe('CommunityService', () => {
     httpMock = {
       get: vi.fn(),
       put: vi.fn(),
+      post: vi.fn(),
     };
 
     const injector = Injector.create({
@@ -161,5 +174,100 @@ describe('CommunityService', () => {
 
     expect(httpMock.put).toHaveBeenCalledWith('/community/answers/answer-456/vote', { value: -1 });
     expect(response?.myVote).toBe(-1);
+  });
+
+  it('fetches post thread with pagination parameters', () => {
+    const mockPostDetail: PostDetail = {
+      id: 'p-1',
+      cohortId: mockCohortId,
+      forumId: 'f-1',
+      authorUserId: 'u-1',
+      author: { userId: 'u-1', displayName: 'Ada Lovelace' },
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo funciona la recursión?',
+      contentMarkdown: 'Tengo dudas con el caso base...',
+      status: 'OPEN',
+      canonicalPostId: null,
+      score: 5,
+      upvotesCount: 6,
+      downvotesCount: 1,
+      myVote: 1,
+      answersCount: 1,
+      viewsCount: 42,
+      isFeatured: false,
+      isTeacherValidated: false,
+      isDeleted: false,
+      createdAt: '2026-10-19T10:00:00Z',
+      updatedAt: '2026-10-19T10:00:00Z',
+      tags: [{ id: 1, name: 'Recursión', slug: 'recursion' }],
+      attachments: [],
+      comments: [],
+      answers: [],
+      page: 0,
+      size: 50,
+      totalAnswers: 0,
+      totalPages: 0,
+    };
+    httpMock.get.mockReturnValue(of(mockPostDetail));
+
+    let result: PostDetail | undefined;
+    service.getPostThread('p-1', 1, 20).subscribe(res => {
+      result = res;
+    });
+
+    expect(httpMock.get).toHaveBeenCalledWith('/community/posts/p-1', {
+      params: { page: 1, size: 20 },
+    });
+    expect(result).toEqual(mockPostDetail);
+  });
+
+  it('submits a new answer to a post thread', () => {
+    const mockAnswer: ThreadAnswer = {
+      id: 'a-1',
+      postId: 'p-1',
+      authorUserId: 'u-2',
+      author: { userId: 'u-2', displayName: 'Grace Hopper' },
+      contentMarkdown: 'El caso base detiene las llamadas recursivas.',
+      score: 0,
+      upvotesCount: 0,
+      downvotesCount: 0,
+      myVote: 0,
+      isAccepted: false,
+      isTeacherValidated: false,
+      isHidden: false,
+      isDeleted: false,
+      createdAt: '2026-10-19T11:00:00Z',
+      updatedAt: '2026-10-19T11:00:00Z',
+    };
+    httpMock.post.mockReturnValue(of(mockAnswer));
+
+    let result: ThreadAnswer | undefined;
+    service.createAnswer('p-1', mockAnswer.contentMarkdown!).subscribe(res => {
+      result = res;
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/answers', {
+      contentMarkdown: mockAnswer.contentMarkdown,
+    });
+    expect(result).toEqual(mockAnswer);
+  });
+
+  it('accepts an answer and returns updated post detail', () => {
+    const mockPostDetail: Partial<PostDetail> = {
+      id: 'p-1',
+      status: 'SOLVED',
+    };
+    httpMock.post.mockReturnValue(of(mockPostDetail));
+
+    let result: PostDetail | undefined;
+    service.acceptAnswer('a-1', 0, 50).subscribe(res => {
+      result = res;
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/accept', null, {
+      params: { page: 0, size: 50 },
+    });
+    expect(result?.status).toBe('SOLVED');
   });
 });

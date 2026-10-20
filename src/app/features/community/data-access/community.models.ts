@@ -85,3 +85,93 @@ export interface VoteResponse {
   downvotesCount: number;
   myVote: UserVote;
 }
+
+export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
+
+export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
+
+export interface PostAuthor {
+  userId: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+}
+
+export interface PostTag {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface PostAttachment {
+  id: string;
+  fileName: string;
+  fileSize: number;
+  contentType: string;
+  url: string;
+}
+
+export interface PostComment {
+  id: string;
+  authorUserId: string;
+  author: PostAuthor;
+  contentMarkdown: string;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ThreadAnswer {
+  id: string;
+  postId: string;
+  authorUserId: string;
+  author: PostAuthor;
+  contentMarkdown: string | null;
+  score: number;
+  upvotesCount: number;
+  downvotesCount: number;
+  myVote: UserVote;
+  isAccepted: boolean;
+  isTeacherValidated: boolean;
+  isHidden: boolean;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  comments?: PostComment[];
+}
+
+export interface PostDetail {
+  id: string;
+  cohortId: string;
+  forumId: string;
+  authorUserId: string;
+  author: PostAuthor;
+  postType: PostType;
+  challengeId?: string | null;
+  title: string;
+  contentMarkdown: string | null;
+  status: PostStatus;
+  canonicalPostId?: string | null;
+  score: number;
+  upvotesCount: number;
+  downvotesCount: number;
+  myVote: UserVote;
+  answersCount: number;
+  viewsCount: number;
+  isFeatured: boolean;
+  isTeacherValidated: boolean;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  tags: PostTag[];
+  attachments: PostAttachment[];
+  comments: PostComment[];
+  answers: ThreadAnswer[];
+  page: number;
+  size: number;
+  totalAnswers: number;
+  totalPages: number;
+}
+
+export interface CreateAnswerRequest {
+  contentMarkdown: string;
+}

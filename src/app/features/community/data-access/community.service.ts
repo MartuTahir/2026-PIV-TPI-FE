@@ -5,7 +5,10 @@ import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
   CohortCommunity,
   CohortMe,
+  CreateAnswerRequest,
   Forum,
+  PostDetail,
+  ThreadAnswer,
   VoteRequest,
   VoteResponse,
   VoteValue,
@@ -75,6 +78,34 @@ export class CommunityService {
   voteAnswer(answerId: string, value: VoteValue): Observable<VoteResponse> {
     return this.http.put<VoteResponse, VoteRequest>(`${COMMUNITY_BASE}/answers/${answerId}/vote`, {
       value,
+    });
+  }
+
+  /**
+   * Retrieves the full thread of a post with ordered answers.
+   */
+  getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
+    return this.http.get<PostDetail>(`${COMMUNITY_BASE}/posts/${postId}`, {
+      params: { page, size },
+    });
+  }
+
+  /**
+   * Posts an answer to an existing question post thread.
+   */
+  createAnswer(postId: string, contentMarkdown: string): Observable<ThreadAnswer> {
+    return this.http.post<ThreadAnswer, CreateAnswerRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/answers`,
+      { contentMarkdown },
+    );
+  }
+
+  /**
+   * Accepts, toggles off, or replaces the accepted answer of a question.
+   */
+  acceptAnswer(answerId: string, page = 0, size = 50): Observable<PostDetail> {
+    return this.http.post<PostDetail, null>(`${COMMUNITY_BASE}/answers/${answerId}/accept`, null, {
+      params: { page, size },
     });
   }
 }
