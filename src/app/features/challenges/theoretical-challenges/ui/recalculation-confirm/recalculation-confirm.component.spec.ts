@@ -59,6 +59,33 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     );
   });
 
+  it('reads one submission, one answer and one recalculation in singular', () => {
+    const one: ImpactSummary = {
+      submissions: 1,
+      requeuedAnswers: 1,
+      contents: [{ contentId: 'c-1', courseCohortId: null, submissions: 1 }],
+      questions: [{ label: '', submissions: 1 }],
+    };
+    const host = render(one);
+    expect(host.textContent).toContain('Esto recalcula 1 entrega; algunas notas pueden bajar.');
+    expect(host.querySelector('.impact-queue')?.textContent).toContain(
+      '1 respuesta vuelve a tu cola de corrección.',
+    );
+    expect(host.querySelector('.impact-content-count')?.textContent?.trim()).toBe('1 entrega');
+
+    const composition = render({
+      ...one,
+      questions: [
+        { label: 'Pregunta 1: A', submissions: 1 },
+        { label: 'Pregunta 2: B', submissions: 0 },
+      ],
+    });
+    const counts = Array.from(composition.querySelectorAll('.impact-content-count')).map(count =>
+      count.textContent?.trim(),
+    );
+    expect(counts).toEqual(['1 entrega', '0 entregas', '1 recálculo']);
+  });
+
   it('hides the list of contents when no content has submissions', () => {
     expect(
       render({ submissions: 0, requeuedAnswers: 0, contents: [], questions: [] }).querySelector(

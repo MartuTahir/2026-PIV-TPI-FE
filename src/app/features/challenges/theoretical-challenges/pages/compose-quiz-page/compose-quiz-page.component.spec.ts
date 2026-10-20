@@ -240,6 +240,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        undefined,
       );
     });
 
@@ -812,6 +813,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        undefined,
       );
     });
 
@@ -833,6 +835,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        undefined,
       );
     });
 
@@ -1247,6 +1250,31 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose.mock.calls[2][5]).toBeUndefined();
     });
 
+    it('takes the course and the way back from the same authoring link, read when saving', async () => {
+      await start();
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      // The page was opened without a link and is now reused from a roadmap node of a course.
+      route.snapshot = {
+        queryParamMap: convertToParamMap({
+          origin: 'course',
+          courseCohortId: '786b5411-3abe-42a7-a49d-f42f64d6d001',
+          nodeUnitId: 'unit-1',
+          returnUrl: '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
+        }),
+      };
+      page.addItem(firstQuestion);
+
+      page.save();
+
+      expect(compose.mock.calls[0][5]).toBe('786b5411-3abe-42a7-a49d-f42f64d6d001');
+      expect(navigateByUrl).toHaveBeenCalledWith(
+        '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
+        { state: { createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId } } },
+      );
+      expect(navigate).not.toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+    });
+
     it('with several recalculating questions shows each one with its own count (F2b)', async () => {
       previewImpact.mockReturnValue(of(recalculation));
       updateItem.mockImplementation((itemId: number) =>
@@ -1292,6 +1320,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        undefined,
       );
       expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
@@ -1318,6 +1347,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        undefined,
       );
     });
 
@@ -1362,6 +1392,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        undefined,
       );
     });
 
@@ -1528,6 +1559,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FORWARD_ONLY',
         'WALKWAY',
+        undefined,
       );
     });
   });

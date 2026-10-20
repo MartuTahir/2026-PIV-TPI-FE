@@ -1,9 +1,9 @@
-import { HttpContext, HttpResourceRequest } from '@angular/common/http';
+import { HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import {
   BANK_LIST_PAGE_SIZE,
@@ -23,17 +23,6 @@ import {
  * routes it to the service. The gateway does not rewrite the path.
  */
 export const THEORETICAL_CHALLENGE_API_PATH = '/theoretical-challenge';
-
-/**
- * HU51: the editor and the composer explain every failure of these requests on the page (translated,
- * next to the field or as the general message), so the global toast would only repeat it with the raw
- * backend key. A new context per request: the auth interceptor marks a 503 retry on the request's own
- * context, and a shared one would carry that mark to every later request.
- * @returns the request options
- */
-export function inlineErrors(): { context: HttpContext } {
-  return { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
-}
 
 /** Endpoint that lists the professor's bank. */
 export const ITEMS_PATH = `${THEORETICAL_CHALLENGE_API_PATH}/items`;
@@ -202,7 +191,11 @@ export class TheoryBankService {
    */
   updateItem(itemId: number, request: TheoryItemRequest): Observable<TheoryItem> {
     return this.httpService
-      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request, inlineErrors())
+      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request, {
+        // HU51: the editor and the composer explain every failure on the page, so the global toast
+        // would only repeat it with the raw backend key. A new context per request (see inlineErrors).
+        context: inlineErrors(),
+      })
       .pipe(tap(() => this.reload()));
   }
 
@@ -217,7 +210,7 @@ export class TheoryBankService {
     return this.httpService.post<TheoryItemImpact>(
       `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}/impact`,
       request,
-      inlineErrors(),
+      { context: inlineErrors() },
     );
   }
 

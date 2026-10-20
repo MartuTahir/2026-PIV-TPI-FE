@@ -416,6 +416,28 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['A', 'B', 'C']);
     });
 
+    it('hides ownership details also when the auth interceptor wraps the 404 in an ApiError', () => {
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://tpi.utn.frc/errors/not-found',
+                title: 'Not Found',
+                status: 404,
+                detail: 'Item not found with id: 7',
+                instance: '/api/theoretical-challenge/items/7',
+                requestId: 'r-1',
+              },
+              null,
+            ),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya.');
+    });
+
     [403, 404].forEach(status =>
       it('hides ownership details when loading fails with ' + status, () => {
         getItem.mockReturnValue(
@@ -829,6 +851,65 @@ describe('QuestionEditorPageComponent', () => {
       expect(updateItem).not.toHaveBeenCalled();
       expect(page.isSaving()).toBe(false);
       expect(form().statement()).toBe('What does HTTP/2 stand for?');
+    });
+
+    it('a late impact while a confirmed deletion is running saves nothing (HU51-REV-01)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      deleteItem.mockReturnValue(new Subject<void>());
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      page.isDeleteModalOpen.set(false);
+      page.confirmDelete();
+      pending.next(ERRATUM);
+      fixture.detectChanges();
+
+      expect(page.isDeleting()).toBe(true);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('does not start a save while a deletion is running', () => {
+      deleteItem.mockReturnValue(new Subject<void>());
+      const page = render('7');
+      page.confirmDelete();
+
+      submitForm();
+
+      expect(previewImpact).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late failure of the impact is not written under the deletion dialog', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      pending.error(conflict('course_cohort_id: item.edit.course_archived'));
+      fixture.detectChanges();
+
+      expect(page.generalError()).toBeNull();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('shows a 400 on the reason, which the form has no place for, as a general message', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(throwError(() => badRequest('reason: item.reason.too_long')));
+      const page = render('7');
+      submitForm();
+
+      page.confirmRecalculation();
+      fixture.detectChanges();
+
+      expect(query('generic-callout').textContent).toContain(
+        'El motivo del cambio es demasiado largo: hasta 500 caracteres',
+      );
+      expect(page.isSaving()).toBe(false);
     });
 
     it('leaving while the impact is pending saves nothing (R4)', () => {

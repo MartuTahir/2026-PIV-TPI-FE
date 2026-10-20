@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
@@ -442,18 +441,6 @@ export interface TheoryItemImpact {
   affectedContents: AffectedContent[];
 }
 
-/**
- * HU51: the HTTP status of a failed request, also when the production auth interceptor wrapped the
- * backend problem in an `ApiError`.
- * @param error the failed request
- * @returns the status, or undefined when the error carries none
- */
-export function errorStatus(error: unknown): number | undefined {
-  if (error instanceof HttpErrorResponse) return error.status;
-  if (error instanceof ApiError) return error.problem.status;
-  return undefined;
-}
-
 /** HU51: a recalculating edit only saves with the professor's confirmation. */
 export function needsConfirmation(impact: TheoryItemImpact): boolean {
   return impact.editClassification === 'RECALCULATION';
@@ -515,6 +502,28 @@ export function summarizeImpacts(
  * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
  */
 export type FieldErrors = Record<string, string>;
+
+/**
+ * HU51: request fields the question form has no input for: the reason and the confirmation of a recalculation
+ * (asked in the confirmation dialog, already closed when the save fails) and the course of a composition.
+ */
+export const REQUEST_LEVEL_FIELDS: readonly string[] = [
+  'reason',
+  'recalculation_confirmed',
+  'course_cohort_id',
+];
+
+/**
+ * HU51: the messages of the fields the question form cannot show, so the page puts them in its general
+ * message instead of leaving the failure unexplained (the global toast is off for these requests).
+ * @param fieldErrors the parsed field errors
+ * @returns their messages, in the order of {@link REQUEST_LEVEL_FIELDS}
+ */
+export function requestLevelErrors(fieldErrors: FieldErrors): string[] {
+  return REQUEST_LEVEL_FIELDS.map(field => fieldErrors[field]).filter(
+    (message): message is string => Boolean(message),
+  );
+}
 
 /**
  * Backend API error response format.
@@ -597,6 +606,7 @@ export const ERROR_CODES: readonly string[] = [
   'item.edit.teacher_review_in_immediate_content',
   'item.edit.course_archived',
   'item.edit.recalculation_confirmation_required',
+  'item.reason.too_long',
   'content.course_cohort.not_member',
   'content.course_cohort.mismatch',
   'item.payload.colliding_keys',

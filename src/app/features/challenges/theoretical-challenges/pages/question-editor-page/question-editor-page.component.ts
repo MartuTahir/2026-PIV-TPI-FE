@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,10 +23,10 @@ import {
 
 import {
   FieldErrors,
-  errorStatus,
   ImpactSummary,
   needsConfirmation,
   parseBackendError,
+  requestLevelErrors,
   summarizeImpacts,
   theoryItemTypeLabel,
   TheoryItem,
@@ -35,6 +34,7 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
@@ -148,7 +148,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         this.isLoading.set(false);
       },
       error: err => {
-        if (err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404)) {
+        // Read through `challengeErrorStatus`: in production the auth interceptor wraps the problem in an ApiError.
+        const status = challengeErrorStatus(err);
+        if (status === 403 || status === 404) {
           this.generalError.set(this.i18n.t('theoryBankUi.editor.notFound'));
         } else {
           const parsed = parseBackendError(this.i18n, err);
@@ -168,7 +170,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.successMessage.set(null);
 
     const form = this.form();
-    if (!form) return;
+    if (!form || this.isDeleting()) return;
     const validationError = form.validationError();
     if (validationError) {
       this.generalError.set(validationError);
@@ -188,11 +190,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: impact => {
-            // The impact answers for the edit as it was when saving. If the professor changed the question
-            // or opened another dialog (the deletion or the leave one) while it was loading, this save is
-            // dropped: nothing was written, the newer edit stays in the form, and saving again asks with it.
-            const changed = JSON.stringify(this.form()?.buildRequest()) !== JSON.stringify(dto);
-            if (changed || this.isDeleteModalOpen() || this.pendingNavigation() !== null) {
+            if (this.previewIsStale(dto)) {
               this.isSaving.set(false);
               return;
             }
@@ -205,7 +203,14 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
             this.reason.set('');
             this.isConfirmOpen.set(true);
           },
-          error: err => this.showSaveError(err),
+          error: err => {
+            // A late failure of an abandoned save is not shown over the dialog the professor moved to.
+            if (this.previewIsStale(dto)) {
+              this.isSaving.set(false);
+              return;
+            }
+            this.showSaveError(err);
+          },
         });
     } else {
       // Creation (HU59 #3021)
@@ -222,6 +227,21 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         error: err => this.showSaveError(err),
       });
     }
+  }
+
+  /**
+   * HU51: whether the impact (or its failure) arrived for an abandoned save. The impact answers for the edit
+   * as it was when saving: if the professor changed the question, opened another dialog (the deletion or the
+   * leave one) or confirmed a deletion that is still running, the save is dropped. Nothing was written, the
+   * newer edit stays in the form, and saving again asks with it.
+   * @param dto the edit the impact was asked for
+   * @returns true when the save must be dropped
+   */
+  private previewIsStale(dto: TheoryItemRequest): boolean {
+    const changed = JSON.stringify(this.form()?.buildRequest()) !== JSON.stringify(dto);
+    return (
+      changed || this.isDeleteModalOpen() || this.isDeleting() || this.pendingNavigation() !== null
+    );
   }
 
   /** HU51: the professor confirmed the recalculation; the edit is saved with the confirmation. */
@@ -273,21 +293,26 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * to the general message instead of being silently dropped. HU51 adds two of those: the 409 of an
    * archived course (`course_cohort_id`) and the 428 of a recalculation saved without confirmation
    * (`recalculation_confirmed`), which only happens if the edit changed between the impact and the save.
+   * With the global toast off (HU51), a 400 on a field the form has no input for (`reason`,
+   * `recalculation_confirmed`, `course_cohort_id`) also goes to the general message.
    * @param err the failed impact, create or update
    */
   private showSaveError(err: unknown): void {
     this.isSaving.set(false);
     const parsed = parseBackendError(this.i18n, err);
-    // Read through `errorStatus`: in production the auth interceptor wraps the problem in an ApiError.
-    const status = errorStatus(err);
+    // Read through `challengeErrorStatus`: in production the auth interceptor wraps the problem in an ApiError.
+    const status = challengeErrorStatus(err);
     if (status === 409 || status === 428) {
       const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
       this.generalError.set(messages.filter(Boolean).join('; '));
       return;
     }
     this.fieldErrors.set(parsed.fieldErrors);
-    if (parsed.generalError) {
-      this.generalError.set(parsed.generalError);
+    const general = [parsed.generalError, ...requestLevelErrors(parsed.fieldErrors)].filter(
+      Boolean,
+    );
+    if (general.length > 0) {
+      this.generalError.set(general.join('; '));
     }
   }
 

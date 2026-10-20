@@ -82,7 +82,6 @@ import {
   BankPage,
   FieldErrors,
   ImpactSummary,
-  errorStatus,
   MultipleChoiceScoringMode,
   PENALTY_FLOOR,
   TheoryItem,
@@ -95,6 +94,7 @@ import {
   hasBackendProblem,
   needsConfirmation,
   parseBackendError,
+  requestLevelErrors,
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
@@ -115,9 +115,11 @@ import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-foot
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import {
+  ChallengeAuthoringContext,
   nodeHandBackState,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
+import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
 
@@ -132,8 +134,12 @@ interface BankWrite {
 /** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
 interface PendingSave {
   id: string;
-  /** HU51: the course of the authoring link at the time of saving, not of the first visit. */
-  courseCohortId: string | undefined;
+  /**
+   * HU51: the authoring link at the time of saving, not of the first visit: the page is reused across
+   * challenges. Its course goes with the composition and its return URL takes the professor back, so one
+   * save never mixes two links.
+   */
+  context: ChallengeAuthoringContext;
   selections: QuizSelection[];
   gradeScale: GradeScale;
   writes: BankWrite[];
@@ -251,10 +257,6 @@ export class ComposeQuizPageComponent {
   private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
-  /** Course context of the entry link: a roadmap node editor waits for this challenge. */
-  private readonly authoringContext = readChallengeAuthoringContext(
-    this.route?.snapshot.queryParamMap ?? null,
-  );
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -1052,8 +1054,7 @@ export class ComposeQuizPageComponent {
         const save: PendingSave = {
           id,
           // HU51: read now, the page is reused across challenges and its first snapshot may be stale.
-          courseCohortId: readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null)
-            .courseCohortId,
+          context: readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null),
           selections,
           gradeScale,
           writes,
@@ -1103,7 +1104,7 @@ export class ComposeQuizPageComponent {
    * @param reason the optional reason of the confirmation
    */
   private persist(save: PendingSave, reason: string): void {
-    const { id, courseCohortId, selections, gradeScale, writes, confirmedKeys } = save;
+    const { id, context, selections, gradeScale, writes, confirmedKeys } = save;
     this.saveSubscription = from(writes)
       .pipe(
         concatMap(write => {
@@ -1124,15 +1125,14 @@ export class ComposeQuizPageComponent {
         toArray(),
         switchMap(savedItems => {
           const savedByKey = new Map(writes.map((write, index) => [write.key, savedItems[index]]));
-          // HU51: the course of the authoring context, only when the page was opened from one.
-          const course = courseCohortId;
           return this.contentCatalog.compose(
             id,
             this.composeRequest(selections, gradeScale, savedByKey),
             CLASSIC_PRESENTATION,
             this.navigation(),
             this.levelKind(),
-            ...(course ? ([course] as const) : ([] as const)),
+            // HU51: the course of the authoring context, only when the page was opened from one.
+            context.courseCohortId,
           );
         }),
       )
@@ -1143,10 +1143,10 @@ export class ComposeQuizPageComponent {
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.
-          const handBack = nodeHandBackState(this.authoringContext, id);
+          const handBack = nodeHandBackState(context, id);
           this.leaveWith(
-            handBack && this.authoringContext.returnUrl
-              ? this.router.navigateByUrl(this.authoringContext.returnUrl, { state: handBack })
+            handBack && context.returnUrl
+              ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
               : this.router.navigate(['/challenges/theoretical/quizzes']),
           );
         },
@@ -1379,7 +1379,6 @@ export class ComposeQuizPageComponent {
     );
   }
 
-  /** A question the bank refused: its editor opens on the fields the service rejected. */
   /**
    * HU51: the translated text of an archived course, a lost confirmation or a course the professor does not
    * teach, which the backend sends on `course_cohort_id` or `recalculation_confirmed`.
@@ -1407,13 +1406,14 @@ export class ComposeQuizPageComponent {
     });
   }
 
+  /** A question the bank refused: its editor opens on the fields the service rejected. */
   private showDraftError({ draftKey, error }: DraftSaveError): void {
     const parsed = parseBackendError(this.i18n, error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
     // A 409/428 names a field the question form has no place for (`payload.option_ids`, `quiz_mode`...);
     // with the global toast off (HU51) its text must reach the general message.
-    const status = errorStatus(error);
+    const status = challengeErrorStatus(error);
     const rejection =
       status === 409 || status === 428
         ? Object.values(parsed.fieldErrors).filter(Boolean).join('; ') || null
@@ -1424,6 +1424,8 @@ export class ComposeQuizPageComponent {
         reason:
           parsed.generalError ??
           rejection ??
+          // HU51: a field the question form has no input for (the reason of the confirmation, the course).
+          (requestLevelErrors(parsed.fieldErrors).join('; ') || null) ??
           parsed.fieldErrors['type'] ??
           this.i18n.t('myQuiz.inline.reviewFields'),
       }),

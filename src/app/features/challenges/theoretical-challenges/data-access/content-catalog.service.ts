@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { inlineErrors } from './theory-bank.service';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
@@ -81,10 +81,8 @@ export class ContentCatalogService {
       ...(courseCohortId ? { courseCohortId } : {}),
     };
     // The composer shows every composition failure on the page (HU51 adds the course ones).
-    return this.httpService.post<ComposedContent, ComposeContentRequest>(
-      CONTENTS_PATH,
-      request,
-      inlineErrors(),
-    );
+    return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {
+      context: inlineErrors(),
+    });
   }
 }

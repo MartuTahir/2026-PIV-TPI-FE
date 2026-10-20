@@ -1,4 +1,4 @@
-import { HttpResourceRequest } from '@angular/common/http';
+import { HttpContext, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -8,7 +8,6 @@ import { HttpGenericService } from '../../../../core/http';
 import { isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
-  inlineErrors,
   ITEMS_PATH,
   THEORETICAL_CHALLENGE_API_PATH,
   TheoryBankService,
@@ -167,7 +166,7 @@ describe('TheoryBankService', () => {
       expect.anything(),
     );
     // HU51: the page explains the failure, so the global toast must not repeat it.
-    const putOptions = httpStub.put.mock.calls.at(-1)?.[2] as ReturnType<typeof inlineErrors>;
+    const putOptions = httpStub.put.mock.calls.at(-1)?.[2] as { context: HttpContext };
     expect(putOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
     service.previewImpact(42, request).subscribe();
@@ -177,7 +176,7 @@ describe('TheoryBankService', () => {
       expect.anything(),
     );
     // Each request carries its own context: a 503 retry mark on one must not reach the next.
-    const previewOptions = httpStub.post.mock.calls.at(-1)?.[2] as ReturnType<typeof inlineErrors>;
+    const previewOptions = httpStub.post.mock.calls.at(-1)?.[2] as { context: HttpContext };
     expect(previewOptions.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(previewOptions.context).not.toBe(putOptions.context);
 

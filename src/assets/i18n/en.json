@@ -13843,6 +13843,9 @@
           "teacher_review_in_immediate_content": "The question is in an immediate-grading content and cannot switch to teacher grading",
           "course_archived": "The question belongs to an archived course: it can no longer be edited",
           "recalculation_confirmation_required": "This change recalculates grades and has to be confirmed. Save again to see which submissions it affects"
+        },
+        "reason": {
+          "too_long": "The reason for the change is too long: up to 500 characters"
         }
       },
       "content": {
@@ -13964,11 +13967,14 @@
       "title": "Confirm the recalculation",
       "attention": "Some grades may go down",
       "warning": "This recalculates {{ count }} submissions; some grades may go down.",
+      "warningOne": "This recalculates 1 submission; some grades may go down.",
       "requeued": "{{ count }} answers go back to your grading queue.",
+      "requeuedOne": "1 answer goes back to your grading queue.",
       "contentsTitle": "Affected contents",
       "content": "Content {{ number }} · course {{ course }}",
       "contentWithoutCourse": "Content {{ number }} · course not identified",
       "submissions": "{{ count }} submissions",
+      "submissionsOne": "1 submission",
       "reasonLabel": "Reason for the change (optional)",
       "reasonHint": "It is recorded with the recalculation.",
       "confirm": "Recalculate and save",
@@ -13976,6 +13982,7 @@
       "questionsTitle": "Questions that recalculate",
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
+      "recalculationsOne": "1 recalculation",
       "cancel": "Cancel"
     }
   },

@@ -83,6 +83,7 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.edit.teacher_review_in_immediate_content',
   'item.edit.course_archived',
   'item.edit.recalculation_confirmation_required',
+  'item.reason.too_long',
   'content.course_cohort.not_member',
   'content.course_cohort.mismatch',
   'item.payload.colliding_keys',

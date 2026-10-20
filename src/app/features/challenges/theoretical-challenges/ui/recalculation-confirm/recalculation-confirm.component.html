@@ -13,7 +13,7 @@
 
   @if (impact().requeuedAnswers > 0) {
     <p class="impact-queue">
-      {{ 'theoryBankUi.impact.requeued' | t: { count: impact().requeuedAnswers } }}
+      {{ count('requeued', impact().requeuedAnswers) }}
     </p>
   }
 
@@ -27,7 +27,7 @@
           <li class="impact-content impact-question">
             <span class="impact-content-name">{{ question.label }}</span>
             <span class="impact-content-count">
-              {{ 'theoryBankUi.impact.submissions' | t: { count: question.submissions } }}
+              {{ count('submissions', question.submissions) }}
             </span>
           </li>
         }
@@ -46,9 +46,9 @@
             <span class="impact-content-name">{{ contentLabel(content, index) }}</span>
             <span class="impact-content-count">
               @if (perQuestion()) {
-                {{ 'theoryBankUi.impact.recalculations' | t: { count: content.submissions } }}
+                {{ count('recalculations', content.submissions) }}
               } @else {
-                {{ 'theoryBankUi.impact.submissions' | t: { count: content.submissions } }}
+                {{ count('submissions', content.submissions) }}
               }
             </span>
           </li>

@@ -63,8 +63,19 @@ export class RecalculationConfirmComponent {
     const impact = this.impact();
     return this.perQuestion()
       ? this.i18n.t('theoryBankUi.impact.warningMany', { questions: impact.questions.length })
-      : this.i18n.t('theoryBankUi.impact.warning', { count: impact.submissions });
+      : this.count('warning', impact.submissions);
   });
+
+  /**
+   * A count in words, with its singular when it is one ("1 entrega", not "1 entregas"), like `flagCountOne`.
+   * @param key the plural key under `theoryBankUi.impact`, which has a `*One` sibling
+   * @param count the amount
+   * @returns the translated text
+   */
+  count(key: 'warning' | 'requeued' | 'submissions' | 'recalculations', count: number): string {
+    this.i18n.lang();
+    return this.i18n.t(`theoryBankUi.impact.${key}${count === 1 ? 'One' : ''}`, { count });
+  }
 
   /**
    * How a content is named in the list: its position and its course, or that the course is unknown.

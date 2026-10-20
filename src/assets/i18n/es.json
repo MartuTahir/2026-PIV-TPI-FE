@@ -13843,6 +13843,9 @@
           "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor",
           "course_archived": "La pregunta está en un curso archivado: ya no se puede editar",
           "recalculation_confirmation_required": "Este cambio recalcula notas y hay que confirmarlo. Volvé a guardar para ver a qué entregas afecta"
+        },
+        "reason": {
+          "too_long": "El motivo del cambio es demasiado largo: hasta 500 caracteres"
         }
       },
       "content": {
@@ -13964,11 +13967,14 @@
       "title": "Confirmar el recálculo",
       "attention": "Algunas notas pueden bajar",
       "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
       "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
+      "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
       "contentsTitle": "Contenidos afectados",
       "content": "Contenido {{ number }} · curso {{ course }}",
       "contentWithoutCourse": "Contenido {{ number }} · curso sin identificar",
       "submissions": "{{ count }} entregas",
+      "submissionsOne": "1 entrega",
       "reasonLabel": "Motivo del cambio (opcional)",
       "reasonHint": "Queda registrado junto al recálculo.",
       "confirm": "Recalcular y guardar",
@@ -13976,6 +13982,7 @@
       "questionsTitle": "Preguntas que recalculan",
       "question": "Pregunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
+      "recalculationsOne": "1 recálculo",
       "cancel": "Cancelar"
     }
   },
