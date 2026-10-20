@@ -92,7 +92,8 @@ const SHORT_USD_DIGITS = 2;
 
 /**
  * Names of the filters in the URL, so a view can be reloaded, bookmarked or shared. They are the
- * names of the contract (`include_non_ai`), as the other screens of the slice read them.
+ * names of the contract, as the other screens of the slice read them. `include_non_ai` is only
+ * cleared: the screen no longer offers it and always leaves the courses without AI out.
  */
 const QUERY_KEYS = {
   granularity: 'granularity',
@@ -245,11 +246,6 @@ export class AiConsumptionTimeseriesPageComponent {
     computation: value => (value === null || value === '' ? defaultRange(new Date()).to : value),
   });
 
-  readonly includeNonAi = linkedSignal<string | null, boolean>({
-    source: () => this.params().get(QUERY_KEYS.includeNonAi),
-    computation: value => value === 'true',
-  });
-
   /** Problem of the range, checked before asking: an invalid range sends no request. */
   readonly rangeProblem = computed(() => validateRange(this.from(), this.to()));
 
@@ -264,7 +260,8 @@ export class AiConsumptionTimeseriesPageComponent {
         granularity: this.granularity(),
         from: this.from(),
         to: this.to(),
-        includeNonAi: this.includeNonAi(),
+        // The courses without AI consume nothing on purpose; the screen always leaves them out.
+        includeNonAi: false,
         ...(domain ? { domain } : {}),
       };
     },
@@ -577,16 +574,12 @@ export class AiConsumptionTimeseriesPageComponent {
   /**
    * One bar per period of the page on screen (a range of days has up to 366, only
    * {@link PERIODS_PER_PAGE} are shown); its length is measured against {@link chartScale}. An
-   * incomplete period says why in its label, not only in a color. Each bar carries the exact figures
-   * of its period (every decimal the server sends), shown under its row only when the admin opens
-   * its detail.
+   * incomplete period says why in its label, not only in a color. The exact figures of each period
+   * live in the table view, so the chart only compares the amounts.
    */
   readonly pageBars = computed<TimeseriesBar[]>(() => {
     const locale = this.locale();
-    const { count } = this.formats();
-    const term = (key: string): string =>
-      this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
-    return this.pagePeriods().map(({ point, reason, label, average }) => ({
+    return this.pagePeriods().map(({ point, reason, label }) => ({
       key: point.periodStart,
       label: reason
         ? `${label} ${this.i18n.t(`admin.aiConsumption.timeseries.suffix.${reason}`)}`
@@ -594,16 +587,6 @@ export class AiConsumptionTimeseriesPageComponent {
       value: toChartValue(point.costUsd),
       amount: formatUsd(point.costUsd, locale, SHORT_USD_DIGITS),
       isIncomplete: reason !== null,
-      details: [
-        { term: term('periodStart'), value: formatUtcDate(point.periodStart, locale) },
-        { term: term('periodEnd'), value: formatUtcDate(point.periodEnd, locale) },
-        { term: term('cost'), value: formatUsd(point.costUsd, locale, USD_SCALE) },
-        { term: term('calls'), value: count.format(point.calls) },
-        { term: term('average'), value: average },
-        { term: term('tokensIn'), value: count.format(point.tokensIn) },
-        { term: term('tokensOut'), value: count.format(point.tokensOut) },
-        { term: term('status'), value: this.statusText(reason) },
-      ],
     }));
   });
 
@@ -647,7 +630,7 @@ export class AiConsumptionTimeseriesPageComponent {
       [QUERY_KEYS.domain]: query.domain ?? null,
       [QUERY_KEYS.from]: query.from ?? null,
       [QUERY_KEYS.to]: query.to ?? null,
-      [QUERY_KEYS.includeNonAi]: query.includeNonAi ? 'true' : null,
+      [QUERY_KEYS.includeNonAi]: null,
     };
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -673,10 +656,6 @@ export class AiConsumptionTimeseriesPageComponent {
 
   setTo(value: string): void {
     this.to.set(value);
-  }
-
-  setIncludeNonAi(value: boolean): void {
-    this.includeNonAi.set(value);
   }
 
   setView(value: string): void {

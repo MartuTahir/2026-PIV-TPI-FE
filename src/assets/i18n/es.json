@@ -5651,8 +5651,8 @@
         "refreshing": "Actualizando con los filtros nuevos…",
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
-        "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
-        "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
+        "emptyHint": "Probá con otro rango de fechas u otro dominio.",
+        "chartNote": "Montos redondeados al centavo. Para ver las cifras exactas de cada período, elegí «Tabla».",
         "view": {
           "label": "Ver como",
           "chart": "Gráfico",
@@ -5675,18 +5675,6 @@
             "tokensOut": "Tokens de salida",
             "status": "Estado"
           }
-        },
-        "showDetail": "Ver detalle",
-        "hideDetail": "Ocultar detalle",
-        "detail": {
-          "periodStart": "Desde",
-          "periodEnd": "Hasta",
-          "cost": "Costo exacto",
-          "calls": "Llamadas",
-          "average": "Costo por llamada",
-          "tokensIn": "Tokens de entrada",
-          "tokensOut": "Tokens de salida",
-          "status": "Estado"
         },
         "periodsNoun": "períodos",
         "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
@@ -5741,11 +5729,10 @@
           "granularity": "Agrupar por",
           "domain": "Dominio",
           "from": "Desde",
-          "fromHint": "Fecha en UTC.",
           "to": "Hasta",
           "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
-          "includeNonAi": "Incluir cursos sin IA",
-          "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
+          "domainSearch": "Buscar dominio…",
+          "domainNoResults": "Ningún dominio coincide"
         },
         "range": {
           "missing": "Completá las dos fechas.",
@@ -5844,14 +5831,22 @@
         "courseUnnamed": "Curso sin nombre",
         "noApplicable": "No aplica",
         "pools": {
-          "title": "Bolsas de los cursos de esta página",
+          "title": "Bolsas de los cursos",
           "total": "Total",
           "allocated": "Asignado",
           "available": "Disponible",
           "course": "Curso {{ id }}",
-          "empty": "No hay bolsas de cursos en esta pagina.",
+          "courseColumn": "Curso",
+          "actions": "Acciones",
+          "noun": "cursos",
+          "empty": "No hay bolsas de cursos para mostrar.",
           "setBudget": "Fijar total",
-          "setBudgetLabel": "Fijar el total del curso {{ id }}"
+          "setBudgetLabel": "Fijar el total del curso {{ id }}",
+          "view": {
+            "label": "Ver las bolsas como",
+            "cards": "Tarjetas",
+            "list": "Tabla"
+          }
         },
         "pager": {
           "noun": "usuarios",
@@ -5889,7 +5884,6 @@
             "byCourse": "Por curso",
             "share": "{{ percent }} de su costo",
             "usage": "{{ calls }} llamadas · {{ tokens }} tokens",
-            "partial": "El servicio devolvió solo una parte de los cursos. Filtrá por curso para ver el resto.",
             "history": "Historial mensual",
             "historyPendingTitle": "Todavía no hay historial por mes",
             "historyPendingDescription": "El servicio de IA solo informa el total de cada profesor por curso. El desglose mes a mes va a aparecer acá cuando lo publique.",

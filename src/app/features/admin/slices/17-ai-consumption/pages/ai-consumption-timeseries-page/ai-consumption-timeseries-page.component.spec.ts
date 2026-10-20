@@ -185,10 +185,18 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     select.dispatchEvent(new Event('change'));
   }
 
+  /** Opens the searchable domain picker and clicks the option of that domain. */
   function pickDomain(value: string): void {
-    const select = filters().querySelector<HTMLSelectElement>('generic-select.domain select')!;
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+    const label = page()
+      .domainOptions()
+      .find(option => option.value === value)!.label;
+    filters().querySelector<HTMLInputElement>('app-searchable-select.domain input')!.click();
+    fixture!.detectChanges();
+    Array.from(
+      filters().querySelectorAll<HTMLElement>('app-searchable-select.domain [role="option"]'),
+    )
+      .find(option => option.textContent?.trim() === label)!
+      .click();
   }
 
   /** Types a date in "Desde" (0) or "Hasta" (1). */
@@ -196,10 +204,6 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     const input = filters().querySelectorAll<HTMLInputElement>('input[type="date"]')[field];
     input.value = value;
     input.dispatchEvent(new Event('input'));
-  }
-
-  function toggleNonAi(): void {
-    filters().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')!.click();
   }
 
   const summaryText = (): string =>
@@ -367,12 +371,16 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     });
   });
 
-  /** Opens the detail of the period in row index of the chart and returns its text. */
-  function openDetail(index: number): string {
-    const row = host().querySelectorAll('app-timeseries-chart .bar-row')[index];
-    row.querySelector<HTMLButtonElement>('.bar-toggle button')?.click();
+  /**
+   * Shows the table view, where the exact figures of each period live, and returns the text of the
+   * row of the period at index.
+   */
+  function tableRowText(index: number): string {
+    Array.from(host().querySelectorAll<HTMLButtonElement>('.view-switch button'))
+      .find(button => button.textContent?.trim() === 'Tabla')
+      ?.click();
     fixture!.detectChanges();
-    return host().querySelectorAll('app-timeseries-chart .bar-row')[index].textContent ?? '';
+    return host().querySelectorAll('app-timeseries-table tbody tr')[index]?.textContent ?? '';
   }
 
   it('opens on the chart with no table: the periods are listed once', async () => {
@@ -380,7 +388,20 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
 
     expect(host().querySelector('table')).toBeNull();
     expect(text()).not.toContain('Detalle por período');
-    expect(host().querySelector('.bar-detail')).toBeNull();
+  });
+
+  it('render_chartView_offersNoVerDetallePerRowAndPointsToTheTable', async () => {
+    // GIVEN
+    const body = WHOLE_WEEKS_BODY;
+
+    // WHEN
+    await respond(body);
+
+    // THEN: the chart compares; the note says where the exact figures are
+    const chart = host().querySelector('app-timeseries-chart')!;
+    expect(chart.querySelector('button')).toBeNull();
+    expect(chart.textContent).not.toContain('Ver detalle');
+    expect(chart.querySelector('.note')?.textContent).toContain('elegí «Tabla»');
   });
 
   describe('table view', () => {
@@ -494,19 +515,17 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     });
   });
 
-  it('opens the exact figures of one period under its row, with UTC dates', async () => {
+  it('shows the exact figures of each period in the table view', async () => {
     await respond(WHOLE_WEEKS_BODY);
 
-    const first = openDetail(0);
-    expect(first).toContain('28/09/2026');
-    expect(first).toContain('04/10/2026');
+    const first = tableRowText(0);
+    expect(first).toContain('28/09');
     expect(first).toContain('US$ 1,8000');
     expect(first).toContain('150');
     expect(first).toContain('70.000');
     expect(first).toContain('Cerrado');
-    expect(host().querySelectorAll('.bar-detail')).toHaveLength(1);
 
-    expect(openDetail(1)).toContain('Parcial');
+    expect(tableRowText(1)).toContain('Parcial');
   });
 
   it('marks incomplete periods in the chart labels, not only with color', async () => {
@@ -525,8 +544,9 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('marks a closed period the range cuts as clipped and says what that means', async () => {
     await respond(WEEK_BODY);
 
-    expect(openDetail(0)).toContain('Recortado');
+    // The legend of the chart says what clipped means; the table names the state of the row.
     expect(text()).toContain('solo suma los días de adentro');
+    expect(tableRowText(0)).toContain('Recortado');
   });
 
   it('marks a period after today as upcoming, not as a closed period in zero', async () => {
@@ -536,7 +556,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       label => label.textContent?.trim(),
     );
     expect(labels).toEqual(['12/10 (parcial)', '19/10 (por venir)']);
-    const upcoming = openDetail(1);
+    const upcoming = tableRowText(1);
     expect(upcoming).toContain('Por venir');
     expect(upcoming).not.toContain('Cerrado');
   });
@@ -757,36 +777,19 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(chartLabels()[0]).toBe('20/07');
     });
 
-    it('keeps the page and its open detail while new filters load, until their answer arrives', async () => {
+    it('keeps the page while new filters load, until their answer arrives', async () => {
       await respond(TWELVE_WEEKS_BODY);
       nextPage();
-      openDetail(0);
 
       pickDomain('tutor');
       await settle();
       expect(page().page()).toBe(1);
       expect(chartLabels()[0]).toBe('14/09');
-      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
 
       lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
       await afterResponse();
       expect(page().page()).toBe(0);
       expect(chartLabels()[0]).toBe('20/07');
-    });
-
-    it('closes an open detail when the admin leaves its page, and does not reopen it on return', async () => {
-      await respond(TWELVE_WEEKS_BODY);
-      openDetail(0);
-      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
-
-      nextPage();
-      host()
-        .querySelector<HTMLButtonElement>('.pagination button[aria-label="Página anterior"]')!
-        .click();
-      fixture!.detectChanges();
-
-      expect(chartLabels()[0]).toBe('20/07');
-      expect(host().querySelector('app-timeseries-chart .bar-detail')).toBeNull();
     });
 
     it('shows no pager when every period fits in one page', async () => {
@@ -821,15 +824,19 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(lastRequest().request.params.get('granularity')).toBe('month');
   });
 
-  it('counts the courses without AI when the admin checks it', async () => {
-    await respond(WEEK_BODY);
+  it('query_anyFilters_alwaysLeavesTheCoursesWithoutAiOutAndOffersNoCheckbox', async () => {
+    // GIVEN: the screen as it opens
 
-    toggleNonAi();
+    // WHEN
     await settle();
+    const request = lastRequest();
 
-    expect(page().includeNonAi()).toBe(true);
-    expect(lastRequest().request.params.get('include_non_ai')).toBe('true');
-    expect(router.url).toContain('include_non_ai=true');
+    // THEN
+    expect(request.request.params.get('include_non_ai')).toBe('false');
+    expect(filters().querySelector('generic-checkbox')).toBeNull();
+    expect(text()).not.toContain('Incluir cursos sin IA');
+    request.flush(WEEK_BODY);
+    await afterResponse();
   });
 
   it('sends the dates the admin types', async () => {
@@ -880,7 +887,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(url).toContain('to=2026-10-12');
     });
 
-    it('opens with the filters of the URL', async () => {
+    it('opens with the filters of the URL and drops an old include_non_ai', async () => {
       await create(
         '/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30&include_non_ai=true',
       );
@@ -892,7 +899,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(params.get('domain')).toBe('rag');
       expect(params.get('from')).toBe('2026-01-01');
       expect(params.get('to')).toBe('2026-06-30');
-      expect(params.get('include_non_ai')).toBe('true');
+      expect(params.get('include_non_ai')).toBe('false');
+      expect(router.url).not.toContain('include_non_ai');
 
       request.flush({ ...WEEK_BODY, granularity: 'month', domain: 'rag' });
       await afterResponse();

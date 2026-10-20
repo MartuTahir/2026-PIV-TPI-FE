@@ -10,10 +10,6 @@ function bar(overrides: Partial<TimeseriesBar> = {}): TimeseriesBar {
     value: 1.8,
     amount: 'US$ 1,80',
     isIncomplete: false,
-    details: [
-      { term: 'Costo exacto', value: 'US$ 1,8000' },
-      { term: 'Llamadas', value: '150' },
-    ],
     ...overrides,
   };
 }
@@ -63,84 +59,25 @@ describe('TimeseriesChartComponent', () => {
     expect(host().querySelector('[role="region"]')).toBeNull();
   });
 
-  describe('detail of a period', () => {
-    const toggles = (): HTMLButtonElement[] =>
-      Array.from(host().querySelectorAll<HTMLButtonElement>('.bar-toggle button'));
+  it('render_periodsOfAPage_offersNoDetailPerRowSinceTheTableViewHasTheExactFigures', () => {
+    // GIVEN
+    fixture.componentRef.setInput('bars', [
+      bar(),
+      bar({ key: '2026-10-05', label: '05/10 (parcial)', isIncomplete: true }),
+    ]);
+    fixture.componentRef.setInput('note', 'Para ver las cifras exactas, elegí «Tabla».');
 
-    beforeEach(() => {
-      fixture.componentRef.setInput('showDetailLabel', 'Ver detalle');
-      fixture.componentRef.setInput('hideDetailLabel', 'Ocultar detalle');
-      fixture.componentRef.setInput('bars', [
-        bar(),
-        bar({ key: '2026-10-05', label: '05/10 (parcial)', isIncomplete: true }),
-      ]);
-      fixture.detectChanges();
-    });
+    // WHEN
+    fixture.detectChanges();
 
-    it('starts closed, with one "Ver detalle" per period named after it', () => {
-      expect(host().querySelector('.bar-detail')).toBeNull();
-      expect(toggles().map(button => button.textContent?.trim())).toEqual([
-        'Ver detalle',
-        'Ver detalle',
-      ]);
-      expect(toggles()[1].getAttribute('aria-label')).toBe('Ver detalle 05/10 (parcial)');
-    });
-
-    it('opens the exact figures right under the row of that period only', () => {
-      toggles()[1].click();
-      fixture.detectChanges();
-
-      const rows = Array.from(host().querySelectorAll('.bar-row'));
-      expect(rows[0].querySelector('.bar-detail')).toBeNull();
-      const detail = rows[1].querySelector('.bar-detail');
-      expect(detail?.textContent).toContain('Costo exacto');
-      expect(detail?.textContent).toContain('US$ 1,8000');
-      expect(toggles()[1].textContent?.trim()).toBe('Ocultar detalle');
-    });
-
-    it('gives each detail a unique id, ready for the aria-controls of its button', () => {
-      toggles()[0].click();
-      toggles()[1].click();
-      fixture.detectChanges();
-
-      const ids = Array.from(host().querySelectorAll('.bar-detail')).map(detail => detail.id);
-      expect(ids).toHaveLength(2);
-      expect(ids[0]).toMatch(/^timeseries-detail-\d+-2026-09-28$/);
-      expect(new Set(ids).size).toBe(2);
-    });
-
-    it('tells whether a detail is open, and points the button at it while it is', () => {
-      expect(toggles()[0].getAttribute('aria-expanded')).toBe('false');
-      expect(toggles()[0].hasAttribute('aria-controls')).toBe(false);
-
-      toggles()[0].click();
-      fixture.detectChanges();
-
-      const detail = host().querySelector('.bar-detail')!;
-      expect(toggles()[0].getAttribute('aria-expanded')).toBe('true');
-      expect(toggles()[0].getAttribute('aria-controls')).toBe(detail.id);
-      expect(toggles()[1].getAttribute('aria-expanded')).toBe('false');
-    });
-
-    it('closes it again with the same button', () => {
-      toggles()[0].click();
-      fixture.detectChanges();
-      toggles()[0].click();
-      fixture.detectChanges();
-
-      expect(host().querySelector('.bar-detail')).toBeNull();
-    });
-
-    it('closes every detail when other periods come in', () => {
-      toggles()[0].click();
-      fixture.detectChanges();
-
-      fixture.componentRef.setInput('bars', [bar({ key: '2026-10-12', label: '12/10' })]);
-      fixture.detectChanges();
-
-      expect(host().querySelector('.bar-detail')).toBeNull();
-    });
+    // THEN
+    expect(host().querySelector('button')).toBeNull();
+    expect(host().textContent).not.toContain('Ver detalle');
+    expect(host().querySelector('.note')?.textContent?.trim()).toBe(
+      'Para ver las cifras exactas, elegí «Tabla».',
+    );
   });
+
   describe('legend', () => {
     const items = (): HTMLElement[] =>
       Array.from(host().querySelectorAll<HTMLElement>('.legend .legend-item'));
