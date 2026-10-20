@@ -4081,6 +4081,13 @@
       "progress": {
         "label": "Goal progress"
       },
+      "remaining": {
+        "days": "{{ count }} days left",
+        "oneDay": "1 day left",
+        "hours": "{{ count }} hours left",
+        "oneHour": "1 hour left",
+        "lessThanHour": "less than 1 hour left"
+      },
       "manage": {
         "navButton": "Collective goals",
         "title": "Collective goals",
@@ -4432,12 +4439,6 @@
         "contributors": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
-        "remaining": {
-          "days": "{{ count }} days left",
-          "oneDay": "1 day left",
-          "hours": "{{ count }} h left",
-          "lessThanHour": "less than 1 h left"
-        },
         "table": {
           "title": "Goal",
           "status": "Status",

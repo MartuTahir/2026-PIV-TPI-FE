@@ -4082,6 +4082,13 @@
       "progress": {
         "label": "Progreso de la meta"
       },
+      "remaining": {
+        "days": "quedan {{ count }} días",
+        "oneDay": "queda 1 día",
+        "hours": "quedan {{ count }} horas",
+        "oneHour": "queda 1 hora",
+        "lessThanHour": "queda menos de 1 hora"
+      },
       "manage": {
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
@@ -4433,12 +4440,6 @@
         "contributors": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
-        "remaining": {
-          "days": "quedan {{ count }} días",
-          "oneDay": "queda 1 día",
-          "hours": "quedan {{ count }} h",
-          "lessThanHour": "queda menos de 1 h"
-        },
         "table": {
           "title": "Meta",
           "status": "Estado",

@@ -32,11 +32,8 @@ import {
   ContributionTarget,
   GoalContributionSubmissionService,
 } from '../../data-access/goal-contribution-submission.service';
-import {
-  formatGoalDate,
-  goalOutcomeText,
-  remainingTimeText,
-} from '../../data-access/goal-student-display';
+import { remainingTimeText } from '../../data-access/goal-remaining-time';
+import { formatGoalDate, goalOutcomeText } from '../../data-access/goal-student-display';
 import {
   GOAL_ERROR_SLUGS,
   extractMarketSlug,
