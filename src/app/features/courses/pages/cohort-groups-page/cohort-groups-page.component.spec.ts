@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -102,6 +103,35 @@ describe('CohortGroupsPageComponent', () => {
       name: 'Alfa Renombrado',
     });
     expect(component.editingGroup()).toBeNull();
+  });
+
+  it('explains the groups next to the page title, not inside it', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Grupos']);
+    expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
+  it('says why a group used by an access restriction cannot be deleted', () => {
+    serviceMock.deleteGroup.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'Cannot delete group because it is referenced by a restriction' },
+          }),
+      ),
+    );
+    component.openDeleteModal({ id: 'group-1', courseCohortId: 'cohort-1', name: 'Grupo Alfa' });
+
+    component.confirmDeleteGroup();
+
+    expect(component.deleteError()).toBe(
+      'No se puede eliminar el grupo porque una restricción de acceso lo usa. Quitalo de esa restricción y volvé a intentar.',
+    );
   });
 
   it('opens delete modal and confirms deletion of group', () => {

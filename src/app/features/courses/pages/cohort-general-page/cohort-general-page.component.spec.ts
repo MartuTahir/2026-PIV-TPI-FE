@@ -307,6 +307,32 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('explains the section visibility to the teaching staff next to the content heading', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
+    expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
+  it('explains the locked sections to a student instead of the visibility', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+    const labels = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+    ].map(button => button.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
+  });
+
   it('shows the section visibility badge to the teaching staff', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
