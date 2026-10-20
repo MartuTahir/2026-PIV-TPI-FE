@@ -4,7 +4,7 @@
 
 .history {
   display: grid;
-  gap: var(--page-gap);
+  gap: var(--space-4);
 }
 
 .history-header {
@@ -12,7 +12,14 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-3);
+}
+
+.history-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .history-title,
@@ -20,23 +27,49 @@
   margin: 0;
 }
 
+.history-title {
+  font-size: var(--fs-h1);
+  line-height: 1.2;
+}
+
 .history-lead {
   color: var(--tpi-text-secondary);
 }
 
-.history-filters {
-  flex: 1 1 28rem;
-  min-width: 0;
+/* Visual counter next to the title; it is also the live region that announces a filter change. */
+.history-count {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.history-view-toggle {
-  margin-inline-start: auto;
+.history-count:empty {
+  display: none;
+}
+
+/* One zone for search, category, dates and unread-only. */
+.history-filters-panel {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--tpi-radius-md);
+  background: var(--bg-surface);
+}
+
+.history-filters {
+  min-width: 0;
 }
 
 .history-list,
 .history-loading {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -50,5 +83,5 @@
 .history-pagination {
   display: flex;
   justify-content: center;
-  padding-block: 1rem;
+  padding-block: var(--space-4);
 }

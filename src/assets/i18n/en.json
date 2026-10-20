@@ -13207,14 +13207,28 @@
       "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
       "question": "Which units have to be completed before?",
       "firstTitle": "It is the first unit",
-      "firstBody": "There are no units before it: it is open from the start of the course.",
+      "firstBody": "There are no units before it to require: without another requirement it is open from the start of the course.",
       "reviewSubject": "Unit",
       "open": "Unit open from the start",
       "requiresOne": "Opens on completing: {{ name }}",
       "requiresAll": "Opens on completing: {{ names }} (all)",
-      "requiresAny": "Opens on completing: {{ names }} (any)"
+      "requiresAny": "Opens on completing: {{ names }} (any)",
+      "requiresTree": "Opens on completing: {{ rule }}",
+      "onlyXp": "Opens with at least {{ xp }} XP",
+      "withXp": "{{ rule }} · Minimum XP: {{ xp }}",
+      "misplaced": "It no longer comes before this unit: untick it to take it out of the rule.",
+      "allPrevious": "Pick all the previous ones",
+      "allPreviousOne": "The previous unit was ticked and «all» was chosen: it opens once it is completed.",
+      "allPreviousDone": "The {{ n }} previous units were ticked and «all» was chosen: it opens once every one is completed.",
+      "xpLabel": "Minimum XP (optional)",
+      "xpHint": "Leave it empty if you do not ask for a minimum. A whole number, 0 or more.",
+      "xpInvalid": "Type a whole number of 0 or more, without sign or decimals.",
+      "unsupportedTitle": "This rule has groups",
+      "unsupportedBody": "Unit rules are made of units and a minimum XP. The saved rule is shown, but it cannot be changed from here."
     },
     "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
+    "xpUnsupportedTitle": "This rule asks for a minimum XP",
+    "xpUnsupportedBody": "The node editor does not change the minimum XP yet. The saved rule is shown, but it cannot be changed from here.",
     "unsupportedTitle": "This rule has more levels of groups",
     "unsupportedBody": "The editor only builds one level of groups for now. The saved rule is shown, but it cannot be changed from here.",
     "group": {
@@ -13232,7 +13246,8 @@
       "errorsTitle": "Some groups are incomplete",
       "empty": "Group {{ n }} is empty: tick at least one node or remove it.",
       "and": "and",
-      "or": "or"
+      "or": "or",
+      "atLeastXp": "at least {{ xp }} XP"
     }
   },
   "inventoryRm": {
@@ -13923,12 +13938,22 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
-    "rubricLeave": {
-      "title": "Leave without saving the rubric?",
-      "description": "If you leave now, the rubric changes you have not saved will be lost.",
-      "warning": "Rubric changes are not saved automatically.",
+    "unsavedLeave": {
+      "title": "Leave without saving your changes?",
+      "message": {
+        "files": "There are unsaved changes in the files: {{ files }}.",
+        "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
+        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "saving": "A save is still in progress."
+      },
+      "warning": {
+        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "saving": "If you leave now, the save may not complete."
+      },
       "stay": "Keep editing",
-      "confirm": "Leave and discard"
+      "confirm": "Leave without saving"
     },
     "discarded": "Changes discarded",
     "saved": "Changes saved",

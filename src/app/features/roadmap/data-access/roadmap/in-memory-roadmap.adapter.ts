@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
-import { isNestedRule, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
+import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
@@ -261,7 +261,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       for (const other of roadmap.sections.flatMap(s => s.activities)) {
         if (!other.rule || !ruleLeaves(other.rule).includes(activityId)) continue;
         const pruned = withoutElement(other.rule, activityId);
-        if (isNestedRule(pruned)) other.rule = pruned;
+        if (needsRuleTree(pruned)) other.rule = pruned;
         else delete other.rule;
       }
       this.save(roadmap);
@@ -513,7 +513,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     ];
     node.prerequisiteMode = mode;
     // Only a nested rule is kept as a tree: a flat one is already the mode + the edges.
-    if (rule && isNestedRule(rule)) node.rule = structuredClone(rule);
+    if (rule && needsRuleTree(rule)) node.rule = structuredClone(rule);
     else delete node.rule;
     this.save(roadmap);
     return of({
@@ -527,7 +527,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   /** Whether the node has a rule with groups, which a flat edge edit would flatten. */
   private hasCombinedRule(roadmap: Roadmap, nodeId: string): boolean {
     const rule = this.node(roadmap, nodeId)?.rule;
-    return !!rule && isNestedRule(rule);
+    return !!rule && needsRuleTree(rule);
   }
 
   /**
@@ -539,6 +539,40 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     mode: PrerequisiteMode,
     prerequisiteSectionIds: string[],
+  ): Observable<void> {
+    return this.applySectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds);
+  }
+
+  /**
+   * Mirrors `PATCH /sections/{sectionId}/rules` with `{ rule }` (HU-58): the same checks as the
+   * flat form on every unit, plus 400 for a `minXp` that is not a whole number of zero or more.
+   * The tree is kept on the unit only when it says more than mode + units (a minimum XP).
+   */
+  updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void> {
+    const issue = validateRule(rule)[0];
+    if (issue) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La regla de la unidad ${sectionId} no es válida: ${issue.code}.`,
+            400,
+          ),
+      );
+    }
+    return this.applySectionRules(courseCohortId, sectionId, rule.op, ruleLeaves(rule), rule);
+  }
+
+  /** Shared by the flat and the tree form: validates every unit, then replaces the rules. */
+  private applySectionRules(
+    courseCohortId: string,
+    sectionId: string,
+    mode: PrerequisiteMode,
+    prerequisiteSectionIds: string[],
+    rule?: RuleGroup,
   ): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
@@ -575,6 +609,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     section.prerequisiteMode = mode;
     section.prerequisiteSectionIds = wanted;
+    if (rule && needsRuleTree(rule)) section.rule = structuredClone(rule);
+    else delete section.rule;
     this.save(roadmap);
     return of(void 0);
   }
