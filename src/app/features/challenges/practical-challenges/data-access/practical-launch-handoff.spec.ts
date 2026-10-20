@@ -93,6 +93,158 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.takeLate()).toBeNull();
   });
 
+  it('keeps every consecutive late attempt instead of overwriting the previous one', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { desafioId: 'c-1' } });
+    handoff.announceLate({ attemptId: 'att-2', queryParams: { desafioId: 'c-1' } });
+
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-1');
+
+    const first = handoff.takeLate();
+    expect(first?.attemptId).toBe('att-1');
+    expect(handoff.consumeCodeRequest('att-1')).toBe(true);
+
+    const second = handoff.takeLate();
+    expect(second?.attemptId).toBe('att-2');
+    expect(handoff.consumeCodeRequest('att-2')).toBe(true);
+    expect(handoff.takeLate()).toBeNull();
+  });
+
+  it('lists every late attempt in arrival order and resolves them individually', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { desafioId: 'c-1' } });
+    handoff.announceLate({ attemptId: 'att-2', queryParams: { desafioId: 'c-2' } });
+    handoff.announceLate({ attemptId: 'att-3', queryParams: { desafioId: 'c-3' } });
+
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual([
+      'att-1',
+      'att-2',
+      'att-3',
+    ]);
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-1');
+
+    expect(handoff.takeLate('att-2')?.attemptId).toBe('att-2');
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-1', 'att-3']);
+    expect(handoff.consumeCodeRequest('att-2')).toBe(true);
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+
+    expect(handoff.takeLate('missing')).toBeNull();
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-1', 'att-3']);
+  });
+
+  it('dismisses only the late attempt the student closed', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-1', queryParams: {} });
+    handoff.announceLate({ attemptId: 'att-2', queryParams: {} });
+
+    handoff.dismissLate('att-1');
+
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-2']);
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+
+    handoff.dismissLate();
+
+    expect(handoff.lateAttempts()).toEqual([]);
+  });
+
+  it('does not duplicate a late attempt announced more than once', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-1', queryParams: {} });
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { desafioId: 'c-1' } });
+
+    expect(handoff.lateAttempts()).toEqual([
+      { attemptId: 'att-1', queryParams: { desafioId: 'c-1' } },
+    ]);
+  });
+
+  it('makes every late attempt of the previous student unavailable on logout', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    handoff.bindSession(null);
+
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.lateAttempts()).toEqual([]);
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+  });
+
+  it('keeps the late attempts of the same student across a session refresh', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    handoff.bindSession('stu-1');
+
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-1');
+  });
+
+  it('never shows one student the late attempt of another after an account switch', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    handoff.bindSession('stu-2');
+
+    expect(handoff.lateAttempt()).toBeNull();
+    handoff.announceLate({ attemptId: 'att-2', queryParams: { alumnoId: 'stu-2' } });
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-2']);
+  });
+
+  it('quarantines a completion that arrives after logout instead of handing it to the next one', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.bindSession(null);
+
+    // The Motor answers after the student signed out: it belongs to stu-1, not to whoever comes next.
+    handoff.announceLate({ attemptId: 'att-late', queryParams: { alumnoId: 'stu-1' } });
+    expect(handoff.lateAttempt()).toBeNull();
+
+    handoff.bindSession('stu-2');
+    expect(handoff.lateAttempt()).toBeNull();
+    handoff.announceLate({ attemptId: 'att-2', queryParams: { alumnoId: 'stu-2' } });
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-2']);
+
+    handoff.bindSession('stu-1');
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-late');
+    expect(handoff.consumeCodeRequest('att-late')).toBe(false);
+    expect(handoff.consumeCodeRequest('att-2')).toBe(false);
+  });
+
+  it('never shows a delayed completion of the previous student to the one now signed in', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-2');
+
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.lateAttempts()).toEqual([]);
+  });
+
+  it('hides and forgets the preparing state of the previous session', () => {
+    const handoff = new PracticalLaunchHandoff();
+    const h = handlers();
+    handoff.bindSession('stu-1');
+    handoff.begin('c-1', h);
+
+    handoff.bindSession('stu-2');
+
+    expect(handoff.progress()).toBeNull();
+    handoff.leave();
+    expect(h.leave).not.toHaveBeenCalled();
+  });
+
+  it('does not grant the previous session the automatic code request of an attempt', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.bindSession('stu-1');
+    handoff.begin('c-1', handlers());
+    handoff.finish('att-1');
+
+    handoff.bindSession('stu-2');
+
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+  });
+
   it('forgets a dismissed late attempt without asking for a code', () => {
     const handoff = new PracticalLaunchHandoff();
     handoff.announceLate({ attemptId: 'att-9', queryParams: {} });

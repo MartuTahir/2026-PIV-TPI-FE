@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 
 import {
   catchError,
@@ -42,6 +42,8 @@ import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
+import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
+
 interface CurrentUser {
   id: string;
   email: string;
@@ -64,6 +66,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -72,6 +75,12 @@ export class AuthService {
 
   private refreshInFlight$: Observable<SessionResponse> | null = null;
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    // Follows the session subject, including a logout broadcast from another tab, so no
+    // student-scoped hand-over state survives an auth boundary.
+    effect(() => this.launchHandoff.bindSession(this.tokenStore.userId()));
+  }
 
   login(body: LoginRequest): Observable<LoginChallengeResponse> {
     return this.http.post<LoginChallengeResponse>(API.login, body);
@@ -174,6 +183,7 @@ export class AuthService {
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }
 
@@ -305,6 +315,7 @@ export class AuthService {
       legajo: me.legajo ?? null,
       avatarUrl: me.avatarUrl ?? null,
     });
+    this.launchHandoff.bindSession(me.id);
     this.applyRoleAppearance(me.role);
   }
 

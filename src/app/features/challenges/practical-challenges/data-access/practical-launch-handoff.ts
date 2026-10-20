@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 /** What the preparing screen shows while the attempt is being created. */
 export interface PracticalLaunchProgress {
@@ -28,11 +28,45 @@ export interface LateAttempt {
   readonly queryParams: Readonly<Record<string, string>>;
 }
 
+/** The authenticated student this hand-over belongs to, or the not-yet-bound/unscoped state. */
+interface SessionIdentity {
+  /**
+   * False until the auth lifecycle binds an identity. Directly constructed instances (unit tests,
+   * isolated tools) keep the legacy unscoped behaviour.
+   */
+  readonly known: boolean;
+  readonly userId: string | null;
+}
+
+interface PendingLaunch {
+  readonly ownerId: string | null;
+  readonly progress: PracticalLaunchProgress;
+}
+
+interface OwnedLateAttempt extends LateAttempt {
+  readonly ownerId: string | null;
+}
+
+interface CodeRequest {
+  readonly attemptId: string;
+  readonly ownerId: string | null;
+}
+
 /**
  * Hand-over between whoever starts a practical attempt (the roadmap and the course entry points)
  * and the launch screens. The starter shows the preparing screen as soon as the student clicks,
  * while the attempt is still being created, and tells it how it ended; when the attempt id
  * arrives, the attempt screen learns that it must ask for the pairing code on its own, once.
+ *
+ * Every late attempt is kept until the student explicitly opens or dismisses it: consecutive late
+ * results must all stay recoverable, because each one already exists in the Motor and may have
+ * consumed a life.
+ *
+ * The hand-over is bound to the authenticated student by {@link bindSession}. No state of a
+ * previous student (preparing progress, automatic code request or late attempts) is ever exposed
+ * to the next one, even when the Motor answers after a logout or an account switch. Late attempts
+ * that arrive for a signed-out student are quarantined: they stay hidden from every other identity
+ * and become available again only if that same student signs back in.
  *
  * It lives in memory on purpose: after a reload there is nothing in flight, the preparing screen
  * says so, and the attempt screen never asks for a code the student did not expect (a new code
@@ -40,16 +74,42 @@ export interface LateAttempt {
  */
 @Injectable({ providedIn: 'root' })
 export class PracticalLaunchHandoff {
-  private readonly state = signal<PracticalLaunchProgress | null>(null);
-  /** The attempt being created, or null when nothing is in flight. */
-  readonly progress = this.state.asReadonly();
+  private readonly pending = signal<PendingLaunch | null>(null);
+  private readonly session = signal<SessionIdentity>({ known: false, userId: null });
+  private readonly lateState = signal<readonly OwnedLateAttempt[]>([]);
 
-  private readonly lateState = signal<LateAttempt | null>(null);
-  /** An attempt created after the student left the preparing screen, until opened or dismissed. */
-  readonly lateAttempt = this.lateState.asReadonly();
+  /** The attempt being created for the current student, or null when nothing is in flight. */
+  readonly progress = computed(() => {
+    const current = this.pending();
+    return current && this.belongsToCurrentSession(current.ownerId) ? current.progress : null;
+  });
+
+  /** Every late attempt of the current student, oldest first. */
+  readonly lateAttempts = computed<readonly LateAttempt[]>(() =>
+    this.visibleLateAttempts().map(({ attemptId, queryParams }) => ({ attemptId, queryParams })),
+  );
+
+  /** The oldest late attempt of the current student, or null when there is none. */
+  readonly lateAttempt = computed<LateAttempt | null>(() => this.lateAttempts()[0] ?? null);
 
   private handlers: PracticalLaunchHandlers | null = null;
-  private codeRequestFor: string | null = null;
+  private codeRequest: CodeRequest | null = null;
+
+  /**
+   * Binds the hand-over to the authenticated student. The auth lifecycle calls it when a session
+   * is adopted and when it ends; repeating the same identity (a silent refresh) is a no-op.
+   * @param userId authenticated student, or null once the session ended
+   */
+  bindSession(userId: string | null): void {
+    const current = this.session();
+    if (current.known && current.userId === userId) {
+      return;
+    }
+    this.session.set({ known: true, userId });
+    this.handlers = null;
+    this.pending.set(null);
+    this.codeRequest = null;
+  }
 
   /**
    * Starts showing the preparing screen for a challenge.
@@ -58,7 +118,10 @@ export class PracticalLaunchHandoff {
    */
   begin(challengeId: string, handlers: PracticalLaunchHandlers): void {
     this.handlers = handlers;
-    this.state.set({ challengeId, phase: 'preparing', failure: null });
+    this.pending.set({
+      ownerId: this.session().userId,
+      progress: { challengeId, phase: 'preparing', failure: null },
+    });
   }
 
   /**
@@ -66,14 +129,12 @@ export class PracticalLaunchHandoff {
    * @param challengeId challenge the attempt is really being created for
    */
   rebind(challengeId: string): void {
-    this.state.update(current => (current ? { ...current, challengeId } : current));
+    this.updateProgress(current => ({ ...current, challengeId }));
   }
 
   /** Goes back to preparing after the student retried. */
   resume(): void {
-    this.state.update(current =>
-      current ? { ...current, phase: 'preparing', failure: null } : current,
-    );
+    this.updateProgress(current => ({ ...current, phase: 'preparing', failure: null }));
   }
 
   /**
@@ -81,7 +142,7 @@ export class PracticalLaunchHandoff {
    * @param failure the reason, in words
    */
   fail(failure: string): void {
-    this.state.update(current => (current ? { ...current, phase: 'failed', failure } : current));
+    this.updateProgress(current => ({ ...current, phase: 'failed', failure }));
   }
 
   /**
@@ -89,14 +150,15 @@ export class PracticalLaunchHandoff {
    * @param attemptId attempt that was created
    */
   finish(attemptId: string): void {
+    const current = this.pending();
     this.handlers = null;
-    this.state.set(null);
-    this.codeRequestFor = attemptId;
+    this.pending.set(null);
+    this.codeRequest = { attemptId, ownerId: current?.ownerId ?? null };
   }
 
   /** The student asked to try again after a failure. */
   retry(): void {
-    if (this.state()?.phase === 'failed') {
+    if (this.progress()?.phase === 'failed') {
       this.handlers?.retry();
     }
   }
@@ -106,38 +168,55 @@ export class PracticalLaunchHandoff {
    * attempt arrives later, announces it so the student can open it.
    */
   leave(): void {
+    const current = this.pending();
     const handlers = this.handlers;
     this.handlers = null;
-    this.state.set(null);
-    handlers?.leave();
+    this.pending.set(null);
+    if (current && this.belongsToCurrentSession(current.ownerId)) {
+      handlers?.leave();
+    }
   }
 
   /**
    * The attempt was created after the student left: keeps it so a persistent notice can offer it.
+   * It is attributed to the student named by the attempt (the Motor start command carries it) so a
+   * completion that arrives after a logout or an account switch never reaches the wrong student.
    * @param attempt the attempt that exists now
    */
   announceLate(attempt: LateAttempt): void {
-    this.lateState.set(attempt);
-  }
-
-  /** The student closed the notice without opening the attempt. */
-  dismissLate(): void {
-    this.lateState.set(null);
+    const ownerId = attempt.queryParams['alumnoId'] ?? this.session().userId;
+    this.lateState.update(current => [
+      ...current.filter(item => item.attemptId !== attempt.attemptId),
+      { attemptId: attempt.attemptId, queryParams: attempt.queryParams, ownerId },
+    ]);
   }
 
   /**
-   * The student chose to open the late attempt: the attempt page then asks for the pairing code
+   * The student closed a late attempt without opening it.
+   * @param attemptId attempt to forget; the oldest one when omitted
+   */
+  dismissLate(attemptId?: string): void {
+    const target = this.pickVisibleLateAttempt(attemptId);
+    if (target === null) {
+      return;
+    }
+    this.lateState.update(current => current.filter(item => item.attemptId !== target.attemptId));
+  }
+
+  /**
+   * The student chose to open a late attempt: the attempt page then asks for the pairing code
    * by itself, once, as it does after the normal flow.
+   * @param attemptId attempt to open; the oldest one when omitted
    * @returns the attempt to open, or null when there is none
    */
-  takeLate(): LateAttempt | null {
-    const attempt = this.lateState();
-    if (attempt === null) {
+  takeLate(attemptId?: string): LateAttempt | null {
+    const target = this.pickVisibleLateAttempt(attemptId);
+    if (target === null) {
       return null;
     }
-    this.lateState.set(null);
-    this.codeRequestFor = attempt.attemptId;
-    return attempt;
+    this.lateState.update(current => current.filter(item => item.attemptId !== target.attemptId));
+    this.codeRequest = { attemptId: target.attemptId, ownerId: target.ownerId };
+    return { attemptId: target.attemptId, queryParams: target.queryParams };
   }
 
   /**
@@ -146,10 +225,49 @@ export class PracticalLaunchHandoff {
    * @returns true only for the attempt that was just created from the preparing screen
    */
   consumeCodeRequest(attemptId: string): boolean {
-    if (this.codeRequestFor !== attemptId) {
+    const request = this.codeRequest;
+    if (request?.attemptId !== attemptId) {
       return false;
     }
-    this.codeRequestFor = null;
+    const session = this.session();
+    if (session.known && (session.userId === null || request.ownerId !== session.userId)) {
+      return false;
+    }
+    this.codeRequest = null;
     return true;
+  }
+
+  private updateProgress(
+    update: (current: PracticalLaunchProgress) => PracticalLaunchProgress,
+  ): void {
+    const current = this.pending();
+    if (current === null || !this.belongsToCurrentSession(current.ownerId)) {
+      return;
+    }
+    this.pending.set({ ...current, progress: update(current.progress) });
+  }
+
+  /** True when no identity was bound yet, or when the owner is the student signed in right now. */
+  private belongsToCurrentSession(ownerId: string | null): boolean {
+    const session = this.session();
+    return !session.known || (session.userId !== null && session.userId === ownerId);
+  }
+
+  private visibleLateAttempts(): readonly OwnedLateAttempt[] {
+    const session = this.session();
+    if (!session.known) {
+      return this.lateState();
+    }
+    if (session.userId === null) {
+      return [];
+    }
+    return this.lateState().filter(item => item.ownerId === session.userId);
+  }
+
+  private pickVisibleLateAttempt(attemptId?: string): OwnedLateAttempt | null {
+    const visible = this.visibleLateAttempts();
+    return attemptId === undefined
+      ? (visible[0] ?? null)
+      : (visible.find(item => item.attemptId === attemptId) ?? null);
   }
 }
