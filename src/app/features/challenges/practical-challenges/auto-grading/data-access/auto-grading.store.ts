@@ -15,6 +15,7 @@ import { skipCaseConversion } from '../../../../../core/interceptors/case-conver
 
 import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
 import { withTestCards } from './cards/cards.store-slice';
+import { withDryRun } from './dry-run/dry-run.store-slice';
 import { readGradingExecution } from './grading-yaml.util';
 
 /**
@@ -214,6 +215,7 @@ export const AutoGradingStore = signalStore(
   withProps((_store, httpService = inject(HttpGenericService)) => {
     const _enabled = signal(false);
     const _gradingYaml = signal<string | null>(null);
+    const _challengeId = signal<string | null>(null);
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
         ? {
@@ -245,6 +247,7 @@ export const AutoGradingStore = signalStore(
     return {
       _enabled,
       _gradingYaml,
+      _challengeId,
       _profilesResource,
       _resourceOutcome,
     };
@@ -316,6 +319,17 @@ export const AutoGradingStore = signalStore(
     };
   }),
   withFeature(store => withTestCards(store.selectedProfile)),
+  withFeature(store =>
+    withDryRun({
+      selectedProfile: store.selectedProfile,
+      timeoutSec: store.timeoutSec,
+      memoryMb: store.memoryMb,
+      yamlInvalid: store.yamlInvalid,
+      cards: store.cards,
+      cardErrors: store.cardErrors,
+      challengeId: store._challengeId,
+    }),
+  ),
   withMethods(store => ({
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
@@ -385,7 +399,17 @@ export const AutoGradingStore = signalStore(
       }
     },
 
+    /**
+     * Sets the challenge being edited, which resolves the model solution of the dry-run.
+     * @param challengeId challenge id, or null when there is none
+     */
+    setChallengeId(challengeId: string | null): void {
+      store._challengeId.set(challengeId);
+    },
+
     reset(): void {
+      store.resetDryRun();
+      store._challengeId.set(null);
       store._enabled.set(false);
       store._gradingYaml.set(null);
       patchState(store, {

@@ -16,6 +16,8 @@ import {
   gradingProfilesEndpoint,
   validOptions,
 } from './auto-grading.store';
+import { DryRunService } from './dry-run/dry-run.service';
+import { DRY_RUN_TARGET } from './dry-run/dry-run-target.token';
 
 class FakeHttpGenericService {
   lastEndpoint?: string;
@@ -195,7 +197,11 @@ describe('AutoGradingStore (without TestBed)', () => {
   beforeEach(() => {
     fakeHttp = new FakeHttpGenericService();
     const injector = Injector.create({
-      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: fakeHttp }],
+      providers: [
+        AutoGradingStore,
+        DryRunService,
+        { provide: HttpGenericService, useValue: fakeHttp },
+      ],
     });
     store = injector.get(AutoGradingStore);
   });
@@ -768,6 +774,60 @@ limits:
 
       store.reset();
       expect(store.yamlInvalid()).toBe(false);
+    });
+  });
+
+  describe('dry run wiring', () => {
+    const TARGET = {
+      source: { repo: 'org/solution', sha: 'a'.repeat(40) },
+      tests: { repo: 'org/tests', sha: 'b'.repeat(40), path: 'tests' },
+    };
+
+    function storeWithATarget(
+      post: ReturnType<typeof vi.fn>,
+    ): InstanceType<typeof AutoGradingStore> {
+      const http = Object.assign(new FakeHttpGenericService(), { post });
+      http.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      return Injector.create({
+        providers: [
+          AutoGradingStore,
+          DryRunService,
+          { provide: HttpGenericService, useValue: http },
+          { provide: DRY_RUN_TARGET, useValue: () => TARGET },
+        ],
+      }).get(AutoGradingStore);
+    }
+
+    it('startsFromTheFormAndResetCancelsIt', async () => {
+      const post = vi
+        .fn()
+        .mockReturnValue(of({ dry_run_id: 'run-1', status: 'QUEUED', config_sha256: 'hash' }));
+      const wired = storeWithATarget(post);
+      wired.loadProfiles();
+      wired.setChallengeId('challenge-1');
+      expect(wired.dryRunDisabledReason()).toBe('noCards');
+
+      wired.addCard('methods', 'Prueba 1');
+      wired.setPoints([100]);
+      expect(wired.canStartDryRun()).toBe(true);
+
+      wired.start();
+      await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(wired.dryRun().phase).toBe('polling');
+
+      wired.reset();
+      expect(wired.dryRun().phase).toBe('idle');
+      expect(wired.dryRun().dryRunId).toBeNull();
+      expect(wired.dryRunDisabledReason()).toBe('noProfile');
+    });
+
+    it('doesNotStartWithoutAChallengeId', () => {
+      const wired = storeWithATarget(vi.fn());
+      wired.loadProfiles();
+      wired.addCard('methods', 'Prueba 1');
+      wired.setPoints([100]);
+
+      expect(wired.dryRunDisabledReason()).toBe('noTarget');
     });
   });
 });
