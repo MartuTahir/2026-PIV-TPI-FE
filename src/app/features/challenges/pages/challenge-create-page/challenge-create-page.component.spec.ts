@@ -224,7 +224,8 @@ describe('ChallengeCreatePageComponent', () => {
       const helpNames = [...root.querySelectorAll('app-field-help button')].map(button =>
         button.getAttribute('aria-label'),
       );
-      expect(helpNames.length).toBe(10);
+      expect(helpNames.length).toBe(11);
+      expect(helpNames).toContain('Ayuda sobre: Tipo de desafío');
       expect(helpNames.every(name => name?.startsWith('Ayuda sobre: '))).toBe(true);
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
@@ -327,17 +328,12 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('[role="tablist"]')).toBeNull();
   });
 
-  it('places the page help beside the breadcrumb and the basic information help beside its title, never inside headings', () => {
+  it('leaves the page help to the top bar and anchors no hint to the basic information title', () => {
     const root = fixture.nativeElement as HTMLElement;
 
-    const triggers = [
-      ...root.querySelectorAll<HTMLButtonElement>('.title-row app-help-hint button'),
-    ];
+    expect(root.querySelector('.title-row app-help-hint')).toBeNull();
     expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
-    expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toEqual([
-      'Ayuda: Información básica',
-    ]);
-    for (const trigger of triggers) {
+    for (const trigger of root.querySelectorAll<HTMLButtonElement>('app-field-help button')) {
       expect(trigger.closest('h1, h2, h3, h4, generic-title')).toBeNull();
     }
   });
@@ -666,9 +662,7 @@ describe('ChallengeCreatePageComponent', () => {
     fillRequired();
     component.retries.set('4');
 
-    expect(component.retriesError()).toBe(
-      'El máximo de reintentos permitido es 3 (lo define el Backoffice, PAR-13).',
-    );
+    expect(component.retriesError()).toBe('El máximo de reintentos permitido es 3.');
     expect(component.isFormValid()).toBe(false);
 
     component.onSubmit();
@@ -715,6 +709,7 @@ describe('ChallengeCreatePageComponent', () => {
     ];
     const names = buttons.map(button => button.getAttribute('aria-label'));
 
+    expect(names).toContain('Ayuda sobre: Tipo de desafío');
     expect(names).toContain('Ayuda sobre: Dificultad');
     expect(names).toContain('Ayuda sobre: Reintentos permitidos');
     expect(names).toContain('Ayuda sobre: Puntaje mínimo de aprobación');
