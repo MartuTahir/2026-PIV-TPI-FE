@@ -6517,12 +6517,16 @@
           "description": "Responde a los alumnos en el chat del curso."
         },
         "MODERATOR": {
-          "name": "Moderador",
+          "name": "Clasificador del tutor",
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
           "name": "Evaluador",
-          "description": "Corrige los intentos contra la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+        },
+        "GENERATOR": {
+          "name": "Generador",
+          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
         },
         "EMBEDDING": {
           "name": "Embeddings",

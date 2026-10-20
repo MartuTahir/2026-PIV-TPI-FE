@@ -6516,12 +6516,16 @@
           "description": "Answers the students in the course chat."
         },
         "MODERATOR": {
-          "name": "Moderator",
+          "name": "Tutor classifier",
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
           "name": "Evaluator",
-          "description": "Grades attempts against the rubric. A new model must pass calibration before it becomes active."
+          "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
+        },
+        "GENERATOR": {
+          "name": "Generator",
+          "description": "Drafts theory and practice assessments from the course material. It is set for the whole platform only."
         },
         "EMBEDDING": {
           "name": "Embeddings",

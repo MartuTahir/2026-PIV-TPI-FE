@@ -43,7 +43,7 @@
     </generic-empty-state>
   } @else {
     <div class="grid">
-      @for (fn of functions; track fn.key) {
+      @for (fn of functions(); track fn.key) {
         <app-llm-function-card
           [spec]="fn"
           [scopeKind]="scope().kind"

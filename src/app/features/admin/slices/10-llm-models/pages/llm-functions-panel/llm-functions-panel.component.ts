@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { formatDate } from '@angular/common';
+import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 
@@ -36,14 +37,17 @@ import {
   choicesOf,
   courseChoicesOf,
   CourseAssignment,
+  COURSE_FUNCTIONS,
   CourseSetup,
   EMPTY_DRAFT,
   FunctionDraft,
+  isUnassigned,
   FUNCTIONS,
   FunctionSpec,
   LlmFunction,
   MAX_MODELS_PER_PROVIDER,
   ModelChoice,
+  SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import {
@@ -98,13 +102,15 @@ export class LlmFunctionsPanelComponent {
   /** "Usar en este curso" was applied: a new key of mine may now exist. */
   readonly applied = output<void>();
 
-  readonly functions: readonly FunctionSpec[] = FUNCTIONS;
-
   private readonly courseId = computed(() => {
     const scope = this.scope();
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** A course only shows the functions it may override; the Generator is platform only. */
+  readonly functions = computed<readonly FunctionSpec[]>(() =>
+    this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS,
+  );
   private readonly isGlobal = (): boolean => this.scope().kind === 'global';
   private readonly keys = computed<LlmScope>(() => this.keysScope() ?? this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
@@ -112,7 +118,13 @@ export class LlmFunctionsPanelComponent {
   // Platform
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
+  readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
+  private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
+    this.moderator,
+    this.generator,
+    this.embedding,
+  ];
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
@@ -207,8 +219,12 @@ export class LlmFunctionsPanelComponent {
       : this.cards.isLoading() && this.cards.value().length === 0,
   );
 
+  /** A single-model read that failed for a reason other than "no model" (409) fails the screen. */
   readonly failed = computed(() =>
-    this.isCourse() ? !!this.courseAssignments.error() : !!this.cards.error(),
+    this.isCourse()
+      ? !!this.courseAssignments.error()
+      : !!this.cards.error() ||
+        this.singles().some(single => !!single.error() && !isUnassigned(single.error())),
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
@@ -266,21 +282,28 @@ export class LlmFunctionsPanelComponent {
           : EMPTY_DRAFT;
       }
       case 'MODERATOR':
-        return {
-          principal: this.refOf(this.moderator.value()?.modelDeploymentId ?? null),
-          backups: [],
-        };
+        return this.singleDraft(this.moderator);
+      case 'GENERATOR':
+        return this.singleDraft(this.generator);
       case 'EMBEDDING':
-        return {
-          principal: this.refOf(this.embedding.value()?.modelDeploymentId ?? null),
-          backups: [],
-        };
+        return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
         // "Guardar como candidato" saves the candidate, so the card is clean once it is proposed.
         const candidate = this.evaluatorState().candidateId;
         return candidate ? { principal: this.refOf(candidate), backups: [] } : EMPTY_DRAFT;
       }
     }
+  }
+
+  // A function without a model answers 409 (any other failure fails the whole screen, see `failed`);
+  // reading value() of a failed resource throws, so the card shows it empty instead.
+  private singleDraft(
+    assignment: Pick<HttpResourceRef<SingleAssignment | undefined>, 'value' | 'error'>,
+  ): FunctionDraft {
+    if (assignment.error()) {
+      return EMPTY_DRAFT;
+    }
+    return { principal: this.refOf(assignment.value()?.modelDeploymentId ?? null), backups: [] };
   }
 
   /**
@@ -616,6 +639,12 @@ export class LlmFunctionsPanelComponent {
     if (this.isCourse()) {
       this.courseAssignments.reload();
       this.courseDeployments.reload();
+      return;
+    }
+    for (const single of this.singles()) {
+      if (single.error()) {
+        single.reload();
+      }
     }
   }
 
@@ -717,6 +746,9 @@ export class LlmFunctionsPanelComponent {
         return;
       case 'MODERATOR':
         this.moderator.reload();
+        return;
+      case 'GENERATOR':
+        this.generator.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();

@@ -1,3 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import {
   ModelKind,
   NewProvider,
@@ -5,21 +8,41 @@ import {
 } from '../../09-llm-providers/data-access/llm-provider.models';
 
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
-export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'EMBEDDING';
+export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'GENERATOR' | 'EMBEDDING';
 
 /** A function card: its key and which model kind it accepts. Names and texts come from i18n. */
 export interface FunctionSpec {
   readonly key: LlmFunction;
   readonly kind: ModelKind;
+  /** Only the platform assigns it: a course cannot override it (llm-service `COURSE_FUNCTIONS`). */
+  readonly platformOnly?: boolean;
 }
 
-/** Same order as the approved mockup. */
+/** Same order as the approved mockup; the Generator goes after the Evaluator. */
 export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'TUTOR', kind: 'chat' },
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
+  { key: 'GENERATOR', kind: 'chat', platformOnly: true },
   { key: 'EMBEDDING', kind: 'embedding' },
 ];
+
+/** The functions a course may override. */
+export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => !fn.platformOnly);
+
+/**
+ * A platform function without a model answers 409 on `GET /llm/model-assignments/{function}`: its
+ * card shows it empty. Any other failure (403, 5xx, network) is a real load error.
+ *
+ * @param error what the read failed with
+ * @returns whether the function simply has no model assigned
+ */
+export function isUnassigned(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.problem.status === 409;
+  }
+  return error instanceof HttpErrorResponse && error.status === 409;
+}
 
 /** The Tutor takes a principal and up to this many backups. */
 export const MAX_BACKUPS = 2;

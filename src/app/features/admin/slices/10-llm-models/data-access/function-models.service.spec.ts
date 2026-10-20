@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
@@ -59,6 +60,30 @@ describe('FunctionModelsService', () => {
     expect(active.value()?.credentialName).toBe('Anthropic');
     expect(candidate.value()).toBeNull();
     expect(overrides.value()[0].courseCohortId).toBe('c1');
+  });
+
+  it('theGenerator_readsItsPlatformRoute_withoutAnErrorToast', async () => {
+    const generator = TestBed.runInInjectionContext(() =>
+      service.singleResource('GENERATOR', () => true),
+    );
+    TestBed.tick();
+
+    const assignment = http.expectOne('/api/llm/model-assignments/generator');
+    expect(assignment.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    assignment.flush({ model_deployment_id: 'd5' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(generator.value()?.modelDeploymentId).toBe('d5');
+  });
+
+  it('savingTheGenerator_putsItsSingleModel', () => {
+    service.saveSingle('GENERATOR', 'd5', 'k1').subscribe();
+
+    const put = http.expectOne('/api/llm/model-assignments/generator');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('Idempotency-Key')).toBe('k1');
+    expect(put.request.body).toEqual({ model_deployment_id: 'd5' });
+    put.flush({ model_deployment_id: 'd5' });
   });
 
   it('platformResources_doNothingInACourse', () => {
