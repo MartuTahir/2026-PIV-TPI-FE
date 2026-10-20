@@ -879,5 +879,101 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()).toBeNull();
       expect(service.opening()).toBe(false);
     });
+
+    it('does not take a click on another challenge into the attempt already in flight', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      handoff.leave();
+      navigate.mockClear();
+
+      service.open({ ...command, nodeId: 'n-2', challengeId: 'chal-2' });
+
+      // The click is acknowledged but it does not hijack the pending attempt or start another one.
+      expect(toastInfo).toHaveBeenCalledWith('Abriendo el desafío…');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(handoff.progress()).toBeNull();
+      httpTesting.expectNone('/api/roadmap/courses/c-1/nodes/n-2/eligibility');
+      httpTesting.expectNone('/api/engine-challenge/challenges/chal-2/intentos');
+
+      request.flush({ attempt_id: 'att-original', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      // The original attempt finishes as a late notice, never opening over the other click.
+      expect(navigate).not.toHaveBeenCalled();
+      expect(handoff.lateAttempt()?.attemptId).toBe('att-original');
+      expect(service.opening()).toBe(false);
+    });
+
+    it('never takes another account into the attempt of the previous student', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      handoff.leave();
+      currentUserSignal.set({ id: 'stu-2' });
+      navigate.mockClear();
+
+      service.open(command);
+
+      // The new session is told something is opening, but it is not moved into the old attempt.
+      expect(toastInfo).toHaveBeenCalledWith('Abriendo el desafío…');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(handoff.progress()).toBeNull();
+      httpTesting.expectNone(gateUrl);
+      // Only the original student's request is still in flight: no new one for the new session.
+      expect(httpTesting.match(intentos)).toEqual([]);
+
+      request.flush({ attempt_id: 'att-first', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(service.opening()).toBe(false);
+    });
+
+    it.each([
+      [
+        'resolves false',
+        (): void => {
+          navigate.mockResolvedValueOnce(false);
+        },
+      ],
+      [
+        'rejects',
+        (): void => {
+          navigate.mockRejectedValueOnce(new Error('guard'));
+        },
+      ],
+    ] as const)(
+      'keeps the attempt late when going back to the preparing screen %s',
+      async (_outcome, refuseNavigation) => {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        const request = httpTesting.expectOne(intentos);
+
+        handoff.leave();
+        navigate.mockClear();
+        refuseNavigation();
+
+        service.open(command);
+        await Promise.resolve();
+
+        // The navigation was refused: the student never returned to the preparing screen.
+        expect(handoff.progress()).toBeNull();
+        expect(service.opening()).toBe(true);
+
+        request.flush({
+          attempt_id: 'att-cancelled',
+          challenge_id: 'chal-1',
+          status: 'IN_PROGRESS',
+        });
+
+        expect(navigate).not.toHaveBeenCalledWith(
+          ['/challenges/practical/attempts', 'att-cancelled'],
+          expect.anything(),
+        );
+        expect(handoff.lateAttempt()?.attemptId).toBe('att-cancelled');
+        expect(service.opening()).toBe(false);
+      },
+    );
   });
 });

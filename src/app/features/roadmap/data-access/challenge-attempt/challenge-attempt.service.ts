@@ -62,6 +62,16 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
   return GATE_REASONS.has(raw) ? (raw as GateReason) : 'unknown';
 }
 
+/** Whether a second click names the very node whose attempt is still being created. */
+function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boolean {
+  return (
+    open.courseId === again.courseId &&
+    open.nodeId === again.nodeId &&
+    open.challengeId === again.challengeId &&
+    open.nodeType === again.nodeType
+  );
+}
+
 /** Which of our messages describes a Motor refusal that is not a gate reason. */
 function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' | 'generic' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
@@ -119,7 +129,7 @@ export class ChallengeAttemptService {
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
     if (this._opening()) {
-      if (this.detached) this.reattach();
+      if (this.detached) this.reattach(command);
       return;
     }
     const studentId = this.auth.currentUser()?.id;
@@ -134,7 +144,7 @@ export class ChallengeAttemptService {
     const practical = command.nodeType !== 'theoretical-challenge';
     if (practical) {
       // The screen is the answer to the click: it does not wait for the gate.
-      this.showPreparing(command, studentId);
+      void this.showPreparing(command, studentId);
     }
     this.run(
       this.evaluateGate(command.courseId, command.nodeId).pipe(
@@ -206,7 +216,7 @@ export class ChallengeAttemptService {
     command: OpenAttemptCommand,
     studentId: string,
     challengeId = command.challengeId,
-  ): void {
+  ): Promise<boolean> {
     this.handoff.begin(challengeId, {
       retry: () => {
         const request = this.request;
@@ -220,7 +230,7 @@ export class ChallengeAttemptService {
         this.detached = true;
       },
     });
-    void this.router.navigate(['/challenges/practical/launch', challengeId], {
+    return this.router.navigate(['/challenges/practical/launch', challengeId], {
       queryParams: this.backParams(command),
     });
   }
@@ -231,16 +241,40 @@ export class ChallengeAttemptService {
    * refusal there. It never sends a second Motor creation: the first may already have consumed a
    * life and the Motor's idempotency is not guaranteed.
    */
-  private reattach(): void {
+  private reattach(command: OpenAttemptCommand): void {
     const pending = this.pending;
-    if (!pending || pending.studentId !== this.auth.currentUser()?.id) return;
-    if (pending.command.nodeType === 'theoretical-challenge') {
-      // There is no screen to return to; at least the click is not silent.
+    const studentId = this.auth.currentUser()?.id;
+    if (!pending || pending.studentId !== studentId) {
+      // Another session must never be taken into the attempt of the previous one.
+      this.toast.info(this.i18n.t('attemptPreparing.opening'));
+      return;
+    }
+    if (
+      !isSameAttempt(pending.command, command) ||
+      pending.command.nodeType === 'theoretical-challenge'
+    ) {
+      // A different node is not this request: the click is not silent, and the original request
+      // keeps its own outcome (a late attempt if the student stays away).
       this.toast.info(this.i18n.t('attemptPreparing.opening'));
       return;
     }
     this.detached = false;
-    this.showPreparing(pending.command, pending.studentId, pending.challengeId);
+    void this.showPreparing(pending.command, pending.studentId, pending.challengeId).then(
+      opened => {
+        if (!opened) this.cancelReattach();
+      },
+      () => this.cancelReattach(),
+    );
+  }
+
+  /**
+   * The navigation back to the preparing screen was refused: the student never returned, so the
+   * attempt keeps its late opening (never opens behind their back).
+   */
+  private cancelReattach(): void {
+    if (!this._opening()) return;
+    this.detached = true;
+    this.handoff.leave();
   }
 
   /** The gate named another challenge than the node's own: the screen follows it. */
