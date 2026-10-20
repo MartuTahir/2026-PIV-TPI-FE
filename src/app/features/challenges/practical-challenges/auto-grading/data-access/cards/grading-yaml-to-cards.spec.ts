@@ -216,7 +216,11 @@ describe('readGradingSuites', () => {
     ['a select that is not a mapping', withSuites('  - scoring: proportional\n    select: all\n')],
     [
       'an unknown top-level key',
-      `${HEADER}image: custom@sha256:1\nsuites:\n  - scoring: proportional\n    select:\n      classes: []\n`,
+      `${HEADER}runner: custom\nsuites:\n  - scoring: proportional\n    select:\n      classes: []\n`,
+    ],
+    [
+      'an image that is not text',
+      `${HEADER}image: 12\nsuites:\n  - scoring: proportional\n    select:\n      classes: []\n`,
     ],
     [
       'an unknown limits key',
@@ -228,6 +232,24 @@ describe('readGradingSuites', () => {
       expect(readGradingSuites(text)).toEqual({ cards: [], unsupported: true });
     });
   }
+
+  it('readsAFileWithTheDeprecatedImageAndDropsItOnCompile', () => {
+    const text = `schemaVersion: 1\nprofile: java21-junit\nimage: custom@sha256:1\nsuites:\n  - id: all\n    scoring: proportional\n    select:\n      classes:\n        - a.B\n`;
+    const read = readGradingSuites(text);
+
+    expect(read).toEqual({
+      unsupported: false,
+      cards: [draft({ id: 'all', className: 'a.B' })],
+    });
+    expect(
+      compileGradingYaml({
+        profileId: 'java21-junit',
+        timeoutSec: null,
+        memoryMb: null,
+        cards: read.cards.map(loaded => ({ ...loaded, uid: 'uid-1' })),
+      }),
+    ).not.toContain('image');
+  });
 
   it('roundTripsTheGolden', () => {
     const cards: TestCard[] = readGradingSuites(FORM_CANONICAL_V1_YAML).cards.map(
