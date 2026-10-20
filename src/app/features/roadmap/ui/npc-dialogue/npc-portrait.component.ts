@@ -12,6 +12,7 @@ import {
 import * as THREE from 'three';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import type { MentorLook } from '../../domain/npc/mentor-look';
+import type { Biome } from '../../domain/world-gen/world-types';
 import { DEFAULT_MENTOR_LOOK, mentorAvatarConfig } from '../../domain/npc/mentor-look';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
 
@@ -136,6 +137,7 @@ export class NpcPortraitComponent {
   readonly character = input<NpcCharacter | null>(null);
   readonly look = input<MentorLook | null>(null);
   readonly fallbackEmoji = input('🧙');
+  readonly biome = input<string | null>(null);
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly avatars = inject(AvatarModularService, { optional: true });
@@ -199,7 +201,11 @@ export class NpcPortraitComponent {
 
     let group: THREE.Group;
     try {
-      group = (await this.avatars.buildAvatar(mentorAvatarConfig(look))).group;
+      group = (
+        await this.avatars.buildAvatar(
+          mentorAvatarConfig(look, (this.biome() as Biome) ?? undefined),
+        )
+      ).group;
     } catch {
       return;
     }
@@ -218,8 +224,8 @@ export class NpcPortraitComponent {
     const center = box.getCenter(new THREE.Vector3());
 
     // Focus on head (upper 35% of avatar model)
-    const headTargetY = center.y + size.y * 0.28;
-    const distance = (size.y * 0.38) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const headTargetY = center.y + size.y * 0.35;
+    const distance = (size.y * 0.44) / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
 
     this.camera.position.set(center.x, headTargetY, center.z + distance);
     this.camera.lookAt(center.x, headTargetY, center.z);

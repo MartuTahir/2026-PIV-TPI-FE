@@ -77,6 +77,7 @@ let nextDialogueId = 0;
         class="npc-dialogue-portrait"
         [character]="character()"
         [look]="look()"
+        [biome]="biome()"
         [fallbackEmoji]="avatar()"
       />
       <generic-card padding="md">
@@ -266,6 +267,8 @@ export class NpcDialogueComponent {
   readonly character = input<NpcCharacter | null>(null);
   /** Course mentor look when talking to the librarian. */
   readonly look = input<MentorLook | null>(null);
+  /** Biome of the active world (snow, meadow, pirate, etc.) */
+  readonly biome = input<string | null>(null);
   /** Emoji next to the speaker's name (alien, astronaut, robot...). */
   readonly avatar = input('👽');
   readonly frame = input.required<NpcDialogueFrame>();

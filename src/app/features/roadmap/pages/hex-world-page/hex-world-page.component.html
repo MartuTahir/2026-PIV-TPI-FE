@@ -208,6 +208,7 @@
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
         [look]="currentLayout()?.mentorLook ?? null"
+        [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
