@@ -94,6 +94,8 @@ export class PracticalLaunchHandoff {
 
   private handlers: PracticalLaunchHandlers | null = null;
   private codeRequest: CodeRequest | null = null;
+  /** Code request armed for a late navigation that is still waiting for the router's verdict. */
+  private stagedLateOpen: CodeRequest | null = null;
 
   /**
    * Binds the hand-over to the authenticated student. The auth lifecycle calls it when a session
@@ -111,6 +113,7 @@ export class PracticalLaunchHandoff {
     this.handlers = null;
     this.pending.set(null);
     this.codeRequest = null;
+    this.stagedLateOpen = null;
     if (pending !== null) {
       // The request outlives the session: tell the starter so a late answer is announced
       // (and quarantined) instead of opening an attempt for whoever is signed in next.
@@ -208,6 +211,12 @@ export class PracticalLaunchHandoff {
       return;
     }
     this.lateState.update(current => current.filter(item => item.attemptId !== target.attemptId));
+    if (this.codeRequest?.attemptId === target.attemptId) {
+      this.codeRequest = null;
+    }
+    if (this.stagedLateOpen?.attemptId === target.attemptId) {
+      this.stagedLateOpen = null;
+    }
   }
 
   /**
@@ -217,13 +226,69 @@ export class PracticalLaunchHandoff {
    * @returns the attempt to open, or null when there is none
    */
   takeLate(attemptId?: string): LateAttempt | null {
+    const target = this.prepareLateOpen(attemptId);
+    if (target !== null) {
+      this.confirmLateOpen(target.attemptId);
+    }
+    return target;
+  }
+
+  /**
+   * Stages opening a late attempt without consuming its notice yet. The attempt page may request
+   * the pairing code as soon as it is created, so the request is armed before navigating; the
+   * notice is only forgotten once navigation is confirmed (see {@link confirmLateOpen}). A refused
+   * navigation must release it with {@link cancelLateOpen}, so the attempt stays recoverable and
+   * no code request is spent on a page the student never saw.
+   * @param attemptId attempt to open; the oldest one when omitted
+   * @returns the attempt to open, or null when there is none
+   */
+  prepareLateOpen(attemptId?: string): LateAttempt | null {
     const target = this.pickVisibleLateAttempt(attemptId);
     if (target === null) {
       return null;
     }
-    this.lateState.update(current => current.filter(item => item.attemptId !== target.attemptId));
-    this.codeRequest = { attemptId: target.attemptId, ownerId: target.ownerId };
+    const request = { attemptId: target.attemptId, ownerId: target.ownerId };
+    this.codeRequest = request;
+    this.stagedLateOpen = request;
     return { attemptId: target.attemptId, queryParams: target.queryParams };
+  }
+
+  /**
+   * The router confirmed the navigation: the late attempt was opened, so its notice is gone. Only
+   * a notice that still belongs to the signed-in student is consumed; one quarantined by a session
+   * change stays recoverable for its own student.
+   * @param attemptId attempt whose navigation succeeded
+   */
+  confirmLateOpen(attemptId: string): void {
+    const target = this.pickVisibleLateAttempt(attemptId);
+    this.stagedLateOpen = null;
+    if (target === null) {
+      return;
+    }
+    this.lateState.update(current => current.filter(item => item.attemptId !== attemptId));
+  }
+
+  /**
+   * The router refused or failed the navigation: the notice is kept and the staged code request
+   * is released, because the attempt page was never opened for it. If the attempt page had already
+   * spent that one-shot request while the navigation was in flight, the still-visible notice gets
+   * it back so the student can try again without losing the automatic request.
+   * @param attemptId attempt whose navigation did not happen
+   */
+  cancelLateOpen(attemptId: string): void {
+    const staged = this.stagedLateOpen;
+    this.stagedLateOpen = null;
+    if (staged?.attemptId !== attemptId) {
+      return;
+    }
+    if (this.codeRequest?.attemptId === attemptId) {
+      this.codeRequest = null;
+      return;
+    }
+    const stillVisible = this.pickVisibleLateAttempt(attemptId) !== null;
+    if (stillVisible && this.belongsToCurrentSession(staged.ownerId)) {
+      this.codeRequest = staged;
+    }
   }
 
   /**

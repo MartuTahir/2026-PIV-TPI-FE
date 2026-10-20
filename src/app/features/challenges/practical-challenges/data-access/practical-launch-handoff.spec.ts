@@ -93,6 +93,53 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.takeLate()).toBeNull();
   });
 
+  it('keeps a late attempt until the navigation is confirmed, releasing the code request if not', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-9', queryParams: { desafioId: 'c-1' } });
+
+    const prepared = handoff.prepareLateOpen();
+
+    expect(prepared).toEqual({ attemptId: 'att-9', queryParams: { desafioId: 'c-1' } });
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-9');
+
+    handoff.cancelLateOpen('att-9');
+
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-9');
+    expect(handoff.consumeCodeRequest('att-9')).toBe(false);
+
+    handoff.prepareLateOpen();
+    handoff.confirmLateOpen('att-9');
+
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.consumeCodeRequest('att-9')).toBe(true);
+    expect(handoff.consumeCodeRequest('att-9')).toBe(false);
+  });
+
+  it('gives the code request back when the page spent it and the navigation then failed', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-9', queryParams: {} });
+    handoff.prepareLateOpen();
+
+    expect(handoff.consumeCodeRequest('att-9')).toBe(true);
+
+    handoff.cancelLateOpen('att-9');
+
+    expect(handoff.lateAttempt()?.attemptId).toBe('att-9');
+    expect(handoff.consumeCodeRequest('att-9')).toBe(true);
+    expect(handoff.consumeCodeRequest('att-9')).toBe(false);
+  });
+
+  it('releases a staged code request when the late attempt is dismissed', () => {
+    const handoff = new PracticalLaunchHandoff();
+    handoff.announceLate({ attemptId: 'att-9', queryParams: {} });
+    handoff.prepareLateOpen();
+
+    handoff.dismissLate('att-9');
+
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.consumeCodeRequest('att-9')).toBe(false);
+  });
+
   it('keeps every consecutive late attempt instead of overwriting the previous one', () => {
     const handoff = new PracticalLaunchHandoff();
     handoff.announceLate({ attemptId: 'att-1', queryParams: { desafioId: 'c-1' } });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
@@ -17,13 +17,18 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
   imports: [GenericButton, GenericCallout, TPipe],
   template: `
     @if (handoff.lateAttempt()) {
-      <div class="late-attempt" data-testid="late-attempt-notice">
+      <div
+        class="late-attempt"
+        data-testid="late-attempt-notice"
+        [attr.aria-busy]="openingAttemptId() !== null"
+      >
         <generic-callout tone="success" [title]="'attemptPreparing.openedLateTitle' | t">
           <p>{{ 'attemptPreparing.openedLateBody' | t }}</p>
           <generic-button
             action
             variant="primary"
             size="sm"
+            [disabled]="openingAttemptId() !== null"
             (click)="open()"
             data-testid="late-attempt-open"
           >
@@ -33,6 +38,7 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
             action
             variant="ghost"
             size="sm"
+            [disabled]="openingAttemptId() !== null"
             (click)="handoff.dismissLate()"
             data-testid="late-attempt-dismiss"
           >
@@ -47,15 +53,38 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
 })
 export class LateAttemptNoticeComponent {
   protected readonly handoff = inject(PracticalLaunchHandoff);
+  protected readonly openingAttemptId = signal<string | null>(null);
   private readonly router = inject(Router);
 
-  /** Opens the attempt page; it asks for the pairing code by itself, as after the normal flow. */
-  open(): void {
-    const attempt = this.handoff.takeLate();
-    if (attempt) {
-      void this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
-        queryParams: { ...attempt.queryParams },
-      });
+  /**
+   * Opens the attempt page; it asks for the pairing code by itself, as after the normal flow. The
+   * notice is only forgotten once the router confirms the navigation, so a refused or failed
+   * navigation leaves it recoverable and does not spend its automatic code request. While the
+   * navigation is in flight a second click is ignored.
+   */
+  async open(): Promise<void> {
+    if (this.openingAttemptId() !== null) {
+      return;
+    }
+    const attempt = this.handoff.prepareLateOpen();
+    if (attempt === null) {
+      return;
+    }
+    this.openingAttemptId.set(attempt.attemptId);
+    try {
+      const opened = await this.router.navigate(
+        ['/challenges/practical/attempts', attempt.attemptId],
+        { queryParams: { ...attempt.queryParams } },
+      );
+      if (opened) {
+        this.handoff.confirmLateOpen(attempt.attemptId);
+      } else {
+        this.handoff.cancelLateOpen(attempt.attemptId);
+      }
+    } catch {
+      this.handoff.cancelLateOpen(attempt.attemptId);
+    } finally {
+      this.openingAttemptId.set(null);
     }
   }
 }
