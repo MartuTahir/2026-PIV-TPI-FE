@@ -31,10 +31,11 @@ import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-
 export const FRESHNESS_REFRESH_MS = 5_000;
 
 /**
- * Ingestion monitor (S7, HU08/HU10) in two views: first one card per source with
- * its freshness and counters; opening a card shows that source's latest events.
- * Each block loads and fails independently. There is no refresh button: both views
- * say when they were last updated and that they update every minute.
+ * Ingestion monitor (S7, HU08/HU10/HU21, Taiga #11106): real-time dashboard of event ingestion
+ * and freshness per producer team. It provides a source overview and a drill-down into source events.
+ * The page polls for freshness and open events every 5 seconds without showing intrusive update text,
+ * uses canonical UI KIT navigation with GenericBackLink, and presents a structured page header with
+ * descriptive contextual text.
  */
 @Component({
   selector: 'app-ingestion-monitor-page',
