@@ -213,6 +213,23 @@ describe('CourseGoalsStudentPageComponent', () => {
     ]);
   });
 
+  it('keeps the full title of a long goal in the table tooltip', () => {
+    const longTitle = 'Escudo para el parcial integrador '.repeat(4).trim();
+    value.set(page([goal(1, 'OPEN', longTitle)]));
+    fixture.componentInstance.onViewModeChange('list');
+    fixture.detectChanges();
+
+    expect(native().querySelector('generic-table .table-title')?.textContent.trim()).toBe(
+      longTitle,
+    );
+
+    native()
+      .querySelector('generic-table generic-tooltip')
+      ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    fixture.detectChanges();
+    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
+  });
+
   it('links back to the course market', () => {
     const back = native().querySelector('generic-back-link a');
     expect(back?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026');

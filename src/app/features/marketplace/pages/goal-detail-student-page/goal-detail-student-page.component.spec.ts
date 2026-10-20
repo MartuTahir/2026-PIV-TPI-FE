@@ -115,7 +115,7 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('400 de 1000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
-    expect(text()).toContain('quedan 2 h');
+    expect(text()).toContain('quedan 2 horas');
   });
 
   it('lists the contribution rules of a free goal', () => {
@@ -212,6 +212,19 @@ describe('GoalDetailStudentPageComponent', () => {
     });
     expect(text()).toContain('Clase de consulta');
     expect(text()).toContain('va a coordinar la entrega de «Clase de consulta»');
+  });
+
+  it('draws a long title smaller, keeping all of it', () => {
+    const longTitle = 'Escudo para el parcial integrador '.repeat(3).trim();
+    show({ title: longTitle });
+    const title = native().querySelector('.page-title');
+    expect(title?.textContent.trim()).toBe(longTitle);
+    expect(title?.classList).toContain('is-long');
+  });
+
+  it('keeps the page heading size for a short title', () => {
+    show({});
+    expect(native().querySelector('.page-title')?.classList).not.toContain('is-long');
   });
 
   it('tells a contributor of a failed refund goal that the coins came back', () => {

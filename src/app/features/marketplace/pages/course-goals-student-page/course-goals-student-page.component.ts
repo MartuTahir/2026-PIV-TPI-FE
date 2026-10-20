@@ -24,8 +24,10 @@ import {
   GenericTabs,
   GenericTable,
   GenericTableAction,
+  GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTooltip,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -62,6 +64,8 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
     GenericSkeleton,
     GenericTabs,
     GenericTable,
+    GenericTableCell,
+    GenericTooltip,
     GenericViewToggle,
     GoalStudentCardComponent,
     MarketHeaderComponent,
@@ -149,7 +153,13 @@ const TABS: StudentGoalTab[] = ['inProgress', 'finished'];
               actionsMode="buttons"
               [actionsHeader]="'marketplace.goals.student.table.actions' | t"
               (actionClick)="goToDetail(rowGoalId($event.row))"
-            />
+            >
+              <ng-template genericTableCell="title" let-row>
+                <generic-tooltip class="title-tip" [text]="rowTitle(row)" position="top">
+                  <span class="table-title">{{ rowTitle(row) }}</span>
+                </generic-tooltip>
+              </ng-template>
+            </generic-table>
           }
 
           @if (tabGoals().length > pageSize) {
@@ -241,6 +251,8 @@ export class CourseGoalsStudentPageComponent {
     return (['title', 'status', 'progress', 'contributors', 'closesAt'] as const).map(key => ({
       key,
       header: this.i18n.t(`marketplace.goals.student.table.${key}`),
+      // A long title must not squeeze the other columns out of the table.
+      ...(key === 'title' ? { width: '35%' } : {}),
     }));
   });
 
@@ -314,6 +326,10 @@ export class CourseGoalsStudentPageComponent {
 
   rowGoalId(row: GenericTableRow): number {
     return Number(row['goalId']);
+  }
+
+  rowTitle(row: GenericTableRow): string {
+    return String(row['title']);
   }
 
   goToDetail(goalId: number): void {

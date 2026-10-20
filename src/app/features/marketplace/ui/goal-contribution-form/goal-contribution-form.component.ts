@@ -41,7 +41,12 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
         {{ 'marketplace.goals.student.contribute.blocked.' + reason | t }}
       </p>
     } @else {
-      <form class="contribution" novalidate (submit)="onSubmit($event)">
+      <form
+        class="contribution"
+        [class.with-field]="goal().contributionMode === 'FREE'"
+        novalidate
+        (submit)="onSubmit($event)"
+      >
         @if (goal().contributionMode === 'FREE') {
           <generic-input
             class="amount"
@@ -69,9 +74,11 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
             }}
           </p>
         }
-        <generic-button type="submit" variant="primary" [disabled]="busy()">
-          {{ submitLabel() }}
-        </generic-button>
+        <div class="submit">
+          <generic-button type="submit" variant="primary" [disabled]="busy()">
+            {{ submitLabel() }}
+          </generic-button>
+        </div>
       </form>
     }
   `,

@@ -29,7 +29,7 @@ import { CoursePool } from '../../data-access/ai-consumption.models';
           @for (pool of pools(); track pool.courseCohortId) {
             <generic-card class="pool-card" padding="sm" [attr.aria-label]="cardLabel(pool)">
               <div class="pool-head">
-                <p class="pool-course" [attr.title]="pool.courseCohortId">
+                <p class="pool-course">
                   {{ courseLabel(pool.courseCohortId) }}
                 </p>
                 <generic-button
@@ -151,9 +151,13 @@ export class CoursePoolsComponent {
     });
   }
 
-  /** Label of a course: its resolved name, or an abbreviated id. */
+  /** Name of a course, or the "unnamed course" text; never its id. */
   protected courseLabel(courseId: string): string {
-    return courseLabelOf(courseId, this.courseNames());
+    return courseLabelOf(
+      courseId,
+      this.courseNames(),
+      this.i18n.t('admin.aiConsumption.users.courseUnnamed'),
+    );
   }
 
   /** Asks the page to fix the total of the course of this card. */
