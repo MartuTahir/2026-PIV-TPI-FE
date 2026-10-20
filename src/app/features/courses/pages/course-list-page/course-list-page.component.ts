@@ -115,7 +115,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
-            (chatOpened)="openCourseChat($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
           />
@@ -320,7 +319,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .course-page {
       display: grid;
-      gap: 1.75rem;
+      gap: var(--page-gap);
     }
 
     .page-header {
@@ -667,12 +666,6 @@ export class CourseListPageComponent {
   onOpenRoadmapId(cohortId: string): void {
     recordCourseAccess(cohortId);
     void this.router.navigate(['/roadmap/play', cohortId]);
-  }
-
-  /** Opens the people of this course the student can talk to. */
-  openCourseChat(cohortId: string): void {
-    recordCourseAccess(cohortId);
-    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   /** Navigates home/dashboard from student breadcrumb. */

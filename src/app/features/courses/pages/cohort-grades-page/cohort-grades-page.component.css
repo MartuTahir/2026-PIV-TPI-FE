@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+
+/* Same column and rhythm as the participants page, so the cohort tabs line up. */
+.grades {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.page-subtitle {
+  margin: 0;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.results:focus {
+  outline: none;
+}
+
+.results:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+}
+
+/* The kit pager is an inline-size container, so its intrinsic width is zero: give it the full
+   row (like my-attempts-page) and it centres its own buttons. A flex wrapper stacks them. */
+.pagination {
+  display: block;
+  width: 100%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

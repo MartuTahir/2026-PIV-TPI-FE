@@ -4,6 +4,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -31,6 +32,12 @@ export class InlineAttemptService {
 
   /**
    * Builds the resource of an inline attempt. Call it in an injection context.
+   *
+   * The read doubles as the inline/desktop discriminator of the attempt: a
+   * workspace attempt answers 409 `not-inline-attempt`, which is expected
+   * control flow and leads to the desktop launch screen. The page also shows
+   * its own notice for any other failure, so this request keeps the global
+   * error toast quiet instead of reporting an error the student must act on.
    * @param attemptId attempt to read, undefined to keep the resource idle
    * @returns the attempt resource, in its wire form
    */
@@ -40,7 +47,10 @@ export class InlineAttemptService {
     return this.httpService.resource<InlineAttemptViewWire>(() => {
       const id = attemptId();
       return id
-        ? { url: `${this.attemptPath(id)}/inline`, context: skipCaseConversion() }
+        ? {
+            url: `${this.attemptPath(id)}/inline`,
+            context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+          }
         : undefined;
     });
   }
@@ -89,16 +99,19 @@ export class InlineAttemptService {
   }
 
   /**
-   * Reads the grade of the attempt.
-   * @param attemptId the attempt
-   * @returns the grade
+   * Builds the result resource; an undefined id keeps it idle.
+   * @param attemptId attempt whose result is needed
+   * @returns the result resource in its wire form
    */
-  result(attemptId: string): Observable<InlineResult> {
-    return this.httpService
-      .get<InlineResultWire>(`${this.attemptPath(attemptId)}/inline/result`, {
-        context: skipCaseConversion(),
-      })
-      .pipe(map(toInlineResult));
+  resultResource(
+    attemptId: () => string | undefined,
+  ): HttpResourceRef<InlineResultWire | undefined> {
+    return this.httpService.resource<InlineResultWire>(() => {
+      const id = attemptId();
+      return id
+        ? { url: `${this.attemptPath(id)}/inline/result`, context: skipCaseConversion() }
+        : undefined;
+    });
   }
 
   private attemptPath(attemptId: string): string {

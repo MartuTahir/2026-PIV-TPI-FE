@@ -14,12 +14,15 @@ export const SYSTEM_SETTING_KEYS = {
   dateTimeFormat: 'SYS-03',
   numberLocale: 'SYS-04',
   reportLimits: 'SYS-05',
+  institutionalDomain: 'SYS-06',
 } as const;
 
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
 
 /** Languages the platform ships dictionaries for (SYS-01). */
-export type SystemLanguage = 'es' | 'en';
+export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
+
+export type SystemLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 /**
  * Locales the front can format numbers and dates with (SYS-04). Angular pipes and
@@ -68,6 +71,10 @@ export interface SystemSettings {
   /** Locale used to format numbers, one of `SUPPORTED_NUMBER_LOCALES`. */
   numberLocale: SystemNumberLocale;
   reportLimits: ReportLimits;
+  /** Institutional email domains accepted in user self-registration (SYS-06). */
+  institutionalDomains: string[];
+  /** Primary institutional domain (first in list or default, backward compatibility). */
+  institutionalDomain: string;
 }
 
 /** The value type each key accepts in `PUT /system-settings/{key}`. */
@@ -77,6 +84,7 @@ export interface SystemSettingValueMap {
   'SYS-03': string;
   'SYS-04': SystemNumberLocale;
   'SYS-05': ReportLimits;
+  'SYS-06': string[];
 }
 
 /**
@@ -89,6 +97,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   dateTimeFormat: 'dd/MM/yyyy HH:mm',
   numberLocale: 'es-AR',
   reportLimits: { minDays: 7, defaultDays: 30, maxDays: 180 },
+  institutionalDomains: ['institucion.edu'],
+  institutionalDomain: 'institucion.edu',
 };
 
 const isNonBlankString = (value: unknown): value is string =>
@@ -112,7 +122,21 @@ const isTimeZone = (value: unknown): value is string => {
 const isNumberLocale = (value: unknown): value is SystemNumberLocale =>
   (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(value);
 
-const isLanguage = (value: unknown): value is SystemLanguage => value === 'es' || value === 'en';
+const isLanguage = (value: unknown): value is SystemLanguage =>
+  (SUPPORTED_LANGUAGES as readonly unknown[]).includes(value);
+
+/**
+ * The date and time patterns the backend accepts for SYS-03 (`SystemSettingRules`): day, month
+ * and year, optional hour, minute, second and am/pm letters, and plain separators, up to 40
+ * characters. Any value it stores is kept; anything else (other letters, quoted text) falls back.
+ */
+const DATE_TIME_PATTERN = /^(?=.*d)(?=.*M)(?=.*y)[dMyHhmsa /.:,-]+$/;
+const MAX_DATE_TIME_PATTERN_LENGTH = 40;
+
+const isDateTimeFormat = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.length <= MAX_DATE_TIME_PATTERN_LENGTH &&
+  DATE_TIME_PATTERN.test(value);
 
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;
@@ -129,14 +153,79 @@ const isReportLimits = (value: unknown): value is ReportLimits => {
   );
 };
 
+/** Strips leading '@', trims, and converts to lowercase. */
+export function normalizeDomainString(raw: string): string {
+  let trimmed = raw.trim().toLowerCase();
+  while (trimmed.startsWith('@')) {
+    trimmed = trimmed.slice(1).trim();
+  }
+  return trimmed;
+}
+
+/**
+ * Domain pattern (SYS-06, e.g. institucion.edu): labels of letters, digits and inner hyphens,
+ * separated by dots, with at least one dot. RFC 1123 / ICANN: the TLD must start with a letter.
+ */
+export const INSTITUTIONAL_DOMAIN_PATTERN =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+export const isInstitutionalDomain = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false;
+  const normalized = normalizeDomainString(value);
+  return normalized.length > 0 && INSTITUTIONAL_DOMAIN_PATTERN.test(normalized);
+};
+
+/**
+ * Parses raw institutional domains from backend representation:
+ * - string[] (e.g. from JSON deserialized array)
+ * - JSON string representation (e.g. '["institucion.edu", "frc.utn.edu.ar"]')
+ * - legacy plain string (e.g. "institucion.edu")
+ * Returns deduplicated, valid domains or null if none are valid.
+ */
+export function parseInstitutionalDomains(value: unknown): string[] | null {
+  let rawList: unknown[] = [];
+  if (Array.isArray(value)) {
+    rawList = value;
+  } else if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          rawList = parsed;
+        }
+      } catch {
+        rawList = [trimmed];
+      }
+    } else if (trimmed.length > 0) {
+      rawList = [trimmed];
+    }
+  }
+
+  const validDomains: string[] = [];
+  for (const item of rawList) {
+    if (typeof item === 'string') {
+      const normalized = normalizeDomainString(item);
+      if (INSTITUTIONAL_DOMAIN_PATTERN.test(normalized) && !validDomains.includes(normalized)) {
+        validDomains.push(normalized);
+      }
+    }
+  }
+
+  return validDomains.length > 0 ? validDomains : null;
+}
+
 /**
  * Types the list the backend returns. Each key falls back to its default on its own,
  * so one bad value never hides the others.
  */
 export function toSystemSettings(entries: readonly SystemSetting[] | undefined): SystemSettings {
-  // A body that is not a list (e.g. wrapped in an object) counts as nothing arrived.
-  const list: readonly SystemSetting[] = Array.isArray(entries)
-    ? (entries as readonly SystemSetting[])
+  // A body that is not a list (e.g. wrapped in an object) counts as nothing arrived,
+  // and an item that is not an object is skipped instead of breaking every key.
+  const list = Array.isArray(entries)
+    ? (entries as readonly unknown[]).filter(
+        (entry): entry is SystemSetting => typeof entry === 'object' && entry !== null,
+      )
     : [];
   const byKey = new Map(list.map(entry => [entry.key, entry.value]));
   const pick = <T>(
@@ -148,12 +237,16 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
     return isValid(value) ? value : fallback;
   };
 
+  const rawDomainValue = byKey.get(SYSTEM_SETTING_KEYS.institutionalDomain);
+  const parsedDomains =
+    parseInstitutionalDomains(rawDomainValue) ?? DEFAULT_SYSTEM_SETTINGS.institutionalDomains;
+
   return {
     language: pick(SYSTEM_SETTING_KEYS.language, isLanguage, DEFAULT_SYSTEM_SETTINGS.language),
     timeZone: pick(SYSTEM_SETTING_KEYS.timeZone, isTimeZone, DEFAULT_SYSTEM_SETTINGS.timeZone),
     dateTimeFormat: pick(
       SYSTEM_SETTING_KEYS.dateTimeFormat,
-      isNonBlankString,
+      isDateTimeFormat,
       DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
     ),
     numberLocale: pick(
@@ -166,5 +259,7 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
       isReportLimits,
       DEFAULT_SYSTEM_SETTINGS.reportLimits,
     ),
+    institutionalDomains: parsedDomains,
+    institutionalDomain: parsedDomains[0] ?? DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
   };
 }

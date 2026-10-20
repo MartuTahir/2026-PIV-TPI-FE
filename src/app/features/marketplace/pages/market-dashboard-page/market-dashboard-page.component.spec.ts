@@ -167,7 +167,7 @@ describe('MarketDashboardPageComponent', () => {
     expect(reloadInventory).toHaveBeenCalledOnce();
   });
 
-  it('draws the preview layout: the shop beside three coming-soon side cards', () => {
+  it('draws the preview layout: the shop beside the three section side cards', () => {
     const dashboard = element().querySelector('.dashboard');
     expect(dashboard?.children.length).toBe(4);
     expect(dashboard?.children[0].classList.contains('shop-widget')).toBe(true);
@@ -178,9 +178,22 @@ describe('MarketDashboardPageComponent', () => {
       'Cofre destacado',
     ]);
     for (const card of cards) {
-      expect(card.querySelector('.soon generic-badge')?.textContent?.trim()).toBe('Próximamente');
       expect(card.querySelector('.soon generic-icon')).not.toBeNull();
       expect(card.querySelector('.soon p')?.textContent?.trim()).not.toBe('');
+    }
+  });
+
+  it('links the goals card to the course goals and keeps the others as coming soon', () => {
+    const [auction, goals, chest] = Array.from(
+      element().querySelectorAll('app-market-section-card'),
+    );
+    const link = goals.querySelector('a');
+    expect(link?.getAttribute('href')).toBe('/marketplace/course/c-1/goals');
+    expect(link?.textContent?.trim()).toBe('Ver metas');
+    expect(goals.querySelector('generic-badge')).toBeNull();
+    for (const card of [auction, chest]) {
+      expect(card.querySelector('.soon generic-badge')?.textContent?.trim()).toBe('Próximamente');
+      expect(card.querySelector('a')).toBeNull();
     }
   });
 

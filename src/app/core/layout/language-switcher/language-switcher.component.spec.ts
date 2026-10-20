@@ -17,7 +17,11 @@ describe('LanguageSwitcherComponent', () => {
     TestBed.configureTestingModule({
       imports: [LanguageSwitcherComponent],
       providers: [
-        provideFakeI18n({ 'navbar.languages.es': 'ESPAÑOL', 'navbar.languages.en': 'INGLÉS' }),
+        provideFakeI18n({
+          'navbar.language': 'Idioma',
+          'navbar.languages.es': 'ESPAÑOL',
+          'navbar.languages.en': 'INGLÉS',
+        }),
       ],
     });
     fixture = TestBed.createComponent(LanguageSwitcherComponent);
@@ -34,6 +38,13 @@ describe('LanguageSwitcherComponent', () => {
 
     expect(labels).toEqual(['ESPAÑOL', 'INGLÉS']);
     expect(getSelect().value).toBe('es');
+  });
+
+  it('names the select itself instead of a wrapping group', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(getSelect().getAttribute('aria-label')).toBe('Idioma');
+    expect(host.querySelector('[role="group"]')).toBeNull();
   });
 
   it('changes the application language when the user picks another one', async () => {

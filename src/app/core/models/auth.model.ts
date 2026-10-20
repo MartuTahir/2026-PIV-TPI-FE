@@ -25,6 +25,8 @@ export interface SessionClaims {
 export interface LoginRequest {
   email: string;
   password: string;
+  /** Step-up flows set it so a trusted-device cookie never skips the second factor. */
+  forceChallenge?: boolean;
 }
 
 /** How the second step of the login is answered. */
@@ -39,6 +41,8 @@ export interface LoginChallengeResponse {
   alternateAvailable: boolean;
   /** Absent in answers from a backend that predates TOTP, which means e-mail. */
   secondFactor?: SecondFactorMethod;
+  /** True when the administrator allows remembering the device after the code. Absent means off. */
+  rememberDeviceAllowed?: boolean;
 }
 
 export interface AlternateCodeRequest {
@@ -60,6 +64,8 @@ export interface SecondaryResetResponse {
 export interface Verify2faRequest {
   challengeId: string;
   code: string;
+  /** Asks the server to trust this browser so the next login skips the second factor. */
+  rememberDevice?: boolean;
 }
 
 /**
@@ -68,6 +74,19 @@ export interface Verify2faRequest {
  */
 export interface SessionResponse {
   expiresIn: number;
+  /**
+   * Login: true when a trusted-device cookie skipped the second factor.
+   * Code verification: true only when the device was actually remembered.
+   */
+  trustedDevice?: boolean;
+}
+
+/** Password step answer: a second-factor challenge, or a session when a trusted device skips it. */
+export type LoginResponse = LoginChallengeResponse | SessionResponse;
+
+/** Narrows a login answer to the second-factor challenge. */
+export function isLoginChallenge(response: LoginResponse): response is LoginChallengeResponse {
+  return 'challengeId' in response && typeof response.challengeId === 'string';
 }
 
 export interface StudentRegistrationRequest {
@@ -193,6 +212,11 @@ export interface DismissTermsNoticeRequest {
   versionCode?: string;
 }
 
+/** Body of `POST /me/terms/dismiss-cancelled-notice` (DEC-T24) - required, unlike the above. */
+export interface DismissCancelledTermsNoticeRequest {
+  versionCode: string;
+}
+
 export interface MeResponse {
   id: string;
   firstNames: string;
@@ -232,8 +256,18 @@ export interface MeResponse {
   newerTermsAvailable?: boolean;
   /** versionCode accepted early while still SCHEDULED, pending its own activation; null/absent otherwise. */
   preAcceptedTermsVersion?: string | null;
+  /** versionCode of the SCHEDULED version announced right now; null/absent when none. */
+  scheduledTermsVersion?: string | null;
+  /** Moves every time that version is (re)scheduled, so an edited relaunch of the same code shows. */
+  scheduledTermsRevision?: string | null;
   /** Newest versionCode whose non-blocking notice this account dismissed ("Entendido"); null/absent if none. */
   termsLastSeenVersion?: string | null;
+  /**
+   * versionCode of the most recently cancelled SCHEDULED launch this account hasn't
+   * acknowledged yet (DEC-T24), or null/absent if none is pending. `currentTermsVersion`
+   * is what continues in its place.
+   */
+  cancelledTermsVersion?: string | null;
 }
 
 /**

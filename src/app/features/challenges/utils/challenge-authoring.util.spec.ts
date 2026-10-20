@@ -4,6 +4,7 @@ import {
   dueDateProblem,
   dueDateToSend,
   formatChallengeDate,
+  baseXpFor,
   settingsContext,
   wholeNumberOrNull,
 } from './challenge-authoring.util';
@@ -113,11 +114,28 @@ describe('wholeNumberOrNull', () => {
   });
 });
 
+describe('baseXpFor', () => {
+  const table = { easy: 80, medium: 202, hard: 500 };
+
+  it('reads the Backoffice experience of each difficulty', () => {
+    expect(baseXpFor(table, 'BASIC')).toBe(80);
+    expect(baseXpFor(table, 'MEDIUM')).toBe(202);
+    expect(baseXpFor(table, 'ADVANCED')).toBe(500);
+  });
+
+  it('is null while the table is unknown or has no usable value', () => {
+    expect(baseXpFor(null, 'MEDIUM')).toBeNull();
+    expect(baseXpFor({ easy: 80 }, 'MEDIUM')).toBeNull();
+    expect(baseXpFor({ medium: 0 }, 'MEDIUM')).toBeNull();
+  });
+});
+
 describe('settingsContext', () => {
   it('turns the basic fields into the context the settings need', () => {
-    expect(settingsContext('0', '70')).toEqual({
+    expect(settingsContext('0', '70', 250)).toEqual({
       retries: 0,
       approvalThreshold: 70,
+      baseXp: 250,
     });
   });
 
@@ -125,6 +143,7 @@ describe('settingsContext', () => {
     expect(settingsContext('', 'abc')).toEqual({
       retries: null,
       approvalThreshold: null,
+      baseXp: null,
     });
   });
 });

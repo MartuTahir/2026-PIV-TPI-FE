@@ -11,11 +11,13 @@ import {
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
+import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
@@ -81,6 +83,10 @@ export class LoginPageComponent {
 
   submit(): void {
     if (this.loading()) return;
+    // The typed value is never rewritten: the backend counts every attempt before it checks the
+    // password, so the exact input goes first and edge spaces are only a fallback (see below).
+    const exactPassword = this.form.controls.password.value;
+    const trimmedPassword = exactPassword.trim();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.stage?.react('oops', OOPS_MS);
@@ -94,49 +100,75 @@ export class LoginPageComponent {
     this.errorKey.set(null);
     this.retryAfter.set(null);
     this.loading.set(true);
-    const { email, password } = this.form.getRawValue();
+    const { email } = this.form.getRawValue();
 
-    this.authService.login({ email, password }).subscribe({
-      next: challenge => {
-        // Stays loading until the code screen opens, so a second submit can't start another challenge.
-        this.loginFlowState.set({
-          challengeId: challenge.challengeId,
-          email,
-          returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
-          maskedEmail: challenge.maskedEmail,
-          channel: challenge.channel,
-          alternateAvailable: challenge.alternateAvailable,
-          secondFactor: challenge.secondFactor ?? 'EMAIL',
-        });
-        const goToCode = (): void => {
-          void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
-        };
-        if (this.stage) this.stage.turn(goToCode);
-        else goToCode();
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.stage?.react('oops', OOPS_MS);
-        if (!(error instanceof ApiError)) {
-          this.errorKey.set('auth.login.errors.network');
-          return;
-        }
-        switch (error.slug) {
-          case 'invalid-credentials':
-            this.errorKey.set('auth.login.errors.invalidCredentials');
-            break;
-          case 'too-many-attempts':
-            this.retryAfter.set(error.problem.retryAfterSeconds ?? 60);
-            this.errorKey.set('auth.login.errors.tooManyAttempts');
-            break;
-          case 'validation':
-            this.errorKey.set('auth.login.errors.validation');
-            break;
-          default:
-            this.errorDetail.set(error.message);
-            this.errorKey.set('detail');
-        }
-      },
-    });
+    this.authService
+      .login({ email, password: exactPassword })
+      .pipe(
+        // Accounts created with edge spaces in their password sign in on the first, exact attempt.
+        // Only when the exact input is rejected and trimming changes it (an accidental space)
+        // is it tried once more trimmed.
+        catchError((error: unknown) =>
+          trimmedPassword !== '' &&
+          trimmedPassword !== exactPassword &&
+          error instanceof ApiError &&
+          error.slug === 'invalid-credentials'
+            ? this.authService.login({ email, password: trimmedPassword })
+            : throwError(() => error),
+        ),
+      )
+      .subscribe({
+        next: response => {
+          const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+          if (!isLoginChallenge(response)) {
+            // A trusted-device cookie skipped the second factor: the session is already open.
+            this.loginFlowState.clear();
+            void this.router
+              .navigateByUrl(returnUrl ?? '/dashboard')
+              .finally(() => this.loading.set(false));
+            return;
+          }
+          const challenge = response;
+          // Stays loading until the code screen opens, so a second submit can't start another challenge.
+          this.loginFlowState.set({
+            challengeId: challenge.challengeId,
+            email,
+            returnUrl,
+            maskedEmail: challenge.maskedEmail,
+            channel: challenge.channel,
+            alternateAvailable: challenge.alternateAvailable,
+            secondFactor: challenge.secondFactor ?? 'EMAIL',
+            rememberDeviceAllowed: challenge.rememberDeviceAllowed ?? false,
+          });
+          const goToCode = (): void => {
+            void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
+          };
+          if (this.stage) this.stage.turn(goToCode);
+          else goToCode();
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.stage?.react('oops', OOPS_MS);
+          if (!(error instanceof ApiError)) {
+            this.errorKey.set('auth.login.errors.network');
+            return;
+          }
+          switch (error.slug) {
+            case 'invalid-credentials':
+              this.errorKey.set('auth.login.errors.invalidCredentials');
+              break;
+            case 'too-many-attempts':
+              this.retryAfter.set(error.problem.retryAfterSeconds ?? 60);
+              this.errorKey.set('auth.login.errors.tooManyAttempts');
+              break;
+            case 'validation':
+              this.errorKey.set('auth.login.errors.validation');
+              break;
+            default:
+              this.errorDetail.set(error.message);
+              this.errorKey.set('detail');
+          }
+        },
+      });
   }
 }

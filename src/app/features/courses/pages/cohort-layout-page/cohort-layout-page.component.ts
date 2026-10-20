@@ -2,11 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
@@ -18,6 +20,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   MultiInviteProfessorRequest,
@@ -26,7 +29,6 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
-import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/invitation-code-modal.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /** i18n key of the message for a failed professor assignment. */
@@ -54,7 +56,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
-    InvitationCodeModalComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -95,18 +96,17 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          [regenerating]="isRegeneratingCode()"
-          [savingCode]="isSavingCode()"
-          [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
-          (regenerate)="regenerateInvitationCode()"
-          (editCode)="openCodeModal()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
+          (manageInvitations)="goToInvitations(currentCohort.id)"
         />
 
+        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
+          [courseName]="courseDisplayName()"
+          [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
         />
@@ -137,16 +137,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
             (submitted)="assignProfessor($event)"
           />
         }
-
-        @if (isCodeModalOpen()) {
-          <app-invitation-code-modal
-            [currentCode]="currentCohort.invitationCode ?? ''"
-            [submitting]="isSavingCode()"
-            [requestError]="saveCodeError()"
-            (cancelled)="closeCodeModal()"
-            (submitted)="saveInvitationCode($event)"
-          />
-        }
       }
     </section>
   `,
@@ -162,6 +152,14 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       display: flex;
       flex-direction: column;
       min-height: 100vh;
+    }
+
+    .sticky-nav-sentinel {
+      height: 1px;
+      width: 100%;
+      margin-bottom: -1px;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .state-container {
@@ -180,9 +178,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       margin-top: 1rem;
     }
 
+    /* The app shell already pads the page, as on the ranking: only the gap under the cohort nav. */
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem 2rem;
+      padding-block-start: 1.25rem;
     }
 
     .cohort-inner-content {
@@ -214,11 +213,11 @@ export class CohortLayoutPageComponent {
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
-  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
-  readonly regenerateCodeError = this.facade.regenerateCodeError;
-  readonly isSavingCode = this.facade.isSavingCode;
-  readonly saveCodeError = this.facade.saveCodeError;
-  readonly isCodeModalOpen = signal(false);
+
+  readonly courseDisplayName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
+  });
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;
@@ -262,14 +261,32 @@ export class CohortLayoutPageComponent {
     };
   });
 
+  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  readonly isNavSticky = signal(false);
+
   constructor() {
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
-      // The code modal belongs to the cohort it was opened for.
-      this.isCodeModalOpen.set(false);
       if (id) {
         this.facade.loadCohort(id);
       }
+    });
+
+    effect(onCleanup => {
+      const sentinel = this.navSentinel()?.nativeElement;
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+      const observer = new IntersectionObserver(
+        entries => {
+          for (const entry of entries) {
+            this.isNavSticky.set(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+          }
+        },
+        { threshold: [0, 1] },
+      );
+
+      observer.observe(sentinel);
+      onCleanup(() => observer.disconnect());
     });
   }
 
@@ -277,28 +294,15 @@ export class CohortLayoutPageComponent {
     this.facade.reload();
   }
 
-  regenerateInvitationCode(): void {
-    this.facade.regenerateInvitationCode();
-  }
-
-  openCodeModal(): void {
-    this.facade.clearSaveCodeError();
-    this.isCodeModalOpen.set(true);
-  }
-
-  closeCodeModal(): void {
-    if (this.isSavingCode()) {
-      return;
-    }
-    this.isCodeModalOpen.set(false);
-  }
-
-  saveInvitationCode(code: string): void {
-    this.facade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
-  }
-
   goBack(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  goToInvitations(cohortId: string): void {
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'participants'], {
+      queryParams: { tab: 'invitations' },
+    });
   }
 
   openMarketplace(cohortId: string): void {

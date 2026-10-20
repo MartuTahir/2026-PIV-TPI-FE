@@ -1,0 +1,55 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+.scope {
+  color: var(--tpi-text-secondary);
+}
+
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.criteria {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.criteria li {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
+  overflow-wrap: anywhere;
+}
+
+.criterion-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.explanation {
+  max-width: 72ch;
+  white-space: pre-line;
+}

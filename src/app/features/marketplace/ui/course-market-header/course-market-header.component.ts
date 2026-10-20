@@ -4,13 +4,12 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import {
   GenericBreadcrumb,
   GenericBreadcrumbItem,
-  GenericDropdown,
   GenericIcon,
   GenericItemIcon,
-  GenericMenuItem,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { filter, map } from 'rxjs';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
@@ -35,7 +34,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   imports: [
     RouterLink,
     GenericBreadcrumb,
-    GenericDropdown,
+    CourseSwitcherComponent,
     GenericIcon,
     GenericItemIcon,
     GenericTooltip,
@@ -50,16 +49,16 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
         (itemClick)="go($event.href)"
       />
       <div class="tools">
-        <div role="group" [attr.aria-label]="'marketplace.header.courseSelect' | t">
-          <generic-dropdown
-            [label]="displayName()"
-            [items]="courseItems()"
-            align="right"
-            (itemSelect)="changeCourse($event.id)"
-          >
-            <generic-icon name="book" [size]="18" />
-          </generic-dropdown>
-        </div>
+        <!-- Only once the courses are known: an empty list while they load would show the
+             name as text and then jump to the dropdown. -->
+        @if (!coursesLoading()) {
+          <app-course-switcher
+            [courses]="courses()"
+            [courseId]="courseId()"
+            [currentName]="displayName()"
+            (courseChange)="changeCourse($event)"
+          />
+        }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
@@ -111,6 +110,8 @@ export class CourseMarketHeaderComponent {
   readonly balance = input<number | null | undefined>(undefined);
   readonly reservedBalance = input<number | null | undefined>(undefined);
   readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
+  /** True while the student's courses load; the course switcher waits for them. */
+  readonly coursesLoading = input(false);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;
@@ -134,24 +135,6 @@ export class CourseMarketHeaderComponent {
       this.courses().find(course => course.id === this.courseId())?.name ??
       this.i18n.t('marketplace.misc.header.course')
     );
-  });
-  protected readonly courseItems = computed((): GenericMenuItem[] => {
-    this.i18n.lang();
-    // The trigger already names the current course: the menu lists the other enrolled ones.
-    const courses = this.courses();
-    const otherCourses = courses
-      .filter(course => course.id !== this.courseId())
-      .map(course => ({ id: course.id, label: course.name }));
-
-    if (otherCourses.length > 0 || courses.length !== 1) return otherCourses;
-
-    return [
-      {
-        id: 'no-other-courses',
-        label: this.i18n.t('marketplace.header.noOtherCourses'),
-        disabled: true,
-      },
-    ];
   });
   protected readonly crumbs = computed((): GenericBreadcrumbItem[] => {
     this.i18n.lang();

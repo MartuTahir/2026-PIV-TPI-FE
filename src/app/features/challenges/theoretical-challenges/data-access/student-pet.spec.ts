@@ -97,6 +97,40 @@ describe('StudentPetService (HU74, contract with roadmap)', () => {
       expect(petFromResponse({ pet: 'OWL', color: 'B' })).toEqual({ kind: 'OWL' });
     });
 
+    it('knows every pet of the roadmap catalog, as roadmap sends it in capitals', () => {
+      // The ids of the pet list of the 3D world (assets/roadmap/world-3d/Assets/Cosmetics/cosmetics.js).
+      const roadmapIds = [
+        'ovni',
+        'drone',
+        'owl',
+        'bat',
+        'ghost',
+        'demon',
+        'alpaking',
+        'dragon',
+        'chicken',
+        'fox',
+        'robot',
+        'alien',
+        'cactoro',
+        'demon_walk',
+        'ninja',
+        'penguin',
+        'robot_v2',
+        'snowman',
+        'yeti',
+        'zombie',
+      ];
+
+      for (const id of roadmapIds) {
+        expect(petFromResponse({ pet: id.toUpperCase(), color: null }).kind).toBe(id.toUpperCase());
+      }
+    });
+
+    it('reads the saucer under its first name too', () => {
+      expect(petFromResponse({ pet: 'UFO', color: null })).toEqual({ kind: 'OVNI' });
+    });
+
     it('falls back to the drone on an id the front does not know', () => {
       expect(petFromResponse({ pet: 'MUMMY', color: null })).toEqual(DEFAULT_PET);
       expect(petFromResponse(null)).toEqual(DEFAULT_PET);

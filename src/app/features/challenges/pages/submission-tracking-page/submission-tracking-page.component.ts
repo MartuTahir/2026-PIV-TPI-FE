@@ -51,6 +51,7 @@ import {
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
+import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 // ui-review: student submission tracking is a dense data table; a cards view adds nothing.
@@ -75,6 +76,7 @@ import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/
     GenericTitle,
     GenericTooltip,
     EvidenceEntryLinkComponent,
+    UserMiniProfileComponent,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',

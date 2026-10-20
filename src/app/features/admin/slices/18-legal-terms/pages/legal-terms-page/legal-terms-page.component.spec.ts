@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -224,6 +225,50 @@ describe('LegalTermsPageComponent', () => {
     expect(elementOf(fixture).querySelector('generic-select')).toBeTruthy();
   });
 
+  it("names the locales like the platform's language switcher, not by their codes", async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    const instance = fixture.componentInstance as unknown as {
+      localeSelectOptions: () => { value: string; label: string }[];
+    };
+
+    expect(instance.localeSelectOptions().map(option => option.label)).toEqual([
+      'navbar.languages.es',
+      'navbar.languages.en',
+    ]);
+  });
+
+  it('names the scrolling reading page after the version and the role being read', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    const label = elementOf(fixture).querySelector('.reading-page')?.getAttribute('aria-label');
+    expect(label).toContain('admin.legalTerms.readingRegion');
+  });
+
+  it('uses the same language picker in the reading dialog and in the editor', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelectorAll('app-locale-picker').length).toBe(1);
+  });
+
+  it('reads the change summary and the role text as one scrolling page, not two sections', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    const page = elementOf(fixture).querySelector('.reading-page');
+    expect(page).toBeTruthy();
+    expect(page?.querySelector('.reading-summary')).toBeTruthy();
+    expect(page?.querySelector('.reading-text')?.textContent).toContain(
+      'Texto vigente para estudiantes',
+    );
+    // The text no longer scrolls on its own inside the page.
+    expect(elementOf(fixture).querySelectorAll('.reading-text, .reading-page').length).toBe(2);
+  });
+
   it('pre-fills a patch-bumped semver code on "new version", editable by hand', async () => {
     const { fixture, service } = await createFixture([ACTIVE]);
     const instance = fixture.componentInstance as unknown as {
@@ -283,15 +328,19 @@ describe('LegalTermsPageComponent', () => {
     const { fixture, service } = await createFixture([DRAFT]);
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
-      effectiveFromInput: { set: (value: string) => void };
-      requiresApproval: { set: (value: boolean) => void };
-      confirmSchedule: () => void;
+      setEffectiveFrom: (value: string) => void;
+      setRequiresApproval: (checked: boolean) => void;
+      requestSchedule: () => void;
+      confirmScheduleNotify: () => void;
     };
     instance.startSchedule(DRAFT);
     const input = inputDaysFromNow(5);
-    instance.effectiveFromInput.set(input);
-    instance.requiresApproval.set(true);
-    instance.confirmSchedule();
+    instance.setEffectiveFrom(input);
+    instance.setRequiresApproval(true);
+    // Validating opens the mass-notification confirmation; the POST only fires once
+    // that's accepted too (DEC-T22: scheduling now notifies every active user).
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
 
     const effectiveFrom = new Date(input).toISOString();
     expect(service.schedule).toHaveBeenCalledWith('d1', {
@@ -305,17 +354,163 @@ describe('LegalTermsPageComponent', () => {
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
+      confirmScheduleNotify: () => void;
     };
     instance.startSchedule(DRAFT);
     const input = inputDaysFromNow(5);
     instance.effectiveFromInput.set(input);
-    instance.confirmSchedule();
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
 
     expect(service.schedule).toHaveBeenCalledWith('d1', {
       effectiveFrom: new Date(input).toISOString(),
       enforcementDate: null,
     });
+  });
+
+  it('requires a separate confirmation before actually scheduling (mass notification warning)', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as {
+      startSchedule: (version: AdminTermsVersion) => void;
+      effectiveFromInput: { set: (value: string) => void };
+      requestSchedule: () => void;
+      scheduleConfirmPending: () => boolean;
+    };
+    instance.startSchedule(DRAFT);
+    instance.effectiveFromInput.set(inputDaysFromNow(5));
+    instance.requestSchedule();
+    fixture.detectChanges();
+
+    // Validated, but not yet submitted: the warning is up, nothing hit the service.
+    expect(instance.scheduleConfirmPending()).toBe(true);
+    expect(service.schedule).not.toHaveBeenCalled();
+    expect(textOf(fixture)).toContain('admin.legalTerms.scheduleConfirmText');
+  });
+
+  /** The bits of the component the deadline/confirm tests below poke at. */
+  interface ScheduleInstance {
+    startSchedule: (version: AdminTermsVersion) => void;
+    setEffectiveFrom: (value: string) => void;
+    setRequiresApproval: (checked: boolean) => void;
+    setEnforcementDate: (value: string) => void;
+    enforcementDateInput: () => string;
+    requestSchedule: () => void;
+    cancelScheduleConfirm: () => void;
+    confirmScheduleNotify: () => void;
+    scheduleConfirmPending: () => boolean;
+    scheduleError: () => string | null;
+    pendingSchedule: () => unknown;
+  }
+
+  it('makes an untouched deadline follow effectiveFrom edits made after ticking "requires approval"', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+    instance.setRequiresApproval(true);
+    const later = inputDaysFromNow(10);
+    instance.setEffectiveFrom(later);
+
+    expect(instance.enforcementDateInput()).toBe(later);
+    instance.requestSchedule();
+    expect(instance.scheduleError()).toBeNull();
+    instance.confirmScheduleNotify();
+    expect(service.schedule).toHaveBeenCalledWith('d1', {
+      effectiveFrom: new Date(later).toISOString(),
+      enforcementDate: new Date(later).toISOString(),
+    });
+  });
+
+  it('seeds the deadline when effectiveFrom is only filled in after ticking "requires approval"', async () => {
+    const { fixture } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setRequiresApproval(true);
+    expect(instance.enforcementDateInput()).toBe('');
+
+    const input = inputDaysFromNow(5);
+    instance.setEffectiveFrom(input);
+    expect(instance.enforcementDateInput()).toBe(input);
+  });
+
+  it('keeps a deadline the admin picked by hand when effectiveFrom moves within its range', async () => {
+    const { fixture } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+    instance.setRequiresApproval(true);
+    const picked = inputDaysFromNow(20);
+    instance.setEnforcementDate(picked);
+    instance.setEffectiveFrom(inputDaysFromNow(10));
+
+    expect(instance.enforcementDateInput()).toBe(picked);
+  });
+
+  it('pulls a hand-picked deadline along when effectiveFrom moves past it', async () => {
+    const { fixture } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+    instance.setRequiresApproval(true);
+    instance.setEnforcementDate(inputDaysFromNow(7));
+    const later = inputDaysFromNow(12);
+    instance.setEffectiveFrom(later);
+
+    expect(instance.enforcementDateInput()).toBe(later);
+  });
+
+  it('asks for the deadline instead of silently using effectiveFrom when the field is cleared', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+    instance.setRequiresApproval(true);
+    instance.setEnforcementDate('');
+    instance.requestSchedule();
+
+    expect(instance.scheduleError()).toBe('admin.legalTerms.errors.enforcementDateRequired');
+    expect(instance.scheduleConfirmPending()).toBe(false);
+    expect(service.schedule).not.toHaveBeenCalled();
+  });
+
+  it('rejects a deadline beyond the 90-day grace window', async () => {
+    const { fixture } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+    instance.setRequiresApproval(true);
+    instance.setEnforcementDate(inputDaysFromNow(5 + 91));
+    instance.requestSchedule();
+
+    expect(instance.scheduleError()).toBe('admin.legalTerms.errors.enforcementDateOutOfRange');
+    expect(instance.scheduleConfirmPending()).toBe(false);
+  });
+
+  it('drops the pending request when the confirmation is cancelled or the POST fails', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    const instance = fixture.componentInstance as unknown as ScheduleInstance;
+    instance.startSchedule(DRAFT);
+    instance.setEffectiveFrom(inputDaysFromNow(5));
+
+    instance.requestSchedule();
+    expect(instance.scheduleConfirmPending()).toBe(true);
+    instance.cancelScheduleConfirm();
+    expect(instance.scheduleConfirmPending()).toBe(false);
+    expect(instance.pendingSchedule()).toBeNull();
+
+    (service.schedule as ReturnType<typeof vi.fn>).mockReturnValue(
+      throwError(() => new Error('down')),
+    );
+    instance.requestSchedule();
+    instance.confirmScheduleNotify();
+    expect(instance.scheduleConfirmPending()).toBe(false);
+    expect(instance.pendingSchedule()).toBeNull();
+    expect(instance.scheduleError()).toBe('admin.legalTerms.errors.scheduleFailed');
+
+    // A stray second confirm can't resubmit the stale dates.
+    instance.confirmScheduleNotify();
+    expect(service.schedule).toHaveBeenCalledTimes(1);
   });
 
   it('blocks scheduling a draft whose code is not higher than the active version', async () => {
@@ -335,16 +530,16 @@ describe('LegalTermsPageComponent', () => {
     expect(scheduleButton?.disabled).toBe(true);
     expect(textOf(fixture)).toContain('admin.legalTerms.regressiveHint');
 
-    // Defensive guard inside confirmSchedule() too, for a draft that went stale between
+    // Defensive guard inside requestSchedule() too, for a draft that went stale between
     // opening the modal (startSchedule) and confirming it.
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
     };
     instance.startSchedule(staleDraft);
     instance.effectiveFromInput.set(inputDaysFromNow(5));
-    instance.confirmSchedule();
+    instance.requestSchedule();
     fixture.detectChanges();
 
     expect(service.schedule).not.toHaveBeenCalled();
@@ -433,11 +628,11 @@ describe('LegalTermsPageComponent', () => {
     const instance = fixture.componentInstance as unknown as {
       startSchedule: (version: AdminTermsVersion) => void;
       effectiveFromInput: { set: (value: string) => void };
-      confirmSchedule: () => void;
+      requestSchedule: () => void;
     };
     instance.startSchedule(DRAFT);
     instance.effectiveFromInput.set(inputDaysFromNow(0)); // today: before the tomorrow floor
-    instance.confirmSchedule();
+    instance.requestSchedule();
     fixture.detectChanges();
 
     expect(service.schedule).not.toHaveBeenCalled();
@@ -477,5 +672,24 @@ describe('LegalTermsPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.cancel).toHaveBeenCalledWith('s1');
+  });
+
+  it('closes the delete and cancel-schedule confirmations when the modal is dismissed', async () => {
+    const { fixture, service } = await createFixture([DRAFT, SCHEDULED]);
+
+    findButton(fixture, 'admin.legalTerms.delete')?.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-modal')).toBeNull();
+
+    findButton(fixture, 'admin.legalTerms.cancelSchedule')?.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-modal')).toBeNull();
+
+    expect(service.deleteDraft).not.toHaveBeenCalled();
+    expect(service.cancel).not.toHaveBeenCalled();
   });
 });

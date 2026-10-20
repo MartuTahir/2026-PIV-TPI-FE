@@ -238,9 +238,11 @@ describe('Chat panel (student, end to end)', () => {
     await openAndLoad();
 
     expect(element.textContent).toContain('Matemática');
-    expect(rows()).toHaveLength(1);
-    expect(rows()[0].textContent).toContain('Ana');
-    expect(rows()[0].textContent).toContain('3');
+    expect(rows()).toHaveLength(2);
+    const ana = rows().find(row => row.textContent?.includes('Ana'));
+    expect(ana?.textContent).toContain('3');
+    expect(element.textContent).toContain('Bruno');
+    expect(element.textContent).not.toContain('Luis');
     expect(TestBed.inject(ChatPanelStateService).tab()).toBe('individual');
     expect(polling.total()).toBe(3);
   });
@@ -278,7 +280,7 @@ describe('Chat panel (student, end to end)', () => {
     await settle();
 
     expect(state.view()).toBe('list');
-    expect(rows()).toHaveLength(1);
+    expect(rows()).toHaveLength(2);
   });
 
   it('finds a classmate with no chat yet and opens a new conversation with them', async () => {
@@ -445,7 +447,7 @@ describe('Chat panel (student, end to end)', () => {
       state.setQuery('bruno');
       await settle();
 
-      const live = element.querySelector('[aria-live="polite"]');
+      const live = element.querySelector('.search-count[aria-live="polite"]');
       expect(live?.textContent).toContain('Resultados: 1');
     });
 

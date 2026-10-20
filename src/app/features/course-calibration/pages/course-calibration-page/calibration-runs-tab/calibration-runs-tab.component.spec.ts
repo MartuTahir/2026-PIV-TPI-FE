@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +26,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
 } from '../../../data-access/course-calibration-api';
+import { CourseEvaluatorSkillsService } from '../../../data-access/evaluator-skills-api';
 import { CalibrationRunsTabComponent } from './calibration-runs-tab.component';
 
 const COURSE = 'c1';
@@ -122,6 +124,7 @@ describe('CalibrationRunsTabComponent', () => {
       imports: [CalibrationRunsTabComponent],
       providers: [
         provideFakeI18n(),
+        provideRouter([]),
         { provide: CourseCalibrationRunsService, useValue: runs },
         {
           provide: CourseRubricsService,
@@ -145,6 +148,12 @@ describe('CalibrationRunsTabComponent', () => {
           },
         },
         { provide: ToastService, useValue: toast },
+        {
+          provide: CourseEvaluatorSkillsService,
+          useValue: {
+            courseSkillsResource: (): FakeResource<undefined> => fakeResource(undefined),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(CalibrationRunsTabComponent);

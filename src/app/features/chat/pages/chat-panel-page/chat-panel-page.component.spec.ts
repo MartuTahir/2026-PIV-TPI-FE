@@ -24,6 +24,7 @@ import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
   PanelDirectoryPerson,
+  PanelPersonRow,
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
@@ -125,6 +126,20 @@ class ChatPanelDataServiceStub {
   readonly rowsFor = vi.fn((_courseId: string, tab: ChatPanelTab): readonly PanelRow[] =>
     tab === 'individual' ? [DIRECT_ROW] : [],
   );
+  readonly actorRole = vi.fn(() => 'STUDENT' as const);
+  readonly peopleFor = vi.fn((): readonly PanelPersonRow[] => [
+    {
+      userId: 'u-ana',
+      name: 'Ana Pérez',
+      legajo: null,
+      role: 'STUDENT',
+      kind: 'STUDENT_PAIR',
+      access: 'OPEN',
+      existingConversationId: '1',
+      unread: 0,
+      muted: false,
+    },
+  ]);
 }
 
 describe('ChatPanelPageComponent', () => {
@@ -256,12 +271,16 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const trigger = element.querySelector<HTMLButtonElement>('.picker-trigger');
+    const trigger = element.querySelector<HTMLButtonElement>(
+      'app-chat-panel-course-picker [role="combobox"]',
+    );
     expect(trigger).not.toBeNull();
     trigger?.click();
     fixture.detectChanges();
 
-    const options = element.querySelectorAll<HTMLButtonElement>('.picker-option');
+    const options = element.querySelectorAll<HTMLElement>(
+      'app-chat-panel-course-picker [role="option"]',
+    );
     expect(options.length).toBe(2);
 
     options[1].click();
@@ -372,7 +391,7 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(element.querySelector('.picker-trigger')).not.toBeNull();
+    expect(element.querySelector('app-chat-panel-course-picker generic-select')).not.toBeNull();
     expect(element.textContent).toContain('Matemática');
     expect(element.textContent).toContain('+4 en otros');
   });
@@ -402,6 +421,25 @@ describe('ChatPanelPageComponent', () => {
 
     expect(tools?.querySelector('generic-search-field')).not.toBeNull();
     expect(tools?.querySelector('app-chat-panel-course-picker')).not.toBeNull();
+  });
+
+  it('filters the people by role with a labelled segmented control that exposes its state', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const segmented = element.querySelector('generic-segmented.role-filters');
+    expect(segmented).not.toBeNull();
+    expect(element.querySelector('.role-filter')).toBeNull();
+
+    const options = Array.from(segmented!.querySelectorAll<HTMLButtonElement>('button'));
+    expect(options.length).toBe(3);
+    options[1].click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.roleFilter()).toBe('STUDENT');
+    expect(options[1].getAttribute('aria-pressed')).toBe('true');
   });
 
   it('sends the typed text to the state, resolves the offers and swaps the list for the results', async () => {

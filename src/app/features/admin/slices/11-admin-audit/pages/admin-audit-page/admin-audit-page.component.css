@@ -8,7 +8,7 @@
 .admin-audit-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--page-gap);
 }
 
 .visually-hidden {
@@ -23,12 +23,12 @@
   border: 0;
 }
 
-/* The loading skeleton takes the same full-page height as the loaded table (header + 8 rows,
+/* The loading skeleton takes the same full-page height as the loaded table (header + 10 rows,
    see AdminAuditTableComponent), so nothing jumps when the records arrive. */
 .table-card {
   --audit-row-height: 2.75rem;
 
-  min-height: calc(9 * var(--audit-row-height) + 2px);
+  min-height: calc(11 * var(--audit-row-height) + 2px);
 }
 
 .table-card tr {
@@ -45,29 +45,8 @@
   font-size: 0.875rem;
 }
 
+/* A plain block: the pager measures its own box to choose its layout, and a grid or flex parent
+   that shrinks it to its content makes it stack the page numbers vertically. */
 .pager-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
-}
-
-.pager-summary {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #94a3b8);
-  font-variant-numeric: tabular-nums;
-}
-
-.pager {
-  grid-column: 2;
   display: block;
-}
-
-@media (width < 760px) {
-  .pager-row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
 }

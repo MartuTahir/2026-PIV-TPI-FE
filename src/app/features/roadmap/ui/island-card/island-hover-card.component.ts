@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
@@ -40,18 +41,31 @@ import type { Section } from '../../domain/world-gen/world-types';
       <div class="hover-stats">
         <span class="hover-stat">
           🏰
-          {{
-            'islandCard.towers'
-              | t
-                : {
-                    n: section().modules.length,
-                    word:
-                      (section().modules.length === 1
-                        ? 'islandCard.towerOne'
-                        : 'islandCard.towerMany'
-                      ) | t,
-                  }
-          }}
+          @if (towerCount() > 0 || total() === 0) {
+            {{
+              'islandCard.towers'
+                | t
+                  : {
+                      n: towerCount(),
+                      word:
+                        (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
+                    }
+            }}
+          }
+          @if (towerCount() > 0 && total() > 0) {
+            ·
+          }
+          @if (total() > 0) {
+            {{
+              'islandCard.contents'
+                | t
+                  : {
+                      n: total(),
+                      word:
+                        (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
+                    }
+            }}
+          }
         </span>
         <span class="hover-stars">⭐ {{ visited() }}/{{ total() }}</span>
       </div>
@@ -167,6 +181,11 @@ import type { Section } from '../../domain/world-gen/world-types';
 })
 export class IslandHoverCardComponent {
   readonly section = input.required<Section>();
+
+  /** Towers of the island: the stretch of chests of a unit without challenges is not one. */
+  protected readonly towerCount = computed(
+    () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
+  );
   readonly emoji = input.required<string>();
   readonly biomeLabel = input.required<string>();
   readonly complete = input(false);

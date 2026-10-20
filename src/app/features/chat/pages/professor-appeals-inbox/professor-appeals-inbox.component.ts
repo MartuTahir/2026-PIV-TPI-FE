@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -25,44 +26,57 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     AppealResolutionModalComponent,
   ],
   template: `
-    <section class="appeals-inbox" aria-labelledby="inbox-title">
+    <section
+      class="appeals-inbox"
+      [class.appeals-inbox--compact]="compact()"
+      aria-labelledby="inbox-title"
+    >
       <!-- Section Header -->
       <header class="appeals-inbox__header">
         <div>
           <h2 id="inbox-title" class="appeals-inbox__title">
             Bandeja de Apelaciones de Moderación
           </h2>
-          <p class="appeals-inbox__subtitle">
-            Revise los mensajes bloqueados por la IA, el descargo de los estudiantes y el contexto
-            inmediato para dictaminar si habilita el mensaje o confirma la sanción.
-          </p>
+          @if (!compact()) {
+            <p class="appeals-inbox__subtitle">
+              Revise los mensajes bloqueados por la IA, el descargo de los estudiantes y el contexto
+              inmediato para dictaminar si habilita el mensaje o confirma la sanción.
+            </p>
+          }
         </div>
 
-        <!-- Course Selector / Filter bar -->
-        <div class="appeals-inbox__course-bar">
-          <label for="course-id-input" class="appeals-inbox__course-label">
-            ID del Curso / Comisión:
-          </label>
-          <div class="appeals-inbox__course-input-row">
-            <input
-              id="course-id-input"
-              type="text"
-              class="appeals-inbox__native-input"
-              [value]="activeCourseId()"
-              (change)="onCourseIdChange($event)"
-              placeholder="UUID de la comisión (ej. 3fa85f64...)"
-            />
-            <generic-button variant="secondary" size="sm" type="button" (click)="refreshAppeals()">
-              Actualizar
-            </generic-button>
+        @if (showsCourseField()) {
+          <!-- Course Selector / Filter bar -->
+          <div class="appeals-inbox__course-bar">
+            <label for="course-id-input" class="appeals-inbox__course-label">
+              ID del Curso / Comisión:
+            </label>
+            <div class="appeals-inbox__course-input-row">
+              <input
+                id="course-id-input"
+                type="text"
+                class="appeals-inbox__native-input"
+                [value]="activeCourseId()"
+                (change)="onCourseIdChange($event)"
+                placeholder="UUID de la comisión (ej. 3fa85f64...)"
+              />
+              <generic-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="refreshAppeals()"
+              >
+                Actualizar
+              </generic-button>
+            </div>
           </div>
-        </div>
+        }
       </header>
 
       <!-- RBAC Security Check (BR-01) -->
       @if (!isAuthorized()) {
         <div class="appeals-inbox__state-container">
-          <generic-callout tone="red" title="Acceso Denegado (BR-01)">
+          <generic-callout tone="danger" title="Acceso Denegado (BR-01)">
             <p>
               Esta pantalla está restringida exclusivamente a usuarios con rol Docente asignado al
               curso o Administradores de la plataforma.
@@ -85,11 +99,14 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
       } @else if (appealsResource.error()) {
         <!-- Error State -->
         <div class="appeals-inbox__state-container">
-          <generic-callout tone="red" title="Error al cargar la cola de apelaciones">
+          <generic-callout tone="danger" title="Error al cargar la cola de apelaciones">
             <p>
               No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que el
               servicio de chat esté disponible y que posea permisos de docente sobre la comisión.
             </p>
+            @if (appealErrorDetail(); as detail) {
+              <p>{{ detail }}</p>
+            }
             <div class="appeals-inbox__retry-row">
               <generic-button variant="ghost" size="sm" type="button" (click)="refreshAppeals()">
                 Reintentar
@@ -247,6 +264,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
 
     .appeals-inbox__list {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 1.25rem;
       margin: 0;
       padding: 0;
@@ -254,8 +272,21 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     }
 
     .appeals-inbox__item {
+      min-width: 0;
       margin: 0;
       padding: 0;
+    }
+
+    .appeals-inbox--compact {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      justify-items: stretch;
+      min-height: 0;
+      padding: 0.75rem;
+    }
+
+    .appeals-inbox--compact .appeals-inbox__title {
+      font-size: var(--fs-body);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -267,6 +298,15 @@ export class ProfessorAppealsInboxComponent {
 
   /** Optional input when embedding component with predefined course. */
   readonly courseIdInput = input<string | null>(null);
+  /**
+   * Fits the floating chat panel: shorter header, and the course field stays
+   * hidden when the panel already chose a course. An admin has no course, so
+   * the field stays visible and the queue can load.
+   */
+  readonly compact = input(false);
+
+  /** The manual course field is the only way to pick a course when none is bound. */
+  readonly showsCourseField = computed(() => !this.compact() || !this.courseIdInput());
 
   /** Internal signal tracking the currently selected course UUID. */
   private readonly selectedCourseId = signal<string | null>(null);
@@ -298,7 +338,20 @@ export class ProfessorAppealsInboxComponent {
 
   /** Filtered list of pending appeals. */
   readonly pendingAppeals = computed(() => {
-    return this.appealsResource.value() ?? [];
+    if (this.appealsResource.error()) return [];
+    const value = this.appealsResource.value();
+    return Array.isArray(value) ? value : [];
+  });
+
+  /** Status the server returned when the queue could not be loaded. */
+  readonly appealErrorDetail = computed(() => {
+    const error = this.appealsResource.error();
+    if (!error) return '';
+    if (error instanceof HttpErrorResponse) {
+      const body = typeof error.error === 'string' ? error.error : error.message;
+      return `${error.status} ${body}`.trim();
+    }
+    return error instanceof Error ? error.message : '';
   });
 
   /** Controls visibility of the resolution modal (T06). */

@@ -1,11 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .golden-set-profile-page {
   display: grid;
-  gap: 1rem;
+  gap: var(--page-gap);
 }
 
 .page-head {
@@ -48,13 +47,10 @@
   overflow-wrap: anywhere;
 }
 
-.page-links a {
-  color: var(--tpi-primary);
-}
-
-.page-links a:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
+.page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
 @media (width <= 40rem) {

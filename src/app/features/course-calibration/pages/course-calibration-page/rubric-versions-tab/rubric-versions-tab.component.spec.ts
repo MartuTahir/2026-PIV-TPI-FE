@@ -9,6 +9,7 @@ import { fakeResource } from '../../../../admin/slices/09-llm-providers/data-acc
 import { RubricVersion } from '../../../data-access/calibration.models';
 import { CourseRubricsService } from '../../../data-access/course-calibration-api';
 import { RubricVersionsTabComponent } from './rubric-versions-tab.component';
+import { llmProblem } from '../../../data-access/calibration-error.testing';
 
 const version = (id: string, state: RubricVersion['state']): RubricVersion => ({
   id,
@@ -121,6 +122,17 @@ describe('RubricVersionsTabComponent', () => {
   it('aConflictOnTheNextVersionSaysWhatHappened', () => {
     render();
     api['nextVersion'].mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    fixture.componentInstance.nextVersion('r1');
+
+    expect(fixture.componentInstance.error()).toBe(
+      'courses.calibration.rubricEditor.errors.nextConflict',
+    );
+  });
+
+  it('aConflictTheInterceptorWrappedSaysWhatHappened', () => {
+    render();
+    api['nextVersion'].mockReturnValue(throwError(() => llmProblem(409)));
 
     fixture.componentInstance.nextVersion('r1');
 

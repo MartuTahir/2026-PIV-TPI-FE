@@ -21,6 +21,12 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
+import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
+import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
+import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
+import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
+import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -67,15 +73,8 @@ export const MARKETPLACE_ROUTES: Routes = [
       icon: 'clock',
     },
   },
-  {
-    path: 'course/:courseId/goals',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.misc.comingSoon.goalsTitle',
-      description: 'marketplace.misc.comingSoon.goalsDescription',
-      icon: 'users',
-    },
-  },
+  { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
+  { path: 'course/:courseId/goals/:goalId', component: GoalDetailStudentPageComponent },
   {
     path: 'course/:courseId/chests',
     component: CourseMarketComingSoonPageComponent,
@@ -103,4 +102,8 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'manage/:courseId/publish', component: PublishOfferPageComponent },
   { path: 'manage/:courseId/edit/:offerId', component: EditOfferPageComponent },
   { path: 'manage/:courseId/sales', component: SalesSummaryPageComponent },
+  { path: 'manage/:courseId/goals', component: CourseGoalsManagePageComponent },
+  { path: 'manage/:courseId/goals/publish', component: PublishGoalPageComponent },
+  { path: 'manage/:courseId/goals/:goalId', component: GoalDetailManagePageComponent },
+  { path: 'manage/:courseId/goals/:goalId/edit', component: EditGoalPageComponent },
 ];

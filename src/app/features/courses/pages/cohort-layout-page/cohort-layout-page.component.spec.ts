@@ -96,6 +96,22 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.textContent).toContain('Base de Datos I');
   });
 
+  it('passes the course name down to the navigation bar only when sticky', () => {
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-professor-nav .nav-course-name')).toBeNull();
+
+    fixture.componentInstance.isNavSticky.set(true);
+    fixture.detectChanges();
+
+    const navName = compiled.querySelector('app-cohort-professor-nav .nav-course-name');
+    expect(navName?.textContent?.trim()).toBe('Base de Datos I');
+  });
+
   it('explains in text that the access is read-only when the membership cannot write', () => {
     facade.setCohort(mockCohort);
     facade.setMembership({
@@ -152,83 +168,6 @@ describe('CohortLayoutPageComponent', () => {
     component.goBack();
 
     expect(lastNavigated).toEqual(['/courses']);
-  });
-
-  describe('custom invitation code modal', () => {
-    function compiled(): HTMLElement {
-      return fixture.nativeElement as HTMLElement;
-    }
-
-    function openWithWriteAccess(): void {
-      facade.setCohort(mockCohort);
-      facade.setMembership({
-        courseCohortId: mockCohort.id,
-        role: 'PROFESSOR',
-        canRead: true,
-        canWrite: true,
-      });
-      fixture.detectChanges();
-      compiled()
-        .querySelector<HTMLButtonElement>(
-          '[aria-label="Personalizar código de invitación"] button',
-        )!
-        .click();
-      fixture.detectChanges();
-    }
-
-    it('opens the modal prefilled with the current code from the header', () => {
-      openWithWriteAccess();
-
-      expect(compiled().querySelector('app-invitation-code-modal')).toBeTruthy();
-      expect(
-        compiled().querySelector<HTMLInputElement>('app-invitation-code-modal input')?.value,
-      ).toBe('BD-2026');
-    });
-
-    it('closes the modal once the code is saved', () => {
-      const save = vi
-        .spyOn(facade, 'setInvitationCode')
-        .mockImplementation((_code: string, onSaved?: () => void) => onSaved?.());
-      openWithWriteAccess();
-
-      fixture.componentInstance.saveInvitationCode('NUEVO-01');
-      fixture.detectChanges();
-
-      expect(save).toHaveBeenCalledTimes(1);
-      expect(save.mock.calls[0][0]).toBe('NUEVO-01');
-      expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
-    });
-
-    it('keeps the modal open and shows the error when saving fails', () => {
-      vi.spyOn(facade, 'setInvitationCode').mockImplementation(() =>
-        facade.saveCodeError.set('The invitation code is already in use by another Course Cohort'),
-      );
-      openWithWriteAccess();
-
-      fixture.componentInstance.saveInvitationCode('OCUPADO');
-      fixture.detectChanges();
-
-      expect(compiled().querySelector('app-invitation-code-modal')).toBeTruthy();
-      expect(compiled().textContent).toContain('already in use');
-    });
-
-    it('clears a stale error when the modal is opened again', () => {
-      facade.saveCodeError.set('error viejo');
-
-      openWithWriteAccess();
-
-      expect(facade.saveCodeError()).toBe('');
-    });
-
-    it('closes the modal when the route moves to another cohort', () => {
-      vi.spyOn(facade, 'loadCohort').mockImplementation(() => undefined);
-      openWithWriteAccess();
-
-      fixture.componentRef.setInput('cohortId', 'cohort-400');
-      fixture.detectChanges();
-
-      expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
-    });
   });
 
   describe('assignProfessor', () => {

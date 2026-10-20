@@ -27,7 +27,12 @@ function git(...gitArgs) {
 
 function changedFiles() {
   if (explicit.length > 0) return explicit;
-  if (stagedOnly) return git('diff', '--cached', '--name-only', '--diff-filter=ACMR');
+  if (stagedOnly) {
+    if (existsSync('.git/MERGE_HEAD')) {
+      return git('diff', '--cached', '--name-only', '--diff-filter=ACMR', 'MERGE_HEAD');
+    }
+    return git('diff', '--cached', '--name-only', '--diff-filter=ACMR');
+  }
   return [
     ...new Set([
       ...git('diff', '--name-only', '--diff-filter=ACMR', 'HEAD'),

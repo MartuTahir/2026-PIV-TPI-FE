@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { TPipe } from '../../i18n';
@@ -6,13 +14,18 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
 
 /**
  * Bottom tab bar that replaces the rail on small screens (≤ 820px). The secondary items of the
- * role sit behind a "more" button, so every section stays reachable without the sidebar.
+ * role sit behind a "more" button, so every section stays reachable without the sidebar. The
+ * "more" panel closes with Escape (focus back on its button) and with a click outside it.
  */
 @Component({
   selector: 'app-bottom-nav',
   standalone: true,
   imports: [RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown.escape)': 'closeMore(true)',
+    '(document:click)': 'onDocumentClick($event)',
+  },
   template: `
     <nav class="bottom-nav" [attr.aria-label]="'navbar.mainNav' | t">
       @for (item of items(); track item.path) {
@@ -29,6 +42,7 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
       }
       @if (secondary().length) {
         <button
+          #moreButton
           type="button"
           class="item"
           aria-controls="bottom-nav-more"
@@ -108,6 +122,13 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
       white-space: nowrap;
     }
 
+    /* OpenDyslexic runs wider: at 320px "Economía" overflowed its 64px slot. --fs-micro is the
+       smallest size token, so the glyphs shrink through font-size-adjust instead (styles.css reads
+       this variable) and the letter spacing the font relies on stays untouched. */
+    :host-context([data-dyslexia='on']) .item span {
+      --font-dyslexic-adjust: 0.44;
+    }
+
     .item:hover,
     .item[aria-current='page'] {
       color: var(--accent-primary);
@@ -170,10 +191,23 @@ export class BottomNavComponent {
   readonly items = input.required<readonly NavItem[]>();
   readonly secondary = input<readonly NavItem[]>([]);
   protected readonly moreOpen = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
 
   private readonly url = injectCurrentUrl();
 
   protected isActive(item: NavItem): boolean {
     return isNavItemActive(item, this.url());
+  }
+
+  /** Closes the "more" panel; with `restoreFocus`, focus goes back to the button that opened it. */
+  closeMore(restoreFocus = false): void {
+    if (!this.moreOpen()) return;
+    this.moreOpen.set(false);
+    if (restoreFocus) this.moreButton()?.nativeElement.focus();
+  }
+
+  onDocumentClick(event: Event): void {
+    if (!this.host.nativeElement.contains(event.target as Node)) this.closeMore();
   }
 }

@@ -1,0 +1,81 @@
+import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
+
+/**
+ * Help of each concept explained on the profile page. The texts live in the `profile.help.*`
+ * dictionaries. The evidence behind each text is in `help-sources.ts`, which only the spec reads,
+ * so it does not travel in the bundle.
+ */
+export const PROFILE_HELP_TOPICS: Readonly<
+  Record<
+    | 'password'
+    | 'google'
+    | 'secondaryEmail'
+    | 'totp'
+    | 'sessions'
+    | 'colorblind'
+    | 'dyslexia'
+    | 'notifications'
+    | 'signOut'
+    | 'trustedDevices',
+    HelpTopic
+  >
+> = {
+  password: {
+    id: 'password',
+    titleKey: 'profile.help.password.title',
+    stepKeys: [
+      'profile.help.password.step1',
+      'profile.help.password.step2',
+      'profile.help.password.step3',
+    ],
+  },
+  google: {
+    id: 'google',
+    titleKey: 'profile.help.google.title',
+    stepKeys: ['profile.help.google.step1', 'profile.help.google.step2'],
+  },
+  secondaryEmail: {
+    id: 'secondaryEmail',
+    titleKey: 'profile.help.secondaryEmail.title',
+    stepKeys: [
+      'profile.help.secondaryEmail.step1',
+      'profile.help.secondaryEmail.step2',
+      'profile.help.secondaryEmail.step3',
+    ],
+  },
+  totp: {
+    id: 'totp',
+    titleKey: 'profile.help.totp.title',
+    stepKeys: ['profile.help.totp.step1', 'profile.help.totp.step2', 'profile.help.totp.step3'],
+  },
+  colorblind: {
+    id: 'colorblind',
+    titleKey: 'profile.help.colorblind.title',
+    stepKeys: ['profile.help.colorblind.step1'],
+  },
+  dyslexia: {
+    id: 'dyslexia',
+    titleKey: 'profile.help.dyslexia.title',
+    stepKeys: ['profile.help.dyslexia.step1'],
+  },
+  notifications: {
+    id: 'notifications',
+    titleKey: 'profile.help.notifications.title',
+    stepKeys: ['profile.help.notifications.step1'],
+  },
+  trustedDevices: {
+    id: 'trustedDevices',
+    titleKey: 'profile.help.trustedDevices.title',
+    stepKeys: ['profile.help.trustedDevices.step1'],
+  },
+  signOut: {
+    id: 'signOut',
+    titleKey: 'profile.help.signOut.title',
+    stepKeys: ['profile.help.signOut.step1', 'profile.help.signOut.step2'],
+  },
+  sessions: {
+    id: 'sessions',
+    titleKey: 'profile.help.sessions.title',
+    stepKeys: ['profile.help.sessions.step1', 'profile.help.sessions.step2'],
+  },
+};

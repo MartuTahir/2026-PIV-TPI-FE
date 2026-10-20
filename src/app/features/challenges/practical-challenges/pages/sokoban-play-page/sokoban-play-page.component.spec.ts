@@ -220,7 +220,9 @@ describe('SokobanPlayPageComponent', () => {
       store.phase.set('loading');
       render();
 
-      expect(host().querySelector('.loading')!.textContent).toContain('Cargando el depósito');
+      expect(host().querySelector('generic-page-loading')!.textContent).toContain(
+        'Cargando el depósito',
+      );
       expect(host().querySelector('app-sokoban-board')).toBeNull();
       expect(host().querySelector('.play')!.getAttribute('aria-busy')).toBe('true');
     });

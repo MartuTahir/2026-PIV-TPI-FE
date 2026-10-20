@@ -62,6 +62,13 @@ export class TokenStoreService {
     () => this._claims()?.termsReacceptanceRequired ?? false,
   );
   readonly newerTermsAvailable = computed(() => this._claims()?.newerTermsAvailable ?? false);
+  /**
+   * A newer terms version is waiting that this account neither accepted nor dismissed, and
+   * nothing blocks it yet (a blocked account is sent to the gate instead). Drives the dots.
+   */
+  readonly termsNoticePending = computed(
+    () => this.newerTermsAvailable() && !this.termsReacceptanceRequired(),
+  );
   readonly termsEnforcementDate = computed(() => this._claims()?.termsEnforcementDate ?? null);
 
   constructor() {

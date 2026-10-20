@@ -175,11 +175,11 @@ describe('CourseChannelViewComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
 
-    const toggle = element.querySelector<HTMLInputElement>(
-      'app-chat-mute-toggle input[role="switch"]',
+    const toggle = element.querySelector<HTMLButtonElement>(
+      'app-chat-mute-toggle button.chat-mute',
     );
 
-    expect(toggle?.checked).toBe(true);
+    expect(toggle?.getAttribute('aria-pressed')).toBe('true');
     expect(element.querySelector('app-chat-mute-toggle [role="status"]')?.textContent).toContain(
       'Chat silenciado',
     );
@@ -192,7 +192,7 @@ describe('CourseChannelViewComponent', () => {
     fixture.componentInstance.mutedChange.subscribe(emitted);
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLInputElement>('app-chat-mute-toggle input[role="switch"]')
+      .querySelector<HTMLButtonElement>('app-chat-mute-toggle button.chat-mute')
       ?.click();
     fixture.detectChanges();
 
@@ -406,6 +406,26 @@ describe('CourseChannelViewComponent', () => {
       expect(element.querySelector('.channel__heading h2')?.textContent).toContain(
         'Canal del curso',
       );
+    });
+
+    it('binds maxlength of 2000 to the composer input', () => {
+      fixture.detectChanges();
+      const genericInput = (fixture.nativeElement as HTMLElement).querySelector('generic-input');
+      const nativeInput = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-input input',
+      );
+      const attr =
+        nativeInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('maxlength') ??
+        genericInput?.getAttribute('ng-reflect-maxlength');
+      expect(attr).toBe('2000');
+    });
+
+    it('allows sending when draft trimmed length is within 2000 chars even with trailing spaces', () => {
+      fixture.detectChanges();
+      fixture.componentInstance.draft.set('a'.repeat(2000) + '   ');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSend()).toBe(true);
     });
   });
 });

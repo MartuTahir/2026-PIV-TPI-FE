@@ -2,7 +2,9 @@ import {
   NOT_APPLICABLE_AMOUNT,
   abbreviateUuid,
   isNotApplicableAmount,
+  userNamesOf,
 } from './ai-consumption-users-format';
+import type { UserLookup } from '../../../data-access/user-lookup.service';
 
 describe('isNotApplicableAmount', () => {
   it('recognizes the sentinel the service sends for a professor amount', () => {
@@ -50,5 +52,40 @@ describe('abbreviateUuid', () => {
     // THEN: the head is under the ellipsis, the full id stays an attribute elsewhere
     expect(label).toContain('\u2026');
     expect(abbreviateUuid(UUID)).not.toBe(UUID);
+  });
+});
+
+describe('userNamesOf', () => {
+  const lookup = (id: string, firstNames: string, lastNames: string): UserLookup => ({
+    id,
+    firstNames,
+    lastNames,
+    email: null,
+  });
+
+  it('joins first and last names under the id that was asked for', () => {
+    // GIVEN
+    const users = new Map([['u-1', lookup('u-1', 'Ana María', 'Pérez')]]);
+
+    // WHEN
+    const names = userNamesOf(users);
+
+    // THEN
+    expect(names.get('u-1')).toBe('Ana María Pérez');
+  });
+
+  it('leaves out an account without any name, so the screen keeps its fallback', () => {
+    // GIVEN
+    const users = new Map([
+      ['u-1', lookup('u-1', '  ', '')],
+      ['u-2', lookup('u-2', '', 'Gómez')],
+    ]);
+
+    // WHEN
+    const names = userNamesOf(users);
+
+    // THEN
+    expect(names.has('u-1')).toBe(false);
+    expect(names.get('u-2')).toBe('Gómez');
   });
 });

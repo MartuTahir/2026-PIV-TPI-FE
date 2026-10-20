@@ -105,6 +105,22 @@ describe('roadmap-mapper', () => {
     expect(activity.available).toBe(false);
   });
 
+  it('carries the mark of a challenge the Motor archived (T-32.1, T-32.2)', () => {
+    const activity = backendNodeToActivity({
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE',
+      name: 'Desafío de Funciones',
+      sortOrder: 3,
+      mandatory: false,
+      challengeId: 'ch-old',
+      available: false,
+      challengeUnavailable: true,
+    });
+
+    expect(activity.challengeUnavailable).toBe(true);
+    expect(activity.available).toBe(false);
+  });
+
   it('carries the linked Courses material of a content node (HU-04)', () => {
     const linked = backendNodeToActivity({
       id: 'n-1',
@@ -413,6 +429,7 @@ describe('roadmap-mapper', () => {
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'group_restricted',
     ];
     for (const reason of known) {
       it(`keeps the known reason ${reason} on a locked node`, () => {

@@ -240,10 +240,12 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders general workspace actions without redundant title', () => {
+  it('renders the content header with the primary create action', () => {
     const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.textContent).not.toContain('Contenido del curso');
+    expect(compiled.querySelector('.content-header')).toBeTruthy();
+    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -311,6 +313,29 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
       'Visible',
     );
+  });
+
+  it('gives the student a way to their own badges of the course', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(a =>
+      a.textContent?.includes('Mis insignias'),
+    );
+
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
+  });
+
+  it('the professor reaches the badges from «Más acciones», not from the student link', () => {
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('Mis insignias');
   });
 
   it('hides the section visibility badge from students', () => {
@@ -538,7 +563,8 @@ describe('CohortGeneralPageComponent', () => {
     const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems.length).toBe(4);
+    expect(menuItems.length).toBe(5);
+    expect(menu.textContent).toContain('Reglas de la unidad');
     expect(menu.textContent).toContain('Configuración');
     expect(menu.textContent).toContain('Ver');
     expect(menu.textContent).not.toContain('Subir recursos');
@@ -831,11 +857,12 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
     // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    expect(compiled.textContent).toContain('Ver mapa del roadmap');
-    const badges = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button')).find(
-      button => button.textContent?.includes('Insignias del curso'),
-    );
-    expect(badges).toBeTruthy();
+    const component = emptyFixture.componentInstance;
+    expect(component.workspaceItems().map(item => item.label)).toEqual([
+      'Ver mapa del roadmap',
+      'Insignias del curso',
+    ]);
+    expect(compiled.textContent).toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

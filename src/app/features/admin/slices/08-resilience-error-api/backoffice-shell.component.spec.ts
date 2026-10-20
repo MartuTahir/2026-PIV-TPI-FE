@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { matchScreen } from '../../../../core/layout/navigation/backoffice-catalog';
@@ -10,6 +11,7 @@ import { Role } from '../../../../core/models/auth.model';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
+import { AdminCourseCatalogService } from '../../data-access/admin-course-catalog.service';
 import { BackofficeShellComponent } from './backoffice-shell.component';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { createErrorApiFixture } from './data-access/error-api.fixtures';
@@ -64,8 +66,9 @@ async function renderAt(
   return { shell, host: shell.nativeElement as HTMLElement };
 }
 
-const tabButtons = (host: HTMLElement): HTMLButtonElement[] =>
-  Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+/** The section links of the navigation tabs. */
+const tabButtons = (host: HTMLElement): HTMLAnchorElement[] =>
+  Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a.tpi-tab'));
 
 /** Visible name of a tab, without its counter. */
 function tabName(tab: HTMLElement): string {
@@ -116,22 +119,21 @@ describe('BackofficeShellComponent', () => {
 
       expect(host.querySelector('.group-label')).toBeNull();
       expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Solicitudes de acceso']);
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Usuarios']);
     });
 
     it('shows no tabs on the overview, where no group is active', async () => {
       const { host } = await renderAt('/admin', [allowing('all')]);
 
-      expect(host.querySelector('generic-tabs')).toBeNull();
-      expect(host.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
     it('keeps the group of a screen that hangs from one of its sections', async () => {
       const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
 
       expect(trail(host)).toContain('IA');
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Calibración']);
     });
 
@@ -145,7 +147,7 @@ describe('BackofficeShellComponent', () => {
         'Evolución del costo',
         'Usuarios y cursos',
       ]);
-      expect(host.querySelectorAll('generic-tabs').length).toBe(1);
+      expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
     it('keeps the AI group tabs as they were, without AI usage', async () => {
@@ -161,14 +163,14 @@ describe('BackofficeShellComponent', () => {
     it('keeps Dominios selected on the detail of a domain', async () => {
       const { host } = await renderAt('/admin/ai-consumption/domains/rag', [allowing('all')]);
 
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Dominios']);
     });
 
     it('selects the summary only on its own route, not on the screens below it', async () => {
       const { host } = await renderAt('/admin/ai-consumption/providers', [allowing('all')]);
 
-      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Saldo por proveedor']);
     });
 
@@ -180,6 +182,7 @@ describe('BackofficeShellComponent', () => {
           useValue: {
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes('GESTOR'),
             isAdmin: (): boolean => false,
+            userId: signal<string | null>(null),
           },
         },
       ]);
@@ -199,16 +202,36 @@ describe('BackofficeShellComponent', () => {
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
       const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
 
-      expect(tabButtons(host).map(tabName)).toEqual(['Panel docente']);
+      // A lone section needs no tab to be chosen: the breadcrumb already says where the user is.
+      expect(tabButtons(host)).toEqual([]);
+      expect(trail(host)).toBe('Backoffice / Monitoreo / Panel docente');
+      expect(host.textContent).not.toContain('Alertas');
     });
 
-    it('links the routed screen to the selected tab', async () => {
-      const { host } = await renderAt('/admin/alerts', [allowing('all')]);
-      const selected = tabButtons(host).find(tab => tab.getAttribute('aria-selected') === 'true');
-      const panel = host.querySelector('[role="tabpanel"]');
+    it('draws no tab bar when only one section of the group is left to the user', async () => {
+      // Parameters and system settings need editGlobalConfig, so the terms are left alone.
+      const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
 
-      expect(panel?.getAttribute('aria-labelledby')).toBe(selected?.id);
-      expect(selected?.getAttribute('aria-controls')).toBe(panel?.id);
+      expect(tabButtons(host)).toEqual([]);
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
+      expect(trail(host)).toBe('Backoffice / Configuración / Términos y Condiciones');
+    });
+
+    it('keeps the tab bar for a group with several sections', async () => {
+      const { host } = await renderAt('/admin/users', [allowing('all')]);
+
+      expect(tabButtons(host).length).toBeGreaterThan(1);
+    });
+
+    it('draws the sections as named page navigation with real links, not as panel tabs', async () => {
+      const { host } = await renderAt('/admin/alerts', [allowing('all')]);
+      const nav = host.querySelector('generic-nav-tabs nav');
+
+      expect(nav?.getAttribute('aria-label')).toBe('Secciones del grupo');
+      expect(host.querySelector('[role="tab"], [role="tabpanel"]')).toBeNull();
+      expect(tabButtons(host).every(tab => tab.getAttribute('href')?.startsWith('/admin'))).toBe(
+        true,
+      );
     });
 
     it('goes to a section when its tab is clicked', async () => {
@@ -221,6 +244,20 @@ describe('BackofficeShellComponent', () => {
       await shell.whenStable();
 
       expect(router.url).toBe('/admin/reports/builder');
+    });
+
+    it('keeps the current tab selected when a guard holds the navigation back', async () => {
+      const { shell, host } = await renderAt('/admin/audit', [allowing('all')]);
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(false);
+
+      tabButtons(host)
+        .find(tab => tabName(tab) === 'Constructor de reportes')
+        ?.click();
+      await shell.whenStable();
+      shell.detectChanges();
+
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
+      expect(selected.map(tabName)).toEqual(['Auditoría']);
     });
   });
 
@@ -290,7 +327,9 @@ describe('BackofficeShellComponent', () => {
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
       const { shell } = await openAt('/admin/parameters/PAR-01/history');
 
-      expect(trail(shell)).toBe('Backoffice / Configuración / Parámetros / Historial de PAR-01');
+      expect(trail(shell)).toBe(
+        'Backoffice / Configuración / Parámetros de cursos / Historial de PAR-01',
+      );
       expect(shell.querySelector('.tpi-current')?.getAttribute('aria-current')).toBe('page');
     });
 
@@ -298,6 +337,51 @@ describe('BackofficeShellComponent', () => {
       const { shell } = await openAt('/admin/users/new');
 
       expect(trail(shell)).toBe('Backoffice / Cuentas / Usuarios / Nuevo administrador');
+    });
+
+    describe('the course of the teacher panel', () => {
+      const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+
+      /** Opens the teacher panel of a course, with the names the catalog knows. */
+      async function openCourse(names: [string, string][]): Promise<HTMLElement> {
+        configure([
+          allowing('all'),
+          {
+            provide: AdminCourseCatalogService,
+            useValue: {
+              names: signal(new Map(names)),
+              entries: signal([]),
+              ensureLoaded: vi.fn(),
+            },
+          },
+        ]);
+        const router = TestBed.inject(Router);
+        const shellFixture = TestBed.createComponent(BackofficeShellComponent);
+        await router.navigateByUrl(`/admin/reports/teacher/${courseId}`);
+        shellFixture.detectChanges();
+        await answerHealth(shellFixture);
+        TestBed.inject(HttpTestingController)
+          .match(req => req.url.includes('course-cohorts'))
+          .forEach(req => req.flush({}));
+        await shellFixture.whenStable();
+        shellFixture.detectChanges();
+        return shellFixture.nativeElement as HTMLElement;
+      }
+
+      it('is named by its name in the breadcrumb, never by its identifier', async () => {
+        const shell = await openCourse([[courseId, 'Programación IV']]);
+
+        expect(trail(shell)).toBe('Backoffice / Monitoreo / Panel docente / Programación IV');
+        expect(shell.textContent).not.toContain(courseId);
+      });
+
+      it('says it has no name, instead of showing its identifier, when none can be read', async () => {
+        const shell = await openCourse([]);
+
+        expect(trail(shell)).toBe('Backoffice / Monitoreo / Panel docente / Curso sin nombre');
+        expect(shell.textContent).not.toContain(courseId);
+        expect(shell.textContent).not.toContain(courseId.slice(0, 8));
+      });
     });
 
     it('matchScreen_badlyEncodedSegment_returnsItRawInsteadOfThrowing', () => {

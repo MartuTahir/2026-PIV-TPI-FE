@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
@@ -51,111 +52,8 @@ import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
     SectionResourceListComponent,
     TPipe,
   ],
-  template: `
-    @if (fileOpenError()) {
-      <div class="resource-error">
-        <generic-callout tone="danger" [title]="'courses.resources.openErrorTitle' | t">
-          <p>{{ fileOpenError() }}</p>
-        </generic-callout>
-      </div>
-    }
-    @if (editNodes()) {
-      <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
-      <app-roadmap-section-nodes
-        [sectionTitle]="sectionTitle()"
-        [resources]="resources()"
-        (openResource)="openFileById($event)"
-        (removeResource)="removeResource($event)"
-      />
-    } @else {
-      @if (challengeNodes().length) {
-        <ul class="challenge-list">
-          @for (node of challengeNodes(); track node.id) {
-            <li>
-              <span class="node-icon" aria-hidden="true">
-                <generic-icon [name]="challengeIconName(node)" [size]="20" />
-              </span>
-              <span class="node-copy">
-                <generic-button
-                  class="node-title-link"
-                  variant="link"
-                  size="sm"
-                  [disabled]="opening()"
-                  (click)="openChallenge(node)"
-                >
-                  {{ node.name }}
-                </generic-button>
-                @if (challengeDetails(node); as details) {
-                  <span class="node-details">{{ details }}</span>
-                }
-              </span>
-            </li>
-          }
-        </ul>
-      }
-      <app-section-resource-list
-        [contents]="contents()"
-        [isLoading]="contentsResource.isLoading()"
-        [openingContentId]="openingContentId()"
-        [showCompletion]="showCompletion()"
-        [completionLabel]="completionLabel()"
-        [completionDescription]="completionDescription()"
-        [completionChecked]="completionChecked()"
-        [completionDisabled]="completionDisabled()"
-        (openFileRequested)="openFile($event)"
-        (completionRequested)="completionRequested.emit()"
-      />
-    }
-  `,
-  styles: `
-    .resource-error {
-      margin-top: 1rem;
-    }
-    .resource-error p {
-      margin: 0;
-    }
-    .challenge-list {
-      display: grid;
-      gap: var(--space-2);
-      margin: 0 0 0.75rem;
-      padding: 0;
-      list-style: none;
-    }
-    .challenge-list li {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      gap: var(--space-3);
-      padding: 0.65rem 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-    }
-    .node-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-    }
-    .node-copy {
-      display: grid;
-      min-width: 0;
-      gap: 0.15rem;
-    }
-    .node-title-link {
-      display: inline-flex;
-      max-width: 100%;
-      overflow: hidden;
-      color: var(--tpi-primary);
-      font-weight: 700;
-      text-decoration: underline;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .node-details {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-    }
-  `,
+  templateUrl: './section-resources-container.component.html',
+  styleUrl: './section-resources-container.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesContainerComponent {
@@ -163,6 +61,7 @@ export class SectionResourcesContainerComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
@@ -207,6 +106,23 @@ export class SectionResourcesContainerComponent {
       nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
       sectionId: unit.id,
       livesPolicy: node.livesPolicy,
+    });
+  }
+
+  /**
+   * Opens the challenge of a node read-only for whoever edits the course, with a way back to this
+   * section once the professor leaves the challenge.
+   * @param node the challenge node clicked in the roadmap nodes list
+   */
+  viewChallenge(node: Activity): void {
+    if (!node.challengeId) return;
+    void this.router.navigate(['/challenges', node.challengeId, 'view'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: this.courseCohortId(),
+        sectionId: this.courseSectionId(),
+        returnUrl: this.router.url,
+      },
     });
   }
 
@@ -260,6 +176,37 @@ export class SectionResourcesContainerComponent {
   /** «Añadir contenido → Desafío»: opens the node dialog of the section's roadmap nodes. */
   addChallenge(): void {
     this.nodes()?.addChallenge();
+  }
+
+  /**
+   * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
+   * the section is not a roadmap unit yet, so the card falls back to the resources page.
+   */
+  addContent(): boolean {
+    return this.nodes()?.addContent() ?? false;
+  }
+
+  /**
+   * Takes the teacher to the resources of the section to upload the one a new reading needs, with
+   * the way back to this page, where the node dialog opens again with the draft.
+   */
+  openSectionResources(): void {
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        'sections',
+        this.courseSectionId(),
+        'settings',
+      ],
+      { queryParams: { tab: 'resources', returnUrl: this.router.url } },
+    );
+  }
+
+  /** Opens the rules of the section's roadmap unit, as its own unit head used to. */
+  openUnitRules(): void {
+    this.nodes()?.openUnitRules();
   }
 
   /** Opens a file the roadmap nodes list points at by its content id. */

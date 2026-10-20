@@ -1,5 +1,6 @@
 import { formatDate, formatNumber, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
@@ -23,6 +24,7 @@ describe('toSystemSettings', () => {
       entry('SYS-03', 'yyyy-MM-dd'),
       entry('SYS-04', 'en-US'),
       entry('SYS-05', { minDays: 1, defaultDays: 14, maxDays: 90 }),
+      entry('SYS-06', ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
     ]);
 
     expect(settings).toEqual({
@@ -31,6 +33,8 @@ describe('toSystemSettings', () => {
       dateTimeFormat: 'yyyy-MM-dd',
       numberLocale: 'en-US',
       reportLimits: { minDays: 1, defaultDays: 14, maxDays: 90 },
+      institutionalDomains: ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com'],
+      institutionalDomain: 'institucion.edu',
     });
   });
 
@@ -39,10 +43,49 @@ describe('toSystemSettings', () => {
 
     expect(settings.language).toBe('es');
     expect(settings.dateTimeFormat).toBe('yyyy-MM-dd');
+    expect(settings.institutionalDomains).toEqual(DEFAULT_SYSTEM_SETTINGS.institutionalDomains);
+    expect(settings.institutionalDomain).toBe(DEFAULT_SYSTEM_SETTINGS.institutionalDomain);
+  });
+
+  it('keeps valid institutional domains and falls back on invalid ones', () => {
+    expect(toSystemSettings([entry('SYS-06', ['custom.edu.ar'])]).institutionalDomains).toEqual([
+      'custom.edu.ar',
+    ]);
+    expect(toSystemSettings([entry('SYS-06', 'custom.edu.ar')]).institutionalDomains).toEqual([
+      'custom.edu.ar',
+    ]);
+    expect(
+      toSystemSettings([entry('SYS-06', '["custom.edu.ar", "gmail.com"]')]).institutionalDomains,
+    ).toEqual(['custom.edu.ar', 'gmail.com']);
+    expect(
+      toSystemSettings([entry('SYS-06', ['  @CUSTOM.EDU.AR  ', '@GMAIL.COM'])])
+        .institutionalDomains,
+    ).toEqual(['custom.edu.ar', 'gmail.com']);
+    for (const invalid of [
+      '',
+      '   ',
+      'notadomain',
+      'user@domain.com',
+      'http://domain.com',
+      '192.168.1.1',
+      'dominio.123',
+      [],
+      ['invalid-domain'],
+    ]) {
+      expect(toSystemSettings([entry('SYS-06', invalid)]).institutionalDomains).toEqual(
+        DEFAULT_SYSTEM_SETTINGS.institutionalDomains,
+      );
+      expect(toSystemSettings([entry('SYS-06', invalid)]).institutionalDomain).toBe(
+        DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
+      );
+    }
   });
 
   it('ignores a blank text value', () => {
     expect(toSystemSettings([entry('SYS-03', '   ')]).dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
+    expect(toSystemSettings([entry('SYS-06', '   ')]).institutionalDomains).toEqual([
+      'institucion.edu',
+    ]);
   });
 
   it('answers the defaults when the body is not a list', () => {
@@ -84,6 +127,38 @@ describe('toSystemSettings', () => {
       });
     }
   });
+
+  it('skips items that are not objects instead of breaking every key', () => {
+    const settings = toSystemSettings([
+      null,
+      'SYS-01',
+      entry('SYS-03', 'yyyy-MM-dd'),
+    ] as unknown as SystemSetting[]);
+    expect(settings.dateTimeFormat).toBe('yyyy-MM-dd');
+    expect(settings.language).toBe(DEFAULT_SYSTEM_SETTINGS.language);
+  });
+
+  // Rejected by the backend too: other letters, quoted text, no date part or too long.
+  for (const pattern of [
+    'EEE dd/MM/yyyy',
+    "dd 'de' MM yyyy",
+    'HH:mm',
+    'foo',
+    `dd/MM/yyyy${' '.repeat(31)}`,
+  ]) {
+    it(`falls back to the default date format for "${pattern}"`, () => {
+      expect(toSystemSettings([entry('SYS-03', pattern)]).dateTimeFormat).toBe(
+        DEFAULT_SYSTEM_SETTINGS.dateTimeFormat,
+      );
+    });
+  }
+
+  // Accepted by the backend (SystemSettingRules), so the front must keep them, not the default.
+  for (const pattern of ['yyyy-MM-dd HH.mm', 'dd/MM/yyyy HH:mm:ss', 'dd/MM/yyyy hh:mm a']) {
+    it(`keeps the date format the backend accepts: ${pattern}`, () => {
+      expect(toSystemSettings([entry('SYS-03', pattern)]).dateTimeFormat).toBe(pattern);
+    });
+  }
 
   const invalidReportLimits: [string, unknown][] = [
     ['min above max', { minDays: 200, defaultDays: 30, maxDays: 180 }],
