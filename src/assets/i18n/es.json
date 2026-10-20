@@ -4596,6 +4596,28 @@
       "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     },
+    "appealResolution": {
+      "acceptTitle": "Aprobar el mensaje y publicarlo en la sala",
+      "acceptConsequence": "El mensaje se habilita en la sala de chat y se cierra el incidente.",
+      "acceptConfirm": "Confirmar y habilitar en la sala",
+      "rejectTitle": "Mantener el bloqueo del mensaje",
+      "rejectConsequence": "El mensaje sigue bloqueado y se confirma la sanción.",
+      "rejectConfirm": "Confirmar y mantener el bloqueo",
+      "commentLabel": "Fundamentación pedagógica del dictamen",
+      "commentHint": "Explicá tu decisión con entre 5 y 500 caracteres. El alumno que apeló recibe esta devolución.",
+      "commentPlaceholder": "Escribí la justificación pedagógica…",
+      "errorTooShort": "El comentario debe tener al menos 5 caracteres.",
+      "errorTooLong": "El comentario no puede superar los 500 caracteres.",
+      "cancel": "Cancelar",
+      "submitting": "Enviando dictamen…",
+      "errorTitle": "No se pudo enviar el dictamen",
+      "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
+      "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
+      "discardTitle": "¿Descartar la fundamentación?",
+      "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",
+      "discardConfirm": "Descartar y abrir",
+      "discardCancel": "Seguir escribiendo"
+    },
     "courseChannel": {
       "title": "Sala grupal",
       "statusActive": "Activo",

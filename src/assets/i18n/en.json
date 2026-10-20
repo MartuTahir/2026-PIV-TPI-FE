@@ -4595,6 +4595,28 @@
       "errorConflict": "A pending review already exists for this message.",
       "errorGeneric": "Could not send the request. Try again."
     },
+    "appealResolution": {
+      "acceptTitle": "Approve the message and publish it in the room",
+      "acceptConsequence": "The message is enabled in the chat room and the incident is closed.",
+      "acceptConfirm": "Confirm and enable in the room",
+      "rejectTitle": "Keep the message blocked",
+      "rejectConsequence": "The message stays blocked and the sanction is confirmed.",
+      "rejectConfirm": "Confirm and keep it blocked",
+      "commentLabel": "Teaching rationale for the verdict",
+      "commentHint": "Explain your decision in 5 to 500 characters. The student who appealed receives this feedback.",
+      "commentPlaceholder": "Write the teaching rationale…",
+      "errorTooShort": "The comment must have at least 5 characters.",
+      "errorTooLong": "The comment cannot exceed 500 characters.",
+      "cancel": "Cancel",
+      "submitting": "Sending verdict…",
+      "errorTitle": "The verdict could not be sent",
+      "errorAlreadyResolved": "This appeal was already resolved. Refresh the list to see the result.",
+      "errorGeneric": "The verdict could not be sent. Try again in a few seconds.",
+      "discardTitle": "Discard the rationale?",
+      "discardMessage": "You already wrote a rationale for another appeal. Opening this one discards what you wrote.",
+      "discardConfirm": "Discard and open",
+      "discardCancel": "Keep writing"
+    },
     "courseChannel": {
       "title": "Group room",
       "statusActive": "Active",
