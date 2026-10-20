@@ -1709,6 +1709,17 @@
       "unknown": "Estado no reconocido"
     }
   },
+  "repoCreating": {
+    "forChallenge": "Preparando tu intento de «{{ name }}»…",
+    "slow": "Está tardando más de lo normal, no cierres esta pantalla…",
+    "spinnerLabel": "Creando el repositorio",
+    "phrases": {
+      "preparing": "Hernán está preparando tu repositorio…",
+      "compiling": "Compilando sabiduría…",
+      "pouring": "Armando la plantilla…",
+      "almostThere": "Ya casi está…"
+    }
+  },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
     "catalog": "Catálogo de desafíos",
@@ -3228,7 +3239,12 @@
       "noResultsDescription": "Probá con otra búsqueda o tipo de pregunta.",
       "add": "Agregar",
       "added": "Agregada",
-      "pagination": "Paginación del banco de preguntas"
+      "pagination": "Paginación del banco de preguntas",
+      "categoryLabel": "Categoría",
+      "allCategories": "Todas",
+      "addAll": "Agregar todas las de este filtro",
+      "addingAll": "Agregando…",
+      "addAllFailed": "No se pudieron traer las preguntas del filtro. Probá de nuevo."
     },
     "modalities": {
       "manual": "Corrección manual",
@@ -7426,13 +7442,11 @@
     "waitNote": "El bazar del mercader medieval te aguarda"
   },
   "market": {
-    "title": "Mercado",
-    "open": "ABIERTO",
     "pressAction": "Pulsa",
     "enterShop": "o pulsa para entrar al Mercado",
     "openMarket": "o pulsa para abrir el Mercado",
-    "enterCta": "Entrar a la tienda 🏪",
-    "openCta": "Ir al Mercado 🏪"
+    "enterCta": "Entrar a la tienda",
+    "openCta": "Ir al Mercado"
   },
   "salesSummary": {
     "open": "Resumen de ventas",
@@ -13200,7 +13214,7 @@
     },
     "talk": {
       "next": "Seguir ▶",
-      "bye": "Chau 👋",
+      "bye": "Chau",
       "later": "Después",
       "notYet": "Todavía no",
       "annexOne": "{{ n }} anexo",
@@ -13218,7 +13232,8 @@
       "towerOpen": "Ya viste todo lo que necesitás. La torre «{{ title }}» está abierta: ¡andá a resolverla! ⚔️",
       "toTower": "Voy a la torre ⚔️",
       "quizPassed": "Mi desafío ya lo superaste. ¡Bien hecho! Si querés, podés intentarlo de nuevo.",
-      "retry": "Intentarlo de nuevo 🔁",
+      "retry": "Intentarlo de nuevo",
+      "annexAgain": "Releer {{ title }}",
       "quizOpen": "Ya viste todo lo que necesitás. ¿Te animás a resolver «{{ title }}»?",
       "toQuiz": "Ir al desafío 🚀",
       "kindTheoretical": "teórico",
@@ -13308,10 +13323,10 @@
     "whereIs": "¿Dónde está? 👀",
     "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
-    "repeat": "Repetir 🔁",
+    "repeat": "Repetir",
     "promptPress": "Pulsa",
     "promptTalkTo": "para hablar con {{ name }}",
-    "talk": "Hablar 💬",
+    "talk": "Hablar",
     "worldLoading": "Cargando…",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "noMandatory": "sin lecturas obligatorias",
@@ -13339,10 +13354,6 @@
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap"
-  },
-  "npcDialogue": {
-    "talkWith": "Charla con {{ name }}",
-    "close": "Esc ✕"
   },
   "roadmapLabels": {
     "biome": {
@@ -14318,6 +14329,18 @@
         "edit": {
           "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
           "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor"
+        },
+        "category": {
+          "name": {
+            "required": "Escribí un nombre para la categoría",
+            "too_long": "El nombre puede tener hasta 60 caracteres"
+          },
+          "name_taken": "Ya tenés una categoría con ese nombre",
+          "limit_reached": "Llegaste al máximo de 100 categorías. Borrá alguna para crear otra.",
+          "too_many": "Una pregunta puede estar en hasta 20 categorías"
+        },
+        "category_ids": {
+          "required": "Elegí las categorías de la pregunta"
         }
       },
       "content": {
@@ -14399,7 +14422,9 @@
       "type": "Tipo",
       "versionHeader": "Versión",
       "usage": "Uso",
-      "lastEdit": "Última edición"
+      "lastEdit": "Última edición",
+      "categories": "Categorías",
+      "actions": "Acciones"
     },
     "pager": {
       "defaultLabel": "Paginación",
@@ -14431,6 +14456,51 @@
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
       "discardFailed": "No se pudo dar de baja la pregunta"
+    },
+    "categories": {
+      "manage": "Categorías",
+      "title": "Categorías del banco",
+      "subtitle": "Son solo tuyas. Borrar una no borra sus preguntas.",
+      "filterLabel": "Categoría",
+      "all": "Todas",
+      "none": "Sin categoría",
+      "optionWithCount": "{{ name }} ({{ n }})",
+      "emptyFilter": "No hay preguntas con esta categoría",
+      "newLabel": "Nueva categoría",
+      "newPlaceholder": "Ej.: Angular moderno – signals",
+      "nameHint": "Hasta {{ max }} caracteres. No se puede repetir.",
+      "add": "Agregar",
+      "listLabel": "Tus categorías",
+      "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
+      "loadFailed": "No se pudieron cargar las categorías",
+      "countOne": "1 pregunta",
+      "countMany": "{{ n }} preguntas",
+      "rename": "Renombrar",
+      "renameAction": "Renombrar la categoría {{ name }}",
+      "renameLabel": "Nuevo nombre de {{ name }}",
+      "delete": "Borrar",
+      "deleteAction": "Borrar la categoría {{ name }}",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "created": "Se creó la categoría {{ name }}",
+      "renamed": "La categoría ahora se llama {{ name }}",
+      "deleted": "Se borró la categoría {{ name }}. Sus preguntas siguen en el banco.",
+      "deleteFailed": "No se pudo borrar la categoría. Probá de nuevo.",
+      "saveFailed": "No se pudo guardar la categoría. Probá de nuevo.",
+      "deleteConfirm": {
+        "title": "¿Borrar la categoría {{ name }}?",
+        "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
+        "confirm": "Borrar categoría"
+      },
+      "rowAction": "Categorías",
+      "assignTitle": "Categorías de la pregunta #{{ id }}",
+      "assignFailed": "No se pudieron guardar las categorías",
+      "pickerLabel": "Categorías de la pregunta",
+      "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
+      "chosenOne": "1 categoría elegida de {{ max }} posibles",
+      "chosenMany": "{{ n }} categorías elegidas de {{ max }} posibles",
+      "editorTitle": "Categorías",
+      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
     }
   },
   "theoryQuestion": {

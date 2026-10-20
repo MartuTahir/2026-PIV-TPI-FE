@@ -1,13 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   ElementRef,
   computed,
   effect,
   inject,
+  Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
@@ -15,6 +19,8 @@ import { filter, fromEvent, skip } from 'rxjs';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
+import { RepoCreatingOverlayComponent } from '../../../features/challenges/ui/repo-creating-overlay/repo-creating-overlay.component';
+import { ChallengeAttemptService } from '../../../features/roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
@@ -48,14 +54,24 @@ const TERMS_SYNC_MS = 60_000;
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
+    RepoCreatingOverlayComponent,
   ],
   template: `
-    <a class="skip-link" href="#main" (click)="skipToMain($event)">
+    <a
+      class="skip-link"
+      href="#main"
+      [attr.inert]="creatingRepo() ? '' : null"
+      (click)="skipToMain($event)"
+    >
       {{ 'navbar.skipToContent' | t }}
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell" [class.market-fixed-viewport]="marketFixedViewport()">
+    <div
+      class="shell"
+      [class.market-fixed-viewport]="marketFixedViewport()"
+      [attr.inert]="creatingRepo() ? '' : null"
+    >
       <app-sidebar [navigation]="navigation()" />
       <div class="shell-col">
         <app-topbar
@@ -95,10 +111,29 @@ const TERMS_SYNC_MS = 60_000;
       </span>
     </div>
 
-    <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />
+    <!-- TEMP: remove once cached-template integration lands -->
+    @if (creatingRepo()) {
+      <div class="repo-creating-host">
+        <app-repo-creating-overlay [challengeName]="creatingRepoName()" />
+      </div>
+    }
+
+    <app-bottom-nav
+      [items]="navigation().primary"
+      [secondary]="navigation().secondary"
+      [attr.inert]="creatingRepo() ? '' : null"
+    />
   `,
   styles: [
     `
+      /* Solid layer over the whole viewport: above the shell (z 100-101), the 3D world and the bottom nav. */
+      .repo-creating-host {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: var(--tpi-bg);
+      }
+
       :host {
         --shell-header-height: 3.5rem;
         /* Pages that run edge to edge (the arcade attempt) cancel these instead of repeating them. */
@@ -273,6 +308,10 @@ export class MainLayoutComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly router = inject(Router);
+  // TEMP: remove once cached-template integration lands
+  private readonly challengeAttempts = inject(ChallengeAttemptService);
+  protected readonly creatingRepo = this.challengeAttempts.creatingRepo;
+  protected readonly creatingRepoName = this.challengeAttempts.creatingRepoName;
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
@@ -338,7 +377,32 @@ export class MainLayoutComponent {
     };
   });
 
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  // TEMP: remove once cached-template integration lands
+  private focusBeforeOverlay: HTMLElement | null = null;
+
   constructor() {
+    // TEMP: remove once cached-template integration lands. The shell goes inert under the
+    // overlay, so remember where the focus was and bring it back when the overlay closes.
+    effect(() => {
+      const showing = this.creatingRepo();
+      untracked(() => {
+        if (showing) {
+          const active = this.document.activeElement;
+          this.focusBeforeOverlay =
+            active instanceof HTMLElement && active !== this.document.body ? active : null;
+          return;
+        }
+        const previous = this.focusBeforeOverlay;
+        this.focusBeforeOverlay = null;
+        if (previous) {
+          afterNextRender(() => previous.isConnected && previous.focus(), {
+            injector: this.injector,
+          });
+        }
+      });
+    });
     // An admin scheduling a version must reach people who are already inside: read the flag
     // again, silently, so the dots show up without a reload.
     this.termsSync.check();

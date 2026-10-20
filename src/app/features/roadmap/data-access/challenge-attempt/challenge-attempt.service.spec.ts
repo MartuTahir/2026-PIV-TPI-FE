@@ -13,7 +13,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HttpGenericService } from '../../../../core/http';
 import { OpenAttemptCommand } from './challenge-attempt.models';
-import { ChallengeAttemptService } from './challenge-attempt.service';
+import { CREATING_REPO_MAX_MS, ChallengeAttemptService } from './challenge-attempt.service';
 
 describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   let service: ChallengeAttemptService;
@@ -329,7 +329,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible'));
   });
 
-  it('uses the logged-in student id for different students (T-14.1)', () => {
+  it('uses the logged-in student id for different students (T-14.1)', async () => {
     currentUserSignal.set({ id: 'stu-alpha' });
     service.open(command);
 
@@ -352,6 +352,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       },
     });
 
+    // The second start is only accepted once the first navigation has settled.
+    await vi.waitFor(() => expect(service.creatingRepo()).toBe(false));
     currentUserSignal.set({ id: 'stu-beta' });
     service.open(command);
 
@@ -471,5 +473,158 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
+  });
+
+  // TEMP: remove once cached-template integration lands
+  describe('creatingRepo (loading overlay window)', () => {
+    const gateOk = (): void =>
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+
+    it('is false before and during the gate check, true only while the practical attempt is created', () => {
+      expect(service.creatingRepo()).toBe(false);
+      service.open(command);
+      expect(service.creatingRepo()).toBe(false);
+
+      gateOk();
+      expect(service.creatingRepo()).toBe(true);
+
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
+
+    it('stays true until the navigation to the attempt settles', async () => {
+      let finishNavigation!: (ok: boolean) => void;
+      navigate.mockReturnValue(new Promise<boolean>(resolve => (finishNavigation = resolve)));
+      service.open(command);
+      gateOk();
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      expect(service.opening()).toBe(false);
+      expect(service.creatingRepo()).toBe(true);
+
+      finishNavigation(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(service.creatingRepo()).toBe(false);
+    });
+
+    it('ignores a second start (e.g. Enter on the focused button) while the navigation is settling', () => {
+      navigate.mockReturnValue(new Promise<boolean>(() => undefined));
+      service.open(command);
+      gateOk();
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(service.opening()).toBe(false);
+
+      service.open(command);
+
+      httpTesting.expectNone(gateUrl);
+    });
+
+    it('exposes the challenge name while creating, and null when the command has none', () => {
+      service.open({ ...command, challengeName: 'test marti' });
+      gateOk();
+      expect(service.creatingRepoName()).toBe('test marti');
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
+
+    describe('safety cap', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      it('clears the flags at the cap when the POST never settles', () => {
+        service.open({ ...command, challengeName: 'test marti' });
+        gateOk();
+        httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+        expect(service.creatingRepo()).toBe(true);
+
+        vi.advanceTimersByTime(CREATING_REPO_MAX_MS - 1);
+        expect(service.creatingRepo()).toBe(true);
+        vi.advanceTimersByTime(1);
+
+        expect(service.creatingRepo()).toBe(false);
+        expect(service.creatingRepoName()).toBeNull();
+      });
+
+      it('clears the flags at the cap when the navigation never settles', () => {
+        navigate.mockReturnValue(new Promise<boolean>(() => undefined));
+        service.open(command);
+        gateOk();
+        httpTesting
+          .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+          .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+        expect(service.creatingRepo()).toBe(true);
+
+        vi.advanceTimersByTime(CREATING_REPO_MAX_MS);
+
+        expect(service.creatingRepo()).toBe(false);
+      });
+
+      it('leaves no timer behind after an error', () => {
+        service.open(command);
+        gateOk();
+        httpTesting
+          .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+          .flush({ type: '/errors/x', title: 'x', status: 409 }, { status: 409, statusText: 'x' });
+
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it('leaves no timer behind once the navigation settles', async () => {
+        service.open(command);
+        gateOk();
+        httpTesting
+          .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+          .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(service.creatingRepo()).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+      });
+
+      it('never starts the timer for a theoretical challenge', () => {
+        service.open({ ...command, nodeType: 'theoretical-challenge' });
+        gateOk();
+
+        expect(vi.getTimerCount()).toBe(0);
+        httpTesting
+          .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+          .flush({ attempt_id: 'att-2', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      });
+    });
+
+    it('goes back to false when the Motor refuses', () => {
+      service.open(command);
+      gateOk();
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush(
+          { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(service.creatingRepo()).toBe(false);
+    });
+
+    it('never turns on for a theoretical challenge', () => {
+      service.open({ ...command, nodeType: 'theoretical-challenge' });
+      gateOk();
+
+      expect(service.creatingRepo()).toBe(false);
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+        .flush({ attempt_id: 'att-2', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+    });
   });
 });

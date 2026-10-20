@@ -114,7 +114,7 @@ describe('challengeTalk', () => {
   it('a theoretical keeper offers a retry once the challenge is passed', () => {
     const last = challengeTalk(i18n, ctx({ passed: true })).at(-1)!;
     expect(last.text).toContain('ya lo superaste');
-    expect(last.options[0]).toEqual({ id: 'go', label: 'Intentarlo de nuevo 🔁' });
+    expect(last.options[0]).toEqual({ id: 'go', label: 'Intentarlo de nuevo' });
   });
 
   it('after an annex says where to see it again (the librarian) and what comes next', () => {
@@ -162,7 +162,7 @@ describe('librarianTalk', () => {
     expect(last.text).toContain('Tengo 1 anexo de la unidad para vos');
     expect(last.text).toContain('Tenés guardado 1 anexo:');
     expect(last.options.map(o => o.id)).toEqual(['annex:h', 'annex:a', 'bye']);
-    expect(last.options[1].label).toBe('🔁 📄 Anexo a');
+    expect(last.options[1].label).toBe('Releer 📄 Anexo a');
   });
 });
 

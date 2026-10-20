@@ -48,6 +48,17 @@ export const formatUsage = (i18n: I18nPort, count: number): string => {
 };
 
 /**
+ * HU110: the categories of a question as text, so they never depend on a color.
+ * @param i18n translation port, read in the active language
+ * @param item the question
+ * @returns its category names by name, or "Sin categoría"
+ */
+export const formatCategories = (i18n: I18nPort, item: TheoryItemSummary): string =>
+  item.categories?.length
+    ? item.categories.map(category => category.name).join(', ')
+    : i18n.t('theoryBankUi.categories.none');
+
+/**
  * Maps bank questions to table rows.
  * @param i18n translation port, read in the active language
  * @param items the questions to show
@@ -65,6 +76,7 @@ export const toBankRows = (
       number: item.versionNumber,
       total: item.totalVersions,
     }),
+    categories: formatCategories(i18n, item),
     usage: formatUsage(i18n, item.usedInContents),
     createdAt: formatBankDate(item.createdAt, i18n.locale()),
   }));
@@ -112,6 +124,7 @@ export class TheoryBankTableComponent {
       { key: 'itemId', header: '#', align: 'right', width: '72px' },
       { key: 'statement', header: header('statement') },
       { key: 'type', header: header('type'), width: '200px' },
+      { key: 'categories', header: header('categories'), width: '200px' },
       { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
       { key: 'usage', header: header('usage'), width: '200px' },
       { key: 'createdAt', header: header('lastEdit'), width: '180px' },

@@ -173,7 +173,7 @@ export type NpcAction = 'next' | 'go' | 'bye' | `annex:${string}`;
 
 export interface NpcLine {
   text: string;
-  options: { id: NpcAction; label: string }[];
+  options: { id: NpcAction; label: string; hidden?: boolean }[];
 }
 
 const t = (i18n: I18nPort, key: string, params?: Record<string, string | number>): string =>
@@ -190,7 +190,11 @@ export function npcName(i18n: I18nPort, character: NpcCharacter): string {
 }
 
 const next = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'next', label: t(i18n, 'next') });
-const bye = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'bye', label: t(i18n, 'bye') });
+const bye = (i18n: I18nPort): NpcLine['options'][0] => ({
+  id: 'bye',
+  label: t(i18n, 'bye'),
+  hidden: true,
+});
 
 const annexCount = (i18n: I18nPort, n: number): string =>
   t(i18n, n === 1 ? 'annexOne' : 'annexMany', { n });
@@ -350,7 +354,9 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
     options: [next(i18n)],
   };
   const pending = ctx.held.filter(a => !a.read);
-  const again = ctx.read.map(a => annexOption(a, `🔁 ${a.emoji} ${a.title}`));
+  const again = ctx.read.map(a =>
+    annexOption(a, t(i18n, 'annexAgain', { title: `${a.emoji} ${a.title}` })),
+  );
   if (pending.length === 0 && again.length === 0) {
     return [
       intro,
