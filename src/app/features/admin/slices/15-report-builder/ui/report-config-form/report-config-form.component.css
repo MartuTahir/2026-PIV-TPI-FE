@@ -14,8 +14,10 @@
   align-items: start;
 }
 
+/* minmax(0, 1fr): the default track grows to the widest child (the course search) and leaves the card. */
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
 }
 
