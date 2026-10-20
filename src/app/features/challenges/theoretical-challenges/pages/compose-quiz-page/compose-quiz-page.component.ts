@@ -89,6 +89,9 @@ import {
   parseBackendError,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
+import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
+import { formatCategories } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -218,6 +221,7 @@ export class ComposeQuizPageComponent {
   private readonly httpService = inject(HttpGenericService);
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);
+  private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
   /** Course context of the entry link: a roadmap node editor waits for this challenge. */
   private readonly authoringContext = readChallengeAuthoringContext(
@@ -248,6 +252,11 @@ export class ComposeQuizPageComponent {
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
   readonly bankSearchInput = signal('');
+  /** HU110: a category id, `NONE` for the questions without one, or undefined for every question. */
+  readonly bankCategory = signal<string | undefined>(undefined);
+  /** True while every question of the filter is being fetched to add them all. */
+  readonly addingAll = signal(false);
+  readonly addAllFailed = signal(false);
   /** Bank questions ticked to be added together, kept across pages. */
   readonly bankChecked = signal<ReadonlyMap<number, TheoryItemSummary>>(new Map());
   readonly submitting = signal(false);
@@ -403,6 +412,7 @@ export class ComposeQuizPageComponent {
           page: this.bankPage(),
           size: BANK_PAGE_SIZE,
           q: this.bankSearch(),
+          category: this.bankCategory(),
         })
       : undefined,
   );
@@ -424,6 +434,7 @@ export class ComposeQuizPageComponent {
     this.pageItems().map(summary => ({
       summary,
       typeLabel: this.typeLabel(summary.type),
+      categoriesLabel: formatCategories(this.i18n, summary),
       added: this.isSelected(summary.itemVersionId),
       checked: this.bankChecked().has(summary.itemVersionId),
       previewOpen: this.openPreviews().has(summary.itemVersionId),
@@ -434,9 +445,15 @@ export class ComposeQuizPageComponent {
   );
   readonly bankTotal = computed(() => this.lastBankPage()?.totalElements ?? 0);
   readonly bankIsEmpty = computed(
-    () => !this.bankType() && !this.bankSearch().trim() && this.lastBankPage()?.totalElements === 0,
+    () =>
+      !this.bankType() &&
+      !this.bankSearch().trim() &&
+      !this.bankCategory() &&
+      this.lastBankPage()?.totalElements === 0,
   );
-  readonly bankHasFilters = computed(() => !!this.bankSearch() || !!this.bankType());
+  readonly bankHasFilters = computed(
+    () => !!this.bankSearch() || !!this.bankType() || !!this.bankCategory(),
+  );
   readonly bankPageSize = BANK_PAGE_SIZE;
 
   readonly typeOptions = computed<GenericSelectOption[]>(() => {
@@ -447,6 +464,20 @@ export class ComposeQuizPageComponent {
     ];
   });
   readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
+
+  /** HU110: options of the category filter of the bank. */
+  readonly categoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
+      { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
+      ...categories.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+  readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore()));
@@ -641,7 +672,39 @@ export class ComposeQuizPageComponent {
     this.bankSearchInput.set('');
     this.bankSearch.set('');
     this.bankType.set(undefined);
+    this.bankCategory.set(undefined);
     this.bankPage.set(0);
+  }
+
+  /**
+   * HU110: filters the bank of the composer by category.
+   * @param value a category id, `NONE` or `ALL`
+   */
+  onCategoryChange(value: string): void {
+    this.bankCategory.set(value === ALL_CATEGORIES ? undefined : value);
+    this.bankPage.set(0);
+  }
+
+  /**
+   * HU110 (extra): adds every question of the active filter that is not in the quiz yet, across
+   * all its pages, not only the five on screen.
+   */
+  addAllOfFilter(): void {
+    if (this.addingAll()) return;
+    this.addingAll.set(true);
+    this.addAllFailed.set(false);
+    this.bankService
+      .fetchAll({ type: this.bankType(), q: this.bankSearch(), category: this.bankCategory() })
+      .subscribe({
+        next: items => {
+          this.addingAll.set(false);
+          this.addItems(items);
+        },
+        error: () => {
+          this.addingAll.set(false);
+          this.addAllFailed.set(true);
+        },
+      });
   }
 
   onTypeChange(value: string): void {

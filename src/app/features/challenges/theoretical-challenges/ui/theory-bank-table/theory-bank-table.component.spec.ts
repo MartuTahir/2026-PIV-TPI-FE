@@ -57,6 +57,7 @@ describe('TheoryBankTableComponent', () => {
       'statement',
       'type',
       'version',
+      'categories',
       'usage',
       'createdAt',
     ]);

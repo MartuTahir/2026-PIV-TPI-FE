@@ -10,6 +10,7 @@ import { expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
@@ -99,6 +100,10 @@ describe('ComposeQuizPageComponent', () => {
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
         { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
+        {
+          provide: ItemCategoryService,
+          useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
+        },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
