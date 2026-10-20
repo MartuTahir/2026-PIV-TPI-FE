@@ -29,6 +29,7 @@ import type { PrerequisiteMode, RuleGroup } from '../../data-access/roadmap/road
 import {
   MAX_RULE_DEPTH,
   describeRuleTree,
+  hasMinXp,
   isNestedRule,
   isRuleGroup,
   isValidMinXp,
@@ -146,7 +147,7 @@ const MODE_OPTIONS: { value: PrerequisiteMode; label: string }[] = [
                 {{ key('firstBody') | t }}
               </generic-callout>
             } @else {
-              @if (kind() === 'unit') {
+              @if (kind() === 'unit' && previousIds().length > 0) {
                 <div class="shortcut">
                   <generic-button variant="secondary" size="sm" (click)="selectAllPrevious()">
                     {{ 'rulesWizard.unit.allPrevious' | t }}
@@ -451,13 +452,14 @@ export class RulesWizardComponent {
   private readonly pickedXp = signal<string | null>(null);
 
   /**
-   * A saved rule with more levels of groups than the editor offers, or a unit rule with groups at
-   * all: it is shown, never rewritten.
+   * A saved rule the editor cannot say: more levels of groups than it offers, a unit rule with
+   * groups, or a node rule that asks for XP. It is shown, never rewritten.
    */
   readonly unsupported = computed(() => {
     const saved = this.rule();
     if (!saved) return false;
-    return ruleDepth(saved) > MAX_RULE_DEPTH || (this.kind() === 'unit' && isNestedRule(saved));
+    if (this.kind() === 'unit') return isNestedRule(saved);
+    return ruleDepth(saved) > MAX_RULE_DEPTH || hasMinXp(saved);
   });
 
   /** Saved rule split in what the editor handles: the nodes of the root and its groups. */
@@ -501,6 +503,13 @@ export class RulesWizardComponent {
     const typed = this.typedXp();
     return this.kind() === 'unit' && typed !== undefined && isValidMinXp(typed) ? typed : undefined;
   });
+
+  /** What «todas las anteriores» picks: the candidates that come before and can be required. */
+  protected readonly previousIds = computed(() =>
+    this.candidates()
+      .filter(candidate => !candidate.blocked && !candidate.misplaced)
+      .map(candidate => candidate.id),
+  );
 
   /** Whether groups can be built: node rules only (a unit rule stays flat). */
   readonly canGroup = computed(() => this.kind() === 'node' && this.candidates().length >= 2);
@@ -613,8 +622,10 @@ export class RulesWizardComponent {
 
   /** Dictionary key of the text for a rule the editor cannot change («Title» / «Body»). */
   protected unsupportedKey(part: 'Title' | 'Body'): string {
-    return this.kind() === 'unit'
-      ? `rulesWizard.unit.unsupported${part}`
+    if (this.kind() === 'unit') return `rulesWizard.unit.unsupported${part}`;
+    const saved = this.rule();
+    return saved && ruleDepth(saved) <= MAX_RULE_DEPTH && hasMinXp(saved)
+      ? `rulesWizard.xpUnsupported${part}`
       : `rulesWizard.unsupported${part}`;
   }
 
@@ -669,12 +680,14 @@ export class RulesWizardComponent {
    * stays on the button; the change is announced.
    */
   selectAllPrevious(): void {
-    const previous = this.candidates().filter(
-      candidate => !candidate.blocked && !candidate.misplaced,
-    );
-    this.picked.set(previous.map(candidate => candidate.id));
+    const previous = this.previousIds();
+    this.picked.set(previous);
     this.pickedMode.set('AND');
-    this.announcement.set(this.i18n.t('rulesWizard.unit.allPreviousDone', { n: previous.length }));
+    this.announcement.set(
+      previous.length === 1
+        ? this.i18n.t('rulesWizard.unit.allPreviousOne')
+        : this.i18n.t('rulesWizard.unit.allPreviousDone', { n: previous.length }),
+    );
   }
 
   /** Types in the minimum XP field. */
@@ -764,13 +777,14 @@ export class RulesWizardComponent {
     return false;
   }
 
-  /** A rule with groups in words: `Requiere: A y (B o C)`. */
+  /** A rule with groups or XP in words: `Requiere: A y (B o C)`, in unit words for a unit. */
   private treeText(rule: RuleGroup): string {
     const names = new Map(this.candidates().map(candidate => [candidate.id, candidate.name]));
     return describeRuleTree(
       rule,
       id => names.get(id) ?? id,
       (key, params) => this.i18n.t(key, params),
+      this.kind(),
     );
   }
 }

@@ -369,7 +369,11 @@ export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGr
 function readRule(dto: unknown): RuleNode | undefined {
   if (typeof dto !== 'object' || dto === null) return undefined;
   const candidate = dto as Record<string, unknown>;
-  if (typeof candidate['elementId'] === 'string' && !('operands' in candidate)) {
+  if (
+    typeof candidate['elementId'] === 'string' &&
+    !('operands' in candidate) &&
+    !('minXp' in candidate)
+  ) {
     return { elementId: candidate['elementId'] };
   }
   const op = candidate['op'];

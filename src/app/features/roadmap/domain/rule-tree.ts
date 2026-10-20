@@ -65,9 +65,17 @@ export function parseMinXp(text: string): number | undefined {
   return /^\d+$/.test(typed) ? Number(typed) : Number.NaN;
 }
 
-/** The rule of a node when it has groups; undefined for no rule or a flat one (read from the edges). */
+/**
+ * The rule of a node when it says more than its edges: it has groups or asks for XP. Undefined for
+ * no rule or a flat one without XP (read from the edges), so a rule with XP is never rewritten flat.
+ */
 export function combinedRuleOf(node: { rule?: RuleGroup }): RuleGroup | undefined {
-  return node.rule && isNestedRule(node.rule) ? node.rule : undefined;
+  return node.rule && needsRuleTree(node.rule) ? node.rule : undefined;
+}
+
+/** Whether any group of the rule, the root or a nested one, asks for a minimum XP. */
+export function hasMinXp(rule: RuleNode): boolean {
+  return isRuleGroup(rule) && (rule.minXp !== undefined || rule.operands.some(hasMinXp));
 }
 
 /** The rule as mode + prerequisites, or null when it has groups or a minimum XP a flat list would lose. */
@@ -155,33 +163,45 @@ export type RuleWords = Record<PrerequisiteMode, string>;
 
 /**
  * The rule in words, e.g. `A y (B o C)`: operands joined by the word of their group, a group
- * inside another one in parentheses. `labelOf` gives the name of a node.
+ * inside another one in parentheses. `labelOf` gives the name of a node. A group that asks for XP
+ * adds it after its operands (`B o C, al menos 100 XP`) through `xpOf`: the minimum is one more
+ * condition of the group, besides the operands.
  */
 export function formatRule(
   rule: RuleNode,
   labelOf: (elementId: string) => string,
   words: RuleWords,
+  xpOf?: (minXp: number) => string,
 ): string {
   const render = (node: RuleNode, isRoot: boolean): string => {
     if (!isRuleGroup(node)) return labelOf(node.elementId);
-    const text = node.operands.map(operand => render(operand, false)).join(` ${words[node.op]} `);
-    return isRoot || node.operands.length < 2 ? text : `(${text})`;
+    const parts = node.operands.map(operand => render(operand, false));
+    const text = parts.join(` ${words[node.op]} `);
+    if (xpOf === undefined || node.minXp === undefined) {
+      return isRoot || parts.length < 2 ? text : `(${text})`;
+    }
+    const withXp = parts.length > 0 ? `${text}, ${xpOf(node.minXp)}` : xpOf(node.minXp);
+    return isRoot || parts.length === 0 ? withXp : `(${withXp})`;
   };
   return render(rule, true);
 }
 
 /**
- * A rule with groups in words, as the editor and the rows show it: `Requiere: A y (B o C)`.
- * `translate` is the caller's `I18nPort.t`; `nameOf` gives the name of a node.
+ * A rule with groups or XP in words, as the editor and the rows show it: `Requiere: A y (B o C)`
+ * for a node, `Se abre al completar: A y (B o C), al menos 500 XP` for a unit. `translate` is the
+ * caller's `I18nPort.t`; `nameOf` gives the name of a node or unit.
  */
 export function describeRuleTree(
   rule: RuleGroup,
   nameOf: (id: string) => string,
   translate: (key: string, params?: I18nParams) => string,
+  kind: 'node' | 'unit' = 'node',
 ): string {
-  const text = formatRule(rule, nameOf, {
-    AND: translate('rulesWizard.group.and'),
-    OR: translate('rulesWizard.group.or'),
-  });
-  return translate('rulesWizard.node.requiresTree', { rule: text });
+  const text = formatRule(
+    rule,
+    nameOf,
+    { AND: translate('rulesWizard.group.and'), OR: translate('rulesWizard.group.or') },
+    minXp => translate('rulesWizard.group.atLeastXp', { xp: minXp }),
+  );
+  return translate(`rulesWizard.${kind}.requiresTree`, { rule: text });
 }

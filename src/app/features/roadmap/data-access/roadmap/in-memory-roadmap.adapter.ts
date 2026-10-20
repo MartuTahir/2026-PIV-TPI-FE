@@ -1,13 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
-import {
-  isNestedRule,
-  needsRuleTree,
-  ruleLeaves,
-  validateRule,
-  withoutElement,
-} from '../../domain/rule-tree';
+import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
@@ -267,7 +261,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       for (const other of roadmap.sections.flatMap(s => s.activities)) {
         if (!other.rule || !ruleLeaves(other.rule).includes(activityId)) continue;
         const pruned = withoutElement(other.rule, activityId);
-        if (isNestedRule(pruned)) other.rule = pruned;
+        if (needsRuleTree(pruned)) other.rule = pruned;
         else delete other.rule;
       }
       this.save(roadmap);
@@ -519,7 +513,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     ];
     node.prerequisiteMode = mode;
     // Only a nested rule is kept as a tree: a flat one is already the mode + the edges.
-    if (rule && isNestedRule(rule)) node.rule = structuredClone(rule);
+    if (rule && needsRuleTree(rule)) node.rule = structuredClone(rule);
     else delete node.rule;
     this.save(roadmap);
     return of({
@@ -533,7 +527,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   /** Whether the node has a rule with groups, which a flat edge edit would flatten. */
   private hasCombinedRule(roadmap: Roadmap, nodeId: string): boolean {
     const rule = this.node(roadmap, nodeId)?.rule;
-    return !!rule && isNestedRule(rule);
+    return !!rule && needsRuleTree(rule);
   }
 
   /**

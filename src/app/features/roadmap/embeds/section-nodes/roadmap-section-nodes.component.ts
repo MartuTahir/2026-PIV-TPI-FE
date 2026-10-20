@@ -68,7 +68,12 @@ import type {
   RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  describeRuleTree,
+  isNestedRule,
+  isRuleGroup,
+} from '../../domain/rule-tree';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -1434,6 +1439,15 @@ export class RoadmapSectionNodesComponent {
     this.i18n.lang();
     const unit = this.unit();
     if (!unit) return '';
+    if (unit.rule && isNestedRule(unit.rule)) {
+      const unitNames = new Map(this.store.sections().map(section => [section.id, section.name]));
+      return describeRuleTree(
+        unit.rule,
+        id => unitNames.get(id) ?? id,
+        (key, params) => this.i18n.t(key, params),
+        'unit',
+      );
+    }
     const required = new Set(unit.prerequisiteSectionIds ?? []);
     const names = this.store
       .sections()
