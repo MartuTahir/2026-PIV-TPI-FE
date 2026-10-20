@@ -52,22 +52,70 @@ describe('validateReportConfig', () => {
     expect(errors).toEqual(['PERIOD_REVERSED']);
   });
 
-  it('validateReportConfig_singleDayPeriod_isValid', () => {
-    // GIVEN: start and end on the same day is the shortest valid period
+  it('validateReportConfig_singleDayPeriod_returnsPeriodTooShort', () => {
+    // GIVEN a start and an end on the same day, one day below the 7-day minimum
     // WHEN
     const errors = validateReportConfig(validConfig({ from: '2026-09-30', to: '2026-09-30' }));
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_TOO_SHORT']);
+  });
+
+  it('validateReportConfig_exactly7Days_isValid', () => {
+    // GIVEN: 24 to 30 Sep 2026 is 7 calendar days, both ends included
+    // WHEN
+    const errors = validateReportConfig(validConfig({ from: '2026-09-24', to: '2026-09-30' }));
 
     // THEN
     expect(errors).toEqual([]);
   });
 
-  it('validateReportConfig_endInTheNextMonth_isValid', () => {
-    // GIVEN: a day-of-month lower than the start's must not be read as "before"
+  it('validateReportConfig_6Days_returnsPeriodTooShort', () => {
+    // GIVEN: one day less than the backend accepts (it answers 422 PERIOD_TOO_SHORT)
     // WHEN
-    const errors = validateReportConfig(validConfig({ from: '2026-09-30', to: '2026-10-01' }));
+    const errors = validateReportConfig(validConfig({ from: '2026-09-25', to: '2026-09-30' }));
 
     // THEN
-    expect(errors).toEqual([]);
+    expect(errors).toEqual(['PERIOD_TOO_SHORT']);
+  });
+
+  it('validateReportConfig_7DaysAcrossAMonthEnd_isValid', () => {
+    // GIVEN: a day-of-month lower than the start's must not be read as "before"
+    // WHEN
+    const valid = validateReportConfig(validConfig({ from: '2026-09-28', to: '2026-10-04' }));
+    const tooShort = validateReportConfig(validConfig({ from: '2026-09-28', to: '2026-10-03' }));
+
+    // THEN
+    expect(valid).toEqual([]);
+    expect(tooShort).toEqual(['PERIOD_TOO_SHORT']);
+  });
+
+  it('validateReportConfig_7DaysAcrossALeapDay_isValid', () => {
+    // GIVEN: 29 Feb 2024 counts as a day, so the 7th day is 3 Mar
+    // WHEN
+    const valid = validateReportConfig(validConfig({ from: '2024-02-26', to: '2024-03-03' }));
+    const tooShort = validateReportConfig(validConfig({ from: '2024-02-26', to: '2024-03-02' }));
+
+    // THEN
+    expect(valid).toEqual([]);
+    expect(tooShort).toEqual(['PERIOD_TOO_SHORT']);
+  });
+
+  it('validateReportConfig_7DaysAcrossAYearEnd_isValid', () => {
+    // GIVEN: days are counted on the calendar, not on the day of the month
+    // WHEN
+    const valid = validateReportConfig(
+      validConfig({ from: '2025-12-29', to: '2026-01-04' }),
+      '2027-12-31',
+    );
+    const tooShort = validateReportConfig(
+      validConfig({ from: '2025-12-29', to: '2026-01-03' }),
+      '2027-12-31',
+    );
+
+    // THEN
+    expect(valid).toEqual([]);
+    expect(tooShort).toEqual(['PERIOD_TOO_SHORT']);
   });
 
   it('validateReportConfig_severalProblems_returnsEveryError', () => {
@@ -147,6 +195,18 @@ describe('validateReportConfig', () => {
     expect(errors).toEqual(['PERIOD_FUTURE']);
   });
 
+  it('validateReportConfig_shortPeriodInTheFuture_returnsBothErrors', () => {
+    // GIVEN a 3-day period that starts after today
+    // WHEN
+    const errors = validateReportConfig(
+      validConfig({ from: '2026-11-01', to: '2026-11-03' }),
+      '2026-10-09',
+    );
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_TOO_SHORT', 'PERIOD_FUTURE']);
+  });
+
   it('validateReportConfig_endToday_isNotFuture', () => {
     // GIVEN today as the end date is the closest allowed day
     // WHEN
@@ -184,9 +244,20 @@ describe('validateReportConfig', () => {
     const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
 
     // THEN
-    expect(messages.length).toBe(6);
+    expect(messages.length).toBe(7);
     for (const message of messages) {
       expect(message.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  it('REPORT_CONFIG_ERROR_MESSAGES_periodTooShort_namesTheMinimumInDays', () => {
+    // GIVEN
+    // WHEN
+    const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
+
+    // THEN
+    expect(messages).toContain(
+      'El período debe cubrir al menos 7 días, contando el de inicio y el de fin.',
+    );
   });
 });
