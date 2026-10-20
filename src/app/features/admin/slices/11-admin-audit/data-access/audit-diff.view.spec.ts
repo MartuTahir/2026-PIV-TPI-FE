@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+
+import { AuditEntry } from './admin-audit.models';
+import {
+  changeSummary,
+  changedFieldCount,
+  diffRows,
+  hasChange,
+  isCreation,
+  valueText,
+} from './audit-diff.view';
+
+function entry(oldValue: unknown, newValue: unknown): AuditEntry {
+  return {
+    eventId: 'evt-1',
+    eventType: 'PARAMETER_CHANGED',
+    occurredAt: '2026-10-20T17:30:00Z',
+    oldValue,
+    newValue,
+  };
+}
+
+describe('audit diff view (S3-15)', () => {
+  describe('diffRows', () => {
+    it('diffRows_plainValues_answersOneLineWithBeforeAndAfter', () => {
+      // GIVEN
+      const before = 3;
+      const after = 5;
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([{ field: null, before: '3', after: '5', changed: true }]);
+    });
+
+    it('diffRows_twoObjects_comparesThemKeyByKeyWithTheKeysAsStored', () => {
+      // GIVEN
+      const before = { initialLives: 3, maxLives: 3 };
+      const after = { initialLives: 3, maxLives: 5 };
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([
+        { field: 'initialLives', before: '3', after: '3', changed: false },
+        { field: 'maxLives', before: '3', after: '5', changed: true },
+      ]);
+    });
+
+    it('diffRows_keyOnlyInTheOldValue_listsItLastAsRemoved', () => {
+      // GIVEN
+      const before = { average: 5, legacy: true };
+      const after = { average: 6 };
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([
+        { field: 'average', before: '5', after: '6', changed: true },
+        { field: 'legacy', before: 'true', after: null, changed: true },
+      ]);
+    });
+
+    it('diffRows_creation_hasNoBefore', () => {
+      // GIVEN
+      const before = null;
+      const after = { average: 5, dimension: 10 };
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows.every(row => row.before === null && row.changed)).toBe(true);
+      expect(rows.map(row => row.field)).toEqual(['average', 'dimension']);
+    });
+
+    it('diffRows_objectAgainstAPlainValue_comparesTheWholeValues', () => {
+      // GIVEN
+      const before = 'legacy';
+      const after = { average: 5 };
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([
+        { field: null, before: 'legacy', after: '{"average":5}', changed: true },
+      ]);
+    });
+
+    it('diffRows_sameValue_marksTheLineAsUnchanged', () => {
+      // GIVEN
+      const value = 'dd/MM/yyyy';
+
+      // WHEN
+      const rows = diffRows(value, value);
+
+      // THEN
+      expect(rows[0].changed).toBe(false);
+    });
+  });
+
+  describe('valueText', () => {
+    it('valueText_anyValue_readsItAsStored', () => {
+      expect(valueText('texto')).toBe('texto');
+      expect(valueText(0.7)).toBe('0.7');
+      expect(valueText(false)).toBe('false');
+      expect(valueText([1, 2])).toBe('[1,2]');
+      expect(valueText({ max_lives: 3 })).toBe('{"max_lives":3}');
+    });
+  });
+
+  describe('changeSummary', () => {
+    it('changeSummary_plainChange_answersBeforeAndAfter', () => {
+      expect(changeSummary(entry(3, 5))).toEqual({ before: '3', after: '5' });
+    });
+
+    it('changeSummary_creation_answersOnlyTheNewValue', () => {
+      expect(changeSummary(entry(null, 5))).toEqual({ before: null, after: '5' });
+    });
+
+    it('changeSummary_objectChange_answersNullSoTheRowCountsTheFields', () => {
+      expect(changeSummary(entry({ a: 1 }, { a: 2 }))).toBeNull();
+    });
+
+    it('changeSummary_longValue_clipsItForTheRow', () => {
+      // GIVEN
+      const long = 'x'.repeat(40);
+
+      // WHEN
+      const summary = changeSummary(entry(null, long));
+
+      // THEN
+      expect(summary?.after.length).toBe(24);
+      expect(summary?.after.endsWith('…')).toBe(true);
+    });
+
+    it('changeSummary_entryWithoutValues_answersNull', () => {
+      expect(changeSummary(entry(undefined, undefined))).toBeNull();
+    });
+  });
+
+  describe('hasChange, isCreation and changedFieldCount', () => {
+    it('hasChange_entryWithValues_isTrueAndWithoutThemFalse', () => {
+      expect(hasChange(entry(3, 5))).toBe(true);
+      expect(hasChange(entry(null, 5))).toBe(true);
+      expect(hasChange(entry(undefined, undefined))).toBe(false);
+    });
+
+    it('isCreation_onlyAnAfter_isTrue', () => {
+      expect(isCreation(entry(null, 5))).toBe(true);
+      expect(isCreation(entry(3, 5))).toBe(false);
+    });
+
+    it('changedFieldCount_objectChange_countsTheLinesThatChanged', () => {
+      expect(changedFieldCount(entry({ a: 1, b: 2 }, { a: 1, b: 3 }))).toBe(1);
+    });
+  });
+});

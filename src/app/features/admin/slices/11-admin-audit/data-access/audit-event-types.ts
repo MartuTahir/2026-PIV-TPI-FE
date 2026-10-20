@@ -9,6 +9,10 @@ const AUDIT_KEYS = 'admin.backoffice.audit';
 const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone }> = {
   PARAMETER_CHANGED: { labelKey: `${AUDIT_KEYS}.events.parameterChanged`, tone: 'gold' },
   PARAMETER_CONFIRMED: { labelKey: `${AUDIT_KEYS}.events.parameterConfirmed`, tone: 'success' },
+  PARAMETER_DEFINITION_CREATED: {
+    labelKey: `${AUDIT_KEYS}.events.parameterDefinitionCreated`,
+    tone: 'success',
+  },
   ADMIN_ASSIGNED: { labelKey: `${AUDIT_KEYS}.events.adminAssigned`, tone: 'success' },
   ADMIN_REVOKED: { labelKey: `${AUDIT_KEYS}.events.adminRevoked`, tone: 'danger' },
   ACCESS_APPROVED: { labelKey: `${AUDIT_KEYS}.events.accessApproved`, tone: 'success' },
@@ -46,7 +50,10 @@ export interface EventCategoryGroup {
 
 /** Event types of each group of the filter, in the order they are offered. */
 const EVENT_GROUPS: { group: string; types: string[] }[] = [
-  { group: 'parameters', types: ['PARAMETER_CHANGED', 'PARAMETER_CONFIRMED'] },
+  {
+    group: 'parameters',
+    types: ['PARAMETER_CHANGED', 'PARAMETER_CONFIRMED', 'PARAMETER_DEFINITION_CREATED'],
+  },
   {
     group: 'security',
     types: [

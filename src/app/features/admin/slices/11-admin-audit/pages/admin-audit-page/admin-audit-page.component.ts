@@ -20,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
@@ -38,6 +39,8 @@ import {
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
+import { eventLabelKey } from '../../data-access/audit-event-types';
+import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
@@ -72,6 +75,7 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
+    AuditChangeDrawerComponent,
   ],
   // The page owns the lookup, so the names it has read live as long as the page does.
   providers: [UserLookupService],
@@ -86,6 +90,7 @@ export class AdminAuditPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly format = inject(RegionalFormatService);
   protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -122,6 +127,41 @@ export class AdminAuditPageComponent {
     const error: unknown = this.auditResource.error();
     return error ? describeAuditError(error) : null;
   });
+
+  /** `eventId` of the entry whose before/after comparison is open in the drawer (S3-15). */
+  readonly openChangeId = signal<string | null>(null);
+
+  /** Entry of the open comparison; a new page that no longer holds it closes the drawer. */
+  readonly openChange = computed(
+    () => this.entries().find(entry => entry.eventId === this.openChangeId()) ?? null,
+  );
+
+  /** Drawer title: the current name of what changed, else its key. */
+  readonly openChangeTitle = computed(() => {
+    const entry = this.openChange();
+    const name = entry?.summaryLabel?.trim() ?? '';
+    return name !== '' ? name : (entry?.entityKey?.trim() ?? '');
+  });
+
+  /** Drawer subtitle: the event by its name and the moment, in the SYS-03 format. */
+  readonly openChangeSubtitle = computed(() => {
+    this.i18n.lang();
+    const entry = this.openChange();
+    if (!entry) {
+      return '';
+    }
+    const labelKey = eventLabelKey(entry.eventType);
+    const event = labelKey ? this.i18n.t(labelKey) : entry.eventType;
+    return `${event} · ${this.format.dateTime(entry.occurredAt)}`;
+  });
+
+  showChange(eventId: string): void {
+    this.openChangeId.set(eventId);
+  }
+
+  closeChange(): void {
+    this.openChangeId.set(null);
+  }
 
   /** Zero-based page of the library paginator, derived from the offset on screen. */
   readonly pageIndex = computed(() => Math.floor(this.offset() / AUDIT_PAGE_SIZE));

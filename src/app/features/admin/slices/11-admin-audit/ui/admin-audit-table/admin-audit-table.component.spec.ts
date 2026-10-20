@@ -1,15 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { formatDate } from '@angular/common';
 
 import en from '../../../../../../../assets/i18n/en.json';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import {
-  AUDIT_TIMESTAMP_FORMAT,
-  MISSING_VALUE,
-  resourceOf,
-} from '../../data-access/audit-entry.view';
+import { MISSING_VALUE, resourceOf } from '../../data-access/audit-entry.view';
 import { AdminAuditTableComponent, traceOf } from './admin-audit-table.component';
 
 const entry: AuditEntry = {
@@ -47,7 +43,7 @@ describe('AdminAuditTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminAuditTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditTableComponent);
     component = fixture.componentInstance;
@@ -63,13 +59,17 @@ describe('AdminAuditTableComponent', () => {
     // THEN: the rows hold what the ADMIN reads
     expect(component.rows()).toEqual([
       {
-        occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
+        eventId: 'evt-1',
+        // SYS-03 (dd/MM/yyyy HH:mm) in the SYS-02 zone: 15:00 UTC is 12:00 in Córdoba.
+        occurredAt: '26/09/2026 12:00',
         actor: 'usr-admin-1',
         role: 'Administrador',
         action: 'Cambio de parámetro',
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
         source: 'Backoffice',
+        change: '',
+        hasChange: false,
         correlationId: 'corr-1',
         trace: 'corr-1…',
       },
@@ -268,12 +268,106 @@ describe('AdminAuditTableComponent', () => {
   });
 });
 
+describe('AdminAuditTableComponent before/after (S3-15)', () => {
+  let fixture: ComponentFixture<AdminAuditTableComponent>;
+  const change: AuditEntry = {
+    ...entry,
+    entityKey: 'PAR-13',
+    summaryLabel: 'Intentos por desafío',
+    oldValue: 3,
+    newValue: 5,
+  };
+
+  const render = (entries: AuditEntry[]): HTMLElement => {
+    fixture.componentRef.setInput('entries', entries);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditTableComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AdminAuditTableComponent);
+  });
+
+  it('plainChange_showsTheCurrentNameAndBeforeArrowAfter', () => {
+    // GIVEN a parameter that went from 3 to 5
+
+    // WHEN
+    const element = render([change]);
+
+    // THEN
+    const [row] = fixture.componentInstance.rows();
+    expect(row['resource']).toBe('Intentos por desafío');
+    expect(row['change']).toBe('3 → 5');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('3 → 5');
+  });
+
+  it('creation_showsOnlyTheNewValue', () => {
+    // GIVEN
+    const created: AuditEntry = { ...change, oldValue: null, newValue: 'dd/MM/yyyy' };
+
+    // WHEN
+    render([created]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Nuevo: dd/MM/yyyy');
+  });
+
+  it('objectChange_countsTheFieldsThatChanged', () => {
+    // GIVEN
+    const objectChange: AuditEntry = {
+      ...change,
+      oldValue: { initialLives: 3, maxLives: 3 },
+      newValue: { initialLives: 3, maxLives: 5 },
+    };
+
+    // WHEN
+    render([objectChange]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Campos que cambiaron: 1');
+  });
+
+  it('viewChangeButton_click_emitsTheEventIdOfTheEntry', () => {
+    // GIVEN
+    const requested: string[] = [];
+    fixture.componentInstance.changeRequested.subscribe(id => requested.push(id));
+    const element = render([change]);
+
+    // WHEN
+    const button = element.querySelector<HTMLButtonElement>('button.view-change');
+    button?.click();
+
+    // THEN
+    expect(button?.textContent?.trim()).toBe('Ver cambio');
+    expect(button?.getAttribute('aria-label')).toBe('Ver el cambio de Intentos por desafío');
+    expect(requested).toEqual(['evt-1']);
+  });
+
+  it('entryWithoutValues_offersNoComparisonAndShowsTheSource', () => {
+    // GIVEN an entry of an older backend, without before/after
+
+    // WHEN
+    const element = render([entry]);
+
+    // THEN
+    expect(element.querySelector('button.view-change')).toBeNull();
+    expect(element.querySelector('.cell-sub:not(.change)')).not.toBeNull();
+  });
+});
+
 describe('AdminAuditTableComponent in English', () => {
   it('rowsAndColumns_englishActive_followTheLanguage', async () => {
     // GIVEN
     await TestBed.configureTestingModule({
       imports: [AdminAuditTableComponent],
-      providers: [{ provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) }],
+      providers: [
+        { provide: I18nPort, useValue: new FakeI18nPort(flatten(en)) },
+        provideSystemSettingsTesting(),
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(AdminAuditTableComponent);
     fixture.componentRef.setInput('entries', [{ ...entry, role: 'MS', actorId: 'SYSTEM' }]);
@@ -298,6 +392,19 @@ describe('AdminAuditTableComponent in English', () => {
 });
 
 describe('resourceOf', () => {
+  it('resourceOf_entityKey_winsOverThePayload', () => {
+    // GIVEN / WHEN / THEN
+    expect(resourceOf({ ...entry, entityKey: 'PAR-12', payload: { resource: 'other' } })).toBe(
+      'PAR-12',
+    );
+  });
+
+  it('resourceOf_snakeCasePayloadKeys_areReadAsStored', () => {
+    // GIVEN / WHEN / THEN
+    expect(resourceOf({ ...entry, payload: { param_key: 'PAR-03' } })).toBe('PAR-03');
+    expect(resourceOf({ ...entry, payload: { target_key: 'cred-7' } })).toBe('cred-7');
+  });
+
   it('resourceOf_targetKeyOnly_usesTargetKey', () => {
     // GIVEN / WHEN / THEN
     expect(resourceOf({ ...entry, payload: { targetKey: 'cred-42' } })).toBe('cred-42');

@@ -50,7 +50,7 @@ describe('audit event types', () => {
     const options = GROUPED_EVENT_CATEGORIES.flatMap(category => category.events);
 
     // WHEN / THEN
-    expect(options.length).toBe(13);
+    expect(options.length).toBe(14);
     for (const option of options) {
       expect(option.labelKey).toBe(eventLabelKey(option.value) ?? '');
       expect(typeof textOf(option.labelKey, es)).toBe('string');

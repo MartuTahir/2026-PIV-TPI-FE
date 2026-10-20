@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
@@ -123,6 +124,7 @@ describe('AdminAuditPageComponent', () => {
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
       ],
     })
       // The lookup is provided by the page itself: swap it for a stub that records the ids asked.
@@ -161,6 +163,59 @@ describe('AdminAuditPageComponent', () => {
     expect(capturedQuery?.()).toEqual({ filters: EMPTY_AUDIT_FILTERS, offset: 0 });
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  describe('before/after drawer (S3-15)', () => {
+    const change: AuditEntry = {
+      ...entry,
+      entityKey: 'PAR-13',
+      summaryLabel: 'Intentos por desafío',
+      oldValue: 3,
+      newValue: 5,
+    };
+
+    it('showChange_entryOfThePage_opensTheDrawerWithItsNameAndMoment', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+
+      // WHEN
+      element().querySelector<HTMLButtonElement>('button.view-change')?.click();
+      fixture.detectChanges();
+
+      // THEN
+      const page = fixture.componentInstance;
+      expect(page.openChange()?.eventId).toBe('evt-1');
+      expect(page.openChangeTitle()).toBe('Intentos por desafío');
+      expect(page.openChangeSubtitle()).toBe('Cambio de parámetro · 26/09/2026 12:00');
+      expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
+    });
+
+    it('closeChange_openDrawer_closesIt', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+      fixture.componentInstance.showChange('evt-1');
+      fixture.detectChanges();
+
+      // WHEN
+      fixture.componentInstance.closeChange();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChange()).toBeNull();
+    });
+
+    it('openChange_pageWithoutTheEntry_closesTheDrawer', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [change], total: 1, nextOffset: null } });
+      fixture.componentInstance.showChange('evt-1');
+
+      // WHEN
+      resource.setValue({ items: [{ ...change, eventId: 'evt-2' }], total: 1, nextOffset: null });
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.openChange()).toBeNull();
+    });
   });
 
   it('init_pageLoaded_rendersTableAndRange', async () => {
