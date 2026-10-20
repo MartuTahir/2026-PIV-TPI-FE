@@ -14,18 +14,30 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  max-width: 55rem;
-  margin-inline: auto;
   padding-block: var(--space-4);
+}
+
+/*
+ * Goal and rules on the left, progress and the student's part on the right: fits the screen.
+ * The right card keeps its width and the left one takes all the space the page has left.
+ */
+.detail-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(31.5rem, 40%);
+  gap: var(--space-4);
+}
+
+/* Stacked only where the market scrolls (MARKET_FIXED_VIEWPORT_QUERY): on its desktop viewport the
+   two cards stay side by side, the only layout that fits the screen. */
+@media (width <= 900px), (height <= 600px) {
+  .detail-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .head-block {
   display: grid;
   gap: var(--space-2);
-}
-
-.page-head {
-  min-width: 0;
 }
 
 .page-title {
@@ -52,10 +64,9 @@
   font-size: var(--fs-h2);
 }
 
-.subtitle {
-  max-width: 64ch;
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-text-secondary);
+/* Inside the card the title sits between the badges and the description. */
+.card-title {
+  margin-top: var(--space-3);
 }
 
 .loading {
@@ -63,7 +74,8 @@
   gap: var(--space-4);
 }
 
-.summary-card {
+.summary-card,
+.side-card {
   display: block;
 }
 
@@ -90,9 +102,16 @@
 .block {
   display: grid;
   gap: var(--space-2);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border);
+}
+
+/* The first section heads its card: no divider above it. */
+.side-card .block:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .section-title {
@@ -183,4 +202,15 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: var(--space-3);
+}
+
+/* Desktop market viewport, as in the showcase, the shop and the orders: the shell stops scrolling
+   and the page takes what its header leaves; the fit directive zooms it into that room. Past the
+   smallest zoom it scrolls inside instead of cutting anything off. */
+@media (width > 900px) and (height > 600px) {
+  :host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+  }
 }

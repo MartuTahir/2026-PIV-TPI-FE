@@ -8,6 +8,7 @@
    row has the same height whatever its content. */
 .goal-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
 }
 
@@ -18,16 +19,65 @@
   height: 100%;
 }
 
+/* Always one line: the card measures it and moves the tags that do not fit into "[...]". Its
+   width never depends on the tags (inline-size containment), so every card keeps the same width;
+   it does not clip, so the tooltip of "[...]" can open above the line. */
 .badges {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  contain: inline-size;
+
+  /* As tall as the kit's small button of "…" (2rem), whether a card shows it or not: the titles of
+     every card stay on the same line. */
+  min-height: 2rem;
+}
+
+.badges > * {
+  flex-shrink: 0;
+}
+
+/* A flex box, not a line of text: "…" keeps the height of the other tags. */
+.more-tags {
+  display: flex;
+}
+
+/* The tags left out, drawn as the same kit badges. The panel opens above the tags line and never
+   gets wider than it; its bottom padding bridges the gap, so the pointer can move onto it
+   (WCAG 1.4.13). */
+.more-panel {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: var(--z-tooltip);
+  width: max-content;
+  max-width: 100%;
+  padding-bottom: var(--space-2);
+}
+
+.more-panel[hidden] {
+  display: none;
+}
+
+.more-box {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  align-items: center;
+  padding: var(--space-2);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-card);
 }
 
-/* The kit tooltip is inline by default; the title needs the full width of the card. */
+/* The kit tooltip is inline by default; the title needs the full width of the card. The bubble
+   inherits overflow-wrap: a title without spaces breaks inside it instead of running out of it. */
 .title-tip {
   display: block;
+  overflow-wrap: anywhere;
 }
 
 /* The title always takes two lines: a short one keeps the space and a long one is cut, so the
@@ -54,10 +104,13 @@
   line-height: 1.3;
 }
 
+/* A taller card in the row (badges on two lines) leaves room in the others: it goes above the
+   progress, so the dates sit right on the button and the buttons still line up across cards. */
 .progress-block {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin-top: auto;
 }
 
 .progress-labels {
@@ -104,7 +157,6 @@
 
 .card-actions {
   display: flex;
-  margin-top: auto;
 }
 
 .detail-link {

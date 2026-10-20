@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { ContributionState } from '../../data-access/goal-contribution-submission.service';
 
 const STATUS = 'marketplace.goals.student.contribute.status';
@@ -27,18 +28,20 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
 @Component({
   selector: 'app-goal-contribution-status',
   imports: [GenericButton, GenericCallout, TPipe],
+  // Focusable from code: the page moves the focus here when the status replaces the form.
+  host: { tabindex: '-1' },
   template: `
     @let s = state();
     <generic-callout [tone]="tone()" [title]="titleKey() | t" [live]="true">
       @if (s.phase === 'failed') {
         <p>{{ s.message }}</p>
       } @else {
-        <p>{{ bodyKey() | t: { amount: amount(), requested: s.requestedAmount } }}</p>
+        <p>{{ bodyKey() | t: { amount: amountText(), requested: requestedText() } }}</p>
         @if (adjusted()) {
           <p>
             {{
               'marketplace.goals.student.contribute.status.adjusted'
-                | t: { amount: amount(), requested: s.requestedAmount }
+                | t: { amount: amountText(), requested: requestedText() }
             }}
           </p>
         }
@@ -66,6 +69,8 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalContributionStatusComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly state = input.required<ContributionState>();
 
   /** Sends the failed attempt again with the same idempotency key. */
@@ -79,6 +84,11 @@ export class GoalContributionStatusComponent {
   readonly bodyKey = computed(() => `${STATUS}.${this.state().phase}`);
   /** Amount the student really contributes: the backend may lower the requested one (D13). */
   readonly amount = computed(() => this.state().effectiveAmount ?? this.state().requestedAmount);
+  /** Both amounts grouped by thousands in the active language ("10.000"). */
+  readonly amountText = computed(() => formatCoinAmount(this.i18n, this.amount()));
+  readonly requestedText = computed(() =>
+    formatCoinAmount(this.i18n, this.state().requestedAmount),
+  );
   readonly adjusted = computed(() => {
     const s = this.state();
     return (

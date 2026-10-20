@@ -37,12 +37,12 @@ describe('GoalStudentCardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the confirmed progress, contributors and time left', () => {
+  it('shows the confirmed progress and time left, not the contributors', () => {
     const text = native().textContent ?? '';
     expect(text).toContain('Escudo para el parcial');
-    expect(text).toContain('400 de 1000 monedas');
+    expect(text).toContain('400 de 1.000 monedas');
     expect(text).toContain('40%');
-    expect(text).toContain('4 aportantes');
+    expect(text).not.toContain('aportantes');
     expect(text).toContain('quedan 3 días');
   });
 
@@ -92,7 +92,7 @@ describe('GoalStudentCardComponent', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('40');
     expect(bar?.getAttribute('aria-valuemin')).toBe('0');
     expect(bar?.getAttribute('aria-valuemax')).toBe('100');
-    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1000 monedas (40%)');
+    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1.000 monedas (40%)');
     expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
   });
 
