@@ -169,6 +169,28 @@ export interface DomainsConsumption {
   items: DomainConsumption[];
 }
 
+/**
+ * The ranking with every domain of the closed list: the service only sends the domains with calls,
+ * so the missing ones are added in zero, after the ones that came and in the order of the list.
+ *
+ * @param items domains as the service sent them, sorted by cost.
+ * @returns the same items followed by the domains without usage.
+ */
+export function withAllDomains(items: readonly DomainConsumption[]): DomainConsumption[] {
+  const present = new Set(items.map(item => item.domain));
+  const missing = AI_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
+    domain,
+    calls: 0,
+    tokensIn: 0,
+    tokensOut: 0,
+    costUsd: '0.0000',
+    avgCostPerCallUsd: '0.0000',
+    errors: 0,
+    errorRatePct: '0.00',
+  }));
+  return [...items, ...missing];
+}
+
 /** Latency of the calls of a domain, in milliseconds. */
 export interface LatencyMs {
   p50: number;

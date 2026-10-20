@@ -13,14 +13,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalBenefitType, GoalSummary } from '../../data-access/course-goals-manage.models';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import {
   GOAL_STATUS_TONE,
-  formatGoalAmount,
   goalActionsFor,
-  goalDeadlineText,
+  goalClosingDate,
 } from '../../data-access/goal-manage-display';
+import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 
 /** Art of the benefit a goal grants: the summary carries no item image, only its kind. */
 export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: Tone }> = {
@@ -226,15 +227,13 @@ export class GoalRowComponent {
     () => this.overTargetPercent() ?? this.goal().progressPercent,
   );
 
-  protected readonly confirmedAmount = computed(() => {
-    this.i18n.lang();
-    return formatGoalAmount(this.i18n, this.goal().confirmedAmount);
-  });
+  protected readonly confirmedAmount = computed(() =>
+    formatCoinAmount(this.i18n, this.goal().confirmedAmount),
+  );
 
-  protected readonly targetAmount = computed(() => {
-    this.i18n.lang();
-    return formatGoalAmount(this.i18n, this.goal().targetAmount);
-  });
+  protected readonly targetAmount = computed(() =>
+    formatCoinAmount(this.i18n, this.goal().targetAmount),
+  );
 
   protected readonly contributorsText = computed(() => {
     this.i18n.lang();
@@ -247,9 +246,15 @@ export class GoalRowComponent {
     );
   });
 
+  /** Closing date and, while the goal is OPEN, the time left worded like the card and the detail. */
   protected readonly deadline = computed(() => {
     this.i18n.lang();
-    return goalDeadlineText(this.i18n, this.goal(), this.now());
+    const goal = this.goal();
+    const remaining = goalRemainingTimeText(goal, this.now());
+    return {
+      date: goalClosingDate(this.i18n, goal.closesAt),
+      remaining: remaining ? this.i18n.t(remaining.key, remaining.params) : null,
+    };
   });
 
   /** Each action repeats its label on every row; the goal title tells them apart. */

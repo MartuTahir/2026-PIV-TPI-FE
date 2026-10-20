@@ -232,6 +232,14 @@ describe('SectionSettingsPageComponent', () => {
     );
   });
 
+  it('explains the access restrictions next to their heading, not inside it', () => {
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('.restrictions-footer');
+    const trigger = footer?.querySelector('.title-row app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Restricciones de acceso');
+    expect(footer?.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('synchronizes the resources state from the route tab without an effect', () => {
     fixture.componentRef.setInput('tab', 'resources');
     fixture.detectChanges();

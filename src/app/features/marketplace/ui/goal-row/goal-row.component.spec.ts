@@ -96,9 +96,7 @@ describe('GoalRowComponent', () => {
     expect(root.querySelector('[role="progressbar"]')?.getAttribute('aria-valuetext')).toBe('30%');
     expect(squash(root.querySelector('.contributors')?.textContent)).toBe('4 aportantes');
     expect(root.querySelector('.closing .date')?.textContent?.trim()).toBe(closesAt);
-    expect(root.querySelector('.closing .remaining')?.textContent?.trim()).toBe(
-      '30 días restantes',
-    );
+    expect(root.querySelector('.closing .remaining')?.textContent?.trim()).toBe('quedan 30 días');
   });
 
   it('counts a single contributor in singular', async () => {

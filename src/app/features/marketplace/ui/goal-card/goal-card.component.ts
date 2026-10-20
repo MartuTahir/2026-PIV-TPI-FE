@@ -11,14 +11,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import {
   GOAL_STATUS_TONE,
-  formatGoalAmount,
   goalActionsFor,
-  goalDeadlineText,
+  goalClosingDate,
 } from '../../data-access/goal-manage-display';
+import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
@@ -90,8 +91,8 @@ import {
           <div class="progress-labels">
             <span class="coins-progress">
               <generic-icon name="coin" [size]="14" />
-              <strong>{{ confirmedAmount() }}</strong>
-              / {{ targetAmount() }}
+              <strong>{{ coins(goal().confirmedAmount) }}</strong>
+              / {{ coins(goal().targetAmount) }}
             </span>
             <span class="percent">{{ displayPercent() }}%</span>
           </div>
@@ -107,13 +108,16 @@ import {
         <div class="meta-row">
           <span class="contributors">
             <generic-icon name="users" [size]="14" />
-            {{ 'marketplace.goals.manage.detail.stats.contributors' | t }}:
+            {{ 'marketplace.goals.manage.facts.contributors' | t }}:
             <strong>{{ goal().contributorsCount }}</strong>
           </span>
 
           <span class="deadline">
             <generic-icon name="clock" [size]="14" />
-            {{ deadlineLabel() }}
+            {{ deadlineDate() }}
+            @if (remainingLabel(); as remaining) {
+              <span class="deadline-remaining">({{ remaining }})</span>
+            }
           </span>
         </div>
 
@@ -206,19 +210,19 @@ export class GoalCardComponent {
 
   readonly actions = computed(() => goalActionsFor(this.goal().status, this.readOnly()));
 
-  readonly confirmedAmount = computed(() => {
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
+
+  readonly deadlineDate = computed(() => {
     this.i18n.lang();
-    return formatGoalAmount(this.i18n, this.goal().confirmedAmount);
+    return goalClosingDate(this.i18n, this.goal().closesAt);
   });
 
-  readonly targetAmount = computed(() => {
+  /** Time left of an OPEN goal on the page clock, with the same wording as the detail page. */
+  readonly remainingLabel = computed(() => {
     this.i18n.lang();
-    return formatGoalAmount(this.i18n, this.goal().targetAmount);
-  });
-
-  readonly deadlineLabel = computed(() => {
-    this.i18n.lang();
-    const { date, remaining } = goalDeadlineText(this.i18n, this.goal(), this.now());
-    return remaining ? `${date} (${remaining})` : date;
+    const remaining = goalRemainingTimeText(this.goal(), this.now());
+    return remaining ? this.i18n.t(remaining.key, remaining.params) : null;
   });
 }
