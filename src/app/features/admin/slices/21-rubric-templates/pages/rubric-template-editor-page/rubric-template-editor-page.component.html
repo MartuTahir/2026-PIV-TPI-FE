@@ -91,7 +91,10 @@
           tone="danger"
           [title]="'admin.rubricTemplates.editor.publishErrorTitle' | t"
         >
-          {{ 'admin.rubricTemplates.editor.publishError' | t }}
+          <p>{{ 'admin.rubricTemplates.editor.publishError' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'admin.rubricTemplates.editor.reload' | t }}
+          </generic-button>
         </generic-callout>
       }
       @if (saveError()) {

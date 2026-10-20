@@ -22,12 +22,14 @@ export class RubricTemplatePreviewComponent {
   readonly template = input.required<RubricVersion>();
 
   readonly levels = LEVELS;
-  readonly dimensions = computed(() =>
-    institutionalDimensions(this.template().dimensions).map(dimension => ({
+  readonly dimensions = computed(() => {
+    // Read so the default dimension names follow a language change.
+    this.i18n.lang();
+    return institutionalDimensions(this.template().dimensions).map(dimension => ({
       ...dimension,
       title: dimensionLabel(dimension, key => this.i18n.t(key)),
-    })),
-  );
+    }));
+  });
 
   /** @param level anchor level @returns the i18n key of its heading */
   levelKey(level: string): string {

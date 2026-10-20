@@ -99,19 +99,39 @@ export class RubricTemplateEditorPageComponent {
   );
   readonly revision = linkedSignal(() => this.template.value()?.revision ?? 0);
   /** Which dimension disclosures are open; the first one starts open. */
-  readonly openDimensions = signal<Readonly<Record<string, boolean>>>({ [DIMENSIONS[0]]: true });
+  readonly openDimensions = linkedSignal<Readonly<Record<string, boolean>>>(() => {
+    this.id();
+    return { [DIMENSIONS[0]]: true };
+  });
 
-  readonly errors = signal<Readonly<Record<string, string>>>({});
+  // The route reuses this component when only `:id` changes (next version): every piece of
+  // editor state below starts over with the new id, like the linked form fields above.
+  readonly errors = linkedSignal<Readonly<Record<string, string>>>(() => {
+    this.id();
+    return {};
+  });
   readonly saving = signal(false);
   readonly publishing = signal(false);
   readonly creatingNext = signal(false);
   /** Someone else saved the draft first (409 on save): the admin reloads it. */
-  readonly stale = signal(false);
+  readonly stale = linkedSignal(() => {
+    this.id();
+    return false;
+  });
   /** The version stopped being a draft (published elsewhere). */
-  readonly notDraft = signal(false);
-  readonly saveError = signal(false);
+  readonly notDraft = linkedSignal(() => {
+    this.id();
+    return false;
+  });
+  readonly saveError = linkedSignal(() => {
+    this.id();
+    return false;
+  });
   /** The draft was saved but publishing it failed for another reason. */
-  readonly publishError = signal(false);
+  readonly publishError = linkedSignal(() => {
+    this.id();
+    return false;
+  });
 
   /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
   readonly state = computed(() => this.template.value()?.state ?? null);
