@@ -64,7 +64,7 @@ export function describeAge(minutes: number | null): string {
   template: `
     @if (cards().length === 0) {
       <generic-empty-state
-        title="Sin fuentes de ingesta"
+        [title]="'Sin fuentes de ingesta'"
         description="El backend no informó ninguna fuente de eventos."
       />
     } @else {

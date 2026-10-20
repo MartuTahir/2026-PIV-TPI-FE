@@ -18,7 +18,9 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
+  GenericFilterChips,
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
@@ -28,13 +30,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { API } from '../../../../core/config/api.config';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
-import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { AdminUser } from '../../data-access/admin-users.model';
-import { MultiSelectDropdownComponent } from '../../ui/multi-select-dropdown/multi-select-dropdown.component';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,
@@ -132,20 +132,21 @@ function statusValues(raw: string | undefined): string[] {
     NgTemplateOutlet,
     RouterLink,
     RoleLabelPipe,
-    MultiSelectDropdownComponent,
     GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    RowActionsMenuComponent,
+    GenericDropdown,
     UserDeleteDialogComponent,
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
+    GenericFilterChips,
     GenericPagination,
     GenericSearchField,
     GenericSkeleton,
     GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list-page.component.html',

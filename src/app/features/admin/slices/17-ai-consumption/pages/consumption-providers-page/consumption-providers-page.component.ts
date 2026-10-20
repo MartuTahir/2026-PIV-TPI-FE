@@ -115,6 +115,7 @@ export interface ProviderView {
               [rows]="rows()"
               [searchable]="false"
               [pageSize]="20"
+              [caption]="'admin.aiConsumption.providers.tableCaption' | t"
             >
               <ng-template genericTableCell="provider" let-row>
                 <div class="provider-cell">

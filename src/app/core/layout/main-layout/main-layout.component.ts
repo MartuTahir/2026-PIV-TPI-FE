@@ -81,7 +81,7 @@ const TERMS_SYNC_MS = 60_000;
         aria-valuemin="28"
         aria-valuemax="58"
         [attr.aria-valuetext]="'navbar.panel.width' | t: { percent: panelWidthPercent() }"
-        [attr.title]="'navbar.panel.resizeHelp' | t"
+        aria-describedby="shell-panel-resize-help"
         (pointerdown)="startPanelResize($event)"
         (pointermove)="movePanelResize($event)"
         (pointerup)="stopPanelResize($event)"
@@ -89,6 +89,10 @@ const TERMS_SYNC_MS = 60_000;
         (lostpointercapture)="resizing = false"
         (keydown)="onPanelResizeKeydown($event)"
       ></div>
+      <!-- The keyboard help is read with the separator instead of living in a native title. -->
+      <span id="shell-panel-resize-help" class="tpi-sr-only">
+        {{ 'navbar.panel.resizeHelp' | t }}
+      </span>
     </div>
 
     <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />
@@ -102,6 +106,8 @@ const TERMS_SYNC_MS = 60_000;
         --shell-pad-top: 22px;
         --shell-pad-inline: 32px;
         --shell-pad-bottom: 32px;
+        /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
+        --page-gap: 1.25rem;
         display: block;
         min-height: 100vh;
         background-color: var(--bg-app);
@@ -185,6 +191,22 @@ const TERMS_SYNC_MS = 60_000;
         max-width: 1600px;
         margin: 0 auto;
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
+      }
+
+      /* Challenge authoring uses the available viewport instead of the shell's reading width. */
+      .content:has(app-challenge-create-page) {
+        max-width: none;
+        margin-inline: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(
+          100dvh - var(--shell-header-height) - var(--shell-pad-top) - var(--shell-pad-bottom)
+        );
+      }
+
+      .content:has(app-challenge-create-page) > app-challenge-create-page {
+        flex: 1;
+        min-height: 0;
       }
 
       .content:focus {

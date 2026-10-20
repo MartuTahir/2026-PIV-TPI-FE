@@ -321,9 +321,9 @@ export class AccountingPageComponent {
     };
   }
 
-  /** Second line of a movement of the wallet: its kind and when it happened. */
+  /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
   protected movementMeta(movement: WalletMovement): string {
-    return `${movement.kindLabel} · ${this.shortDate().format(movement.occurredAt)}`;
+    return this.shortDate().format(movement.occurredAt);
   }
 
   /** Unit written after the amount of a movement, in singular or plural. */

@@ -28,14 +28,14 @@ import {
 } from '../../services/report-export.models';
 
 /** Badge tone of each export status. */
-type StatusTone = 'cyan' | 'gold' | 'green' | 'red' | 'neutral';
+type StatusTone = 'primary' | 'gold' | 'success' | 'danger' | 'neutral';
 
 /** Readable label and tone of each export status. */
 const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone }> = {
-  PENDING: { label: 'Pendiente', tone: 'cyan' },
+  PENDING: { label: 'Pendiente', tone: 'primary' },
   PROCESSING: { label: 'Procesando', tone: 'gold' },
-  COMPLETED: { label: 'Listo', tone: 'green' },
-  FAILED: { label: 'Falló', tone: 'red' },
+  COMPLETED: { label: 'Listo', tone: 'success' },
+  FAILED: { label: 'Falló', tone: 'danger' },
   EXPIRED: { label: 'Vencido', tone: 'neutral' },
 };
 

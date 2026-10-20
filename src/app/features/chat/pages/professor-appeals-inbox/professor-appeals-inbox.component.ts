@@ -76,7 +76,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
       <!-- RBAC Security Check (BR-01) -->
       @if (!isAuthorized()) {
         <div class="appeals-inbox__state-container">
-          <generic-callout tone="red" title="Acceso Denegado (BR-01)">
+          <generic-callout tone="danger" title="Acceso Denegado (BR-01)">
             <p>
               Esta pantalla está restringida exclusivamente a usuarios con rol Docente asignado al
               curso o Administradores de la plataforma.
@@ -99,7 +99,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
       } @else if (appealsResource.error()) {
         <!-- Error State -->
         <div class="appeals-inbox__state-container">
-          <generic-callout tone="red" title="Error al cargar la cola de apelaciones">
+          <generic-callout tone="danger" title="Error al cargar la cola de apelaciones">
             <p>
               No se pudo obtener la lista de apelaciones para el curso indicado. Verifique que el
               servicio de chat esté disponible y que posea permisos de docente sobre la comisión.
