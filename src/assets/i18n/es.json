@@ -4054,8 +4054,8 @@
         "activating": "Activando la oferta…",
         "expiredHint": "Publicá una oferta nueva para volver a venderla.",
         "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
-        "cancel": "Cancelar",
-        "confirm": "Sí, desactivar"
+        "cancel": "Mantener activa",
+        "confirm": "Desactivar oferta"
       },
       "templatePicker": {
         "aria": "Tipo de ítem"

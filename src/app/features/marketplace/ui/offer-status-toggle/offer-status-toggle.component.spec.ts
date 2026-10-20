@@ -11,7 +11,7 @@ describe('OfferStatusToggleComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [OfferStatusToggleComponent],
-      providers: [provideSpanishI18n(), provideSpanishI18n()],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(OfferStatusToggleComponent);
@@ -31,9 +31,13 @@ describe('OfferStatusToggleComponent', () => {
     fixture.detectChanges();
   }
 
+  /**
+   * The status action of the row, scoped to the trigger area so it never matches a dialog
+   * button. Its text starts with the action and ends with the visually hidden offer name.
+   */
   function findButton(text: string): HTMLButtonElement | undefined {
-    return Array.from(host.querySelectorAll('button')).find(button =>
-      button.textContent?.trim().startsWith(text),
+    return Array.from(host.querySelectorAll<HTMLButtonElement>('.offer-status button')).find(
+      button => button.textContent?.trim().startsWith(text),
     );
   }
 
@@ -51,7 +55,36 @@ describe('OfferStatusToggleComponent', () => {
   }
 
   function dialog(): Element | null {
-    return host.querySelector('[role="dialog"]');
+    return host.querySelector('generic-confirm-modal [role="alertdialog"]');
+  }
+
+  /** A button of the open confirmation dialog, found by its exact visible label. */
+  function dialogButton(label: string): HTMLButtonElement {
+    const button = Array.from(dialog()?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    if (!button) {
+      throw new Error(`No "${label}" button in the confirmation dialog`);
+    }
+    return button;
+  }
+
+  const KEEP = 'Mantener activa';
+  const DEACTIVATE = 'Desactivar oferta';
+
+  function openConfirmation(): void {
+    clickButton('Desactivar');
+    expect(dialog()).not.toBeNull();
+  }
+
+  function clickDialogButton(label: string): void {
+    dialogButton(label).click();
+    fixture.detectChanges();
+  }
+
+  function pressEscape(): void {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
   }
 
   /** Elements that a screen reader would announce on their own (live regions and status roles). */
@@ -74,47 +107,124 @@ describe('OfferStatusToggleComponent', () => {
   });
 
   it('asks for confirmation before deactivating and does not emit yet', () => {
-    clickButton('Desactivar');
+    openConfirmation();
 
-    expect(dialog()).not.toBeNull();
     expect(emitted).toEqual([]);
   });
 
+  it('confirms in an alert dialog that starts with the focus on the safe action', () => {
+    openConfirmation();
+
+    expect(dialog()?.getAttribute('role')).toBe('alertdialog');
+    expect(document.activeElement).toBe(dialogButton(KEEP));
+  });
+
+  it('labels the dialog actions from the dictionary', () => {
+    openConfirmation();
+
+    expect(dialogButton(KEEP)).toBeDefined();
+    expect(dialogButton(DEACTIVATE)).toBeDefined();
+  });
+
+  it('explains the consequence of deactivating the named offer', () => {
+    openConfirmation();
+
+    expect(dialog()?.textContent).toContain(
+      '«Escudo Rúnico» va a dejar de verse en la vitrina de tus alumnos',
+    );
+  });
+
   it('does not leave a title attribute on the modal host (no native browser tooltip)', () => {
-    expect(host.querySelector('generic-modal')?.hasAttribute('title')).toBe(false);
+    expect(host.querySelector('generic-confirm-modal')?.hasAttribute('title')).toBe(false);
 
-    clickButton('Desactivar');
+    openConfirmation();
 
-    expect(host.querySelector('generic-modal')?.hasAttribute('title')).toBe(false);
+    expect(host.querySelector('generic-confirm-modal')?.hasAttribute('title')).toBe(false);
   });
 
   it('still titles the confirmation dialog for assistive technology', () => {
-    clickButton('Desactivar');
+    openConfirmation();
 
-    expect(dialog()?.getAttribute('aria-label')).toBe('¿Desactivar esta oferta?');
-    expect(host.querySelector('[role="dialog"] h2')?.textContent).toContain(
+    const titleId = dialog()?.getAttribute('aria-labelledby') ?? '';
+    expect(titleId).not.toBe('');
+    expect(host.querySelector(`[id="${titleId}"]`)?.textContent).toContain(
       '¿Desactivar esta oferta?',
     );
   });
 
   it('emits false and closes the confirmation when the deactivation is confirmed', () => {
-    clickButton('Desactivar');
-    clickButton('Sí, desactivar');
+    openConfirmation();
+
+    clickDialogButton(DEACTIVATE);
 
     expect(emitted).toEqual([false]);
     expect(dialog()).toBeNull();
   });
 
-  it('does not emit when the deactivation is cancelled', () => {
-    clickButton('Desactivar');
-    clickButton('Cancelar');
+  it('emits only once when the confirm button is clicked twice in a row', () => {
+    openConfirmation();
+    const confirm = dialogButton(DEACTIVATE);
+
+    confirm.click();
+    confirm.click();
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([false]);
+  });
+
+  it('drops a confirmation that arrives once the status change is already processing', () => {
+    openConfirmation();
+    setInput('processing', true);
+    expect(dialog()).not.toBeNull();
+
+    clickDialogButton(DEACTIVATE);
 
     expect(emitted).toEqual([]);
     expect(dialog()).toBeNull();
   });
 
+  it('does not emit when the deactivation is cancelled', () => {
+    openConfirmation();
+
+    clickDialogButton(KEEP);
+
+    expect(emitted).toEqual([]);
+    expect(dialog()).toBeNull();
+  });
+
+  it('does not emit when the confirmation is dismissed with Escape', () => {
+    openConfirmation();
+
+    pressEscape();
+
+    expect(emitted).toEqual([]);
+    expect(dialog()).toBeNull();
+  });
+
+  it('returns focus to the trigger when the confirmation is cancelled', () => {
+    const trigger = mainButton();
+    trigger?.focus();
+    openConfirmation();
+
+    clickDialogButton(KEEP);
+
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('returns focus to the trigger when the confirmation is dismissed with Escape', () => {
+    const trigger = mainButton();
+    trigger?.focus();
+    openConfirmation();
+
+    pressEscape();
+
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('activates an inactive offer without asking for confirmation', () => {
     setInput('active', false);
+
+    expect(dialog()).toBeNull();
 
     clickButton('Activar');
 
@@ -155,7 +265,7 @@ describe('OfferStatusToggleComponent', () => {
     expect(mainButton()?.textContent).toContain('Escudo Rúnico');
   });
 
-  it('ignores clicks that reach the host while processing', () => {
+  it('ignores clicks that reach the host while processing (does not reopen the dialog)', () => {
     setInput('processing', true);
 
     host.querySelector('.offer-status generic-button')?.dispatchEvent(new Event('click'));
@@ -163,6 +273,19 @@ describe('OfferStatusToggleComponent', () => {
 
     expect(emitted).toEqual([]);
     expect(dialog()).toBeNull();
+  });
+
+  it('keeps the processing state on the trigger after confirming (the dialog stays closed)', () => {
+    openConfirmation();
+    clickDialogButton(DEACTIVATE);
+    setInput('processing', true);
+
+    expect(dialog()).toBeNull();
+    expect(mainButton()?.disabled).toBe(true);
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
+      'Desactivando la oferta',
+    );
   });
 
   it('stays disabled when the disabled input is set, even if not processing', () => {
