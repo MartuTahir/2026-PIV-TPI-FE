@@ -34,14 +34,32 @@ El generador viene apagado por defecto. Para la demo local hay que encender el p
 **demo** (proveedor fake, sin costo de IA):
 
 ```bash
-SPRING_PROFILES_ACTIVE=dev
+# Perfiles: dev (habilita el productor demo) + workbench (guarda las credenciales cifradas
+# localmente, sin Vault). Solo con workbench el almacenamiento local es válido.
+SPRING_PROFILES_ACTIVE=dev,workbench
+LLM_CREDENTIALS_STORE=local
+# Obligatoria: base64 de 32 bytes. Tiene que ser LA MISMA en cada arranque, o las credenciales
+# guardadas dejan de descifrarse (AEADBadTagException). Guardala en un archivo local, no en el repo.
+LLM_CREDENTIALS_MASTER_KEY=<base64 de 32 bytes>
+# Obligatoria aunque no haya servicio de cursos (el valor por defecto de workbench es localhost:8080).
+LLM_COURSES_BASE_URL=http://localhost:8080
+# El proxy del front apunta a 8007; el valor por defecto del LLM es 8086.
+SERVER_PORT=8007
 LLM_GENERATOR_JOBS_ENABLED=true
 LLM_GENERATOR_JOBS_PRODUCER=demo
 LLM_GENERATOR_DEMO_MATERIAL_PATH=/ruta/absoluta/material-demo.json
 LLM_GENERATOR_DEMO_MATERIAL_ALL_COHORTS=true
 LLM_GENERATOR_REQUIRE_MEMBERSHIP=false
 LLM_GENERATOR_JOBS_DAILY_QUOTA=20
+LLM_PROVIDER_FAKE_ENABLED=true
 ```
+
+Antes del primer arranque, Postgres con la extensión `vector` (`CREATE EXTENSION vector;` en la base
+`llm`). Con `docker run -d -p 5432:5432 -e POSTGRES_DB=llm -e POSTGRES_USER=llm -e POSTGRES_PASSWORD=llm
+pgvector/pgvector:pg16` alcanza.
+
+El material de demo tiene que tener **al menos tantos fragmentos distintos como preguntas pidas**.
+Con menos, el pedido falla con `INSUFFICIENT_MATERIAL` (es la regla de no inventar respaldo).
 
 - `REQUIRE_MEMBERSHIP=false`: cualquier docente opera sobre cualquier cohorte y el LLM no llama
   al servicio de cursos. **Con `producer=real` esto no se puede usar** (el arranque lo rechaza).
