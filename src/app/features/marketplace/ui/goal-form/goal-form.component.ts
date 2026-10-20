@@ -44,10 +44,13 @@ import {
   GoalUpdateRequest,
 } from '../../data-access/course-goals-manage.models';
 import {
+  CLOSES_AT_DURATION_EXCEEDED_KEY,
   GoalFormErrors,
+  goalMaxClosesAt,
   isRewardItemAllowed,
   MAX_GOAL_COIN_AMOUNT,
   parseGoalAmountText,
+  toDateTimeLocalValue,
   validateGoalCreate,
   validateGoalUpdate,
 } from '../../data-access/course-goals-manage-rules';
@@ -481,6 +484,7 @@ function parseAmount(raw: string): number | undefined {
                 : ('marketplace.goals.manage.form.closesAtHelp' | t)
             "
             [disabled]="submitting() || hasContributions()"
+            [max]="maxClosesAtValue()"
             [(value)]="closesAt"
           />
         </fieldset>
@@ -978,8 +982,27 @@ export class GoalFormComponent {
     };
   });
 
+  /**
+   * The time the form is validated at, read again whenever an answer changes. The validation
+   * and the max closing date both read it, so the picker limit and the error message never
+   * drift from the boundary that is checked.
+   */
+  private readonly validationNow = computed(() => {
+    this.currentCreatePayload();
+    this.initialGoal();
+    this.touched();
+    return new Date();
+  });
+
+  /** Latest closing date accepted, the one the validation checks against. */
+  readonly maxClosesAt = computed(() =>
+    goalMaxClosesAt(this.initialGoal()?.publishedAt, this.validationNow()),
+  );
+  readonly maxClosesAtValue = computed(() => toDateTimeLocalValue(this.maxClosesAt()));
+
   readonly validationErrors = computed((): GoalFormErrors => {
     if (!this.touched()) return {};
+    const now = this.validationNow();
     const payload = this.currentCreatePayload();
     const initial = this.initialGoal();
     if (initial) {
@@ -1003,9 +1026,9 @@ export class GoalFormComponent {
         fixedAmount:
           !hasContribs && payload.contributionMode === 'FIXED' ? payload.fixedAmount : undefined,
       };
-      return validateGoalUpdate(initial, patch);
+      return validateGoalUpdate(initial, patch, now);
     }
-    return validateGoalCreate(payload);
+    return validateGoalCreate(payload, now);
   });
 
   fieldError(field: string): string {
@@ -1101,10 +1124,25 @@ export class GoalFormComponent {
 
     const validation = this.validationErrors();
     const clientKey = validation[field];
+    if (clientKey === CLOSES_AT_DURATION_EXCEEDED_KEY) {
+      return this.i18n.t(clientKey, { date: this.formattedMaxClosesAt() });
+    }
     if (clientKey) {
       return this.i18n.t(clientKey, { max: formatCoinAmount(this.i18n, MAX_GOAL_COIN_AMOUNT) });
     }
     return '';
+  }
+
+  /** The max closing date as dd/mm/yyyy hh:mm, in the order of the active locale. */
+  private formattedMaxClosesAt(): string {
+    return this.maxClosesAt().toLocaleString(this.i18n.locale(), {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
   }
 
   submitCreate(publish: boolean): void {

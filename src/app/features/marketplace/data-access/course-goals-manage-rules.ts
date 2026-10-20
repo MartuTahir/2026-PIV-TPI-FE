@@ -25,6 +25,10 @@ export function parseGoalAmountText(text: string): number | undefined {
   return /^[0-9]+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 }
 
+/** Error key of a closing date past the max duration; the form adds the max date to it. */
+export const CLOSES_AT_DURATION_EXCEEDED_KEY =
+  'marketplace.goals.validation.closesAtDurationExceeded';
+
 /**
  * Checks whether an amount is a whole coin (integer) greater than or equal to 0.
  */
@@ -76,10 +80,38 @@ export function addCalendarMonths(date: Date, months: number): Date {
 }
 
 /**
- * Computes the maximum allowed deadline (2 calendar months after reference date).
+ * Computes the maximum allowed deadline: 2 calendar months after the reference date, floored
+ * to the minute because the closing date is picked with minute precision. The max itself is
+ * accepted and one minute after it is not, whatever the seconds of the reference clock.
  */
 export function calculateMaxClosesAt(referenceDate: Date = new Date()): Date {
-  return addCalendarMonths(referenceDate, MAX_DURATION_MONTHS);
+  const max = addCalendarMonths(referenceDate, MAX_DURATION_MONTHS);
+  max.setSeconds(0, 0);
+  return max;
+}
+
+/**
+ * The latest closing date a goal accepts: counted from its publication once published,
+ * otherwise from now (it is published right away or later, never earlier).
+ * @param publishedAt when the goal was published, if it was
+ * @param now the current time
+ */
+export function goalMaxClosesAt(
+  publishedAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): Date {
+  return calculateMaxClosesAt(publishedAt ? new Date(publishedAt) : now);
+}
+
+/**
+ * A date as the `yyyy-MM-ddTHH:mm` local value a `datetime-local` input expects.
+ */
+export function toDateTimeLocalValue(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
 }
 
 /**
@@ -274,10 +306,9 @@ export function validateGoalCreate(
     } else if (closesDate.getTime() <= now.getTime()) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtMustBeFuture';
     } else {
-      const referenceTime = publishedAt ? new Date(publishedAt) : now;
-      const maxClosesAt = calculateMaxClosesAt(referenceTime);
+      const maxClosesAt = goalMaxClosesAt(publishedAt, now);
       if (closesDate.getTime() > maxClosesAt.getTime()) {
-        errors['closesAt'] = 'marketplace.goals.validation.closesAtDurationExceeded';
+        errors['closesAt'] = CLOSES_AT_DURATION_EXCEEDED_KEY;
       }
     }
   }
@@ -475,10 +506,9 @@ export function validateGoalUpdate(
     } else if (closesDate.getTime() <= now.getTime()) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtMustBeFuture';
     } else {
-      const referenceTime = original.publishedAt ? new Date(original.publishedAt) : now;
-      const maxClosesAt = calculateMaxClosesAt(referenceTime);
+      const maxClosesAt = goalMaxClosesAt(original.publishedAt, now);
       if (closesDate.getTime() > maxClosesAt.getTime()) {
-        errors['closesAt'] = 'marketplace.goals.validation.closesAtDurationExceeded';
+        errors['closesAt'] = CLOSES_AT_DURATION_EXCEEDED_KEY;
       }
     }
   }

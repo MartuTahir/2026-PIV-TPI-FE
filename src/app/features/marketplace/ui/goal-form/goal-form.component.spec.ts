@@ -346,6 +346,57 @@ describe('GoalFormComponent', () => {
       expect(inputLabelled('Meta total de monedas').getAttribute('aria-invalid')).toBe('true');
     });
 
+    describe('max closing date (issue #11153)', () => {
+      it('limits the date picker to two months from today, to the minute', () => {
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-18T12:00',
+        );
+      });
+
+      it('limits an edited goal to two months from its publication', () => {
+        editContributed({ hasContributions: false, committedAmount: 0 });
+
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-10T10:00',
+        );
+      });
+
+      it('names the exact max date and time when the closing date passes it', () => {
+        const closesAt = inputLabelled('Fecha y hora de cierre');
+
+        typeInto(closesAt, '2026-12-18T12:01');
+        clickButton('Publicar meta');
+
+        expect(descriptionOf(closesAt)).toContain(
+          'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
+            'La fecha máxima es 18/12/2026, 12:00.',
+        );
+      });
+
+      it('accepts the max date and time itself', () => {
+        const closesAt = inputLabelled('Fecha y hora de cierre');
+
+        typeInto(closesAt, '2026-12-18T12:00');
+        clickButton('Publicar meta');
+
+        expect(descriptionOf(closesAt)).not.toContain('La fecha máxima');
+      });
+
+      it('keeps the picker limit and the message on the boundary the validation checks', () => {
+        const closesAt = inputLabelled('Fecha y hora de cierre');
+        typeInto(closesAt, '2026-12-18T12:02');
+        clickButton('Publicar meta');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:00.');
+
+        // A minute later, editing another field re-runs the validation on the new clock.
+        vi.setSystemTime(new Date('2026-10-18T12:01:10'));
+        typeInto(inputLabelled('Título de la meta'), 'Meta editada');
+
+        expect(closesAt.getAttribute('max')).toBe('2026-12-18T12:01');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
+      });
+    });
+
     it.each([
       ['1e3', 'El monto objetivo debe ser un número entero de monedas.'],
       ['-5', 'El monto objetivo debe ser un número entero de monedas.'],

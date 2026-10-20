@@ -135,6 +135,21 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(text()).toContain('Borrador de meta');
   });
 
+  it('names the back link after the showcase management it leads to (issue #11153)', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    const back = element().querySelector<HTMLAnchorElement>('a.back');
+    expect(back?.textContent?.trim()).toBe('Volver a la gestión de la vitrina');
+    expect(back?.getAttribute('href')).toBe('/marketplace/manage/C1');
+  });
+
   it('groups the thousands of the progress amounts in the list view (G11)', async () => {
     await renderAs('PROFESSOR');
     const big = { ...sampleGoals[0], confirmedAmount: 123456789, targetAmount: 987654321 };

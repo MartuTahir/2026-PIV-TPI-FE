@@ -4083,11 +4083,18 @@
       "progress": {
         "label": "Progreso de la meta"
       },
+      "remaining": {
+        "days": "quedan {{ count }} días",
+        "oneDay": "queda 1 día",
+        "hours": "quedan {{ count }} horas",
+        "oneHour": "queda 1 hora",
+        "lessThanHour": "queda menos de 1 hora"
+      },
       "manage": {
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
         "subtitle": "Objetivos grupales donde los alumnos colaboran juntando monedas.",
-        "backToCatalog": "Volver a la vitrina",
+        "backToCatalog": "Volver a la gestión de la vitrina",
         "backToGoals": "Volver a metas",
         "create": "Nueva meta",
         "createFirst": "Crear la primera meta",
@@ -4113,9 +4120,6 @@
           "chargesCount": "{{ count }} cargas",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} días restantes",
-          "hoursRemaining": "{{ count }} horas restantes",
-          "minutesRemaining": "{{ count }} minutos restantes",
           "closingAt": "Cierra el {{ date }}"
         },
         "table": {
@@ -4141,7 +4145,6 @@
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
-        "remainingSeconds": "{{ seconds }}s restantes",
         "deadline": {
           "closingSoon": "Cierra pronto",
           "closing": "Cierre en proceso",
@@ -4382,7 +4385,7 @@
         "closesAtRequired": "La fecha de cierre es obligatoria.",
         "closesAtInvalid": "La fecha de cierre es inválida.",
         "closesAtMustBeFuture": "La fecha de cierre debe ser posterior a la fecha actual.",
-        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la fecha de publicación.",
+        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la publicación. La fecha máxima es {{ date }}.",
         "immutableWithContributions": "Este parámetro no se puede modificar porque la meta ya tiene aportes.",
         "immutableClosesAtWithContributions": "La fecha de cierre no se puede modificar en una meta con aportes.",
         "onFailureOnlyRefundWithContributions": "La política ante fallo solo puede cambiarse a favor de los alumnos (Reembolso).",
@@ -4438,12 +4441,6 @@
         "contributors": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
-        "remaining": {
-          "days": "quedan {{ count }} días",
-          "oneDay": "queda 1 día",
-          "hours": "quedan {{ count }} h",
-          "lessThanHour": "queda menos de 1 h"
-        },
         "table": {
           "title": "Meta",
           "status": "Estado",

@@ -4082,11 +4082,18 @@
       "progress": {
         "label": "Goal progress"
       },
+      "remaining": {
+        "days": "{{ count }} days left",
+        "oneDay": "1 day left",
+        "hours": "{{ count }} hours left",
+        "oneHour": "1 hour left",
+        "lessThanHour": "less than 1 hour left"
+      },
       "manage": {
         "navButton": "Collective goals",
         "title": "Collective goals",
         "subtitle": "Group objectives where students collaborate by gathering coins.",
-        "backToCatalog": "Back to showcase",
+        "backToCatalog": "Back to showcase management",
         "backToGoals": "Back to goals",
         "create": "New goal",
         "createFirst": "Create the first goal",
@@ -4112,9 +4119,6 @@
           "chargesCount": "{{ count }} charges",
           "attempts": "{{ count }} attempts",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} days left",
-          "hoursRemaining": "{{ count }} hours left",
-          "minutesRemaining": "{{ count }} minutes left",
           "closingAt": "Closes on {{ date }}"
         },
         "table": {
@@ -4140,7 +4144,6 @@
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
-        "remainingSeconds": "{{ seconds }}s remaining",
         "deadline": {
           "closingSoon": "Closing soon",
           "closing": "Closing in progress",
@@ -4381,7 +4384,7 @@
         "closesAtRequired": "Closing date is required.",
         "closesAtInvalid": "Closing date is invalid.",
         "closesAtMustBeFuture": "Closing date must be in the future.",
-        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication.",
+        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication. The latest allowed date is {{ date }}.",
         "immutableWithContributions": "This parameter cannot be modified because the goal already has contributions.",
         "immutableClosesAtWithContributions": "Closing date cannot be modified on a goal with contributions.",
         "onFailureOnlyRefundWithContributions": "Failure policy can only be changed in students' favor (Refund).",
@@ -4437,12 +4440,6 @@
         "contributors": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
-        "remaining": {
-          "days": "{{ count }} days left",
-          "oneDay": "1 day left",
-          "hours": "{{ count }} h left",
-          "lessThanHour": "less than 1 h left"
-        },
         "table": {
           "title": "Goal",
           "status": "Status",
