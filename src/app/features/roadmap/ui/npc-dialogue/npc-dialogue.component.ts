@@ -246,7 +246,7 @@ let nextDialogueId = 0;
 
     @media (width >= 48rem) {
       .npc-dialogue-content {
-        grid-template-columns: minmax(0, 1fr) minmax(10rem, auto);
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
       }
 
@@ -256,7 +256,7 @@ let nextDialogueId = 0;
       }
 
       .npc-dialogue-options generic-button {
-        width: 100%;
+        align-self: flex-end;
       }
     }
   `,
