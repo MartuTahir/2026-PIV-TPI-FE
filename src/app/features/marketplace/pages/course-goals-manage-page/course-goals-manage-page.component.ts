@@ -19,7 +19,6 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
   GenericPagination,
   GenericSkeleton,
   GenericTabItem,
@@ -73,7 +72,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericModal,
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
@@ -305,50 +303,28 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
       />
 
       <!-- Cancel Confirmation Modal (D11) -->
-      @if (cancelModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
-          (close)="closeModals()"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.cancelBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="closeModals()">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight() !== null"
-              (click)="confirmCancel()"
-            >
-              {{ 'marketplace.goals.manage.modals.cancelConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="cancelModalOpen"
+        [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
+        [message]="'marketplace.goals.manage.modals.cancelBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.cancelConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keep' | t"
+        (confirmed)="confirmCancel()"
+        (cancelled)="closeModals()"
+      />
 
       <!-- Discard Draft Modal -->
-      @if (discardModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.discardTitle' | t"
-          (close)="closeModals()"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.discardBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="closeModals()">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight() !== null"
-              (click)="confirmDiscard()"
-            >
-              {{ 'marketplace.goals.manage.modals.discardConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="discardModalOpen"
+        [title]="'marketplace.goals.manage.modals.discardTitle' | t"
+        [message]="'marketplace.goals.manage.modals.discardBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.discardConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keep' | t"
+        (confirmed)="confirmDiscard()"
+        (cancelled)="closeModals()"
+      />
     }
   `,
   styleUrl: './course-goals-manage-page.component.css',

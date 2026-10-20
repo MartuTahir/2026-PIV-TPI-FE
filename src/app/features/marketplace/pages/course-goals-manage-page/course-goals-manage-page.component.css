@@ -126,9 +126,3 @@ h1 {
   justify-content: center;
   margin-top: var(--space-4);
 }
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
