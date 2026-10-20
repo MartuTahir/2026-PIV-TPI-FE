@@ -13,7 +13,10 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import {
+  SKIP_CASE_CONVERSION,
+  caseConverterInterceptor,
+} from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
   AuditEntry,
@@ -30,11 +33,31 @@ import {
   toIsoInstant,
 } from './admin-audit.service';
 
+/** Entries as the front reads them, with every field the wire did not send as null. */
 function entries(count: number, from = 0): AuditEntry[] {
   return Array.from({ length: count }, (_, index) => ({
     eventId: `evt-${from + index}`,
     eventType: 'PARAMETER_CHANGED',
     occurredAt: '2026-10-06T15:00:00Z',
+    correlationId: null,
+    actorId: null,
+    role: null,
+    source: null,
+    payload: null,
+    entityType: null,
+    entityKey: null,
+    summaryLabel: null,
+    oldValue: null,
+    newValue: null,
+  }));
+}
+
+/** The same entries as they travel (`AuditEntryDto`, snake_case). */
+function wireEntries(count: number, from = 0): Record<string, string>[] {
+  return Array.from({ length: count }, (_, index) => ({
+    event_id: `evt-${from + index}`,
+    event_type: 'PARAMETER_CHANGED',
+    occurred_at: '2026-10-06T15:00:00Z',
   }));
 }
 
@@ -69,10 +92,10 @@ describe('AdminAuditService', () => {
     service.auditResource(() => query);
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/audit',
-      params: { limit: 10, offset: 0 },
-    });
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/audit');
+    expect(request.params).toEqual({ limit: 10, offset: 0 });
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('auditResource_queryChanges_requestReflectsCurrentFiltersAndOffset', () => {
@@ -84,10 +107,9 @@ describe('AdminAuditService', () => {
     query.set({ filters: { ...EMPTY_AUDIT_FILTERS, eventType: 'PARAMETER_CHANGED' }, offset: 40 });
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: AUDIT_URL,
-      params: { limit: 10, offset: 40, eventType: 'PARAMETER_CHANGED' },
-    });
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe(AUDIT_URL);
+    expect(request.params).toEqual({ limit: 10, offset: 40, eventType: 'PARAMETER_CHANGED' });
   });
 });
 
@@ -119,7 +141,7 @@ describe('AdminAuditService with the real HttpGenericService', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('limit')).toBe('10');
     expect(request.request.params.get('offset')).toBe('0');
-    request.flush({ items: [], total: 0, nextOffset: null });
+    request.flush({ items: [], total: 0, next_offset: null });
   });
 });
 
@@ -155,9 +177,9 @@ describe('AdminAuditService.fetchForExport', () => {
     // WHEN
     service.fetchForExport(filters).subscribe(value => (result = value));
     const first = expectPage(0);
-    first.flush({ items: entries(100), total: 130, nextOffset: 100 });
+    first.flush({ items: wireEntries(100), total: 130, next_offset: 100 });
     const second = expectPage(100);
-    second.flush({ items: entries(30, 100), total: 130, nextOffset: null });
+    second.flush({ items: wireEntries(30, 100), total: 130, next_offset: null });
 
     // THEN
     expect(first.request.params.get('limit')).toBe('100');
@@ -177,9 +199,9 @@ describe('AdminAuditService.fetchForExport', () => {
     // WHEN
     for (let offset = 0; offset < MAX_EXPORT_ROWS; offset += 100) {
       expectPage(offset).flush({
-        items: entries(100, offset),
+        items: wireEntries(100, offset),
         total: 5000,
-        nextOffset: offset + 100,
+        next_offset: offset + 100,
       });
     }
 
@@ -194,7 +216,7 @@ describe('AdminAuditService.fetchForExport', () => {
     service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe(value => (result = value));
 
     // WHEN
-    expectPage(0).flush({ items: entries(2), total: null, nextOffset: 0 });
+    expectPage(0).flush({ items: wireEntries(2), total: null, next_offset: 0 });
 
     // THEN
     expect(result).toEqual({ entries: entries(2), truncated: false });
@@ -206,7 +228,7 @@ describe('AdminAuditService.fetchForExport', () => {
     service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe(value => (result = value));
 
     // WHEN
-    expectPage(0).flush({ items: null, total: null, nextOffset: null });
+    expectPage(0).flush({ items: null, total: null, next_offset: null });
 
     // THEN
     expect(result).toEqual({ entries: [], truncated: false });
@@ -260,18 +282,17 @@ describe('buildAuditRequest', () => {
     const request = buildAuditRequest({ filters, offset: 20 });
 
     // THEN
-    expect(request).toEqual({
-      url: AUDIT_URL,
-      params: {
-        limit: 10,
-        offset: 20,
-        resource: 'PAR-13',
-        actorId: 'usr-admin-1',
-        eventType: 'PARAMETER_CHANGED',
-        from: new Date('2026-09-26T00:00').toISOString(),
-        to: new Date('2026-09-27T23:59:59.999').toISOString(),
-      },
+    expect(request.url).toBe(AUDIT_URL);
+    expect(request.params).toEqual({
+      limit: 10,
+      offset: 20,
+      resource: 'PAR-13',
+      actorId: 'usr-admin-1',
+      eventType: 'PARAMETER_CHANGED',
+      from: new Date('2026-09-26T00:00').toISOString(),
+      to: new Date('2026-09-27T23:59:59.999').toISOString(),
     });
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('buildAuditRequest_fromAndToInSameMinute_coversTheWholeMinute', () => {
@@ -381,6 +402,71 @@ describe('AdminAuditService wire contract', () => {
     httpTesting.verify();
   });
 
+  it('auditResource_anyRequest_skipsTheCaseConverter', () => {
+    // GIVEN
+    const service = TestBed.inject(AdminAuditService);
+    const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.auditResource(() => query));
+    TestBed.tick();
+
+    // THEN
+    const request = httpTesting.expectOne(candidate => candidate.url === '/api/backoffice/audit');
+    expect(request.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    request.flush({ items: [], total: 0, next_offset: null });
+  });
+
+  it('fetchForExport_anyPage_skipsTheCaseConverter', () => {
+    // GIVEN
+    const service = TestBed.inject(AdminAuditService);
+
+    // WHEN
+    service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe();
+
+    // THEN
+    const request = httpTesting.expectOne(candidate => candidate.url === '/api/backoffice/audit');
+    expect(request.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    request.flush({ items: [], total: 0, next_offset: null });
+  });
+
+  it('auditResource_beforeAndAfterValues_keepTheirKeysAsStored', async () => {
+    // GIVEN
+    const service = TestBed.inject(AdminAuditService);
+    const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
+    const resource = TestBed.runInInjectionContext(() => service.auditResource(() => query));
+    TestBed.tick();
+
+    // WHEN
+    httpTesting
+      .expectOne(candidate => candidate.url === '/api/backoffice/audit')
+      .flush({
+        items: [
+          {
+            event_id: 'evt-3',
+            event_type: 'PARAMETER_CHANGED',
+            occurred_at: '2026-10-01T10:00:00Z',
+            entity_type: 'GLOBAL_PARAMETER',
+            entity_key: 'PAR-12',
+            summary_label: 'Vidas por cohorte',
+            old_value: { initialLives: 3, max_lives: 3 },
+            new_value: { initialLives: 3, max_lives: 5 },
+          },
+        ],
+        total: 1,
+        next_offset: null,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    const entry = resource.value()?.items?.[0];
+    expect(entry?.entityType).toBe('GLOBAL_PARAMETER');
+    expect(entry?.entityKey).toBe('PAR-12');
+    expect(entry?.summaryLabel).toBe('Vidas por cohorte');
+    expect(entry?.oldValue).toEqual({ initialLives: 3, max_lives: 3 });
+    expect(entry?.newValue).toEqual({ initialLives: 3, max_lives: 5 });
+  });
+
   it('auditResource_snakeCaseResponse_readsCamelCaseFields', async () => {
     // GIVEN
     const service = TestBed.inject(AdminAuditService);
@@ -419,6 +505,12 @@ describe('AdminAuditService wire contract', () => {
           actorId: 'usr-admin-1',
           role: 'ADMIN',
           source: 'backoffice-service',
+          payload: null,
+          entityType: null,
+          entityKey: null,
+          summaryLabel: null,
+          oldValue: null,
+          newValue: null,
         },
       ],
       total: 1,
@@ -426,10 +518,10 @@ describe('AdminAuditService wire contract', () => {
     });
   });
 
-  // The audit `payload` is a free map written by the producer of the event. The interceptor
-  // converts its keys too, and `resourceOf` reads `payload.targetKey`, so the table depends
-  // on `target_key` arriving as `targetKey`.
-  it('auditResource_payloadWithSnakeCaseKey_readsTheKeyAsCamelCase', async () => {
+  // The audit `payload` is a free map written by the producer of the event. It is data: since
+  // S3-17 the request skips the case converter, so `target_key` stays `target_key` and
+  // `resourceOf` reads it as such.
+  it('auditResource_payloadWithSnakeCaseKey_keepsTheKeyAsStored', async () => {
     // GIVEN
     const service = TestBed.inject(AdminAuditService);
     const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
@@ -454,6 +546,6 @@ describe('AdminAuditService wire contract', () => {
     await TestBed.inject(ApplicationRef).whenStable();
 
     // THEN
-    expect(resource.value()?.items?.[0].payload).toEqual({ targetKey: 'PAR-01' });
+    expect(resource.value()?.items?.[0].payload).toEqual({ target_key: 'PAR-01' });
   });
 });

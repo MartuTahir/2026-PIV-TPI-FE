@@ -82,6 +82,10 @@ export type AuditExportRow = Record<string, unknown> & {
   source: string;
   /** Full correlation id (W3C traceparent); the table only shows its start. */
   trace: string;
+  /** Value before the change, as stored (JSON in the cell); null for a creation. */
+  before: unknown;
+  /** Value after the change, as stored. */
+  after: unknown;
   detail: Record<string, unknown> | null;
 };
 
@@ -95,16 +99,24 @@ export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'resource', header: 'Recurso' },
   { key: 'source', header: 'Origen' },
   { key: 'trace', header: 'Traza' },
+  { key: 'before', header: 'Antes' },
+  { key: 'after', header: 'Después' },
   { key: 'detail', header: 'Detalle' },
 ];
 
 /**
- * Audited resource of an entry. The payload has no fixed shape, so the known
- * keys are tried in order: `resource`, `paramKey` (a parameter change), then `targetKey`.
+ * Audited resource of an entry: its `entityKey` (BE #215), never a UUID. An entry without one
+ * comes from an older backend, whose payload has no fixed shape, so the known keys are tried in
+ * order. The payload arrives with its keys as stored (S3-17): `resource`, `param_key` (a
+ * parameter change), then `target_key`; the camelCase forms are still read for older rows.
  */
 export function resourceOf(entry: AuditEntry): string {
+  const entityKey = entry.entityKey?.trim();
+  if (entityKey) {
+    return entityKey;
+  }
   const payload = entry.payload ?? {};
-  for (const key of ['resource', 'paramKey', 'targetKey']) {
+  for (const key of ['resource', 'param_key', 'paramKey', 'target_key', 'targetKey']) {
     const value = payload[key];
     if (typeof value === 'string' && value.trim() !== '') {
       return value;
@@ -154,6 +166,8 @@ export function toAuditExportRow(
     resource: personLabel(resourceOf(entry), naming.names, person),
     source: entry.source ?? MISSING_VALUE,
     trace: fullTrace(entry),
+    before: entry.oldValue ?? null,
+    after: entry.newValue ?? null,
     detail: entry.payload ?? null,
   };
 }

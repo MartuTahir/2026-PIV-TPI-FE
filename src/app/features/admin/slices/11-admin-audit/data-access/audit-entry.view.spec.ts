@@ -39,8 +39,28 @@ describe('toAuditExportRow', () => {
       resource: 'PAR-13',
       source: 'backoffice-service',
       trace: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      before: null,
+      after: null,
       detail: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
     });
+  });
+
+  it('toAuditExportRow_entryWithBeforeAndAfter_exportsBothValuesAsStored', () => {
+    // GIVEN
+    const change: AuditEntry = {
+      ...entry,
+      oldValue: { initialLives: 3, max_lives: 3 },
+      newValue: { initialLives: 3, max_lives: 5 },
+    };
+
+    // WHEN
+    const row = toAuditExportRow(change, 'en-US');
+
+    // THEN
+    expect(row.before).toEqual({ initialLives: 3, max_lives: 3 });
+    expect(row.after).toEqual({ initialLives: 3, max_lives: 5 });
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Antes');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Después');
   });
 
   it('toAuditExportRow_minimalEntry_usesPlaceholdersAndNullDetail', () => {
@@ -189,6 +209,8 @@ describe('AUDIT_CSV_COLUMNS', () => {
       'Recurso',
       'Origen',
       'Traza',
+      'Antes',
+      'Después',
       'Detalle',
     ]);
   });

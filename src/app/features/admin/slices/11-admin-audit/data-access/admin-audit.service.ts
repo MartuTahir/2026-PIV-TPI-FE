@@ -4,6 +4,7 @@ import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
   AUDIT_EXPORT_PAGE_SIZE,
@@ -15,6 +16,7 @@ import {
   AuditQuery,
   MAX_EXPORT_ROWS,
 } from './admin-audit.models';
+import { toAuditPage } from './audit-wire';
 
 /**
  * Backoffice endpoint of the administrative audit history (PR BE #37).
@@ -36,9 +38,11 @@ interface ExportProgress {
 /**
  * Data-access service of the administrative audit screen (S2, HU03).
  *
- * The endpoint returns `{ items, total, nextOffset }` without an `ApiResponse`
- * envelope. The resource must be created from an injection context, e.g. a
- * component field initializer.
+ * The endpoint returns `{ items, total, next_offset }` without an `ApiResponse`
+ * envelope. Both reads skip the case converter and map the wire names with
+ * `toAuditPage`, so the keys inside the payload and the before/after values
+ * reach the screen as they were stored (S3-17). The resource must be created
+ * from an injection context, e.g. a component field initializer.
  */
 @Injectable({ providedIn: 'root' })
 export class AdminAuditService {
@@ -46,8 +50,9 @@ export class AdminAuditService {
 
   /** Reactive query of one page; re-fetches whenever the filters or the offset change. */
   auditResource(query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> {
-    return this.httpService.resource<AuditPage>((): HttpResourceRequest =>
-      buildAuditRequest(query()),
+    return this.httpService.resource<AuditPage>(
+      (): HttpResourceRequest => buildAuditRequest(query()),
+      { parse: toAuditPage },
     );
   }
 
@@ -82,10 +87,12 @@ export class AdminAuditService {
   ): Observable<ExportProgress> {
     const offset = progress.nextOffset ?? 0;
     return this.httpService
-      .get<AuditPage>(AUDIT_URL, {
+      .get<unknown>(AUDIT_URL, {
         params: buildAuditParams({ filters, offset }, AUDIT_EXPORT_PAGE_SIZE),
+        context: skipCaseConversion(),
       })
       .pipe(
+        map(toAuditPage),
         map(page => {
           const next = page.nextOffset ?? null;
           return {
@@ -103,7 +110,11 @@ export class AdminAuditService {
  * and local dates are sent as ISO-8601 instants in UTC, as the backend expects.
  */
 export function buildAuditRequest(query: AuditQuery): HttpResourceRequest {
-  return { url: AUDIT_URL, params: buildAuditParams(query, AUDIT_PAGE_SIZE) };
+  return {
+    url: AUDIT_URL,
+    params: buildAuditParams(query, AUDIT_PAGE_SIZE),
+    context: skipCaseConversion(),
+  };
 }
 
 /**
