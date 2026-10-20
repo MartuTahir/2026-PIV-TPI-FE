@@ -1385,6 +1385,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         courseId: this.aid(),
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
+        challengeName: activity.name,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,

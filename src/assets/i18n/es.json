@@ -1709,6 +1709,17 @@
       "unknown": "Estado no reconocido"
     }
   },
+  "repoCreating": {
+    "forChallenge": "Preparando tu intento de «{{ name }}»…",
+    "slow": "Está tardando más de lo normal, no cierres esta pantalla…",
+    "spinnerLabel": "Creando el repositorio",
+    "phrases": {
+      "preparing": "Hernán está preparando tu repositorio…",
+      "compiling": "Compilando sabiduría…",
+      "pouring": "Armando la plantilla…",
+      "almostThere": "Ya casi está…"
+    }
+  },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
     "catalog": "Catálogo de desafíos",
