@@ -8710,7 +8710,10 @@
       "searchLabel": "Search subject",
       "searchPlaceholder": "Search subject...",
       "emptyTitle": "No subjects",
-      "emptyDescription": "No subjects match your search."
+      "emptyDescription": "No subjects match your search.",
+      "cardMode": {
+        "label": "Open courses in Adventure Mode"
+      }
     },
     "studentCard": {
       "currentCohort": "You are here",
