@@ -1,4 +1,4 @@
-import { Type, computed, signal } from '@angular/core';
+import { Injectable, Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -2749,6 +2749,18 @@ describe('PlayComponent', () => {
 
   describe('streak HUD in the world (HU-73, T-73.3)', () => {
     /**
+     * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
+     * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
+     * other calls), but `RoadmapStore.progress()` resolves to `undefined`.
+     */
+    @Injectable()
+    class ProgressFailingRoadmap extends InMemoryRoadmapAdapter {
+      override getProgress(): Observable<never> {
+        return throwError(() => new Error('progress unavailable'));
+      }
+    }
+
+    /**
      * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
      * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
      * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
@@ -2756,13 +2768,14 @@ describe('PlayComponent', () => {
     async function openWorldAs(
       role: string,
       studentId: string,
+      roadmapClass: Type<RoadmapDataPort> = InMemoryRoadmapAdapter,
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
       await TestBed.configureTestingModule({
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
           provideSpanishI18n(),
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          { provide: RoadmapDataPort, useClass: roadmapClass },
           { provide: InventoryDataPort, useClass: NoopInventoryPort },
           {
             provide: AuthService,
@@ -2832,6 +2845,20 @@ describe('PlayComponent', () => {
       const fixture = await openWorldAs('teacher', 'stu-01');
 
       expect(flameOf(fixture)).toBeNull();
+    });
+
+    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+      const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
+
+      // The world still rendered (no empty/error state took over) and the streak HUD is there,
+      // dimmed and without a best, exactly like when the student simply has no streak yet.
+      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
+      const flame = flameOf(fixture);
+      expect(flame).toBeTruthy();
+      expect(flame?.classList.contains('inactive')).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
+      ).toBeNull();
     });
   });
 });
