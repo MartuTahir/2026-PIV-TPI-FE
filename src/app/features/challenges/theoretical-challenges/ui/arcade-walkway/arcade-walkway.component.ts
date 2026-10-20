@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -289,7 +289,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   imports: [
     StatementTextPipe,
     StatementViewComponent,
-    CdkTrapFocus,
+    GenericConfirmModal,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
@@ -325,7 +325,6 @@ export class ArcadeWalkwayComponent {
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
-  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
   private readonly calculatorPad = viewChild(CalculatorPadComponent);
   private readonly typewriterPad = viewChild(TypewriterPadComponent);
   private readonly parchmentPad = viewChild(ParchmentPadComponent);
@@ -743,11 +742,6 @@ export class ArcadeWalkwayComponent {
     const dock = this.terrain().segments.find(segment => segment.to === deckFrom)?.from ?? deckFrom;
     return { finale, left: this.doorX() - finale.helmAt * this.finalePx(), dock, deckFrom };
   });
-
-  /** The picture of the exit: the finale's helm or picture, else the door, else null (a wooden door is drawn). */
-  readonly exitPortrait = computed(
-    () => this.art().finale?.helm ?? this.art().finale?.image ?? this.art().door,
-  );
 
   /** What fills the drops of the scene, or null for the dark gradient. */
   readonly pitArt = computed(() => this.art().terrain?.pit ?? null);
@@ -1379,6 +1373,12 @@ export class ArcadeWalkwayComponent {
    * @param event the key pressed anywhere on the page
    */
   onDocumentKeyDown(event: KeyboardEvent): void {
+    // A key held at the door repeats into the confirmation that just opened: it must neither
+    // press its focused button nor, closing it, reach the door again and loop the question.
+    if (this.confirmingExit() && event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      return;
+    }
     const scene = this.scene()?.nativeElement;
     const active = document.activeElement;
     const nothingFocused = active === null || active === document.body || active.id === 'main';
@@ -1964,35 +1964,18 @@ export class ArcadeWalkwayComponent {
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
+    // The kit's confirmation moves the focus in by itself, onto "Seguir jugando".
     this.confirmingExit.set(true);
-    afterNextRender(() => this.exitBox()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** "Sí": the page submits. */
+  /** "Entregar": the page submits. */
   confirmExit(): void {
     this.confirmingExit.set(false);
     this.exit.emit();
     this.scene()?.nativeElement.focus();
   }
 
-  /**
-   * Enter on the box says "Sí", so the student does not need the mouse. On a focused button
-   * Enter already presses that button, and "No" must stay "No". A held key that opened the
-   * box repeats, and a repeat must not submit by itself. The scene must not get the same
-   * Enter after the box closes: at the door it would ask again.
-   * @param event the Enter that reached the box
-   */
-  confirmExitWithEnter(event: Event): void {
-    const held = event instanceof KeyboardEvent && event.repeat;
-    if (held || event.target instanceof HTMLButtonElement) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    this.confirmExit();
-  }
-
-  /** "No": back to the walkway, in front of the door. */
+  /** "Seguir jugando" or Esc: back to the walkway, in front of the door. */
   cancelExit(): void {
     this.confirmingExit.set(false);
     this.scene()?.nativeElement.focus();

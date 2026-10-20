@@ -236,6 +236,10 @@ const SPACE_SCALE: Record<string, number> = {
   [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
   [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
   [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  // Castle and market come from free packs and are far from the hexagon pack's size: the rocket is
+  // ~24u raw and the lander ~1.2u tall, so each one gets its own factor (castle adds its 1.5x)
+  [`${SPACE}/rocket_ship.glb`]: 0.09,
+  [`${SPACE}/lander_a.glb`]: 0.8,
   [`${SPACE}/rover_1.glb`]: 0.174,
   [`${SPACE}/round_rover_1.glb`]: 0.155,
   [`${SPACE}/pickup_crate_1.glb`]: 0.45,
@@ -2483,6 +2487,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);

@@ -189,10 +189,11 @@
   }
 </section>
 @if (selected(); as row) {
+  <!-- Kept as GenericModal (not GenericConfirmModal): the annulment needs a mandatory reason. -->
   <generic-modal
     [open]="true"
-    [title]="'submissionTracking.annul' | t"
-    [subtitle]="studentLabel(row)"
+    size="md"
+    [title]="'submissionTracking.annulConfirmTitle' | t: { name: studentLabel(row) }"
     [dismissable]="!submitting()"
     [closeLabel]="'submissionTracking.close' | t"
     (closed)="closeAnnulment()"
@@ -213,7 +214,12 @@
         [disabled]="submitting()"
       />
       <div class="actions">
-        <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
+        <generic-button
+          variant="ghost"
+          cdkFocusInitial
+          [disabled]="submitting()"
+          (click)="closeAnnulment()"
+        >
           {{ 'submissionTracking.cancel' | t }}
         </generic-button>
         <!-- ui-review: annulling an attempt is a destructive moderation action -->

@@ -446,6 +446,12 @@
     "publishNow": "Publish and open now",
     "publishKeepOpening": "Publish and keep the opening on {{ date }}",
     "publishScheduledHint": "This challenge has a scheduled opening. Choose whether it opens now or only on that date.",
+    "publishConfirm": {
+      "title": "Publish \"{{ title }}\"?",
+      "message": "Students will be able to see and solve it. A published challenge cannot go back to draft: afterwards it can only be archived.",
+      "messageScheduled": "Students will be able to see and solve it from {{ date }}. A published challenge cannot go back to draft: afterwards it can only be archived.",
+      "confirm": "Publish challenge"
+    },
     "saveBlockedOpening": "We could not read the opening date: reload the page so you can save without losing it.",
     "openingLoading": "We are checking the opening date so you can save without losing it.",
     "publishBlockedUnsaved": "You have unsaved changes: save them to be able to publish.",
@@ -514,7 +520,7 @@
       "invalidId": "Invalid challenge identifier.",
       "create": "An error occurred while creating the challenge.",
       "update": "An error occurred while updating the challenge.",
-      "delete": "An error occurred while deleting the challenge. Please try again.",
+      "delete": "An error occurred while archiving the challenge. Please try again.",
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
@@ -531,13 +537,10 @@
     },
     "publishSuccess": "Challenge published successfully.",
     "delete": {
-      "title": "Delete challenge",
-      "subtitle": "Action confirmation",
-      "question": "Do you want to delete this challenge?",
-      "warning": "This action cannot be undone.",
-      "confirm": "Delete challenge",
-      "deleting": "Deleting...",
-      "error": "Could not delete challenge"
+      "title": "Archive \"{{ title }}\"?",
+      "message": "The challenge moves to Archived: you can still review its definition and history, but it can no longer be edited, published or shared. The platform does not allow unarchiving it.",
+      "confirm": "Archive challenge",
+      "success": "\"{{ title }}\" was archived. You can find it in the Archived tab."
     },
     "advancedSettings": {
       "optionalNote": "Everything is optional: if you change nothing, the standard values apply.",
@@ -1517,9 +1520,14 @@
         "unconfirmed": "Could not share \"{{ title }}\" because Theory has not confirmed the content yet. Try again in a few minutes."
       },
       "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
-      "error": "The shared catalog failed while processing \"{{ title }}\". Please try again."
+      "error": "The shared catalog failed while processing \"{{ title }}\". Please try again.",
+      "confirmWithdraw": {
+        "title": "Stop sharing \"{{ title }}\"?",
+        "message": "It leaves the shared catalog and other professors will no longer find it there. You can share it again whenever you want.",
+        "confirm": "Stop sharing"
+      }
     },
-    "removeNamed": "Delete {{ title }}",
+    "removeNamed": "Archive {{ title }}",
     "columns": {
       "title": "Title",
       "difficulty": "Difficulty",
@@ -1583,7 +1591,7 @@
       "empty": "You have no cohorts available",
       "emptyHint": "You must be a professor or manager of a cohort to see its attempts."
     },
-    "remove": "Delete",
+    "remove": "Archive",
     "loadContent": "Add content",
     "create": "Create challenge",
     "marketplace": "Shared catalog",
@@ -1662,12 +1670,13 @@
     "annul": "Cancel attempt",
     "annulFor": "Cancel attempt of {{ name }}",
     "close": "Close",
-    "annulExplanation": "The attempt will be closed as cancelled. The challenge engine will record your reason.",
+    "annulConfirmTitle": "Cancel the attempt of {{ name }}?",
+    "annulExplanation": "The attempt will be closed as cancelled and this cannot be undone. The challenge engine will record your reason.",
     "reason": "Reason (required)",
     "reasonRequired": "Enter the reason for cancelling this attempt.",
     "cancel": "Go back",
     "saving": "Cancelling…",
-    "confirmAnnul": "Confirm cancellation",
+    "confirmAnnul": "Cancel attempt",
     "annulled": "Attempt cancelled successfully.",
     "closedError": "This attempt is already closed. Close this dialog and refresh the page to see its status.",
     "annulError": "The attempt could not be cancelled. The change was not confirmed. Your reason has been kept so you can retry.",
@@ -3027,6 +3036,12 @@
       },
       "editorProblems": "Before going on, this is missing:",
       "cancelEdit": "Cancel",
+      "discardEdit": {
+        "title": "Discard the changes to this question?",
+        "message": "What you wrote in this question is lost. The rest of the quiz does not change.",
+        "confirm": "Discard changes",
+        "stay": "Keep editing"
+      },
       "addToQuiz": "Add to quiz",
       "keepChanges": "Save changes",
       "pendingBankWrite": "Saved to the bank",
@@ -4867,7 +4882,7 @@
         "unansweredOne": "You left 1 question unanswered.",
         "unansweredMany": "You left {{ count }} questions unanswered.",
         "keep": "Keep answering",
-        "confirm": "Yes, submit",
+        "confirm": "Submit",
         "noteLate": "The deadline passed: the answers you saved before it are taken. This cannot be undone."
       },
       "sent": {
@@ -4914,9 +4929,6 @@
       },
       "result": {
         "title": "Result",
-        "gradeLabel": "Your grade",
-        "outOf": "out of {{ scale }}",
-        "correctCount": "{{ correct }} of {{ total }} correct",
         "pendingTitle": "Under review",
         "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done.",
         "noAnswersTitle": "Submitted without answers",
@@ -4924,7 +4936,6 @@
         "expiredTitle": "The correction period ended",
         "expiredText": "The professor did not correct this challenge in time, so the attempt closed without a grade.",
         "viewAnswers": "See my answers",
-        "close": "Close",
         "showDetail": "Show details on this screen",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
@@ -5084,6 +5095,29 @@
       "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
       "importHint": "Importing {{ count }} approved questions. Previously imported questions are not duplicated.",
       "importButton": "Import to the bank",
+      "confirm": {
+        "cancel": "Cancel",
+        "approvePending": {
+          "title": "Approve {{ count }} pending questions?",
+          "message": "Every pending question that can be approved becomes approved. You can send each one back to pending later.",
+          "confirm": "Approve {{ count }}"
+        },
+        "approveSet": {
+          "title": "Approve version {{ version }}?",
+          "message": "{{ approved }} approved and {{ discarded }} discarded questions remain. The version cannot be changed afterwards: to fix it you will have to open a new one.",
+          "confirm": "Approve the version"
+        },
+        "forceApprove": {
+          "title": "Approve with retired material?",
+          "message": "Some questions come from material already retired from the course. The version is approved anyway, with {{ approved }} approved questions, and cannot be changed afterwards.",
+          "confirm": "Approve anyway"
+        },
+        "import": {
+          "title": "Import {{ count }} questions into your bank?",
+          "message": "The approved questions are added to your question bank. Questions already imported are not duplicated.",
+          "confirm": "Import {{ count }}"
+        }
+      },
       "importProgress": "Importing {{ current }} of {{ total }}…",
       "createdCount": "{{ count }} created in your bank.",
       "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
@@ -5418,7 +5452,9 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "alerts": {
+      "thresholdsCaption": "Configured alert thresholds"
+    },
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results"
@@ -5583,6 +5619,13 @@
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
       },
+      "help": {
+        "estimatedAmounts": {
+          "title": "Estimated amounts",
+          "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
+          "step2": "That is why they may differ from what the provider charges."
+        }
+      },
       "state": {
         "loading": "Loading AI usage…",
         "errorTitle": "AI usage could not be loaded",
@@ -5673,7 +5716,7 @@
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
-        "emptyHint": "Try another date range, another domain or including the courses without AI.",
+        "emptyHint": "Try another date range or another domain.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
         "view": {
           "label": "View as",
@@ -5763,11 +5806,10 @@
           "granularity": "Group by",
           "domain": "Domain",
           "from": "From",
-          "fromHint": "Date in UTC.",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "includeNonAi": "Include courses without AI",
-          "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
+          "domainSearch": "Search domain…",
+          "domainNoResults": "No domain matches"
         },
         "range": {
           "missing": "Fill in both dates.",
@@ -5866,14 +5908,22 @@
         "courseUnnamed": "Unnamed course",
         "noApplicable": "Not applicable",
         "pools": {
-          "title": "Course pools of this page",
+          "title": "Course pools",
           "total": "Total",
           "allocated": "Allocated",
           "available": "Available",
           "course": "Course {{ id }}",
-          "empty": "There are no course pools on this page.",
+          "courseColumn": "Course",
+          "actions": "Actions",
+          "noun": "courses",
+          "empty": "There are no course pools to show.",
           "setBudget": "Set total",
-          "setBudgetLabel": "Set the total of course {{ id }}"
+          "setBudgetLabel": "Set the total of course {{ id }}",
+          "view": {
+            "label": "Show the pools as",
+            "cards": "Cards",
+            "list": "Table"
+          }
         },
         "pager": {
           "noun": "users",
@@ -5911,7 +5961,6 @@
             "byCourse": "Per course",
             "share": "{{ percent }} of their cost",
             "usage": "{{ calls }} calls · {{ tokens }} tokens",
-            "partial": "The service returned only part of the courses. Filter by course to see the rest.",
             "history": "Monthly history",
             "historyPendingTitle": "No monthly history yet",
             "historyPendingDescription": "The AI service only reports each professor's total per course. The month-by-month breakdown will show here once it publishes it.",
@@ -5978,8 +6027,32 @@
         },
         "actions": {
           "setFunds": "Set total balance",
-          "setFundsAria": "Set total balance for {{ provider }}"
-        }
+          "setFundsAria": "Set total balance for {{ provider }}",
+          "rowActionsAria": "Actions for {{ provider }}"
+        },
+        "filters": {
+          "search": "Search provider",
+          "searchPlaceholder": "Search by name or key...",
+          "status": "Balance status",
+          "statusAll": "All statuses",
+          "sort": "Sort by",
+          "sortNameAsc": "Name (A-Z)",
+          "sortNameDesc": "Name (Z-A)",
+          "sortFundedDesc": "Highest funded",
+          "sortConsumedDesc": "Highest consumed",
+          "sortRemainingDesc": "Highest remaining",
+          "sortRemainingAsc": "Lowest remaining",
+          "sortLastUpdateDesc": "Most recent update"
+        },
+        "pagination": {
+          "noun": "providers",
+          "nav": "Provider navigation",
+          "previous": "Previous page",
+          "next": "Next page",
+          "showing": "Showing",
+          "of": "of"
+        },
+        "noFilteredResults": "No providers match the applied filters."
       },
       "drawer": {
         "title": "Set total balance — {{ provider }}",
@@ -6010,7 +6083,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
+      "ingestion": {
+        "eventsCaption": "Latest ingestion events of the topic"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
@@ -8089,22 +8164,46 @@
           "name": "Base XP by difficulty",
           "description": "Experience for each difficulty."
         },
-        "PAR02": { "name": "XP by complexity", "description": "Experience by complexity." },
+        "PAR02": {
+          "name": "XP by complexity",
+          "description": "Experience by complexity."
+        },
         "PAR03": {
           "name": "Coins per challenge",
           "description": "Coins for completing a challenge."
         },
-        "PAR04": { "name": "Quality variation", "description": "Quality variation margin." },
-        "PAR05": { "name": "AI adjustment", "description": "Adjustment from assisted evaluation." },
-        "PAR08": { "name": "Experience value", "description": "Value used by Courses." },
-        "PAR09": { "name": "Level curve", "description": "Experience required per level." },
+        "PAR04": {
+          "name": "Quality variation",
+          "description": "Quality variation margin."
+        },
+        "PAR05": {
+          "name": "AI adjustment",
+          "description": "Adjustment from assisted evaluation."
+        },
+        "PAR08": {
+          "name": "Experience value",
+          "description": "Value used by Courses."
+        },
+        "PAR09": {
+          "name": "Level curve",
+          "description": "Experience required per level."
+        },
         "PAR12": {
           "name": "Initial and maximum lives",
           "description": "Initial amount and maximum lives."
         },
-        "PAR13": { "name": "Maximum attempts", "description": "Maximum number of attempts." },
-        "PAR19": { "name": "Passing percentage", "description": "Percentage required to pass." },
-        "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
+        "PAR13": {
+          "name": "Maximum attempts",
+          "description": "Maximum number of attempts."
+        },
+        "PAR19": {
+          "name": "Passing percentage",
+          "description": "Percentage required to pass."
+        },
+        "PAR20": {
+          "name": "Resolution time",
+          "description": "Time allowed to solve."
+        }
       }
     },
     "help": {
@@ -11800,13 +11899,11 @@
     "pending": {
       "reset": {
         "title": "Restore the original files?",
-        "subtitle": "You will go back to the challenge's initial files.",
         "message": "The editor will show the challenge's original files and unsaved local changes are discarded. The saved version is not modified until you save.",
         "confirm": "Restore originals"
       },
       "discard": {
         "title": "Discard the unsaved changes?",
-        "subtitle": "You will go back to the last saved version.",
         "message": "Local changes you have not saved yet will be lost. The saved version is not modified.",
         "confirm": "Discard changes"
       }
@@ -11878,6 +11975,7 @@
       "confirm": "Confirm submission",
       "statusReadOnly": "Attempt submitted: the workspace is read-only.",
       "statusUnsaved": "You have unsaved changes. Use Save or Ctrl+S before submitting.",
+      "submitNotDone": "Not submitted: the workspace changed while you were confirming. Save and submit again.",
       "statusSaved": "Everything saved."
     },
     "evaluation": {
@@ -11895,7 +11993,13 @@
       "subtitle": "We found a local draft that differs from the last saved version.",
       "lead": "If you continue with the draft, you will keep editing from your local changes. If you discard it, the editor goes back to the last saved version. The saved version is not modified until you save.",
       "discard": "Discard draft",
-      "keep": "Keep draft"
+      "keep": "Keep draft",
+      "discardConfirm": {
+        "title": "Discard your local draft?",
+        "message": "The changes of the draft are lost and the editor goes back to the last saved version. This cannot be undone.",
+        "confirm": "Discard draft",
+        "cancel": "Go back"
+      }
     },
     "diff": {
       "emptyTitle": "No differences",
@@ -12165,6 +12269,26 @@
     "emptyGroupDescription": "Add files with the «Add file» form.",
     "loadingEditor": "Preparing the editor…",
     "removeFile": "Remove file",
+    "removeConfirm": {
+      "title": "Remove the file {{ name }}?",
+      "message": "{{ path }} is removed from the draft. If it was already saved, it is retired from the template when you save the content.",
+      "warning": "If it is a new file, what you wrote in it is lost.",
+      "confirm": "Remove file",
+      "cancel": "Keep file"
+    },
+    "unsavedLeave": {
+      "title": "Leave without saving the changes?",
+      "message": {
+        "statement": "The statement has unsaved changes.",
+        "saving": "A save is still in progress."
+      },
+      "warning": {
+        "statement": "The statement is not saved on its own: if you leave now, its changes are lost. The files keep a local draft in this browser.",
+        "saving": "If you leave now, the save may not complete."
+      },
+      "stay": "Keep editing",
+      "confirm": "Leave without saving"
+    },
     "contentFailedTitle": "The content could not be saved",
     "contentSaved": "Content saved.",
     "saveContent": "Save content",
@@ -12247,8 +12371,8 @@
     "exitMissingOne": "You have 1 question left to answer.",
     "exitMissingMany": "You have {{ count }} questions left to answer.",
     "exitNote": "You will not be able to change your answers afterwards.",
-    "yes": "Yes",
-    "no": "No",
+    "exitConfirm": "Submit",
+    "exitCancel": "Keep playing",
     "speedTitle": "Change the character's speed",
     "answered": "Answered {{ answered }}/{{ total }}",
     "talk": "Talk",
@@ -12443,6 +12567,10 @@
     "secondsShort": "sec",
     "demo": "Demo (Computer science)",
     "clearAll": "Clear all",
+    "clearConfirm": {
+      "title": "Clear all {{ count }} letters?",
+      "message": "The clues and answers of every letter are deleted. This cannot be undone."
+    },
     "wheelTitle": "El Rosco wheel",
     "wheelSubtitle": "Click a letter to select it",
     "wheelAria": "El Rosco circular wheel",
@@ -12797,8 +12925,7 @@
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
-    "backClassesCaps": "← MY COURSES",
-    "castleWaits": "The castle awaits…",
+    "finalWaits": "The end of the path awaits…",
     "castleHint": "Complete towers and chests. Follow the road 👣",
     "materialFailed": "We could not open the material, try again",
     "finish": "Finish ✅",
@@ -12924,12 +13051,8 @@
     }
   },
   "nodeDetail": {
-    "title": "Title",
-    "type": "Type",
-    "status": "Status",
     "read": "Read",
     "pending": "Pending",
-    "mandatoryness": "Requirement",
     "mandatory": "Mandatory",
     "optional": "Optional",
     "lockedTitle": "Locked content",
@@ -13120,13 +13243,21 @@
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
-      "columns": { "title": "Title", "type": "Type", "difficulty": "Difficulty" },
+      "columns": {
+        "title": "Title",
+        "type": "Type",
+        "difficulty": "Difficulty"
+      },
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
-      "types": { "ALL": "All", "THEORETICAL": "Theoretical", "PRACTICAL": "Practical" }
+      "types": {
+        "ALL": "All",
+        "THEORETICAL": "Theoretical",
+        "PRACTICAL": "Practical"
+      }
     },
     "createChallenge": "Create a new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
@@ -13322,18 +13453,6 @@
     "day": "Day",
     "sunset": "Sunset",
     "night": "Night",
-    "biome": {
-      "desert": "Desert",
-      "snow": "Snow",
-      "lava": "Lava",
-      "space": "Moon",
-      "japan": "Japan",
-      "zombie": "Zombie",
-      "cyberpunk": "Cyberpunk",
-      "cemetery": "Cemetery",
-      "pirate": "Pirate island",
-      "meadow": "Meadow"
-    },
     "unitLocked": {
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
@@ -13831,15 +13950,12 @@
       "saving": "Saving...",
       "saveAs": "Save as v{{ number }}",
       "create": "Create question",
-      "confirmTitle": "Confirm Question Retirement",
-      "identifier": "Identifier #{{ id }}",
-      "warningStrong": "Attention:",
-      "warningBefore": "This action will",
-      "warningLogical": "logically retire",
-      "warningAfter": "the question from the pedagogical bank.",
-      "detail": "The question will no longer be available for new quizzes, but all previous versions and the associated student submissions are kept intact.",
+      "discardConfirm": {
+        "title": "Retire this question?",
+        "message": "It is no longer available for new quizzes. Its previous versions and the students' submissions are kept.",
+        "confirm": "Retire"
+      },
       "discarding": "Retiring...",
-      "confirm": "Confirm Retirement",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
       "updated": "Question updated successfully. New version created: v{{ number }}.",
@@ -14191,6 +14307,16 @@
       "confirm": "Leave without saving"
     },
     "discarded": "Changes discarded",
+    "discardConfirm": {
+      "title": "Discard unsaved changes?",
+      "message": {
+        "files": "The files go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
+        "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}."
+      },
+      "irreversible": "This cannot be undone.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
     "saved": "Changes saved",
     "saveError": "Could not save changes",
     "saveErrorTitle": "Could not save changes",
@@ -14288,9 +14414,8 @@
     "resetConfirm": {
       "title": "Restart the level?",
       "body": "You and the crate go back to the start and the solved blocks lock again. This cannot be undone.",
-      "confirm": "Yes, restart",
-      "cancel": "Keep playing",
-      "close": "Close"
+      "confirm": "Restart level",
+      "cancel": "Keep playing"
     },
     "victory": {
       "title": "Level complete!",
