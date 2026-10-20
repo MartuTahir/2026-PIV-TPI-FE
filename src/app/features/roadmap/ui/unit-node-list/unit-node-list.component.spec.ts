@@ -274,7 +274,6 @@ describe('UnitNodeListComponent', () => {
   it('displays unlock date and time when locked due to exam_date_restricted (T-49.12)', () => {
     const examLocked: UnitNodeEntry = {
       id: 'n-exam-time',
-
       type: 'boss',
       status: 'locked',
       isMandatory: true,
