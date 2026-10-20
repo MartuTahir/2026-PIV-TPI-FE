@@ -3,11 +3,13 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -347,6 +349,14 @@ export class ParameterCreateDrawerComponent {
       !this.numericRangeError() &&
       !this.jsonRulesError(),
   );
+
+  constructor() {
+    effect(() => {
+      if (this.open()) {
+        untracked(() => this.resetForm());
+      }
+    });
+  }
 
   onCancel(): void {
     if (this.submitting()) {

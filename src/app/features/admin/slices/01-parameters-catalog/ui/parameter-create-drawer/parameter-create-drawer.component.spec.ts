@@ -284,4 +284,25 @@ describe('ParameterCreateDrawerComponent', () => {
     // THEN
     expect(component.defaultValuePlaceholder()).toBe('true / false');
   });
+
+  it('resets form fields and touched state when reopened', () => {
+    // GIVEN
+    component.paramKey.set('PAR-99');
+    component.name.set('Nuevo');
+    component.defaultValue.set('5');
+    component.touched.set(true);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.paramKey()).toBe('');
+    expect(component.name()).toBe('');
+    expect(component.defaultValue()).toBe('');
+    expect(component.touched()).toBe(false);
+  });
 });
