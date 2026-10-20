@@ -567,6 +567,30 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.formValid()).toBe(false);
     });
 
+    it('does not let edit a cross-cutting badge that came without its criterion', async () => {
+      const noCriterion: BadgeCatalog = {
+        badgeId: 'b-11',
+        code: 'GENERIC_STAR',
+        name: 'Sin regla',
+        description: '',
+        type: 'CROSS_CUTTING',
+        origin: 'TEACHER',
+        pendingIcon: false,
+      };
+      const comp = await open([noCriterion]);
+      const button = editButtons()[0].querySelector('button')!;
+
+      expect(button.disabled).toBe(true);
+      expect(button.getAttribute('aria-label')).toBe(
+        'No se puede editar la insignia Sin regla: le falta el criterio de su regla',
+      );
+
+      // Reaching it another way does not open a form that could never be saved.
+      comp.startEdit(noCriterion);
+      expect(comp.showForm()).toBe(false);
+      expect(comp.editing()).toBeNull();
+    });
+
     it('never offers Edit to a student, not even on the badges of the course', async () => {
       await setup([PER_NODE_BADGE]);
       (TestBed.inject(RoadmapRoleService).role as WritableSignal<'TEACHER' | 'STUDENT'>).set(

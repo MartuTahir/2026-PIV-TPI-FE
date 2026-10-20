@@ -1972,6 +1972,7 @@
       "editTitle": "Editar insignia",
       "edit": "Editar",
       "editAria": "Editar la insignia {{ name }}",
+      "editBlockedAria": "No se puede editar la insignia {{ name }}: le falta el criterio de su regla",
       "description": "Descripción",
       "save": "guardar cambios",
       "saving": "guardando…",

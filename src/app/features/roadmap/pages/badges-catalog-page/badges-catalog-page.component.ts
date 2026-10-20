@@ -34,8 +34,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import {
+  BADGE_DESCRIPTION_MAX_LENGTH,
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
+  isBadgeEditable,
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
@@ -170,8 +172,8 @@ export class BadgesCatalogPageComponent {
   protected readonly editing = signal<BadgeCatalog | null>(null);
   /** Description the teacher writes when editing; on create it is built from the rule. */
   protected readonly description = signal('');
-  /** The backend accepts up to 1000 characters (BadgeValidation.DESCRIPTION_MAX_LENGTH). */
-  protected readonly descriptionMax = 1000;
+  protected readonly descriptionMax = BADGE_DESCRIPTION_MAX_LENGTH;
+  protected readonly isBadgeEditable = isBadgeEditable;
   protected readonly saving = signal(false);
   /** Grows each time a form opens, closes or sends: an answer only touches the form it came from. */
   private formAttempt = 0;
@@ -262,6 +264,8 @@ export class BadgesCatalogPageComponent {
 
   /** Opens the form with the badge of the course to edit its name, description and icon. */
   protected startEdit(badge: BadgeCatalog): void {
+    // A badge whose rule could not be sent back (see isBadgeEditable) is never opened.
+    if (!isBadgeEditable(badge)) return;
     this.cancelForm();
     this.editing.set(badge);
     this.name.set(badge.name);

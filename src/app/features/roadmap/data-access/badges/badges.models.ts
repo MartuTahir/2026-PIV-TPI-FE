@@ -40,6 +40,18 @@ export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>(['MIN_XP', 'LEVEL_REA
 /** The only cross-cutting criterion that actually points to a specific node, not a number. */
 export const CRITERION_SPECIFIC_NODE: BadgeCriterion = 'SPECIFIC_MANDATORY_NODE';
 
+/** Longest description the backend accepts (`BadgeValidation.DESCRIPTION_MAX_LENGTH`). */
+export const BADGE_DESCRIPTION_MAX_LENGTH = 1000;
+
+/**
+ * Whether a badge of the course can be edited from the catalog (T-30.1). The edit keeps the rule as
+ * it is, so a cross-cutting badge that came without its criterion could never be saved: the rule
+ * fields are not shown when editing, and the request needs the criterion.
+ */
+export function isBadgeEditable(badge: Pick<BadgeCatalog, 'type' | 'criterion'>): boolean {
+  return badge.type !== 'CROSS_CUTTING' || !!badge.criterion;
+}
+
 export interface BadgeCatalog {
   badgeId: string;
   /** Internal stable key — icon key in `badge-icons.ts` (SYSTEM) or `generic-icons.ts` (TEACHER). */
