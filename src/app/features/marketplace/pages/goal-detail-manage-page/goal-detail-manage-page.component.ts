@@ -18,7 +18,6 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericConfirmModal,
-  GenericModal,
   GenericProgress,
   GenericSkeleton,
   ItemKind,
@@ -59,7 +58,6 @@ const CLOCK_TICK_MS = 30_000;
     GenericIcon,
     GenericItemIcon,
     GenericConfirmModal,
-    GenericModal,
     GenericProgress,
     GenericSkeleton,
     OverlayFocusDirective,
@@ -330,50 +328,26 @@ const CLOCK_TICK_MS = 30_000;
       />
 
       <!-- Cancel Confirmation Modal -->
-      @if (cancelModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
-          (close)="cancelModalOpen.set(false)"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.cancelBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="cancelModalOpen.set(false)">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight()"
-              (click)="confirmCancel()"
-            >
-              {{ 'marketplace.goals.manage.modals.cancelConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="cancelModalOpen"
+        [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
+        [message]="'marketplace.goals.manage.modals.cancelBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.cancelConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keep' | t"
+        (confirmed)="confirmCancel()"
+      />
 
       <!-- Discard Confirmation Modal -->
-      @if (discardModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.discardTitle' | t"
-          (close)="discardModalOpen.set(false)"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.discardBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="discardModalOpen.set(false)">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight()"
-              (click)="confirmDiscard()"
-            >
-              {{ 'marketplace.goals.manage.modals.discardConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="discardModalOpen"
+        [title]="'marketplace.goals.manage.modals.discardTitle' | t"
+        [message]="'marketplace.goals.manage.modals.discardBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.discardConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keep' | t"
+        (confirmed)="confirmDiscard()"
+      />
     }
   `,
   styleUrl: './goal-detail-manage-page.component.css',
