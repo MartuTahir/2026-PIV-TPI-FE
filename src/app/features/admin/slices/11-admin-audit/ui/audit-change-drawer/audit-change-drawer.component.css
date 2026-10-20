@@ -1,0 +1,12 @@
+.reason {
+  margin-top: var(--space-3);
+}
+
+.reason-label {
+  font-weight: 600;
+  margin-right: var(--space-1);
+}
+
+.no-detail {
+  color: var(--tpi-text-secondary);
+}

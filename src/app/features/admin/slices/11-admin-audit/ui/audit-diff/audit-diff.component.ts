@@ -48,17 +48,7 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
       </ng-template>
     </generic-table>
   `,
-  styles: `
-    .after-cell {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1);
-    }
-    .value {
-      overflow-wrap: anywhere;
-    }
-  `,
+  styleUrl: './audit-diff.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditDiffComponent {

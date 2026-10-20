@@ -47,18 +47,7 @@ import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
       }
     </generic-drawer>
   `,
-  styles: `
-    .reason {
-      margin-top: var(--space-3);
-    }
-    .reason-label {
-      font-weight: 600;
-      margin-right: var(--space-1);
-    }
-    .no-detail {
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './audit-change-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditChangeDrawerComponent {
