@@ -173,6 +173,33 @@
     }
   },
   "practicalReview": {
+    "thread": {
+      "back": "Back to community",
+      "answersCount": "Answers ({{ count }})",
+      "answersTitle": "Answers",
+      "yourAnswerTitle": "Your answer",
+      "answerPlaceholder": "Write your answer here...",
+      "submitAnswer": "Post answer",
+      "submitting": "Posting...",
+      "answerRequired": "Answer cannot be empty",
+      "noAnswers": "No answers yet. Be the first to answer!",
+      "acceptedBadge": "Accepted answer",
+      "teacherValidatedBadge": "Teacher validated",
+      "acceptAsSolution": "Accept answer",
+      "unacceptSolution": "Unaccept answer",
+      "lockedNotice": "This post is locked. New answers are not allowed.",
+      "readOnlyNotice": "The community is currently in read-only mode.",
+      "deletedPost": "This post has been deleted.",
+      "deletedAnswer": "This answer has been deleted.",
+      "status": {
+        "OPEN": "Open",
+        "ANSWERED": "Answered",
+        "SOLVED": "Solved",
+        "LOCKED": "Locked",
+        "DUPLICATE": "Duplicate"
+      },
+      "badgeFeatured": "Featured"
+    },
     "help": {
       "grade": {
         "title": "How to interpret your grade",
@@ -15959,6 +15986,5 @@
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
     }
-
   }
 }

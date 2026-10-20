@@ -173,6 +173,33 @@
     }
   },
   "practicalReview": {
+    "thread": {
+      "back": "Volver a la comunidad",
+      "answersCount": "Respuestas ({{ count }})",
+      "answersTitle": "Respuestas",
+      "yourAnswerTitle": "Tu respuesta",
+      "answerPlaceholder": "Escribe tu respuesta aquí...",
+      "submitAnswer": "Publicar respuesta",
+      "submitting": "Publicando...",
+      "answerRequired": "La respuesta no puede estar vacía",
+      "noAnswers": "Todavía no hay respuestas. ¡Sé el primero en responder!",
+      "acceptedBadge": "Respuesta aceptada",
+      "teacherValidatedBadge": "Validada por el docente",
+      "acceptAsSolution": "Aceptar respuesta",
+      "unacceptSolution": "Quitar aceptación",
+      "lockedNotice": "Esta publicación está cerrada. No se admiten nuevas respuestas.",
+      "readOnlyNotice": "La comunidad se encuentra en modo solo lectura.",
+      "deletedPost": "Esta publicación fue eliminada.",
+      "deletedAnswer": "Esta respuesta fue eliminada.",
+      "status": {
+        "OPEN": "Abierta",
+        "ANSWERED": "Respondida",
+        "SOLVED": "Resuelta",
+        "LOCKED": "Cerrada",
+        "DUPLICATE": "Duplicada"
+      },
+      "badgeFeatured": "Destacada"
+    },
     "help": {
       "grade": {
         "title": "Cómo interpretar tu nota",
@@ -15959,6 +15986,5 @@
       "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
       "retry": "Reintentar verificación"
     }
-
   }
 }
