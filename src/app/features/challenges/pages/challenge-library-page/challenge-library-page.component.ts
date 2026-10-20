@@ -14,8 +14,6 @@ import { Router } from '@angular/router';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -57,7 +55,6 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
     OverlayFocusDirective,
     TPipe,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -113,13 +110,6 @@ export class ChallengeLibraryPageComponent {
       key,
       header: this.i18n.t('challengeLibrary.columns.' + key),
     }));
-  });
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('challengeLibrary.catalog') },
-      { id: 'library', label: this.i18n.t('challengeLibrary.breadcrumb') },
-    ];
   });
   /** Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`. */
   readonly errorKey = computed(() =>
@@ -180,9 +170,5 @@ export class ChallengeLibraryPageComponent {
       return;
     this.selected.set(null);
     this.page.set(page);
-  }
-
-  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'catalog') void this.router.navigate(['/challenges']);
   }
 }

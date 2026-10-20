@@ -1,8 +1,8 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
-import { Router, UrlTree, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { AvatarModularConfig, MODULAR_CONFIG_KEY } from '../../engine/avatar-config';
 import { AvatarEditorPageComponent } from './avatar-editor-page.component';
 
@@ -54,18 +54,5 @@ describe('AvatarEditorPage (3D)', () => {
       localStorage.getItem(MODULAR_CONFIG_KEY) ?? '{}',
     ) as AvatarModularConfig;
     expect(saved.characterClass).toBe('Barbarian');
-  });
-
-  it('navigates back to my courses', () => {
-    const router = TestBed.inject(Router);
-    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const button = [...el.querySelectorAll('button')].find(b =>
-      b.textContent?.includes('Mis cursos'),
-    );
-    expect(button, 'botón Mis cursos').toBeTruthy();
-    button!.click();
-    expect(navigate).toHaveBeenCalledOnce();
-    const url = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
-    expect(url).toBe('/courses');
   });
 });

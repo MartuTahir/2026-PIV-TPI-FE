@@ -3,7 +3,7 @@
     "button": 1
   },
   "src/app/core/layout/topbar/topbar.component.html": {
-    "button": 2
+    "button": 1
   },
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.html": {
     "button": 1

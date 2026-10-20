@@ -2,14 +2,6 @@
 
 @if (me(); as me) {
   <div class="profile">
-    <generic-breadcrumb
-      [showHome]="true"
-      [homeLabel]="'navbar.items.dashboard' | t"
-      [navLabel]="'profile.breadcrumb' | t"
-      [items]="breadcrumb()"
-      (homeClick)="goHome()"
-    />
-
     <app-profile-identity
       [me]="me"
       [photoAccept]="photoAccept"

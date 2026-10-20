@@ -371,16 +371,6 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('routes each breadcrumb to its own page and never from the current one', () => {
-    const page = render().componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    page.navigateBreadcrumb({ id: 'tracking', label: '' });
-    expect(navigate).not.toHaveBeenCalled();
-    page.navigateBreadcrumb({ id: 'challenge', label: '' });
-    expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-1']);
-    page.navigateBreadcrumb({ id: 'catalog', label: '' });
-    expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
-  });
   it('follows the back link inside the app but leaves modified clicks to the browser', () => {
     const page = render().componentInstance;
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

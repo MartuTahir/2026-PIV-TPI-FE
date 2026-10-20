@@ -355,7 +355,7 @@ export class MainLayoutComponent {
     }
     effect(onCleanup => {
       const host = this.topbar()?.nativeElement as HTMLElement | undefined;
-      const header = host?.querySelector('header');
+      const header = host?.querySelector('generic-topbar');
       if (!header || typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() =>
         this.headerHeight.set(header.getBoundingClientRect().height),

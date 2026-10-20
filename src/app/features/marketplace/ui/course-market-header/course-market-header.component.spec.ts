@@ -53,15 +53,11 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('uses the new breadcrumb and course selector with the real course name', async () => {
+  it('uses the course selector with the real course name', async () => {
     await render('Programaci\u00f3n IV');
     expect(element().querySelector('h1')?.textContent?.trim()).toBe(
       'Vitrina \u00b7 Programaci\u00f3n IV',
     );
-    expect(element().querySelector('generic-breadcrumb')?.textContent).toContain(
-      'Programaci\u00f3n IV',
-    );
-    expect(element().querySelector('generic-breadcrumb')?.textContent).toContain('Vitrina');
     expect(element().querySelector('app-course-switcher')?.textContent).toContain(
       'Programación IV',
     );

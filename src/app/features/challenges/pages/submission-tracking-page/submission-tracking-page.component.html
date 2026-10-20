@@ -5,11 +5,6 @@
       [label]="'submissionTracking.back' | t"
       (click)="navigateBack($event)"
     />
-    <generic-breadcrumb
-      [items]="breadcrumbs()"
-      [navLabel]="'submissionTracking.navigation' | t"
-      (itemClick)="navigateBreadcrumb($event)"
-    />
   </div>
   <header>
     <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">

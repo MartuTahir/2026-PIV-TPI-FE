@@ -12,15 +12,9 @@ import { Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
-import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
-  GenericButton,
-  GenericCallout,
-  GenericIcon,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -79,7 +73,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   selector: 'app-section-settings-page',
   standalone: true,
   imports: [
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericIcon,
@@ -90,13 +83,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   ],
   template: `
     <section class="settings-page">
-      <generic-breadcrumb
-        [items]="breadcrumbItems()"
-        [showHome]="true"
-        (homeClick)="goToCourses()"
-        (itemClick)="navigateBreadcrumb($event)"
-      />
-
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ courseName() }}</span>
@@ -351,20 +337,16 @@ export class SectionSettingsPageComponent {
       ? cohortDisplayName(cohort)
       : this.i18n.t('courses.sectionSettings.courseFallback');
   });
-  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
     this.i18n.lang();
+    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+    const sectionId = this.sectionId();
     return [
-      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
       {
-        id: 'section',
         label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
-        icon: 'scroll',
+        path: cohortId && sectionId ? `/courses/${cohortId}/sections/${sectionId}` : undefined,
       },
-      {
-        id: 'settings',
-        label: this.i18n.t('courses.sectionSettings.breadcrumbSettings'),
-        icon: 'lock',
-      },
+      { label: this.i18n.t('courses.sectionSettings.breadcrumbSettings') },
     ];
   });
   readonly isSaving = signal(false);
@@ -542,20 +524,6 @@ export class SectionSettingsPageComponent {
 
   setResourcesTabActive(tab: 'settings' | 'resources'): void {
     this.isResourcesTabActive.set(tab === 'resources');
-  }
-
-  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
-    if (item.id === 'general') {
-      this.goBack();
-    } else if (item.id === 'section') {
-      const sectionId = this.sectionId();
-      if (cohortId && sectionId) {
-        void this.router.navigate(['/courses', cohortId, 'sections', sectionId]);
-      } else {
-        this.goBack();
-      }
-    }
   }
 
   openRestrictions(): void {

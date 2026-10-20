@@ -18,8 +18,6 @@ import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -62,7 +60,6 @@ import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profil
     OverlayFocusDirective,
     TPipe,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -161,17 +158,6 @@ export class SubmissionTrackingPageComponent {
   });
   readonly tableRows = computed<GenericTableRow[]>(() => this.rows().map(row => ({ id: row.id })));
   readonly rowMap = computed(() => new Map(this.rows().map(row => [row.id, row])));
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('submissionTracking.catalog') },
-      {
-        id: 'challenge',
-        label: this.snapshot()?.challenge.title ?? this.i18n.t('submissionTracking.challenge'),
-      },
-      { id: 'tracking', label: this.i18n.t('submissionTracking.breadcrumb') },
-    ];
-  });
 
   constructor() {
     effect(() => {
@@ -317,14 +303,6 @@ export class SubmissionTrackingPageComponent {
           );
         },
       });
-  }
-
-  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    const challengeId = this.params().get('challengeId');
-    if (item.id === 'catalog') void this.router.navigate(['/challenges']);
-    else if (item.id === 'challenge' && challengeId) {
-      void this.router.navigate(['/challenges', challengeId]);
-    }
   }
 
   /** The kit back link is a plain anchor: route in-app unless the user asked for a new tab. */

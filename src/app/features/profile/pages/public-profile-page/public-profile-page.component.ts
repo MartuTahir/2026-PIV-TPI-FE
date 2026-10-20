@@ -14,8 +14,6 @@ import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   GenericAvatar,
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericCard,
   GenericEmptyState,
   GenericPageLoading,
@@ -25,6 +23,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
@@ -82,7 +81,6 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericIcon,
     GenericAvatar,
     GenericBadge,
-    GenericBreadcrumb,
     GenericCard,
     GenericEmptyState,
     GenericPageLoading,
@@ -155,15 +153,12 @@ export class PublicProfilePageComponent {
 
   protected readonly isActive = computed(() => this.profile()?.accountStatus === 'ACTIVE');
 
-  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
-    const currentName = this.fullName() || 'Perfil';
+  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
+    const name = this.fullName() || 'Perfil';
     // The users directory is closed to a STUDENT: their trail starts at the profile itself.
     return this.viewerIsStudent()
-      ? [{ id: 'profile', label: currentName }]
-      : [
-          { id: 'users', label: 'Usuarios' },
-          { id: 'profile', label: currentName },
-        ];
+      ? [{ label: name }]
+      : [{ label: 'Usuarios', path: '/admin/users' }, { label: name }];
   });
 
   protected readonly facts = computed<IdentityFact[]>(() => {
@@ -214,15 +209,5 @@ export class PublicProfilePageComponent {
         img.src = p.avatarUrl;
       }
     });
-  }
-
-  protected goHome(): void {
-    void this.router.navigateByUrl('/dashboard');
-  }
-
-  protected onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'users') {
-      void this.router.navigateByUrl('/admin/users');
-    }
   }
 }

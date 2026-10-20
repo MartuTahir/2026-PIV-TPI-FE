@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PublicProfile } from '../../../../core/models/auth.model';
@@ -13,6 +14,11 @@ import { ProfileService } from '../../data-access/profile.service';
 import { PublicProfilePageComponent } from './public-profile-page.component';
 
 describe('PublicProfilePageComponent', () => {
+  const crumbs = (): string[] =>
+    TestBed.inject(BreadcrumbService)
+      .items()
+      .map(crumb => crumb.label);
+
   let fixture: ComponentFixture<PublicProfilePageComponent>;
   let compiled: HTMLElement;
 
@@ -143,8 +149,7 @@ describe('PublicProfilePageComponent', () => {
   it('displays description, role badge, details grid, breadcrumb and activity timestamps when available', () => {
     setUp(adminViewOfProfile);
 
-    expect(compiled.querySelector('generic-breadcrumb')).toBeTruthy();
-    expect(compiled.textContent).toContain('Usuarios');
+    expect(crumbs()).toContain('Usuarios');
     expect(compiled.textContent).toContain('Docente apasionado de Programación IV.');
     expect(compiled.textContent).toContain('Datos del perfil');
     expect(compiled.textContent).toContain('Argentina');
@@ -208,7 +213,7 @@ describe('PublicProfilePageComponent', () => {
     it('starts the breadcrumb at the profile, not at the users directory', () => {
       setUp(classmate, [], 'STUDENT');
 
-      expect(compiled.textContent).not.toContain('Usuarios');
+      expect(crumbs()).not.toContain('Usuarios');
     });
 
     it('says the profile was not found when the account does not exist', () => {

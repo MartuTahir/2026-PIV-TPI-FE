@@ -40,6 +40,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
@@ -226,6 +227,11 @@ export class RankingPageComponent {
   );
 
   /** Name of the course currently being viewed; null when not found in myCourses. */
+  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
+    const name = this.courseName();
+    return name ? [{ label: name }] : [];
+  });
+
   protected readonly courseName = computed(() => {
     const id = this.courseId();
     if (!id) return null;

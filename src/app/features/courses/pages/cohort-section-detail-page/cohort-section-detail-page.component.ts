@@ -14,8 +14,6 @@ import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -25,6 +23,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -53,7 +52,6 @@ import {
   standalone: true,
   imports: [
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -66,13 +64,6 @@ import {
   ],
   template: `
     <section class="detail-page">
-      <generic-breadcrumb
-        [items]="breadcrumbItems()"
-        [showHome]="true"
-        (homeClick)="goToCourses()"
-        (itemClick)="navigateBreadcrumb($event)"
-      />
-
       <nav class="detail-top-nav" [attr.aria-label]="'courses.sectionDetail.navAria' | t">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
           {{ 'courses.sectionDetail.back' | t }}
@@ -449,6 +440,18 @@ export class CohortSectionDetailPageComponent {
   readonly expandedSubsections = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+      return [
+        {
+          label: this.i18n.t('courses.nav.general'),
+          path: cohortId ? `/courses/${cohortId}/general` : '/courses',
+        },
+        { label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection') },
+      ];
+    });
+
     effect(() => {
       const error = this.resource.error();
       if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
@@ -539,25 +542,6 @@ export class CohortSectionDetailPageComponent {
 
   reload(): void {
     this.resource.reload();
-  }
-
-  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    const sec = this.section();
-    return [
-      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
-      {
-        id: 'section',
-        label: sec?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
-        icon: 'scroll',
-      },
-    ];
-  });
-
-  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    if (item.id === 'general') {
-      this.goBack();
-    }
   }
 
   goToCourses(): void {

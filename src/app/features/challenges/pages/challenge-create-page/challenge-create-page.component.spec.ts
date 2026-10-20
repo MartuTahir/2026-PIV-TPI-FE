@@ -17,7 +17,6 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
@@ -317,23 +316,21 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('60');
   });
-  it('exposes a single visible level-one heading below the breadcrumb', () => {
+  it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
     expect(headings.length).toBe(1);
     expect(headings[0].textContent).toContain('Crear desafío');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
-    expect(root.querySelector('nav')).not.toBeNull();
     expect(root.querySelector('[role="tablist"]')).toBeNull();
   });
 
-  it('places the page help beside the breadcrumb and the basic information help beside its title, never inside headings', () => {
+  it('places the page help and the basic information help beside its title, never inside headings', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     const triggers = [
       ...root.querySelectorAll<HTMLButtonElement>('.title-row app-help-hint button'),
     ];
-    expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
     expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toEqual([
       'Ayuda: Información básica',
     ]);
@@ -585,16 +582,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.deadlineDate()).toBe(FUTURE_DATE);
   });
 
-  it('hands its breadcrumb to the top bar and takes it back when it is destroyed', async () => {
-    const slot = TestBed.inject(TopbarSlotService);
-    await fixture.whenStable();
-    expect(slot.content()).not.toBeNull();
-
-    fixture.destroy();
-    expect(slot.content()).toBeNull();
-  });
-
-  it('keeps the level-one heading for screen readers only, since the breadcrumb names the page', () => {
+  it('keeps the level-one heading for screen readers only, since the top bar breadcrumb names the page', () => {
     const heading = (fixture.nativeElement as HTMLElement).querySelector(
       'generic-title.tpi-sr-only',
     );
@@ -1010,9 +998,7 @@ describe('ChallengeCreatePageComponent', () => {
   it('asks before leaving with a draft and only navigates once it is confirmed', async () => {
     component.title.set('Borrador');
     fixture.detectChanges();
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.page-header button')
-      ?.click();
+    component.requestCancel();
     fixture.detectChanges();
 
     expect(serviceStub.callCount).toBe(0);
@@ -1025,9 +1011,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(component.title()).toBe('Borrador');
 
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.page-header button')
-      ?.click();
+    component.requestCancel();
     component.confirmLeave();
     await fixture.whenStable();
 
@@ -1219,24 +1203,6 @@ describe('ChallengeCreatePageComponent', () => {
           },
         },
       });
-    });
-
-    it('labels the first breadcrumb as the way back to the course when a return path exists', async () => {
-      await openWithContext({
-        origin: 'course',
-        type: 'THEORETICAL',
-        returnUrl: COURSE_RETURN_URL,
-      });
-
-      const crumb = (fixture.nativeElement as HTMLElement).querySelector('.crumb');
-      expect(crumb?.textContent?.trim()).toBe('Volver al curso');
-    });
-
-    it('keeps the catalog breadcrumb when the entry carries no return path', async () => {
-      await openWithContext({ origin: 'course', type: 'THEORETICAL' });
-
-      const crumb = (fixture.nativeElement as HTMLElement).querySelector('.crumb');
-      expect(crumb?.textContent?.trim()).toBe('Catálogo de desafíos');
     });
 
     it('follows a new requested modality when the reused create page gets a new context', async () => {

@@ -20,11 +20,6 @@
   min-width: 0;
 }
 
-generic-breadcrumb {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 generic-title:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 4px;

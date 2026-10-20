@@ -2108,6 +2108,8 @@
     "more": "Más",
     "secondaryNav": "Más secciones",
     "home": "TUP, ir al inicio",
+    "breadcrumb": "Miga de pan",
+    "breadcrumbHome": "Inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
       "themeLightShort": "Tema claro",
@@ -14668,5 +14670,18 @@
     "alerts": {
       "noun": "alertas"
     }
+  },
+  "breadcrumb": {
+    "attendanceQr": "Código QR",
+    "attendanceHistory": "Historial",
+    "manage": "Gestión",
+    "offer": "Oferta",
+    "goal": "Meta",
+    "courseBuilder": "Constructor del curso",
+    "badge": "Insignia",
+    "whitelistRequest": "Solicitar lista blanca",
+    "survey": "Responder encuesta",
+    "iaAlerts": "Alertas de IA",
+    "iaCalibration": "Calibración del curso"
   }
 }

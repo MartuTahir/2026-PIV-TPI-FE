@@ -13,12 +13,6 @@
   width: 100%;
 }
 
-generic-breadcrumb {
-  display: block;
-  width: 100%;
-  margin-bottom: var(--space-1);
-}
-
 .profile-banner {
   position: relative;
   width: 100%;

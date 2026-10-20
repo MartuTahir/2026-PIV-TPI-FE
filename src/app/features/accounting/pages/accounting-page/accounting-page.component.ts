@@ -53,12 +53,12 @@ import {
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CourseSwitcherComponent,
@@ -108,7 +108,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
-    EconomyBreadcrumbComponent,
     EconomyInventoryComponent,
     EconomyNavComponent,
     EconomyStatsComponent,
@@ -175,6 +174,10 @@ export class AccountingPageComponent {
       default:
         return { label: this.label('accounting.page.wallet'), href: '/accounting' };
     }
+  });
+  private readonly breadcrumbBinding = inject(BreadcrumbService).bindPageCrumbs(() => {
+    const course = this.selected()?.courseName;
+    return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
   });
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
