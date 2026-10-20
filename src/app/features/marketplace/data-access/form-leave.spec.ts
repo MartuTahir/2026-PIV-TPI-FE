@@ -1,18 +1,24 @@
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
-import { FormLeave } from './form-leave';
+import { FormLeave, HISTORY_POSITION } from './form-leave';
 
 describe('FormLeave', () => {
   const dirty = signal(false);
   let leave: FormLeave;
   let router: Router;
+  /** What the browser reports as the current history index; undefined when it cannot tell. */
+  let position: number | undefined;
 
   beforeEach(() => {
     dirty.set(false);
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    position = undefined;
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: HISTORY_POSITION, useValue: () => position }],
+    });
     router = TestBed.inject(Router);
     leave = TestBed.runInInjectionContext(() => new FormLeave(() => dirty()));
   });
@@ -88,10 +94,23 @@ describe('FormLeave', () => {
 
     it('replaces the history entry when the browser Back button was pressed', async () => {
       navigationTriggeredBy('popstate');
+      position = 4;
+      leave = TestBed.runInInjectionContext(() => new FormLeave(() => dirty()));
+      position = 3;
 
       const navigate = await confirmHeld();
 
       expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', { replaceUrl: true });
+    });
+
+    it('navigates normally when the browser cannot report history positions', async () => {
+      navigationTriggeredBy('popstate');
+
+      const navigate = await confirmHeld();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
+        replaceUrl: false,
+      });
     });
 
     it('pushes a new entry for links, Cancel and menu navigations', async () => {
@@ -116,6 +135,91 @@ describe('FormLeave', () => {
       expect(navigate).toHaveBeenCalledWith('/marketplace/manage/C1/goals', {
         replaceUrl: false,
       });
+    });
+  });
+
+  describe('staying after the browser Back or Forward button', () => {
+    const URL = '/marketplace/manage/C1/goals';
+    const STATE = { navigationId: 7 };
+    let location: Location;
+
+    beforeEach(() => {
+      location = TestBed.inject(Location);
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'popstate' }),
+      });
+      vi.spyOn(location, 'getState').mockReturnValue(STATE);
+    });
+
+    function hold(ownPosition: number | undefined, landedAt: number | undefined): FormLeave {
+      position = ownPosition;
+      const held = TestBed.runInInjectionContext(() => new FormLeave(() => true));
+      position = landedAt;
+      held.canLeave(URL);
+      return held;
+    }
+
+    it('puts the held URL back on the entry and moves forward after a Back', () => {
+      const replace = vi.spyOn(location, 'replaceState').mockImplementation(() => undefined);
+      const go = vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+
+      hold(4, 3).stay();
+
+      expect(replace).toHaveBeenCalledWith(URL, '', STATE);
+      expect(go).toHaveBeenCalledWith(1);
+    });
+
+    it('moves back after a Forward', () => {
+      vi.spyOn(location, 'replaceState').mockImplementation(() => undefined);
+      const go = vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+
+      hold(4, 5).stay();
+
+      expect(go).toHaveBeenCalledWith(-1);
+    });
+
+    it('moves the whole distance after a jump of several entries', () => {
+      vi.spyOn(location, 'replaceState').mockImplementation(() => undefined);
+      const go = vi.spyOn(location, 'historyGo').mockImplementation(() => undefined);
+
+      hold(4, 2).stay();
+
+      expect(go).toHaveBeenCalledWith(2);
+    });
+
+    it('leaves the history to the router when the browser cannot report positions', () => {
+      const replace = vi.spyOn(location, 'replaceState');
+      const go = vi.spyOn(location, 'historyGo');
+
+      hold(undefined, undefined).stay();
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it('does not restore when the browser moved away from the entry it landed on', () => {
+      const replace = vi.spyOn(location, 'replaceState');
+      const go = vi.spyOn(location, 'historyGo');
+      const held = hold(4, 3);
+
+      position = 2;
+      held.stay();
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it('leaves the history alone when the held navigation was not a Back or Forward', () => {
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'imperative' }),
+      });
+      const replace = vi.spyOn(location, 'replaceState');
+      const go = vi.spyOn(location, 'historyGo');
+
+      hold(4, 3).stay();
+
+      expect(replace).not.toHaveBeenCalled();
+      expect(go).not.toHaveBeenCalled();
     });
   });
 

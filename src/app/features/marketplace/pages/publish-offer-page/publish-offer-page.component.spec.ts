@@ -3,6 +3,7 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -20,6 +21,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CatalogOfferPublishRequest } from '../../data-access/catalog-manage.models';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
@@ -541,6 +543,79 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       expect(service.lastPublishPayload?.active).toBe(false);
       expect(service.lastPublishPayload?.publicationDurationMinutes).toBe(90);
       expect(service.updateCalls).toEqual([]);
+    });
+  });
+
+  describe('browser prompt and history while leaving (US-11556)', () => {
+    function makeDirty(): void {
+      const form = fixture.debugElement.query(By.directive(OfferFormComponent));
+      (form.componentInstance as OfferFormComponent).customName.set('Oferta a medias');
+      fixture.detectChanges();
+    }
+
+    function probeBeforeUnload(): boolean {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    it('arms the browser prompt only while there are unsaved changes', () => {
+      TestBed.tick();
+      expect(probeBeforeUnload()).toBe(false);
+
+      makeDirty();
+      TestBed.tick();
+      expect(probeBeforeUnload()).toBe(true);
+    });
+
+    it('stops arming the browser prompt once the page is destroyed', () => {
+      makeDirty();
+      TestBed.tick();
+      expect(probeBeforeUnload()).toBe(true);
+
+      fixture.destroy();
+      expect(probeBeforeUnload()).toBe(false);
+    });
+
+    it('navigates normally when a Back leave is confirmed and the browser reports no positions', async () => {
+      const router = TestBed.inject(Router);
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'popstate' }),
+      });
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+
+      expect(fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026')).toBe(
+        false,
+      );
+      fixture.componentInstance.leave.confirm();
+      await Promise.resolve();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+        replaceUrl: false,
+      });
+    });
+
+    it('keeps a later leave from the page as a normal push after the user stayed', async () => {
+      const router = TestBed.inject(Router);
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'popstate' }),
+      });
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.leave.stay();
+
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'imperative' }),
+      });
+      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.leave.confirm();
+      await Promise.resolve();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+        replaceUrl: false,
+      });
     });
   });
 });
