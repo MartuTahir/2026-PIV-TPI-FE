@@ -5711,7 +5711,8 @@
           "loading": "Cargando catálogo de parámetros...",
           "errorTitle": "Error al cargar parámetros",
           "caption": "Catálogo de parámetros globales",
-          "retry": "Reintentar"
+          "retry": "Reintentar",
+          "rowActionsAria": "Acciones de {{ key }}"
         },
         "create": {
           "button": "Crear parámetro",
@@ -5794,8 +5795,6 @@
             "numericMinInvalid": "El valor mínimo no es un número válido.",
             "numericMaxInvalid": "El valor máximo no es un número válido."
           }
-          "retry": "Reintentar",
-          "rowActionsAria": "Acciones de {{ key }}"
         }
       },
       "home": {

@@ -3,12 +3,11 @@ import {
   Component,
   ElementRef,
   computed,
-  effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
-  untracked,
 } from '@angular/core';
 
 import {
@@ -100,7 +99,7 @@ export class ParameterCreateDrawerComponent {
   readonly name = signal('');
   readonly description = signal('');
   readonly ownerMicroservice = signal('T12_BACKOFFICE');
-  readonly parameterType = signal<ParameterClassification>('COURSE');
+  readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
 
@@ -349,21 +348,6 @@ export class ParameterCreateDrawerComponent {
       !this.jsonRulesError(),
   );
 
-  constructor() {
-    let wasOpen = false;
-    effect(() => {
-      const isOpen = this.open();
-      if (isOpen && !wasOpen) {
-        untracked(() => {
-          this.parameterType.set(this.defaultClassification());
-        });
-      } else if (!isOpen && wasOpen) {
-        untracked(() => this.resetForm());
-      }
-      wasOpen = isOpen;
-    });
-  }
-
   onCancel(): void {
     if (this.submitting()) {
       return;
@@ -461,15 +445,6 @@ export class ParameterCreateDrawerComponent {
     this.maxVal.set('');
     this.jsonRules.set('');
     this.touched.set(false);
-  }
-
-  protected onFormKeydown(event: Event): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.tagName?.toLowerCase() === 'textarea') {
-      return;
-    }
-    event.preventDefault();
-    this.onSubmit();
   }
 
   protected focusFirstInvalid(): void {

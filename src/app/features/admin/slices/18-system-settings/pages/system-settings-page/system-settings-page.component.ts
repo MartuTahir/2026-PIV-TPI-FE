@@ -122,7 +122,6 @@ export function saveErrorKey(error: unknown): string {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
-    OverlayFocusDirective,
     ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
@@ -459,30 +458,30 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   /** Validates, then saves, asking first when the change reaches every user. */
-protected save(): void {
-       if (this.saving()) return;
-       this.form()?.commitPendingDomainInput();
-       const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
-       const domainError = this.domainError();
-       if (hasLimitErrors || domainError) {
-         if (hasLimitErrors) {
-           this.showAllLimitErrors.set(true);
-         }
-         if (domainError) {
-           this.domainTouched.set(true);
-         }
-         this.form()?.focusFirstInvalid();
-         return;
-       }
-       if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
-       if (this.sensitiveChanges().length > 0) {
-         // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
-         // the question right away.
-         this.confirmingSave.set(true);
-         return;
-       }
-       this.applyChanges();
-     }
+  protected save(): void {
+    if (this.saving()) return;
+    this.form()?.commitPendingDomainInput();
+    const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
+    const domainError = this.domainError();
+    if (hasLimitErrors || domainError) {
+      if (hasLimitErrors) {
+        this.showAllLimitErrors.set(true);
+      }
+      if (domainError) {
+        this.domainTouched.set(true);
+      }
+      this.form()?.focusFirstInvalid();
+      return;
+    }
+    if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
+    if (this.sensitiveChanges().length > 0) {
+      // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
+      // the question right away.
+      this.confirmingSave.set(true);
+      return;
+    }
+    this.applyChanges();
+  }
 
   /**
    * The confirmation leaves the page with the button that had focus, so focus moves to the

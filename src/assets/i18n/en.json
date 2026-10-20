@@ -5710,7 +5710,8 @@
           "loading": "Loading parameters catalog...",
           "errorTitle": "Error loading parameters",
           "caption": "Global parameters catalog",
-          "retry": "Retry"
+          "retry": "Retry",
+          "rowActionsAria": "Actions for {{ key }}"
         },
         "create": {
           "button": "Create parameter",
@@ -5793,8 +5794,6 @@
             "numericMinInvalid": "Minimum value is not a valid number.",
             "numericMaxInvalid": "Maximum value is not a valid number."
           }
-          "retry": "Retry",
-          "rowActionsAria": "Actions for {{ key }}"
         }
       },
       "home": {
