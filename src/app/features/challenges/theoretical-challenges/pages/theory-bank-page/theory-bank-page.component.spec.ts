@@ -334,6 +334,11 @@ describe('TheoryBankPageComponent', () => {
       '42',
       'edit',
     ]);
+
+    page.goToGenerator();
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/generator'], {
+      queryParams: { course: 'course-1' },
+    });
   });
 
   it('HU111 - outside a course it lists the whole bank and offers no way to create', () => {

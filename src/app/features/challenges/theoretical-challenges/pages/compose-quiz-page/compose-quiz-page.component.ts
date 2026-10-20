@@ -933,16 +933,23 @@ export class ComposeQuizPageComponent {
     const selections = this.selected().map(selection => ({ ...selection }));
     const gradeScale = this.gradeScale();
 
-    interface BankWrite {
-      kind: 'create' | 'update';
-      key: string;
-      itemId?: number;
-      request: TheoryItemRequest;
+    // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
+    const cohortId = this.authoringContext.courseCohortId;
+    if (!cohortId && selections.some(selection => selection.kind === 'draft')) {
+      this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
+      return;
     }
+
+    type BankWrite =
+      | { kind: 'create'; key: string; request: TheoryItemRequest; cohortId: string }
+      | { kind: 'update'; key: string; itemId: number; request: TheoryItemRequest };
 
     const writes: BankWrite[] = selections.flatMap((selection): BankWrite[] => {
       if (selection.kind === 'draft') {
-        return [{ kind: 'create', key: selection.key, request: selection.request }];
+        // Checked above: there is no draft without a course.
+        return cohortId
+          ? [{ kind: 'create', key: selection.key, request: selection.request, cohortId }]
+          : [];
       }
       return selection.request
         ? [
@@ -956,13 +963,6 @@ export class ComposeQuizPageComponent {
         : [];
     });
 
-    // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
-    const cohortId = this.authoringContext.courseCohortId;
-    if (!cohortId && writes.some(write => write.kind === 'create')) {
-      this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
-      return;
-    }
-
     this.submitting.set(true);
     this.submitError.set(null);
     this.draftErrors.set({});
@@ -972,8 +972,8 @@ export class ComposeQuizPageComponent {
         concatMap(write => {
           const api$ =
             write.kind === 'create'
-              ? this.bankService.createItem(write.request, cohortId!)
-              : this.bankService.updateItem(write.itemId!, write.request);
+              ? this.bankService.createItem(write.request, write.cohortId)
+              : this.bankService.updateItem(write.itemId, write.request);
           return api$.pipe(
             tap(item => this.replaceWithSaved(write.key, item)),
             catchError((error: unknown) =>

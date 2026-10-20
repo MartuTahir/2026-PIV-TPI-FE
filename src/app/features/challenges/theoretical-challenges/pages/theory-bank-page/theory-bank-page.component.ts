@@ -392,7 +392,11 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU111: the course whose bank this is, or undefined for the whole bank outside a course. */
   protected readonly cohortId = routeCohortId();
 
-  /** Moving to another course reuses this page, so the listing follows the course of the route. */
+  /**
+   * The listing follows the course of the route. ngOnInit sets it too: this effect first runs after
+   * the first render, too late for the reload in ngOnInit, which would list the course seen before;
+   * ngOnInit runs once, and this effect covers moving to another course, which reuses this page.
+   */
   private readonly followCourse = effect(() => this.service.useCourse(this.cohortId()));
 
   /** Optional item ID when arriving from question-editor-page upon creation. */
@@ -595,7 +599,10 @@ export class TheoryBankPageComponent implements OnInit {
    * generated questions to review and import into this bank.
    */
   goToGenerator(): void {
-    void this.router.navigate(['/challenges/theoretical/generator']);
+    // HU111: the generator starts on this course, so the imported questions land in this bank.
+    void this.router.navigate(['/challenges/theoretical/generator'], {
+      queryParams: { course: this.cohortId() },
+    });
   }
 
   /**
