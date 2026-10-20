@@ -221,7 +221,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     expect(create.request.body).toEqual({
       kind: 'THEORY',
       total_questions: 5,
-      type_percent: { multiple_choice: 100, true_false: 0, single_word: 0, essay: 0 },
+      type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
       difficulty_percent: { easy: 30, medium: 50, hard: 20 },
       documents: [{ document_id: 'doc-1' }],
     });
@@ -277,7 +277,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       ...wireRequest('FAILED'),
       failure_code: 'INSUFFICIENT_MATERIAL',
       parameters: {
-        type_percent: { multiple_choice: 100, true_false: 0, single_word: 0, essay: 0 },
+        type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
         difficulty_percent: { easy: 30, medium: 50, hard: 20 },
         documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }],
         instructions: 'Preguntas cortas.',
@@ -321,7 +321,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     expect(create.request.body).toEqual({
       kind: 'THEORY',
       total_questions: 5,
-      type_percent: { multiple_choice: 100, true_false: 0, single_word: 0, essay: 0 },
+      type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
       difficulty_percent: { easy: 30, medium: 50, hard: 20 },
       documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }, { document_id: 'doc-2' }],
       instructions: 'Preguntas cortas.',

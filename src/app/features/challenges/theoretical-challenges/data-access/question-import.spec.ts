@@ -56,20 +56,20 @@ describe('toImportedItem (HU87, contract section 9)', () => {
     ).toMatchObject({ type: 'TRUE_FALSE', payload: {}, criterion: { correctValue: false } });
   });
 
-  it('SINGLE_WORD becomes SHORT_ANSWER with the expected word as the only answer', () => {
+  it('SHORT_ANSWER takes the expected word as the only answer', () => {
     expect(
       toImportedItem(
-        question({ type: 'SINGLE_WORD', options: undefined, expectedAnswer: 'pila' }),
+        question({ type: 'SHORT_ANSWER', options: undefined, expectedAnswer: 'pila' }),
         'req-1',
       ),
     ).toMatchObject({ type: 'SHORT_ANSWER', payload: {}, criterion: { answers: ['pila'] } });
   });
 
-  it('ESSAY becomes OPEN_ANSWER: the statement is the prompt and the guide answer the rubric', () => {
+  it('OPEN_ANSWER: the statement is the prompt and the guide answer the rubric', () => {
     expect(
       toImportedItem(
         question({
-          type: 'ESSAY',
+          type: 'OPEN_ANSWER',
           options: undefined,
           statement: 'Explicá qué es una pila.',
           expectedAnswer: 'Una estructura LIFO...',

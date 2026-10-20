@@ -179,7 +179,9 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     fillAndSubmit(
       fixture,
-      validForm({ typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 10 } }),
+      validForm({
+        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+      }),
     );
 
     expect(createRequest).not.toHaveBeenCalled();
@@ -497,7 +499,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     /** What the service returned for the request: the only source of the retry. */
     const PARAMS: GenerationRequestParameters = {
-      typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+      typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
       difficultyPercent: { easy: 20, medium: 50, hard: 30 },
       documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
       focusTopic: 'normalización',
@@ -801,7 +803,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     /** doc-gone is not in the material of the cohort any more; doc-1 is. */
     const PARAMS: GenerationRequestParameters = {
-      typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+      typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
       difficultyPercent: { easy: 20, medium: 50, hard: 30 },
       documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-gone' }],
       focusTopic: 'normalización',

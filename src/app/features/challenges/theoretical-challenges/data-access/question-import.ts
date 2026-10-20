@@ -64,9 +64,9 @@ export const toImportedItem = (
       );
     case 'TRUE_FALSE':
       return item('TRUE_FALSE', {}, { correctValue: question.correctAnswer });
-    case 'SINGLE_WORD':
+    case 'SHORT_ANSWER':
       return item('SHORT_ANSWER', {}, { answers: [question.expectedAnswer ?? ''] });
-    case 'ESSAY':
+    case 'OPEN_ANSWER':
       // OPEN_ANSWER needs a prompt: the generator only writes the statement, so it is also the
       // prompt, and the guide answer stays as the professor's rubric.
       return item(

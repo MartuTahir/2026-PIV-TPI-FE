@@ -64,7 +64,7 @@ export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
 /** The split the form starts with: a mix most professors keep. */
 export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
   totalQuestions: 10,
-  typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+  typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
   difficultyPercent: { easy: 30, medium: 50, hard: 20 },
   documents: [],
   focusTopic: '',

@@ -4026,8 +4026,8 @@
       "types": {
         "MULTIPLE_CHOICE": "Opción múltiple",
         "TRUE_FALSE": "Verdadero o falso",
-        "SINGLE_WORD": "Una palabra",
-        "ESSAY": "Desarrollo"
+        "SHORT_ANSWER": "Una palabra",
+        "OPEN_ANSWER": "Desarrollo"
       },
       "difficulty": {
         "EASY": "Fácil",

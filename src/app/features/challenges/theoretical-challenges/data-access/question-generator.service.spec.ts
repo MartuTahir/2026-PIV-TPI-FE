@@ -23,7 +23,7 @@ const settled = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable()
 const payload: GenerationRequestPayload = {
   kind: 'THEORY',
   totalQuestions: 10,
-  typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+  typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
   difficultyPercent: { easy: 30, medium: 50, hard: 20 },
   documents: [{ documentId: 'doc-1', pageFrom: 1, pageTo: 12 }, { documentId: 'doc-2' }],
   focusTopic: 'pilas',
@@ -60,7 +60,7 @@ describe('QuestionGeneratorService wire (HU85)', () => {
     expect(request.request.body).toEqual({
       kind: 'THEORY',
       total_questions: 10,
-      type_percent: { multiple_choice: 50, true_false: 20, single_word: 10, essay: 20 },
+      type_percent: { multiple_choice: 50, true_false: 20, short_answer: 10, open_answer: 20 },
       difficulty_percent: { easy: 30, medium: 50, hard: 20 },
       documents: [{ document_id: 'doc-1', page_from: 1, page_to: 12 }, { document_id: 'doc-2' }],
       focus_topic: 'pilas',

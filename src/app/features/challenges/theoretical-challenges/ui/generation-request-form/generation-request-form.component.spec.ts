@@ -78,13 +78,13 @@ describe('GenerationRequestFormComponent (HU85)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Suma: 80 %');
-    expect(Number.isNaN(fixture.componentInstance.value().typePercent.essay)).toBe(true);
+    expect(Number.isNaN(fixture.componentInstance.value().typePercent.openAnswer)).toBe(true);
   });
 
   describe('when the page loads a value into it (HU92 CA4, "Ajustar el pedido")', () => {
     const loaded: GenerationFormValue = {
       totalQuestions: 5,
-      typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+      typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
       difficultyPercent: { easy: 20, medium: 50, hard: 30 },
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },

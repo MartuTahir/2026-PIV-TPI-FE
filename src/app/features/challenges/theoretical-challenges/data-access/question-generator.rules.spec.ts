@@ -57,7 +57,9 @@ describe('validateGenerationForm (HU85)', () => {
 
   it('CA2 - marks the split by type when it does not add up to 100', () => {
     const errors = validateGenerationForm(
-      validForm({ typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 10 } }),
+      validForm({
+        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+      }),
       material,
     );
 
@@ -137,7 +139,7 @@ describe('toGenerationPayload (HU85)', () => {
     expect(toGenerationPayload(validForm({ focusTopic: '  ', instructions: '' }))).toEqual({
       kind: 'THEORY',
       totalQuestions: 10,
-      typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+      typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
       difficultyPercent: { easy: 30, medium: 50, hard: 20 },
       documents: [{ documentId: 'doc-1' }],
     });
@@ -203,7 +205,7 @@ describe('isRetryableFailure (HU92 CA4)', () => {
 
 describe('toRetryPayload (HU92 CA4, from the parameters the service returns)', () => {
   const parameters: GenerationRequestParameters = {
-    typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+    typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
     difficultyPercent: { easy: 30, medium: 50, hard: 20 },
     documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
     focusTopic: 'normalización',
@@ -297,7 +299,7 @@ describe('adjustmentReasonOf (HU92 CA4)', () => {
 
 describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', () => {
   const parameters: GenerationRequestParameters = {
-    typePercent: { multipleChoice: 40, trueFalse: 30, singleWord: 10, essay: 20 },
+    typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
     difficultyPercent: { easy: 20, medium: 50, hard: 30 },
     documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }, { documentId: 'doc-2' }],
     focusTopic: 'normalización',

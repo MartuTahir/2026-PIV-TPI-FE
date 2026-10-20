@@ -8,7 +8,8 @@
  */
 
 /** Question types the generator writes. */
-export type GeneratedQuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SINGLE_WORD' | 'ESSAY';
+export type GeneratedQuestionType =
+  'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'OPEN_ANSWER';
 
 /** Difficulty of a generated question. */
 export type GeneratedQuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
@@ -24,8 +25,8 @@ export type GenerationFailureCode =
 export const GENERATED_QUESTION_TYPES: readonly GeneratedQuestionType[] = [
   'MULTIPLE_CHOICE',
   'TRUE_FALSE',
-  'SINGLE_WORD',
-  'ESSAY',
+  'SHORT_ANSWER',
+  'OPEN_ANSWER',
 ];
 
 /** Every difficulty, from easiest to hardest. */
@@ -39,8 +40,8 @@ export const GENERATED_QUESTION_DIFFICULTIES: readonly GeneratedQuestionDifficul
 export const GENERATED_QUESTION_TYPE_LABELS: Record<GeneratedQuestionType, string> = {
   MULTIPLE_CHOICE: 'theoretical.generator.types.MULTIPLE_CHOICE',
   TRUE_FALSE: 'theoretical.generator.types.TRUE_FALSE',
-  SINGLE_WORD: 'theoretical.generator.types.SINGLE_WORD',
-  ESSAY: 'theoretical.generator.types.ESSAY',
+  SHORT_ANSWER: 'theoretical.generator.types.SHORT_ANSWER',
+  OPEN_ANSWER: 'theoretical.generator.types.OPEN_ANSWER',
 };
 
 /** Translation key of each difficulty. */
@@ -52,13 +53,13 @@ export const GENERATED_QUESTION_DIFFICULTY_LABELS: Record<GeneratedQuestionDiffi
 
 /**
  * Share of questions per type, in whole percentages that add up to 100.
- * Wire: `type_percent` with `multiple_choice`, `true_false`, `single_word`, `essay`.
+ * Wire: `type_percent` with `multiple_choice`, `true_false`, `short_answer`, `open_answer`.
  */
 export interface TypePercent {
   multipleChoice: number;
   trueFalse: number;
-  singleWord: number;
-  essay: number;
+  shortAnswer: number;
+  openAnswer: number;
 }
 
 /**
@@ -75,8 +76,8 @@ export interface DifficultyPercent {
 export const TYPE_PERCENT_FIELD: Record<GeneratedQuestionType, keyof TypePercent> = {
   MULTIPLE_CHOICE: 'multipleChoice',
   TRUE_FALSE: 'trueFalse',
-  SINGLE_WORD: 'singleWord',
-  ESSAY: 'essay',
+  SHORT_ANSWER: 'shortAnswer',
+  OPEN_ANSWER: 'openAnswer',
 };
 
 /** Field of {@link DifficultyPercent} that holds each difficulty. */
@@ -237,7 +238,7 @@ export interface DraftQuestion {
   correctOptionIndex?: number;
   /** Wire: `correct_answer`. `TRUE_FALSE`. */
   correctAnswer?: boolean;
-  /** Wire: `expected_answer`. `SINGLE_WORD` (one word) and `ESSAY` (guide answer). */
+  /** Wire: `expected_answer`. `SHORT_ANSWER` (one word) and `OPEN_ANSWER` (guide answer). */
   expectedAnswer?: string;
   /** Wire: `review_status`. */
   reviewStatus: DraftQuestionReviewStatus;
