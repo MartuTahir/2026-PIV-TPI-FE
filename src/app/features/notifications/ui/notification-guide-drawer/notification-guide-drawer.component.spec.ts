@@ -71,4 +71,17 @@ describe('NotificationGuideDrawerComponent', () => {
 
     expect(component.open()).toBe(false);
   });
+
+  it('emits closed output and sets open to false when handleClose is called', () => {
+    component.open.set(true);
+    let closedEmitted = false;
+    component.closed.subscribe(() => {
+      closedEmitted = true;
+    });
+
+    component.handleClose();
+
+    expect(component.open()).toBe(false);
+    expect(closedEmitted).toBe(true);
+  });
 });

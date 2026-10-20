@@ -28,6 +28,7 @@ const mockNotification: UserNotification = {
   body: 'El 25% de los alumnos están inactivos.',
   isRead: false,
   createdAt: '2026-10-19T10:00:00Z',
+  targetUrl: null,
 };
 
 describe('CourseAlertRulesComponent', () => {

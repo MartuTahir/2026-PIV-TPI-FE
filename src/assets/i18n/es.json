@@ -14312,6 +14312,8 @@
       "title": "Canales de Notificación Personales (1:1)",
       "subtitle": "Configurá tus canales privados de mensajería y seleccioná qué categorías de notificaciones querés recibir en cada uno.",
       "channelsTitle": "Canales externos",
+      "channelsAriaLabel": "Canales externos de notificación",
+      "confirmUnlink": "Desvincular",
       "matrixTitle": "Matriz de preferencias por categoría",
       "matrixDescription": "Elegí qué tipos de eventos querés recibir por cada canal. Las notificaciones in-app en la web se reciben siempre.",
       "telegram": {
@@ -14321,6 +14323,8 @@
         "unlinked": "No vinculado",
         "bind": "Vincular Telegram",
         "unlink": "Desvincular",
+        "unlinkConfirmTitle": "¿Desvincular cuenta de Telegram?",
+        "unlinkConfirmMessage": "Ya no recibirás alertas institucionales en tu chat privado de Telegram. Podés volver a vincularla en cualquier momento.",
         "generating": "Generando enlace…",
         "openBot": "Abrir en Telegram",
         "codeHelp": "Hacé clic en el botón para abrir el bot institucional en Telegram y completar la vinculación nominal. Este enlace expira en unos minutos.",
@@ -14334,7 +14338,9 @@
         "webhookLabel": "URL de Webhook de Discord",
         "webhookPlaceholder": "https://discord.com/api/webhooks/...",
         "webhookHint": "Pegá la URL del Webhook creado en tu servidor de Discord.",
-        "unlink": "Desvincular Webhook"
+        "unlink": "Desvincular Webhook",
+        "unlinkConfirmTitle": "¿Desvincular Webhook de Discord?",
+        "unlinkConfirmMessage": "Se eliminará la configuración del webhook y dejarán de enviarse notificaciones a tu servidor de Discord."
       },
       "matrix": {
         "categoryHeader": "Categoría",
@@ -14397,6 +14403,7 @@
       "bindCodeError": "No se pudo generar el bind-code.",
       "linkTelegramBot": "Vincular bot de Telegram",
       "expiresAt": "Vence: {{ date }}",
+      "loadError": "No se pudieron cargar los grupos del curso.",
       "cancel": "Cancelar"
     },
     "courseAlerts": {

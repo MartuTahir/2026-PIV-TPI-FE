@@ -14293,6 +14293,8 @@
       "title": "Personal Notification Channels (1:1)",
       "subtitle": "Configure your private messaging channels and choose which notification categories you want to receive on each.",
       "channelsTitle": "External channels",
+      "channelsAriaLabel": "External notification channels",
+      "confirmUnlink": "Unlink",
       "matrixTitle": "Category preference matrix",
       "matrixDescription": "Choose which types of events you want to receive on each channel. Web in-app notifications are always enabled.",
       "telegram": {
@@ -14302,6 +14304,8 @@
         "unlinked": "Not linked",
         "bind": "Link Telegram",
         "unlink": "Unlink",
+        "unlinkConfirmTitle": "Unlink Telegram account?",
+        "unlinkConfirmMessage": "You will no longer receive institutional alerts in your private Telegram chat. You can link it again at any time.",
         "generating": "Generating link…",
         "openBot": "Open in Telegram",
         "codeHelp": "Click the button to open the institutional bot in Telegram and complete the nominal linking. This link expires in a few minutes.",
@@ -14315,7 +14319,9 @@
         "webhookLabel": "Discord Webhook URL",
         "webhookPlaceholder": "https://discord.com/api/webhooks/...",
         "webhookHint": "Paste the Webhook URL created on your Discord server.",
-        "unlink": "Unlink Webhook"
+        "unlink": "Unlink Webhook",
+        "unlinkConfirmTitle": "Unlink Discord Webhook?",
+        "unlinkConfirmMessage": "The webhook configuration will be removed and notifications will stop being sent to your Discord server."
       },
       "matrix": {
         "categoryHeader": "Category",
@@ -14378,6 +14384,7 @@
       "bindCodeError": "Could not generate bind-code.",
       "linkTelegramBot": "Link Telegram bot",
       "expiresAt": "Expires: {{ date }}",
+      "loadError": "Could not load course groups.",
       "cancel": "Cancel"
     },
     "courseAlerts": {

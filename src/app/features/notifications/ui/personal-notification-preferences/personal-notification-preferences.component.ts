@@ -15,6 +15,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericIcon,
   GenericInput,
   GenericSpinner,
@@ -45,6 +46,7 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
     GenericCallout,
     GenericCard,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericIcon,
     GenericInput,
     GenericSpinner,
@@ -61,6 +63,23 @@ export class PersonalNotificationPreferencesComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly guideOpen = signal(false);
+  readonly unlinkTarget = signal<'telegram' | 'discord' | null>(null);
+  readonly unlinkConfirmOpen = signal(false);
+
+  private unlinkTriggerEl: HTMLElement | null = null;
+  private guideTriggerEl: HTMLElement | null = null;
+
+  readonly unlinkModalTitle = computed(() => {
+    return this.unlinkTarget() === 'telegram'
+      ? this.i18n.t('notifications.personalPreferences.telegram.unlinkConfirmTitle')
+      : this.i18n.t('notifications.personalPreferences.discord.unlinkConfirmTitle');
+  });
+
+  readonly unlinkModalMessage = computed(() => {
+    return this.unlinkTarget() === 'telegram'
+      ? this.i18n.t('notifications.personalPreferences.telegram.unlinkConfirmMessage')
+      : this.i18n.t('notifications.personalPreferences.discord.unlinkConfirmMessage');
+  });
 
   /** Reactive signal resource for 1:1 external notification preferences. */
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
@@ -171,31 +190,82 @@ export class PersonalNotificationPreferencesComponent {
     });
   }
 
+  openGuide(trigger?: HTMLElement): void {
+    this.guideTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+    this.guideOpen.set(true);
+  }
+
+  onGuideClosed(): void {
+    this.guideOpen.set(false);
+    this.guideTriggerEl?.focus();
+  }
+
+  askUnlinkTelegram(trigger?: HTMLElement): void {
+    this.unlinkTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+    this.unlinkTarget.set('telegram');
+    this.unlinkConfirmOpen.set(true);
+  }
+
+  askUnlinkDiscord(trigger?: HTMLElement): void {
+    this.unlinkTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+    this.unlinkTarget.set('discord');
+    this.unlinkConfirmOpen.set(true);
+  }
+
+  onCancelUnlink(): void {
+    this.unlinkConfirmOpen.set(false);
+    this.unlinkTarget.set(null);
+    this.unlinkTriggerEl?.focus();
+  }
+
+  onConfirmUnlink(): void {
+    const target = this.unlinkTarget();
+    this.unlinkConfirmOpen.set(false);
+    this.unlinkTarget.set(null);
+    if (target === 'telegram') {
+      this.executeUnlinkTelegram();
+    } else if (target === 'discord') {
+      this.executeUnlinkDiscord();
+    }
+  }
+
   /** Unlinks the user's personal Telegram account. */
   onUnlinkTelegram(): void {
+    this.executeUnlinkTelegram();
+  }
+
+  private executeUnlinkTelegram(): void {
     this.preferencesService.unlinkTelegram().subscribe({
       next: () => {
         this.telegramDeepLink.set(null);
         this.telegramExpiresAt.set(null);
         this.toast.success(this.i18n.t('notifications.personalPreferences.telegramUnlinked'));
         this.preferencesResource.reload();
+        this.unlinkTriggerEl?.focus();
       },
       error: () => {
         this.toast.error(this.i18n.t('notifications.personalPreferences.errorUnlinkingTelegram'));
+        this.unlinkTriggerEl?.focus();
       },
     });
   }
 
   /** Unlinks the user's personal Discord webhook. */
   onUnlinkDiscord(): void {
+    this.executeUnlinkDiscord();
+  }
+
+  private executeUnlinkDiscord(): void {
     this.preferencesService.unlinkDiscord().subscribe({
       next: () => {
         this.discordWebhookInput.set('');
         this.toast.success(this.i18n.t('notifications.personalPreferences.discordUnlinked'));
         this.preferencesResource.reload();
+        this.unlinkTriggerEl?.focus();
       },
       error: () => {
         this.toast.error(this.i18n.t('notifications.personalPreferences.errorUnlinkingDiscord'));
+        this.unlinkTriggerEl?.focus();
       },
     });
   }

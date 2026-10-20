@@ -217,7 +217,7 @@ describe('ExternalGroupsPanelComponent', () => {
     await fixture.whenStable();
 
     expect(component.confirmCloseOpen()).toBe(true);
-    const modal = host().querySelector('generic-modal');
+    const modal = host().querySelector('generic-confirm-modal');
     expect(modal).not.toBeNull();
     expect(host().textContent).toContain('¿Cerrar campaña de notificaciones?');
   });

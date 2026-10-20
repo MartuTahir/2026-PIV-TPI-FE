@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, model, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericDrawer, type GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 
@@ -23,6 +31,7 @@ export class NotificationGuideDrawerComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly open = model(false);
+  readonly closed = output<void>();
   readonly activeTab = signal<GuideTabId>('telegram');
 
   readonly tabs = computed<GenericTabItem[]>(() => {
@@ -35,10 +44,21 @@ export class NotificationGuideDrawerComponent {
     ];
   });
 
+  readonly activeTabLabel = computed(() => {
+    const tabId = this.activeTab();
+    const tab = this.tabs().find(t => t.id === tabId);
+    return tab?.label ?? tabId;
+  });
+
   onTabChange(tab: string | GenericTabItem): void {
     const id = typeof tab === 'string' ? tab : tab.id;
     if (id === 'telegram' || id === 'discord' || id === 'personal' || id === 'alerts') {
       this.activeTab.set(id);
     }
+  }
+
+  handleClose(): void {
+    this.open.set(false);
+    this.closed.emit();
   }
 }

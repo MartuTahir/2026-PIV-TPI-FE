@@ -1,6 +1,6 @@
 <generic-drawer
   [open]="open()"
-  (closed)="open.set(false)"
+  (closed)="handleClose()"
   [title]="'notifications.guide.title' | t"
   [subtitle]="'notifications.guide.subtitle' | t"
   [closeLabel]="'notifications.guide.closeLabel' | t"
@@ -10,7 +10,7 @@
   <div class="guide-container">
     <generic-tabs [tabs]="tabs()" [activeId]="activeTab()" (activeIdChange)="onTabChange($event)" />
 
-    <div class="guide-content" role="region" [attr.aria-label]="activeTab()">
+    <div class="guide-content" role="region" [attr.aria-label]="activeTabLabel()">
       @switch (activeTab()) {
         @case ('telegram') {
           <section class="guide-section">

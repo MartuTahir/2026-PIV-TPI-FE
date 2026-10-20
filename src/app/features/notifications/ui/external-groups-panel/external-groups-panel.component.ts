@@ -4,12 +4,11 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericIcon,
-  GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
@@ -34,10 +33,9 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericIcon,
-    GenericModal,
     GenericSpinner,
-    OverlayFocusDirective,
     TPipe,
     ExternalGroupLinksComponent,
     ExternalGroupsFormComponent,
@@ -63,6 +61,9 @@ export class ExternalGroupsPanelComponent {
   readonly closingCampaign = signal(false);
   readonly guideOpen = signal(false);
 
+  private closeCampaignTriggerEl: HTMLElement | null = null;
+  private guideTriggerEl: HTMLElement | null = null;
+
   readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
   readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
   readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
@@ -72,6 +73,26 @@ export class ExternalGroupsPanelComponent {
   });
   readonly telegramJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'telegram'));
   readonly discordJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'discord'));
+
+  openCloseCampaignModal(trigger?: HTMLElement): void {
+    this.closeCampaignTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+    this.confirmCloseOpen.set(true);
+  }
+
+  onCancelCloseCampaign(): void {
+    this.confirmCloseOpen.set(false);
+    this.closeCampaignTriggerEl?.focus();
+  }
+
+  openGuide(trigger?: HTMLElement): void {
+    this.guideTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+    this.guideOpen.set(true);
+  }
+
+  onGuideClosed(): void {
+    this.guideOpen.set(false);
+    this.guideTriggerEl?.focus();
+  }
 
   save(update: UpdateExternalGroupRequest): void {
     const courseId = this.courseId();
@@ -129,12 +150,14 @@ export class ExternalGroupsPanelComponent {
         this.confirmCloseOpen.set(false);
         this.toast.show('success', this.i18n.t('notifications.externalGroups.closeSuccess'));
         this.groupsResource.reload();
+        this.closeCampaignTriggerEl?.focus();
       },
       error: (err: unknown) => {
         this.closingCampaign.set(false);
         this.confirmCloseOpen.set(false);
         const detail = (err as { error?: { detail?: string } })?.error?.detail;
         this.toast.show('error', detail ?? this.i18n.t('notifications.externalGroups.closeError'));
+        this.closeCampaignTriggerEl?.focus();
       },
     });
   }

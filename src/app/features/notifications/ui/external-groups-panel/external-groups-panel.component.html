@@ -1,5 +1,5 @@
 @if (courseId()) {
-  <section class="panel" aria-label="Grupos externos">
+  <section class="panel" [attr.aria-label]="'notifications.externalGroups.title' | t">
     <div class="panel-header">
       <div class="panel-header-title">
         <h3 class="panel-title">{{ 'notifications.externalGroups.title' | t }}</h3>
@@ -15,17 +15,24 @@
       </div>
 
       <div class="panel-header-actions">
-        <generic-button variant="ghost" size="sm" type="button" (click)="guideOpen.set(true)">
+        <generic-button
+          #guideBtn
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="openGuide(guideBtn)"
+        >
           <generic-icon name="book" [size]="16" />
           {{ 'notifications.guide.openButton' | t }}
         </generic-button>
 
         @if (canConfigure() && !isCampaignClosed() && hasActiveChannels()) {
           <generic-button
+            #closeCampaignBtn
             variant="danger"
             size="sm"
             type="button"
-            (click)="confirmCloseOpen.set(true)"
+            (click)="openCloseCampaignModal(closeCampaignBtn)"
           >
             {{ 'notifications.externalGroups.closeCampaign' | t }}
           </generic-button>
@@ -42,8 +49,8 @@
     @if (groupsResource.isLoading()) {
       <generic-spinner [label]="'notifications.loading' | t" />
     } @else if (groupsResource.error()) {
-      <generic-callout tone="red" title="Grupos externos">
-        <p>No se pudieron cargar los grupos del curso.</p>
+      <generic-callout tone="danger" [title]="'notifications.externalGroups.title' | t">
+        <p>{{ 'notifications.externalGroups.loadError' | t }}</p>
       </generic-callout>
     } @else {
       <app-external-group-links [telegramUrl]="telegramJoinUrl()" [discordUrl]="discordJoinUrl()" />
@@ -69,35 +76,17 @@
       <p class="panel-alert" role="alert">{{ message }}</p>
     }
 
-    <generic-modal
-      [open]="confirmCloseOpen()"
+    <generic-confirm-modal
+      [(open)]="confirmCloseOpen"
       [title]="'notifications.externalGroups.closeTitle' | t"
-      size="md"
-      [dismissable]="!closingCampaign()"
-      (closed)="confirmCloseOpen.set(false)"
-    >
-      <p>{{ 'notifications.externalGroups.closeWarning' | t }}</p>
-      <div class="modal-actions" footer>
-        <generic-button
-          variant="ghost"
-          [disabled]="closingCampaign()"
-          (click)="confirmCloseOpen.set(false)"
-        >
-          {{ 'notifications.externalGroups.cancel' | t }}
-        </generic-button>
-        <generic-button
-          variant="danger"
-          [disabled]="closingCampaign()"
-          (click)="onConfirmCloseCampaign()"
-        >
-          @if (closingCampaign()) {
-            <generic-spinner size="sm" />
-          }
-          {{ 'notifications.externalGroups.confirmClose' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'notifications.externalGroups.closeWarning' | t"
+      [confirmLabel]="'notifications.externalGroups.confirmClose' | t"
+      [cancelLabel]="'notifications.externalGroups.cancel' | t"
+      destructive
+      (confirmed)="onConfirmCloseCampaign()"
+      (cancelled)="onCancelCloseCampaign()"
+    />
 
-    <app-notification-guide-drawer [(open)]="guideOpen" />
+    <app-notification-guide-drawer [(open)]="guideOpen" (closed)="onGuideClosed()" />
   </section>
 }

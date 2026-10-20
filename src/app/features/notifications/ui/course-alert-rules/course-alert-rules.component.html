@@ -21,7 +21,7 @@
       <generic-spinner [label]="'notifications.loading' | t" />
     </div>
   } @else if (rulesResource.error()) {
-    <generic-callout tone="red" [title]="'notifications.courseAlerts.title' | t">
+    <generic-callout tone="danger" [title]="'notifications.courseAlerts.title' | t">
       <p>{{ 'notifications.courseAlerts.saveError' | t }}</p>
     </generic-callout>
   } @else {
@@ -44,6 +44,7 @@
           </div>
           <generic-input
             type="number"
+            [attr.aria-label]="'notifications.courseAlerts.thresholdDays' | t"
             [placeholder]="'notifications.courseAlerts.thresholdDaysPlaceholder' | t"
             [value]="thresholdDays()"
             [disabled]="!canConfigure() || !enabled() || isSaving()"
@@ -58,6 +59,7 @@
           </div>
           <generic-input
             type="number"
+            [attr.aria-label]="'notifications.courseAlerts.thresholdPercent' | t"
             [placeholder]="'notifications.courseAlerts.thresholdPercentPlaceholder' | t"
             [value]="thresholdPercent()"
             [disabled]="!canConfigure() || !enabled() || isSaving()"

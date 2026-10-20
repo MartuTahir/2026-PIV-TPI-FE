@@ -200,4 +200,36 @@ describe('PersonalNotificationPreferencesComponent', () => {
     expect(reloadCount).toBe(1);
     expect(toastMessages.some(t => t.tone === 'success')).toBe(true);
   });
+
+  it('opens confirmation modal when askUnlinkTelegram is called and confirms unlink', () => {
+    component.askUnlinkTelegram();
+    fixture.detectChanges();
+
+    expect(component.unlinkConfirmOpen()).toBe(true);
+    expect(component.unlinkTarget()).toBe('telegram');
+    expect(component.unlinkModalTitle()).toBe('¿Desvincular cuenta de Telegram?');
+
+    component.onConfirmUnlink();
+    fixture.detectChanges();
+
+    expect(component.unlinkConfirmOpen()).toBe(false);
+    expect(component.unlinkTarget()).toBeNull();
+    expect(unlinkTelegramCalls).toBe(1);
+  });
+
+  it('opens confirmation modal when askUnlinkDiscord is called and cancels unlink', () => {
+    component.askUnlinkDiscord();
+    fixture.detectChanges();
+
+    expect(component.unlinkConfirmOpen()).toBe(true);
+    expect(component.unlinkTarget()).toBe('discord');
+    expect(component.unlinkModalTitle()).toBe('¿Desvincular Webhook de Discord?');
+
+    component.onCancelUnlink();
+    fixture.detectChanges();
+
+    expect(component.unlinkConfirmOpen()).toBe(false);
+    expect(component.unlinkTarget()).toBeNull();
+    expect(unlinkDiscordCalls).toBe(0);
+  });
 });
