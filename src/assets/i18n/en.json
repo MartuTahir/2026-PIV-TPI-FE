@@ -5451,7 +5451,9 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "alerts": {
+      "thresholdsCaption": "Configured alert thresholds"
+    },
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results"
@@ -5615,6 +5617,13 @@
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
+      },
+      "help": {
+        "estimatedAmounts": {
+          "title": "Estimated amounts",
+          "step1": "Amounts are computed from the tokens consumed and a price table, not from the invoice.",
+          "step2": "That is why they may differ from what the provider charges."
+        }
       },
       "state": {
         "loading": "Loading AI usage…",
@@ -6011,8 +6020,32 @@
         },
         "actions": {
           "setFunds": "Set total balance",
-          "setFundsAria": "Set total balance for {{ provider }}"
-        }
+          "setFundsAria": "Set total balance for {{ provider }}",
+          "rowActionsAria": "Actions for {{ provider }}"
+        },
+        "filters": {
+          "search": "Search provider",
+          "searchPlaceholder": "Search by name or key...",
+          "status": "Balance status",
+          "statusAll": "All statuses",
+          "sort": "Sort by",
+          "sortNameAsc": "Name (A-Z)",
+          "sortNameDesc": "Name (Z-A)",
+          "sortFundedDesc": "Highest funded",
+          "sortConsumedDesc": "Highest consumed",
+          "sortRemainingDesc": "Highest remaining",
+          "sortRemainingAsc": "Lowest remaining",
+          "sortLastUpdateDesc": "Most recent update"
+        },
+        "pagination": {
+          "noun": "providers",
+          "nav": "Provider navigation",
+          "previous": "Previous page",
+          "next": "Next page",
+          "showing": "Showing",
+          "of": "of"
+        },
+        "noFilteredResults": "No providers match the applied filters."
       },
       "drawer": {
         "title": "Set total balance — {{ provider }}",
@@ -6043,7 +6076,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
+      "ingestion": {
+        "eventsCaption": "Latest ingestion events of the topic"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
@@ -8122,22 +8157,46 @@
           "name": "Base XP by difficulty",
           "description": "Experience for each difficulty."
         },
-        "PAR02": { "name": "XP by complexity", "description": "Experience by complexity." },
+        "PAR02": {
+          "name": "XP by complexity",
+          "description": "Experience by complexity."
+        },
         "PAR03": {
           "name": "Coins per challenge",
           "description": "Coins for completing a challenge."
         },
-        "PAR04": { "name": "Quality variation", "description": "Quality variation margin." },
-        "PAR05": { "name": "AI adjustment", "description": "Adjustment from assisted evaluation." },
-        "PAR08": { "name": "Experience value", "description": "Value used by Courses." },
-        "PAR09": { "name": "Level curve", "description": "Experience required per level." },
+        "PAR04": {
+          "name": "Quality variation",
+          "description": "Quality variation margin."
+        },
+        "PAR05": {
+          "name": "AI adjustment",
+          "description": "Adjustment from assisted evaluation."
+        },
+        "PAR08": {
+          "name": "Experience value",
+          "description": "Value used by Courses."
+        },
+        "PAR09": {
+          "name": "Level curve",
+          "description": "Experience required per level."
+        },
         "PAR12": {
           "name": "Initial and maximum lives",
           "description": "Initial amount and maximum lives."
         },
-        "PAR13": { "name": "Maximum attempts", "description": "Maximum number of attempts." },
-        "PAR19": { "name": "Passing percentage", "description": "Percentage required to pass." },
-        "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
+        "PAR13": {
+          "name": "Maximum attempts",
+          "description": "Maximum number of attempts."
+        },
+        "PAR19": {
+          "name": "Passing percentage",
+          "description": "Percentage required to pass."
+        },
+        "PAR20": {
+          "name": "Resolution time",
+          "description": "Time allowed to solve."
+        }
       }
     },
     "help": {
@@ -13177,13 +13236,21 @@
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
-      "columns": { "title": "Title", "type": "Type", "difficulty": "Difficulty" },
+      "columns": {
+        "title": "Title",
+        "type": "Type",
+        "difficulty": "Difficulty"
+      },
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
-      "types": { "ALL": "All", "THEORETICAL": "Theoretical", "PRACTICAL": "Practical" }
+      "types": {
+        "ALL": "All",
+        "THEORETICAL": "Theoretical",
+        "PRACTICAL": "Practical"
+      }
     },
     "createChallenge": "Create a new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
