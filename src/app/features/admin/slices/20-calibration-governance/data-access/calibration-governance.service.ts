@@ -6,7 +6,10 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
-  AdminCalibrationDraft,
+  CalibrationLimits,
+  CalibrationLimitsUpdate,
+} from '../../../../course-calibration/data-access/calibration-verification.models';
+import {
   AdminPage,
   AuditQuery,
   CalibrationAuditEvent,
@@ -22,9 +25,9 @@ const BASE = '/llm/admin';
 const WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
 
 /**
- * Administrative view of the calibration: the audit trail, the calibration drafts of every course
- * and the periodic verification policy of a course. Reading audited data asks for a reason, which
- * llm-service records with the access.
+ * Administrative view of the calibration: the audit trail of every course, the periodic
+ * verification policy of a course and the institutional limits. Reading audited data asks for a
+ * reason, which llm-service records with the access.
  */
 @Injectable({ providedIn: 'root' })
 export class CalibrationGovernanceService {
@@ -51,17 +54,22 @@ export class CalibrationGovernanceService {
     });
   }
 
-  drafts(reason: string, page: number, size: number): Observable<AdminPage<AdminCalibrationDraft>> {
-    return this.http.get<AdminPage<AdminCalibrationDraft>>(`${BASE}/calibration-drafts`, {
-      ...WIRE,
-      params: { reason, page, size },
-    });
-  }
-
   policy(courseCohortId: string): Observable<VerificationPolicy> {
     return this.http.get<VerificationPolicy>(`${BASE}/calibration-verification-policy`, {
       ...WIRE,
       params: { course_id: courseCohortId },
+    });
+  }
+
+  /**
+   * Replaces the institutional calibration limits from `effective_from` on. The reason is required
+   * and recorded with the change; llm-service correlates it by X-Request-Id.
+   */
+  updateLimits(reason: string, update: CalibrationLimitsUpdate): Observable<CalibrationLimits> {
+    return this.http.put<CalibrationLimits>(`${BASE}/calibration-limits`, update, {
+      ...WIRE,
+      params: { reason },
+      headers: new HttpHeaders({ 'X-Request-Id': crypto.randomUUID() }),
     });
   }
 

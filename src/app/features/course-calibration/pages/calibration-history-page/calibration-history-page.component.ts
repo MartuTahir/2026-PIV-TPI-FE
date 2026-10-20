@@ -1,5 +1,13 @@
 import { formatDate } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -20,8 +28,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
+  failureAnswer,
   formatScore,
   HistoryRun,
   isFinalRun,
@@ -29,7 +39,15 @@ import {
   RunState,
   runTone,
 } from '../../data-access/calibration.models';
-import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
+import {
+  CourseCalibrationVerificationService,
+  verificationErrorCode,
+} from '../../data-access/calibration-verification-api';
+import {
+  CourseCalibrationRunsService,
+  IdempotencyKeys,
+} from '../../data-access/course-calibration-api';
+import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.component';
 
 /** Runs per page of the history. */
 export const HISTORY_PAGE_SIZE = 20;
@@ -64,6 +82,7 @@ const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—'
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    ReasonDrawerComponent,
     RouterLink,
     TPipe,
   ],
@@ -74,10 +93,21 @@ const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—'
 export class CalibrationHistoryPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly runs = inject(CourseCalibrationRunsService);
+  private readonly verification = inject(CourseCalibrationVerificationService);
+  private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly pageSize = HISTORY_PAGE_SIZE;
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  readonly canWrite = computed(() => this.facade.canWrite());
+  /** The active calibration: its run is the only approved one that cannot be reactivated. */
+  readonly active = this.runs.activeResource(() => this.courseId());
+  /** The run being reactivated, while its reason panel is open. */
+  readonly reactivating = signal<string | null>(null);
+  readonly reactivateBusy = signal(false);
+  readonly reactivateError = signal('');
+  private readonly reactivateKeys = new IdempotencyKeys();
   readonly page = signal(0);
   readonly filter = signal<HistoryFilter>('ALL');
 
@@ -168,6 +198,70 @@ export class CalibrationHistoryPageComponent {
   /** @param row a table row @returns the badge tone of its state */
   stateTone(row: GenericTableRow): Tone {
     return runTone(row['state'] as RunState);
+  }
+
+  /**
+   * @param row a table row
+   * @returns whether the teacher can bring that run back as the active calibration: an approved
+   *   run that is not the active one (llm-service checks its resources are still valid)
+   */
+  canReactivate(row: GenericTableRow): boolean {
+    return (
+      this.canWrite() &&
+      row['state'] === 'PASSED' &&
+      row['id'] !== this.active.value()?.calibration_run_id
+    );
+  }
+
+  /** @param row the run whose reason panel opens */
+  openReactivate(row: GenericTableRow): void {
+    this.reactivateError.set('');
+    this.reactivating.set(String(row['id']));
+  }
+
+  /** @param open whether the reason panel stays open */
+  setReactivateOpen(open: boolean): void {
+    if (!open) {
+      this.reactivating.set(null);
+    }
+  }
+
+  /** @param reason why the teacher brings that calibration back, kept in the audit trail */
+  reactivate(reason: string): void {
+    const courseId = this.courseId();
+    const runId = this.reactivating();
+    if (!courseId || !runId) {
+      return;
+    }
+    this.reactivateBusy.set(true);
+    this.reactivateError.set('');
+    this.reactivateKeys
+      .send(`reactivate|${courseId}|${runId}|${reason}`, key =>
+        this.verification.reactivate(courseId, runId, reason, key),
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.reactivateBusy.set(false);
+          this.reactivating.set(null);
+          this.toast.success(this.i18n.t('courses.calibration.reactivation.done'));
+          this.active.reload();
+          this.history.reload();
+        },
+        error: (failure: unknown) => {
+          this.reactivateBusy.set(false);
+          const code = verificationErrorCode(failure);
+          this.reactivateError.set(
+            this.i18n.t(
+              code
+                ? `courses.calibration.verification.errors.${code}`
+                : failureAnswer(failure)?.status === 403
+                  ? 'courses.calibration.verification.errors.forbidden'
+                  : 'courses.calibration.verification.errors.generic',
+            ),
+          );
+        },
+      });
   }
 
   /** A finished run with numbers says whether it meets PAR-14; any other says nothing more. */
