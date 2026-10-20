@@ -145,15 +145,15 @@ export interface CourseCardData {
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 0.875rem;
-      padding: 1rem 1.125rem;
+      gap: 0.75rem;
+      padding: 0.875rem 1rem;
     }
 
     .banner {
       display: flex;
       align-items: flex-end;
-      min-height: 6.25rem;
-      padding: 0.875rem 1.125rem;
+      aspect-ratio: 1 / 1;
+      padding: 1rem 1.125rem;
       background:
         repeating-linear-gradient(
           135deg,
@@ -172,15 +172,15 @@ export interface CourseCardData {
 
     .name {
       margin: 0;
-      font-size: 1.4rem;
+      font-size: 1.5rem;
       font-weight: 800;
-      line-height: 1.18;
+      line-height: 1.15;
 
       /* The theme paints headings with the page text colour, which is dark in light mode. */
       color: white;
       overflow-wrap: anywhere;
       display: -webkit-box;
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
