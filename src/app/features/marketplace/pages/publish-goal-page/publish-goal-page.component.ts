@@ -20,8 +20,8 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { GoalFormLeave } from '../../data-access/goal-form-leave';
-import { GoalFormLeaveConfirmable } from '../../data-access/unsaved-goal-form.guard';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalCreateRequest, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -141,10 +141,10 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <generic-confirm-modal
         destructive
         [open]="true"
-        [title]="'marketplace.goals.manage.unsavedLeave.title' | t"
-        [message]="'marketplace.goals.manage.unsavedLeave.message' | t"
-        [confirmLabel]="'marketplace.goals.manage.unsavedLeave.confirm' | t"
-        [cancelLabel]="'marketplace.goals.manage.unsavedLeave.stay' | t"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
         (confirmed)="leave.confirm()"
         (cancelled)="leave.stay()"
       />
@@ -153,7 +153,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   styleUrl: './publish-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishGoalPageComponent implements GoalFormLeaveConfirmable {
+export class PublishGoalPageComponent implements FormLeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -166,7 +166,7 @@ export class PublishGoalPageComponent implements GoalFormLeaveConfirmable {
 
   private readonly form = viewChild(GoalFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
-  readonly leave = new GoalFormLeave(() => this.form()?.isDirty() ?? false);
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
 
   /** Route guard hook: false while the unsaved-changes confirmation is shown. */
   canLeave(targetUrl: string): boolean {

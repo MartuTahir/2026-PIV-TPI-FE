@@ -1,16 +1,16 @@
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GoalFormLeaveConfirmable, unsavedGoalFormGuard } from './unsaved-goal-form.guard';
+import { FormLeaveConfirmable, unsavedFormGuard } from './unsaved-form.guard';
 
-describe('unsavedGoalFormGuard', () => {
+describe('unsavedFormGuard', () => {
   const route = {} as ActivatedRouteSnapshot;
   const current = { url: '/marketplace/manage/C1/goals/publish' } as RouterStateSnapshot;
 
   it('asks the page about the URL the router is heading to', () => {
-    const page: GoalFormLeaveConfirmable = { canLeave: vi.fn(() => false) };
+    const page: FormLeaveConfirmable = { canLeave: vi.fn(() => false) };
 
-    const result = unsavedGoalFormGuard(page, route, current, {
+    const result = unsavedFormGuard(page, route, current, {
       url: '/marketplace/manage/C1/goals',
     } as RouterStateSnapshot);
 
@@ -19,9 +19,9 @@ describe('unsavedGoalFormGuard', () => {
   });
 
   it('lets the navigation through without asking when there is no next state', () => {
-    const page: GoalFormLeaveConfirmable = { canLeave: vi.fn(() => false) };
+    const page: FormLeaveConfirmable = { canLeave: vi.fn(() => false) };
 
-    expect(unsavedGoalFormGuard(page, route, current, undefined as never)).toBe(true);
+    expect(unsavedFormGuard(page, route, current, undefined as never)).toBe(true);
     expect(page.canLeave).not.toHaveBeenCalled();
   });
 });

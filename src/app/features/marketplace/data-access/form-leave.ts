@@ -2,11 +2,11 @@ import { effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 /**
- * Leave protection shared by the create and edit goal pages. Create it as a field of the page
+ * Leave protection shared by the pages that hold a form (goals, offers). Create it as a field of the page
  * (it needs an injection context). The page supplies whether the form is dirty, shows the
  * confirmation while `pendingUrl()` is set, and calls `leaveAfterSave` once a save succeeds.
  */
-export class GoalFormLeave {
+export class FormLeave {
   private readonly router = inject(Router);
   /** URL held back while the confirmation is open; confirming resumes it. */
   readonly pendingUrl = signal<string | null>(null);

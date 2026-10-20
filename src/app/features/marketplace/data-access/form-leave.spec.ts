@@ -3,18 +3,18 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
-import { GoalFormLeave } from './goal-form-leave';
+import { FormLeave } from './form-leave';
 
-describe('GoalFormLeave', () => {
+describe('FormLeave', () => {
   const dirty = signal(false);
-  let leave: GoalFormLeave;
+  let leave: FormLeave;
   let router: Router;
 
   beforeEach(() => {
     dirty.set(false);
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     router = TestBed.inject(Router);
-    leave = TestBed.runInInjectionContext(() => new GoalFormLeave(() => dirty()));
+    leave = TestBed.runInInjectionContext(() => new FormLeave(() => dirty()));
   });
 
   function fireBeforeUnload(): Event {
