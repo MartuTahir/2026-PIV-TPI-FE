@@ -131,7 +131,7 @@ describe('FieldHelpService', () => {
     const { help } = setup();
 
     const example = help.steps('scoreRounding')[1];
-    expect(example).toContain("'Hacia arriba' sube a 71 y aprueba al superar el mínimo");
+    expect(example).toContain('el redondeo estándar sube a 71 y aprueba al superar el mínimo');
     expect(example).toContain("'Hacia abajo' deja la nota en 70 y no alcanza para aprobar");
   });
 
