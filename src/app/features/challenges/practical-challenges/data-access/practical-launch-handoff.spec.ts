@@ -221,17 +221,17 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.lateAttempts()).toEqual([]);
   });
 
-  it('hides and forgets the preparing state of the previous session', () => {
+  it('tells the starter the screen was left when the session changes, then hides the state', () => {
     const handoff = new PracticalLaunchHandoff();
     const h = handlers();
     handoff.bindSession('stu-1');
     handoff.begin('c-1', h);
 
     handoff.bindSession('stu-2');
+    handoff.leave();
 
     expect(handoff.progress()).toBeNull();
-    handoff.leave();
-    expect(h.leave).not.toHaveBeenCalled();
+    expect(h.leave).toHaveBeenCalledTimes(1);
   });
 
   it('does not grant the previous session the automatic code request of an attempt', () => {

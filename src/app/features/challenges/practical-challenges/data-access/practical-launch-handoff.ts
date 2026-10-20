@@ -105,10 +105,17 @@ export class PracticalLaunchHandoff {
     if (current.known && current.userId === userId) {
       return;
     }
+    const pending = this.pending();
+    const handlers = this.handlers;
     this.session.set({ known: true, userId });
     this.handlers = null;
     this.pending.set(null);
     this.codeRequest = null;
+    if (pending !== null) {
+      // The request outlives the session: tell the starter so a late answer is announced
+      // (and quarantined) instead of opening an attempt for whoever is signed in next.
+      handlers?.leave();
+    }
   }
 
   /**
