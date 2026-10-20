@@ -12747,12 +12747,8 @@
     }
   },
   "nodeDetail": {
-    "title": "Title",
-    "type": "Type",
-    "status": "Status",
     "read": "Read",
     "pending": "Pending",
-    "mandatoryness": "Requirement",
     "mandatory": "Mandatory",
     "optional": "Optional",
     "lockedTitle": "Locked content",
@@ -13145,18 +13141,6 @@
     "day": "Day",
     "sunset": "Sunset",
     "night": "Night",
-    "biome": {
-      "desert": "Desert",
-      "snow": "Snow",
-      "lava": "Lava",
-      "space": "Moon",
-      "japan": "Japan",
-      "zombie": "Zombie",
-      "cyberpunk": "Cyberpunk",
-      "cemetery": "Cemetery",
-      "pirate": "Pirate island",
-      "meadow": "Meadow"
-    },
     "unitLocked": {
       "one": "To enter, complete the unit: {{ name }}",
       "all": "To enter, complete the units: {{ names }}",
