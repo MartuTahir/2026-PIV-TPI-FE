@@ -50,33 +50,52 @@ type AppealInboxTab = 'pending' | 'history';
     <section
       class="appeals-inbox"
       [class.appeals-inbox--compact]="compact()"
-      aria-label="Apelaciones"
+      aria-labelledby="inbox-title"
     >
-      @if (showsCourseField()) {
+      @if (compact()) {
+        <!-- The floating panel already titles this screen: keep the heading for screen readers. -->
+        <h2 id="inbox-title" class="appeals-inbox__sr-only">
+          Bandeja de Apelaciones de Moderación
+        </h2>
+      }
+      @if (!compact() || showsCourseField()) {
         <header class="appeals-inbox__header">
-          <div class="appeals-inbox__course-bar">
-            <label for="course-id-input" class="appeals-inbox__course-label">
-              ID del Curso / Comisión:
-            </label>
-            <div class="appeals-inbox__course-input-row">
-              <input
-                id="course-id-input"
-                type="text"
-                class="appeals-inbox__native-input"
-                [value]="activeCourseId()"
-                (change)="onCourseIdChange($event)"
-                placeholder="UUID de la comisión (ej. 3fa85f64...)"
-              />
-              <generic-button
-                variant="secondary"
-                size="sm"
-                type="button"
-                (click)="refreshAppeals()"
-              >
-                Actualizar
-              </generic-button>
+          @if (!compact()) {
+            <div>
+              <h2 id="inbox-title" class="appeals-inbox__title">
+                Bandeja de Apelaciones de Moderación
+              </h2>
+              <p class="appeals-inbox__subtitle">
+                Revise los mensajes bloqueados por la IA, el descargo de los estudiantes y el
+                contexto inmediato para dictaminar si habilita el mensaje o confirma la sanción.
+              </p>
             </div>
-          </div>
+          }
+          @if (showsCourseField()) {
+            <div class="appeals-inbox__course-bar">
+              <label for="course-id-input" class="appeals-inbox__course-label">
+                ID del Curso / Comisión:
+              </label>
+              <div class="appeals-inbox__course-input-row">
+                <input
+                  id="course-id-input"
+                  type="text"
+                  class="appeals-inbox__native-input"
+                  [value]="activeCourseId()"
+                  (change)="onCourseIdChange($event)"
+                  placeholder="UUID de la comisión (ej. 3fa85f64...)"
+                />
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="refreshAppeals()"
+                >
+                  Actualizar
+                </generic-button>
+              </div>
+            </div>
+          }
         </header>
       }
 
@@ -101,7 +120,7 @@ type AppealInboxTab = 'pending' | 'history';
       } @else {
         <generic-tabs
           idPrefix="appeals-inbox"
-          [tabs]="tabItems()"
+          [tabs]="tabItems"
           [activeId]="tab()"
           (tabChange)="onTabChange($event)"
         />
@@ -260,11 +279,11 @@ type AppealInboxTab = 'pending' | 'history';
     }
 
     .history-row--pass {
-      border-left-color: #22c55e;
+      border-left-color: var(--tpi-success);
     }
 
     .history-row--block {
-      border-left-color: #ef4444;
+      border-left-color: var(--tpi-danger);
     }
 
     .history-row__header {
@@ -276,33 +295,48 @@ type AppealInboxTab = 'pending' | 'history';
 
     .history-row__name {
       margin: 0;
-      font-size: 0.95rem;
+      font-size: var(--fs-ui);
       font-weight: 700;
     }
 
+    /* The text keeps the normal text colour on a light tint, so it reads in both themes. */
     .history-row__status {
       flex: 0 0 auto;
       padding: 0.15rem 0.55rem;
+      border: 1px solid transparent;
       border-radius: 999px;
-      font-size: 0.75rem;
+      color: var(--text-primary, var(--tpi-text));
+      font-size: var(--fs-small);
       font-weight: 700;
     }
 
     .history-row__status--pass {
-      background: rgba(34, 197, 94, 0.16);
-      color: #86efac;
+      border-color: var(--tpi-success);
+      background: color-mix(in srgb, var(--tpi-success) 16%, transparent);
     }
 
     .history-row__status--block {
-      background: rgba(239, 68, 68, 0.16);
-      color: #fca5a5;
+      border-color: var(--tpi-danger);
+      background: color-mix(in srgb, var(--tpi-danger) 16%, transparent);
     }
 
     .history-row__comment {
       margin: 0;
       color: var(--text-muted, var(--tpi-text-secondary));
-      font-size: 0.85rem;
+      font-size: var(--fs-small);
       line-height: 1.4;
+    }
+
+    .appeals-inbox__sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      white-space: nowrap;
+      clip-path: inset(50%);
     }
 
     .appeals-inbox__header,
@@ -474,27 +508,30 @@ export class ProfessorAppealsInboxComponent {
   /** Verdicts from this session, so the comment is visible before the queue reloads. */
   private readonly localClosures = signal<readonly AppealQueueItem[]>([]);
 
+  /** Whether the history tab was opened. Its two queues are not requested before that. */
+  private readonly historyOpened = signal(false);
+  private readonly historyCourseId = computed(() =>
+    this.historyOpened() ? this.activeCourseId() : null,
+  );
+
   /** Declarative reactive resource fetching appeals via httpResource. */
   readonly pendingResource = this.appealsService.getAppealsResource(
     this.activeCourseId,
     this.pendingStatus,
   );
   readonly acceptedResource = this.appealsService.getAppealsResource(
-    this.activeCourseId,
+    this.historyCourseId,
     this.acceptedStatus,
   );
   readonly rejectedResource = this.appealsService.getAppealsResource(
-    this.activeCourseId,
+    this.historyCourseId,
     this.rejectedStatus,
   );
 
-  readonly tabItems = computed<GenericTabItem[]>(() => {
-    const count = this.pendingAppeals().length;
-    return [
-      { id: 'pending', label: 'Pendientes', count: count > 0 ? count : undefined },
-      { id: 'history', label: 'Historial' },
-    ];
-  });
+  readonly tabItems: GenericTabItem[] = [
+    { id: 'pending', label: 'Pendientes' },
+    { id: 'history', label: 'Historial' },
+  ];
 
   /** Filtered list of pending appeals. */
   readonly pendingAppeals = computed(() =>
@@ -571,18 +608,19 @@ export class ProfessorAppealsInboxComponent {
     this.selectedCourseId.set(target.value.trim() || null);
   }
 
-  /** Reloads the pending queue and the closed history. */
+  /** Reloads the pending queue and, once the history was opened, the closed history. */
   refreshAppeals(): void {
-    const seen = new Set<HttpResourceRef<AppealQueueItem[] | undefined>>();
-    for (const resource of [this.pendingResource, this.acceptedResource, this.rejectedResource]) {
-      if (seen.has(resource)) continue;
-      seen.add(resource);
-      resource.reload();
+    this.pendingResource.reload();
+    if (this.historyOpened()) {
+      this.acceptedResource.reload();
+      this.rejectedResource.reload();
     }
   }
 
   onTabChange(item: GenericTabItem): void {
-    this.tab.set(item.id === 'history' ? 'history' : 'pending');
+    const next = item.id === 'history' ? 'history' : 'pending';
+    if (next === 'history') this.historyOpened.set(true);
+    this.tab.set(next);
   }
 
   panelIdFor(tabId: string): string {
@@ -634,8 +672,14 @@ export class ProfessorAppealsInboxComponent {
     }
     this.selectedAppeal.set(null);
     this.selectedAction.set(null);
+    // The verdict leaves the pending queue and joins one closed queue. The session list
+    // already shows it, so only those two are asked again, and the other one is left alone.
+    this.pendingResource.reload();
+    if (this.historyOpened()) {
+      (result.status === 'ACCEPTED' ? this.acceptedResource : this.rejectedResource).reload();
+    }
+    this.historyOpened.set(true);
     this.tab.set('history');
-    this.refreshAppeals();
   }
 
   private itemsOf(
