@@ -40,6 +40,8 @@ Qué ofrece la pantalla del generador ante un pedido `FAILED`:
 - "Ajustar el pedido" carga el formulario con los parámetros del pedido, quita los documentos y los
   rangos de página que ya no existen, y avisa qué se quitó. El envío posterior crea un pedido nuevo,
   con una clave de idempotencia nueva.
+- Un rango de página inválido se quita igual que uno que no entra en el documento: una página menor
+  que 1, o una página inicial mayor que la final. El documento se conserva sin rango.
 - La regla de "reintentable" está en `NON_RETRYABLE_FAILURES` (`question-generator.rules.ts`). Es una
   lista: un código nuevo del LLM cae como reintentable por defecto.
 - Un reintento que se rechaza con 400 no se vuelve a ofrecer para ese pedido. Si el profesor sigue
@@ -70,7 +72,9 @@ Nada. Todo el código del front está en la rama.
 | Cruce de validadores con el banco                                    | 55 tests en verde en teóricos (ver §4)                                                                                                                                                                                                                                                                                                | `teoricos-cross.log`                  |
 | Specs de la página del generador y de la revisión (tras `39c91c9c9`) | **75 de 75 pasan** (`ng test --no-watch --include …`, 2 archivos). Prettier en verde sobre los archivos tocados                                                                                                                                                                                                                       | Corrida dirigida, `fix-final.log`     |
 
-**Nota:** la corrida completa de `npm run verify` es anterior a la última tanda de cambios. Hay
+**Nota:** tras el cambio de rangos inválidos al ajustar, `question-generator.rules.spec.ts` pasa
+62 de 62 y los specs de la página del generador pasan 60 de 60 (corrida dirigida, `fix-rules.log`
+y `fix-pages-range.log`). La corrida completa de `npm run verify` es anterior a esa tanda. Hay
 que volver a correrla. Los 4 tests de attendance fallan igual que antes, y no los tocamos.
 
 ## 3. Pendientes del front
