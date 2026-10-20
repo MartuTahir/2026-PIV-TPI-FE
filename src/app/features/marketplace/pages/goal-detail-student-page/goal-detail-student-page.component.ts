@@ -37,6 +37,7 @@ import {
   ContributionTarget,
   GoalContributionSubmissionService,
 } from '../../data-access/goal-contribution-submission.service';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
 import { formatGoalDate, goalOutcomeText } from '../../data-access/goal-student-display';
 import {
@@ -44,7 +45,6 @@ import {
   extractMarketSlug,
   marketErrorMessage,
 } from '../../data-access/market-api-error';
-import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributionConfirmComponent } from '../../ui/goal-contribution-confirm/goal-contribution-confirm.component';
 import { GoalContributionFormComponent } from '../../ui/goal-contribution-form/goal-contribution-form.component';
 import { GoalContributionStatusComponent } from '../../ui/goal-contribution-status/goal-contribution-status.component';

@@ -26,10 +26,6 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -38,15 +34,13 @@ import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
-import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
-import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
+import { GoalRowComponent } from '../../ui/goal-row/goal-row.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 const PAGE_SIZE = 12;
@@ -78,11 +72,10 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
-    GenericTable,
-    GenericTableCell,
     GenericViewToggle,
     CourseClosedNoticeComponent,
     GoalCardComponent,
+    GoalRowComponent,
     ManageForbiddenStateComponent,
     TPipe,
   ],
@@ -130,6 +123,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
             (activeIdChange)="onStatusChange($event)"
           />
           <generic-view-toggle
+            class="view-toggle"
             [mode]="viewMode()"
             [groupLabel]="'marketplace.goals.manage.viewToggle.group' | t"
             [cardsLabel]="'marketplace.goals.manage.viewToggle.cards' | t"
@@ -205,80 +199,22 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   }
                 </ul>
               } @else {
-                <div
-                  class="table-scroll"
-                  role="region"
-                  tabindex="0"
-                  [attr.aria-label]="'marketplace.goals.manage.title' | t"
-                >
-                  <generic-table
-                    [caption]="'marketplace.goals.manage.title' | t"
-                    [columns]="tableColumns()"
-                    [rows]="tableRows()"
-                    [pageSize]="pageSize"
-                    [searchable]="false"
-                  >
-                    <ng-template genericTableCell="title" let-row>
-                      <span class="title-cell">{{ row['title'] }}</span>
-                    </ng-template>
-                    <ng-template genericTableCell="actions" let-row>
-                      <div class="row-actions">
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          [ariaLabel]="rowActionLabel('viewDetail', row)"
-                          (click)="goToDetail(rowGoalId(row))"
-                        >
-                          {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
-                        </generic-button>
-                        @if (!readOnly()) {
-                          @if (row['rawStatus'] === 'DRAFT') {
-                            <generic-button
-                              variant="primary"
-                              size="sm"
-                              [disabled]="actionInFlight() !== null"
-                              [ariaLabel]="rowActionLabel('publish', row)"
-                              (click)="openPublishModal(rowGoalId(row))"
-                            >
-                              {{ 'marketplace.goals.manage.actions.publish' | t }}
-                            </generic-button>
-                          }
-                          @if (row['rawStatus'] === 'DRAFT' || row['rawStatus'] === 'OPEN') {
-                            <generic-button
-                              variant="secondary"
-                              size="sm"
-                              [ariaLabel]="rowActionLabel('edit', row)"
-                              (click)="goToEdit(rowGoalId(row))"
-                            >
-                              {{ 'marketplace.goals.manage.actions.edit' | t }}
-                            </generic-button>
-                          }
-                          @if (row['rawStatus'] === 'DRAFT') {
-                            <generic-button
-                              variant="danger"
-                              size="sm"
-                              [disabled]="actionInFlight() !== null"
-                              [ariaLabel]="rowActionLabel('discardDraft', row)"
-                              (click)="openDiscardModal(rowGoalId(row))"
-                            >
-                              {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
-                            </generic-button>
-                          } @else if (row['rawStatus'] === 'OPEN') {
-                            <generic-button
-                              variant="danger"
-                              size="sm"
-                              [disabled]="actionInFlight() !== null"
-                              [ariaLabel]="rowActionLabel('cancel', row)"
-                              (click)="openCancelModal(rowGoalId(row))"
-                            >
-                              {{ 'marketplace.goals.manage.actions.cancel' | t }}
-                            </generic-button>
-                          }
-                        }
-                      </div>
-                    </ng-template>
-                  </generic-table>
-                </div>
+                <ul class="goals-list" [attr.aria-label]="'marketplace.goals.manage.title' | t">
+                  @for (goal of goals(); track goal.goalId) {
+                    <li>
+                      <app-goal-row
+                        [courseId]="courseId()"
+                        [goal]="goal"
+                        [readOnly]="readOnly()"
+                        [now]="now()"
+                        [busy]="actionInFlight() !== null"
+                        (publish)="openPublishModal($event)"
+                        (cancelGoal)="openCancelModal($event)"
+                        (discard)="openDiscardModal($event)"
+                      />
+                    </li>
+                  }
+                </ul>
               }
             </div>
 
@@ -481,83 +417,6 @@ export class CourseGoalsManagePageComponent {
       label: this.i18n.t(`marketplace.goals.manage.status.${status}`),
     }));
   });
-
-  readonly tableColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    return [
-      { key: 'title', header: this.i18n.t('marketplace.goals.manage.table.title') },
-      { key: 'status', header: this.i18n.t('marketplace.goals.manage.table.status') },
-      { key: 'progress', header: this.i18n.t('marketplace.goals.manage.table.progress') },
-      { key: 'contributors', header: this.i18n.t('marketplace.goals.manage.table.contributors') },
-      { key: 'closesAt', header: this.i18n.t('marketplace.goals.manage.table.closesAt') },
-      { key: 'benefit', header: this.i18n.t('marketplace.goals.manage.table.benefit') },
-      { key: 'mode', header: this.i18n.t('marketplace.goals.manage.table.mode') },
-      { key: 'actions', header: this.i18n.t('marketplace.goals.manage.table.actions') },
-    ];
-  });
-
-  /** Same data and actions as the cards, so switching views never hides anything. */
-  readonly tableRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    const now = this.now();
-    return this.goals().map(g => ({
-      id: String(g.goalId),
-      goalId: g.goalId,
-      rawStatus: g.status,
-      title: g.title,
-      status: this.statusText(g, now),
-      progress: `${formatCoinAmount(this.i18n, g.confirmedAmount)} / ${formatCoinAmount(this.i18n, g.targetAmount)} (${goalOverTargetPercent(g) ?? g.progressPercent}%)`,
-      contributors: String(g.contributorsCount),
-      closesAt:
-        parseMarketDateTime(g.closesAt)?.toLocaleString(this.i18n.locale(), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }) ?? g.closesAt,
-      benefit: this.i18n.t(`marketplace.goals.manage.benefitType.${g.benefitType}`),
-      mode: this.i18n.t(
-        g.contributionMode === 'FREE'
-          ? 'marketplace.goals.manage.goalDetails.modeFree'
-          : 'marketplace.goals.manage.goalDetails.modeFixed',
-      ),
-      actions: '',
-    }));
-  });
-
-  /** The status plus the warnings the card shows as badges (closing, over target). */
-  private statusText(goal: GoalSummary, now: Date): string {
-    const parts = [this.i18n.t(`marketplace.goals.manage.status.${goal.status}`)];
-    const deadline = goalDeadlineState(goal, now);
-    if (deadline === 'CLOSING_SOON') {
-      parts.push(this.i18n.t('marketplace.goals.manage.deadline.closingSoon'));
-    } else if (deadline === 'CLOSING') {
-      parts.push(this.i18n.t('marketplace.goals.manage.deadline.closing'));
-    }
-    if (goalOverTargetPercent(goal) !== null) {
-      parts.push(this.i18n.t('marketplace.goals.manage.overTarget.label'));
-    }
-    return parts.join(' · ');
-  }
-
-  rowGoalId(row: GenericTableRow): number {
-    return Number(row['goalId']);
-  }
-
-  /** Row buttons repeat their label on every row; the goal title tells them apart. */
-  rowActionLabel(action: string, row: GenericTableRow): string {
-    return this.i18n.t('marketplace.goals.manage.actions.rowLabel', {
-      action: this.i18n.t(`marketplace.goals.manage.actions.${action}`),
-      title: String(row['title']),
-    });
-  }
-
-  goToDetail(goalId: number): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', goalId]);
-  }
-
-  goToEdit(goalId: number): void {
-    if (this.readOnly()) return;
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', goalId, 'edit']);
-  }
 
   /** Announces the loaded range, e.g. "Mostrando 13–24 de 30 metas". */
   readonly pageAnnouncement = computed(() => {

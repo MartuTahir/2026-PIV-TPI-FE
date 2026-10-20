@@ -29,9 +29,9 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
 import { formatGoalDate } from '../../data-access/goal-student-display';
-import { GOAL_STATUS_TONE } from '../goal-card/goal-card.component';
 
 /** One tag of the card. */
 interface CardBadge {

@@ -1,12 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -41,12 +41,12 @@ describe('CourseGoalsManagePageComponent', () => {
     return textOf(fixture);
   }
 
-  async function renderAs(role: Role): Promise<void> {
+  async function renderAs(role: Role, i18n: Provider = provideSpanishI18n()): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseGoalsManagePageComponent],
       providers: [
         provideRouter([]),
-        provideSpanishI18n(),
+        i18n,
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
@@ -76,6 +76,12 @@ describe('CourseGoalsManagePageComponent', () => {
   async function settle(): Promise<void> {
     await fixture.whenStable();
     fixture.detectChanges();
+  }
+
+  function rowActionNames(): (string | null)[] {
+    return Array.from(
+      element().querySelectorAll('ul.goals-list app-goal-row .actions [aria-label]'),
+    ).map(action => action.getAttribute('aria-label'));
   }
 
   function buttonNamed(label: string, root: ParentNode = element()): HTMLButtonElement | undefined {
@@ -151,16 +157,17 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('groups the thousands of the progress amounts in the list view (G11)', async () => {
+    localStorage.setItem('tpi.view.marketplace.goals', 'list');
     await renderAs('PROFESSOR');
     const big = { ...sampleGoals[0], confirmedAmount: 123456789, targetAmount: 987654321 };
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
       .flush({ content: [big], page: { size: 12, number: 0, totalElements: 1, totalPages: 1 } });
     await settle();
+    localStorage.removeItem('tpi.view.marketplace.goals');
 
-    expect(fixture.componentInstance.tableRows()[0]['progress']).toBe(
-      '123.456.789 / 987.654.321 (50%)',
-    );
+    const amounts = element().querySelector('app-goal-row .amounts')?.textContent;
+    expect(amounts?.replace(/\s+/g, ' ').trim()).toBe('123.456.789 / 987.654.321 (50%)');
   });
 
   it('renders empty state when no goals exist and links to create', async () => {
@@ -389,14 +396,11 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(fixture.componentInstance.viewMode()).toBe('list');
     expect(localStorage.getItem('tpi.view.marketplace.goals')).toBe('list');
-    expect(fixture.componentInstance.tableRows().length).toBe(2);
-
-    const router = TestBed.inject(Router);
-    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    element()
-      .querySelector<HTMLButtonElement>('button[aria-label="Ver detalle: Meta de parcial"]')
-      ?.click();
-    expect(navSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals', 10]);
+    expect(element().querySelectorAll('ul.goals-list > li > app-goal-row').length).toBe(2);
+    expect(element().querySelector('app-goal-card')).toBeNull();
+    expect(
+      element().querySelector('a[aria-label="Ver detalle: Meta de parcial"]')?.getAttribute('href'),
+    ).toBe('/marketplace/manage/C1/goals/10');
   });
 
   it('offers in the list view the same per-status actions and data as the cards', async () => {
@@ -410,9 +414,7 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const labels = Array.from(element().querySelectorAll('generic-table button[aria-label]')).map(
-      b => b.getAttribute('aria-label'),
-    );
+    const labels = rowActionNames();
     // OPEN goal: view, edit and cancel.
     expect(labels).toContain('Ver detalle: Meta de parcial');
     expect(labels).toContain('Editar: Meta de parcial');
@@ -443,8 +445,8 @@ describe('CourseGoalsManagePageComponent', () => {
         goalId: 12,
         title: 'Meta superada',
         status: 'FUNDED',
-        targetAmount: 200,
-        confirmedAmount: 500,
+        targetAmount: 2000,
+        confirmedAmount: 5000,
         progressPercent: 100,
       },
     ];
@@ -477,37 +479,26 @@ describe('CourseGoalsManagePageComponent', () => {
 
     it('shows the same states, the real percentage and the UTC deadline in the list view', async () => {
       await renderGoals('list');
-      const [open, funded] = fixture.componentInstance.tableRows();
+      const [open, funded] = Array.from(element().querySelectorAll('app-goal-row'));
+      const badges = (row: Element): string[] =>
+        Array.from(row.querySelectorAll('generic-badge')).map(b => b.textContent?.trim() ?? '');
 
-      expect(open['status']).toBe('Abierta · Cierra pronto');
-      expect(open['closesAt']).toBe(
-        new Date(Date.UTC(2026, 10, 1, 12, 0, 0)).toLocaleString('es-AR', {
-          dateStyle: 'medium',
-          timeStyle: 'short',
+      expect(badges(open)).toEqual(expect.arrayContaining(['Abierta', 'Cierra pronto']));
+      expect(open.querySelector('.closing .date')?.textContent?.trim()).toBe(
+        new Date(Date.UTC(2026, 10, 1, 12, 0, 0)).toLocaleDateString('es-AR', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
         }),
       );
-      expect(funded['status']).toBe('Financiada · Objetivo superado');
-      expect(funded['progress']).toBe('500 / 200 (250%)');
+      expect(open.querySelector('.closing .remaining')?.textContent?.trim()).toBe('quedan 2 horas');
+      expect(badges(funded)).toEqual(expect.arrayContaining(['Financiada', 'Objetivo superado']));
+      expect(funded.querySelector('.amounts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '5.000 / 2.000 (250%)',
+      );
     });
-  });
-
-  it('keeps the list view table inside a focusable, named scroll region', async () => {
-    localStorage.setItem('tpi.view.marketplace.goals', 'list');
-    await renderAs('PROFESSOR');
-    http
-      .expectOne(r => r.url === GOALS_BASE_URL)
-      .flush({
-        content: sampleGoals,
-        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
-      });
-    await settle();
-
-    const region = element().querySelector('.table-scroll');
-    expect(region?.getAttribute('role')).toBe('region');
-    expect(region?.getAttribute('tabindex')).toBe('0');
-    expect(region?.getAttribute('aria-label')).toBeTruthy();
-    expect(region?.querySelector('.title-cell')?.textContent).toContain('Meta de parcial');
-    localStorage.removeItem('tpi.view.marketplace.goals');
   });
 
   it('hides every mutation in the list view for a read-only professor', async () => {
@@ -522,15 +513,16 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const labels = Array.from(element().querySelectorAll('generic-table button[aria-label]')).map(
-      b => b.getAttribute('aria-label'),
-    );
-    expect(labels).toEqual(['Ver detalle: Meta de parcial', 'Ver detalle: Borrador de meta']);
+    expect(rowActionNames()).toEqual([
+      'Ver detalle: Meta de parcial',
+      'Ver detalle: Borrador de meta',
+    ]);
     localStorage.removeItem('tpi.view.marketplace.goals');
   });
 
   it('gives the view toggle buttons the translated titles, not the kit defaults', async () => {
-    await renderAs('PROFESSOR');
+    // The Spanish copy matches the kit's own Spanish defaults: English tells them apart.
+    await renderAs('PROFESSOR', provideEnglishI18n());
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
       .flush({
@@ -539,13 +531,12 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const titles = Array.from(element().querySelectorAll('generic-view-toggle button')).map(
-      button => button.getAttribute('title'),
-    );
-    expect(titles).toEqual([
-      'Mostrar metas en cuadrícula de tarjetas',
-      'Mostrar metas en tabla compacta',
+    const buttons = Array.from(element().querySelectorAll('generic-view-toggle button'));
+    expect(buttons.map(button => button.getAttribute('title'))).toEqual([
+      'View as cards',
+      'View as grid',
     ]);
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Cards', 'Grid']);
   });
 
   it('renders the cards as a list for assistive technologies', async () => {
