@@ -427,7 +427,7 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
         page: {
           number: page,
           size,
-          total_elements: rows.length,
+          total_items: rows.length,
           total_pages: Math.ceil(rows.length / size),
         },
       };

@@ -2018,15 +2018,25 @@
       "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
       "errors": {
         "title": "No se pudo crear la insignia",
+        "titleEdit": "No se pudo guardar la insignia",
         "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
         "forbidden": "No tenés permisos de edición en este curso.",
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "genericEdit": "Algo falló al guardar la insignia. Intentá nuevamente en unos segundos.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
       },
       "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",
       "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
+      "editTitle": "Editar insignia",
+      "edit": "Editar",
+      "editAria": "Editar la insignia {{ name }}",
+      "editBlocked": "No se puede editar: a su regla le falta el criterio.",
+      "description": "Descripción",
+      "save": "guardar cambios",
+      "saving": "guardando…",
       "name": "Nombre",
       "icon": "Ícono",
       "iconPending": "pendiente",
@@ -4082,11 +4092,18 @@
       "progress": {
         "label": "Progreso de la meta"
       },
+      "remaining": {
+        "days": "quedan {{ count }} días",
+        "oneDay": "queda 1 día",
+        "hours": "quedan {{ count }} horas",
+        "oneHour": "queda 1 hora",
+        "lessThanHour": "queda menos de 1 hora"
+      },
       "manage": {
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
         "subtitle": "Objetivos grupales donde los alumnos colaboran juntando monedas.",
-        "backToCatalog": "Volver a la vitrina",
+        "backToCatalog": "Volver a la gestión de la vitrina",
         "backToGoals": "Volver a metas",
         "create": "Nueva meta",
         "createFirst": "Crear la primera meta",
@@ -4112,9 +4129,6 @@
           "chargesCount": "{{ count }} cargas",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} días restantes",
-          "hoursRemaining": "{{ count }} horas restantes",
-          "minutesRemaining": "{{ count }} minutos restantes",
           "closingAt": "Cierra el {{ date }}"
         },
         "table": {
@@ -4140,7 +4154,6 @@
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
-        "remainingSeconds": "{{ seconds }}s restantes",
         "deadline": {
           "closingSoon": "Cierra pronto",
           "closing": "Cierre en proceso",
@@ -4343,6 +4356,7 @@
         "targetAmountRequired": "El monto objetivo debe ser mayor a 0.",
         "targetAmountPositive": "El monto objetivo debe ser mayor a 0.",
         "targetAmountWhole": "El monto objetivo debe ser un número entero de monedas.",
+        "targetAmountMax": "El monto objetivo no puede superar las {{ max }} monedas.",
         "targetAmountOnlyDownward": "El monto objetivo solo puede reducirse en una meta con aportes.",
         "targetAmountBelowCommitted": "El monto objetivo no puede ser menor a las monedas ya comprometidas.",
         "benefitTypeRequired": "Tenés que elegir un tipo de beneficio.",
@@ -4365,19 +4379,22 @@
         "fixedAmountForbiddenInFree": "El monto fijo no aplica en modalidad libre.",
         "minContributionPositive": "El aporte mínimo debe ser al menos 1 moneda.",
         "minContributionWhole": "El aporte mínimo debe ser un número entero de monedas.",
+        "minContributionMax": "El aporte mínimo no puede superar las {{ max }} monedas.",
         "minContributionExceedsTarget": "El aporte mínimo no puede superar el monto objetivo.",
         "maxPerStudentBelowMin": "El tope por alumno no puede ser inferior al aporte mínimo.",
         "maxPerStudentWhole": "El tope por alumno debe ser un número entero de monedas.",
+        "maxPerStudentMax": "El tope por alumno no puede superar las {{ max }} monedas.",
         "minContributionForbiddenInFixed": "El aporte mínimo no aplica en cuota fija.",
         "maxPerStudentForbiddenInFixed": "El tope por alumno no aplica en cuota fija.",
         "fixedAmountRequiredInFixed": "La cuota fija es obligatoria.",
         "fixedAmountPositive": "La cuota fija debe ser mayor a 0.",
         "fixedAmountWhole": "La cuota fija debe ser un número entero de monedas.",
+        "fixedAmountMax": "La cuota fija no puede superar las {{ max }} monedas.",
         "fixedAmountExceedsTarget": "La cuota fija no puede superar el monto objetivo.",
         "closesAtRequired": "La fecha de cierre es obligatoria.",
         "closesAtInvalid": "La fecha de cierre es inválida.",
         "closesAtMustBeFuture": "La fecha de cierre debe ser posterior a la fecha actual.",
-        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la fecha de publicación.",
+        "closesAtDurationExceeded": "La fecha de cierre no puede superar los 2 meses desde la publicación. La fecha máxima es {{ date }}.",
         "immutableWithContributions": "Este parámetro no se puede modificar porque la meta ya tiene aportes.",
         "immutableClosesAtWithContributions": "La fecha de cierre no se puede modificar en una meta con aportes.",
         "onFailureOnlyRefundWithContributions": "La política ante fallo solo puede cambiarse a favor de los alumnos (Reembolso).",
@@ -4433,12 +4450,6 @@
         "contributors": "{{ count }} aportantes",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
-        "remaining": {
-          "days": "quedan {{ count }} días",
-          "oneDay": "queda 1 día",
-          "hours": "quedan {{ count }} h",
-          "lessThanHour": "queda menos de 1 h"
-        },
         "table": {
           "title": "Meta",
           "status": "Estado",
@@ -4585,7 +4596,8 @@
       "cancel": "Cancelar",
       "submit": "Enviar revisión",
       "submitting": "Enviando...",
-      "pendingLabel": "En revisión por el profesor",
+      "pendingLabel": "Mensaje en revisión",
+      "removedLabel": "Mensaje eliminado por incumplir las normas de convivencia.",
       "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
       "errorTitle": "No se pudo pedir la revisión",
       "errorTooShort": "Escribí al menos 10 caracteres.",
@@ -5746,7 +5758,29 @@
         "empty": "No hay consumo en el rango",
         "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
-        "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+        "view": {
+          "label": "Ver como",
+          "chart": "Gráfico",
+          "table": "Tabla"
+        },
+        "legend": {
+          "label": "Referencias del gráfico",
+          "closed": "el período terminó y suma todos sus días.",
+          "partial": "el período sigue en curso: su monto todavía puede crecer.",
+          "clipped": "el período empieza o termina fuera del rango y solo suma los días de adentro.",
+          "upcoming": "el período todavía no empezó: su cero no es un resultado cerrado."
+        },
+        "table": {
+          "columns": {
+            "period": "Período",
+            "cost": "Costo exacto",
+            "calls": "Llamadas",
+            "average": "Costo por llamada",
+            "tokensIn": "Tokens de entrada",
+            "tokensOut": "Tokens de salida",
+            "status": "Estado"
+          }
+        },
         "showDetail": "Ver detalle",
         "hideDetail": "Ocultar detalle",
         "detail": {
@@ -5885,6 +5919,8 @@
         "noModels": "No hay modelos registrados para este dominio en el período."
       },
       "users": {
+        "disabledTitle": "Vista por usuario deshabilitada",
+        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Dominios y Evolución.",
         "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
@@ -5909,7 +5945,8 @@
           "calls": "Llamadas",
           "tokens": "Tokens"
         },
-        "userNameless": "Usuario {{ id }}",
+        "userNameless": "Usuario sin nombre",
+        "courseUnnamed": "Curso sin nombre",
         "noApplicable": "No aplica",
         "pools": {
           "title": "Bolsas de los cursos de esta página",
@@ -5927,9 +5964,43 @@
           "previous": "Página anterior",
           "next": "Página siguiente",
           "page": "Página {{ number }} de {{ totalPages }}",
-          "nav": "Paginación de usuarios",
+          "nav": "Paginación de",
+          "pageButton": "Página",
+          "professorsNoun": "profesores por curso",
           "showing": "Mostrando",
           "of": "de"
+        },
+        "professors": {
+          "caption": "Consumo de IA de cada profesor por curso, del mayor costo al menor",
+          "unnamed": "Profesor sin nombre",
+          "detail": "Ver detalle",
+          "detailFor": "Ver detalle de {{ name }}",
+          "columns": {
+            "professor": "Profesor",
+            "course": "Curso",
+            "cost": "Costo",
+            "calls": "Llamadas",
+            "tokens": "Tokens",
+            "detail": "Detalle"
+          },
+          "drawer": {
+            "subtitle": "Consumo de IA por curso. Los importes son estimados.",
+            "close": "Cerrar detalle",
+            "totals": "Totales",
+            "cost": "Costo total",
+            "calls": "Llamadas",
+            "tokens": "Tokens",
+            "courses": "Cursos",
+            "byCourse": "Por curso",
+            "share": "{{ percent }} de su costo",
+            "usage": "{{ calls }} llamadas · {{ tokens }} tokens",
+            "partial": "El servicio devolvió solo una parte de los cursos. Filtrá por curso para ver el resto.",
+            "history": "Historial mensual",
+            "historyPendingTitle": "Todavía no hay historial por mes",
+            "historyPendingDescription": "El servicio de IA solo informa el total de cada profesor por curso. El desglose mes a mes va a aparecer acá cuando lo publique.",
+            "emptyTitle": "Sin consumo para mostrar",
+            "emptyDescription": "Este profesor ya no figura en el consumo con el curso elegido."
+          }
         },
         "setBudget": "Fijar total del curso",
         "saving": "Guardando…",
@@ -6093,6 +6164,88 @@
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}"
+        },
+        "create": {
+          "button": "Crear parámetro",
+          "title": "Nuevo parámetro dinámico",
+          "subtitle": "Registra una nueva definición en el catálogo global",
+          "errorTitle": "No se pudo crear el parámetro",
+          "errorFallback": "Ocurrió un error inesperado al registrar el parámetro.",
+          "forbidden": "No tenés permisos para crear definiciones de parámetros.",
+          "conflict": "Ya existe una definición de parámetro con esta clave.",
+          "successToast": "El parámetro {{ key }} fue creado exitosamente.",
+          "keyLabel": "Clave única",
+          "keyHint": "Identificador alfanumérico (ej. t10.unit.characters_limit)",
+          "keyPlaceholder": "ej. t10.unit.characters_limit",
+          "nameLabel": "Nombre descriptivo",
+          "nameHint": "Nombre legible para el panel",
+          "namePlaceholder": "ej. Límite de caracteres por unidad",
+          "descriptionLabel": "Descripción funcional",
+          "descriptionHint": "Explica el propósito de este parámetro",
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su impacto...",
+          "defaultValueLabel": "Valor inicial por defecto",
+          "defaultValueHint": "Valor de fábrica con el que se inicializa el parámetro",
+          "defaultValuePlaceholder": "ej. 250",
+          "placeholderString": "Texto",
+          "placeholderBoolean": "true / false",
+          "serviceLabel": "Módulo responsable",
+          "serviceHint": "Módulo de la plataforma que administra esta regla",
+          "paramTypeLabel": "Clasificación",
+          "paramTypeHint": "Curso si puede anularse por cohorte, Sistema si es global",
+          "valueTypeLabel": "Tipo de dato",
+          "valueTypeHint": "Tipo de valor admitido por la regla",
+          "rulesTitle": "Restricciones de validación (opcional)",
+          "noRulesHint": "Este tipo de dato no requiere restricciones adicionales.",
+          "jsonRulesLabel": "Estructura JSON de validación",
+          "jsonRulesHint": "Esquema declarativo con claves esperadas o restricciones",
+          "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
+          "minLabel": "Valor mínimo",
+          "minPlaceholder": "Sin mínimo",
+          "maxLabel": "Valor máximo",
+          "maxPlaceholder": "Sin máximo",
+          "submit": "Crear parámetro",
+          "saving": "Guardando...",
+          "cancel": "Cancelar",
+          "services": {
+            "t01": "Usuarios y Autenticación",
+            "t02": "Cursos y Cohortes",
+            "t03": "Desafíos de Código",
+            "t05": "Trabajos Prácticos",
+            "t07": "Evaluación IA y Feedback",
+            "t08": "Banco y Vidas",
+            "t09": "Mercado y Tienda",
+            "t10": "Roadmap y Módulos",
+            "t12": "Backoffice y Gobernanza"
+          },
+          "paramTypes": {
+            "course": "Curso",
+            "system": "Sistema"
+          },
+          "valueTypes": {
+            "integer": "Entero",
+            "decimal": "Decimal",
+            "boolean": "Booleano",
+            "string": "Texto",
+            "object": "Estructura JSON",
+            "array": "Lista / Array"
+          },
+          "validation": {
+            "keyRequired": "La clave es obligatoria.",
+            "keyMaxLength": "La clave no puede superar los 50 caracteres.",
+            "keyPattern": "Solo letras, números, puntos, guiones y guiones bajos.",
+            "nameRequired": "El nombre es obligatorio.",
+            "nameMaxLength": "El nombre no puede superar los 100 caracteres.",
+            "defaultValueRequired": "El valor inicial es obligatorio.",
+            "defaultValueInvalidInteger": "Debe ser un número entero válido.",
+            "defaultValueInvalidDecimal": "Debe ser un número decimal válido.",
+            "defaultValueOutOfRange": "El valor inicial debe respetar el rango mínimo y máximo.",
+            "defaultValueInvalidJson": "El formato JSON del valor inicial es inválido.",
+            "defaultValueInvalidBoolean": "El valor debe ser true o false.",
+            "jsonRulesInvalid": "El formato JSON de las reglas debe ser un objeto válido.",
+            "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
+            "numericMinInvalid": "El valor mínimo no es un número válido.",
+            "numericMaxInvalid": "El valor máximo no es un número válido."
+          }
         }
       },
       "home": {
@@ -6469,6 +6622,28 @@
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
+      "chatModeration": {
+        "name": "Moderador del chat",
+        "readOnly": "Solo lectura",
+        "description": "Revisa los mensajes del chat entre personas. Sus modelos los fija la configuración del servicio y no se cambian desde acá.",
+        "loading": "Cargando los proveedores de moderación",
+        "loadError": "No se pudieron cargar los proveedores de moderación",
+        "empty": "No hay proveedores de moderación configurados.",
+        "mode": {
+          "PRIORITY": "Decide el primero; el siguiente responde solo si el primero falla.",
+          "ROUND_ROBIN": "Los proveedores se turnan, un mensaje cada uno."
+        },
+        "deciding": "Decide",
+        "fallback": "Respaldo",
+        "notRegistered": "Sin clave",
+        "breaker": {
+          "CLOSED": "Disponible",
+          "HALF_OPEN": "Recuperándose",
+          "OPEN": "Cortado"
+        },
+        "timeout": "Límite de {{ ms }} ms",
+        "hint": "Para cambiar un modelo hay que cambiar la configuración de llm-service."
+      },
       "functions": {
         "title": "Modelos por función",
         "lede": "Elegí qué modelo usa cada función de IA. Los modelos salen de los proveedores que cargaste.",
@@ -6484,12 +6659,16 @@
           "description": "Responde a los alumnos en el chat del curso."
         },
         "MODERATOR": {
-          "name": "Moderador",
+          "name": "Clasificador del tutor",
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
           "name": "Evaluador",
-          "description": "Corrige los intentos contra la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+        },
+        "GENERATOR": {
+          "name": "Generador",
+          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
         },
         "EMBEDDING": {
           "name": "Embeddings",
@@ -7134,6 +7313,16 @@
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
   },
   "ranking": {
+    "order": {
+      "label": "Criterio de orden",
+      "xp": "XP",
+      "score": "Notas",
+      "saving": "Guardando...",
+      "errorTitle": "No se pudo cambiar el orden",
+      "errorDescription": "Ocurrió un error al actualizar el criterio de orden del ranking. Podés reintentar o cancelar.",
+      "retry": "Reintentar",
+      "cancel": "Cancelar"
+    },
     "panel": {
       "noCourseTitle": "No se especificó un curso",
       "noCourseDescription": "Es necesario indicar el curso para consultar el ranking."
@@ -7143,7 +7332,8 @@
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
       "shared": "Puesto compartido",
-      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden.",
+      "legendScore": "Con la misma nota, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden (la XP no entra)."
     },
     "picker": {
       "loading": "Cargando tus cursos...",
@@ -7193,15 +7383,25 @@
         "risk": "Estás en zona de riesgo"
       },
       "meXp": "{{ xp }} XP",
+      "meScore": "Nota promedio: {{ score }}",
       "meLevel": "Nivel {{ level }}",
       "meBar": "Avance hacia el próximo puesto",
       "meBarValue": "{{ xp }} de {{ target }} XP",
+      "meBarScore": "Avance hacia el próximo puesto",
+      "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "goToMe": "Ir a mi posición",
+      "noScore": "Sin nota",
+      "order": {
+        "label": "Orden",
+        "activeXp": "Orden: XP",
+        "activeScore": "Orden: Notas"
+      },
       "col": {
         "staffStudent": "Alumno",
         "student": "Estudiante",
         "level": "Nivel",
         "xp": "XP",
+        "score": "Nota",
         "state": "Estado",
         "badges": "Insignias",
         "fileNumber": "Legajo",
@@ -7232,7 +7432,9 @@
       },
       "gap": {
         "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
+        "behindScore": "Te faltan {{ score }} puntos de nota para el puesto {{ position }}",
         "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
+        "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
       },
       "course": {
@@ -7251,6 +7453,10 @@
       "xp": "XP total",
       "xpHint": "{{ pct }}% del nivel actual",
       "levelXp": "Nivel {{ level }} · XP",
+      "avgScore": "Promedio de notas",
+      "noScore": "Sin nota",
+      "scoreHint": "Mejor nota de cada desafío",
+      "noScoreHint": "Sin desafíos rendidos",
       "lives": "Vidas",
       "closing": "Cierre del curso",
       "badges": "Insignias",
@@ -7270,7 +7476,9 @@
       "nextPosition": "Próximo puesto",
       "gap": {
         "behind": "A {{ xp }} XP del puesto {{ position }}",
+        "behindScore": "A {{ score }} puntos de nota del puesto {{ position }}",
         "tied": "Empatado en XP con el puesto {{ position }}",
+        "tiedScore": "Empatado en nota con el puesto {{ position }}",
         "top": "Primer puesto"
       },
       "checklist": {
@@ -11534,7 +11742,11 @@
       },
       "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
       "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
-      "macosUnsupported": "macOS todavía no está soportado.",
+      "macosExperimental": "macOS es experimental y todavía no se validó en una Mac real. Docker Desktop debe permitir emulación linux/amd64, incluso en Apple Silicon.",
+      "macosInstall": "Primero instalá Docker Desktop. Si ya tenés Homebrew, instalá XQuartz con este comando en una terminal de macOS:",
+      "macosManualInstall": "Si no tenés Homebrew, descargá XQuartz desde ",
+      "macosManualInstallLink": "el sitio oficial de XQuartz.",
+      "macosSetup": "En Preferencias > Seguridad de XQuartz, activá Permitir conexiones de clientes de red, luego cerrá y volvé a abrir XQuartz. Ejecutá este comando de preparación en una terminal de XQuartz y después el comando del desafío que aparece debajo. Al terminar, revocá el permiso con /opt/X11/bin/xhost -localhost. Nunca uses xhost +.",
       "unavailable": "No hay comando corto disponible para este sistema."
     }
   },
@@ -13235,14 +13447,28 @@
       "subtitle": "Qué unidades tiene que completar el alumno (todos sus nodos obligatorios) antes de entrar a esta.",
       "question": "¿Qué unidades tiene que completar antes?",
       "firstTitle": "Es la primera unidad",
-      "firstBody": "No hay unidades antes: se abre desde el inicio del curso.",
+      "firstBody": "No hay unidades antes que exigir: sin otro requisito se abre desde el inicio del curso.",
       "reviewSubject": "Unidad",
       "open": "Unidad abierta desde el inicio",
       "requiresOne": "Se abre al completar: {{ name }}",
       "requiresAll": "Se abre al completar: {{ names }} (todas)",
-      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)"
+      "requiresAny": "Se abre al completar: {{ names }} (cualquiera)",
+      "requiresTree": "Se abre al completar: {{ rule }}",
+      "onlyXp": "Se abre con {{ xp }} XP como mínimo",
+      "withXp": "{{ rule }} · XP mínimo: {{ xp }}",
+      "misplaced": "Ya no va antes de esta unidad: destildala para sacarla de la regla.",
+      "allPrevious": "Elegir todas las anteriores",
+      "allPreviousOne": "Se marcó la unidad anterior y se eligió «todas»: se abre al completarla.",
+      "allPreviousDone": "Se marcaron las {{ n }} unidades anteriores y se eligió «todas»: se abre al completarlas todas.",
+      "xpLabel": "XP mínimo (opcional)",
+      "xpHint": "Dejalo vacío si no pedís un mínimo. Es un número entero, 0 o más.",
+      "xpInvalid": "Escribí un número entero de 0 o más, sin signo ni decimales.",
+      "unsupportedTitle": "Esta regla tiene grupos",
+      "unsupportedBody": "Las reglas de unidad se arman con unidades y un XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá."
     },
     "combinedHint": "Este nodo tiene reglas combinadas (con grupos): editalas desde el editor de reglas del nodo.",
+    "xpUnsupportedTitle": "Esta regla pide XP mínimo",
+    "xpUnsupportedBody": "El editor de nodos todavía no cambia el XP mínimo. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "unsupportedTitle": "Esta regla tiene más niveles de grupos",
     "unsupportedBody": "El editor todavía arma un solo nivel de grupos. Se muestra la regla guardada, pero no se puede cambiar desde acá.",
     "group": {
@@ -13260,7 +13486,8 @@
       "errorsTitle": "Falta completar los grupos",
       "empty": "El grupo {{ n }} está vacío: marcá al menos un nodo o quitalo.",
       "and": "y",
-      "or": "o"
+      "or": "o",
+      "atLeastXp": "al menos {{ xp }} XP"
     }
   },
   "inventoryRm": {
@@ -13951,12 +14178,22 @@
     "privateTests": "Tests privados",
     "codeEditor": "Editor de código",
     "modified": "Modificado",
-    "rubricLeave": {
-      "title": "¿Salir sin guardar la rúbrica?",
-      "description": "Si salís ahora, se perderán los cambios de la rúbrica que todavía no guardaste.",
-      "warning": "Los cambios de la rúbrica no se guardan solos.",
+    "unsavedLeave": {
+      "title": "¿Salir sin guardar los cambios?",
+      "message": {
+        "files": "Hay cambios sin guardar en los archivos: {{ files }}.",
+        "rubric": "Hay cambios sin guardar en la rúbrica: {{ rubric }}.",
+        "both": "Hay cambios sin guardar en los archivos ({{ files }}) y en la rúbrica ({{ rubric }}).",
+        "saving": "Hay un guardado en curso que todavía no terminó."
+      },
+      "warning": {
+        "files": "Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "rubric": "La rúbrica no se guarda sola: si salís ahora, se pierden sus cambios.",
+        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "saving": "Si salís ahora, puede que el guardado no se complete."
+      },
       "stay": "Seguir editando",
-      "confirm": "Salir y descartar"
+      "confirm": "Salir sin guardar"
     },
     "discarded": "Cambios descartados",
     "saved": "Cambios guardados",
@@ -14358,6 +14595,7 @@
     "loading": "Cargando notificaciones",
     "loadMore": "Cargar más",
     "unread": "No leída",
+    "untitled": "Notificación",
     "empty": {
       "title": "Sin notificaciones",
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",

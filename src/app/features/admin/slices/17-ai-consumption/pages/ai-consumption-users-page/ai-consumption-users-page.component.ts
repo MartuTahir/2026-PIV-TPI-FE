@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -26,20 +28,25 @@ import {
   ConsumptionRole,
   CourseBudget,
   CoursePool,
+  USERS_MAX_PAGE_SIZE,
   UsersConsumption,
   UsersQuery,
+  totalItemsOf,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { userNamesOf } from '../../data-access/ai-consumption-users-format';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
+import { ProfessorDetail, professorDetailOf } from '../../data-access/professor-detail';
 import { CoursePoolsComponent } from '../../ui/course-pools/course-pools.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
+import { ProfessorDetailDrawerComponent } from '../../ui/professor-detail-drawer/professor-detail-drawer.component';
+import { ProfessorsTableComponent } from '../../ui/professors-table/professors-table.component';
 import { SetCourseBudgetDrawerComponent } from '../../ui/set-course-budget-drawer/set-course-budget-drawer.component';
 import { UsersTableComponent } from '../../ui/users-table/users-table.component';
 
-/** Rows per page this screen asks for. It never changes: the admin reads one page at a time. */
-const PAGE_SIZE = 10;
+/** Rows per page of both tabs: the kit's default and the size of every Backoffice table. */
+export const USERS_PAGE_SIZE = 10;
 
 /** Prefix of the ids that link the role tabs to their panels. */
 const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
@@ -63,6 +70,8 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     GenericPagination,
     GenericTabs,
     GenericTitle,
+    ProfessorDetailDrawerComponent,
+    ProfessorsTableComponent,
     SetCourseBudgetDrawerComponent,
     TPipe,
     UsersTableComponent,
@@ -96,10 +105,18 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 
     <app-consumption-state
       [loading]="loading()"
-      [problem]="problem()"
-      [empty]="isEmpty()"
-      [emptyTitleKey]="'admin.aiConsumption.users.emptyTitle'"
-      [emptyDescriptionKey]="'admin.aiConsumption.users.emptyDescription'"
+      [problem]="viewDisabled() ? null : problem()"
+      [empty]="viewDisabled() || isEmpty()"
+      [emptyTitleKey]="
+        viewDisabled()
+          ? 'admin.aiConsumption.users.disabledTitle'
+          : 'admin.aiConsumption.users.emptyTitle'
+      "
+      [emptyDescriptionKey]="
+        viewDisabled()
+          ? 'admin.aiConsumption.users.disabledDescription'
+          : 'admin.aiConsumption.users.emptyDescription'
+      "
       (retry)="reload()"
     >
       <p class="tpi-sr-only" aria-live="polite">
@@ -112,25 +129,38 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       </p>
 
       @if (result(); as data) {
-        <app-users-table
-          [users]="data.items"
-          [role]="role()"
-          [pageSize]="pageSize"
-          [courseNames]="courses.names()"
-          [userNames]="userNames()"
-        />
+        <div #listTop class="list" tabindex="-1">
+          @if (role() === 'PROFESSOR') {
+            <app-professors-table
+              [professors]="data.items"
+              [pageSize]="pageSize()"
+              [courseNames]="courses.names()"
+              [userNames]="userNames()"
+              (detailRequested)="openDetail($event)"
+            />
+          } @else {
+            <app-users-table
+              [users]="data.items"
+              [role]="role()"
+              [pageSize]="pageSize()"
+              [courseNames]="courses.names()"
+              [userNames]="userNames()"
+            />
+          }
+        </div>
 
-        @if (data.page.totalElements > pageSize) {
+        @if (data.page.totalPages > 1) {
           <div class="pager-row">
             <generic-pagination
-              [noun]="'admin.aiConsumption.users.pager.noun' | t"
+              [noun]="pagerNounKey() | t"
               [page]="page()"
-              [pageSize]="pageSize"
+              [pageSize]="pageSize()"
               [pageSizeOptions]="[]"
-              [total]="data.page.totalElements"
+              [total]="pageTotal()"
               [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
               [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
               [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
+              [pageLabel]="'admin.aiConsumption.users.pager.pageButton' | t"
               [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
               [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
               (pageChange)="setPage($event)"
@@ -161,6 +191,18 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
         </generic-button>
       }
     </div>
+
+    <app-professor-detail-drawer
+      [open]="detailUserId() !== null"
+      [professorName]="detailName()"
+      [detail]="detail()"
+      [loading]="detailLoading()"
+      [problem]="detailProblem()"
+      [partial]="detailPartial()"
+      [courseNames]="courses.names()"
+      (closed)="closeDetail()"
+      (retry)="reloadDetail()"
+    />
 
     <app-set-course-budget-drawer
       [open]="budgetOpen()"
@@ -195,6 +237,13 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       display: flex;
       align-items: end;
       gap: 0.5rem;
+    }
+    .list:focus {
+      outline: none;
+    }
+    .list:focus-visible {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 4px;
     }
     /* A plain block: the pager measures its own box to choose its layout, and a flex parent
        that shrinks it to its content makes it stack the page numbers vertically. */
@@ -236,7 +285,7 @@ export class AiConsumptionUsersPageComponent {
     courseCohortId: this.courseCohortId() ?? undefined,
     includeNonAi: false,
     page: this.page(),
-    size: PAGE_SIZE,
+    size: this.pageSize(),
   }));
 
   private readonly usersResource = this.service.usersResource(() => this.query());
@@ -245,6 +294,12 @@ export class AiConsumptionUsersPageComponent {
   readonly result = computed<UsersConsumption | undefined>(() =>
     this.usersResource.hasValue() ? this.usersResource.value() : undefined,
   );
+
+  /** Rows across every page, for the pager summary. */
+  readonly pageTotal = computed(() => {
+    const page = this.result()?.page;
+    return page ? totalItemsOf(page) : 0;
+  });
 
   /** Whether the current page is still loading. */
   readonly loading = computed(() => this.usersResource.isLoading());
@@ -288,6 +343,11 @@ export class AiConsumptionUsersPageComponent {
           ids.add(item.courseCohortId);
         }
       }
+      for (const course of this.detail()?.courses ?? []) {
+        if (course.courseCohortId) {
+          ids.add(course.courseCohortId);
+        }
+      }
       const budgetCourse = this.budgetCourse();
       if (budgetCourse) {
         ids.add(budgetCourse);
@@ -309,6 +369,12 @@ export class AiConsumptionUsersPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
+  /**
+   * The service answers 404 while `LLM_CONSUMPTION_USER_VIEW_ENABLED` is off, pending the privacy
+   * decision: that is a closed view, not a failure to retry.
+   */
+  readonly viewDisabled = computed(() => this.problem()?.status === 404);
+
   /** Whether the answer has no rows at all: the shared component shows its empty state. */
   readonly isEmpty = computed(() => {
     if (this.usersResource.error()) {
@@ -326,7 +392,85 @@ export class AiConsumptionUsersPageComponent {
     ];
   });
 
-  protected readonly pageSize = PAGE_SIZE;
+  /** Rows per page; the same on both tabs. */
+  readonly pageSize = signal(USERS_PAGE_SIZE).asReadonly();
+
+  /** Translation key of the noun the pager counts on the tab on display. */
+  protected readonly pagerNounKey = computed(() =>
+    this.role() === 'PROFESSOR'
+      ? 'admin.aiConsumption.users.pager.professorsNoun'
+      : 'admin.aiConsumption.users.pager.noun',
+  );
+
+  /** Start of the list, focused after a page change so keyboard users land on the new rows. */
+  private readonly listTop = viewChild<ElementRef<HTMLElement>>('listTop');
+
+  /** Professor whose detail drawer is open; null while it is closed. */
+  readonly detailUserId = signal<string | null>(null);
+
+  /**
+   * Rows behind the detail: every professor row of the current course filter, in one request of
+   * the largest page the service accepts. The contract has no filter by user, so the detail picks
+   * the professor's rows out of it; it is only asked while the drawer is open.
+   */
+  private readonly detailQuery = computed<UsersQuery | undefined>(() =>
+    this.detailUserId() === null
+      ? undefined
+      : {
+          role: 'PROFESSOR',
+          courseCohortId: this.courseCohortId() ?? undefined,
+          includeNonAi: false,
+          page: 0,
+          size: USERS_MAX_PAGE_SIZE,
+        },
+  );
+
+  private readonly detailResource = this.service.usersResource(() => this.detailQuery());
+
+  /** Totals and breakdown of the professor on display; null until their rows answered. */
+  readonly detail = computed<ProfessorDetail | null>(() => {
+    const id = this.detailUserId();
+    if (id === null || !this.detailResource.hasValue()) {
+      return null;
+    }
+    const value = this.detailResource.value();
+    const fromBatch = value ? professorDetailOf(value.items, id) : null;
+    if (fromBatch || !this.detailPartial()) {
+      return fromBatch;
+    }
+    // The professor sits past the rows one request brings: keep the totals of the rows the table
+    // showed for them, instead of reporting that they consumed nothing. The drawer warns that the
+    // answer was cut.
+    return professorDetailOf(this.result()?.items ?? [], id);
+  });
+
+  /** Whether the rows of the detail are still loading. */
+  readonly detailLoading = computed(() => this.detailResource.isLoading());
+
+  /** The failure of the request of the detail, read for the shared state component. */
+  readonly detailProblem = computed<ConsumptionProblem | null>(() => {
+    const error = this.detailResource.error();
+    return error ? toConsumptionProblem(error) : null;
+  });
+
+  /** Whether the service had more professor rows than one request brings. */
+  readonly detailPartial = computed(() => {
+    if (!this.detailResource.hasValue()) {
+      return false;
+    }
+    const value = this.detailResource.value();
+    return !!value && value.page.totalPages > 1;
+  });
+
+  /** Name of the professor on display, with the same fallback the table uses. */
+  readonly detailName = computed(() => {
+    this.i18n.lang();
+    const id = this.detailUserId();
+    if (id === null) {
+      return '';
+    }
+    return this.userNames().get(id) ?? this.i18n.t('admin.aiConsumption.users.professors.unnamed');
+  });
   protected readonly roleTabsPrefix = ROLE_TABS_PREFIX;
 
   readonly budgetOpen = signal(false);
@@ -428,6 +572,26 @@ export class AiConsumptionUsersPageComponent {
     const next: ConsumptionRole = role === 'PROFESSOR' ? 'PROFESSOR' : 'STUDENT';
     this.role.set(next);
     this.page.set(0);
+    this.detailUserId.set(null);
+  }
+
+  /**
+   * Opens the detail of a professor of the table.
+   *
+   * @param userId professor whose row the admin picked.
+   */
+  openDetail(userId: string): void {
+    this.detailUserId.set(userId);
+  }
+
+  /** Closes the detail; the drawer gives the focus back to the button that opened it. */
+  closeDetail(): void {
+    this.detailUserId.set(null);
+  }
+
+  /** Asks again for the rows of the detail after a failure. */
+  reloadDetail(): void {
+    this.detailResource.reload();
   }
 
   /**
@@ -440,8 +604,15 @@ export class AiConsumptionUsersPageComponent {
     this.page.set(0);
   }
 
+  /**
+   * Shows another page and moves the focus to the start of the list, so a keyboard or screen
+   * reader user does not stay on a pager that now sits under different rows.
+   *
+   * @param page zero-based page to show.
+   */
   setPage(page: number): void {
     this.page.set(page);
+    this.listTop()?.nativeElement.focus();
   }
 
   /** Reads the current page again; the shared state component offers this after a failure. It

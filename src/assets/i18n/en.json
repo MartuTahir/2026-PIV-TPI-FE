@@ -2018,15 +2018,25 @@
       "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
         "title": "The badge could not be created",
+        "titleEdit": "The badge could not be saved",
         "duplicateName": "A badge with this name already exists in the course. Choose another name.",
         "forbidden": "You do not have edit permissions in this course.",
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
+        "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
+        "genericEdit": "Something went wrong while saving the badge. Try again in a few seconds.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
+      "editTitle": "Edit badge",
+      "edit": "Edit",
+      "editAria": "Edit the badge {{ name }}",
+      "editBlocked": "It cannot be edited: its rule has no criterion.",
+      "description": "Description",
+      "save": "save changes",
+      "saving": "saving…",
       "name": "Name",
       "icon": "Icon",
       "iconPending": "pending",
@@ -4082,11 +4092,18 @@
       "progress": {
         "label": "Goal progress"
       },
+      "remaining": {
+        "days": "{{ count }} days left",
+        "oneDay": "1 day left",
+        "hours": "{{ count }} hours left",
+        "oneHour": "1 hour left",
+        "lessThanHour": "less than 1 hour left"
+      },
       "manage": {
         "navButton": "Collective goals",
         "title": "Collective goals",
         "subtitle": "Group objectives where students collaborate by gathering coins.",
-        "backToCatalog": "Back to showcase",
+        "backToCatalog": "Back to showcase management",
         "backToGoals": "Back to goals",
         "create": "New goal",
         "createFirst": "Create the first goal",
@@ -4112,9 +4129,6 @@
           "chargesCount": "{{ count }} charges",
           "attempts": "{{ count }} attempts",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} days left",
-          "hoursRemaining": "{{ count }} hours left",
-          "minutesRemaining": "{{ count }} minutes left",
           "closingAt": "Closes on {{ date }}"
         },
         "table": {
@@ -4140,7 +4154,6 @@
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
-        "remainingSeconds": "{{ seconds }}s remaining",
         "deadline": {
           "closingSoon": "Closing soon",
           "closing": "Closing in progress",
@@ -4343,6 +4356,7 @@
         "targetAmountRequired": "Target amount must be greater than 0.",
         "targetAmountPositive": "Target amount must be greater than 0.",
         "targetAmountWhole": "Target amount must be a whole number of coins.",
+        "targetAmountMax": "Target amount cannot exceed {{ max }} coins.",
         "targetAmountOnlyDownward": "Target amount can only be reduced when a goal has contributions.",
         "targetAmountBelowCommitted": "Target amount cannot be lower than coins already committed.",
         "benefitTypeRequired": "You must choose a benefit type.",
@@ -4365,19 +4379,22 @@
         "fixedAmountForbiddenInFree": "Fixed amount does not apply in free mode.",
         "minContributionPositive": "Minimum contribution must be at least 1 coin.",
         "minContributionWhole": "Minimum contribution must be a whole number of coins.",
+        "minContributionMax": "Minimum contribution cannot exceed {{ max }} coins.",
         "minContributionExceedsTarget": "Minimum contribution cannot exceed target amount.",
         "maxPerStudentBelowMin": "Maximum per student cannot be lower than minimum contribution.",
         "maxPerStudentWhole": "Maximum per student must be a whole number of coins.",
+        "maxPerStudentMax": "Maximum per student cannot exceed {{ max }} coins.",
         "minContributionForbiddenInFixed": "Minimum contribution does not apply in fixed quota mode.",
         "maxPerStudentForbiddenInFixed": "Maximum per student does not apply in fixed quota mode.",
         "fixedAmountRequiredInFixed": "Fixed quota amount is required.",
         "fixedAmountPositive": "Fixed quota amount must be greater than 0.",
         "fixedAmountWhole": "Fixed quota amount must be a whole number of coins.",
+        "fixedAmountMax": "Fixed quota amount cannot exceed {{ max }} coins.",
         "fixedAmountExceedsTarget": "Fixed quota amount cannot exceed target amount.",
         "closesAtRequired": "Closing date is required.",
         "closesAtInvalid": "Closing date is invalid.",
         "closesAtMustBeFuture": "Closing date must be in the future.",
-        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication.",
+        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication. The latest allowed date is {{ date }}.",
         "immutableWithContributions": "This parameter cannot be modified because the goal already has contributions.",
         "immutableClosesAtWithContributions": "Closing date cannot be modified on a goal with contributions.",
         "onFailureOnlyRefundWithContributions": "Failure policy can only be changed in students' favor (Refund).",
@@ -4433,12 +4450,6 @@
         "contributors": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
-        "remaining": {
-          "days": "{{ count }} days left",
-          "oneDay": "1 day left",
-          "hours": "{{ count }} h left",
-          "lessThanHour": "less than 1 h left"
-        },
         "table": {
           "title": "Goal",
           "status": "Status",
@@ -4585,7 +4596,8 @@
       "cancel": "Cancel",
       "submit": "Send review",
       "submitting": "Sending...",
-      "pendingLabel": "Under teacher review",
+      "pendingLabel": "Message under review",
+      "removedLabel": "Message removed because it breaks the community rules.",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -5746,7 +5758,29 @@
         "empty": "No consumption in the range",
         "emptyHint": "Try another date range, another domain or including the courses without AI.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
-        "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+        "view": {
+          "label": "View as",
+          "chart": "Chart",
+          "table": "Table"
+        },
+        "legend": {
+          "label": "Chart key",
+          "closed": "the period is over and adds all its days.",
+          "partial": "the period is still running: its amount can still grow.",
+          "clipped": "the period starts or ends outside the range and only adds the days inside it.",
+          "upcoming": "the period has not started yet: its zero is not a closed result."
+        },
+        "table": {
+          "columns": {
+            "period": "Period",
+            "cost": "Exact cost",
+            "calls": "Calls",
+            "average": "Cost per call",
+            "tokensIn": "Input tokens",
+            "tokensOut": "Output tokens",
+            "status": "Status"
+          }
+        },
         "showDetail": "See detail",
         "hideDetail": "Hide detail",
         "detail": {
@@ -5885,6 +5919,8 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "disabledTitle": "Per-user view disabled",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
         "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
@@ -5909,7 +5945,8 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "User {{ id }}",
+        "userNameless": "Unnamed user",
+        "courseUnnamed": "Unnamed course",
         "noApplicable": "Not applicable",
         "pools": {
           "title": "Course pools of this page",
@@ -5927,9 +5964,43 @@
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
-          "nav": "Users pagination",
+          "nav": "Pagination of",
+          "pageButton": "Page",
+          "professorsNoun": "professors per course",
           "showing": "Showing",
           "of": "of"
+        },
+        "professors": {
+          "caption": "AI consumption of each professor per course, from highest to lowest cost",
+          "unnamed": "Unnamed professor",
+          "detail": "View detail",
+          "detailFor": "View detail of {{ name }}",
+          "columns": {
+            "professor": "Professor",
+            "course": "Course",
+            "cost": "Cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "detail": "Detail"
+          },
+          "drawer": {
+            "subtitle": "AI consumption per course. Amounts are estimated.",
+            "close": "Close detail",
+            "totals": "Totals",
+            "cost": "Total cost",
+            "calls": "Calls",
+            "tokens": "Tokens",
+            "courses": "Courses",
+            "byCourse": "Per course",
+            "share": "{{ percent }} of their cost",
+            "usage": "{{ calls }} calls · {{ tokens }} tokens",
+            "partial": "The service returned only part of the courses. Filter by course to see the rest.",
+            "history": "Monthly history",
+            "historyPendingTitle": "No monthly history yet",
+            "historyPendingDescription": "The AI service only reports each professor's total per course. The month-by-month breakdown will show here once it publishes it.",
+            "emptyTitle": "No consumption to show",
+            "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
+          }
         },
         "setBudget": "Set course total",
         "saving": "Saving…",
@@ -6093,6 +6164,88 @@
           "caption": "Global parameters catalog",
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}"
+        },
+        "create": {
+          "button": "Create parameter",
+          "title": "New dynamic parameter",
+          "subtitle": "Registers a new definition in the global catalog",
+          "errorTitle": "Could not create parameter",
+          "errorFallback": "An unexpected error occurred while registering the parameter.",
+          "forbidden": "You do not have permissions to create parameter definitions.",
+          "conflict": "A parameter definition with this key already exists.",
+          "successToast": "Parameter {{ key }} was created successfully.",
+          "keyLabel": "Unique key",
+          "keyHint": "Alphanumeric identifier (e.g. t10.unit.characters_limit)",
+          "keyPlaceholder": "e.g. t10.unit.characters_limit",
+          "nameLabel": "Descriptive name",
+          "nameHint": "Human-readable name for the panel",
+          "namePlaceholder": "e.g. Character limit per unit",
+          "descriptionLabel": "Functional description",
+          "descriptionHint": "Explains the purpose of this parameter",
+          "descriptionPlaceholder": "Explains the parameter purpose and its impact...",
+          "defaultValueLabel": "Default factory value",
+          "defaultValueHint": "Initial factory value for the parameter",
+          "defaultValuePlaceholder": "e.g. 250",
+          "placeholderString": "Text",
+          "placeholderBoolean": "true / false",
+          "serviceLabel": "Responsible module",
+          "serviceHint": "Platform module governing this rule",
+          "paramTypeLabel": "Classification",
+          "paramTypeHint": "Course if overridable per cohort, System if global",
+          "valueTypeLabel": "Data type",
+          "valueTypeHint": "Type of value allowed by the rule",
+          "rulesTitle": "Validation constraints (optional)",
+          "noRulesHint": "This data type does not require additional constraints.",
+          "jsonRulesLabel": "JSON validation structure",
+          "jsonRulesHint": "Declarative schema with expected keys or constraints",
+          "jsonRulesPlaceholder": "{\"required_keys\": [\"enabled\"]}",
+          "minLabel": "Minimum value",
+          "minPlaceholder": "No minimum",
+          "maxLabel": "Maximum value",
+          "maxPlaceholder": "No maximum",
+          "submit": "Create parameter",
+          "saving": "Saving...",
+          "cancel": "Cancel",
+          "services": {
+            "t01": "Users and Authentication",
+            "t02": "Courses and Cohorts",
+            "t03": "Code Challenges",
+            "t05": "Practicals",
+            "t07": "AI Evaluation and Feedback",
+            "t08": "Bank and Lives",
+            "t09": "Marketplace and Store",
+            "t10": "Roadmap and Modules",
+            "t12": "Backoffice and Governance"
+          },
+          "paramTypes": {
+            "course": "Course",
+            "system": "System"
+          },
+          "valueTypes": {
+            "integer": "Integer",
+            "decimal": "Decimal",
+            "boolean": "Boolean",
+            "string": "Text",
+            "object": "JSON Structure",
+            "array": "List / Array"
+          },
+          "validation": {
+            "keyRequired": "Key is required.",
+            "keyMaxLength": "Key cannot exceed 50 characters.",
+            "keyPattern": "Only letters, numbers, dots, hyphens, and underscores.",
+            "nameRequired": "Name is required.",
+            "nameMaxLength": "Name cannot exceed 100 characters.",
+            "defaultValueRequired": "Default value is required.",
+            "defaultValueInvalidInteger": "Must be a valid integer.",
+            "defaultValueInvalidDecimal": "Must be a valid decimal number.",
+            "defaultValueOutOfRange": "Default value must respect minimum and maximum bounds.",
+            "defaultValueInvalidJson": "Invalid JSON format for default value.",
+            "defaultValueInvalidBoolean": "Value must be true or false.",
+            "jsonRulesInvalid": "Rules JSON format must be a valid object.",
+            "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
+            "numericMinInvalid": "Minimum value is not a valid number.",
+            "numericMaxInvalid": "Maximum value is not a valid number."
+          }
         }
       },
       "home": {
@@ -6469,6 +6622,28 @@
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
+      "chatModeration": {
+        "name": "Chat moderator",
+        "readOnly": "Read only",
+        "description": "Reviews chat messages between people. Its models are set by the service configuration and are not changed here.",
+        "loading": "Loading the moderation providers",
+        "loadError": "The moderation providers could not be loaded",
+        "empty": "No moderation providers are configured.",
+        "mode": {
+          "PRIORITY": "The first one decides; the next one answers only if the first one fails.",
+          "ROUND_ROBIN": "Providers take turns, one message each."
+        },
+        "deciding": "Decides",
+        "fallback": "Fallback",
+        "notRegistered": "No key",
+        "breaker": {
+          "CLOSED": "Available",
+          "HALF_OPEN": "Recovering",
+          "OPEN": "Cut off"
+        },
+        "timeout": "{{ ms }} ms limit",
+        "hint": "Changing a model requires changing the llm-service configuration."
+      },
       "functions": {
         "title": "Models by function",
         "lede": "Choose which model each AI function uses. The models come from the providers you added.",
@@ -6484,12 +6659,16 @@
           "description": "Answers the students in the course chat."
         },
         "MODERATOR": {
-          "name": "Moderator",
+          "name": "Tutor classifier",
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
           "name": "Evaluator",
-          "description": "Grades attempts against the rubric. A new model must pass calibration before it becomes active."
+          "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
+        },
+        "GENERATOR": {
+          "name": "Generator",
+          "description": "Drafts theory and practice assessments from the course material. It is set for the whole platform only."
         },
         "EMBEDDING": {
           "name": "Embeddings",
@@ -7134,6 +7313,16 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "order": {
+      "label": "Order criterion",
+      "xp": "XP",
+      "score": "Grades",
+      "saving": "Saving...",
+      "errorTitle": "Could not change the order",
+      "errorDescription": "An error occurred while updating the ranking order criterion. You can retry or cancel.",
+      "retry": "Retry",
+      "cancel": "Cancel"
+    },
     "panel": {
       "noCourseTitle": "No course specified",
       "noCourseDescription": "A course is required to view the ranking."
@@ -7143,7 +7332,8 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order.",
+      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives and more completed exercises, in that order (XP does not apply)."
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -7193,15 +7383,25 @@
         "risk": "You are in the risk zone"
       },
       "meXp": "{{ xp }} XP",
+      "meScore": "Average grade: {{ score }}",
       "meLevel": "Level {{ level }}",
       "meBar": "Progress to the next position",
       "meBarValue": "{{ xp }} of {{ target }} XP",
+      "meBarScore": "Progress to the next position",
+      "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "noScore": "No grade",
+      "order": {
+        "label": "Order",
+        "activeXp": "Order: XP",
+        "activeScore": "Order: Grades"
+      },
       "col": {
         "staffStudent": "Student",
         "student": "Student",
         "level": "Level",
         "xp": "XP",
+        "score": "Grade",
         "state": "Status",
         "badges": "Badges",
         "fileNumber": "File number",
@@ -7232,7 +7432,9 @@
       },
       "gap": {
         "behind": "{{ xp }} XP to reach position {{ position }}",
+        "behindScore": "{{ score }} grade points to reach position {{ position }}",
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
       },
       "course": {
@@ -7251,6 +7453,10 @@
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
       "levelXp": "Level {{ level }} · XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "scoreHint": "Best grade of each challenge",
+      "noScoreHint": "No challenges attempted",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -7270,7 +7476,9 @@
       "nextPosition": "Next position",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
+        "behindScore": "{{ score }} grade points behind position {{ position }}",
         "tied": "Tied on XP with position {{ position }}",
+        "tiedScore": "Tied on grade with position {{ position }}",
         "top": "First place"
       },
       "checklist": {
@@ -11534,7 +11742,11 @@
       },
       "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
-      "macosUnsupported": "macOS is not supported yet.",
+      "macosExperimental": "macOS is experimental and has not been validated on a real Mac. Docker Desktop must support linux/amd64 emulation, including on Apple Silicon.",
+      "macosInstall": "First install Docker Desktop. If Homebrew is already installed, install XQuartz with this command in a macOS terminal:",
+      "macosManualInstall": "If you do not have Homebrew, download XQuartz from ",
+      "macosManualInstallLink": "the official XQuartz website.",
+      "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
       "unavailable": "There is no short command available for this system."
     }
   },
@@ -13235,14 +13447,28 @@
       "subtitle": "Which units the student has to complete (all their mandatory nodes) before entering this one.",
       "question": "Which units have to be completed before?",
       "firstTitle": "It is the first unit",
-      "firstBody": "There are no units before it: it is open from the start of the course.",
+      "firstBody": "There are no units before it to require: without another requirement it is open from the start of the course.",
       "reviewSubject": "Unit",
       "open": "Unit open from the start",
       "requiresOne": "Opens on completing: {{ name }}",
       "requiresAll": "Opens on completing: {{ names }} (all)",
-      "requiresAny": "Opens on completing: {{ names }} (any)"
+      "requiresAny": "Opens on completing: {{ names }} (any)",
+      "requiresTree": "Opens on completing: {{ rule }}",
+      "onlyXp": "Opens with at least {{ xp }} XP",
+      "withXp": "{{ rule }} · Minimum XP: {{ xp }}",
+      "misplaced": "It no longer comes before this unit: untick it to take it out of the rule.",
+      "allPrevious": "Pick all the previous ones",
+      "allPreviousOne": "The previous unit was ticked and «all» was chosen: it opens once it is completed.",
+      "allPreviousDone": "The {{ n }} previous units were ticked and «all» was chosen: it opens once every one is completed.",
+      "xpLabel": "Minimum XP (optional)",
+      "xpHint": "Leave it empty if you do not ask for a minimum. A whole number, 0 or more.",
+      "xpInvalid": "Type a whole number of 0 or more, without sign or decimals.",
+      "unsupportedTitle": "This rule has groups",
+      "unsupportedBody": "Unit rules are made of units and a minimum XP. The saved rule is shown, but it cannot be changed from here."
     },
     "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
+    "xpUnsupportedTitle": "This rule asks for a minimum XP",
+    "xpUnsupportedBody": "The node editor does not change the minimum XP yet. The saved rule is shown, but it cannot be changed from here.",
     "unsupportedTitle": "This rule has more levels of groups",
     "unsupportedBody": "The editor only builds one level of groups for now. The saved rule is shown, but it cannot be changed from here.",
     "group": {
@@ -13260,7 +13486,8 @@
       "errorsTitle": "Some groups are incomplete",
       "empty": "Group {{ n }} is empty: tick at least one node or remove it.",
       "and": "and",
-      "or": "or"
+      "or": "or",
+      "atLeastXp": "at least {{ xp }} XP"
     }
   },
   "inventoryRm": {
@@ -13951,12 +14178,22 @@
     "privateTests": "Private tests",
     "codeEditor": "Code editor",
     "modified": "Modified",
-    "rubricLeave": {
-      "title": "Leave without saving the rubric?",
-      "description": "If you leave now, the rubric changes you have not saved will be lost.",
-      "warning": "Rubric changes are not saved automatically.",
+    "unsavedLeave": {
+      "title": "Leave without saving your changes?",
+      "message": {
+        "files": "There are unsaved changes in the files: {{ files }}.",
+        "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
+        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "saving": "A save is still in progress."
+      },
+      "warning": {
+        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "saving": "If you leave now, the save may not complete."
+      },
       "stay": "Keep editing",
-      "confirm": "Leave and discard"
+      "confirm": "Leave without saving"
     },
     "discarded": "Changes discarded",
     "saved": "Changes saved",
@@ -14358,6 +14595,7 @@
     "loading": "Loading notifications",
     "loadMore": "Load more",
     "unread": "Unread",
+    "untitled": "Notification",
     "empty": {
       "title": "No notifications",
       "description": "New notices will show up here.",

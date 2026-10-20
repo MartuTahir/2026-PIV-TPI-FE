@@ -153,6 +153,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       flex: 1 1 auto;
       flex-direction: column;
       width: 100%;
+      min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
     }
@@ -192,7 +193,9 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       flex: 1 1 auto;
       align-content: start;
       gap: 0.75rem;
+      min-width: 0;
       min-height: 16rem;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -227,6 +230,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
     :host(.conversation-compact) .conversation__feed {
       flex: 1 1 0;
+      min-width: 0;
       min-height: 0;
       padding: var(--space-1);
       border: 0;

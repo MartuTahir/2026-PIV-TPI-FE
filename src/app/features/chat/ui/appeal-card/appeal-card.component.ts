@@ -13,6 +13,18 @@ import { ArcadeTone, GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { AppealQueueItem } from '../../data-access/appeals.models';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
+
+const CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  OFFENSIVE: 'Lenguaje ofensivo',
+  HARASSMENT: 'Acoso',
+  THREAT: 'Amenaza',
+  SEXUAL: 'Contenido sexual',
+  VIOLENCE: 'Violencia',
+  SELF_HARM: 'Autolesión',
+  OTHER: 'Otra',
+};
 
 /**
  * Presentational card component rendering a single moderation appeal item
@@ -21,40 +33,49 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 @Component({
   selector: 'app-appeal-card',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, TPipe],
+   imports: [DatePipe, GenericBadge, GenericButton, TPipe, ResolvedPersonNameComponent],
   template: `
     <article class="appeal-card" role="article" [attr.aria-label]="cardAriaLabel()">
       <!-- Card Header: Student details, legajo and timestamp -->
       <header class="appeal-card-header">
-        <div class="appeal-card-student-info">
-          <span class="appeal-card-avatar" aria-hidden="true">
-            {{ studentInitials() }}
-          </span>
-          <div>
-            <span class="appeal-card-section-label">
-              {{ 'chat.moderationQueue.author' | t }}
-            </span>
-            <h3 class="appeal-card-student-name">{{ appeal().studentName }}</h3>
-            <span class="appeal-card-legajo">
-              {{ 'chat.moderationQueue.studentLegajo' | t: { legajo: appeal().studentLegajo } }}
-            </span>
-          </div>
-        </div>
+            <div class="appeal-card-student-info">
+              <div class="appeal-card-avatar" aria-hidden="true">
+                {{ studentInitials() }}
+              </div>
+              <div>
+                <span class="appeal-card-section-label">
+                  {{ 'chat.moderationQueue.author' | t }}
+                </span>
+                <h3 class="appeal-card-student-name">
+                  @if (placeholderName()) {
+                    <app-resolved-person-name
+                      [userId]="appeal().studentId"
+                      [fallback]="appeal().studentName"
+                    />
+                  } @else {
+                    {{ appeal().studentName }}
+                  }
+                </h3>
+                <span class="appeal-card-legajo">
+                  {{ 'chat.moderationQueue.studentLegajo' | t: { legajo: appeal().studentLegajo } }}
+                </span>
+              </div>
+            </div>
 
-        <div class="appeal-card-meta">
-          <time class="appeal-card-date" [attr.datetime]="appeal().createdAt">
-            {{ appeal().createdAt | date: 'dd/MM/yyyy HH:mm' }}
-          </time>
-          <div class="appeal-card-badges">
-            <generic-badge tone="secondary" appearance="outline" size="sm">
-              {{ appeal().detectedCategory }}
-            </generic-badge>
-            <generic-badge [tone]="severityTone()" appearance="soft" size="sm">
-              {{ severityLabel() }}
-            </generic-badge>
-          </div>
-        </div>
-      </header>
+            <div class="appeal-card-meta">
+              <time class="appeal-card-date" [attr.datetime]="appeal().createdAt">
+                {{ appeal().createdAt | date: 'dd/MM/yyyy HH:mm' }}
+              </time>
+              <div class="appeal-card-badges">
+                <generic-badge tone="secondary" appearance="outline" size="sm">
+                  {{ appeal().detectedCategory }}
+                </generic-badge>
+                <generic-badge [tone]="severityTone()" appearance="soft" size="sm">
+                  {{ severityLabel() }}
+                </generic-badge>
+              </div>
+            </div>
+          </header>
 
       <!-- Main Content: Blocked message & student justification -->
       <div class="appeal-card-content">
@@ -213,8 +234,18 @@ export class AppealCardComponent {
     return 'primary';
   });
 
-  /** Localized label for severity badge. */
+  readonly placeholderName = computed(() => isPlaceholderPersonName(this.appeal().studentName));
+
+  /** Category the moderation service reported. GENERAL is a placeholder, not a verdict. */
+  readonly categoryText = computed(() => {
+    const code = (this.appeal().detectedCategory ?? '').trim().toUpperCase();
+    if (!code || code === 'GENERAL') return null;
+    return CATEGORY_LABELS[code] ?? this.appeal().detectedCategory.trim();
+  });
+
+  /** Localized label for severity badge. Hidden when the category was not reported. */
   readonly severityLabel = computed(() => {
+    if (!this.categoryText()) return '';
     const sev = (this.appeal().severity ?? '').toUpperCase();
     if (sev === 'HIGH') {
       return this.i18n.t('chat.moderationQueue.severityHigh');

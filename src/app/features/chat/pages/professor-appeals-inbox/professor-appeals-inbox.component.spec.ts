@@ -2,8 +2,8 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpResourceRef } from '@angular/common/http';
-import { signal, WritableSignal } from '@angular/core';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { Signal, signal, WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -30,9 +30,14 @@ class StubAppealsService {
   readonly mockIsLoading: WritableSignal<boolean> = signal(false);
   readonly mockError: WritableSignal<unknown> = signal(undefined);
   reloadCallCount = 0;
+  /** The course signal each queue was created with: pending, accepted, rejected. */
+  readonly courseSignals: (Signal<string | null> | undefined)[] = [];
   resolveAppeal = (): unknown => of({});
 
-  getAppealsResource(): HttpResourceRef<AppealQueueItem[] | undefined> {
+  getAppealsResource(
+    courseId?: Signal<string | null>,
+  ): HttpResourceRef<AppealQueueItem[] | undefined> {
+    this.courseSignals.push(courseId);
     return {
       value: this.mockValue,
       isLoading: this.mockIsLoading,
@@ -277,6 +282,43 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('#course-id-input')).toBeNull();
   });
 
+  it('moves an accepted appeal to the history with the teacher comment', async () => {
+    await createComponent(true);
+    component.onAcceptAppeal(sampleAppeal);
+
+    component.onAppealResolved({
+      appealId: 'app-1',
+      status: 'ACCEPTED',
+      resolvedAt: '2026-10-09T20:00:00Z',
+      resolutionComment: 'El contexto era de la clase.',
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const row = compiled.querySelector('.history-row--pass');
+    expect(row?.textContent).toContain('Lucas Rojo');
+    expect(row?.textContent).toContain('Pasó');
+    expect(row?.textContent).toContain('El contexto era de la clase.');
+    expect(compiled.querySelector('.history-row__status--pass')).not.toBeNull();
+  });
+
+  it('marks a rejected appeal in red in the history', async () => {
+    await createComponent(true);
+    component.onRejectAppeal(sampleAppeal);
+
+    component.onAppealResolved({
+      appealId: 'app-1',
+      status: 'REJECTED',
+      resolvedAt: '2026-10-09T20:00:00Z',
+      resolutionComment: 'Sigue fuera de lugar.',
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.history-row--block')?.textContent).toContain('No pasó');
+    expect(compiled.querySelector('.history-row__status--block')).not.toBeNull();
+  });
+
   it('resets selected state when modal cancellation is received', async () => {
     await createComponent(true);
     component.onRejectAppeal(sampleAppeal);
@@ -289,71 +331,169 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
 
   // --- Reports Tab Tests (HU 5/3) ---
 
-  it('switches to reports tab and renders empty state when no reports are pending', async () => {
-    await createComponent(true);
-    component.onTabChange('reports');
-    fixture.detectChanges();
+      it('switches to reports tab and renders empty state when no reports are pending', async () => {
+        await createComponent(true);
+        component.onTabChange('reports');
+        fixture.detectChanges();
 
-    expect(component.activeTab()).toBe('reports');
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('No hay reportes pendientes');
-    expect(compiled.textContent).toContain('No hay mensajes denunciados pendientes');
-  });
+        expect(component.activeTab()).toBe('reports');
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(compiled.textContent).toContain('No hay reportes pendientes');
+        expect(compiled.textContent).toContain('No hay mensajes denunciados pendientes');
+      });
 
-  it('renders reports list when switching to reports tab with pending items', async () => {
-    await createComponent(true);
-    reportsService.mockValue.set([sampleReport]);
-    component.onTabChange('reports');
-    fixture.detectChanges();
+      it('renders reports list when switching to reports tab with pending items', async () => {
+        await createComponent(true);
+        reportsService.mockValue.set([sampleReport]);
+        component.onTabChange('reports');
+        fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('1 reporte pendiente');
-    expect(compiled.textContent).toContain('Ana Autora');
-    expect(compiled.textContent).toContain('Carlos Denunciante');
-    expect(compiled.textContent).toContain('Mensaje reportado indebido');
-  });
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(compiled.textContent).toContain('1 reporte pendiente');
+        expect(compiled.textContent).toContain('Ana Autora');
+        expect(compiled.textContent).toContain('Carlos Denunciante');
+        expect(compiled.textContent).toContain('Mensaje reportado indebido');
+      });
 
-  it('opens report resolution modal with ACCEPTED verdict when onAcceptReport is triggered', async () => {
-    await createComponent(true);
-    component.onAcceptReport(sampleReport);
+      it('opens report resolution modal with ACCEPTED verdict when onAcceptReport is triggered', async () => {
+        await createComponent(true);
+        component.onAcceptReport(sampleReport);
 
-    expect(component.isReportResolutionModalOpen()).toBe(true);
-    expect(component.selectedReport()).toEqual(sampleReport);
-    expect(component.selectedReportAction()).toBe('ACCEPTED');
-  });
+        expect(component.isReportResolutionModalOpen()).toBe(true);
+        expect(component.selectedReport()).toEqual(sampleReport);
+        expect(component.selectedReportAction()).toBe('ACCEPTED');
+      });
 
-  it('opens report resolution modal with REJECTED verdict when onRejectReport is triggered', async () => {
-    await createComponent(true);
-    component.onRejectReport(sampleReport);
+      it('opens report resolution modal with REJECTED verdict when onRejectReport is triggered', async () => {
+        await createComponent(true);
+        component.onRejectReport(sampleReport);
 
-    expect(component.isReportResolutionModalOpen()).toBe(true);
-    expect(component.selectedReport()).toEqual(sampleReport);
-    expect(component.selectedReportAction()).toBe('REJECTED');
-  });
+        expect(component.isReportResolutionModalOpen()).toBe(true);
+        expect(component.selectedReport()).toEqual(sampleReport);
+        expect(component.selectedReportAction()).toBe('REJECTED');
+      });
 
-  it('reloads reports queue when onReportResolved is triggered', async () => {
-    await createComponent(true);
-    component.onAcceptReport(sampleReport);
+      it('reloads reports queue when onReportResolved is triggered', async () => {
+        await createComponent(true);
+        component.onAcceptReport(sampleReport);
 
-    const resolveResult: ResolveReportResult = {
-      reportId: 'rep-1',
-      status: 'ACCEPTED',
-      resolvedAt: '2026-10-19T14:30:00Z',
-    };
-    component.onReportResolved(resolveResult);
+        const resolveResult: ResolveReportResult = {
+          reportId: 'rep-1',
+          status: 'ACCEPTED',
+          resolvedAt: '2026-10-19T14:30:00Z',
+        };
+        component.onReportResolved(resolveResult);
 
-    expect(component.selectedReport()).toBeNull();
-    expect(component.selectedReportAction()).toBeNull();
-    expect(reportsService.reloadCallCount).toBe(1);
-  });
+        expect(component.selectedReport()).toBeNull();
+        expect(component.selectedReportAction()).toBeNull();
+        expect(reportsService.reloadCallCount).toBe(1);
+      });
 
-  it('resets report modal state when onReportModalCancelled is triggered', async () => {
-    await createComponent(true);
-    component.onRejectReport(sampleReport);
+      it('resets report modal state when onReportModalCancelled is triggered', async () => {
+        await createComponent(true);
+        component.onRejectReport(sampleReport);
 
-    component.onReportModalCancelled();
+        component.onReportModalCancelled();
 
-    expect(component.selectedReport()).toBeNull();
-    expect(component.selectedReportAction()).toBeNull();
-  });
-});
+        expect(component.selectedReport()).toBeNull();
+        expect(component.selectedReportAction()).toBeNull();
+      });
+
+      describe('closed history queues', () => {
+        const acceptedCourse = 1;
+        const rejectedCourse = 2;
+
+        it('does not ask for the closed queues until the history tab is opened', async () => {
+          await createComponent(true);
+
+          expect(appealsService.courseSignals[0]?.()).toBe('course-101');
+          expect(appealsService.courseSignals[acceptedCourse]?.()).toBeNull();
+          expect(appealsService.courseSignals[rejectedCourse]?.()).toBeNull();
+
+          component.onTabChange({ id: 'history', label: 'Historial' });
+
+          expect(appealsService.courseSignals[acceptedCourse]?.()).toBe('course-101');
+          expect(appealsService.courseSignals[rejectedCourse]?.()).toBe('course-101');
+        });
+
+        it('reloads only the pending queue while the history was never opened', async () => {
+          await createComponent(true);
+
+          component.refreshAppeals();
+
+          expect(appealsService.reloadCallCount).toBe(1);
+        });
+
+        it('reloads all three queues once the history is open', async () => {
+          await createComponent(true);
+          component.onTabChange({ id: 'history', label: 'Historial' });
+
+          component.refreshAppeals();
+
+          expect(appealsService.reloadCallCount).toBe(3);
+        });
+
+        it('reloads the pending queue and the one the verdict joined, not the other', async () => {
+          await createComponent(true);
+          component.onTabChange({ id: 'history', label: 'Historial' });
+          component.onAcceptAppeal(sampleAppeal);
+
+          component.onAppealResolved({
+            appealId: 'app-1',
+            status: 'ACCEPTED',
+            resolvedAt: '2026-10-09T20:00:00Z',
+          });
+
+          expect(appealsService.reloadCallCount).toBe(2);
+        });
+      });
+
+      describe('structure', () => {
+        it('titles the screen with a visible h2 and the subtitle', async () => {
+          await createComponent(true);
+
+          const root = fixture.nativeElement as HTMLElement;
+          const heading = root.querySelector('h2#inbox-title');
+          expect(heading?.textContent).toContain('Bandeja de Apelaciones de Moderación');
+          expect(heading?.classList.contains('appeals-inbox__sr-only')).toBe(false);
+          expect(root.querySelector('section')?.getAttribute('aria-labelledby')).toBe('inbox-title');
+        });
+
+        it('keeps the h2 for screen readers in the compact panel', async () => {
+          await createComponent(true, null);
+          fixture.componentRef.setInput('compact', true);
+          fixture.componentRef.setInput('courseIdInput', 'course-101');
+          fixture.detectChanges();
+
+          const heading = (fixture.nativeElement as HTMLElement).querySelector('h2#inbox-title');
+          expect(
+            heading?.classList.contains('appeals-inbox__sr-only') ||
+              heading?.classList.contains('appeals-inbox-sr-only'),
+          ).toBe(true);
+        });
+
+        it('puts the closed appeals under that h2, not under a missing one', async () => {
+          await createComponent(true);
+          component.onAcceptAppeal(sampleAppeal);
+          component.onAppealResolved({
+            appealId: 'app-1',
+            status: 'ACCEPTED',
+            resolvedAt: '2026-10-09T20:00:00Z',
+          });
+          fixture.detectChanges();
+
+          const root = fixture.nativeElement as HTMLElement;
+          expect(root.querySelector('h2#inbox-title')).not.toBeNull();
+          expect(root.querySelector('.history-row h3')).not.toBeNull();
+        });
+
+        it('labels the tabs without relying on the kit count', async () => {
+          await createComponent(true);
+
+          const tabLabels = (
+            typeof component.tabItems === 'function' ? component.tabItems() : component.tabItems
+          ).map(item => item.label);
+
+          expect(tabLabels).toContain('Pendientes');
+          expect(tabLabels).toContain('Historial');
+        });
