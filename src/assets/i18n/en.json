@@ -5383,7 +5383,9 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
-    "alerts": { "thresholdsCaption": "Configured alert thresholds" },
+    "alerts": {
+      "thresholdsCaption": "Configured alert thresholds"
+    },
     "reportBuilder": {
       "rowsNoun": "rows",
       "resultsCaption": "Report results"
@@ -5916,7 +5918,9 @@
       }
     },
     "backoffice": {
-      "ingestion": { "eventsCaption": "Latest ingestion events of the topic" },
+      "ingestion": {
+        "eventsCaption": "Latest ingestion events of the topic"
+      },
       "title": "Backoffice",
       "nav": {
         "home": "Overview",
@@ -7858,22 +7862,46 @@
           "name": "Base XP by difficulty",
           "description": "Experience for each difficulty."
         },
-        "PAR02": { "name": "XP by complexity", "description": "Experience by complexity." },
+        "PAR02": {
+          "name": "XP by complexity",
+          "description": "Experience by complexity."
+        },
         "PAR03": {
           "name": "Coins per challenge",
           "description": "Coins for completing a challenge."
         },
-        "PAR04": { "name": "Quality variation", "description": "Quality variation margin." },
-        "PAR05": { "name": "AI adjustment", "description": "Adjustment from assisted evaluation." },
-        "PAR08": { "name": "Experience value", "description": "Value used by Courses." },
-        "PAR09": { "name": "Level curve", "description": "Experience required per level." },
+        "PAR04": {
+          "name": "Quality variation",
+          "description": "Quality variation margin."
+        },
+        "PAR05": {
+          "name": "AI adjustment",
+          "description": "Adjustment from assisted evaluation."
+        },
+        "PAR08": {
+          "name": "Experience value",
+          "description": "Value used by Courses."
+        },
+        "PAR09": {
+          "name": "Level curve",
+          "description": "Experience required per level."
+        },
         "PAR12": {
           "name": "Initial and maximum lives",
           "description": "Initial amount and maximum lives."
         },
-        "PAR13": { "name": "Maximum attempts", "description": "Maximum number of attempts." },
-        "PAR19": { "name": "Passing percentage", "description": "Percentage required to pass." },
-        "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
+        "PAR13": {
+          "name": "Maximum attempts",
+          "description": "Maximum number of attempts."
+        },
+        "PAR19": {
+          "name": "Passing percentage",
+          "description": "Percentage required to pass."
+        },
+        "PAR20": {
+          "name": "Resolution time",
+          "description": "Time allowed to solve."
+        }
       }
     },
     "common": {
@@ -12773,13 +12801,21 @@
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
-      "columns": { "title": "Title", "type": "Type", "difficulty": "Difficulty" },
+      "columns": {
+        "title": "Title",
+        "type": "Type",
+        "difficulty": "Difficulty"
+      },
       "search": "Search by name",
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
       "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
-      "types": { "ALL": "All", "THEORETICAL": "Theoretical", "PRACTICAL": "Practical" }
+      "types": {
+        "ALL": "All",
+        "THEORETICAL": "Theoretical",
+        "PRACTICAL": "Practical"
+      }
     },
     "createChallenge": "Create a new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
@@ -14392,7 +14428,9 @@
       "validating": "Validating…",
       "validationValid": "The Sandbox validated the configuration: it has no errors.",
       "validationInvalid": "The Sandbox found {{ n }} errors in the configuration.",
-      "validationInvalidOne": "The Sandbox found 1 error in the configuration."
+      "validationInvalidOne": "The Sandbox found 1 error in the configuration.",
+      "counts": "Tests: {{ n }} · Methods: {{ m }} of 500",
+      "validateNeeds100": "The tests must add up to exactly 100 points to be validated."
     },
     "testTree": {
       "classLabel": "Test class",

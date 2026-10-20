@@ -3,7 +3,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { SANDBOX_API_PATH } from '../auto-grading.models';
 
 import {
@@ -44,11 +46,12 @@ export function validateGradingConfig(
   http: HttpGenericService,
   gradingConfig: string,
 ): Observable<GradingValidationResult> {
+  const context = skipCaseConversion().set(SKIP_ERROR_TOAST, true);
   return http
     .post<unknown, GradingConfigValidateBody>(
       gradingConfigValidateEndpoint(),
       { grading_config: gradingConfig },
-      { context: skipCaseConversion() },
+      { context },
     )
     .pipe(
       map((): GradingValidationResult => ({ kind: 'valid' })),
@@ -62,20 +65,32 @@ export function validateGradingConfig(
  * @returns the invalid result for a 422, the error kind otherwise
  */
 function resultOfError(error: unknown): GradingValidationResult {
-  if (!(error instanceof HttpErrorResponse)) {
+  let status: number | undefined;
+  let body: unknown;
+
+  if (error instanceof ApiError) {
+    status = error.problem.status;
+    body = error.problem;
+  } else if (error instanceof HttpErrorResponse) {
+    status = error.status;
+    body = error.error;
+  } else {
     return { kind: 'error', error: 'unavailable' };
   }
-  if (error.status === 422) {
-    const body = (error.error ?? {}) as InvalidGradingConfigBody;
-    const errors = Array.isArray(body.errors) ? (body.errors as SandboxFieldErrorWire[]) : [];
-    const total = body.params?.errorCount;
+
+  if (status === 422) {
+    const invalidBody = (body ?? {}) as InvalidGradingConfigBody;
+    const errors = Array.isArray(invalidBody.errors)
+      ? (invalidBody.errors as SandboxFieldErrorWire[])
+      : [];
+    const total = invalidBody.params?.errorCount;
     return {
       kind: 'invalid',
       errors,
       errorCount: typeof total === 'number' && total >= errors.length ? total : errors.length,
     };
   }
-  return { kind: 'error', error: errorKind(error.status) };
+  return { kind: 'error', error: errorKind(status ?? 500) };
 }
 
 function errorKind(status: number): GradingValidationErrorKind {

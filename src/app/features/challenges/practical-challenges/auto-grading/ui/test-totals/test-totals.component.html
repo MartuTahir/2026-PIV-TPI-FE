@@ -1,21 +1,36 @@
 <div class="test-totals">
   <div class="test-totals-head">
     <div class="test-totals-counters">
-      <p class="test-totals-summary" data-testid="totals-summary">
+      <p class="test-totals-counts" data-testid="totals-counts">
+        {{ countsText() }}
+      </p>
+      <p
+        class="test-totals-points"
+        [class.tone-danger]="statusTone() === 'danger'"
+        [class.tone-warning]="statusTone() === 'warning'"
+        [class.tone-success]="statusTone() === 'success'"
+        data-testid="totals-summary"
+      >
         <generic-status-icon [tone]="statusTone()" [size]="16" />
-        <span>{{ summary() }}</span>
+        <span>{{ pointsStatusText() }}</span>
       </p>
       <p class="test-totals-overlaps" data-testid="totals-overlaps">{{ overlapsText() }}</p>
     </div>
     <div class="test-totals-split">
-      <generic-button
-        data-testid="validate"
-        variant="secondary"
-        [disabled]="validating()"
-        (click)="validate.emit()"
+      <generic-tooltip
+        position="top"
+        [text]="validateDisabledReason()"
+        [disabled]="!validateDisabledReason()"
       >
-        {{ (validating() ? 'autoGrading.totals.validating' : 'autoGrading.totals.validate') | t }}
-      </generic-button>
+        <generic-button
+          data-testid="validate"
+          variant="secondary"
+          [disabled]="validateDisabled()"
+          (click)="validate.emit()"
+        >
+          {{ (validating() ? 'autoGrading.totals.validating' : 'autoGrading.totals.validate') | t }}
+        </generic-button>
+      </generic-tooltip>
       <generic-tooltip
         position="top"
         [text]="splitDisabledReason()"
@@ -34,7 +49,7 @@
   </div>
 
   <div data-testid="totals-server-errors">
-    <app-validation-errors [errors]="serverErrors()" />
+    <app-validation-errors [errors]="displayedServerErrors()" />
   </div>
 
   <p class="test-totals-result" role="status" data-testid="validation-status">
