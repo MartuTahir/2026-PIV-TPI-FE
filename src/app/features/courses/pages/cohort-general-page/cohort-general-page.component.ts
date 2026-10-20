@@ -583,12 +583,15 @@ export class CohortGeneralPageComponent {
 
   private readonly courseIdSignal = computed(() => this.cohortId() ?? '');
   readonly externalGroupsResource = this.externalGroupsApi.watch(this.courseIdSignal);
-  readonly telegramJoinUrl = computed(() =>
-    resolveJoinUrl(this.externalGroupsResource.value(), 'telegram'),
+  /**
+   * External groups of the course, or nothing while Notifications fails: a resource in error
+   * throws when its value is read, and that would leave the whole General tab without content.
+   */
+  private readonly externalGroups = computed(() =>
+    this.externalGroupsResource.error() ? undefined : this.externalGroupsResource.value(),
   );
-  readonly discordJoinUrl = computed(() =>
-    resolveJoinUrl(this.externalGroupsResource.value(), 'discord'),
-  );
+  readonly telegramJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'telegram'));
+  readonly discordJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'discord'));
 
   /** Aggregated links and external channels (Telegram, Discord, general course links). */
   readonly courseLinks = computed<readonly CohortDisplayLink[]>(() => {

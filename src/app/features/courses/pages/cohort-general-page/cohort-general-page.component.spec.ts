@@ -796,6 +796,29 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Servidor oficial de Discord');
   });
 
+  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
+    const externalGroupsService = TestBed.inject(
+      ExternalGroupsService,
+    ) as unknown as ExternalGroupsServiceStub;
+    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
+      isLoading: signal(false),
+      error: signal(new Error('502 Bad Gateway')),
+      value: () => {
+        throw new Error('Resource is currently in an error state');
+      },
+      status: signal('error'),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Unidad 1');
+    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
+  });
+
   it('does not display professor assignment actions on the general page', () => {
     facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
     fixture.detectChanges();
