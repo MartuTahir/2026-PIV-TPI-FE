@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -63,6 +64,9 @@ const SORT_FIELD_BY_COLUMN: Readonly<Record<string, string>> = {
 };
 
 const DEFAULT_SORT = 'name-asc';
+
+/** How long the search waits before it writes the query to the URL (filtering is immediate). */
+export const SEARCH_DEBOUNCE_MS = 350;
 
 /** Splits `funded-desc` into its field and direction; anything but `desc` is ascending. */
 function parseSort(sort: string): { field: string; direction: SortDirection } {
@@ -626,13 +630,24 @@ export class ConsumptionProvidersPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly fundsDrawer = viewChild<ProviderFundsDrawerComponent>('fundsDrawer');
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  /** Search query term */
-  readonly searchTerm = computed(() => this.queryParamMap().get('search') ?? '');
+  /**
+   * Text of the search box. It is the local source of truth while the admin types and only
+   * follows the URL on external changes, so a resolved navigation never rewrites the field
+   * mid-typing (that made the input lose focus after each letter).
+   */
+  readonly searchTerm = signal('');
+
+  /** Last query written to the URL, so a stale navigation cannot overwrite what is being typed. */
+  private appliedSearch = '';
+
+  /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Filter by live status ('all', 'LIVE', 'DECLARED_ONLY') */
   readonly statusFilter = computed(() => this.queryParamMap().get('status') ?? 'all');
@@ -643,6 +658,16 @@ export class ConsumptionProvidersPageComponent {
   private readonly table = viewChild(GenericTable);
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.cancelPendingSearch());
+    // The box follows the URL only on external changes (deep link, back/forward). Our own writes
+    // are mirrored in `appliedSearch`, so a resolved navigation never overwrites the typing.
+    effect(() => {
+      const urlSearch = this.queryParamMap().get('search') ?? '';
+      if (urlSearch !== this.appliedSearch) {
+        this.appliedSearch = urlSearch;
+        this.searchTerm.set(urlSearch);
+      }
+    });
     // The kit marks the sorted column from its own state; the URL (also set by the sort select)
     // is the source of truth, so the header arrow follows it.
     effect(() => {
@@ -659,10 +684,12 @@ export class ConsumptionProvidersPageComponent {
     });
   }
 
-  /** Current zero-based page */
+  /** Current zero-based page, kept inside the pages the filtered list still has. */
   readonly page = computed(() => {
     const p = parseInt(this.queryParamMap().get('page') ?? '0', 10);
-    return Number.isNaN(p) || p < 0 ? 0 : p;
+    const requested = Number.isNaN(p) || p < 0 ? 0 : p;
+    const lastPage = Math.max(0, Math.ceil(this.filteredItems().length / this.pageSize()) - 1);
+    return Math.min(requested, lastPage);
   });
 
   /** Page size */
@@ -877,8 +904,11 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ view: mode === 'cards' ? 'cards' : null });
   }
 
+  /** Filters on every keystroke; only the URL write waits for a pause in the typing. */
   onSearchChange(search: string): void {
-    this.navigate({ search: search.trim() ? search.trim() : null, page: null });
+    this.searchTerm.set(search);
+    this.cancelPendingSearch();
+    this.searchTimer = setTimeout(() => this.applySearch(), SEARCH_DEBOUNCE_MS);
   }
 
   onStatusFilterChange(status: string): void {
@@ -919,6 +949,22 @@ export class ConsumptionProvidersPageComponent {
 
   onFundsUpdated(_updated: ProviderConsumption): void {
     this.query.reload();
+  }
+
+  /** Writes the typed query to the URL once, after the pause. */
+  private applySearch(): void {
+    this.cancelPendingSearch();
+    const query = this.searchTerm().trim();
+    if (query === this.appliedSearch) {
+      return;
+    }
+    this.appliedSearch = query;
+    this.navigate({ search: query || null, page: null });
+  }
+
+  private cancelPendingSearch(): void {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = undefined;
   }
 
   /** Keeps the view and the filter in the URL, without a new history entry per click. */

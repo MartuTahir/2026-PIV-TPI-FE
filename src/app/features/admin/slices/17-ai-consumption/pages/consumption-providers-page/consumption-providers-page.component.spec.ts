@@ -9,6 +9,7 @@ import { ProvidersConsumption } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import {
   ConsumptionProvidersPageComponent,
+  SEARCH_DEBOUNCE_MS,
   formatDateTime,
 } from './consumption-providers-page.component';
 
@@ -184,6 +185,40 @@ describe('ConsumptionProvidersPageComponent', () => {
     await harness.fixture.whenStable();
     expect(component.filteredItems().length).toBe(0);
     expect(component.rows().length).toBe(0);
+  });
+
+  it('search_typedFast_keepsTheTextAndWritesTheUrlOnceAfterThePause', async () => {
+    // GIVEN
+    await createComponent();
+    const router = TestBed.inject(Router);
+
+    // WHEN: three keystrokes in a row, the last one a trailing space
+    component.onSearchChange('o');
+    component.onSearchChange('ope');
+    component.onSearchChange('ope ');
+
+    // THEN: it filters at once and the URL has not moved yet
+    expect(component.searchTerm()).toBe('ope ');
+    expect(component.filteredItems().length).toBe(1);
+    expect(router.url).not.toContain('search=');
+
+    // WHEN: the pause passes and the navigation resolves
+    await new Promise<void>(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 100));
+    await harness.fixture.whenStable();
+
+    // THEN: the URL carries the trimmed query, but the box keeps what the admin typed
+    expect(router.url).toContain('search=ope');
+    expect(component.searchTerm()).toBe('ope ');
+  });
+
+  it('search_urlChangedFromOutside_updatesTheBox', async () => {
+    await createComponent();
+
+    await harness.navigateByUrl(`${PAGE_URL}?search=anth`, ConsumptionProvidersPageComponent);
+    await harness.fixture.whenStable();
+
+    expect(component.searchTerm()).toBe('anth');
+    expect(component.filteredItems().length).toBe(1);
   });
 
   it('filters providers by balance status', async () => {
