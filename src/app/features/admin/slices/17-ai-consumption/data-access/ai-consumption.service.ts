@@ -1,13 +1,15 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import {
   AiDomain,
+  AllUsersQuery,
   ConsumptionFilters,
   ConsumptionSummary,
   ConsumptionTimeseries,
@@ -22,8 +24,8 @@ import {
   TimeseriesQuery,
   USERS_MAX_PAGE_SIZE,
   UsersConsumption,
-  UsersQuery,
 } from './ai-consumption.models';
+import { mergeUsersPages } from './users-sort';
 
 /** Base of the admin consumption endpoints of the llm-service (Tema 07), under `/api`. */
 export const AI_CONSUMPTION_API_BASE = '/llm/admin/consumption';
@@ -172,29 +174,47 @@ export class AiConsumptionService {
   }
 
   /**
-   * Consumption per user and course [3.7.0, not merged yet]. It takes no date range.
+   * Every row of a role [3.7.0]: the first page of the largest size the service accepts and, when
+   * there are more, the rest in parallel, joined in the order of the service. The contract has no
+   * sort, so the screen asks for all the rows to sort them by any column (and pages them itself).
+   * Each page is a query the service audits, so a role with more rows costs more requests.
    *
-   * @param query current query; undefined holds the request.
-   * @returns the reactive query.
+   * @param query role, course and courses without AI; undefined holds the request.
+   * @returns the reactive query, with every row in a single answer.
    */
-  usersResource(
-    query: () => UsersQuery | undefined,
-  ): HttpResourceRef<UsersConsumption | undefined> {
-    return this.query<UsersConsumption>(() => {
-      const current = query();
-      if (!current) {
-        return undefined;
-      }
-      const params: QueryParams = {
-        role: current.role,
-        include_non_ai: current.includeNonAi,
-        page: current.page,
-        size: Math.min(current.size, USERS_MAX_PAGE_SIZE),
-      };
-      if (current.courseCohortId) {
-        params['course_cohort_id'] = current.courseCohortId;
-      }
-      return { url: `${AI_CONSUMPTION_API_BASE}/users`, params };
+  allUsersResource(
+    query: () => AllUsersQuery | undefined,
+  ): ResourceRef<UsersConsumption | undefined> {
+    return rxResource({
+      params: () => query(),
+      stream: ({ params }) =>
+        this.usersPage(params, 0).pipe(
+          switchMap(first => {
+            const rest = Array.from({ length: Math.max(0, first.page.totalPages - 1) }, (_, i) =>
+              this.usersPage(params, i + 1),
+            );
+            return rest.length === 0
+              ? of(mergeUsersPages([first]))
+              : forkJoin(rest).pipe(map(pages => mergeUsersPages([first, ...pages])));
+          }),
+        ),
+    });
+  }
+
+  /** One page of the users query, of the largest size the service accepts. */
+  private usersPage(query: AllUsersQuery, page: number): Observable<UsersConsumption> {
+    const params: QueryParams = {
+      role: query.role,
+      include_non_ai: query.includeNonAi,
+      page,
+      size: USERS_MAX_PAGE_SIZE,
+    };
+    if (query.courseCohortId) {
+      params['course_cohort_id'] = query.courseCohortId;
+    }
+    return this.httpService.get<UsersConsumption>(`${AI_CONSUMPTION_API_BASE}/users`, {
+      params,
+      context: quietContext(),
     });
   }
 

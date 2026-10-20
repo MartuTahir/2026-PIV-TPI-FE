@@ -5715,7 +5715,7 @@
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
-        "emptyHint": "Try another date range, another domain or including the courses without AI.",
+        "emptyHint": "Try another date range or another domain.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
         "view": {
           "label": "View as",
@@ -5805,11 +5805,10 @@
           "granularity": "Group by",
           "domain": "Domain",
           "from": "From",
-          "fromHint": "Date in UTC.",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "includeNonAi": "Include courses without AI",
-          "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
+          "domainSearch": "Search domain…",
+          "domainNoResults": "No domain matches"
         },
         "range": {
           "missing": "Fill in both dates.",
@@ -5908,14 +5907,22 @@
         "courseUnnamed": "Unnamed course",
         "noApplicable": "Not applicable",
         "pools": {
-          "title": "Course pools of this page",
+          "title": "Course pools",
           "total": "Total",
           "allocated": "Allocated",
           "available": "Available",
           "course": "Course {{ id }}",
-          "empty": "There are no course pools on this page.",
+          "courseColumn": "Course",
+          "actions": "Actions",
+          "noun": "courses",
+          "empty": "There are no course pools to show.",
           "setBudget": "Set total",
-          "setBudgetLabel": "Set the total of course {{ id }}"
+          "setBudgetLabel": "Set the total of course {{ id }}",
+          "view": {
+            "label": "Show the pools as",
+            "cards": "Cards",
+            "list": "Table"
+          }
         },
         "pager": {
           "noun": "users",
@@ -5953,7 +5960,6 @@
             "byCourse": "Per course",
             "share": "{{ percent }} of their cost",
             "usage": "{{ calls }} calls · {{ tokens }} tokens",
-            "partial": "The service returned only part of the courses. Filter by course to see the rest.",
             "history": "Monthly history",
             "historyPendingTitle": "No monthly history yet",
             "historyPendingDescription": "The AI service only reports each professor's total per course. The month-by-month breakdown will show here once it publishes it.",
