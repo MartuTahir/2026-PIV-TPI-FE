@@ -659,7 +659,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(4);
+      expect(selects().length).toBe(5);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
