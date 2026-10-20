@@ -449,6 +449,7 @@ export class CourseGoalsStudentPageComponent {
   /** Any filter or search is on: "Limpiar filtros" has something to clear. */
   readonly hasFilters = computed(
     () =>
+      this.statusFilter() !== 'inProgress' ||
       this.searchQuery() !== '' ||
       this.benefitFilter() !== ALL_BENEFITS ||
       this.modeFilter().length > 0,
@@ -535,6 +536,7 @@ export class CourseGoalsStudentPageComponent {
   }
 
   clearFilters(): void {
+    this.statusFilter.set('inProgress');
     this.benefitFilter.set(ALL_BENEFITS);
     this.modeFilter.set([]);
     this.searchQuery.set('');

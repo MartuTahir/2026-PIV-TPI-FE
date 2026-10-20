@@ -133,6 +133,16 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(fixture.componentInstance.statusFilter()).toBe('inProgress');
   });
 
+  it('clears the status filter and enables the clear action for non-default statuses', () => {
+    fixture.componentInstance.setStatus('all');
+    expect(fixture.componentInstance.hasFilters()).toBe(true);
+
+    fixture.componentInstance.clearFilters();
+
+    expect(fixture.componentInstance.statusFilter()).toBe('inProgress');
+    expect(fixture.componentInstance.hasFilters()).toBe(false);
+  });
+
   it('explains the empty open status', () => {
     value.set(page([goal(4, 'FUNDED')]));
     fixture.detectChanges();
