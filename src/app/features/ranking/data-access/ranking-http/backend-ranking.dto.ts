@@ -5,7 +5,8 @@
 
 export type BackendZone = 'none' | 'p90' | 'p10';
 
-export type BackendTiebreak = 'badges' | 'lost_lives' | 'completed_exercises' | 'shared';
+export type BackendTiebreak =
+  'badges' | 'lost_lives' | 'completed_exercises' | 'reached_first' | 'shared';
 
 /** Level and tiebreak data of a row. */
 export interface BackendRankingStats {
@@ -22,6 +23,8 @@ export interface BackendRankingStats {
   mandatoryTotal?: number;
   /** Average of the best score of each challenge (0..100); null when none attempted (T-45.11). */
   avgScore?: number | null;
+  /** Last movement that added XP, to the second; null if never, absent on older backends. */
+  xpReachedAt?: string | null;
   /** Criterion that settled the XP tie of the row; null when the row is not tied on XP. */
   tiebreak: BackendTiebreak | null;
 }
