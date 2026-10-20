@@ -322,10 +322,10 @@ export interface TimelineChartDot {
         font-weight: 500;
       }
 
+      /* Dashed ring: the shape, not only the warning color, tells it apart from the selection. */
       .timeline__dot--highlighted .timeline__dot-mark {
-        box-shadow:
-          0 0 0 3px var(--tpi-surface),
-          0 0 0 5px var(--tpi-warning);
+        outline: 2px dashed var(--tpi-warning);
+        outline-offset: 3px;
       }
 
       .timeline__dot:focus-visible {

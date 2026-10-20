@@ -28,6 +28,7 @@ import {
   Difficulty,
   PracticalChallengeDetail,
   ProgrammingLanguage,
+  ResolutionMode,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
@@ -74,6 +75,7 @@ const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail =>
   challengeRepositoryUrl: null,
   challengeVersionCommitSha: null,
   status: AttemptStatus.Started,
+  resolutionMode: ResolutionMode.Workspace,
   creationDatetime: '2026-10-01T10:00:00Z',
   ...overrides,
 });
@@ -893,12 +895,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      const polite = elementOf(fixture).querySelectorAll('[aria-live]');
+      // aria-live="off" (the kit countdown's role="timer") announces nothing, so it is not a live region.
+      const polite = elementOf(fixture).querySelectorAll('[aria-live]:not([aria-live="off"])');
       expect(polite).toHaveLength(1);
       expect(polite[0]?.textContent?.trim()).toBe('La app está vinculada y conectada.');
       expect(polite[0]?.contains(query('[data-testid="session-status"]'))).toBe(true);
       const live = elementOf(fixture).querySelectorAll(
-        '[aria-live], [role="status"], [role="alert"]',
+        '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"]',
       );
       for (const region of Array.from(live)) {
         expect(region.querySelector('generic-countdown-timer')).toBeNull();

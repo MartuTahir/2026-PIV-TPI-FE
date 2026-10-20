@@ -1,0 +1,277 @@
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+
+import { GenericButtonStyle, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../../core/i18n';
+import { ParameterValueDraft } from '../../data-access/parameter-value-draft';
+import { MIN_LEVEL_CURVE_COUNT } from '../../data-access/parameter-value.validator';
+
+const PAR_15_OPTIONS: GenericSelectOption[] = [
+  { value: 'mensual', label: 'Mensual' },
+  { value: 'trimestral', label: 'Trimestral' },
+  { value: 'semestral', label: 'Semestral' },
+  { value: 'anual', label: 'Anual' },
+  { value: 'ante_cambio_modelo', label: 'Ante cambio de modelo' },
+];
+
+/**
+ * Friendly controls for a new parameter value (select, number and grid inputs), with Spanish
+ * labels and units. It only draws: the state and its rules live in the `ParameterValueDraft`
+ * its container creates, so the admin edit form and the course parameters editor share them.
+ *
+ * It is not a pure presentational component: the `draft` it receives is mutated through its
+ * signals as the user types, and that is how the container reads the result.
+ */
+@Component({
+  selector: 'app-parameter-value-editor',
+  standalone: true,
+  imports: [GenericButtonStyle, GenericSelect, TPipe],
+  template: `
+    @if (draft().isPar15()) {
+      <generic-select
+        label="Frecuencia de actualización"
+        [options]="par15Options"
+        [disabled]="locked()"
+        [value]="draft().stringScalarValue()"
+        (valueChange)="draft().setValue($event)"
+      />
+    } @else if (draft().isObjectRecord()) {
+      <div class="object-fields-grid">
+        @for (field of draft().objectFields(); track field.key) {
+          <div class="field-group">
+            <div class="field-label-row">
+              <label class="field-label" [htmlFor]="idPrefix() + 'field-' + field.key">
+                {{ field.label }}
+              </label>
+              @if (draft().canDeleteField(field.key)) {
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  destructive
+                  type="button"
+                  [attr.aria-label]="'admin.parameterEditor.removeAria' | t: { name: field.label }"
+                  [disabled]="locked() || draft().isDeleteDisabled()"
+                  (click)="draft().removeExistingField(field.key)"
+                >
+                  {{ 'common.actions.delete' | t }}
+                </button>
+              }
+            </div>
+            <div class="input-with-unit">
+              @if (draft().prefixLabel()) {
+                <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
+              }
+              <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
+              <input
+                [id]="idPrefix() + 'field-' + field.key"
+                type="number"
+                class="field-input"
+                [value]="field.value ?? ''"
+                [disabled]="locked()"
+                [attr.aria-invalid]="draft().valueError() ? true : null"
+                [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+                (input)="onObjectPropertyChange(field.key, $event)"
+              />
+              @if (draft().unitLabel()) {
+                <span class="unit-badge">{{ draft().unitLabel() }}</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (draft().isLevelCurve()) {
+        <div class="field-hint level-curve-hint">
+          La curva debe tener exactamente {{ minLevelCount }} niveles.
+        </div>
+      }
+
+      @if (draft().canAddOptions()) {
+        @for (row of draft().extraRows(); track row.id) {
+          <div class="extra-row">
+            @if (draft().hasFixedNames()) {
+              <span class="extra-name-fixed">{{ row.label }}</span>
+            } @else {
+              <div class="input-with-unit">
+                <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
+                <input
+                  type="text"
+                  class="field-input"
+                  aria-label="Nombre de la opción nueva"
+                  placeholder="Nombre, ej. Muy fácil"
+                  maxlength="40"
+                  [value]="row.name"
+                  [disabled]="locked()"
+                  (input)="onExtraName(row.id, $event)"
+                />
+              </div>
+            }
+            <div class="input-with-unit">
+              @if (draft().prefixLabel()) {
+                <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
+              }
+              <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
+              <input
+                type="number"
+                class="field-input"
+                [attr.aria-label]="'Valor de ' + (row.label || 'la opción nueva')"
+                [value]="row.value ?? ''"
+                [disabled]="locked()"
+                (input)="onExtraValue(row.id, $event)"
+              />
+              @if (draft().unitLabel()) {
+                <span class="unit-badge">{{ draft().unitLabel() }}</span>
+              }
+            </div>
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              destructive
+              type="button"
+              [attr.aria-label]="
+                'admin.parameterEditor.removeAria'
+                  | t: { name: row.label || ('admin.parameterEditor.newOption' | t) }
+              "
+              [disabled]="locked()"
+              (click)="draft().removeOption(row.id)"
+            >
+              {{ 'common.actions.delete' | t }}
+            </button>
+          </div>
+        }
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="add-option"
+          [disabled]="locked() || draft().isAddLevelsDisabled()"
+          (click)="draft().addOption()"
+        >
+          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Agregar opción
+        </button>
+      }
+    } @else if (draft().isNumericScalar()) {
+      <div class="field-group">
+        <div class="input-with-unit">
+          @if (draft().prefixLabel()) {
+            <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
+          }
+          <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
+          <input
+            type="number"
+            class="field-input"
+            aria-label="Nuevo valor numérico"
+            [value]="draft().numericScalarValue()"
+            [disabled]="locked()"
+            [attr.aria-invalid]="draft().valueError() ? true : null"
+            [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+            (input)="onNumericChange($event)"
+            placeholder="Ingrese el nuevo valor numérico"
+          />
+          @if (draft().unitLabel()) {
+            <span class="unit-badge">{{ draft().unitLabel() }}</span>
+          }
+        </div>
+      </div>
+    } @else if (draft().isStringScalar()) {
+      <div class="field-group">
+        <!-- ui-kit#147: GenericInput lacks unit/prefix, ariaLabel and focus() -->
+        <input
+          type="text"
+          class="field-input text-field"
+          aria-label="Nuevo valor de texto"
+          [value]="draft().stringScalarValue()"
+          [disabled]="locked()"
+          [attr.aria-invalid]="draft().valueError() ? true : null"
+          [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+          (input)="onStringChange($event)"
+        />
+      </div>
+    }
+
+    @if (draft().valueError()) {
+      <div class="field-error-msg" [id]="idPrefix() + 'value-error'">
+        {{ draft().valueError() }}
+      </div>
+    }
+    @if (draft().extrasError()) {
+      <div class="field-error-msg" [id]="idPrefix() + 'extras-error'">
+        {{ draft().extrasError() }}
+      </div>
+    }
+  `,
+  styleUrl: './parameter-value-editor.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ParameterValueEditorComponent {
+  /** Editing state to draw; the container owns it and reads the value from it. */
+  readonly draft = input.required<ParameterValueDraft>();
+  /** True while saving or while the container asks a question: the controls are disabled. */
+  readonly locked = input(false);
+  /**
+   * Prefix of the `id`s of the controls and messages. Empty by default; set it when two editors
+   * can be on screen at once so their ids do not collide.
+   */
+  readonly idPrefix = input('');
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  readonly par15Options = PAR_15_OPTIONS;
+  readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+
+  /**
+   * The number field of an option, whether it was just added or was already saved, so a container
+   * can give it the focus without knowing this component's markup. Returns whether it found one.
+   */
+  focusField(key: string | undefined): boolean {
+    if (!key) return false;
+    const root = this.host.nativeElement;
+    const added = this.draft()
+      .extraRows()
+      .findIndex(row => row.key === key);
+    const field =
+      added >= 0
+        ? root.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[added]
+        : Array.from(root.querySelectorAll<HTMLInputElement>('.object-fields-grid input')).find(
+            input => input.id === `${this.idPrefix()}field-${key}`,
+          );
+    field?.focus();
+    return field !== undefined;
+  }
+
+  onExtraName(id: number, event: Event): void {
+    this.draft().setExtraName(id, (event.target as HTMLInputElement).value);
+  }
+
+  onExtraValue(id: number, event: Event): void {
+    this.draft().setExtraValue(id, readNumber(event));
+  }
+
+  onNumericChange(event: Event): void {
+    this.draft().setValue(readNumber(event));
+  }
+
+  onStringChange(event: Event): void {
+    this.draft().setValue((event.target as HTMLInputElement).value);
+  }
+
+  onObjectPropertyChange(key: string, event: Event): void {
+    this.draft().setObjectField(key, readNumber(event));
+  }
+}
+
+/** Reads a number input: a blank or unreadable field is `undefined`, never `""`. */
+function readNumber(event: Event): number | undefined {
+  const text = (event.target as HTMLInputElement).value.trim();
+  if (text === '') {
+    return undefined;
+  }
+  const parsed = Number(text);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}

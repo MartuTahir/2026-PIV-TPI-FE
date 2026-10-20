@@ -1,27 +1,37 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
   GenericCallout,
-  GenericModal,
-  GenericSpinner,
+  GenericConfirmModal,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { pollEvery } from '../../../../../../core/utils/poll-every';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   Alert,
+  AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
   AlertThresholdRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
+import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -31,42 +41,46 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
-    GenericModal,
-    GenericSpinner,
+    GenericConfirmModal,
+    GenericSkeleton,
     GenericTabs,
     GenericTitle,
     ActiveAlertsListComponent,
+    AlertNotifyModalComponent,
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
   ],
   templateUrl: './alerts-page.component.html',
   styleUrl: './alerts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class AlertsPageComponent {
   private readonly alertsService = inject(AlertsService);
 
+  /** Names the courses of the thresholds and the alerts, which come with ids only. */
+  protected readonly courses = inject(CourseLookupService);
+
   /** Active tab: thresholds or alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
 
-  /** Tabs of the page, with the number of thresholds and of active alerts. */
+  /**
+   * Tabs of the page. The alerts tab lists every alert, the resolved ones too, so it is not called
+   * "active alerts"; its count is the alerts that are still active.
+   */
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
-    { id: 'alerts', label: 'Alertas activas', count: this.activeAlertsCount() },
+    { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
   ]);
-
-  /** Filter by course identifier. */
-  readonly courseFilter = signal<string | null>(null);
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
-  /** Reactive resources */
-  readonly thresholdsResource = this.alertsService.thresholdsResource(this.courseFilter);
-  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter, this.courseFilter);
+  /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
+  readonly thresholdsResource = this.alertsService.thresholdsResource();
+  readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
 
   /** Thresholds list */
   readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);
@@ -74,35 +88,19 @@ export class AlertsPageComponent {
   /** Alerts list */
   readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
 
-  /** Loading signals */
+  /**
+   * Whether the page has nothing to show yet. A read that runs again over data already on screen
+   * (the 5-second refresh, a reload after saving) does not count: the tab stays as it is, and so
+   * does an open form.
+   */
   readonly isLoading = computed(
-    () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+    () =>
+      (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
+      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()),
   );
 
   /** Mutation in progress */
   readonly isMutating = signal<boolean>(false);
-
-  /** Evaluation in progress */
-  readonly isEvaluating = signal<boolean>(false);
-
-  /** Whether at least one threshold is currently enabled for evaluation. */
-  readonly hasEnabledThresholds = computed<boolean>(() => this.thresholds().some(t => t.enabled));
-
-  /** Whether the evaluation action is disabled. */
-  readonly isEvaluationDisabled = computed<boolean>(
-    () => this.isEvaluating() || this.isLoading() || !this.hasEnabledThresholds(),
-  );
-
-  /** Descriptive tooltip / accessible title explaining why evaluation is disabled. */
-  readonly evaluationButtonTitle = computed<string | undefined>(() => {
-    if (this.isEvaluating() || this.isLoading()) {
-      return undefined;
-    }
-    if (!this.hasEnabledThresholds()) {
-      return 'No hay umbrales habilitados para evaluar.';
-    }
-    return undefined;
-  });
 
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
@@ -111,6 +109,11 @@ export class AlertsPageComponent {
   /** Delete confirmation modal control */
   readonly isDeleteModalOpen = signal<boolean>(false);
   readonly thresholdToDelete = signal<AlertThreshold | null>(null);
+
+  /** Student notification modal control (HU23 / S3-30) */
+  readonly isNotifyModalOpen = signal<boolean>(false);
+  readonly alertToNotify = signal<Alert | null>(null);
+  readonly isNotifying = signal<boolean>(false);
 
   /** Error feedback */
   readonly feedbackError = signal<string | null>(null);
@@ -122,6 +125,22 @@ export class AlertsPageComponent {
   readonly activeAlertsCount = computed(
     () => this.alerts().filter(a => a.status === 'ACTIVE').length,
   );
+
+  constructor() {
+    // A course is shown by its name: ask for the name of each one the page lists.
+    effect(() => {
+      const ids = [
+        ...this.thresholds().map(threshold => threshold.courseId),
+        ...this.alerts().map(alert => alert.courseId),
+      ].filter((id): id is string => !!id);
+      this.courses.request(ids);
+    });
+    // The backend evaluates the thresholds on its own schedule: the page only reads the result
+    // again, silently, so what the admin sees is always current. No button, no message.
+    pollEvery(() => this.reloadAll(), {
+      isBusy: () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+    });
+  }
 
   /**
    * Switches the visible tab.
@@ -217,24 +236,6 @@ export class AlertsPageComponent {
     });
   }
 
-  triggerEvaluation(): void {
-    this.isEvaluating.set(true);
-    this.feedbackError.set(null);
-    this.feedbackSuccess.set(null);
-
-    this.alertsService.evaluateThresholds().subscribe({
-      next: () => {
-        this.isEvaluating.set(false);
-        this.feedbackSuccess.set('Evaluación de umbrales ejecutada con éxito.');
-        this.alertsResource.reload();
-      },
-      error: () => {
-        this.isEvaluating.set(false);
-        this.feedbackError.set('Error al solicitar la evaluación manual de umbrales.');
-      },
-    });
-  }
-
   resolveAlert(alert: Alert): void {
     this.isMutating.set(true);
     this.feedbackError.set(null);
@@ -249,6 +250,42 @@ export class AlertsPageComponent {
       error: () => {
         this.isMutating.set(false);
         this.feedbackError.set('No se pudo resolver la alerta.');
+      },
+    });
+  }
+
+  openNotifyModal(alert: Alert): void {
+    this.alertToNotify.set(alert);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.isNotifyModalOpen.set(true);
+  }
+
+  closeNotifyModal(): void {
+    this.isNotifyModalOpen.set(false);
+    this.alertToNotify.set(null);
+  }
+
+  confirmNotification(request: AlertNotificationRequest): void {
+    const alert = this.alertToNotify();
+    if (!alert) {
+      return;
+    }
+
+    this.isNotifying.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+
+    this.alertsService.notifyAlert(alert.id, request).subscribe({
+      next: () => {
+        this.isNotifying.set(false);
+        this.closeNotifyModal();
+        this.feedbackSuccess.set('Notificación enviada a los alumnos afectados.');
+        this.alertsResource.reload();
+      },
+      error: () => {
+        this.isNotifying.set(false);
+        this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
       },
     });
   }

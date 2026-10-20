@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { ToastService } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -41,7 +42,20 @@ const statuses: AttendanceStatus[] = [
     active: true,
     sortOrder: 1,
   },
+  {
+    id: 'late',
+    code: 'LATE',
+    name: 'Llegó tarde',
+    letter: 'T',
+    color: 'AMBER',
+    value: 1,
+    systemDefined: false,
+    active: true,
+    sortOrder: 2,
+  },
 ];
+
+const groups = { present: statuses[0], absent: statuses[1], tags: [statuses[2]] };
 
 const settings: AttendanceSettings = {
   entryMode: 'KEYS',
@@ -78,7 +92,24 @@ describe('AttendanceManualPageComponent', () => {
     (request: UpdateAttendanceSettingsRequest) => Observable<AttendanceSettings>
   >(request => of({ ...request, statuses }));
 
+  function modeButton(label: string): HTMLElement {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        'generic-segmented button',
+      ),
+    ).find(button => button.textContent?.includes(label))!;
+  }
+
+  /** The list opens with the checkboxes; the keys need the keyboard mode. */
+  function useKeys(): void {
+    if (modeButton('Teclado').getAttribute('aria-pressed') !== 'true') {
+      modeButton('Teclado').click();
+      fixture.detectChanges();
+    }
+  }
+
   function press(key: string): void {
+    useKeys();
     const zone = (fixture.nativeElement as HTMLElement).querySelector('.focus-zone')!;
     zone.dispatchEvent(new Event('focusin', { bubbles: true }));
     zone.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -107,6 +138,7 @@ describe('AttendanceManualPageComponent', () => {
             settings: signal(settings),
             statuses: signal(statuses),
             activeStatuses: signal(statuses),
+            groups: signal(groups),
             saveSettings,
           },
         },
@@ -136,8 +168,16 @@ describe('AttendanceManualPageComponent', () => {
     fixture.detectChanges();
   });
 
+  function counts(): (string | undefined)[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.legend .count'),
+    ).map(count => count.textContent?.trim());
+  }
+
   it('starts from the saved marks with nothing to save', () => {
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('1 de 2 alumnos marcados');
+    // Present, absent and the tag: nobody is present, both students are absent.
+    expect(counts()).toEqual(['0', '2', '0']);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('alumnos presentes');
     expect(saveButton().disabled).toBe(true);
   });
 
@@ -146,40 +186,77 @@ describe('AttendanceManualPageComponent', () => {
 
     press('p');
     expect(saveRecords).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('2 de 2 alumnos marcados');
+    expect(counts()).toEqual(['1', '1', '0']);
 
     saveButton().click();
     fixture.detectChanges();
 
-    expect(saveRecords).toHaveBeenCalledWith('class-1', [{ studentId: 's1', statusId: 'present' }]);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Asistencia guardada.');
+    expect(saveRecords).toHaveBeenCalledWith('class-1', [
+      { studentId: 's1', statusId: 'present', tagIds: [], observation: null },
+    ]);
+    // The confirmation is a toast, not a callout in the page.
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Asistencia guardada.',
+    );
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map(toast => toast.message),
+    ).toEqual(['Asistencia guardada.']);
   });
 
-  it('persists the entry mode in the cohort settings', () => {
-    const checks = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-        'generic-segmented button',
-      ),
-    ).find(button => button.textContent?.includes('Casillas'))!;
+  it('sends the tags a student got together with the present mark', () => {
+    saveRecords.mockReturnValue(of(detail({ s1: 'present', s2: 'absent' })));
 
-    checks.click();
-    fixture.detectChanges();
+    press('p');
+    // The selection moved to the second student; go back to tag the first one.
+    press('ArrowUp');
+    press('t');
+    saveButton().click();
 
-    expect(saveSettings.mock.calls[0][0].entryMode).toBe('CHECKS');
+    expect(saveRecords).toHaveBeenCalledWith('class-1', [
+      { studentId: 's1', statusId: 'present', tagIds: ['late'], observation: null },
+    ]);
   });
 
-  it('shows the chosen mode at once, even before the settings come back', () => {
+  it('does not send a student who is still absent as the class says', () => {
+    press('a');
+
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('explains how to mark in a "?" next to the title of the class, not in a paragraph', () => {
     const host = fixture.nativeElement as HTMLElement;
-    Array.from(host.querySelectorAll<HTMLElement>('generic-segmented button'))
-      .find(button => button.textContent?.includes('Casillas'))!
-      .click();
-    fixture.detectChanges();
+
+    expect(host.querySelector('.title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('p.hint')).toBeNull();
+    expect(host.textContent).not.toContain('Hacé clic en un alumno para elegirlo');
+  });
+
+  it('keeps the state chips on the same line as the way to take attendance', () => {
+    const row = (fixture.nativeElement as HTMLElement).querySelector('.method-row')!;
+
+    expect(row.querySelector('ul.legend')).not.toBeNull();
+    expect(row.querySelector('generic-segmented')).not.toBeNull();
+  });
+
+  it('always opens with the checkboxes, even when the cohort settings say keyboard', () => {
+    const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelectorAll('generic-checkbox').length).toBeGreaterThan(0);
-    const pressed = Array.from(host.querySelectorAll('generic-segmented button')).find(
-      button => button.getAttribute('aria-pressed') === 'true',
-    );
-    expect(pressed?.textContent).toContain('Casillas');
+    expect(modeButton('Casillas').getAttribute('aria-pressed')).toBe('true');
+    expect(modeButton('Teclado').getAttribute('aria-pressed')).not.toBe('true');
+  });
+
+  it('switches to the keyboard only for as long as the page is open, without touching the settings', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    modeButton('Teclado').click();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('generic-checkbox').length).toBe(0);
+    expect(modeButton('Teclado').getAttribute('aria-pressed')).toBe('true');
+    expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it('discards the draft and goes back to the start', () => {
@@ -193,7 +270,7 @@ describe('AttendanceManualPageComponent', () => {
         'generic-button button',
       ),
     )
-      .find(button => button.textContent?.includes('Descartar y volver'))!
+      .find(button => button.textContent?.includes('Volver'))!
       .click();
 
     expect(saveRecords).not.toHaveBeenCalled();

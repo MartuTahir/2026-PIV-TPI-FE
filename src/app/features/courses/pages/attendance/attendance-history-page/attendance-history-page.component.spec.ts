@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Observable, of } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -13,6 +14,9 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { AttendanceInlineNoteComponent } from '../../../ui/attendance/attendance-inline-note/attendance-inline-note.component';
+import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
+import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceHistoryPageComponent } from './attendance-history-page.component';
 
 const statuses: AttendanceStatus[] = [
@@ -38,7 +42,20 @@ const statuses: AttendanceStatus[] = [
     active: true,
     sortOrder: 1,
   },
+  {
+    id: 'late',
+    code: 'LATE',
+    name: 'Llegó tarde',
+    letter: 'T',
+    color: 'AMBER',
+    value: 1,
+    systemDefined: false,
+    active: true,
+    sortOrder: 2,
+  },
 ];
+
+const groups = { present: statuses[0], absent: statuses[1], tags: [statuses[2]] };
 
 const settings: AttendanceSettings = {
   entryMode: 'KEYS',
@@ -91,6 +108,8 @@ const history: AttendanceHistory = {
 };
 
 const saveRecords = vi.fn<(classId: string, records: unknown[]) => Observable<unknown>>();
+const saveStudentObservation =
+  vi.fn<(cohortId: string, studentId: string, observation: string) => Observable<void>>();
 
 describe('AttendanceHistoryPageComponent', () => {
   let fixture: ComponentFixture<AttendanceHistoryPageComponent>;
@@ -99,8 +118,24 @@ describe('AttendanceHistoryPageComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
+  // The matrix opens on the current week and the fixtures are fixed dates (13 and 14 October),
+  // so the clock is pinned inside that week. Only Date is faked: timers keep running.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(async () => {
+    // The page opens on "this week" and the fixture classes are from the week of 12 October 2026:
+    // without a fixed day this suite only passes during that week.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12));
     saveRecords.mockReset();
+    saveStudentObservation.mockReset();
     await TestBed.configureTestingModule({
       imports: [AttendanceHistoryPageComponent],
       providers: [
@@ -111,6 +146,7 @@ describe('AttendanceHistoryPageComponent', () => {
             settings: signal(settings),
             statuses: signal(statuses),
             activeStatuses: signal(statuses),
+            groups: signal(groups),
           },
         },
         {
@@ -123,6 +159,7 @@ describe('AttendanceHistoryPageComponent', () => {
               reload: vi.fn(),
             }),
             saveRecords,
+            saveStudentObservation,
           },
         },
       ],
@@ -138,10 +175,13 @@ describe('AttendanceHistoryPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the totals and the rule of the cohort', () => {
-    expect(text()).toContain('Clases dadas');
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows the totals of the cohort', () => {
+    expect(text()).toContain('Clases');
     expect(text()).toContain('62.5%');
-    expect(text()).toContain('Se avisa a partir de 3 faltas.');
   });
 
   it('keeps the alert list closed until the button is pressed', () => {
@@ -157,6 +197,64 @@ describe('AttendanceHistoryPageComponent', () => {
 
     expect(host.querySelector('section[aria-labelledby="alerts-title"]')).not.toBeNull();
     expect(host.textContent).toContain('Ocultar alumnos');
+  });
+
+  function openAlerts(): HTMLElement {
+    const host = fixture.nativeElement as HTMLElement;
+    Array.from(host.querySelectorAll<HTMLElement>('generic-button button'))
+      .find(candidate => candidate.textContent?.includes('Ver alumnos'))!
+      .click();
+    fixture.detectChanges();
+    return host.querySelector('section[aria-labelledby="alerts-title"]')!;
+  }
+
+  it('sorts the table of alerts by its student, absences and attendance columns', () => {
+    const alerts = openAlerts();
+    const sortable = Array.from(alerts.querySelectorAll('thead th button')).map(button =>
+      button.textContent?.trim(),
+    );
+
+    for (const name of ['Alumno', 'Faltas', 'Asistencia']) {
+      expect(sortable).toContain(name);
+    }
+    expect(sortable).not.toContain('Observaciones');
+  });
+
+  it('has an observations column with the general note about the absences of each student', () => {
+    const alerts = openAlerts();
+
+    expect(alerts.querySelector('thead')?.textContent).toContain('Observaciones');
+    expect(alerts.querySelectorAll('tbody app-attendance-inline-note').length).toBe(1);
+    // The note is plain text, not an icon, and it is cut with dots like in the other tables.
+    expect(alerts.querySelector('tbody .note-btn')?.textContent?.trim()).toBe(
+      'Añadir observación…',
+    );
+    expect(alerts.querySelector('tbody app-attendance-observation')).toBeNull();
+    expect(alerts.querySelector('tbody')?.textContent).toContain('Bruno Diaz');
+  });
+
+  it('saves the general note of a student and reads the history again', () => {
+    saveStudentObservation.mockReturnValue(of(undefined));
+    const alerts = openAlerts();
+    const noteWindow = fixture.debugElement
+      .queryAll(By.directive(AttendanceInlineNoteComponent))
+      .find(element => alerts.contains(element.nativeElement as Node))!
+      .componentInstance as AttendanceInlineNoteComponent;
+
+    noteWindow.saved.emit('Justificó por salud');
+
+    expect(saveStudentObservation).toHaveBeenCalledWith('cohort-1', 's2', 'Justificó por salud');
+  });
+
+  it('explains the absence alert next to the title of the alerts, not inside it', () => {
+    const alerts = openAlerts();
+    const labels = [...alerts.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Alerta por faltas']);
+    expect(alerts.querySelector('h2 app-help-hint')).toBeNull();
+    expect(alerts.querySelector('app-attendance-help')).toBeNull();
   });
 
   it('lists only the flagged students in the alerts', () => {
@@ -183,7 +281,9 @@ describe('AttendanceHistoryPageComponent', () => {
     expect(cells.length).toBe(4);
     expect(cells[0].textContent).toContain('P');
     expect(cells[2].textContent).toContain('A');
-    expect(cells[3].textContent).toContain('–');
+    // A student nobody saved is absent, not unmarked.
+    expect(cells[3].textContent).toContain('A');
+    expect(cells[3].textContent).not.toContain('–');
   });
 
   function cellButtons(): HTMLButtonElement[] {
@@ -199,16 +299,120 @@ describe('AttendanceHistoryPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('tells the letters above the table and does not open an editor', () => {
-    expect(text()).toContain('Hacé clic en una celda y apretá la letra del estado');
-    expect(text()).toContain('Presente');
-    expect(text()).toContain('Ausente');
+  it('lists present, absent and the tags next to the search, with no unmarked state', () => {
+    const legend = (fixture.nativeElement as HTMLElement).querySelector('.toolbar ul.legend')!;
 
+    expect(legend.textContent).toContain('Presente');
+    expect(legend.textContent).toContain('Ausente');
+    expect(legend.textContent).toContain('Llegó tarde');
+    expect(text()).not.toContain('Sin marcar');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.toolbar generic-search-field'),
+    ).not.toBeNull();
+  });
+
+  it('explains how to edit in a "?" next to the title instead of a paragraph', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const help = fixture.debugElement.query(By.directive(AttendanceHelpComponent))
+      .componentInstance as AttendanceHelpComponent;
+
+    expect(host.querySelector('.title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('p.hint')).toBeNull();
+    expect(help.text()).toContain('Seleccioná una celda para editarla con las teclas');
+    expect(help.text()).toContain('hacé clic en el ícono de la observación para verla');
+  });
+
+  it('selects a cell without opening any panel under the table', () => {
     cellButtons()[3].click();
     fixture.detectChanges();
 
-    expect(text()).not.toContain('Nuevo estado');
     expect(cellButtons()[3].classList.contains('selected')).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.cell-panel')).toBeNull();
+  });
+
+  function searchFor(value: string): void {
+    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-search-field input',
+    )!;
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function studentNames(): string[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'section[aria-labelledby="matrix-title"] tbody tr td:first-child',
+      ),
+    ).map(cell => cell.textContent?.trim() ?? '');
+  }
+
+  it('filters the students by name without caring about accents or capitals', () => {
+    expect(studentNames()).toEqual(['Ana Lopez', 'Bruno Diaz']);
+
+    searchFor('BRUNO');
+
+    expect(studentNames()).toEqual(['Bruno Diaz']);
+  });
+
+  it('says so when no student matches the search', () => {
+    searchFor('zzz');
+
+    expect(text()).toContain('Ningún alumno coincide con la búsqueda.');
+    expect(studentNames()).toEqual([]);
+  });
+
+  it('sorts the students alphabetically from the header of the name column', () => {
+    const header = (): HTMLElement =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'section[aria-labelledby="matrix-title"] thead th button',
+        ),
+      ).find(button => button.textContent?.includes('Alumno'))!;
+
+    header().click();
+    fixture.detectChanges();
+    expect(studentNames()).toEqual(['Ana Lopez', 'Bruno Diaz']);
+
+    header().click();
+    fixture.detectChanges();
+    expect(studentNames()).toEqual(['Bruno Diaz', 'Ana Lopez']);
+  });
+
+  it('saves the note the professor writes in the window of the cell', () => {
+    saveRecords.mockReturnValue(of(undefined));
+    cellButtons()[0].click();
+    fixture.detectChanges();
+
+    const noteWindow = fixture.debugElement.query(By.directive(AttendanceObservationComponent))
+      .componentInstance as AttendanceObservationComponent;
+    noteWindow.saved.emit('Se retiró a las 21');
+
+    expect(saveRecords).toHaveBeenCalledWith('c1', [
+      { studentId: 's1', statusId: 'present', tagIds: [], observation: 'Se retiró a las 21' },
+    ]);
+  });
+
+  it('shows every class of the cohort, with no date filter', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.filter')).toBeNull();
+    expect(host.querySelector('input[type="date"]')).toBeNull();
+    expect(text()).toContain('13/10');
+    expect(text()).toContain('14/10 · Tarde');
+  });
+
+  it('toggles a tag with its letter and stays on the cell', () => {
+    saveRecords.mockReturnValue(of(undefined));
+    cellButtons()[0].click();
+    fixture.detectChanges();
+
+    pressKey('t');
+
+    expect(saveRecords).toHaveBeenCalledWith('c1', [
+      { studentId: 's1', statusId: 'present', tagIds: ['late'], observation: null },
+    ]);
+    expect(cellButtons()[0].classList.contains('selected')).toBe(true);
   });
 
   it('changes the clicked mark with the letter of a status and moves down', () => {
@@ -218,7 +422,9 @@ describe('AttendanceHistoryPageComponent', () => {
 
     pressKey('p');
 
-    expect(saveRecords).toHaveBeenCalledWith('c2', [{ studentId: 's2', statusId: 'present' }]);
+    expect(saveRecords).toHaveBeenCalledWith('c2', [
+      { studentId: 's2', statusId: 'present', tagIds: [], observation: null },
+    ]);
     expect(cellButtons()[3].textContent).toContain('P');
   });
 
@@ -236,6 +442,8 @@ describe('AttendanceHistoryPageComponent', () => {
     pressKey('ArrowRight');
     pressKey('a');
 
-    expect(saveRecords).toHaveBeenCalledWith('c2', [{ studentId: 's1', statusId: 'absent' }]);
+    expect(saveRecords).toHaveBeenCalledWith('c2', [
+      { studentId: 's1', statusId: 'absent', tagIds: [], observation: null },
+    ]);
   });
 });

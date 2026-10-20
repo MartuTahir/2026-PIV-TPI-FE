@@ -4,7 +4,7 @@
   [class.row]="layout() === 'row'"
   [attr.aria-labelledby]="'provider-' + provider.id"
 >
-  <div class="head">
+  <div class="identity-row">
     <generic-avatar
       class="logo"
       aria-hidden="true"
@@ -18,49 +18,59 @@
         <span class="mono">{{ destination() }}</span>
       </span>
     </div>
-    <div class="key">
-      @if (needsKey()) {
-        <span class="mask">{{ provider.mask }}</span>
-        <span>{{ keyDate() }}</span>
-      } @else {
-        <span>{{ 'admin.llm.providers.card.noKey' | t }}</span>
-      }
-    </div>
-    <div class="side">
-      <span class="status" aria-live="polite">
-        <!-- ui-review: @let declaration, not visible text -->
-        @let result = test();
-        @if (result?.status === 'running') {
-          <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
-          <span>{{ 'admin.llm.common.testing' | t }}</span>
-        } @else if (testBadge(); as badge) {
-          <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>
-        }
-      </span>
-      <generic-dropdown
-        align="right"
-        [label]="'admin.llm.providers.card.actions' | t"
-        [items]="menuItems()"
-        (itemSelect)="pick($event)"
-      >
-        <span class="visually-hidden">{{ provider.displayName }}:</span>
-      </generic-dropdown>
-    </div>
   </div>
-  <div class="uses">
-    <span class="uses-title">{{ 'admin.llm.providers.card.usedBy' | t }}</span>
-    @for (usage of usages(); track usage.key) {
-      <span class="use">
-        <generic-badge tone="primary" size="sm">{{ usage.label }}</generic-badge>
-        <span class="mono">{{ usage.modelId }}</span>
-        @if (usage.course) {
-          <span class="course">{{ 'admin.llm.providers.card.inCourse' | t }}</span>
+
+  <div class="side">
+    <span class="status" aria-live="polite">
+      <!-- ui-review: @let declaration, not visible text -->
+      @let result = test();
+      @if (result?.status === 'running') {
+        <generic-spinner size="sm" aria-hidden="true" [label]="'admin.llm.common.testing' | t" />
+        <span>{{ 'admin.llm.common.testing' | t }}</span>
+      } @else if (testBadge(); as badge) {
+        <generic-badge [tone]="badge.tone">{{ badge.text }}</generic-badge>
+      }
+    </span>
+    <generic-dropdown
+      align="right"
+      iconOnly
+      [label]="('admin.llm.providers.card.actions' | t) + ': ' + provider.displayName"
+      [items]="menuItems()"
+      (itemSelect)="pick($event)"
+    />
+  </div>
+
+  @if (usages().length) {
+    <generic-disclosure
+      class="usage"
+      [title]="'admin.llm.providers.card.usedBy' | t"
+      [count]="usages().length"
+      [summary]="usageSummary()"
+    >
+      <ul class="uses">
+        @for (usage of usages(); track usage.key) {
+          <li class="use">
+            <generic-badge tone="primary" size="sm">{{ usage.label }}</generic-badge>
+            <span class="mono">{{ usage.modelId }}</span>
+            @if (usage.course) {
+              <span class="course">{{ 'admin.llm.providers.card.inCourse' | t }}</span>
+            }
+          </li>
         }
-      </span>
-    } @empty {
-      <span class="none">
-        {{ 'admin.llm.providers.card.unused' | t: { count: provider.models.length } }}
-      </span>
+      </ul>
+    </generic-disclosure>
+  } @else {
+    <p class="none usage">
+      {{ 'admin.llm.providers.card.unused' | t: { count: provider.models.length } }}
+    </p>
+  }
+
+  <div class="key">
+    @if (needsKey()) {
+      <span class="mask">{{ provider.mask }}</span>
+      <span>{{ keyDate() }}</span>
+    } @else {
+      <span>{{ 'admin.llm.providers.card.noKey' | t }}</span>
     }
   </div>
 </article>

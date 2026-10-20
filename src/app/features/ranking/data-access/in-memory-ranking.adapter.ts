@@ -5,7 +5,7 @@ import { AvatarService } from '../../roadmap/data-access/avatar/avatar.service';
 import { RankingDataPort } from './ranking-data.port';
 import { RoadmapDataPort } from '../../roadmap/data-access/roadmap/roadmap-data.port';
 import { Progress } from '../../roadmap/data-access/roadmap/roadmap.models';
-import { RankingRow, RankingAnonRow, RankingView } from './ranking.models';
+import { RankingOrder, RankingRow, RankingAnonRow, RankingView } from './ranking.models';
 import { cohortMock, CURRENT_STUDENT_ID } from './mocks/ranking.seed';
 import { COURSE_SEED_ID } from '../../roadmap/data-access/mocks/seed';
 import { sortCohort, percentileOf, zoneOf } from '../domain/ranking.rules';
@@ -28,12 +28,29 @@ export class InMemoryRankingAdapter extends RankingDataPort {
   // `RoadmapDataPort` (the same data that feeds the HUD and the map).
   private readonly roadmapPort = inject(RoadmapDataPort);
 
+  private currentOrder: RankingOrder = 'XP';
+
+  /** Updates the ordering criterion for the in-memory cohort (T-45.11). */
+  override updateRankingOrder(_roadmapId: string, order: RankingOrder): Observable<void> {
+    this.currentOrder = order;
+    return of(undefined);
+  }
+
   /** Lives of the fixture row of that student; null when the student is not in the cohort. */
   getCurrentLives(_courseCohortId: string, studentId: string): Observable<number | null> {
     return of(cohortMock().find(row => row.studentId === studentId)?.lives ?? null);
   }
 
-  getRanking(_courseCohortId: string): Observable<RankingView> {
+  /** The fixture course keeps the PAR-12 default of 3 lives. */
+  getMaxLives(
+    _courseCohortId: string,
+    _studentId: string,
+    _isOwn: boolean,
+  ): Observable<number | null> {
+    return of(3);
+  }
+
+  getRanking(_courseCohortId: string, _groupId?: string | null): Observable<RankingView> {
     return combineLatest({
       progress: this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID),
       // HU-38: the level comes from the backend; if it is not available the fixture's one stays.
@@ -64,7 +81,7 @@ export class InMemoryRankingAdapter extends RankingDataPort {
         : f,
     );
     const total = base.length;
-    return sortCohort(base).map(row => ({
+    return sortCohort(base, this.currentOrder).map(row => ({
       ...row,
       percentile: percentileOf(row.position, total),
       zone: zoneOf(row.position, total),
@@ -97,6 +114,9 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       cutoffs,
       list,
       totalEnrolled: total,
+      availableGroups: [],
+      rankingOrder: this.currentOrder,
+      roadmapId: 'mock-roadmap-id',
     };
   }
 
@@ -109,6 +129,9 @@ export class InMemoryRankingAdapter extends RankingDataPort {
       rows: cohort,
       cutoffs: this.cutoffs(cohort) && p90 && p10 ? { p90, p10 } : null,
       totalEnrolled: cohort.length,
+      availableGroups: [],
+      rankingOrder: this.currentOrder,
+      roadmapId: 'mock-roadmap-id',
     };
   }
 

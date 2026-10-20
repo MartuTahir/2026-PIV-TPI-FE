@@ -1,9 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   AttendanceAlertLevel,
@@ -12,6 +13,8 @@ import {
   AttendanceClassDetail,
   AttendanceHistory,
   AttendanceLive,
+  AttendanceMyHistory,
+  AttendanceRanking,
   AttendanceNetworkZone,
   AttendanceQrToken,
   AttendanceRecordInput,
@@ -68,9 +71,14 @@ export class AttendanceService {
     );
   }
 
-  deleteStatus(cohortId: string, statusId: string): Observable<void> {
+  /**
+   * Deletes a status; `force` removes it even if records carry it. Without it the page asks the
+   * professor first when records carry the status, so the rejection shows no toast of its own.
+   */
+  deleteStatus(cohortId: string, statusId: string, force = false): Observable<void> {
     return this.http.delete<void>(
-      `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}`,
+      `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}${force ? '?force=true' : ''}`,
+      force ? undefined : { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -118,6 +126,34 @@ export class AttendanceService {
       const id = cohortId();
       return id ? `${this.cohortUrl(id)}/history` : undefined;
     });
+  }
+
+  /** Classes of the cohort with the mark of the signed-in student; for students only. */
+  myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
+    return this.http.resource<AttendanceMyHistory>(() => {
+      const id = cohortId();
+      return id ? `${this.cohortUrl(id)}/me` : undefined;
+    });
+  }
+
+  /** Students of the cohort ordered by attendance percent; for professors and students. */
+  ranking(cohortId: () => string | undefined): HttpResourceRef<AttendanceRanking | undefined> {
+    return this.http.resource<AttendanceRanking>(() => {
+      const id = cohortId();
+      return id ? `${this.cohortUrl(id)}/ranking` : undefined;
+    });
+  }
+
+  /** Saves the general note about the absences of a student; a blank note removes it. */
+  saveStudentObservation(
+    cohortId: string,
+    studentId: string,
+    observation: string,
+  ): Observable<void> {
+    return this.http.put<void, { observation: string }>(
+      `${this.cohortUrl(cohortId)}/students/${encodeURIComponent(studentId)}/observation`,
+      { observation },
+    );
   }
 
   closeClass(classId: string): Observable<AttendanceClass> {

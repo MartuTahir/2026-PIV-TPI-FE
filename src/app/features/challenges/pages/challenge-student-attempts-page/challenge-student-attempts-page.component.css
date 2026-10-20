@@ -1,0 +1,207 @@
+.attempts-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+  width: 100%;
+}
+
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+}
+
+.header-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.header-main generic-title {
+  font-size: var(--fs-title-1);
+}
+
+.title-skeleton {
+  width: 420px;
+  max-width: 100%;
+  display: block;
+}
+
+.header-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--tpi-text-secondary);
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meta-item label {
+  cursor: pointer;
+}
+
+.meta-item generic-select {
+  min-width: 260px;
+}
+
+.course-skeleton {
+  width: 140px;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.no-courses-label {
+  font-style: italic;
+  color: var(--tpi-text-secondary);
+}
+
+.meta-item strong {
+  color: var(--tpi-text);
+  font-weight: 500;
+}
+
+.meta-separator {
+  color: var(--tpi-border);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+}
+
+.search-box {
+  flex: 1 1 280px;
+  max-width: 400px;
+}
+
+.filter-box {
+  flex: 0 1 220px;
+  min-width: 180px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.error-container,
+.empty-container,
+.names-unavailable {
+  margin-top: 16px;
+}
+
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 16px;
+  background-color: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+}
+
+.table-container {
+  overflow-x: auto;
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+  background-color: var(--tpi-surface);
+}
+
+.table-container:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.attempt-number {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.status-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.score-value {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.score-value.is-empty {
+  color: var(--tpi-text-secondary);
+  font-weight: normal;
+}
+
+.empty-dash {
+  color: var(--tpi-text-secondary);
+}
+
+.duration-text {
+  font-size: var(--fs-sm);
+  color: var(--tpi-text);
+}
+
+.dates-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+}
+
+.date-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.date-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-xs);
+}
+
+/* The pagination host declares `container-type: inline-size`, so its intrinsic inline size is
+   zero: it needs an explicit full width to give the inline container query the row's width and
+   lay the page buttons out horizontally instead of stacking them. */
+.pagination {
+  display: block;
+  width: 100%;
+  padding-block: 16px;
+}
+
+.pager {
+  display: block;
+  width: 100%;
+}

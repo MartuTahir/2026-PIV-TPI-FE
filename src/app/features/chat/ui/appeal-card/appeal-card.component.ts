@@ -4,6 +4,18 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { ArcadeTone, GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
 import type { AppealQueueItem } from '../../data-access/appeals.models';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
+
+const CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  OFFENSIVE: 'Lenguaje ofensivo',
+  HARASSMENT: 'Acoso',
+  THREAT: 'Amenaza',
+  SEXUAL: 'Contenido sexual',
+  VIOLENCE: 'Violencia',
+  SELF_HARM: 'Autolesión',
+  OTHER: 'Otra',
+};
 
 /**
  * Presentational card component rendering a single moderation appeal item
@@ -12,7 +24,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 @Component({
   selector: 'app-appeal-card',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton],
+  imports: [DatePipe, GenericBadge, GenericButton, ResolvedPersonNameComponent],
   template: `
     <article class="appeal-card" role="article" [attr.aria-label]="cardAriaLabel()">
       <!-- Card Header: Student details, legajo and timestamp -->
@@ -21,25 +33,31 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
           <span class="appeal-card__avatar" aria-hidden="true">
             {{ studentInitials() }}
           </span>
-          <div>
-            <span class="appeal-card__section-label">Quién</span>
-            <h3 class="appeal-card__student-name">{{ appeal().studentName }}</h3>
-            <span class="appeal-card__legajo">Legajo: {{ appeal().studentLegajo }}</span>
-          </div>
+          <h3 class="appeal-card__student-name">
+            @if (placeholderName()) {
+              <app-resolved-person-name
+                [userId]="appeal().studentId"
+                [fallback]="appeal().studentName"
+              />
+            } @else {
+              {{ appeal().studentName }}
+            }
+          </h3>
         </div>
-
         <div class="appeal-card__meta">
+          @if (categoryText(); as category) {
+            <generic-badge tone="secondary" appearance="outline" size="sm">
+              {{ category }}
+            </generic-badge>
+          }
+          @if (severityLabel(); as severity) {
+            <generic-badge [tone]="severityTone()" appearance="soft" size="sm">
+              {{ severity }}
+            </generic-badge>
+          }
           <time class="appeal-card__date" [attr.datetime]="appeal().createdAt">
-            {{ appeal().createdAt | date: 'dd/MM/yyyy HH:mm' }}
+            {{ appeal().createdAt | date: 'dd/MM HH:mm' }}
           </time>
-          <div class="appeal-card__badges">
-            <generic-badge tone="magenta" appearance="outline" size="sm">
-              {{ appeal().detectedCategory }}
-            </generic-badge>
-            <generic-badge [tone]="severityTone()" appearance="solid" size="sm">
-              {{ severityLabel() }}
-            </generic-badge>
-          </div>
         </div>
       </header>
 
@@ -85,11 +103,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
             [attr.aria-controls]="'context-visor-' + appeal().appealId"
             (click)="toggleContext()"
           >
-            {{
-              isContextExpanded()
-                ? '▲ Ocultar contexto adyacente'
-                : '▼ Ver contexto adyacente (mensaje anterior y posterior)'
-            }}
+            {{ isContextExpanded() ? 'Ocultar contexto' : 'Ver contexto de la conversación' }}
           </generic-button>
         </div>
 
@@ -143,29 +157,49 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
       <!-- Action Footer: Aceptar / Rechazar -->
       <footer class="appeal-card__actions">
-        <generic-button variant="success" size="md" type="button" (click)="onAccept()">
+        <generic-button
+          variant="success"
+          size="md"
+          type="button"
+          [ariaExpanded]="activeAction() === 'ACCEPTED'"
+          (click)="onAccept()"
+        >
           Dejar pasar
         </generic-button>
 
-        <generic-button variant="danger" size="md" type="button" (click)="onReject()">
+        <generic-button
+          variant="danger"
+          size="md"
+          type="button"
+          [ariaExpanded]="activeAction() === 'REJECTED'"
+          (click)="onReject()"
+        >
           Bloquear
         </generic-button>
       </footer>
+
+      <!-- Verdict form, opened in place by the page when a verdict is picked (T06). -->
+      <ng-content />
     </article>
   `,
   styles: `
     :host {
       display: block;
+      min-width: 0;
       margin-bottom: 1.25rem;
     }
 
     .appeal-card {
-      padding: 1.25rem;
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+      padding: 0.75rem 0.85rem;
+      overflow-wrap: anywhere;
       border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: var(--radius-card, 0.5rem);
       background: var(--bg-surface, var(--tpi-surface));
       color: var(--text-primary, var(--tpi-text));
-      text-align: center;
+      text-align: start;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
       transition:
         border-color 0.2s ease,
@@ -181,9 +215,9 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 1rem;
-      padding-bottom: 1rem;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.5rem;
       border-bottom: 1px solid var(--tpi-border, #374151);
     }
 
@@ -220,8 +254,9 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
     .appeal-card__meta {
       display: flex;
-      flex-direction: column;
-      align-items: flex-end;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
       gap: 0.35rem;
     }
 
@@ -232,14 +267,16 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
     .appeal-card__badges {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       align-items: center;
       gap: 0.5rem;
     }
 
     .appeal-card__content {
       display: grid;
-      gap: 1rem;
-      margin-top: 1rem;
+      gap: 0.65rem;
+      margin-top: 0.65rem;
     }
 
     .appeal-card__section-label {
@@ -298,7 +335,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
     .appeal-card__context-toggle-row {
       display: flex;
-      justify-content: flex-start;
+      justify-content: center;
     }
 
     .appeal-card__context-body {
@@ -353,12 +390,15 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
     .appeal-card__actions {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      margin-top: 1.25rem;
-      padding-top: 1rem;
+      align-items: stretch;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--tpi-border, #374151);
+    }
+
+    .appeal-card__actions > * {
+      flex: 1 1 8rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -366,6 +406,9 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 export class AppealCardComponent {
   /** The appeal queue item to display. */
   readonly appeal = input.required<AppealQueueItem>();
+
+  /** Verdict whose form is open inside this card, or null when none is. */
+  readonly activeAction = input<'ACCEPTED' | 'REJECTED' | null>(null);
 
   /** Emits when the professor clicks "Aceptar (Habilitar)". */
   readonly accept = output<AppealQueueItem>();
@@ -390,29 +433,36 @@ export class AppealCardComponent {
   readonly severityTone = computed<ArcadeTone>(() => {
     const sev = (this.appeal().severity ?? '').toUpperCase();
     if (sev === 'HIGH') {
-      return 'red';
+      return 'danger';
     }
     if (sev === 'MEDIUM') {
       return 'gold';
     }
-    return 'cyan';
+    return 'primary';
   });
 
-  /** Localized label for severity badge. */
+  readonly placeholderName = computed(() => isPlaceholderPersonName(this.appeal().studentName));
+
+  /** Category the moderation service reported. GENERAL is a placeholder, not a verdict. */
+  readonly categoryText = computed(() => {
+    const code = (this.appeal().detectedCategory ?? '').trim().toUpperCase();
+    if (!code || code === 'GENERAL') return null;
+    return CATEGORY_LABELS[code] ?? this.appeal().detectedCategory.trim();
+  });
+
+  /** Localized label for severity badge. Hidden when the category was not reported. */
   readonly severityLabel = computed(() => {
+    if (!this.categoryText()) return '';
     const sev = (this.appeal().severity ?? '').toUpperCase();
-    if (sev === 'HIGH') {
-      return 'Severidad Alta';
-    }
-    if (sev === 'MEDIUM') {
-      return 'Severidad Media';
-    }
-    return 'Severidad Baja';
+    if (sev === 'HIGH') return 'Alta';
+    if (sev === 'LOW') return 'Baja';
+    if (sev === 'MEDIUM') return 'Media';
+    return '';
   });
 
   /** Accessible label for the entire article. */
   readonly cardAriaLabel = computed(() => {
-    return `Apelación de ${this.appeal().studentName}, legajo ${this.appeal().studentLegajo}, categoría ${this.appeal().detectedCategory}`;
+    return `Apelación de ${this.appeal().studentName}`;
   });
 
   /** Toggles the adjacent context visibility. */

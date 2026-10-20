@@ -1,0 +1,231 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { EMPTY, Observable, expand, map, of, reduce, tap } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+import { I18nPort } from '../../../../core/i18n';
+
+import { MyAttempt, MyAttemptsWirePage } from '../../data-access/my-attempts.models';
+import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
+import {
+  ChallengeAttemptList,
+  ChallengeProgress,
+  Correction,
+  CourseProgressWirePage,
+  MotorAttemptResult,
+  ReviewRef,
+  SubmissionFiles,
+  SubmissionMetadata,
+} from './attempt-feedback.models';
+import { attemptsOfChallenge, toNumber } from './attempt-feedback.rules';
+import { AiEvaluation } from './ai-evaluation.models';
+
+/** Motor's largest page for both listings. */
+const PAGE_SIZE = 48;
+/** Upper bound of pages read while looking for one challenge, so the loop always ends. */
+const MAX_PAGES = 20;
+const CACHE_TTL_MS = 30_000;
+const MAX_CACHED_READS = 48;
+
+const encode = (value: string): string => encodeURIComponent(value);
+
+/**
+ * Data source of the practical review screen. The page talks only to this service, so the day
+ * Motor publishes a composed review endpoint the sources below change here and nowhere else.
+ *
+ * v1 sources (no new Motor endpoint):
+ * - Motor: the student's own attempt list, the attempt result and the course progress.
+ * - Practical, through the gateway: the correction, the submission metadata and its files.
+ *
+ * Known limitations of v1:
+ * - The correction read is the latest one (`/correction`). If the attempt was corrected again,
+ *   it may not be the one behind the grade Motor shows, until Motor stores the `correction_id`
+ *   it received. The screen shows `evaluatedAt` next to the feedback so the student can tell.
+ * - Motor exposes no field that says which attempt is the one that counts, so this service does
+ *   not compute it; it only passes along the counted score of the challenge when Motor sends it.
+ *
+ * Practical travels snake_case, so every request goes through the shared case converter.
+ */
+@Injectable({ providedIn: 'root' })
+export class AttemptFeedbackService {
+  private readonly http = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
+  /** Page-scoped, short-lived snapshots; never persisted or shared between signed-in people. */
+  private readonly cache = new Map<string, { value: unknown; expiresAt: number }>();
+
+  clearCache(): void {
+    this.cache.clear();
+  }
+
+  /** Read on demand through Practical; service credentials never reach the browser. */
+  aiEvaluation(attemptId: () => string | undefined): HttpResourceRef<AiEvaluation | undefined> {
+    return this.http.resource<AiEvaluation>(() => {
+      const id = attemptId();
+      return id
+        ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`
+        : undefined;
+    });
+  }
+
+  private remember<T>(
+    key: string,
+    load: () => Observable<T>,
+    cacheable: (value: T) => boolean = () => true,
+  ): Observable<T> {
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > Date.now()) return of(cached.value as T);
+    this.cache.delete(key);
+    return load().pipe(
+      tap(value => {
+        if (!cacheable(value)) return;
+        if (this.cache.size >= MAX_CACHED_READS) {
+          const oldest = this.cache.keys().next().value;
+          if (oldest !== undefined) this.cache.delete(oldest);
+        }
+        this.cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
+      }),
+    );
+  }
+
+  /** Academic result of the attempt (Motor). 404/403 mean it is not available to this student. */
+  result(ref: () => ReviewRef | undefined): ResourceRef<MotorAttemptResult | undefined> {
+    return rxResource({
+      params: ref,
+      stream: ({ params }) =>
+        this.remember(
+          `result:${params.challengeId}:${params.attemptId}`,
+          () =>
+            this.http.get<MotorAttemptResult>(
+              `/engine-challenge/challenges/${encode(params.challengeId)}/intentos/${encode(params.attemptId)}`,
+            ),
+          value => value.status === 'COMPLETED',
+        ),
+    });
+  }
+
+  /**
+   * Latest correction of the attempt (Practical). Sends the UI language as `Accept-Language`
+   * on this request only, and reads the language signal inside the request so a language
+   * change reads the same stored correction again in the new language.
+   */
+  correction(attemptId: () => string | undefined): ResourceRef<Correction | undefined> {
+    return rxResource({
+      params: () => {
+        const id = attemptId();
+        return id ? { id, locale: this.i18n.locale() } : undefined;
+      },
+      stream: ({ params }) =>
+        this.remember(
+          `correction:${params.id}:${params.locale}`,
+          () =>
+            this.http.get<Correction>(
+              `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params.id)}/correction`,
+              { headers: { 'Accept-Language': params.locale } },
+            ),
+          value => value.status === 'COMPLETED',
+        ),
+    });
+  }
+
+  /** Metadata of the frozen submission (Practical). Independent of the correction and of Git. */
+  submission(attemptId: () => string | undefined): ResourceRef<SubmissionMetadata | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`submission:${params}`, () =>
+          this.http.get<SubmissionMetadata>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission`,
+          ),
+        ),
+    });
+  }
+
+  /** Files of the frozen submission (Practical). Read-only text; loaded only on demand. */
+  files(attemptId: () => string | undefined): ResourceRef<SubmissionFiles | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`files:${params}`, () =>
+          this.http.get<SubmissionFiles>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/files`,
+          ),
+        ),
+    });
+  }
+
+  /**
+   * The student's practical attempts of one challenge, read from the own-attempt list and
+   * filtered by challenge and course. `null` when the list has none for that pair.
+   */
+  challengeAttempts(
+    target: () => { challengeId: string; courseId: string } | undefined,
+  ): ResourceRef<ChallengeAttemptList | null | undefined> {
+    return rxResource({
+      params: target,
+      stream: ({ params }) =>
+        this.remember(`history:${params.courseId}:${params.challengeId}`, () =>
+          this.allOwnAttempts().pipe(
+            map(attempts => attemptsOfChallenge(attempts, params.challengeId, params.courseId)),
+          ),
+        ),
+    });
+  }
+
+  /**
+   * Attempts left and counted score of the challenge, from Motor's course progress. `null`
+   * when the progress does not list the challenge.
+   */
+  progress(
+    target: () => { courseId: string; challengeId: string } | undefined,
+  ): ResourceRef<ChallengeProgress | null | undefined> {
+    return rxResource({
+      params: target,
+      stream: ({ params }) =>
+        this.remember(`progress:${params.courseId}:${params.challengeId}`, () =>
+          this.courseProgress(params.courseId).pipe(
+            map(rows => {
+              const row = rows.find(item => item.challengeId === params.challengeId);
+              return row
+                ? {
+                    attemptsUsed: toNumber(row.attemptsUsed),
+                    attemptsLeft: toNumber(row.attemptsLeft),
+                    countedScore: toNumber(row.countedScore),
+                  }
+                : null;
+            }),
+          ),
+        ),
+    });
+  }
+
+  private allOwnAttempts(): Observable<MyAttempt[]> {
+    const page = (index: number): Observable<MyAttemptsWirePage> =>
+      this.http.get<MyAttemptsWirePage>(
+        `/engine-challenge/attempts/me?page=${index}&size=${PAGE_SIZE}&type=PRACTICAL`,
+      );
+    return page(0).pipe(
+      expand(current =>
+        current.page + 1 < current.totalPages && current.page + 1 < MAX_PAGES
+          ? page(current.page + 1)
+          : EMPTY,
+      ),
+      reduce((all: MyAttempt[], current) => [...all, ...current.content], []),
+    );
+  }
+
+  private courseProgress(courseId: string): Observable<CourseProgressWirePage['content']> {
+    const page = (index: number): Observable<CourseProgressWirePage> =>
+      this.http.get<CourseProgressWirePage>(
+        `/engine-challenge/courses/${encode(courseId)}/progress?page=${index}&size=${PAGE_SIZE}`,
+      );
+    return page(0).pipe(
+      expand(current =>
+        current.page + 1 < current.totalPages && current.page + 1 < MAX_PAGES
+          ? page(current.page + 1)
+          : EMPTY,
+      ),
+      reduce((all: CourseProgressWirePage['content'], current) => [...all, ...current.content], []),
+    );
+  }
+}

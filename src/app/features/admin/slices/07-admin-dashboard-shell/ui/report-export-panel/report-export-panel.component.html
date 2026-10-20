@@ -8,11 +8,9 @@
   @if (readyJob(); as ready) {
     <!-- Live region: the notice appears while the admin may be looking elsewhere (#299). -->
     <div class="ready-notice" role="status" aria-live="polite">
-      <generic-callout tone="success" title="Tu archivo está listo">
+      <generic-callout tone="success" [title]="'Tu archivo está listo'">
         <p>
-          {{ reportLabel(ready) }} · {{ ready.courseId ?? 'Toda la plataforma' }} ({{
-            ready.format
-          }})
+          {{ reportLabel(ready) }} · {{ courseLabel(ready.courseId) }} ({{ ready.format }})
           @if (ready.expiresAt) {
             · disponible hasta el {{ ready.expiresAt | date: 'dd/MM HH:mm' }}
           }
@@ -42,15 +40,13 @@
       (valueChange)="onTypeChange($event)"
     />
 
-    <generic-input
-      [label]="
-        'Curso ' + (courseRequired() ? '(obligatorio)' : '(opcional: vacío es toda la plataforma)')
-      "
-      placeholder="CURS-2W2"
+    <app-course-picker
+      label="Curso"
+      [allowAll]="!courseRequired()"
       [required]="courseRequired()"
       [error]="courseError() ?? ''"
       [value]="courseId()"
-      (valueChange)="onCourseInput($event)"
+      (valueChange)="onCourseChange($event)"
     />
 
     @if (formatOptions.length > 1) {
@@ -78,7 +74,7 @@
   </form>
 
   @if (error(); as message) {
-    <generic-callout tone="danger" title="No se pudo completar el export">
+    <generic-callout tone="danger" [title]="'No se pudo completar el export'">
       <p>{{ message }}</p>
     </generic-callout>
   }
@@ -88,9 +84,7 @@
       @for (job of jobs(); track job.jobId) {
         <li class="job">
           <div class="job-info">
-            <span class="job-name">
-              {{ reportLabel(job) }} · {{ job.courseId ?? 'Toda la plataforma' }}
-            </span>
+            <span class="job-name">{{ reportLabel(job) }} · {{ courseLabel(job.courseId) }}</span>
             @if (job.status === 'COMPLETED' && job.expiresAt) {
               <small class="job-detail">
                 Disponible hasta el {{ job.expiresAt | date: 'dd/MM HH:mm' }}

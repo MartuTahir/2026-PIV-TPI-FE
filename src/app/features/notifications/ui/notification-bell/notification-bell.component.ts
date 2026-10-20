@@ -1,12 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
-  viewChild,
+  signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -14,15 +14,24 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericPopover,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
+import { isPlaceholderPersonName, joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
-import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
+import {
+  chatNotificationAuthorId,
+  chatNotificationTitle,
+  visibleNoticeBody,
+} from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { categoryLabel } from '../../data-access/notification-category-label';
 import {
@@ -36,8 +45,43 @@ import { NotificationFiltersComponent } from '../notification-filters/notificati
 const PANEL_PAGE_SIZE = 20;
 const HISTORY_ROUTE = '/notifications';
 
+/** Item texts the panel clamps to two lines. */
+const CLAMPED_TEXT = '.bell-clamp';
+
+/** Whether a rendered item has a title or body cut by the two-line clamp. */
+export function isClamped(item: Element): boolean {
+  return [...item.querySelectorAll<HTMLElement>(CLAMPED_TEXT)].some(
+    text => text.scrollHeight > text.clientHeight + 1,
+  );
+}
+
+/** Items in the lower half of the panel open their full card upwards, so it stays visible. */
+function opensAbove(item: Element): boolean {
+  const panel = item.closest('.bell-panel');
+  if (!panel) return false;
+  const itemBox = item.getBoundingClientRect();
+  const panelBox = panel.getBoundingClientRect();
+  return itemBox.top - panelBox.top > panelBox.bottom - itemBox.bottom;
+}
+
+/** Focus that came from the keyboard; a mouse click already shows the card through hover. */
+function isKeyboardFocus(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
+/** Item whose full text floats over the list, and whether it opens upwards. */
+interface PeekState {
+  readonly id: string;
+  readonly above: boolean;
+}
+
 /**
- * Bell trigger and floating history panel, with the compact filters.
+ * Bell trigger and floating history panel, with the compact filters. The kit GenericPopover
+ * anchors the panel and handles Escape, outside clicks and the focus return to the bell.
  * Mount it from the shell when the navbar is allowed to change.
  */
 @Component({
@@ -47,15 +91,16 @@ const HISTORY_ROUTE = '/notifications';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
+    GenericPopover,
     GenericSpinner,
+    NgTemplateOutlet,
+    CountBubbleDirective,
     NotificationFiltersComponent,
     TPipe,
   ],
   providers: [UserLookupService],
-  host: {
-    '(document:keydown)': 'onEscape($event)',
-  },
   templateUrl: './notification-bell.component.html',
   styleUrl: './notification-bell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,7 +111,21 @@ export class NotificationBellComponent {
   private readonly names = inject(UserLookupService);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
-  private readonly bellButton = viewChild.required<ElementRef<HTMLButtonElement>>('bellButton');
+
+  /**
+   * Chat notices stay in the list only for a role that has the panel. Anyone else
+   * would have nowhere to open them.
+   */
+  protected readonly visibleNotifications = computed(() => {
+    const items = this.service.notifications();
+    return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
+  });
+
+  /**
+   * Full card of a clamped item, shown over the list while the pointer is on the item or the
+   * item has keyboard focus.
+   */
+  protected readonly peek = signal<PeekState | null>(null);
 
   /** The panel shows a list narrowed by the user, so "empty" means "nothing matches". */
   protected readonly isFiltered = computed(() => hasActiveFilters(this.service.filters()));
@@ -109,24 +168,25 @@ export class NotificationBellComponent {
     return this.service.isPanelOpen();
   }
 
-  /** Closes the open panel and returns focus to the bell (BDD scenario 3). */
-  onEscape(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || !this.isPanelOpen()) {
-      return;
-    }
-    event.preventDefault();
-    this.service.closePanel();
-    this.bellButton().nativeElement.focus();
-  }
-
-  toggle(): void {
-    if (this.service.isPanelOpen()) {
+  /**
+   * Follows the popover: opening loads the first page and the categories; closing (the bell,
+   * Escape or a click outside, which also returns the focus to the bell) closes the panel.
+   */
+  onOpenChange(open: boolean): void {
+    this.peek.set(null);
+    if (!open) {
       this.service.closePanel();
       return;
     }
+    if (this.service.isPanelOpen()) return;
     this.service.openPanel();
     this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
     this.service.fetchCategories();
+  }
+
+  /** Asks again for the first page after a failed load. */
+  retry(): void {
+    this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
   }
 
   loadMore(): void {
@@ -147,14 +207,17 @@ export class NotificationBellComponent {
     void this.router.navigateByUrl(HISTORY_ROUTE);
   }
 
+  itemBody(item: UserNotification): string {
+    return visibleNoticeBody(item.body);
+  }
+
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
-    if (!authorId) {
-      return item.title;
-    }
-    const person = this.names.users().get(authorId);
-    const name = person ? `${person.firstNames} ${person.lastNames}`.trim() : null;
-    return chatNotificationTitle(item.title, name);
+    const person = authorId ? this.names.users().get(authorId) : undefined;
+    const name = person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    const title = chatNotificationTitle(item.title, name, item.notificationType);
+    if (name && isPlaceholderPersonName(title)) return name;
+    return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
   /** Category name of an item, or null while the categories are not loaded. */
@@ -162,11 +225,35 @@ export class NotificationBellComponent {
     return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
   }
 
+  /** Shows the full card of an item whose title or body is cut. */
+  showPeek(item: UserNotification, event: Event): void {
+    const element = event.currentTarget;
+    if (!(element instanceof Element)) return;
+    if (event.type === 'focus' && !isKeyboardFocus(element)) return;
+    if (!isClamped(element)) {
+      this.peek.set(null);
+      return;
+    }
+    this.peek.set({ id: item.id, above: opensAbove(element) });
+  }
+
+  hidePeek(item: UserNotification): void {
+    if (this.peek()?.id === item.id) {
+      this.peek.set(null);
+    }
+  }
+
   openItem(item: UserNotification): void {
+    this.peek.set(null);
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    // A chat notification opens the floating chat panel on its conversation, not the full page.
-    if (item.targetUrl && !this.chatPanel.openFromUrl(item.targetUrl)) {
+    // A chat notice opens this panel on its conversation, including the mentioned message.
+    // A role without the panel never reaches this click: those notices are not listed.
+    if (
+      item.targetUrl &&
+      !this.chatPanel.openFromUrl(item.targetUrl) &&
+      !isChatUrl(item.targetUrl)
+    ) {
       void this.router.navigateByUrl(item.targetUrl);
     }
   }

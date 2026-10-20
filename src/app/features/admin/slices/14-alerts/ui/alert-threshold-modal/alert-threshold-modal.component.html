@@ -1,98 +1,101 @@
-<!-- Side panel beside the thresholds table, as on the users list and the parameter catalog:
-     the table stays visible while a threshold is edited. The form wraps the whole panel so
-     the footer button submits it. -->
+<!-- The form opens in a drawer over the page, for creating and for editing a threshold. Its footer
+     buttons are outside the <form>, so the save button calls onSave() itself; Enter in a field
+     still submits the form. -->
 @if (isOpen()) {
-  <form class="panel-form" (submit)="$event.preventDefault(); onSave()">
-    <app-side-panel
-      [heading]="initialThreshold() ? 'Editar umbral de alerta' : 'Nuevo umbral de alerta'"
-      [subtitle]="
-        initialThreshold()
-          ? 'Modificá los límites del umbral existente.'
-          : 'Definí un rango aceptable para activar alertas automáticas.'
-      "
-      [closeLabel]="initialThreshold() ? 'Cerrar edición del umbral' : 'Cerrar nuevo umbral'"
-      [closeDisabled]="isSaving()"
-      (closed)="modalClosed.emit()"
-    >
-      <div class="threshold-form">
-        @if (showErrors() && globalError(); as error) {
-          <generic-callout tone="danger">
-            {{ error }}
-          </generic-callout>
-        }
+  <generic-drawer
+    [open]="true"
+    [dismissable]="!isSaving()"
+    side="right"
+    size="sm"
+    [title]="initialThreshold() ? 'Editar umbral de alerta' : 'Nuevo umbral de alerta'"
+    [subtitle]="
+      initialThreshold()
+        ? 'Modificá los límites del umbral existente.'
+        : 'Definí un rango aceptable para activar alertas automáticas.'
+    "
+    [closeLabel]="initialThreshold() ? 'Cerrar edición del umbral' : 'Cerrar nuevo umbral'"
+    (closed)="modalClosed.emit()"
+  >
+    <form class="threshold-form" (submit)="$event.preventDefault(); onSave()">
+      @if (saveError(); as failure) {
+        <generic-callout tone="danger">
+          {{ failure }}
+        </generic-callout>
+      } @else if (showErrors() && globalError(); as error) {
+        <generic-callout tone="danger">
+          {{ error }}
+        </generic-callout>
+      }
 
-        <generic-select
-          label="Indicador a monitorear"
-          [options]="indicatorOptions()"
-          [disabled]="isEditing()"
-          [value]="indicator()"
-          (valueChange)="onIndicatorChange($event)"
+      <generic-select
+        label="Indicador a monitorear"
+        [options]="indicatorOptions()"
+        [disabled]="isEditing()"
+        [value]="indicator()"
+        (valueChange)="onIndicatorChange($event)"
+      />
+
+      <app-course-picker
+        label="Curso"
+        hint="Elegí «Toda la plataforma» para que el umbral valga para todos los cursos."
+        [allowAll]="true"
+        [disabled]="isEditing()"
+        [value]="courseId()"
+        (valueChange)="onCourseIdChange($event)"
+      />
+
+      <div class="form-row">
+        <generic-input
+          type="number"
+          inputmode="decimal"
+          [label]="'Límite mínimo (' + currentUnit() + ')'"
+          placeholder="Sin mínimo"
+          [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Mínimo de días'"
+          [error]="minError()"
+          [value]="minText()"
+          (valueChange)="onMinChange($event)"
         />
 
         <generic-input
-          name="courseId"
-          label="ID de curso"
-          hint="Opcional. Vacío significa global para todos los cursos."
-          placeholder="Ej: CURS-2W2"
-          [maxlength]="64"
-          [disabled]="isEditing()"
-          [error]="courseIdError()"
-          [value]="courseId()"
-          (valueChange)="onCourseIdChange($event)"
-        />
-
-        <div class="form-row">
-          <generic-input
-            type="number"
-            inputmode="decimal"
-            [label]="'Límite mínimo (' + currentUnit() + ')'"
-            placeholder="Sin mínimo"
-            [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Mínimo de días'"
-            [error]="minError()"
-            [value]="minText()"
-            (valueChange)="onMinChange($event)"
-          />
-
-          <generic-input
-            type="number"
-            inputmode="decimal"
-            [label]="'Límite máximo (' + currentUnit() + ')'"
-            placeholder="Sin máximo"
-            [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Máximo de días'"
-            [error]="maxError()"
-            [value]="maxText()"
-            (valueChange)="onMaxChange($event)"
-          />
-        </div>
-
-        <generic-switch
-          label="Umbral habilitado"
-          [checked]="enabled()"
-          (checkedChange)="enabled.set($event)"
+          type="number"
+          inputmode="decimal"
+          [label]="'Límite máximo (' + currentUnit() + ')'"
+          placeholder="Sin máximo"
+          [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Máximo de días'"
+          [error]="maxError()"
+          [value]="maxText()"
+          (valueChange)="onMaxChange($event)"
         />
       </div>
 
-      <ng-container ngProjectAs="[panelActions]">
-        <generic-button
-          variant="ghost"
-          type="button"
-          [disabled]="isSaving()"
-          (click)="modalClosed.emit()"
-        >
-          Cancelar
-        </generic-button>
-        <generic-button
-          variant="primary"
-          type="submit"
-          [disabled]="validationError() !== null || isSaving()"
-        >
-          @if (isSaving()) {
-            {{ isEditing() ? 'Guardando…' : 'Creando…' }}
-          } @else {
-            {{ isEditing() ? 'Guardar' : 'Crear umbral' }}
-          }
-        </generic-button>
-      </ng-container>
-    </app-side-panel>
-  </form>
+      <generic-switch
+        label="Umbral habilitado"
+        [checked]="enabled()"
+        (checkedChange)="enabled.set($event)"
+      />
+    </form>
+
+    <div class="drawer-actions" footer>
+      <generic-button
+        variant="ghost"
+        type="button"
+        [disabled]="isSaving()"
+        (click)="modalClosed.emit()"
+      >
+        Cancelar
+      </generic-button>
+      <generic-button
+        variant="primary"
+        type="button"
+        [disabled]="validationError() !== null || isSaving()"
+        (click)="onSave()"
+      >
+        @if (isSaving()) {
+          {{ isEditing() ? 'Guardando…' : 'Creando…' }}
+        } @else {
+          {{ isEditing() ? 'Guardar' : 'Crear umbral' }}
+        }
+      </generic-button>
+    </div>
+  </generic-drawer>
 }

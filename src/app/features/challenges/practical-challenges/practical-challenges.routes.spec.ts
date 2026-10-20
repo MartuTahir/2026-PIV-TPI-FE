@@ -115,6 +115,14 @@ describe('practical challenge authorization', () => {
     expect(deniedResult).toBeInstanceOf(UrlTree);
   });
 
+  it('asks the setup page before leaving it with unsaved work', () => {
+    const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'setup/:challengeId',
+    );
+
+    expect(setupRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
   it('mounts the Sokoban game for the student on a lazy route without a capability guard', () => {
     const sokobanRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'sokoban/:challengeId',
@@ -126,33 +134,6 @@ describe('practical challenge authorization', () => {
     expect(TestBed.runInInjectionContext(() => (sokobanRoute?.title as () => string)())).toBe(
       'Depósito — Bloques de Código',
     );
-  });
-
-  it('guards the auto-grading route with authorChallenges, configureAutoGrading, and unsavedChangesGuard', () => {
-    const route = PRACTICAL_CHALLENGES_ROUTES.find(r => r.path === 'auto-grading/:challengeId');
-    expect(route).toBeDefined();
-    expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(typeof route?.loadComponent).toBe('function');
-
-    const guards = route?.canMatch ?? [];
-    expect(guards).toHaveLength(2);
-
-    role.set('PROFESSOR');
-    expect(runGuard(guards[0])).toBe(true);
-    expect(runGuard(guards[1])).toBe(true);
-
-    for (const deniedRole of ['STUDENT', 'ADMIN'] as const) {
-      role.set(deniedRole);
-      const res0 = runGuard(guards[0]);
-      expect(res0).toBeInstanceOf(UrlTree);
-      if (!(res0 instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
-      expect(TestBed.inject(Router).serializeUrl(res0)).toBe('/dashboard');
-
-      const res1 = runGuard(guards[1]);
-      expect(res1).toBeInstanceOf(UrlTree);
-      if (!(res1 instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
-      expect(TestBed.inject(Router).serializeUrl(res1)).toBe('/dashboard');
-    }
   });
 });
 

@@ -1,4 +1,4 @@
-import type { ChatPanelTarget, PanelSearchResult } from './chat-panel.models';
+import type { ChatPanelTarget, PanelPersonRow, PanelSearchResult } from './chat-panel.models';
 import type {
   ChatUnreadBreakdown,
   Conversation,
@@ -6,8 +6,8 @@ import type {
   CourseChannel,
   DirectoryPerson,
 } from './chat.models';
-import { courseChatPeople } from './course-people.logic';
-import type { RosterPerson } from './course-people.logic';
+import { chatRole, courseChatPeople } from './course-people.logic';
+import type { CourseChatPerson, RosterPerson } from './course-people.logic';
 
 /** One course row of the floating chat panel, with its total unread count. */
 export interface PanelCourse {
@@ -228,7 +228,9 @@ export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult
   if (!needle) {
     return [];
   }
-  return courseChatPeople(args.actor, args.roster, args.offers, '')
+  return courseChatPeople(args.actor, args.roster, args.offers, '', {
+    existingPeerIds: existingPeerIds(args),
+  })
     .filter(person => queryMatches(person.name, person.legajo, needle))
     .map(person => ({
       userId: person.userId,
@@ -239,11 +241,61 @@ export function searchPeople(args: SearchPeopleArgs): readonly PanelSearchResult
       access: person.access,
       existingConversationId: existingConversationId(
         args.conversations,
-        args.courseId,
+        args.actor.role === 'ADMIN' ? null : args.courseId,
         person.userId,
       ),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+/**
+ * Everyone the actor may write to in this course, including people without a room yet.
+ * A blank search still returns the full allowed list. Unread and mute come from the
+ * room when one already exists.
+ */
+export function listPanelPeople(
+  args: SearchPeopleArgs & {
+    readonly unread: ReadonlyMap<string, number>;
+    readonly muted: ReadonlyMap<string, boolean>;
+  },
+): readonly PanelPersonRow[] {
+  const peers = existingPeerIds(args);
+  const listed = courseChatPeople(args.actor, args.roster, args.offers, args.query, {
+    existingPeerIds: peers,
+  });
+  return [...listed, ...roomsOutsideRoster(args, listed)]
+    .map(person => {
+      const conversationId = existingConversationId(
+        args.conversations,
+        args.actor.role === 'ADMIN' ? null : args.courseId,
+        person.userId,
+      );
+      return {
+        userId: person.userId,
+        name: person.name,
+        legajo: person.legajo,
+        role: person.role,
+        kind: person.kind,
+        access: person.access,
+        existingConversationId: conversationId,
+        unread: conversationId ? (args.unread.get(conversationId) ?? 0) : 0,
+        muted: conversationId ? (args.muted.get(conversationId) ?? false) : false,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'es') || a.userId.localeCompare(b.userId));
+}
+
+/** Counterparts that already share a direct room with the actor. */
+function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
+  const peers = new Set<string>();
+  for (const conversation of args.conversations) {
+    if (conversation.kind === 'GROUP') continue;
+    if (!sameCourse(args, conversation)) continue;
+    for (const memberId of conversation.memberIds) {
+      if (memberId !== args.actor.id) peers.add(memberId);
+    }
+  }
+  return peers;
 }
 
 /** Whether the name or the legajo contains the already normalised needle. */
@@ -257,16 +309,58 @@ function queryMatches(name: string, legajo: string | null, needle: string): bool
  */
 function existingConversationId(
   conversations: readonly Conversation[],
-  courseId: string,
+  courseId: string | null,
   personId: string,
 ): string | null {
   const found = conversations.find(
     conversation =>
-      conversation.courseId === courseId &&
+      (courseId === null || conversation.courseId === courseId || conversation.courseId === null) &&
       conversation.kind !== 'GROUP' &&
       conversation.memberIds.includes(personId),
   );
   return found?.id ?? null;
+}
+
+/**
+ * A room with no course id counts for the person it is with, so it is found when that
+ * person is on the roster. It does not make the room part of every course.
+ */
+function sameCourse(args: SearchPeopleArgs, conversation: Conversation): boolean {
+  if (args.actor.role === 'ADMIN') return true;
+  if (!conversation.courseId) return true;
+  return conversation.courseId === args.courseId;
+}
+
+/**
+ * People who already have a room in this course but are missing from the roster,
+ * so the professor tab can open a chat the notification already opened. Only a room
+ * the backend filed under this course qualifies: one with no course would show up in
+ * the panel of every course.
+ */
+function roomsOutsideRoster(
+  args: SearchPeopleArgs,
+  listed: readonly { userId: string }[],
+): CourseChatPerson[] {
+  const known = new Set(listed.map(person => person.userId));
+  const extras: CourseChatPerson[] = [];
+  for (const conversation of args.conversations) {
+    if (conversation.kind === 'GROUP') continue;
+    if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
+    const peerId = conversation.memberIds.find(memberId => memberId !== args.actor.id);
+    if (!peerId || known.has(peerId)) continue;
+    if (args.actor.role === 'STUDENT' && conversation.kind !== 'STUDENT_TEACHER') continue;
+    known.add(peerId);
+    const member = conversation.members?.find(row => row.userId === peerId);
+    extras.push({
+      userId: peerId,
+      name: '',
+      legajo: null,
+      role: conversation.kind === 'STUDENT_TEACHER' ? 'PROFESSOR' : chatRole(member?.role),
+      kind: conversation.kind,
+      access: conversation.access === 'HIDDEN' ? 'OPEN' : conversation.access,
+    });
+  }
+  return extras;
 }
 
 /**

@@ -93,6 +93,35 @@ describe('BottomNavComponent', () => {
       expect(moreLinks()).toHaveLength(0);
       expect(moreButton()?.getAttribute('aria-expanded')).toBe('false');
     });
+
+    it('closes the panel with Escape and returns the focus to the more button', () => {
+      document.body.appendChild(host);
+      moreButton()?.click();
+      fixture.detectChanges();
+      moreLinks()[0].focus();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(moreLinks()).toHaveLength(0);
+      expect(document.activeElement).toBe(moreButton());
+      host.remove();
+    });
+
+    it('closes the panel on a click outside the bar, and not on one inside', () => {
+      document.body.appendChild(host);
+      moreButton()?.click();
+      fixture.detectChanges();
+
+      host.querySelector<HTMLElement>('.more-panel')!.click();
+      fixture.detectChanges();
+      expect(moreLinks()).toHaveLength(1);
+
+      document.body.click();
+      fixture.detectChanges();
+      expect(moreLinks()).toHaveLength(0);
+      host.remove();
+    });
   });
 
   it('marks only the current route with aria-current', async () => {

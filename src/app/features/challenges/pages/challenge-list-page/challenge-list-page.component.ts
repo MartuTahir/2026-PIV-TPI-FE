@@ -20,6 +20,7 @@ import {
   GenericCallout,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
@@ -28,8 +29,8 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericSwitch,
-  GenericTabs,
-  GenericTabItem,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericIcon,
   GenericTitle,
   GenericViewToggle,
@@ -42,8 +43,10 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import {
   Challenge,
@@ -66,6 +69,7 @@ import {
 } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 
@@ -88,6 +92,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericEmptyState,
     GenericCallout,
     GenericButton,
+    GenericConfirmModal,
     GenericDrawer,
     OverlayFocusDirective,
     GenericButtonStyle,
@@ -96,13 +101,14 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
-    GenericTabs,
+    GenericSegmented,
     GenericIcon,
     GenericSearchField,
     GenericSelect,
     GenericPagination,
     GenericSwitch,
     GenericViewToggle,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './challenge-list-page.component.html',
@@ -118,6 +124,8 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
  * is remembered per screen.
  */
 export class ChallengeListPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketplace = inject(ChallengeMarketplaceService);
@@ -128,6 +136,11 @@ export class ChallengeListPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
+  /** Backoffice experience by difficulty, for the settings shown in the side panel. */
+  protected readonly xpByDifficulty = computed(
+    () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
+  );
   private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */
@@ -202,8 +215,18 @@ export class ChallengeListPageComponent {
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
+  /** Challenge whose archive request is in flight; another archive waits for it. */
+  readonly archivingChallengeId = signal<string | null>(null);
+  /** Outcome of the last archive request, announced above the catalog. */
+  readonly archiveFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
+  /** Draft waiting for the teacher to confirm its publication. */
+  readonly publishCandidate = signal<Challenge | null>(null);
+  readonly isPublishConfirmOpen = computed(() => this.publishCandidate() !== null);
+  /** Shared challenge waiting for the teacher to confirm its withdrawal. */
+  readonly unshareCandidate = signal<Challenge | null>(null);
+  readonly isUnshareConfirmOpen = computed(() => this.unshareCandidate() !== null);
 
   /** Filter criteria that determine result composition. Page is intentionally excluded so page changes don't discard snapshot. */
   readonly filterCriteria = computed(
@@ -397,13 +420,13 @@ export class ChallengeListPageComponent {
     });
   }
 
-  readonly statusOptions = computed<GenericTabItem[]>(() => {
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
-      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
-      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
-      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { value: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { value: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { value: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
     ];
   });
 
@@ -705,13 +728,46 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
   }
 
-  /** Publishes a draft from the catalog using the same Motor transition as the detail page. */
+  /**
+   * Asks for confirmation before publishing a draft: publication makes it visible
+   * to students and no transition brings it back to draft. The confirmation never
+   * opens while another publication is running.
+   */
+  requestPublish(challenge: Challenge): void {
+    if (!this.canPublishFromCatalog(challenge)) {
+      return;
+    }
+    this.publishCandidate.set(challenge);
+  }
+
+  /** Runs the publication the teacher just confirmed. */
+  confirmPublish(): void {
+    const challenge = this.publishCandidate();
+    this.dismissPublish();
+    if (challenge) {
+      this.publishChallenge(challenge);
+    }
+  }
+
+  /** Drops the pending publication without touching the draft. */
+  dismissPublish(): void {
+    this.publishCandidate.set(null);
+  }
+
+  private canPublishFromCatalog(challenge: Challenge): boolean {
+    return (
+      !this.publishingChallengeId() &&
+      challenge.status === 'DRAFT' &&
+      canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
+    );
+  }
+
+  /**
+   * Publishes a draft from the catalog using the same Motor transition as the detail page.
+   * The template reaches it only through `requestPublish` and its confirmation.
+   */
   publishChallenge(challenge: Challenge): void {
-    if (
-      this.publishingChallengeId() ||
-      challenge.status !== 'DRAFT' ||
-      !canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
-    ) {
+    if (!this.canPublishFromCatalog(challenge)) {
       return;
     }
 
@@ -764,9 +820,37 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/practical/edit', challenge.id]);
   }
 
+  /** Opens the archive confirmation; it never opens while another archive is running. */
   openDelete(challenge: Challenge): void {
+    if (this.archivingChallengeId()) {
+      return;
+    }
     this.selectedDeleteChallenge.set(challenge);
     this.isDeleteModalOpen.set(true);
+  }
+
+  /** The teacher confirmed the archive: the dialog closed and the request started. */
+  onArchiveStarted(): void {
+    this.archivingChallengeId.set(this.selectedDeleteChallenge()?.id ?? null);
+    this.archiveFeedback.set(null);
+  }
+
+  /** The teacher cancelled the archive confirmation. */
+  onArchiveCancelled(): void {
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
+  }
+
+  /** The archive request failed: announce why and keep the challenge as it was. */
+  onArchiveFailed(message: string): void {
+    this.archiveFeedback.set({ tone: 'danger', message });
+    this.archivingChallengeId.set(null);
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
+  }
+
+  openStudentAttempts(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
   }
 
   /** Challenges returned by Motor that match the title query. */
@@ -837,7 +921,33 @@ export class ChallengeListPageComponent {
     this.runSharing(item, () => this.marketplace.publish(item.id), 'teacherCatalog.sharing.shared');
   }
 
-  /** Withdraws a challenge from the professors' marketplace. */
+  /**
+   * Asks for confirmation before withdrawing a challenge from the marketplace,
+   * since other professors stop finding it there. Never opens while a request runs.
+   */
+  requestUnshare(item: Challenge): void {
+    if (this.sharingBusyId()) return;
+    this.unshareCandidate.set(item);
+  }
+
+  /** Runs the withdrawal the teacher just confirmed. */
+  confirmUnshare(): void {
+    const item = this.unshareCandidate();
+    this.dismissUnshare();
+    if (item) {
+      this.onUnshare(item);
+    }
+  }
+
+  /** Drops the pending withdrawal; the challenge stays shared. */
+  dismissUnshare(): void {
+    this.unshareCandidate.set(null);
+  }
+
+  /**
+   * Withdraws a challenge from the professors' marketplace.
+   * The template reaches it only through `requestUnshare` and its confirmation.
+   */
   onUnshare(item: Challenge): void {
     this.runSharing(
       item,
@@ -874,19 +984,22 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/new']);
   }
 
-  /** Opens the theoretical challenges area (quizzes, question bank, AI generator). */
-  openTheoreticalPage(): void {
-    void this.router.navigate(['/challenges/theoretical']);
-  }
-
   /** Opens the professors' shared challenge marketplace (G09-HU46). */
   openMarketplacePage(): void {
     void this.router.navigate(['/challenges/marketplace']);
   }
 
-  /** Reloads the catalog after deleting or archiving a challenge. */
+  /** Announces the archived challenge and reloads the catalog. */
   onChallengeDeleted(): void {
-    if (this.selectedChallenge()?.id === this.selectedDeleteChallenge()?.id) {
+    const archived = this.selectedDeleteChallenge();
+    if (archived) {
+      this.archiveFeedback.set({
+        tone: 'success',
+        message: this.i18n.t('challengeForm.delete.success', { title: archived.title }),
+      });
+    }
+    this.archivingChallengeId.set(null);
+    if (this.selectedChallenge()?.id === archived?.id) {
       this.closeDrawer();
     }
     this.isDeleteModalOpen.set(false);

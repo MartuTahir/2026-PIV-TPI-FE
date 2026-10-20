@@ -12,66 +12,53 @@
       </span>
     </generic-button>
 
-    <div class="top-actions-right">
-      @if (isGestor() && !isArchived()) {
-        <generic-button
-          variant="primary"
-          size="sm"
-          [attr.aria-label]="'courses.header.assignAria' | t"
-          (click)="assignProfessors.emit()"
-        >
-          {{ 'courses.header.assign' | t }}
-        </generic-button>
-      }
-
-      @if (canWrite() && !isArchived()) {
-        <generic-button
-          variant="gold"
-          size="sm"
-          [attr.aria-label]="'courses.header.vitrinaAria' | t"
-          (click)="manageVitrina.emit()"
-        >
-          {{ 'courses.header.vitrina' | t }}
-        </generic-button>
-      }
-    </div>
+    @if (showAdminMenu()) {
+      <generic-dropdown
+        [label]="'courses.header.adminMenu' | t"
+        align="right"
+        [items]="adminItems()"
+        (itemSelect)="onAdminAction($event)"
+      />
+    }
   </div>
 
-  <div class="header-grid">
-    <div class="header-left-col">
+  <div class="header-main">
+    <div class="header-identity">
       <div class="titles-row">
         @if (settings().color) {
           <span class="color-mark" [style.background]="settings().color" aria-hidden="true"></span>
         }
         <h1 class="course-title">{{ displayName() }}</h1>
-        <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">
-          <generic-badge
-            [tone]="statusInfo().tone"
-            appearance="solid"
-            size="sm"
-            [attr.aria-label]="'courses.header.statusAria' | t: { status: statusInfo().label | t }"
-          >
-            <span class="badge-content">
-              <generic-icon [name]="statusInfo().icon" [size]="14" />
-              <span>{{ statusInfo().label | t }}</span>
-            </span>
-          </generic-badge>
+        <app-help-hint [topic]="help.cohortStatus" />
+      </div>
 
-          <generic-badge
-            [tone]="isStudent() ? 'primary' : canWrite() ? 'cyan' : 'neutral'"
-            appearance="outline"
-            size="sm"
-            [attr.aria-label]="
-              (isStudent() ? 'courses.header.roleAria' : 'courses.header.permissionAria')
-                | t: { role: roleLabel() | t }
-            "
-          >
-            <span class="badge-content">
-              <generic-icon name="user" [size]="14" />
-              <span>{{ roleLabel() | t }}</span>
-            </span>
-          </generic-badge>
-        </div>
+      <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">
+        <generic-badge
+          [tone]="statusInfo().tone"
+          appearance="soft"
+          size="sm"
+          [attr.aria-label]="'courses.header.statusAria' | t: { status: statusInfo().label | t }"
+        >
+          <span class="badge-content">
+            <generic-icon [name]="statusInfo().icon" [size]="14" />
+            <span>{{ statusInfo().label | t }}</span>
+          </span>
+        </generic-badge>
+
+        <generic-badge
+          [tone]="isStudent() ? 'primary' : canWrite() ? 'cyan' : 'neutral'"
+          appearance="outline"
+          size="sm"
+          [attr.aria-label]="
+            (isStudent() ? 'courses.header.roleAria' : 'courses.header.permissionAria')
+              | t: { role: roleLabel() | t }
+          "
+        >
+          <span class="badge-content">
+            <generic-icon name="user" [size]="14" />
+            <span>{{ roleLabel() | t }}</span>
+          </span>
+        </generic-badge>
       </div>
 
       @if (longDescription()) {
@@ -116,59 +103,32 @@
       </div>
 
       @if (tutorsList().length > 0) {
-        <app-course-team-chips [members]="tutorsList()" size="md" />
-      }
-    </div>
-
-    <div class="header-right-col">
-      @if (isStudent()) {
-        <app-cohort-student-panel [stats]="studentStats()" [courseId]="cohort().id" />
-      }
-
-      @if (!isStudent() && cohort().invitationCode) {
-        <div class="invitation-card" [attr.aria-label]="'courses.header.invitationAria' | t">
-          <div class="invitation-label-row">
-            <generic-icon name="link" [size]="14" />
-            <span class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</span>
-          </div>
-          <div class="invitation-action-row">
-            <code
-              class="invitation-code"
-              [attr.aria-label]="
-                'courses.header.codeAria' | t: { code: cohort().invitationCode ?? '' }
-              "
-            >
-              {{ cohort().invitationCode }}
-            </code>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [attr.aria-label]="
-                'courses.header.copyAria' | t: { code: cohort().invitationCode ?? '' }
-              "
-              (click)="copyCode()"
-            >
-              {{ (copySuccess() ? 'courses.card.copied' : 'courses.card.copy') | t }}
-            </generic-button>
-            @if (canWrite()) {
+        <div class="team-block">
+          <div class="team-summary">
+            <generic-icon name="users" [size]="14" />
+            <span class="team-summary-text">{{ teamSummary() }}</span>
+            @if (tutorsList().length > 1) {
               <generic-button
-                variant="ghost"
+                variant="quiet"
                 size="sm"
-                [attr.aria-label]="'courses.header.regenerateAria' | t"
-                [disabled]="regenerating()"
-                (click)="regenerate.emit()"
+                [attr.aria-expanded]="teamExpanded()"
+                (click)="toggleTeam()"
               >
                 {{
-                  (regenerating() ? 'courses.header.regenerating' : 'courses.header.regenerate') | t
+                  (teamExpanded() ? 'courses.header.teamSeeLess' : 'courses.header.teamSeeAll') | t
                 }}
               </generic-button>
             }
           </div>
-          @if (regenerateError()) {
-            <p class="invitation-error" role="alert">{{ regenerateError() }}</p>
+          @if (teamExpanded()) {
+            <app-course-team-chips [members]="tutorsList()" [showLabel]="false" size="sm" />
           }
         </div>
       }
     </div>
+
+    @if (isStudent()) {
+      <app-cohort-student-panel [stats]="studentStats()" [courseId]="cohort().id" />
+    }
   </div>
 </header>

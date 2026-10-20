@@ -1,8 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  padding-block: var(--space-2) var(--space-5);
+  gap: var(--page-gap);
 }
 
 .header {

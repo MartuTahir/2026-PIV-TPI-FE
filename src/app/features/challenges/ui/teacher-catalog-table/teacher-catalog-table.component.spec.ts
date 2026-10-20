@@ -72,12 +72,14 @@ describe('TeacherCatalogTableComponent', () => {
     expect(selected as Challenge | null).toEqual(draft);
   });
 
-  it('marks title as selected when selectedChallengeId matches', async () => {
+  it('marks the open challenge row as current through the table selectedRowKey', async () => {
+    expect(element.querySelector('tr[aria-current="true"]')).toBeNull();
+
     fixture.componentRef.setInput('selectedChallengeId', draft.id);
     await fixture.whenStable();
 
-    const toggle = element.querySelector<HTMLButtonElement>('.title-toggle')!;
-    expect(toggle.classList.contains('is-selected')).toBe(true);
+    const current = element.querySelector('tr[aria-current="true"]');
+    expect(current?.querySelector('.title-toggle')?.textContent).toContain(draft.title);
   });
 
   it('exposes the panel relationship from the row trigger', async () => {
@@ -136,12 +138,12 @@ describe('TeacherCatalogTableComponent', () => {
       });
       component.onActionSelect(draft, 'publish');
       expect(publishFired).toBe(true);
-      expect(element.querySelector('.cards app-row-actions-menu')).not.toBeNull();
+      expect(element.querySelector('.cards generic-dropdown')).not.toBeNull();
     });
   });
 
   it('exposes kebab menu actions and emits authoring events', async () => {
-    const kebab = element.querySelector<HTMLButtonElement>('.kebab');
+    const kebab = element.querySelector<HTMLButtonElement>('generic-dropdown button');
     expect(kebab).not.toBeNull();
     kebab!.click();
     await fixture.whenStable();
@@ -150,6 +152,7 @@ describe('TeacherCatalogTableComponent', () => {
     expect(items.map(i => i.id)).toEqual([
       'details',
       'preview',
+      'studentAttempts',
       'edit',
       'content',
       'publish',
@@ -163,6 +166,13 @@ describe('TeacherCatalogTableComponent', () => {
     });
     component.onActionSelect(draft, 'publish');
     expect(publishFired).toBe(true);
+
+    let attemptsFired = false;
+    component.viewStudentAttempts.subscribe(() => {
+      attemptsFired = true;
+    });
+    component.onActionSelect(draft, 'studentAttempts');
+    expect(attemptsFired).toBe(true);
 
     let historyFired = false;
     component.openHistory.subscribe(() => {
@@ -204,7 +214,12 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const nonAuthorActions = component.rowActionsFor(draft);
-    expect(nonAuthorActions.map(i => i.id)).toEqual(['details', 'preview', 'history']);
+    expect(nonAuthorActions.map(i => i.id)).toEqual([
+      'details',
+      'preview',
+      'studentAttempts',
+      'history',
+    ]);
 
     fixture.componentRef.setInput('isAdmin', true);
     await fixture.whenStable();

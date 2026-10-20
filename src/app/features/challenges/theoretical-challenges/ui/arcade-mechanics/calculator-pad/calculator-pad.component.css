@@ -35,6 +35,9 @@
   width: 264px;
   max-width: 100%;
   margin: 0 auto;
+
+  /* The host that lays the pad out sets the scale: the keys and the display are small on the art's size. */
+  zoom: var(--calc-zoom, 1);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -162,14 +165,14 @@
 
 .cell {
   flex: none;
-  width: 15px;
+  width: 21px;
   height: 33px;
-  margin-left: 3px;
+  margin-left: 0;
 }
 
 .cell svg {
   display: block;
-  width: 15px;
+  width: 21px;
   height: 33px;
 }
 
@@ -246,6 +249,7 @@
 }
 
 .saved {
+  zoom: calc(1 / var(--calc-zoom, 1));
   min-height: 1.4em;
   margin: 0;
   font-size: 14px;
@@ -254,6 +258,7 @@
 }
 
 .btn {
+  zoom: calc(1 / var(--calc-zoom, 1));
   font: inherit;
   font-size: 13px;
   color: #e8e6dc;
@@ -275,6 +280,8 @@
 }
 
 .hint {
+  /* The case is drawn bigger, but the text under it keeps its own size: it has to fit under the case. */
+  zoom: calc(1 / var(--calc-zoom, 1));
   font-size: 11px;
   color: #7d7b8c;
   opacity: 0;

@@ -13,10 +13,11 @@ describe('ResolutionSpaceComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   const tabs = (): HTMLButtonElement[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.resolution-space__tab'));
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'));
 
-  const dirtyDots = (): NodeListOf<Element> =>
-    (fixture.nativeElement as HTMLElement).querySelectorAll('.resolution-space__dot');
+  /** File tabs whose label says the file has unsaved changes. */
+  const dirtyDots = (): HTMLButtonElement[] =>
+    tabs().filter(tab => tab.textContent?.includes('Con cambios sin guardar'));
 
   const files: WorkspaceFileDto[] = [
     { path: 'src/Main.java', content: 'class Main {}' },
@@ -246,19 +247,101 @@ describe('ResolutionSpaceComponent', () => {
       expect(component.confirmOpen()).toBe(false);
     });
 
-    it('does not emit or close the confirmation if changes became dirty', () => {
+    /** Buttons of the delivery confirmation: [cancel, confirm]. */
+    const dialogButtons = (): HTMLButtonElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'generic-confirm-modal button',
+        ),
+      );
+
+    it('asks for the delivery with the destructive kit confirmation and submits once confirmed', () => {
       fixture.componentRef.setInput('files', files);
       fixture.detectChanges();
       const component = fixture.componentInstance;
-      component.confirmOpen.set(true);
-      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+      component.requestSubmit();
+      fixture.detectChanges();
 
+      let emitted: WorkspaceFileDto[] | undefined;
+      component.submitRequested.subscribe(value => (emitted = value));
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+      expect(dialog?.textContent).toContain('¿Entregar el intento?');
+      expect(dialog?.textContent).toContain('Esta acción es irreversible');
+      const [cancel, confirm] = dialogButtons();
+      expect(cancel.textContent).toContain('Cancelar');
+      expect(confirm.classList).toContain('tpi-btn-danger');
+
+      confirm.click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual(files);
+      expect(component.confirmOpen()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal'),
+      ).toBeNull();
+    });
+
+    it('closes without submitting when the delivery is cancelled', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
       let emitted = false;
       component.submitRequested.subscribe(() => (emitted = true));
-      component.confirmSubmit();
+      component.requestSubmit();
+      fixture.detectChanges();
+
+      dialogButtons()[0].click();
+      fixture.detectChanges();
 
       expect(emitted).toBe(false);
-      expect(component.confirmOpen()).toBe(true);
+      expect(component.confirmOpen()).toBe(false);
+    });
+
+    it('never opens the confirmation while the snapshot cannot be submitted', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+      fixture.detectChanges();
+
+      fixture.componentInstance.requestSubmit();
+
+      expect(fixture.componentInstance.confirmOpen()).toBe(false);
+    });
+
+    it('ignores Ctrl+S while the confirmation is open, so the snapshot cannot change under it', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const saveSpy = vi.spyOn(fixture.componentInstance.saveRequested, 'emit');
+      fixture.componentInstance.requestSubmit();
+
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+
+      expect(saveSpy).not.toHaveBeenCalled();
+    });
+
+    it('drops a stale confirmation and says the entrega did not happen', () => {
+      fixture.componentRef.setInput('files', files);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.requestSubmit();
+      fixture.componentRef.setInput('dirtyPaths', ['src/Main.java']);
+      let emitted = false;
+      component.submitRequested.subscribe(() => (emitted = true));
+
+      component.confirmSubmit();
+      fixture.detectChanges();
+
+      expect(emitted).toBe(false);
+      expect(component.confirmOpen()).toBe(false);
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('generic-callout')?.textContent).toContain('No se entregó');
+
+      component.requestSubmit();
+      fixture.detectChanges();
+      expect(component.submitNotDone()).toBe(false);
     });
 
     it('routes Ctrl+S and Cmd+S through the explicit save action', () => {

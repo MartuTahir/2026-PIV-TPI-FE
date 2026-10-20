@@ -177,6 +177,40 @@ describe('TheoryQuestionAnswerComponent', () => {
 
       expect(groupName(fixture.nativeElement as HTMLElement)).toBe('¿Java es compilado?');
     });
+
+    it('names the radio group of a calculated multiple choice with the statement', () => {
+      const { fixture } = render({
+        statement: '¿Cuánto da a + b?',
+        type: 'CALCULATED_MULTIPLE_CHOICE',
+        payload: { values: { a: 1, b: 2 }, options: [3, 4] },
+      });
+
+      expect(groupName(fixture.nativeElement as HTMLElement)).toBe('¿Cuánto da a + b?');
+    });
+  });
+
+  describe('name of each select (a11y)', () => {
+    it('names the select of each gap of a missing word question', () => {
+      const { fixture } = render({
+        type: 'MISSING_WORD',
+        payload: { text: 'Java ___ y ___', gaps: [{ options: ['a', 'b'] }, { options: ['c'] }] },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('select[aria-label="Hueco 1"]')).not.toBeNull();
+      expect(el.querySelector('select[aria-label="Hueco 2"]')).not.toBeNull();
+    });
+
+    it('names the select of each matching row by its left item', () => {
+      const { fixture } = render({
+        type: 'MATCHING',
+        payload: { left: ['HTTP', 'SSH'], right: ['80', '22'] },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('select[aria-label="Pareja de HTTP"]')).not.toBeNull();
+      expect(el.querySelector('generic-select[aria-label]')).toBeNull();
+    });
   });
 
   describe('points in the scale of the content (HU71)', () => {
@@ -284,9 +318,10 @@ describe('TheoryQuestionAnswerComponent', () => {
       fixture: ComponentFixture<TheoryQuestionAnswerComponent>,
       number: number,
     ): HTMLElement => {
-      const element = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        `[aria-label="Hueco ${number}"]`,
-      );
+      // Selects name their own `<select>`; inputs still carry the name on the kit host.
+      const element = (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`)
+        ?.closest<HTMLElement>('generic-select, generic-input');
       if (!element) {
         throw new Error(`Hueco ${number} not found`);
       }
@@ -302,7 +337,7 @@ describe('TheoryQuestionAnswerComponent', () => {
       expect(blank(fixture, 1).querySelector('select')).not.toBeNull();
       expect(blank(fixture, 2).querySelector('input')).not.toBeNull();
       expect(blank(fixture, 3).querySelector('select')).not.toBeNull();
-      expect(blank(fixture, 4).querySelector('input[type="number"]')).not.toBeNull();
+      expect(blank(fixture, 4).querySelector('input[inputmode="decimal"]')).not.toBeNull();
     });
 
     it('asks to pick an option with its accent: "Elegí" (H8)', () => {
@@ -418,7 +453,7 @@ describe('TheoryQuestionAnswerComponent', () => {
 
       expect(el.textContent).toContain('b = 7');
       expect(el.textContent).toContain('h = 3');
-      expect(el.querySelector('input[type="number"]')).not.toBeNull();
+      expect(el.querySelector('input[inputmode="decimal"]')).not.toBeNull();
     });
 
     it.each(['CALCULATED', 'CALCULATED_SIMPLE'])('answers %s with its number, as {value}', type => {
@@ -429,13 +464,31 @@ describe('TheoryQuestionAnswerComponent', () => {
       });
 
       const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-        'input[type="number"]',
+        'input[inputmode="decimal"]',
       )!;
       input.value = '21';
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
       expect(emitted).toEqual({ value: 21 });
+    });
+
+    it('takes a decimal comma as a point: the field is text, so the browser does not drop it', () => {
+      const { fixture, component } = render({ type: 'NUMERIC', payload: {} });
+      let emitted: unknown;
+      component.response.subscribe(value => {
+        emitted = value;
+      });
+
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[inputmode="decimal"]',
+      )!;
+      expect(input.type).toBe('text');
+      input.value = '12,5';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(emitted).toEqual({ value: 12.5 });
     });
 
     it('shows the options with two decimals, and answers the chosen one as {selectedIndex}', () => {

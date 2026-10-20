@@ -17,13 +17,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericCard,
-  GenericSwitch,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericCard, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
@@ -57,31 +51,6 @@ interface SocialRow {
   href: string | null;
 }
 
-/** One access timestamp: how long ago, plus the exact local date. */
-interface AccessMoment {
-  relative: string;
-  exact: string;
-}
-
-const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
-  ['week', 7 * 24 * 3600],
-  ['day', 24 * 3600],
-  ['hour', 3600],
-  ['minute', 60],
-];
-
-/** "2 hours ago" in the given locale; under a minute reads as "now". */
-function formatRelative(date: Date, locale: string, now: number): string {
-  const seconds = Math.round((date.getTime() - now) / 1000);
-  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const match = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size);
-  return match
-    ? formatter.format(Math.trunc(seconds / match[1]), match[0])
-    : formatter.format(0, 'second');
-}
-
 /** Current time in an IANA zone, or `null` when the browser does not know the zone. */
 function localTime(timeZone: string | null, locale: string, now: number): string | null {
   if (!timeZone) return null;
@@ -96,7 +65,7 @@ function localTime(timeZone: string | null, locale: string, now: number): string
   }
 }
 
-/** How often the clock below ticks: the relative dates and the local time it feeds never need finer. */
+/** How often the clock below ticks: the local time it feeds never needs finer. */
 const CLOCK_INTERVAL_MS = 60_000;
 
 /**
@@ -113,7 +82,6 @@ const CLOCK_INTERVAL_MS = 60_000;
     GenericCallout,
     GenericCard,
     GenericSwitch,
-    GenericTitle,
     TPipe,
     SocialNetworkIconComponent,
   ],
@@ -128,13 +96,10 @@ export class ProfileDetailsCardComponent {
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
-  /** Shows the "view access history" link. The page turns it off while the history is hidden. */
-  readonly historyEnabled = input(true);
   readonly saving = input(false);
   readonly errorMessage = input<string | null>(null);
 
   readonly editRequested = output<void>();
-  readonly historyRequested = output<void>();
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
@@ -217,14 +182,6 @@ export class ProfileDetailsCardComponent {
         wide: true,
       },
     ];
-  });
-
-  /** Last and first access; `null` when the user has never signed in. */
-  protected readonly activity = computed(() => {
-    const { lastAccessAt, firstAccessAt } = this.details();
-    const last = this.accessMoment(lastAccessAt);
-    const first = this.accessMoment(firstAccessAt);
-    return last || first ? { last, first } : null;
   });
 
   protected readonly socialRows = computed(() => networkRows(this.details().socialLinks));
@@ -320,17 +277,6 @@ export class ProfileDetailsCardComponent {
     }
     if (containsHtml(value)) return this.i18n.t('profile.details.errors.html');
     return '';
-  }
-
-  private accessMoment(value: string | null): AccessMoment | null {
-    if (!value) return null;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return null;
-    const locale = this.locale();
-    return {
-      relative: formatRelative(date, locale, this.clock()),
-      exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
-    };
   }
 }
 

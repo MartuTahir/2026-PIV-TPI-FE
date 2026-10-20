@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
@@ -33,7 +33,7 @@ interface NodeRow {
 @Component({
   selector: 'app-unit-node-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GenericBadge, TPipe],
+  imports: [RouterLink, GenericBadge, GenericIcon, TPipe],
   styles: `
     .node-list {
       display: flex;
@@ -73,6 +73,9 @@ interface NodeRow {
       flex-grow: 1;
       flex-direction: column;
       gap: var(--space-1);
+      /* Long titles (file names) must wrap inside the row instead of overflowing the panel */
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .node-title {
       font-size: 0.875rem;
@@ -81,6 +84,15 @@ interface NodeRow {
     .node-meta {
       font-size: 0.75rem;
       color: var(--text-muted);
+    }
+    /* Text cue for the current node: its border alone matches hover and focus. */
+    .node-here {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-primary);
     }
     .node-reason {
       font-size: 0.75rem;
@@ -113,6 +125,12 @@ interface NodeRow {
               <span class="node-main">
                 <span class="node-title">{{ row.title }}</span>
                 <span class="node-meta">{{ row.meta }}</span>
+                @if (row.selected) {
+                  <span class="node-here">
+                    <generic-icon name="map" [size]="12" />
+                    {{ 'unitNodeList.here' | t }}
+                  </span>
+                }
               </span>
               <generic-badge [tone]="row.statusTone" size="sm">{{ row.statusLabel }}</generic-badge>
             </a>

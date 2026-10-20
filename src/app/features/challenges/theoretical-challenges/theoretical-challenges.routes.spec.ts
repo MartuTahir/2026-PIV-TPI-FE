@@ -6,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 const EXPECTED_TITLES: Record<string, string> = {
@@ -91,6 +92,19 @@ describe('theoretical challenge authorization', () => {
     expect(guardedRedirects).toEqual([]);
   });
 
+  it('lands the empty path on the pending corrections, the only tab left (HU36)', () => {
+    const root = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === '');
+
+    expect(root?.redirectTo).toBe('corrections');
+  });
+
+  it('keeps the AI generator routes unmounted while it is hidden (HU85, HU86/HU87)', () => {
+    const paths = THEORETICAL_CHALLENGES_ROUTES.map(route => route.path);
+
+    expect(paths).not.toContain('generator');
+    expect(paths).not.toContain('generator/:cohortId/requests/:requestId');
+  });
+
   it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
     const shortcut = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === 'quizzes/new');
     const authoring = THEORETICAL_CHALLENGES_ROUTES.find(
@@ -99,5 +113,13 @@ describe('theoretical challenge authorization', () => {
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
     expect(authoring?.canActivate?.length).toBe(1);
+  });
+
+  it('asks before leaving the question editor with unsaved edits (HU59)', () => {
+    for (const path of ['questions/new', 'questions/:itemId/edit']) {
+      const route = THEORETICAL_CHALLENGES_ROUTES.find(candidate => candidate.path === path);
+
+      expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
+    }
   });
 });

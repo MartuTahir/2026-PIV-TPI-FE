@@ -72,6 +72,16 @@ describe('AttendanceStartPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('explains the QR attendance next to the title of its card only', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = [...host.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Asistencia con QR']);
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('creates the class and opens the list when there is none today', () => {
     buttonWithText('Abrir lista').click();
     fixture.detectChanges();
@@ -120,11 +130,11 @@ describe('AttendanceStartPageComponent', () => {
     });
   });
 
-  it('opens a QR class and goes to its panel', () => {
+  it('opens a QR class labelled "QR" and goes to its panel', () => {
     buttonWithText('Iniciar clase con QR').click();
     fixture.detectChanges();
 
-    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR' });
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR', label: 'QR' });
     expect(router.navigate).toHaveBeenCalledWith([
       '/courses',
       'cohort-1',
@@ -141,7 +151,7 @@ describe('AttendanceStartPageComponent', () => {
     fixture.detectChanges();
 
     expect(document.body.textContent).not.toContain('Ya hay una clase hoy');
-    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR' });
+    expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'QR', label: 'QR' });
   });
 
   it('continues with the existing QR class when there is one', () => {

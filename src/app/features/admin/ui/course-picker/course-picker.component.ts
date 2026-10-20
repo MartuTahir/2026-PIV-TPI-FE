@@ -1,0 +1,217 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  LOCALE_ID,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+} from '@angular/core';
+
+import { I18nPort } from '../../../../core/i18n';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../data-access/admin-course-catalog.service';
+import { CourseLookupService, shortCourseId } from '../../data-access/course-lookup.service';
+import { cohortStatusAndDates } from '../../slices/16-teacher-panel/data-access/teacher-panel.view';
+import {
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../../shared/ui/searchable-select/searchable-select.component';
+
+/** Value of the "whole platform" option: no course at all. */
+export const ALL_COURSES = '';
+
+/** A course the picker offers, with what it needs to be named and told apart from another. */
+interface PickerCourse {
+  id: string;
+  name: string;
+  /** Empty for a course the catalog does not have, which has no dates to show. */
+  startDate: string;
+  entry: CourseCatalogEntry | null;
+}
+
+/**
+ * Picks a course by its name, the way the Backoffice overview does: a list that opens on click and
+ * narrows as the user types (case and accents ignored), always in alphabetical order. The value is
+ * the id of the course; nobody ever types or reads an identifier.
+ *
+ * The courses come from the course catalog. `restrictTo` narrows them to the ones a screen has data
+ * for, and `extraIds` adds courses the screen knows that the catalog does not list (they are named
+ * by the page's `CourseLookupService` when it has one, and offered as "unnamed course" otherwise).
+ * With `allowAll` a first option stands for the whole platform and has an empty value.
+ *
+ * Two courses with the same name are told apart by their status and dates, never by an id.
+ */
+@Component({
+  selector: 'app-course-picker',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SearchableSelectComponent],
+  template: `
+    <app-searchable-select
+      [label]="label()"
+      [placeholder]="texts().placeholder"
+      [noResultsLabel]="texts().noResults"
+      [options]="options()"
+      [value]="value()"
+      [disabled]="isDisabled()"
+      [disabledHint]="texts().noneHint"
+      [hint]="hint()"
+      [error]="error()"
+      [required]="required()"
+      [requiredLabel]="texts().required"
+      (valueChange)="valueChange.emit($event)"
+    />
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+  `,
+})
+export class CoursePickerComponent {
+  private readonly catalog = inject(AdminCourseCatalogService);
+  private readonly lookup = inject(CourseLookupService, { optional: true });
+  private readonly i18n = inject(I18nPort);
+  private readonly locale = inject(LOCALE_ID);
+
+  /** Visible name of the field. */
+  readonly label = input.required<string>();
+  /** Id of the course picked; empty for none (or for the whole platform with `allowAll`). */
+  readonly value = input('');
+  /** Offers "whole platform" first, for a field where no course is a valid answer. */
+  readonly allowAll = input(false);
+  /** Text of that option; the whole platform when empty. */
+  readonly allLabel = input('');
+  /** Ids to offer instead of every course of the catalog. */
+  readonly restrictTo = input<readonly string[] | null>(null);
+  /** Ids the screen knows besides the catalog's. */
+  readonly extraIds = input<readonly string[]>([]);
+  /**
+   * Choices that are not a course (e.g. "only the platform"), listed right after the whole-platform
+   * option. Their value is theirs to define; it is never taken for a course id.
+   */
+  readonly specialOptions = input<readonly SearchableSelectOption[]>([]);
+  readonly required = input(false);
+  readonly hint = input('');
+  readonly error = input('');
+  readonly disabled = input(false);
+
+  /** Emits the id of the course the user picks, or an empty value for the whole platform. */
+  readonly valueChange = output<string>();
+
+  /** Texts that follow the active language. */
+  protected readonly texts = computed(() => {
+    this.i18n.lang();
+    return {
+      placeholder: this.i18n.t(
+        this.courses().length === 0 && !this.allowAll()
+          ? 'admin.courseCatalog.none'
+          : 'admin.courseCatalog.search',
+      ),
+      noResults: this.i18n.t('admin.courseCatalog.noResults'),
+      noneHint: this.i18n.t('admin.courseCatalog.noneHint'),
+      required: this.i18n.t('admin.courseCatalog.required'),
+    };
+  });
+
+  /** Every course the picker offers, alphabetical. */
+  private readonly courses = computed<PickerCourse[]>(() => {
+    const inCatalog = new Map(this.catalog.entries().map(entry => [entry.id, entry]));
+    const restrictTo = this.restrictTo();
+    const ids = new Set<string>(restrictTo ?? inCatalog.keys());
+    for (const id of this.extraIds()) {
+      ids.add(id);
+    }
+    // A course picked through a link that the list does not hold still shows by its name.
+    const isSpecial = this.specialOptions().some(option => option.value === this.value());
+    if (this.value() !== '' && !isSpecial) {
+      ids.add(this.value());
+    }
+    return [...ids]
+      .map(id => {
+        const entry = inCatalog.get(id) ?? null;
+        return {
+          id,
+          name: entry?.name ?? this.lookup?.names().get(id) ?? '',
+          startDate: entry?.startDate ?? '',
+          entry,
+        };
+      })
+      .sort((a, b) => this.compare(a, b));
+  });
+
+  /** Ids the catalog cannot name, which the page's lookup is asked for. */
+  private readonly idsToLookUp = computed(() => {
+    const known = new Set(this.catalog.entries().map(entry => entry.id));
+    return this.courses()
+      .filter(course => !known.has(course.id))
+      .map(course => course.id);
+  });
+
+  readonly options = computed<SearchableSelectOption[]>(() => {
+    this.i18n.lang();
+    const unnamed = this.i18n.t('admin.courseCatalog.unnamed');
+    const labels = this.courses().map(course => course.name || unnamed);
+    const repeated = new Set(
+      labels
+        .filter(
+          (label, index) =>
+            labels.findIndex(other => other.toLowerCase() === label.toLowerCase()) !== index,
+        )
+        .map(label => label.toLowerCase()),
+    );
+    const options = this.courses().map((course, index) => ({
+      value: course.id,
+      label: repeated.has(labels[index].toLowerCase())
+        ? `${labels[index]} · ${this.tellApart(course)}`
+        : labels[index],
+    }));
+    const special = [...this.specialOptions()];
+    return this.allowAll()
+      ? [
+          {
+            value: ALL_COURSES,
+            label: this.allLabel() || this.i18n.t('admin.courseCatalog.allPlatform'),
+          },
+          ...special,
+          ...options,
+        ]
+      : [...special, ...options];
+  });
+
+  protected readonly isDisabled = computed(
+    () => this.disabled() || (this.courses().length === 0 && !this.allowAll()),
+  );
+
+  constructor() {
+    this.catalog.ensureLoaded();
+    effect(() => {
+      const ids = this.idsToLookUp();
+      if (ids.length > 0) {
+        untracked(() => this.lookup?.request(ids));
+      }
+    });
+  }
+
+  /** What tells a course from another of the same name: its status and dates, or else its id. */
+  private tellApart(course: PickerCourse): string {
+    return course.entry
+      ? cohortStatusAndDates(course.entry, this.locale)
+      : shortCourseId(course.id);
+  }
+
+  private compare(a: PickerCourse, b: PickerCourse): number {
+    // A course with no name goes last, instead of among the names that start like the fallback text.
+    if ((a.name === '') !== (b.name === '')) {
+      return a.name === '' ? 1 : -1;
+    }
+    return (
+      a.name.localeCompare(b.name, this.locale, { sensitivity: 'base' }) ||
+      b.startDate.localeCompare(a.startDate)
+    );
+  }
+}

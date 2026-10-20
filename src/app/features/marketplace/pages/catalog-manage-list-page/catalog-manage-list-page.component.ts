@@ -23,7 +23,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
-import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -64,7 +63,6 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   standalone: true,
   imports: [
     EconomyBreadcrumbComponent,
-    EconomyNavComponent,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
@@ -108,12 +106,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
         </div>
       </header>
 
-      <!-- Section nav and cards sit 18px apart, as in the mock; the page grid gap is wider. -->
       <div class="page-body">
-        @if (pickerMode() === 'enter') {
-          <app-economy-nav current="market" />
-        }
-
         @if (pickerMode() === 'enter') {
           <!--
             The section is not live in this mode: each card fills its reach on its own and
@@ -311,7 +304,7 @@ export class CatalogManageListPageComponent {
     () => this.pickerMode() === 'manage' && this.cohortStatus() === 'ACTIVE',
   );
 
-  /** How the listed items are named: `cursos` for students, `cohortes` for professors. */
+  /** How the listed items are named (students and professors get separate keys; es uses `cursos` for both). */
   readonly noun = computed(() => {
     this.i18n.lang();
     return this.i18n.t(

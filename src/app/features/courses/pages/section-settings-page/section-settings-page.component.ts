@@ -22,6 +22,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -44,6 +46,7 @@ import {
   SectionSettingsEditorComponent,
 } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 function settingsErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -83,6 +86,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     GenericCallout,
     GenericIcon,
     GenericSpinner,
+    HelpHintComponent,
     SectionRestrictionEditorComponent,
     SectionSettingsEditorComponent,
     TPipe,
@@ -110,6 +114,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           </generic-button>
         </div>
       </header>
+
+      @if (nodeReturnUrl()) {
+        <!-- The teacher came to upload the resource of a new reading: the way back to it. -->
+        <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
+          <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
+          <div class="callout-actions">
+            <generic-button variant="primary" size="sm" (click)="backToNode()">
+              {{ 'courses.sectionSettings.nodeDraftBack' | t }}
+            </generic-button>
+          </div>
+        </generic-callout>
+      }
 
       @if (successMessage()) {
         <generic-callout tone="green" [title]="'courses.sectionSettings.savedTitle' | t">
@@ -163,7 +179,10 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       @if (section()) {
         <footer class="restrictions-footer">
           <div>
-            <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+            <div class="title-row">
+              <h2>{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
+              <app-help-hint [topic]="help.restrictions" />
+            </div>
             <p>{{ 'courses.sectionSettings.restrictionsBody' | t }}</p>
           </div>
           <generic-button variant="primary" size="sm" (click)="openRestrictions()">
@@ -212,6 +231,14 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
     </section>
   `,
   styles: `
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     :host {
       display: block;
     }
@@ -302,6 +329,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionSettingsPageComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly sectionsService = inject(SectionsService);
   private readonly contentService = inject(CourseContentService);
   private readonly restrictionService = inject(SectionRestrictionsService);
@@ -312,6 +340,10 @@ export class SectionSettingsPageComponent {
 
   readonly sectionId = input<string>();
   readonly tab = input<string>();
+  /** Where the node dialog waits, when the teacher came from it to upload a resource. */
+  readonly returnUrl = input<string>();
+  /** The way back to the new reading, only for a local path. */
+  readonly nodeReturnUrl = computed(() => safeReturnUrl(this.returnUrl() ?? null));
   readonly initialTab = computed<'settings' | 'resources'>(() =>
     this.tab() === 'resources' ? 'resources' : 'settings',
   );
@@ -571,7 +603,18 @@ export class SectionSettingsPageComponent {
       });
   }
 
+  /** Back to the new reading the teacher left to upload its resource; it opens again there. */
+  backToNode(): void {
+    const url = this.nodeReturnUrl();
+    if (url) void this.router.navigateByUrl(url);
+    else this.goBack();
+  }
+
   goBack(): void {
+    if (this.nodeReturnUrl()) {
+      this.backToNode();
+      return;
+    }
     const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
     void this.router.navigate(cohortId ? ['/courses', cohortId, 'general'] : ['/courses']);
   }

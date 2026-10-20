@@ -1,0 +1,401 @@
+import { describe, expect, it } from 'vitest';
+
+import { CohortParticipant } from './cohort-participant.models';
+import {
+  CourseGradeBreakdown,
+  CourseGradeChallenge,
+  CourseGradeMatrix,
+  CourseGradeMatrixCell,
+  GradebookColumn,
+  GradebookStudent,
+  NO_GRADEBOOK_FILTERS,
+} from './cohort-grades.models';
+import {
+  filterGradebookRows,
+  formatGradeScore,
+  gradebookCsv,
+  gradeCellState,
+  gradebookColumns,
+  gradebookRows,
+  gradebookScope,
+  gradebookStudents,
+  gradedColumns,
+  orderedBreakdown,
+} from './cohort-grades.view';
+
+const column = (challengeId: string, mandatory = true): GradebookColumn => ({
+  challengeId,
+  title: 'Node ' + challengeId,
+  sectionId: 'section-1',
+  sectionName: 'Unit 1',
+  mandatory,
+  approvalThreshold: null,
+});
+
+const cell = (overrides: Partial<CourseGradeMatrixCell> = {}): CourseGradeMatrixCell => ({
+  challengeId: 'c1',
+  countedScore: null,
+  countedAttemptId: null,
+  verdict: null,
+  status: 'NOT_STARTED',
+  attemptsUsed: 0,
+  pendingCorrection: false,
+  ...overrides,
+});
+
+const matrix = (overrides: Partial<CourseGradeMatrix> = {}): CourseGradeMatrix => ({
+  courseId: 'cohort-1',
+  calculatedAt: '2026-10-17T10:00:00',
+  rule: 'AVERAGE_MANDATORY',
+  approvalThreshold: 60,
+  challenges: [],
+  rows: [],
+  ...overrides,
+});
+
+const student = (userId: string, groupIds: string[] = []): GradebookStudent => ({
+  userId,
+  fullName: 'Student ' + userId,
+  studentNumber: null,
+  groupIds,
+});
+
+describe('gradebookColumns', () => {
+  it('orders challenges by section and node, skipping nodes without a challenge', () => {
+    const columns = gradebookColumns({
+      sections: [
+        {
+          id: 's2',
+          name: 'Unit 2',
+          sortOrder: 2,
+          nodes: [{ name: 'Final', sortOrder: 1, mandatory: true, challengeId: 'c3' }],
+        },
+        {
+          id: 's1',
+          name: 'Unit 1',
+          sortOrder: 1,
+          nodes: [
+            { name: 'Lists', sortOrder: 2, mandatory: false, challengeId: 'c2' },
+            { name: 'Reading', sortOrder: 0, mandatory: true },
+            { name: 'Loops', sortOrder: 1, mandatory: true, challengeId: 'c1' },
+          ],
+        },
+      ],
+    });
+
+    expect(columns.map(item => item.challengeId)).toEqual(['c1', 'c2', 'c3']);
+    expect(columns[0]).toMatchObject({ title: 'Loops', sectionId: 's1', sectionName: 'Unit 1' });
+    expect(columns.map(item => item.mandatory)).toEqual([true, false, true]);
+  });
+
+  it('keeps the first position of a repeated challenge and marks it mandatory if any node is', () => {
+    const columns = gradebookColumns({
+      sections: [
+        {
+          id: 's1',
+          sortOrder: 1,
+          nodes: [
+            { name: 'First', sortOrder: 1, mandatory: false, challengeId: 'c1' },
+            { name: 'Again', sortOrder: 2, mandatory: true, challengeId: 'c1' },
+          ],
+        },
+      ],
+    });
+
+    expect(columns).toHaveLength(1);
+    expect(columns[0]).toMatchObject({ title: 'First', mandatory: true });
+  });
+
+  it('returns no columns for a missing or empty roadmap', () => {
+    expect(gradebookColumns(null)).toEqual([]);
+    expect(gradebookColumns({ sections: null })).toEqual([]);
+  });
+});
+
+describe('gradedColumns', () => {
+  it('keeps only the challenges Motor graded, with its title and threshold', () => {
+    const graded = gradedColumns(
+      [column('c1'), column('draft')],
+      matrix({
+        challenges: [
+          {
+            challengeId: 'c1',
+            title: 'Loops TP',
+            contentType: 'PRACTICAL',
+            mandatory: true,
+            weight: 1,
+            approvalThreshold: 70,
+          },
+        ],
+      }),
+    );
+
+    expect(graded).toEqual([{ ...column('c1'), title: 'Loops TP', approvalThreshold: 70 }]);
+  });
+
+  it('falls back to the roadmap name when Motor has no title', () => {
+    const graded = gradedColumns(
+      [column('c1')],
+      matrix({
+        challenges: [
+          {
+            challengeId: 'c1',
+            title: ' ',
+            contentType: null,
+            mandatory: null,
+            weight: null,
+            approvalThreshold: null,
+          },
+        ],
+      }),
+    );
+
+    expect(graded[0].title).toBe('Node c1');
+  });
+
+  it('has no columns without a matrix', () => {
+    expect(gradedColumns([column('c1')], null)).toEqual([]);
+  });
+});
+
+describe('gradebookStudents', () => {
+  const participant = (overrides: Partial<CohortParticipant>): CohortParticipant => ({
+    id: 'enrollment',
+    userId: 'user',
+    email: 'student@utn.edu.ar',
+    role: 'STUDENT',
+    status: 'VALIDATED',
+    ...overrides,
+  });
+
+  it('keeps validated students only, sorted by name, with their groups and file number', () => {
+    const students = gradebookStudents([
+      participant({ userId: 'u2', fullName: 'Zoe Diaz', studentNumber: ' 4120 ' }),
+      participant({
+        userId: 'u1',
+        firstName: 'Ana',
+        lastName: 'Alvarez',
+        groups: [{ id: 'g1', courseCohortId: 'x', name: 'A' }],
+      }),
+      participant({ userId: 'u3', status: 'PENDING', fullName: 'Pending' }),
+      participant({ userId: 'u4', role: 'PROFESSOR', fullName: 'Teacher' }),
+    ]);
+
+    expect(students).toEqual([
+      { userId: 'u1', fullName: 'Alvarez, Ana', studentNumber: null, groupIds: ['g1'] },
+      { userId: 'u2', fullName: 'Zoe Diaz', studentNumber: '4120', groupIds: [] },
+    ]);
+  });
+
+  it('falls back to the email when the participant has no name', () => {
+    expect(gradebookStudents([participant({ userId: 'u1' })])[0].fullName).toBe(
+      'student@utn.edu.ar',
+    );
+  });
+});
+
+describe('gradeCellState', () => {
+  it.each([
+    [undefined, 'notStarted'],
+    [cell({ status: 'NOT_STARTED' }), 'notStarted'],
+    [cell({ status: 'IN_PROGRESS' }), 'inProgress'],
+    [cell({ status: 'IN_PROGRESS', pendingCorrection: true }), 'pendingCorrection'],
+    [cell({ status: 'COMPLETED', verdict: 'PASSED' }), 'passed'],
+    [cell({ status: 'FAILED', verdict: 'FAILED' }), 'failed'],
+    [cell({ status: 'IN_PROGRESS', verdict: 'FAILED' }), 'failed'],
+  ] as const)('maps %o to %s', (input, expected) => {
+    expect(gradeCellState(input)).toBe(expected);
+  });
+});
+
+describe('gradebookRows', () => {
+  it('joins the roster with Motor rows and fills students without attempts', () => {
+    const rows = gradebookRows(
+      [student('u1'), student('u2')],
+      [column('c1'), column('c2')],
+      matrix({
+        rows: [
+          {
+            studentId: 'u1',
+            finalScore: 75.5,
+            status: 'IN_PROGRESS',
+            cells: [
+              cell({
+                challengeId: 'c1',
+                countedScore: 75.5,
+                verdict: 'PASSED',
+                status: 'COMPLETED',
+              }),
+              cell({ challengeId: 'c2', status: 'IN_PROGRESS', pendingCorrection: true }),
+            ],
+          },
+          { studentId: 'dropped', finalScore: 10, status: 'FAILED', cells: [] },
+        ],
+      }),
+    );
+
+    expect(rows.map(row => row.student.userId)).toEqual(['u1', 'u2']);
+    expect(rows[0]).toMatchObject({
+      finalScore: 75.5,
+      status: 'IN_PROGRESS',
+      passedChallenges: 1,
+      pendingCorrections: 1,
+    });
+    expect(rows[0].cells).toEqual([
+      { challengeId: 'c1', score: 75.5, state: 'passed' },
+      { challengeId: 'c2', score: null, state: 'pendingCorrection' },
+    ]);
+    expect(rows[1]).toMatchObject({
+      finalScore: null,
+      status: 'NOT_STARTED',
+      pendingCorrections: 0,
+    });
+    expect(rows[1].cells.map(item => item.state)).toEqual(['notStarted', 'notStarted']);
+  });
+});
+
+describe('filterGradebookRows', () => {
+  const rows = gradebookRows(
+    [student('u1', ['g1']), student('u2', ['g2'])],
+    [column('c1')],
+    matrix({
+      rows: [
+        {
+          studentId: 'u1',
+          finalScore: null,
+          status: 'IN_PROGRESS',
+          cells: [cell({ challengeId: 'c1', pendingCorrection: true })],
+        },
+        { studentId: 'u2', finalScore: 90, status: 'APPROVED', cells: [] },
+      ],
+    }),
+  );
+  const ids = (filtered: typeof rows): string[] => filtered.map(row => row.student.userId);
+  const none = NO_GRADEBOOK_FILTERS;
+
+  it('matches the search against name and file number, ignoring case and accents', () => {
+    const named = gradebookRows(
+      [
+        { userId: 'u1', fullName: 'Pérez, Ana', studentNumber: '41200', groupIds: [] },
+        { userId: 'u2', fullName: 'Gómez, Luis', studentNumber: null, groupIds: [] },
+      ],
+      [],
+      null,
+    );
+
+    expect(ids(filterGradebookRows(named, { ...none, search: '  PEREZ ' }))).toEqual(['u1']);
+    expect(ids(filterGradebookRows(named, { ...none, search: '412' }))).toEqual(['u1']);
+    expect(ids(filterGradebookRows(named, { ...none, search: 'gomez' }))).toEqual(['u2']);
+  });
+
+  it('narrows by group and course status', () => {
+    expect(ids(filterGradebookRows(rows, none))).toEqual(['u1', 'u2']);
+    expect(ids(filterGradebookRows(rows, { ...none, groupId: 'g2' }))).toEqual(['u2']);
+    expect(ids(filterGradebookRows(rows, { ...none, status: 'APPROVED' }))).toEqual(['u2']);
+  });
+});
+
+describe('formatGradeScore', () => {
+  it('keeps at most one decimal in the active locale and leaves a missing score empty', () => {
+    expect(formatGradeScore(75.55, 'es-AR')).toBe('75,6');
+    expect(formatGradeScore(80, 'en')).toBe('80');
+    expect(formatGradeScore(null, 'es-AR')).toBeNull();
+  });
+});
+
+describe('gradebookScope', () => {
+  it('sends every column and the mandatory subset', () => {
+    expect(gradebookScope([column('c1'), column('c2', false)])).toEqual({
+      challengeIds: ['c1', 'c2'],
+      mandatoryChallengeIds: ['c1'],
+    });
+  });
+});
+
+describe('orderedBreakdown', () => {
+  const challenge = (challengeId: string): CourseGradeChallenge => ({
+    challengeId,
+    title: challengeId,
+    contentType: null,
+    mandatory: true,
+    weight: 1,
+    approvalThreshold: 60,
+    bestScore: null,
+    countedScore: null,
+    countedAttemptId: null,
+    verdict: null,
+    status: 'NOT_STARTED',
+    attemptsUsed: 0,
+    attemptsLeft: 1,
+    pendingCorrection: false,
+    attempts: [],
+  });
+
+  it('follows the gradebook column order and leaves unknown challenges last', () => {
+    const breakdown: CourseGradeBreakdown = {
+      studentId: 'u1',
+      finalScore: null,
+      status: 'IN_PROGRESS',
+      rule: 'AVERAGE_MANDATORY',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges: [challenge('extra'), challenge('c2'), challenge('c1')],
+    };
+
+    expect(
+      orderedBreakdown(breakdown, [column('c1'), column('c2')]).map(item => item.challengeId),
+    ).toEqual(['c1', 'c2', 'extra']);
+  });
+});
+
+describe('gradebookCsv', () => {
+  const labels = {
+    student: 'Alumno',
+    studentNumber: 'Legajo',
+    final: 'Nota final',
+    status: 'Estado',
+    cellState: {
+      notStarted: 'Sin empezar',
+      inProgress: 'En curso',
+      pendingCorrection: 'Pendiente de corrección',
+      passed: 'Aprobado',
+      failed: 'Desaprobado',
+    },
+    courseStatus: {
+      APPROVED: 'Aprobado',
+      FAILED: 'Desaprobado',
+      IN_PROGRESS: 'En curso',
+      NOT_STARTED: 'Sin empezar',
+    },
+  };
+
+  it('writes a BOM, a header and one semicolon separated line per student', () => {
+    const rows = gradebookRows(
+      [
+        { userId: 'u1', fullName: 'Pérez; Ana "Anita"', studentNumber: '41200', groupIds: [] },
+        { userId: 'u2', fullName: 'Gómez, Luis', studentNumber: null, groupIds: [] },
+      ],
+      [column('c1')],
+      matrix({
+        rows: [
+          {
+            studentId: 'u1',
+            finalScore: 75.5,
+            status: 'APPROVED',
+            cells: [cell({ challengeId: 'c1', countedScore: 75.5, status: 'COMPLETED' })],
+          },
+        ],
+      }),
+    );
+
+    const csv = gradebookCsv([column('c1')], rows, labels, 'es-AR');
+
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv.slice(1).split('\r\n')).toEqual([
+      'Alumno;Legajo;Node c1;Nota final;Estado',
+      '"Pérez; Ana ""Anita""";41200;75,5;75,5;Aprobado',
+      'Gómez, Luis;;Sin empezar;;Sin empezar',
+      '',
+    ]);
+  });
+});

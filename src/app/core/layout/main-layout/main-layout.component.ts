@@ -11,17 +11,23 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
-import { filter, skip } from 'rxjs';
+import { filter, fromEvent, skip } from 'rxjs';
 
+import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
+import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
+import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
 import { backofficeNavigation, NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
+
+/** How often the shell asks whether the terms have news; quiet, and paused while the tab is hidden. */
+const TERMS_SYNC_MS = 60_000;
 
 /**
  * Shell for every authenticated route, as in the redesign mock: full-height icon rail
@@ -49,13 +55,14 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell">
+    <div class="shell" [class.market-fixed-viewport]="marketFixedViewport()">
       <app-sidebar [navigation]="navigation()" />
       <div class="shell-col">
         <app-topbar
           #topbar
           [user]="user()"
           [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
+          [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
         />
@@ -74,7 +81,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         aria-valuemin="28"
         aria-valuemax="58"
         [attr.aria-valuetext]="'navbar.panel.width' | t: { percent: panelWidthPercent() }"
-        [attr.title]="'navbar.panel.resizeHelp' | t"
+        aria-describedby="shell-panel-resize-help"
         (pointerdown)="startPanelResize($event)"
         (pointermove)="movePanelResize($event)"
         (pointerup)="stopPanelResize($event)"
@@ -82,6 +89,10 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         (lostpointercapture)="resizing = false"
         (keydown)="onPanelResizeKeydown($event)"
       ></div>
+      <!-- The keyboard help is read with the separator instead of living in a native title. -->
+      <span id="shell-panel-resize-help" class="tpi-sr-only">
+        {{ 'navbar.panel.resizeHelp' | t }}
+      </span>
     </div>
 
     <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />
@@ -95,6 +106,8 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         --shell-pad-top: 22px;
         --shell-pad-inline: 32px;
         --shell-pad-bottom: 32px;
+        /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
+        --page-gap: 1.25rem;
         display: block;
         min-height: 100vh;
         background-color: var(--bg-app);
@@ -180,6 +193,22 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
+      /* Challenge authoring uses the available viewport instead of the shell's reading width. */
+      .content:has(app-challenge-create-page) {
+        max-width: none;
+        margin-inline: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(
+          100dvh - var(--shell-header-height) - var(--shell-pad-top) - var(--shell-pad-bottom)
+        );
+      }
+
+      .content:has(app-challenge-create-page) > app-challenge-create-page {
+        flex: 1;
+        min-height: 0;
+      }
+
       .content:focus {
         outline: none;
       }
@@ -218,6 +247,22 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           padding: 0;
         }
       }
+
+      .shell.market-fixed-viewport:has([data-market-viewport]) {
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .shell.market-fixed-viewport:has([data-market-viewport]) .shell-col {
+        min-height: 0;
+      }
+      .shell.market-fixed-viewport:has([data-market-viewport]) .content {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding: var(--space-4) var(--space-5);
+        overflow: hidden;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -226,11 +271,15 @@ export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
+  protected readonly marketFixedViewport = signal(false);
+  /** A newer terms version is waiting: the account menu points the user to the profile. */
+  protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
 
   protected startPanelResize(event: PointerEvent): void {
@@ -290,6 +339,20 @@ export class MainLayoutComponent {
   });
 
   constructor() {
+    // An admin scheduling a version must reach people who are already inside: read the flag
+    // again, silently, so the dots show up without a reload.
+    this.termsSync.check();
+    pollEvery(() => this.termsSync.check(), {
+      intervalMs: TERMS_SYNC_MS,
+      isBusy: this.termsSync.isBusy,
+    });
+    if (typeof globalThis.matchMedia === 'function') {
+      const marketViewport = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
+      this.marketFixedViewport.set(marketViewport.matches);
+      fromEvent<MediaQueryListEvent>(marketViewport, 'change')
+        .pipe(takeUntilDestroyed())
+        .subscribe(event => this.marketFixedViewport.set(event.matches));
+    }
     effect(onCleanup => {
       const host = this.topbar()?.nativeElement as HTMLElement | undefined;
       const header = host?.querySelector('header');

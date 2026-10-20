@@ -1,0 +1,689 @@
+import { HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { computed, inject, Injectable, Signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { skipCaseConversion } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  ActivationPreview,
+  ActiveCalibration,
+  BaseGoldenSetVersion,
+  CalibrationRun,
+  ChallengeAssignment,
+  ChallengeOverlay,
+  failureAnswer,
+  GoldenSetCaseInput,
+  GoldenSetCaseSummary,
+  GoldenSetDetail,
+  GoldenSetVersion,
+  GoverningCalibration,
+  HistoryPage,
+  ImportBatch,
+  Page,
+  PendingEvaluation,
+  RubricDimension,
+  RubricVersion,
+  RunMetrics,
+  StabilityGroup,
+} from './calibration.models';
+import { ImportFormat, ImportRow } from './golden-set-import';
+
+/**
+ * A read-only view of a resource whose `value()` never throws. Angular's `value()` throws while the
+ * resource is in error, and these screens read it in templates and computeds: a failed load would
+ * freeze the view instead of showing its error state.
+ */
+export interface CalibrationResource<T> {
+  readonly value: Signal<T | undefined>;
+  readonly isLoading: Signal<boolean>;
+  readonly error: Signal<unknown>;
+  reload(): boolean;
+}
+
+/**
+ * @param ref the underlying resource
+ * @returns the same resource with a `value()` that is undefined while there is no value
+ */
+export function safe<T>(ref: HttpResourceRef<T | undefined>): CalibrationResource<T> {
+  return {
+    value: computed(() => (ref.hasValue() ? ref.value() : undefined)),
+    isLoading: ref.isLoading,
+    error: ref.error,
+    reload: () => ref.reload(),
+  };
+}
+
+/** All these endpoints keep their wire casing (see `calibration.models.ts`). */
+const WIRE = { context: skipCaseConversion() };
+
+/**
+ * The wire casing, without the global error toast: for requests whose screen explains its own
+ * failures (otherwise the same failure shows twice).
+ */
+export const QUIET_WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
+
+/**
+ * @param courseId the course cohort
+ * @returns base path of its calibration resources
+ */
+export const coursePath = (courseId: string): string =>
+  `/llm/courses/${encodeURIComponent(courseId)}`;
+
+/**
+ * The Idempotency-Key the start endpoints require: fresh unless a retry passes its own.
+ *
+ * @param options the wire options to send it with (`QUIET_WIRE` for screens that explain their
+ *   own failures)
+ */
+export const idempotent = (
+  key: string = crypto.randomUUID(),
+  options: typeof WIRE = WIRE,
+): { headers: HttpHeaders; context: typeof WIRE.context } => ({
+  ...options,
+  headers: new HttpHeaders({ 'Idempotency-Key': key }),
+});
+
+/**
+ * One Idempotency-Key per intent: after a lost answer (no response, 5xx, 408 or 429) the retry
+ * sends the same key, so the backend replays the first result instead of starting again. A
+ * success or any other answer ends the intent; a different body starts a new one.
+ */
+export class IdempotencyKeys {
+  private current: { intent: string; key: string } | null = null;
+
+  /** @param intent what a request does @returns whether a retry of it may still be pending */
+  isPending(intent: string): boolean {
+    return this.current?.intent === intent;
+  }
+
+  /** @param intent what the request does (e.g. its ids) @returns the key to send */
+  for(intent: string): string {
+    if (this.current?.intent !== intent) {
+      this.current = { intent, key: crypto.randomUUID() };
+    }
+    return this.current.key;
+  }
+
+  /** @param failure the request's failure, or nothing when it succeeded */
+  settle(failure?: unknown): void {
+    if (!failure || !mayRetry(failure)) {
+      this.current = null;
+    }
+  }
+
+  /**
+   * Sends a request with the key of its intent and settles the intent with its outcome.
+   *
+   * @param intent what the request does (its ids, or its body)
+   * @param request builds the request with the key to send
+   * @returns the request, settling the key when it answers
+   */
+  send<T>(intent: string, request: (key: string) => Observable<T>): Observable<T> {
+    return request(this.for(intent)).pipe(
+      // `complete` also ends the intent: a request that completes without a value succeeded.
+      tap({
+        next: () => this.settle(),
+        error: (failure: unknown) => this.settle(failure),
+        complete: () => this.settle(),
+      }),
+    );
+  }
+}
+
+/**
+ * @returns whether the failure may pass on its own (no answer, 5xx, 408, 429): the server may have
+ *   done the work without the answer reaching the page, and asking again makes sense
+ */
+export function mayRetry(failure: unknown): boolean {
+  const status = failureAnswer(failure)?.status;
+  if (status === undefined) {
+    return true;
+  }
+  return status === 0 || status >= 500 || [408, 429].includes(status);
+}
+
+/** Course rubrics: versions, the editable draft, publish and next version. */
+@Injectable({ providedIn: 'root' })
+export class CourseRubricsService {
+  private readonly http = inject(HttpGenericService);
+
+  /** @param courseId course cohort, or undefined to stay idle */
+  rubricsResource(courseId: () => string | undefined): CalibrationResource<Page<RubricVersion>> {
+    return safe(
+      this.http.resource<Page<RubricVersion>>(() => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/rubrics`, context: WIRE.context } : undefined;
+      }),
+    );
+  }
+
+  /** @param ids course cohort and rubric version, or undefined to stay idle */
+  rubricResource(
+    ids: () => { courseId: string; versionId: string } | undefined,
+  ): CalibrationResource<RubricVersion> {
+    return safe(
+      this.http.resource<RubricVersion>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/rubrics/${encodeURIComponent(value.versionId)}`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Published institutional templates a course rubric starts from. */
+  templatesResource(when: () => boolean): CalibrationResource<Page<RubricVersion>> {
+    return safe(
+      this.http.resource<Page<RubricVersion>>(() =>
+        when() ? { url: '/llm/rubric-templates', context: WIRE.context } : undefined,
+      ),
+    );
+  }
+
+  /** Every rubric write carries the Idempotency-Key the contract requires. */
+  createFromTemplate(
+    courseId: string,
+    templateVersionId: string,
+    name: string,
+    idempotencyKey?: string,
+  ): Observable<RubricVersion> {
+    return this.http.post<RubricVersion>(
+      `${coursePath(courseId)}/rubrics`,
+      { template_version_id: templateVersionId, name },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Saves the draft; `revision` is the optimistic lock (409 when another device saved first). */
+  save(
+    courseId: string,
+    versionId: string,
+    revision: number,
+    draft: { name: string; dimensions: RubricDimension[] },
+  ): Observable<RubricVersion> {
+    return this.http.patch<RubricVersion>(
+      `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}`,
+      draft,
+      {
+        ...WIRE,
+        headers: new HttpHeaders({
+          'If-Match': String(revision),
+          'Idempotency-Key': crypto.randomUUID(),
+        }),
+      },
+    );
+  }
+
+  publish(courseId: string, versionId: string, idempotencyKey?: string): Observable<void> {
+    return this.http.post<void>(
+      `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/publish`,
+      null,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  nextVersion(
+    courseId: string,
+    versionId: string,
+    idempotencyKey?: string,
+  ): Observable<RubricVersion> {
+    return this.http.post<RubricVersion>(
+      `${coursePath(courseId)}/rubrics/${encodeURIComponent(versionId)}/next-version`,
+      null,
+      idempotent(idempotencyKey),
+    );
+  }
+}
+
+/** Course Golden Sets: versions, cases, the copyable base, publish and next version. */
+@Injectable({ providedIn: 'root' })
+export class CourseGoldenSetsService {
+  private readonly http = inject(HttpGenericService);
+
+  goldenSetsResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<GoldenSetVersion>> {
+    return safe(
+      this.http.resource<Page<GoldenSetVersion>>(() => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/golden-sets`, context: WIRE.context } : undefined;
+      }),
+    );
+  }
+
+  detailResource(
+    ids: () => { courseId: string; versionId: string } | undefined,
+  ): CalibrationResource<GoldenSetDetail> {
+    return safe(
+      this.http.resource<GoldenSetDetail>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/golden-sets/${encodeURIComponent(value.versionId)}`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** @returns one version with its full cases, read once (the editors use `detailResource`) */
+  detail(courseId: string, versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
+      WIRE,
+    );
+  }
+
+  /** Published platform versions the course may copy with `copyFromBase`. */
+  baseVersionsResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<BaseGoldenSetVersion>> {
+    return safe(
+      this.http.resource<Page<BaseGoldenSetVersion>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/golden-sets/base-versions`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  /** A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). */
+  create(courseId: string, name: string, idempotencyKey?: string): Observable<GoldenSetVersion> {
+    return this.http.post<GoldenSetVersion>(
+      `${coursePath(courseId)}/golden-sets`,
+      { name },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  copyFromBase(
+    courseId: string,
+    baseVersionId: string,
+    idempotencyKey?: string,
+  ): Observable<GoldenSetVersion> {
+    return this.http.post<GoldenSetVersion>(
+      `${coursePath(courseId)}/golden-sets/copy-from-base/${encodeURIComponent(baseVersionId)}`,
+      null,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  addCase(
+    courseId: string,
+    versionId: string,
+    input: GoldenSetCaseInput,
+    idempotencyKey?: string,
+  ): Observable<GoldenSetCaseSummary> {
+    return this.http.post<GoldenSetCaseSummary>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases`,
+      input,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Replaces the whole case: send every editable field, as the detail returned it. */
+  updateCase(
+    courseId: string,
+    versionId: string,
+    caseId: string,
+    input: GoldenSetCaseInput,
+  ): Observable<GoldenSetCaseSummary> {
+    return this.http.patch<GoldenSetCaseSummary>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
+      input,
+      WIRE,
+    );
+  }
+
+  deleteCase(courseId: string, versionId: string, caseId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/cases/${encodeURIComponent(caseId)}`,
+      WIRE,
+    );
+  }
+
+  publish(courseId: string, versionId: string, idempotencyKey?: string): Observable<void> {
+    return this.http.post<void>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/publish`,
+      null,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /**
+   * The key is sent like on every other write, so a retry of a lost answer can be recognized.
+   * TODO(llm-service): the 3.21.0 contract does not read it yet for this operation.
+   */
+  nextVersion(
+    courseId: string,
+    versionId: string,
+    idempotencyKey?: string,
+  ): Observable<GoldenSetVersion> {
+    return this.http.post<GoldenSetVersion>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}/next-version`,
+      null,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Only an unused draft can be removed. */
+  remove(courseId: string, versionId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${coursePath(courseId)}/golden-sets/${encodeURIComponent(versionId)}`,
+      WIRE,
+    );
+  }
+}
+
+/** Course calibration: stability groups, the active calibration and the two-step activation. */
+@Injectable({ providedIn: 'root' })
+export class CourseCalibrationRunsService {
+  private readonly http = inject(HttpGenericService);
+
+  /** One start creates a group of 3 runs; only a `STABLE_PASSED` group can be activated. */
+  groupsResource(courseId: () => string | undefined): CalibrationResource<Page<StabilityGroup>> {
+    return safe(
+      this.http.resource<Page<StabilityGroup>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/calibrations/stability-groups`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Every run of the course, newest first, one zero-based page at a time. */
+  historyResource(
+    query: () => { courseId: string; page: number; size: number } | undefined,
+  ): CalibrationResource<HistoryPage> {
+    return safe(
+      this.http.resource<HistoryPage>(() => {
+        const value = query();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibration-history`,
+              params: { page: value.page, size: value.size },
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** A 404 error means the course has no active calibration yet: check it with `isNotFound`. */
+  activeResource(courseId: () => string | undefined): CalibrationResource<ActiveCalibration> {
+    return safe(
+      this.http.resource<ActiveCalibration>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/active-calibration`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  /** The per-case PAR-14 numbers of a finished run. */
+  metricsResource(
+    ids: () => { courseId: string; runId: string } | undefined,
+  ): CalibrationResource<RunMetrics> {
+    return safe(
+      this.http.resource<RunMetrics>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}/metrics`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** The model is the server's choice (the course evaluator, else the global target). */
+  start(
+    courseId: string,
+    rubricVersionId: string,
+    goldenSetVersionId: string,
+    idempotencyKey?: string,
+  ): Observable<CalibrationRun> {
+    return this.http.post<CalibrationRun>(
+      `${coursePath(courseId)}/calibrations`,
+      { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** Step 1: which challenges migrate. The token is single use and expires in 10 minutes. */
+  preview(courseId: string, runId: string): Observable<ActivationPreview> {
+    return this.http.post<ActivationPreview>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate-preview`,
+      null,
+      WIRE,
+    );
+  }
+
+  /** Step 2: confirm with the preview token and the migrable challenges chosen. */
+  activate(
+    courseId: string,
+    runId: string,
+    previewToken: string,
+    challengeIds: readonly string[],
+  ): Observable<ActiveCalibration> {
+    return this.http.post<ActiveCalibration>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate`,
+      { preview_token: previewToken, challenge_ids: challengeIds },
+      WIRE,
+    );
+  }
+}
+
+/** A challenge's own calibration, or the course's one it inherits. */
+@Injectable({ providedIn: 'root' })
+export class ChallengeCalibrationService {
+  private readonly http = inject(HttpGenericService);
+
+  private challengePath(courseId: string, challengeId: string): string {
+    return `${coursePath(courseId)}/challenge-calibrations/${encodeURIComponent(challengeId)}`;
+  }
+
+  governingResource(
+    ids: () => { courseId: string; challengeId: string } | undefined,
+  ): CalibrationResource<GoverningCalibration> {
+    return safe(
+      this.http.resource<GoverningCalibration>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${this.challengePath(value.courseId, value.challengeId)}/governing`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** The draft starts from the course's active calibration; an existing draft comes back as is. */
+  createDraft(
+    courseId: string,
+    challengeId: string,
+    baselineRunId: string,
+  ): Observable<ChallengeOverlay> {
+    return this.http.post<ChallengeOverlay>(
+      `${coursePath(courseId)}/challenge-calibrations`,
+      { challenge_id: challengeId, baseline_run_id: baselineRunId },
+      WIRE,
+    );
+  }
+
+  /** The current draft; a 409 `CALIBRATION_CHALLENGE_NOT_ELIGIBLE` means there is none. */
+  draftResource(
+    ids: () => { courseId: string; challengeId: string } | undefined,
+  ): CalibrationResource<ChallengeOverlay> {
+    return safe(
+      this.http.resource<ChallengeOverlay>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${this.challengePath(value.courseId, value.challengeId)}/reviews`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  /** Today only the Golden Set can be replaced; skills or weights answer 422. */
+  useGoldenSet(
+    courseId: string,
+    challengeId: string,
+    goldenSetVersionId: string,
+  ): Observable<ChallengeOverlay> {
+    return this.http.put<ChallengeOverlay>(
+      `${this.challengePath(courseId, challengeId)}/draft`,
+      { golden_set_version_id: goldenSetVersionId },
+      WIRE,
+    );
+  }
+
+  rebase(
+    courseId: string,
+    challengeId: string,
+    baselineRunId: string,
+    expectedRevision: number,
+  ): Observable<ChallengeOverlay> {
+    return this.http.post<ChallengeOverlay>(
+      `${this.challengePath(courseId, challengeId)}/rebase`,
+      { baseline_run_id: baselineRunId, expected_revision: expectedRevision },
+      WIRE,
+    );
+  }
+
+  start(
+    courseId: string,
+    challengeId: string,
+    idempotencyKey?: string,
+  ): Observable<CalibrationRun> {
+    return this.http.post<CalibrationRun>(
+      `${this.challengePath(courseId, challengeId)}/runs`,
+      null,
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** A run of the course or one of its challenges (they share the course list). */
+  runResource(
+    ids: () => { courseId: string; runId: string } | undefined,
+  ): CalibrationResource<CalibrationRun> {
+    return safe(
+      this.http.resource<CalibrationRun>(() => {
+        const value = ids();
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibrations/${encodeURIComponent(value.runId)}`,
+              context: WIRE.context,
+            }
+          : undefined;
+      }),
+    );
+  }
+
+  activate(courseId: string, challengeId: string, runId: string): Observable<GoverningCalibration> {
+    return this.http.post<GoverningCalibration>(
+      `${this.challengePath(courseId, challengeId)}/activation`,
+      { run_id: runId },
+      WIRE,
+    );
+  }
+
+  /** Back to the course's calibration. */
+  inherit(courseId: string, challengeId: string): Observable<GoverningCalibration> {
+    return this.http.delete<GoverningCalibration>(
+      `${this.challengePath(courseId, challengeId)}/activation`,
+      WIRE,
+    );
+  }
+}
+
+/** Which run grades each challenge of the course, and the attempts still waiting for one. */
+@Injectable({ providedIn: 'root' })
+export class CourseEvaluationStatusService {
+  private readonly http = inject(HttpGenericService);
+
+  assignmentsResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<ChallengeAssignment>> {
+    return safe(
+      this.http.resource<Page<ChallengeAssignment>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/challenge-calibration-assignments`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+
+  pendingResource(
+    courseId: () => string | undefined,
+  ): CalibrationResource<Page<PendingEvaluation>> {
+    return safe(
+      this.http.resource<Page<PendingEvaluation>>(() => {
+        const id = courseId();
+        return id
+          ? { url: `${coursePath(id)}/pending-evaluations`, context: WIRE.context }
+          : undefined;
+      }),
+    );
+  }
+}
+
+/** Golden Set import in batches: create, validate, fix a row, commit into the draft. */
+@Injectable({ providedIn: 'root' })
+export class CourseGoldenSetImportsService {
+  private readonly http = inject(HttpGenericService);
+
+  private path(courseId: string, batchId?: string): string {
+    const base = `${coursePath(courseId)}/golden-set-imports`;
+    return batchId ? `${base}/${encodeURIComponent(batchId)}` : base;
+  }
+
+  /** A retry after a lost answer passes the same `idempotencyKey` (see `IdempotencyKeys`). */
+  create(
+    courseId: string,
+    versionId: string,
+    format: ImportFormat,
+    rows: readonly ImportRow[],
+    idempotencyKey?: string,
+  ): Observable<ImportBatch> {
+    return this.http.post<ImportBatch>(
+      this.path(courseId),
+      { golden_set_version_id: versionId, format, rows },
+      idempotent(idempotencyKey),
+    );
+  }
+
+  /** The service checks every row and answers READY or FAILED, never which row failed. */
+  validate(courseId: string, batchId: string): Observable<ImportBatch> {
+    return this.http.post<ImportBatch>(`${this.path(courseId, batchId)}/validate`, null, WIRE);
+  }
+
+  /** Replaces one row (numbered from 1) of a batch that failed validation. */
+  replaceRow(
+    courseId: string,
+    batchId: string,
+    rowNumber: number,
+    row: ImportRow,
+  ): Observable<void> {
+    return this.http.patch<void>(`${this.path(courseId, batchId)}/rows/${rowNumber}`, row, WIRE);
+  }
+
+  /** Adds the rows of a READY batch to the draft as cases. */
+  commit(courseId: string, batchId: string): Observable<void> {
+    return this.http.post<void>(`${this.path(courseId, batchId)}/commit`, null, WIRE);
+  }
+}

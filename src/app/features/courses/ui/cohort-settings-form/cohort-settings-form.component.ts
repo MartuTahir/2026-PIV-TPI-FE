@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
   CLASSROOM_MAX_LENGTH,
@@ -28,17 +29,19 @@ import {
   CourseGeneralLink,
   DEFAULT_INVITATION_LINK_TTL_HOURS,
   DEFAULT_REGISTRATION_ALERT_DAYS,
-  DESCRIPTION_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  LONG_DESCRIPTION_MAX_LENGTH,
   MAX_INVITATION_LINK_TTL_HOURS,
   MAX_REGISTRATION_ALERT_DAYS,
   MAX_STUDENTS_LIMIT,
   MIN_INVITATION_LINK_TTL_HOURS,
   MIN_REGISTRATION_ALERT_DAYS,
+  SHORT_DESCRIPTION_MAX_LENGTH,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
 
 /**
@@ -55,6 +58,7 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -89,10 +93,12 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         </div>
 
         <div class="two-columns">
-          <generic-input
+          <generic-textarea
             [label]="'courses.settingsForm.shortDescription' | t"
             [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
-            [maxlength]="150"
+            [maxLength]="shortDescriptionMaxLength"
+            [showCount]="true"
+            [rows]="2"
             [disabled]="locked()"
             [(value)]="shortDescription"
           />
@@ -100,7 +106,7 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
           <generic-textarea
             [label]="'courses.settingsForm.longDescription' | t"
             [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
-            [maxLength]="descriptionMaxLength"
+            [maxLength]="longDescriptionMaxLength"
             [showCount]="true"
             [rows]="3"
             [disabled]="locked()"
@@ -187,8 +193,14 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         </div>
       </fieldset>
 
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.enrollment' | t }}</legend>
+      <fieldset class="group" aria-labelledby="cohort-settings-enrollment-legend">
+        <!-- The fieldset is named by the text only, so its name does not read the help button. -->
+        <legend class="legend-row">
+          <span id="cohort-settings-enrollment-legend">
+            {{ 'courses.settingsForm.enrollment' | t }}
+          </span>
+          <app-help-hint [topic]="help.enrollment" />
+        </legend>
 
         <div class="three-columns">
           <generic-input
@@ -218,8 +230,13 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         </p>
       </fieldset>
 
-      <fieldset class="group">
-        <legend>{{ 'cohort.settings.invitations.legend' | t }}</legend>
+      <fieldset class="group" aria-labelledby="cohort-settings-invitations-legend">
+        <legend class="legend-row">
+          <span id="cohort-settings-invitations-legend">
+            {{ 'cohort.settings.invitations.legend' | t }}
+          </span>
+          <app-help-hint [topic]="help.invitations" />
+        </legend>
 
         <div class="two-columns">
           <generic-input
@@ -273,10 +290,21 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
     </form>
   `,
   styles: `
+    :host {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
     .settings-form {
       display: grid;
       gap: 1.15rem;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
     }
 
     .group {
@@ -285,6 +313,8 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       margin: 0;
       padding: 0;
       border: 0;
+      min-width: 0;
+      max-width: 100%;
     }
 
     legend {
@@ -295,6 +325,13 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       font-weight: 700;
       color: var(--text-primary);
       border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     .hint,
@@ -369,9 +406,13 @@ export class CohortSettingsFormComponent {
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
 
-  readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
+  readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
+  readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
+
+  /** Help of the enrollment and invitation fields, beside their legends. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
   readonly maxInvitationLinkTtlHours = MAX_INVITATION_LINK_TTL_HOURS;
   readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
@@ -390,11 +431,8 @@ export class CohortSettingsFormComponent {
   });
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
-  readonly description = linkedSignal(() => this.settings().description);
-  readonly shortDescription = linkedSignal(() => this.settings().shortDescription ?? '');
-  readonly longDescription = linkedSignal(
-    () => this.settings().longDescription ?? this.settings().description,
-  );
+  readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
+  readonly longDescription = linkedSignal(() => this.settings().longDescription);
   readonly generalLinks = linkedSignal<CourseGeneralLink[]>(
     () => this.settings().generalLinks ?? [],
   );
@@ -551,19 +589,11 @@ export class CohortSettingsFormComponent {
     const saved = this.settings();
     const shortDesc = this.shortDescription().trim();
     const longDesc = this.longDescription().trim();
-    const rawDesc = this.description().trim();
-
-    let desc = rawDesc;
-    if (
-      shortDesc !== (saved.shortDescription || '') ||
-      longDesc !== (saved.longDescription || '')
-    ) {
-      desc = shortDesc || longDesc || rawDesc;
-    }
 
     return {
       displayName: this.displayName().trim(),
-      description: desc,
+      // Legacy key kept as a copy of the short description for older readers.
+      description: shortDesc !== saved.shortDescription ? shortDesc : saved.description,
       shortDescription: shortDesc,
       longDescription: longDesc,
       generalLinks: this.generalLinks(),
@@ -658,9 +688,8 @@ export class CohortSettingsFormComponent {
   discard(): void {
     const saved = this.settings();
     this.displayName.set(saved.displayName);
-    this.description.set(saved.description);
-    this.shortDescription.set(saved.shortDescription ?? '');
-    this.longDescription.set(saved.longDescription ?? saved.description);
+    this.shortDescription.set(saved.shortDescription);
+    this.longDescription.set(saved.longDescription);
     this.generalLinks.set(saved.generalLinks ?? []);
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);

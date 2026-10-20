@@ -78,22 +78,11 @@
       (focusout)="form.controls.passwordConfirmation.markAsTouched()"
       [error]="confirmError()"
     />
-    @if (terms(); as currentTerms) {
-      <section class="terms" tabindex="0" aria-labelledby="staff-terms-title">
-        <h2 id="staff-terms-title" class="terms-title">
-          {{ 'auth.staffInvitation.termsTitle' | t: { version: currentTerms.version } }}
-        </h2>
-        <p class="terms-text">{{ currentTerms.texto }}</p>
-      </section>
-    } @else if (termsFailed()) {
-      <generic-callout tone="danger">
-        {{ 'auth.staffInvitation.errors.termsUnavailable' | t }}
-      </generic-callout>
-    }
-    <generic-checkbox
-      [label]="'auth.staffInvitation.acceptTerms' | t"
+    <app-terms-acceptance
+      [role]="invitation()?.role ?? 'PROFESSOR'"
       [checked]="acceptedTerms.value"
       (checkedChange)="acceptedTerms.setValue($event)"
+      (versionResolved)="termsVersion.set($event)"
       [error]="
         acceptedTerms.invalid && acceptedTerms.touched
           ? ('auth.staffInvitation.errors.acceptTerms' | t)

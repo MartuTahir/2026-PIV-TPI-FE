@@ -1,17 +1,23 @@
 :host {
   display: block;
-  padding: var(--space-5);
-  box-sizing: border-box;
   min-width: 0;
 }
 
-/* ponytail: the redesigned shell's main.content already pads the page like the mock;
-   drop this and the host padding once that shell lands in core. */
-:host-context(main.content) {
-  padding: 0;
+.course-market-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+  width: 100%;
+  min-height: 0;
 }
 
-.course-market-page {
-  display: grid;
-  gap: var(--space-4);
+@media (width > 900px) and (height > 700px) {
+  :host {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .course-market-page {
+    height: 100%;
+  }
 }

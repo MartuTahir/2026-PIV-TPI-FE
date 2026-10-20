@@ -36,6 +36,17 @@ describe('CohortArchiveCardComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('explains what archiving means next to the card title, not inside it', () => {
+    render({});
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = [...host.querySelectorAll('.card-title app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Archivar curso']);
+    expect(host.querySelector('h3 app-help-hint')).toBeNull();
+  });
+
   it('lets a user with write access archive an active cohort', () => {
     render({});
 
@@ -54,6 +65,7 @@ describe('CohortArchiveCardComponent', () => {
     expect(text()).toContain('situación académica final');
     expect(text()).toContain('Cuestionarios bloqueantes entregados');
     expect(text()).toContain('sin desafíos abiertos');
+    expect(text()).toContain('Sin intentos esperando nota en el evaluador.');
   });
 
   it('does not let a read-only user archive', () => {
@@ -87,7 +99,7 @@ describe('CohortArchiveCardComponent', () => {
 
     expect(document.body.textContent).toContain('La cursada todavía no terminó');
     expect(component.earlyArchiveWarning()).toBe(
-      'La fecha de fin es el 31/07/2026. Si archivás ahora, la cohorte se cierra antes de tiempo.',
+      'La fecha de fin es el 31/07/2026. Si archivás ahora, el curso se cierra antes de tiempo.',
     );
     expect(component.confirmDisabled()).toBe(true);
 

@@ -1,0 +1,277 @@
+:host {
+  display: block;
+}
+
+.section-heading,
+.section-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.section-card {
+  --section-accent: var(--tpi-primary);
+
+  position: relative;
+  border: 1px solid var(--tpi-border);
+  border-left: 5px solid var(--section-accent);
+  border-radius: 9px;
+  background: var(--tpi-bg);
+  overflow: visible;
+}
+
+.section-card:focus-within {
+  z-index: 10;
+}
+
+.section-card.banner {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
+    var(--tpi-bg)
+  );
+}
+
+.section-disclosure {
+  min-width: 0;
+}
+
+.locked-node {
+  background: var(--tpi-surface);
+}
+
+.locked-message {
+  margin: 0.65rem 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.badge-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.locked-subsections {
+  margin: 0 1.1rem 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.locked-subsections h4 {
+  margin: 0 0 0.75rem;
+}
+
+.section-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.95rem 3.75rem 0.95rem 1.1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.locked-node .section-summary {
+  cursor: default;
+}
+
+.section-summary:not(.has-menu) {
+  padding-right: 0.9rem;
+}
+
+.section-summary.can-drag {
+  cursor: grab;
+}
+
+.section-summary.can-drag:active {
+  cursor: grabbing;
+}
+
+.section-summary::-webkit-details-marker {
+  display: none;
+}
+
+.section-summary:focus-visible {
+  outline: 2px solid var(--section-accent);
+  outline-offset: -3px;
+}
+
+.drag-handle {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 1.1rem;
+  height: 2rem;
+  color: var(--tpi-text-secondary);
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.drag-handle svg {
+  width: 16px;
+  height: 16px;
+  fill: currentcolor;
+}
+
+.section-summary.can-drag:hover .drag-handle {
+  opacity: 1;
+}
+
+.section-summary-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.section-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.stat-separator {
+  color: var(--tpi-text-secondary);
+  opacity: 0.6;
+}
+
+.section-chevron {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--tpi-text-secondary);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    transform 0.2s ease,
+    stroke 0.15s ease;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.section-summary:hover .section-chevron {
+  stroke: var(--tpi-primary);
+}
+
+.section-disclosure[open] .section-chevron {
+  transform: rotate(180deg);
+}
+
+.section-expanded {
+  padding: 0.9rem 0.9rem 1rem;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.section-card.compact .section-summary,
+.section-card.compact .section-expanded {
+  padding-block: 0.55rem;
+}
+
+.section-index {
+  color: var(--section-accent);
+  font-size: var(--fs-small);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding-top: 0.15rem;
+  flex-shrink: 0;
+}
+
+.section-heading {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.section-title {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.section-description,
+.section-content {
+  color: var(--tpi-text-secondary);
+  line-height: 1.45;
+}
+
+.section-description {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: var(--fs-small);
+}
+
+.section-content {
+  margin: 0;
+  color: var(--tpi-text);
+}
+
+.section-content.plain-text {
+  white-space: pre-wrap;
+}
+
+.section-meta {
+  margin-top: 0.75rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.content-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}
+
+.subsections {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.subsections h4 {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+}
+
+.subsection-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.section-menu-slot {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 5;
+}
+
+@media (width <= 560px) {
+  .section-summary {
+    gap: 0.5rem;
+  }
+
+  .section-index,
+  .section-stats {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericCallout, GenericSpinner, type GenericCalloutTone } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericSpinner, type GenericStatusTone } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { EvaluationViewState } from '../../data-access/attempt-workspace.state';
@@ -40,7 +40,7 @@ import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical
         </generic-callout>
       }
       @case ('unavailable') {
-        <generic-callout tone="neutral" [title]="'practicalUi.evaluation.unavailableTitle' | t">
+        <generic-callout tone="info" [title]="'practicalUi.evaluation.unavailableTitle' | t">
           <p>{{ 'practicalUi.evaluation.unavailableBody' | t }}</p>
         </generic-callout>
       }
@@ -133,14 +133,14 @@ export class EvaluationResultPanelComponent {
    * Tone of the verdict callout: success when passed, warning when the runner
    * could not evaluate, danger otherwise.
    */
-  readonly verdictTone = computed<GenericCalloutTone>(() => {
+  readonly verdictTone = computed<GenericStatusTone>(() => {
     if (this.verdict() === EvaluationVerdict.Passed) {
-      return 'green';
+      return 'success';
     }
     if (this.status() === EvaluationStatus.Error) {
-      return 'gold';
+      return 'warning';
     }
-    return 'red';
+    return 'danger';
   });
 
   /**

@@ -36,24 +36,36 @@ describe('course people', () => {
     expect(courseSnapshot('c-1', 'ACTIVE', roster).teacherIds).toEqual(['profe']);
   });
 
-  it('lets two students and the course professor open a chat from the roster', () => {
+  it('lets classmates chat, and shows the professor only after they opened the room', () => {
     const roster = [
       person({ userId: 'bruno', role: 'STUDENT', firstName: 'Bruno' })!,
       person({ userId: 'sofia', role: 'STUDENT', firstName: 'Sofia' })!,
       person({ userId: 'profe', role: 'TEACHER', firstName: 'Luis' })!,
+      person({ userId: 'admin', role: 'ADMIN', firstName: 'Ada' })!,
     ];
 
-    const visible = courseChatPeople({ id: 'bruno', role: 'STUDENT' }, roster, [], '');
-
-    expect(visible.map(person => [person.userId, person.kind])).toEqual([
-      ['sofia', 'STUDENT_PAIR'],
-      ['profe', 'STUDENT_TEACHER'],
+    expect(
+      courseChatPeople({ id: 'bruno', role: 'STUDENT' }, roster, [], '').map(row => row.userId),
+    ).toEqual(['sofia']);
+    expect(
+      courseChatPeople({ id: 'bruno', role: 'STUDENT' }, roster, [], '', {
+        existingPeerIds: new Set(['profe']),
+      }).map(row => row.userId),
+    ).toEqual(['sofia', 'profe']);
+    expect(
+      courseChatPeople({ id: 'profe', role: 'PROFESSOR' }, roster, [], '').map(row => [
+        row.userId,
+        row.kind,
+      ]),
+    ).toEqual([
+      ['bruno', 'STUDENT_TEACHER'],
+      ['sofia', 'STUDENT_TEACHER'],
+      ['admin', 'ADMIN_DIRECT'],
     ]);
     expect(
-      courseChatPeople({ id: 'profe', role: 'PROFESSOR' }, roster, [], '').map(
-        person => person.userId,
-      ),
-    ).toEqual(['bruno', 'sofia']);
+      courseChatPeople({ id: 'admin', role: 'ADMIN' }, roster, [], '').map(row => row.userId),
+    ).toEqual(['profe']);
+    expect(courseChatPeople({ id: 'gestor', role: 'GESTOR' }, roster, [], '')).toEqual([]);
   });
 
   it('does not expose pending cohort memberships in the chat roster', () => {

@@ -11,12 +11,11 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SokobanGameStore } from '../../data-access/sokoban-game.store';
 import { SokobanDirection } from '../../data-access/sokoban.models';
@@ -59,10 +58,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
-    GenericModal,
-    GenericSpinner,
-    OverlayFocusDirective,
+    GenericPageLoading,
     SokobanBoardComponent,
     SokobanConfettiComponent,
     SokobanGateDialogComponent,

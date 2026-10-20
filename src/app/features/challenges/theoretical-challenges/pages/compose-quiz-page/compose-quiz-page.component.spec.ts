@@ -12,8 +12,11 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
-import { QUIZ_QUESTION_TYPES } from '../../ui/quiz-composer/quiz-composer.models';
+import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
+import {
+  NOT_AUTHORED_TYPES,
+  QUIZ_QUESTION_TYPES,
+} from '../../ui/quiz-composer/quiz-composer.models';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
@@ -136,8 +139,6 @@ describe('ComposeQuizPageComponent', () => {
     TestBed.tick();
     flushBank(items);
     await fixture.whenStable();
-    // Step 1 is the game mode; the specs below work on the workspace.
-    page.step.set('compose');
     fixture.detectChanges();
   }
 
@@ -161,7 +162,7 @@ describe('ComposeQuizPageComponent', () => {
   const points = (): string[] => page.selected().map(selection => selection.pointsInput);
 
   describe('workspace', () => {
-    it('starts on the game mode: classic picked, the wizard coming soon', async () => {
+    it('starts on the questions, with no game mode step before them', async () => {
       fixture.componentRef.setInput('challengeId', challengeId);
       fixture.detectChanges();
       TestBed.tick();
@@ -170,30 +171,22 @@ describe('ComposeQuizPageComponent', () => {
 
       // The bank is not asked for until its drawer opens.
       http.expectNone(request => request.url === bankEndpoint);
-      expect(page.step()).toBe('mode');
-      expect(element.querySelector('.quiz-panel')).toBeNull();
-      expect(page.gameModeCards().map(card => [card.value, card.disabled ?? false])).toEqual([
-        ['STANDARD', false],
-        ['WIZARD', true],
-      ]);
-      expect(element.textContent).toContain('Próximamente');
-      page.onQuizModeChange('WIZARD');
-      expect(page.quizMode()).toBe('STANDARD');
-
-      [...element.querySelectorAll<HTMLButtonElement>('.mode-step-actions button')][0]?.click();
-      fixture.detectChanges();
       expect(page.step()).toBe('compose');
+      expect(page.stepIndex()).toBe(0);
+      expect(page.stepperSteps().map(item => item.id)).toEqual(['compose', 'review']);
       expect(element.querySelector('.quiz-panel')).not.toBeNull();
-      expect(element.querySelector('app-quiz-bank-panel')).toBeNull();
+      expect(element.querySelector('app-quiz-mode-step')).toBeNull();
+      expect(element.textContent).not.toContain('Modo de juego');
+      expect(element.querySelector('.page-title .back-button')).toBeNull();
     });
 
     it('opens the review only when the quiz can be saved, and saves from there', async () => {
       await start();
-      page.goToStep(2);
+      page.goToStep(1);
       expect(page.step()).toBe('compose');
 
       page.addItem(firstQuestion);
-      page.goToStep(2);
+      page.goToStep(1);
       fixture.detectChanges();
 
       expect(page.step()).toBe('review');
@@ -247,9 +240,8 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(element.querySelector('generic-drawer app-quiz-bank-panel')).not.toBeNull();
       expect(element.querySelector('.quiz-panel')).not.toBeNull();
-      expect(page.stepIndex()).toBe(1);
+      expect(page.stepIndex()).toBe(0);
       expect(page.stepperSteps().map(item => [item.id, item.locked])).toEqual([
-        ['mode', false],
         ['compose', false],
         ['review', true],
       ]);
@@ -272,18 +264,23 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.bankType()).toBeUndefined();
     });
 
-    it('offers every type to create, with the ones not written by hand yet disabled', async () => {
+    it('offers the types written by hand and leaves out the ones coming soon, not disabled', async () => {
       await start();
 
       const cards = page.questionTypeCards();
-      expect(cards.map(card => card.value)).toEqual([...QUIZ_QUESTION_TYPES]);
-      expect(cards.filter(card => card.disabled).map(card => card.value)).toEqual([
-        'RANDOM_MATCHING',
-        'DRAG_AND_DROP_MARKERS',
-        'DRAG_AND_DROP_IMAGE',
-      ]);
+      expect(cards.map(card => card.value)).toEqual(
+        QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)),
+      );
+      expect(cards.every(card => !card.disabled && !card.tag)).toBe(true);
 
       page.openNewQuestion();
+      fixture.detectChanges();
+      const picker = element.querySelector('generic-option-cards')?.textContent ?? '';
+      for (const type of NOT_AUTHORED_TYPES) {
+        expect(picker).not.toContain(page.typeLabel(type));
+      }
+      expect(picker).not.toContain('Próximamente');
+
       page.chooseNewType('DRAG_AND_DROP_IMAGE');
       expect(page.editor()?.type).toBeNull();
       page.chooseNewType('TRUE_FALSE');
@@ -335,7 +332,6 @@ describe('ComposeQuizPageComponent', () => {
         .expectOne(request => request.url === bankEndpoint)
         .flush('unavailable', { status: 500, statusText: 'Server Error' });
       await fixture.whenStable();
-      page.step.set('compose');
       fixture.detectChanges();
 
       expect(page.pageItems()).toEqual([]);
@@ -483,7 +479,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.canSave()).toBe(false);
       expect(page.problem()?.position).toBe(1);
       expect(page.problem()?.text).toContain('Faltan');
-      expect(page.stepperSteps()[2].locked).toBe(true);
+      expect(page.stepperSteps()[1].locked).toBe(true);
     });
 
     it('says the score passes the total before asking for points on the automatic rows', async () => {
@@ -535,6 +531,67 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.questionRows()[0].statement).toBe('HTTP no guarda estado.');
       expect(page.questionRows()[0].pendingBankWrite).toBe(true);
       expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('edits the question in a right drawer, not in a modal over the quiz', async () => {
+      await start();
+      page.bankOpen.set(false);
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      expect(element.querySelector('generic-drawer.editor-drawer [role="dialog"]')).not.toBeNull();
+      expect(element.querySelector('generic-modal')).toBeNull();
+    });
+
+    it('closes an untouched editor at once', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm();
+
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      expect(page.editor()).toBeNull();
+      expect(element.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('asks before dropping unsaved edits, and keeps them when the professor stays', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(false);
+      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        '¿Descartar los cambios de la pregunta?',
+      );
+
+      page.keepEditing();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(true);
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+    });
+
+    it('drops the edits once the professor confirms the discard', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('Borrador');
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      page.discardEditor();
+      fixture.detectChanges();
+
+      expect(page.editor()).toBeNull();
+      expect(page.editorDiscardPending()).toBe(false);
+      expect(page.selected()).toEqual([]);
     });
 
     it('asks for the type of a new question before showing its fields', async () => {
@@ -947,12 +1004,7 @@ describe('ComposeQuizPageComponent', () => {
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       const leaveTo = (url: string): unknown =>
         TestBed.runInInjectionContext(() =>
-          unsavedCompositionGuard(
-            page,
-            null as never,
-            null as never,
-            { url } as RouterStateSnapshot,
-          ),
+          unsavedChangesGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
         );
 
       expect(leaveTo('/dashboard')).toBe(true);
@@ -970,15 +1022,18 @@ describe('ComposeQuizPageComponent', () => {
       expect(leaveTo('/dashboard')).toBe(true);
     });
 
-    it('goes back to the previous step with the back button, which the first step has not', async () => {
+    it('goes back to the questions with the back button, which the first step has not', async () => {
       await start();
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-      expect(page.step()).toBe('compose');
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+      fixture.detectChanges();
+      expect(page.step()).toBe('review');
 
       element.querySelector<HTMLElement>('.page-title .back-button button')?.click();
       fixture.detectChanges();
 
-      expect(page.step()).toBe('mode');
+      expect(page.step()).toBe('compose');
       expect(element.querySelector('.page-title .back-button')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
     });

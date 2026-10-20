@@ -83,7 +83,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(store.courseCohortId()).toBe(COURSE_SEED_ID);
     expect(page.querySelector('.editor-title')?.textContent).toContain('Programación IV');
     expect(page.querySelector('.editor-title')?.textContent).not.toContain(COURSE_SEED_ID);
-    expect(page.textContent).toContain(`🌍 ${store.sections().length} unidades`);
+    expect(page.textContent).toContain(`${store.sections().length} unidades`);
     expect(page.textContent).toContain('map view');
   });
 
@@ -118,6 +118,23 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     // Hidden, not destroyed: back on the nodes view the map keeps its zoom and position
     expect(nodes?.hidden).toBe(true);
     expect(nodes?.textContent).toContain('map view');
+  });
+
+  it('puts the way back to the course on the tab row, and the nodes link only on the nodes view', async () => {
+    const page = await open(COURSE_SEED_ID);
+    const bar = (): HTMLElement => page.querySelector<HTMLElement>('.editor-tabbar')!;
+
+    expect(bar().querySelector('[role="tablist"]')).not.toBeNull();
+    expect(bar().textContent).toContain('Volver a la materia');
+    expect(bar().textContent).toContain('Editar los nodos en la materia');
+    expect(page.querySelector('.editor-head')?.textContent).not.toContain('Editar los nodos');
+
+    page.querySelectorAll<HTMLElement>('[role="tab"]')[1].click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(bar().textContent).toContain('Volver a la materia');
+    expect(bar().textContent).not.toContain('Editar los nodos en la materia');
   });
 
   it('clicking the guide tab opens it and keeps it in the address (T-69.2)', async () => {

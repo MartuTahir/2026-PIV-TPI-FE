@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { Observable, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ToastService } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -117,6 +120,20 @@ describe('AttendanceSettingsPageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('explains the statuses, the QR and the suspicion alerts beside their headings', async () => {
+    await create();
+    const labels = [...dom().querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual([
+      'Ayuda: Estados de asistencia',
+      'Ayuda: Asistencia con QR',
+      'Ayuda: Alertas de sospecha',
+    ]);
+    expect(dom().querySelector('h3 app-help-hint')).toBeNull();
+  });
+
   it('lists every alert type with its level and a switch', async () => {
     await create();
 
@@ -141,7 +158,11 @@ describe('AttendanceSettingsPageComponent', () => {
     const saved = store.saveSettings.mock.calls[0][0].alertRules;
     expect(saved.find(rule => rule.type === 'SHARED_DEVICE')?.visible).toBe(false);
     expect(saved.find(rule => rule.type === 'EXTERNAL_NETWORK')?.visible).toBe(true);
-    expect(bodyText()).toContain('Cambios guardados. Se aplican a todo el curso.');
+    expect(
+      TestBed.inject(ToastService)
+        .toasts()
+        .map(toast => toast.message),
+    ).toEqual(['Cambios guardados. Se aplican a todo el curso.']);
   });
 
   it('keeps the alert visible when the dialog is cancelled', async () => {
@@ -293,5 +314,125 @@ describe('AttendanceSettingsPageComponent', () => {
 
     expect(dom().textContent).not.toContain('Forma de marcar');
     expect(dom().textContent).not.toContain('Tecla para pasar al siguiente alumno');
+  });
+
+  it('folds the settings in three groups that start closed', async () => {
+    await create();
+    const groups = Array.from(dom().querySelectorAll('generic-disclosure'));
+
+    expect(groups.length).toBe(3);
+    expect(groups[0].textContent).toContain('Toma manual');
+    expect(groups[1].textContent).toContain('Toma por QR');
+    expect(groups[2].textContent).toContain('Alerta por faltas');
+    expect(groups.every(group => group.querySelector('details')?.open === false)).toBe(true);
+  });
+
+  it('keeps the statuses under manual attendance and the QR time and alerts under QR', async () => {
+    await create();
+    const [manual, qr] = Array.from(dom().querySelectorAll('generic-disclosure'));
+
+    expect(manual.querySelector('app-attendance-statuses-editor')).not.toBeNull();
+    expect(manual.querySelector('li.rule')).toBeNull();
+    expect(qr.querySelectorAll('li.rule').length).toBe(6);
+    expect(qr.textContent).toContain('Cada cuántos segundos cambia el código');
+  });
+
+  describe('absence count', () => {
+    function countField(): HTMLInputElement {
+      const field = Array.from(dom().querySelectorAll('generic-input')).find(
+        candidate => candidate.querySelector('label')?.textContent?.trim() === 'Faltas',
+      )!;
+      return field.querySelector('input')!;
+    }
+
+    function type(value: string): void {
+      countField().value = value;
+      countField().dispatchEvent(new Event('input', { bubbles: true }));
+      vi.advanceTimersByTime(700);
+      fixture.detectChanges();
+    }
+
+    it('has no upper bound in its label and accepts a number above 30', async () => {
+      vi.useFakeTimers();
+      try {
+        await create();
+
+        type('45');
+
+        expect(dom().textContent).not.toContain('de 1 a 30');
+        expect(store.saveSettings.mock.calls[0][0].absenceThresholdCount).toBe(45);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('only asks for a number greater than zero', async () => {
+      vi.useFakeTimers();
+      try {
+        await create();
+
+        type('0');
+
+        expect(store.saveSettings).not.toHaveBeenCalled();
+        expect(dom().textContent).toContain('Ingresá un número entero mayor que 0.');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('does not offer colors and locks the name of present and absent', async () => {
+    await create();
+    const editor = dom().querySelector('app-attendance-statuses-editor')!;
+    const names = Array.from(
+      editor.querySelectorAll<HTMLInputElement>('generic-input input'),
+    ).filter(input => input.maxLength === 24);
+
+    expect(editor.querySelector('generic-select')).toBeNull();
+    expect(editor.textContent).not.toContain('Color');
+    expect(names.length).toBe(2);
+    expect(names.every(input => input.disabled)).toBe(true);
+  });
+
+  it('asks before removing a status that already has records, and removes it when confirmed', async () => {
+    await create();
+    store.deleteStatus
+      .mockReturnValueOnce(
+        throwError(
+          () => new HttpErrorResponse({ status: 409, error: { code: 'STATUS_HAS_RECORDS' } }),
+        ),
+      )
+      .mockReturnValueOnce(of(undefined));
+    const editor = fixture.debugElement.query(By.css('app-attendance-statuses-editor'));
+
+    editor.triggerEventHandler('remove', 'tag-1');
+    fixture.detectChanges();
+
+    expect(store.deleteStatus).toHaveBeenCalledWith('tag-1', false);
+    expect(bodyText()).toContain('Hay asistencias con este estado');
+
+    buttonWithText('Quitar').click();
+    fixture.detectChanges();
+
+    expect(store.deleteStatus.mock.lastCall).toEqual(['tag-1', true]);
+    expect(bodyText()).not.toContain('Hay asistencias con este estado');
+  });
+
+  it('keeps the status when the professor does not confirm its removal', async () => {
+    await create();
+    store.deleteStatus.mockReturnValueOnce(
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'STATUS_HAS_RECORDS' } }),
+      ),
+    );
+    const editor = fixture.debugElement.query(By.css('app-attendance-statuses-editor'));
+
+    editor.triggerEventHandler('remove', 'tag-1');
+    fixture.detectChanges();
+    buttonWithText('Cancelar').click();
+    fixture.detectChanges();
+
+    expect(store.deleteStatus).toHaveBeenCalledTimes(1);
+    expect(bodyText()).not.toContain('Hay asistencias con este estado');
   });
 });

@@ -191,12 +191,24 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView | 
  * status banner and the result step of the purchase dialog.
  * @param i18n translation port, read in the active language
  * @param event the order status event
+ * @param includeConfirmed whether the purchase history also needs the successful status
  * @returns the translated view, or null if the status is not shown
  */
 export function translateOrderStatus(
   i18n: I18nPort,
   event: OrderStatusEvent,
+  includeConfirmed = false,
 ): OrderStatusView | null {
+  if (includeConfirmed && event.status === 'CONFIRMED') {
+    return {
+      badgeTone: 'success',
+      calloutTone: 'success',
+      label: i18n.t('marketplace.orderStatus.confirmedLabel'),
+      title: i18n.t('marketplace.orderStatus.confirmedTitle'),
+      detail: i18n.t('marketplace.orderStatus.confirmedDetail'),
+      busy: false,
+    };
+  }
   const view = describeOrderStatus(event);
   if (!view) {
     return null;

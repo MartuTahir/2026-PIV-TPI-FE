@@ -153,6 +153,28 @@ describe('toRankingView — student view', () => {
 
     expect(view.list[0].avatar).toEqual(placeholderAvatar('Estudiante #01'));
   });
+
+  it('maps avgScore, rankingOrder, and roadmapId (T-45.11)', () => {
+    const scoredRow = row(1, {
+      stats: {
+        ...row(1).stats,
+        avgScore: 87.5,
+      },
+    });
+    const view = toRankingView(
+      studentView({
+        list: [scoredRow, own(2)],
+        rankingOrder: 'SCORE',
+        roadmapId: 'roadmap-45',
+      }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.rankingOrder).toBe('SCORE');
+    expect(view.roadmapId).toBe('roadmap-45');
+    expect(view.list[0].avgScore).toBe(87.5);
+    expect(view.list[1].avgScore).toBeNull();
+  });
 });
 
 describe('toRankingView — staff view', () => {
@@ -192,6 +214,72 @@ describe('toRankingView — staff view', () => {
 
     expect(toRankingView({ ...staff, ...built }, SELF)).toMatchObject(built);
     expect(toRankingView(studentView(built), SELF)).toMatchObject(built);
+  });
+
+  it('defaults availableGroups to an empty array when absent on the wire', () => {
+    const student = toRankingView(studentView(), SELF);
+    expect(student.availableGroups).toEqual([]);
+
+    const teacher = toRankingView(staff, SELF);
+    expect(teacher.availableGroups).toEqual([]);
+  });
+
+  it('copies availableGroups when present on the wire', () => {
+    const groups = [{ id: 'g-1', name: 'Comisión 1K1' }];
+    const student = toRankingView({ ...studentView(), availableGroups: groups }, SELF);
+    expect(student.availableGroups).toEqual(groups);
+
+    const teacher = toRankingView({ ...staff, availableGroups: groups }, SELF);
+    expect(teacher.availableGroups).toEqual(groups);
+  });
+
+  it('maps rankingOrder, roadmapId and avgScore for staff view (T-45.11)', () => {
+    const staffWithOrder: BackendStaffRankingView = {
+      ...staff,
+      rankingOrder: 'SCORE',
+      roadmapId: 'roadmap-staff-1',
+      rows: [
+        {
+          ...staff.rows[0],
+          stats: {
+            ...staff.rows[0].stats,
+            avgScore: 92.0,
+          },
+        },
+        staff.rows[1],
+      ],
+    };
+    const view = toRankingView(staffWithOrder, SELF) as StaffRankingView;
+
+    expect(view.rankingOrder).toBe('SCORE');
+    expect(view.roadmapId).toBe('roadmap-staff-1');
+    expect(view.rows[0].avgScore).toBe(92.0);
+    expect(view.rows[1].avgScore).toBeNull();
+  });
+
+  it('rounds avgScore to 1 decimal place and keeps null as null (T-45.11)', () => {
+    const rawStaff: BackendStaffRankingView = {
+      ...staff,
+      rows: [
+        {
+          ...staff.rows[0],
+          stats: {
+            ...staff.rows[0].stats,
+            avgScore: 86.66666666666667,
+          },
+        },
+        {
+          ...staff.rows[1],
+          stats: {
+            ...staff.rows[1].stats,
+            avgScore: null,
+          },
+        },
+      ],
+    };
+    const view = toRankingView(rawStaff, SELF) as StaffRankingView;
+    expect(view.rows[0].avgScore).toBe(86.7);
+    expect(view.rows[1].avgScore).toBeNull();
   });
 });
 

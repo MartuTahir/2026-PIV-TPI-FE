@@ -1,0 +1,398 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  linkedSignal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericDisclosure,
+  GenericEmptyState,
+  GenericSkeleton,
+  GenericSubtitle,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+
+import { trackingState } from '../../../data-access/submission-tracking.models';
+import { SubmissionFile } from '../../data-access/attempt-feedback.models';
+import {
+  REVIEW_BACK_URL,
+  dimensionRows,
+  feedbackKind,
+  formatDuration,
+  groupFindings,
+  legacyFeedback,
+  qualityOf,
+  readFailure,
+  resultGate,
+  rubricView,
+  technicalState,
+  telemetryOf,
+} from '../../data-access/attempt-feedback.rules';
+import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
+import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
+import { AttemptTimelineComponent } from '../../ui/attempt-timeline/attempt-timeline.component';
+import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
+import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
+import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
+import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
+import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
+import {
+  CodeState,
+  SubmittedCodeComponent,
+} from '../../ui/submitted-code/submitted-code.component';
+
+/** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
+export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
+
+/** Route ids are opaque tokens; anything else is treated as "not available". */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+const safeId = (value: string | null): string | null =>
+  value !== null && SAFE_ID.test(value) ? value : null;
+
+/**
+ * Review of a corrected practical attempt: the academic result (Motor), the technical feedback
+ * of the engine (Practical), the rubric it was graded with, the run telemetry and the frozen
+ * code. Each source has its own loading and error state, so a failing code read or a missing
+ * rubric never hides the grade or the feedback.
+ *
+ * The route is `/attempts/:attemptId/review?challengeId=...`: Motor needs the challenge id to
+ * read an attempt and the attempt list already carries it. This screen only reads; it never
+ * opens, creates or resumes an attempt.
+ */
+@Component({
+  selector: 'app-practical-review-page',
+  providers: [AttemptFeedbackService],
+  imports: [
+    RouterLink,
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericDisclosure,
+    GenericEmptyState,
+    GenericSkeleton,
+    GenericSubtitle,
+    GenericTitle,
+    HelpHintComponent,
+    AttemptTimelineComponent,
+    AiEvaluationComponent,
+    DimensionBreakdownComponent,
+    FindingsListComponent,
+    ReviewMetricsComponent,
+    RubricUsedComponent,
+    RunTelemetryComponent,
+    SubmittedCodeComponent,
+  ],
+  templateUrl: './practical-review-page.component.html',
+  styleUrl: './practical-review-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PracticalReviewPageComponent {
+  protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
+  private readonly route = inject(ActivatedRoute);
+  private readonly service = inject(AttemptFeedbackService);
+  readonly i18n = inject(I18nPort);
+
+  private readonly params = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
+  private readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
+
+  readonly backUrl = computed(() => {
+    const courseId = this.current()?.courseId;
+    return this.query().get('courseId') === courseId && courseId
+      ? `/courses/${encodeURIComponent(courseId)}/my-attempts`
+      : REVIEW_BACK_URL;
+  });
+  readonly backQuery = computed(() =>
+    this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() },
+  );
+  readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
+  readonly challengeId = computed(() => safeId(this.query().get('challengeId')));
+  private readonly ref = computed(() => {
+    const attemptId = this.attemptId();
+    const challengeId = this.challengeId();
+    return attemptId && challengeId ? { attemptId, challengeId } : undefined;
+  });
+
+  // ---- Motor: academic result, attempt list and progress ----
+  readonly result = this.service.result(this.ref);
+  /** The result of the attempt in the address bar; never the one of a previous attempt. */
+  readonly current = computed(() => {
+    const value = this.result.hasValue() ? this.result.value() : undefined;
+    return value?.attemptId === this.attemptId() ? value : undefined;
+  });
+  readonly gate = computed(() => resultGate(this.current()));
+
+  // The history and the progress are read for the course of the reviewed attempt, which Motor
+  // returns in its result: the same challenge can be taken in several courses.
+  private readonly scope = computed(() => {
+    const courseId = this.current()?.courseId;
+    const challengeId = this.challengeId();
+    return courseId && challengeId ? { challengeId, courseId } : undefined;
+  });
+  readonly attempts = this.service.challengeAttempts(this.scope);
+  readonly list = computed(() =>
+    this.attempts.hasValue() ? (this.attempts.value() ?? null) : null,
+  );
+  readonly progress = this.service.progress(this.scope);
+  readonly entry = computed(
+    () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
+  );
+
+  readonly view = computed<ReviewView>(() => {
+    if (!this.ref()) return 'unavailable';
+    if (this.result.error()) {
+      return readFailure(this.result.error()) === 'unavailable' ? 'unavailable' : 'error';
+    }
+    if (!this.current()) return 'loading';
+    switch (this.gate()) {
+      case 'visible':
+        return 'ready';
+      case 'hidden':
+        return 'hidden';
+      default:
+        return 'notCorrected';
+    }
+  });
+
+  /**
+   * The technical reads start only once Motor shows the grade. This is a protection of the
+   * interface (it avoids showing technical detail next to a hidden grade), not a security
+   * control: Practical decides access on its own.
+   */
+  private readonly technicalId = computed(() =>
+    this.view() === 'ready' ? (this.attemptId() ?? undefined) : undefined,
+  );
+
+  // ---- Practical: correction, submission and code ----
+  readonly correction = this.service.correction(this.technicalId);
+  readonly submission = this.service.submission(this.technicalId);
+  readonly detailsOpen = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  /** Keep the read alive after the first expansion, without refetching on every toggle. */
+  private readonly aiEvaluationRequested = linkedSignal({
+    source: () => ({ attemptId: this.attemptId(), open: this.detailsOpen() }),
+    computation: (source, previous): boolean =>
+      source.open || (previous?.source.attemptId === source.attemptId && previous?.value === true),
+  });
+  readonly aiEvaluation = this.service.aiEvaluation(() =>
+    this.aiEvaluationRequested() ? this.technicalId() : undefined,
+  );
+  readonly aiEvaluationData = computed(() => {
+    const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
+    return value?.attemptId === this.attemptId() &&
+      value.courseCohortId === this.current()?.courseId
+      ? value
+      : null;
+  });
+  readonly aiEvaluationFailure = computed(() => {
+    const error = this.aiEvaluation.error();
+    return error ? readFailure(error) : null;
+  });
+  readonly codeOpen = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  private readonly filesId = computed(() => {
+    if (!this.codeOpen() || this.submission.isLoading()) return undefined;
+    if (this.submission.hasValue() && !this.submission.value().filesAvailable) return undefined;
+    return this.technicalId();
+  });
+  readonly files = this.service.files(this.filesId);
+
+  readonly correctionData = computed(() => {
+    const value = this.correction.hasValue() ? this.correction.value() : undefined;
+    return value?.attemptId === this.attemptId() ? value : undefined;
+  });
+  readonly correctionFailure = computed(() => {
+    const error = this.correction.error();
+    return error ? readFailure(error) : null;
+  });
+  readonly technical = computed(() => {
+    const data = this.correctionData();
+    return data ? technicalState(data) : null;
+  });
+  readonly quality = computed(() => {
+    const data = this.correctionData();
+    return data ? qualityOf(data) : null;
+  });
+  readonly feedback = computed(() => {
+    const data = this.correctionData();
+    return data ? feedbackKind(data) : null;
+  });
+  readonly legacyLines = computed(() => {
+    const data = this.correctionData();
+    return data ? legacyFeedback(data) : [];
+  });
+  readonly findings = computed(() => {
+    const data = this.correctionData();
+    return data ? groupFindings(data) : [];
+  });
+  readonly dimensions = computed(() => {
+    const data = this.correctionData();
+    return data ? dimensionRows(data) : [];
+  });
+  readonly telemetry = computed(() => {
+    const data = this.correctionData();
+    return data ? telemetryOf(data) : null;
+  });
+  readonly rubric = computed(() => rubricView(this.correctionData()?.rubric));
+  readonly evaluatedAt = computed(() => this.formatDate(this.correctionData()?.evaluatedAt));
+
+  // ---- header ----
+  readonly title = computed(
+    () => this.list()?.title ?? this.i18n.t('practicalReview.fallbackTitle'),
+  );
+  readonly attemptNumber = computed(
+    () => this.current()?.attemptNumber ?? this.entry()?.attemptNumber ?? null,
+  );
+  readonly attemptCount = computed(() => this.list()?.attempts.length ?? 0);
+  readonly stateKey = computed(() => {
+    const current = this.current();
+    if (!current) return null;
+    return `submissionTracking.states.${trackingState({
+      attemptId: current.attemptId,
+      challengeId: current.challengeId,
+      studentId: '',
+      courseId: '',
+      attemptNumber: current.attemptNumber,
+      status: current.status,
+      startedAt: current.startedAt,
+      submittedAt: current.submittedAt,
+      completedAt: current.completedAt,
+      score: current.score,
+      effectiveScore: null,
+      verdict: current.verdict,
+      closureReason: current.closureReason,
+      late: false,
+    })}`;
+  });
+  readonly late = computed(() => this.entry()?.late ?? null);
+
+  // ---- metrics ----
+  /** Score after the retry penalty; unavailable (null) when the history does not have it. */
+  readonly attemptScore = computed(() => this.entry()?.effectiveScore ?? null);
+  readonly originalScore = computed(() => this.entry()?.score ?? this.current()?.score ?? null);
+  readonly countedScore = computed(() =>
+    this.progress.hasValue() ? (this.progress.value()?.countedScore ?? null) : null,
+  );
+  readonly attemptsLeft = computed(() =>
+    this.progress.hasValue() ? (this.progress.value()?.attemptsLeft ?? null) : null,
+  );
+  readonly attemptsUsed = computed(() =>
+    this.progress.hasValue() ? (this.progress.value()?.attemptsUsed ?? null) : null,
+  );
+
+  // ---- delivery and code ----
+  readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));
+  readonly shortSha = computed(() => this.submissionData()?.submittedSha?.slice(0, 7) ?? null);
+  readonly elapsed = computed(() => {
+    const ms = this.submissionData()?.elapsedToSubmissionMs;
+    return ms === null || ms === undefined ? null : formatDuration(ms);
+  });
+  private readonly submissionData = computed(() => {
+    const value = this.submission.hasValue() ? this.submission.value() : undefined;
+    return value?.attemptId === this.attemptId() ? value : undefined;
+  });
+  readonly filesList = computed<readonly SubmissionFile[]>(() =>
+    this.files.hasValue() ? (this.files.value()?.files ?? []) : [],
+  );
+  readonly selectedPath = linkedSignal<readonly SubmissionFile[], string | null>({
+    source: this.filesList,
+    computation: files => files[0]?.path ?? null,
+  });
+  readonly codeFailure = computed(() => {
+    if (this.submissionData()?.filesAvailable === false) return 'notAvailable' as const;
+    const error = this.files.error();
+    if (error) return readFailure(error);
+    if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles' as const;
+    return null;
+  });
+  readonly codeState = computed<CodeState>(() => {
+    const failure = this.codeFailure();
+    if (failure === 'serviceDown' || failure === 'generic') return 'failed';
+    if (failure) return 'unavailable';
+    return this.files.hasValue() ? 'ready' : 'loading';
+  });
+
+  readonly announcement = computed(() => {
+    this.i18n.lang();
+    const key = {
+      unavailable: 'practicalReview.states.unavailable.title',
+      loading: 'practicalReview.states.loading',
+      error: 'practicalReview.states.error.title',
+      notCorrected: 'practicalReview.states.notCorrected.title',
+      hidden: 'practicalReview.states.hidden.title',
+      ready: 'practicalReview.states.ready',
+    }[this.view()];
+    return this.i18n.t(key);
+  });
+
+  constructor() {
+    // On opening and on moving to another attempt, focus goes to the heading.
+    afterRenderEffect(() => {
+      this.attemptId();
+      this.heading().nativeElement.focus();
+    });
+  }
+
+  reloadResult(): void {
+    this.service.clearCache();
+    this.result.reload();
+    this.attempts.reload();
+    this.progress.reload();
+    this.correction.reload();
+    this.submission.reload();
+    this.aiEvaluation.reload();
+  }
+
+  reloadCorrection(): void {
+    this.service.clearCache();
+    this.correction.reload();
+  }
+
+  reloadFiles(): void {
+    this.service.clearCache();
+    this.files.reload();
+  }
+
+  selectFile(path: string): void {
+    this.selectedPath.set(path);
+  }
+
+  private formatDate(value: string | null | undefined): string | null {
+    if (!value) return null;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime())
+      ? null
+      : new Intl.DateTimeFormat(this.i18n.locale(), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        }).format(parsed);
+  }
+}

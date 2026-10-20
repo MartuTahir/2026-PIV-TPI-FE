@@ -2,17 +2,24 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { interval, Subscription, timer } from 'rxjs';
 
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import {
+  ENROLLMENT_WAIT_TIMEOUT_MS,
+  EnrollmentWaitService,
+} from '../../data-access/enrollment-wait.service';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
   invitationErrorMessage,
@@ -20,6 +27,7 @@ import {
 } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollment-status/invitation-enrollment-status.component';
 
 /**
  * Last student step: exchanges the cohort code for a real session (magic
@@ -30,47 +38,54 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
 @Component({
   selector: 'app-invitation-redeem-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericInput, TPipe],
+  imports: [AuthShell, GenericButton, GenericInput, InvitationEnrollmentStatusComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell
-      [title]="'invitation.redeem.title' | t"
-      [subtitle]="subtitle()"
-      [maxWidth]="480"
-    >
-      <div class="field">
-        <generic-input
-          [label]="'invitation.redeem.code' | t"
-          [placeholder]="'invitation.redeem.codePlaceholder' | t"
-          [value]="code()"
-          [disabled]="loading() || fatal() || sessionFailed()"
-          (valueChange)="code.set($event)"
-        />
-        <p class="hint">{{ 'invitation.redeem.codeHint' | t }}</p>
-      </div>
+    <app-auth-shell [title]="'invitation.redeem.title' | t" [subtitle]="subtitle()">
+      @if (phase() === 'form') {
+        <div class="field">
+          <generic-input
+            [label]="'invitation.redeem.code' | t"
+            [placeholder]="'invitation.redeem.codePlaceholder' | t"
+            [value]="code()"
+            [disabled]="loading() || fatal() || sessionFailed()"
+            (valueChange)="code.set($event)"
+          />
+          <p class="hint">{{ 'invitation.redeem.codeHint' | t }}</p>
+        </div>
 
-      @if (errorMessage()) {
-        <div class="alert" role="alert">{{ errorMessage() }}</div>
-      }
+        @if (errorMessage()) {
+          <div class="alert" role="alert">{{ errorMessage() }}</div>
+        }
 
-      @if (sessionFailed()) {
-        <generic-button variant="primary" size="lg" class="submit" (click)="enterPlatform()">
-          {{ 'invitation.redeem.retrySession' | t }}
-        </generic-button>
-      } @else if (fatal()) {
-        <generic-button variant="ghost" size="lg" class="submit" (click)="backToLogin()">
-          {{ 'invitation.redeem.goToLogin' | t }}
-        </generic-button>
+        @if (sessionFailed()) {
+          <generic-button variant="primary" size="lg" class="submit" (click)="enterPlatform()">
+            {{ 'invitation.redeem.retrySession' | t }}
+          </generic-button>
+        } @else if (fatal()) {
+          <generic-button variant="ghost" size="lg" class="submit" (click)="backToLogin()">
+            {{ 'invitation.redeem.goToLogin' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            variant="primary"
+            size="lg"
+            class="submit"
+            [disabled]="!code().trim() || loading()"
+            (click)="submit()"
+          >
+            {{ (loading() ? 'invitation.redeem.joining' : 'invitation.redeem.join') | t }}
+          </generic-button>
+        }
       } @else {
-        <generic-button
-          variant="primary"
-          size="lg"
-          class="submit"
-          [disabled]="!code().trim() || loading()"
-          (click)="submit()"
-        >
-          {{ (loading() ? 'invitation.redeem.joining' : 'invitation.redeem.join') | t }}
-        </generic-button>
+        <app-invitation-enrollment-status
+          [phase]="statusPhase()"
+          [courseName]="enrollmentCourseName()"
+          [elapsedMs]="elapsedMs()"
+          [timeoutMs]="enrollmentTimeoutMs"
+          (retry)="retryEnrollmentWait()"
+          (goHome)="goToDashboard()"
+        ></app-invitation-enrollment-status>
       }
     </app-auth-shell>
   `,
@@ -82,6 +97,8 @@ export class InvitationRedeemPageComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly enrollmentWaitService = inject(EnrollmentWaitService);
   protected readonly i18n = inject(I18nPort);
 
   protected readonly peek = this.flow.peek;
@@ -99,6 +116,17 @@ export class InvitationRedeemPageComponent implements OnInit {
   protected readonly fatal = signal(false);
   /** The code was redeemed (the token is spent) but the session could not be restored yet. */
   protected readonly sessionFailed = signal(false);
+  protected readonly phase = signal<'form' | 'waiting' | 'done' | 'timeout'>('form');
+  protected readonly statusPhase = computed<'waiting' | 'done' | 'timeout'>(() => {
+    const phase = this.phase();
+    return phase === 'form' ? 'waiting' : phase;
+  });
+  protected readonly enrollmentCourseName = signal('');
+  protected readonly elapsedMs = signal(0);
+  protected readonly enrollmentTimeoutMs = ENROLLMENT_WAIT_TIMEOUT_MS;
+  private enrollmentBaseline: ReadonlySet<string> | null = null;
+  private enrollmentTargetCohortId: string | null = null;
+  private elapsedTimer: Subscription | null = null;
 
   ngOnInit(): void {
     if (!this.flow.token()) {
@@ -156,10 +184,76 @@ export class InvitationRedeemPageComponent implements OnInit {
   }
 
   private afterSession(kind: string | undefined): void {
+    const peek = this.peek();
+    const courseName = kind === 'EXISTING' ? (peek?.courseName ?? '') : '';
+    const courseCohortId = kind === 'EXISTING' ? (peek?.courseCohortId ?? null) : null;
     this.flow.clear();
     // A brand-new account is gated by onboarding: the auth interceptor has
     // already sent the browser there and must not be overridden.
     if (!this.router.url.startsWith('/invitation')) return;
-    void this.router.navigateByUrl(kind === 'EXISTING' ? '/dashboard' : '/onboarding');
+
+    if (kind === 'EXISTING') {
+      this.enrollmentCourseName.set(courseName);
+      this.enrollmentTargetCohortId = courseCohortId;
+      this.phase.set('waiting');
+      if (this.enrollmentTargetCohortId) {
+        this.beginEnrollmentWait();
+        return;
+      }
+
+      this.enrollmentWaitService
+        .loadBaseline()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(baseline => {
+          this.enrollmentBaseline = baseline;
+          this.beginEnrollmentWait();
+        });
+      return;
+    }
+
+    void this.router.navigateByUrl('/onboarding');
+  }
+
+  protected retryEnrollmentWait(): void {
+    this.beginEnrollmentWait();
+  }
+
+  protected goToDashboard(): void {
+    void this.router.navigateByUrl('/dashboard');
+  }
+
+  private beginEnrollmentWait(): void {
+    this.stopElapsedTimer();
+    this.phase.set('waiting');
+    this.elapsedMs.set(0);
+    this.elapsedTimer = interval(250)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() =>
+        this.elapsedMs.update(elapsed => Math.min(elapsed + 250, ENROLLMENT_WAIT_TIMEOUT_MS)),
+      );
+
+    this.enrollmentWaitService
+      .waitForEnrollment({
+        baseline: this.enrollmentBaseline,
+        ...(this.enrollmentTargetCohortId ? { targetCohortId: this.enrollmentTargetCohortId } : {}),
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcome => {
+        this.stopElapsedTimer();
+        if (outcome === 'enrolled') {
+          this.phase.set('done');
+          timer(800)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.goToDashboard());
+          return;
+        }
+
+        this.phase.set('timeout');
+      });
+  }
+
+  private stopElapsedTimer(): void {
+    this.elapsedTimer?.unsubscribe();
+    this.elapsedTimer = null;
   }
 }

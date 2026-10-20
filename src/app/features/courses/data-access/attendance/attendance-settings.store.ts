@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { Observable, tap } from 'rxjs';
 
+import { splitAttendanceStatuses } from './attendance-marks';
 import { AttendanceService } from './attendance.service';
 import {
   AttendanceSettings,
@@ -37,6 +38,9 @@ export class AttendanceSettingsStore {
     this.statuses().filter(status => status.active),
   );
 
+  /** The present status, the absent one and the complementary tags. */
+  readonly groups = computed(() => splitAttendanceStatuses(this.statuses()));
+
   /** Reloads the settings from the backend. */
   reload(): void {
     this.resource.reload();
@@ -70,9 +74,9 @@ export class AttendanceSettingsStore {
       );
   }
 
-  deleteStatus(statusId: string): Observable<void> {
+  deleteStatus(statusId: string, force = false): Observable<void> {
     return this.service
-      .deleteStatus(this.requireCohortId(), statusId)
+      .deleteStatus(this.requireCohortId(), statusId, force)
       .pipe(
         tap(() => this.replaceStatuses(this.statuses().filter(status => status.id !== statusId))),
       );

@@ -2,10 +2,11 @@ import { inject } from '@angular/core';
 import { Routes, Router, UrlTree } from '@angular/router';
 
 import { I18nPort } from '../../../core/i18n';
+import { GENERATOR_ENABLED } from './generator-flag';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
-import { unsavedCompositionGuard } from './data-access/unsaved-composition.guard';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 
 /**
  * Lets in only the given platform role. It reads the session claims
@@ -19,11 +20,40 @@ export const localRoleGuard =
     inject(Router).createUrlTree(['/dashboard']);
 
 /**
+ * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
+ * when `GENERATOR_ENABLED`, until they work in production. Their pages and services stay
+ * in the code, so they are only left out of the routes, not deleted.
+ */
+const GENERATOR_ROUTES: Routes = [
+  // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
+  {
+    path: 'generator',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoretical.generator.title'),
+    loadComponent: () =>
+      import('./pages/question-generator-page/question-generator-page.component').then(
+        m => m.QuestionGeneratorPageComponent,
+      ),
+  },
+  // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
+  {
+    path: 'generator/:cohortId/requests/:requestId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('theoretical.draftReview.title'),
+    loadComponent: () =>
+      import('./pages/draft-review-page/draft-review-page.component').then(
+        m => m.DraftReviewPageComponent,
+      ),
+  },
+];
+
+/**
  * Routes for the theoretical challenges (Tema 04) slice, mounted by the
  * challenges hub under `/challenges/theoretical`.
  */
 export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'quizzes' },
+  // Sin pestaña de listado, la entrada por defecto es la corrección pendiente.
+  { path: '', pathMatch: 'full', redirectTo: 'corrections' },
   {
     path: 'bank',
     canActivate: [localRoleGuard('PROFESSOR')],
@@ -33,29 +63,11 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
         m => m.TheoryBankPageComponent,
       ),
   },
-  {
-    // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
-    path: 'generator',
-    canActivate: [localRoleGuard('PROFESSOR')],
-    title: () => inject(I18nPort).t('theoretical.generator.title'),
-    loadComponent: () =>
-      import('./pages/question-generator-page/question-generator-page.component').then(
-        m => m.QuestionGeneratorPageComponent,
-      ),
-  },
-  {
-    // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
-    path: 'generator/:cohortId/requests/:requestId',
-    canActivate: [localRoleGuard('PROFESSOR')],
-    title: () => inject(I18nPort).t('theoretical.draftReview.title'),
-    loadComponent: () =>
-      import('./pages/draft-review-page/draft-review-page.component').then(
-        m => m.DraftReviewPageComponent,
-      ),
-  },
+  ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
   {
     path: 'questions/new',
     canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
@@ -65,6 +77,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'questions/:itemId/edit',
     canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
     loadComponent: () =>
       import('./pages/question-editor-page/question-editor-page.component').then(
@@ -92,7 +105,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
     canActivate: [localRoleGuard('PROFESSOR')],
-    canDeactivate: [unsavedCompositionGuard],
+    canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('myQuiz.title'),
     loadComponent: () =>
       import('./pages/compose-quiz-page/compose-quiz-page.component').then(

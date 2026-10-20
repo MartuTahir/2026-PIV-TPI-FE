@@ -1,0 +1,100 @@
+<generic-modal
+  [open]="open()"
+  [dismissable]="!sending()"
+  [title]="'Notificar alumnos en riesgo'"
+  [subtitle]="modalSubtitle()"
+  size="md"
+  closeLabel="Cerrar modal de notificación"
+  (closed)="close()"
+>
+  <div class="notify-modal-content">
+    @if (alert(); as currentAlert) {
+      <div class="alert-context-box">
+        <div class="context-item">
+          <span class="context-label">Indicador:</span>
+          <span class="context-value">{{ indicatorLabel() }}</span>
+        </div>
+        <div class="context-item">
+          <span class="context-label">Alcance:</span>
+          @if (currentAlert.courseId) {
+            <generic-badge tone="primary" size="sm">
+              {{ courseLabel(currentAlert.courseId) }}
+            </generic-badge>
+          } @else {
+            <generic-badge tone="neutral" size="sm">Global</generic-badge>
+          }
+        </div>
+        <div class="context-item">
+          <span class="context-label">Valor registrado:</span>
+          <span class="context-value">{{ metricValue() }}</span>
+        </div>
+      </div>
+
+      <div class="students-section">
+        <h3 class="students-section-title">Alumnos afectados:</h3>
+
+        @if (isLoadingStudents()) {
+          <div class="students-loading">
+            <generic-spinner size="sm" label="Identificando alumnos afectados…" />
+            <span>Identificando alumnos en riesgo en el curso…</span>
+          </div>
+        } @else if (affectedStudentsList().length > 0) {
+          <ul class="students-list" aria-label="Lista de alumnos afectados">
+            @for (student of affectedStudentsList(); track student.id) {
+              <li class="student-item">
+                <span class="student-name">{{ student.name }}</span>
+                @if (student.riskLabel) {
+                  <generic-badge [tone]="student.riskTone ?? 'neutral'" size="sm">
+                    {{ student.riskLabel }}
+                  </generic-badge>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <generic-callout tone="neutral">
+            No se identificaron alumnos individuales con transgresión de umbral. Se notificará a los
+            alumnos activos de la cohorte.
+          </generic-callout>
+        }
+      </div>
+
+      <form class="notice-form" (submit)="submit(); $event.preventDefault()">
+        <generic-textarea
+          label="Motivo o mensaje pedagógico (opcional)"
+          placeholder="Ej.: Te contactamos para recordarte los canales de tutoría y el plazo de entrega..."
+          [value]="reason()"
+          [maxLength]="maxLength"
+          [showCount]="true"
+          [disabled]="sending()"
+          (valueChange)="reason.set($event)"
+        />
+      </form>
+    }
+  </div>
+
+  <div class="modal-actions" footer>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      type="button"
+      [disabled]="sending()"
+      (click)="close()"
+    >
+      Cancelar
+    </generic-button>
+    <generic-button
+      variant="primary"
+      size="sm"
+      type="button"
+      [disabled]="sending()"
+      (click)="submit()"
+    >
+      @if (sending()) {
+        Enviando…
+      } @else {
+        Enviar notificación
+      }
+    </generic-button>
+  </div>
+</generic-modal>

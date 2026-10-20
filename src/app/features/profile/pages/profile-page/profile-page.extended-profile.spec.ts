@@ -182,12 +182,18 @@ describe('ProfilePageComponent (extended profile)', () => {
       fixture.detectChanges();
     }
 
+    /** The tab that names the panel through aria-labelledby, after checking it controls it. */
+    function tabNamingPanel(root: HTMLElement): Element | null {
+      const panel = root.querySelector('[role="tabpanel"]');
+      const tab = root.querySelector(`[id="${panel?.getAttribute('aria-labelledby')}"]`);
+      expect(tab?.getAttribute('aria-controls')).toBe(panel?.id);
+      return tab;
+    }
+
     it('starts on the account tab', () => {
       const root = setUp();
 
-      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
-        'Mi cuenta y cursada',
-      );
+      expect(tabNamingPanel(root)?.textContent?.trim()).toBe('Mi cuenta y cursada');
       expect(root.textContent).toContain('Datos del perfil');
     });
 
@@ -196,9 +202,7 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       openTab(root, 'Apariencia y color');
 
-      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
-        'Apariencia y color',
-      );
+      expect(tabNamingPanel(root)?.textContent?.trim()).toBe('Apariencia y color');
       expect(root.querySelector('app-language-switcher')).not.toBeNull();
       expect(root.textContent).not.toContain('Datos del perfil');
     });
@@ -209,6 +213,8 @@ describe('ProfilePageComponent (extended profile)', () => {
       openTab(root, 'Seguridad y sesión');
 
       expect(root.textContent).toContain('Cambiar contraseña');
+      expect(root.textContent).not.toContain('Gestioná la contraseña de tu cuenta institucional.');
+      expect(root.querySelector('.security-row.compact app-help-hint')).not.toBeNull();
       expect(root.textContent).toContain('Cerrar sesión');
       expect(root.textContent).not.toContain('Datos del perfil');
     });

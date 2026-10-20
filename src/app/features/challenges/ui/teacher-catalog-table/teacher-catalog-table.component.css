@@ -16,18 +16,18 @@ time {
 .fact-difficulty {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .pips {
   display: inline-flex;
-  gap: 3px;
+  gap: var(--space-1);
 }
 
 .pips i {
   inline-size: 4px;
   block-size: 12px;
-  border-radius: 1px;
+  border-radius: var(--radius-card);
   background: var(--tpi-border);
 }
 
@@ -61,7 +61,7 @@ time {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.5rem;
+  gap: var(--space-1) var(--space-2);
 }
 
 .title-toggle {
@@ -79,13 +79,6 @@ time {
   font-weight: 600;
 }
 
-.title-toggle.is-selected span {
-  color: var(--tpi-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2rem;
-  text-decoration-thickness: 2px;
-}
-
 .title-toggle:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
@@ -95,7 +88,7 @@ time {
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -115,13 +108,13 @@ time {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .card-title {
   margin: 0;
   min-width: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
   line-height: 1.35;
 }
 
@@ -129,36 +122,36 @@ time {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.5rem;
-  margin-top: 0.5rem;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .card-facts {
   display: grid;
-  gap: 0.5rem;
-  margin: 0.75rem 0 0;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
 }
 
 .card-facts > div {
   display: grid;
-  gap: 0.125rem;
+  gap: var(--space-1);
 }
 
 .card-facts dt {
-  font-size: 0.8125rem;
+  font-size: var(--fs-micro);
   font-weight: 600;
   color: var(--tpi-text-secondary);
 }
 
 .card-facts dd {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--fs-ui);
   overflow-wrap: anywhere;
 }
 
 .cell-stack {
   display: grid;
-  gap: 0.125rem;
+  gap: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
 

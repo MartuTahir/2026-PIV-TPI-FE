@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericInput,
@@ -12,7 +11,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceClass,
@@ -21,7 +20,7 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
-import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 
 /** Today as `YYYY-MM-DD` in the local calendar of the browser. */
 function todayIso(): string {
@@ -36,39 +35,19 @@ function todayIso(): string {
   selector: 'app-attendance-start-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericInput,
     GenericModal,
     OverlayFocusDirective,
-    AttendanceStatusChipComponent,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="start">
-      <p class="template-summary">
-        <span>{{ 'courses.attendance.start.templateLabel' | t }}</span>
-        @for (status of store.activeStatuses(); track status.id) {
-          <app-attendance-status-chip
-            [letter]="status.letter"
-            [color]="status.color"
-            [name]="status.name"
-          />
-        }
-        <span>{{ thresholdText() }}</span>
-        <a
-          genericButton
-          variant="link"
-          size="sm"
-          [routerLink]="['/courses', activeCohortId(), 'attendance', 'settings']"
-        >
-          {{ 'courses.attendance.start.configure' | t }}
-        </a>
-      </p>
+      <h2 class="method-title">{{ 'courses.attendance.start.methodTitle' | t }}</h2>
 
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.attendance.start.errorTitle' | t">
@@ -95,7 +74,10 @@ function todayIso(): string {
         </generic-card>
 
         <generic-card padding="md">
-          <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
+          <div class="title-row">
+            <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
+            <app-help-hint [topic]="help.qrAttendance" />
+          </div>
           <p>{{ 'courses.attendance.start.qr.body' | t }}</p>
           <generic-button
             variant="secondary"
@@ -142,16 +124,7 @@ function todayIso(): string {
     .start {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
-    }
-
-    .template-summary {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0;
-      color: var(--text-secondary);
+      gap: var(--page-gap);
     }
 
     .method-cards {
@@ -162,8 +135,31 @@ function todayIso(): string {
 
     h2 {
       margin: 0 0 0.5rem;
-      font-size: var(--fs-h3);
-      color: var(--text-primary);
+      font-size: 1.05rem;
+      color: var(--tpi-text);
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+      margin-bottom: 0.5rem;
+    }
+
+    .title-row h2 {
+      margin: 0;
+    }
+
+    .method-title {
+      margin: 0;
+    }
+
+    /* The button gets room from the text above it. */
+    .method-cards generic-button {
+      display: inline-block;
+      margin-top: 1rem;
     }
 
     /* Both buttons stay on one line; the text shrinks with the width of the dialog. */
@@ -190,7 +186,6 @@ function todayIso(): string {
   `,
 })
 export class AttendanceStartPageComponent {
-  protected readonly store = inject(AttendanceSettingsStore);
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
@@ -200,6 +195,8 @@ export class AttendanceStartPageComponent {
 
   protected readonly canWrite = this.facade.canWrite;
   protected readonly maxLabelLength = MAX_ATTENDANCE_LABEL_LENGTH;
+  /** Help of the QR attendance, beside the title of its card. */
+  protected readonly help = COURSES_HELP_TOPICS;
   protected readonly isOpening = signal(false);
   protected readonly errorMessage = signal('');
   /** Classes the cohort already has today; the dialog shows while there are any. */
@@ -209,16 +206,6 @@ export class AttendanceStartPageComponent {
   private pendingMethod: AttendanceMethod = 'MANUAL';
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
-
-  protected readonly thresholdText = computed(() => {
-    const settings = this.store.settings();
-    if (!settings) return '';
-    return settings.absenceThresholdType === 'COUNT'
-      ? this.i18n.t('courses.attendance.rule.count', { count: settings.absenceThresholdCount })
-      : this.i18n.t('courses.attendance.rule.percent', {
-          percent: settings.absenceThresholdPercent,
-        });
-  });
 
   /** Opens today's class: asks before creating a second one of the same kind for the same date. */
   protected openList(method: AttendanceMethod): void {
@@ -260,7 +247,9 @@ export class AttendanceStartPageComponent {
     this.existingClasses.set([]);
   }
 
-  private createClass(cohortId: string, label: string): void {
+  private createClass(cohortId: string, typedLabel: string): void {
+    // A class taken with the QR is marked "QR" in the history unless the professor wrote a note.
+    const label = typedLabel || (this.pendingMethod === 'QR' ? 'QR' : '');
     this.service
       .createClass(cohortId, { method: this.pendingMethod, ...(label ? { label } : {}) })
       .subscribe({

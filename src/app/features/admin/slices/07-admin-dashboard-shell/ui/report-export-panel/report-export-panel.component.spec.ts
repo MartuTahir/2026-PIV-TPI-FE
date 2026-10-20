@@ -1,6 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { ReportExportJob, ReportExportRequest } from '../../services/report-export.models';
 import { ReportExportPanelComponent } from './report-export-panel.component';
 
@@ -29,6 +32,24 @@ describe('ReportExportPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ReportExportPanelComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal([
+              {
+                id: 'CURS-2W2',
+                name: 'Programación IV',
+                status: 'ACTIVE',
+                startDate: '2026-03-02',
+                endDate: '2026-07-10',
+              },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReportExportPanelComponent);
@@ -49,7 +70,7 @@ describe('ReportExportPanelComponent', () => {
   }
 
   function courseInput(): HTMLInputElement {
-    return host().querySelector('input[type="text"]')!;
+    return host().querySelector('app-course-picker input')!;
   }
 
   function button(label: string): HTMLButtonElement | undefined {
@@ -64,9 +85,13 @@ describe('ReportExportPanelComponent', () => {
     fixture.detectChanges();
   }
 
-  function typeCourse(value: string): void {
-    courseInput().value = value;
-    courseInput().dispatchEvent(new Event('input'));
+  /** Opens the list of courses and picks one by the name it shows. */
+  function pickCourse(name: string): void {
+    courseInput().click();
+    fixture.detectChanges();
+    Array.from(host().querySelectorAll<HTMLElement>('[role="option"]'))
+      .find(option => option.textContent?.trim() === name)!
+      .click();
     fixture.detectChanges();
   }
 
@@ -78,12 +103,17 @@ describe('ReportExportPanelComponent', () => {
   it('offers the three reports in Spanish', () => {
     const labels = Array.from(select().options).map(option => option.textContent?.trim());
 
-    expect(labels).toEqual(['Resumen de cohorte', 'Panel docente', 'Métricas dinámicas']);
+    expect(labels).toEqual(['Resumen de curso', 'Panel docente', 'Métricas dinámicas']);
   });
 
-  it('requests a per-course report with the typed course', () => {
+  it('picks the course from the list of courses, never typing an identifier', () => {
+    expect(host().querySelector('app-course-picker')).not.toBeNull();
+    expect(host().textContent).not.toContain('CURS-2W2');
+  });
+
+  it('requests a per-course report with the picked course', () => {
     chooseReport('TEACHER_PANEL');
-    typeCourse('  CURS-2W2 ');
+    pickCourse('Programación IV');
 
     submitForm();
 
@@ -102,17 +132,23 @@ describe('ReportExportPanelComponent', () => {
     expect(courseInput().getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('clears the course error as soon as the admin types', () => {
+  it('clears the course error as soon as the admin picks a course', () => {
     submitForm();
-    typeCourse('C');
+    pickCourse('Programación IV');
 
     expect(host().textContent).not.toContain('El curso es obligatorio');
+  });
+
+  it('marks the course as required for a per-course report', () => {
+    expect(courseInput().getAttribute('aria-required')).toBe('true');
+    expect(courseInput().value).toBe('');
   });
 
   it('requests the dynamic metrics of the whole platform without a course', () => {
     chooseReport('DYNAMIC_METRICS');
 
-    expect(host().textContent).toContain('vacío es toda la plataforma');
+    expect(courseInput().value).toBe('Toda la plataforma');
+    expect(courseInput().getAttribute('aria-required')).toBeNull();
     submitForm();
 
     expect(requested).toHaveBeenCalledWith({ exportType: 'DYNAMIC_METRICS', format: 'CSV' });
@@ -121,7 +157,7 @@ describe('ReportExportPanelComponent', () => {
   it('disables the button and ignores the form while a request is being sent', () => {
     fixture.componentRef.setInput('submitting', true);
     fixture.detectChanges();
-    typeCourse('CURS-2W2');
+    pickCourse('Programación IV');
 
     submitForm();
 
@@ -147,6 +183,20 @@ describe('ReportExportPanelComponent', () => {
     expect(text).toContain('Vencido');
     expect(text).toContain('Métricas dinámicas · Toda la plataforma');
     expect(button('Descargar')).toBeUndefined();
+  });
+
+  it('names the course of each job, never shows its identifier', () => {
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
+    fixture.componentRef.setInput('jobs', [
+      job({ jobId: 'a' }),
+      job({ jobId: 'b', courseId: 'X' }),
+    ]);
+    fixture.detectChanges();
+
+    const text = host().querySelector('ul.jobs')?.textContent ?? '';
+    expect(text).toContain('Resumen de curso · Programación IV');
+    expect(text).toContain('Resumen de curso · Curso sin nombre');
+    expect(text).not.toContain('CURS-2W2');
   });
 
   it('offers the download of a completed job with its expiry', () => {
@@ -203,13 +253,15 @@ describe('ReportExportPanelComponent', () => {
     });
 
     it('announces a ready export with its report, course, format and expiry', () => {
+      fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
       fixture.componentRef.setInput('readyJob', job());
       fixture.detectChanges();
 
       const notice = readyNotice();
       expect(notice?.getAttribute('role')).toBe('status');
       expect(notice?.textContent).toContain('Tu archivo está listo');
-      expect(notice?.textContent).toContain('Resumen de cohorte · CURS-2W2 (CSV)');
+      expect(notice?.textContent).toContain('Resumen de curso · Programación IV (CSV)');
+      expect(notice?.textContent).not.toContain('CURS-2W2');
       expect(notice?.textContent).toContain('disponible hasta el 05/10 15:30');
     });
 

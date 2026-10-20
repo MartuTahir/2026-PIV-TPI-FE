@@ -31,6 +31,54 @@
         {{ 'chat.panel.error.retry' | t }}
       </button>
     </generic-callout>
+  } @else if (showsDirectory()) {
+    @if ((directory() ?? []).length === 0) {
+      <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
+    } @else {
+      <ul class="conv-list" role="list">
+        @for (person of directory() ?? []; track person.userId) {
+          <li class="conv-row">
+            <button
+              genericButton
+              type="button"
+              variant="quiet"
+              class="conv-item"
+              [class.conv-item-professor]="person.role === 'PROFESSOR'"
+              [class.conv-item-admin]="person.role === 'ADMIN'"
+              [class.conv-item-student]="person.role === 'STUDENT'"
+              [class.conv-item-unread]="person.unread > 0"
+              (click)="personSelect.emit(person)"
+            >
+              <generic-avatar size="md" [name]="person.name || person.userId" aria-hidden="true" />
+              <span class="conv-body">
+                @if (showsResolvedName(person.name)) {
+                  <app-resolved-person-name class="conv-name" [userId]="person.userId" />
+                } @else {
+                  <span class="conv-name">{{ person.name }}</span>
+                }
+                @if (roleLabelKey(person.role); as key) {
+                  <span class="visually-hidden">{{ key | t }}</span>
+                }
+                <app-presence-dot [status]="presenceOfPerson(person.userId)" />
+                @if (person.muted) {
+                  <generic-badge tone="neutral" size="sm" class="conv-muted">
+                    {{ 'chat.panel.mutedIndicator' | t }}
+                  </generic-badge>
+                }
+              </span>
+              @if (person.unread > 0) {
+                <generic-badge tone="danger" size="sm" appCountBubble>
+                  <span aria-hidden="true">{{ person.unread }}</span>
+                  <span class="conv-unread-text">
+                    {{ 'chat.panel.unreadAria' | t: { count: person.unread } }}
+                  </span>
+                </generic-badge>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
   } @else if (rows().length === 0) {
     <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
   } @else {
@@ -42,6 +90,7 @@
             type="button"
             variant="quiet"
             class="conv-item"
+            [class.conv-item-professor]="row.isProfessor"
             [class.conv-item-unread]="row.unread > 0"
             (click)="rowSelect.emit(row)"
           >
@@ -54,13 +103,11 @@
             }
             <span class="conv-body">
               <span class="conv-name">{{ displayName(row) }}</span>
+              @if (row.isProfessor) {
+                <span class="visually-hidden">{{ 'chat.panel.role.professor' | t }}</span>
+              }
               @if (!row.isGroup) {
                 <app-presence-dot [status]="presenceOf(row)" />
-              }
-              @if (row.isProfessor) {
-                <generic-badge tone="gold" size="sm">
-                  {{ 'chat.panel.role.professor' | t }}
-                </generic-badge>
               }
               @if (row.muted) {
                 <generic-badge tone="neutral" size="sm" class="conv-muted">
@@ -74,7 +121,7 @@
               }
             </span>
             @if (row.unread > 0) {
-              <generic-badge tone="primary" size="sm">
+              <generic-badge tone="danger" size="sm" appCountBubble>
                 <span aria-hidden="true">{{ row.unread }}</span>
                 <span class="conv-unread-text">
                   {{ 'chat.panel.unreadAria' | t: { count: row.unread } }}

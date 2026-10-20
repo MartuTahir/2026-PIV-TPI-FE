@@ -12,6 +12,7 @@ import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { MainLayoutComponent } from './main-layout.component';
 
 @Component({ standalone: true, template: '<p>page</p>' })
@@ -23,11 +24,17 @@ describe('MainLayoutComponent', () => {
   let router: Router;
   let logout: ReturnType<typeof vi.fn>;
   let refreshAvatarUrl: ReturnType<typeof vi.fn>;
+  let termsCheck: ReturnType<typeof vi.fn>;
 
   const main = (): HTMLElement => host.querySelector('main#main')!;
 
-  function create(role: Role = 'STUDENT', avatarUrl: string | null = null): void {
+  function create(
+    role: Role = 'STUDENT',
+    avatarUrl: string | null = null,
+    terms: { termsNoticePending?: boolean } = {},
+  ): void {
     refreshAvatarUrl = vi.fn();
+    termsCheck = vi.fn();
     logout = vi.fn((): Observable<void> => of(undefined));
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
@@ -61,9 +68,16 @@ describe('MainLayoutComponent', () => {
           provide: TokenStoreService,
           useValue: {
             roles: signal<Role[]>([role]),
+            userId: signal('user-1'),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
+            // The shell reads this for the account dots; no pending notice by default.
+            termsNoticePending: (): boolean => terms.termsNoticePending ?? false,
           },
+        },
+        {
+          provide: TermsNoticeSyncService,
+          useValue: { serverChanges: signal(0), isBusy: (): boolean => false, check: termsCheck },
         },
       ],
     });
@@ -87,6 +101,15 @@ describe('MainLayoutComponent', () => {
 
     expect(click.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(main());
+  });
+
+  it('describes the panel separator with its keyboard help instead of a native title', () => {
+    create();
+    const separator = host.querySelector<HTMLElement>('[role="separator"]');
+    const helpId = separator?.getAttribute('aria-describedby') ?? '';
+
+    expect(separator?.hasAttribute('title')).toBe(false);
+    expect(host.querySelector(`#${helpId}`)?.textContent).toContain('flechas izquierda y derecha');
   });
 
   it('makes the main content programmatically focusable only', () => {
@@ -152,5 +175,34 @@ describe('MainLayoutComponent', () => {
 
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('asks in the background whether the terms have news, so the dots need no reload', () => {
+    vi.useFakeTimers();
+    try {
+      create();
+      // One read when the shell starts, so later changes are told apart from what was already there.
+      expect(termsCheck).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(termsCheck).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows no terms banner, and no dot on the account chip when nothing is pending', () => {
+    create('STUDENT', null, { termsNoticePending: false });
+
+    expect(host.querySelector('app-terms-notice-banner')).toBeNull();
+    expect(host.querySelector('.me-chip app-notice-dot')).toBeNull();
+  });
+
+  it('puts a dot on the account chip instead of a banner while a terms notice is pending', () => {
+    create('STUDENT', null, { termsNoticePending: true });
+
+    expect(host.querySelector('app-terms-notice-banner')).toBeNull();
+    expect(host.querySelector('.me-chip app-notice-dot')).not.toBeNull();
   });
 });

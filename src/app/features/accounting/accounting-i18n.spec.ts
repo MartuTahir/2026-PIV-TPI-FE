@@ -7,15 +7,15 @@ import { I18nPort } from '../../core/i18n';
 import { FakeI18nPort } from '../../core/i18n/i18n-testing';
 import { ITEM_REJECTION_CODES } from './data-access/accounting-error';
 import type { AccountingLoadErrorKind } from './data-access/accounting-error';
-import type {
-  BackendCoinMovementType,
-  BackendItemStatus,
-  BackendLifeMovementType,
-} from './data-access/accounting-http/backend-accounting.dto';
+import type { BackendItemStatus } from './data-access/accounting-http/backend-accounting.dto';
+import {
+  COIN_KIND_KEYS,
+  LIFE_KIND_KEYS,
+  UNKNOWN_KIND_KEYS,
+} from './data-access/accounting-movements';
 import type { CustomRangeProblem } from './data-access/accounting-movements';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
-import type { PurchaseKind } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
@@ -30,34 +30,20 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
 const ES = flatten(es);
 const EN = flatten(en);
 
-/** Every code the backend sends that the feature names: each one needs its translation. */
+/**
+ * Every failure the feature explains with its own copy: each one needs its translation. The ones
+ * common to every service (session, forbidden, unavailable) show the interceptor message.
+ */
 const ERROR_KINDS: AccountingLoadErrorKind[] = [
-  'session-expired',
-  'forbidden',
   'no-account',
   'provisioning',
   'inactive',
   'busy',
-  'unavailable',
   'client-error',
   'unknown',
 ];
 const ITEM_STATUSES: BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED', 'CONSUMED'];
-const COIN_TYPES: BackendCoinMovementType[] = [
-  'CHALLENGE_CREDIT',
-  'DIRECT_PURCHASE_DEBIT',
-  'AUCTION_WIN_DEBIT',
-  'COINS_REVERSAL',
-];
-const LIFE_TYPES: BackendLifeMovementType[] = [
-  'INITIAL_CREDIT',
-  'CHALLENGE_DEDUCT',
-  'CHALLENGE_RECOVERY_CREDIT',
-  'LIFE_PURCHASE_CREDIT',
-  'LIFE_REVERSAL',
-];
 
-const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
 const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
 const keysBuiltInCode = (): string[] => [
@@ -67,11 +53,13 @@ const keysBuiltInCode = (): string[] => [
     `accounting.errors.${kind}.description`,
   ]),
   ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
-  ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
-  ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
-  ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
+  // Taken from the maps the code reads, so a new movement type cannot ship without its name.
+  ...Object.values(COIN_KIND_KEYS),
+  ...Object.values(LIFE_KIND_KEYS),
+  ...Object.values(UNKNOWN_KIND_KEYS),
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
   'accounting.errors.busy.wait',
+  'accounting.errors.general.title',
   ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
   'accounting.inventory.saveBusy',
   'accounting.inventory.saveInactive',

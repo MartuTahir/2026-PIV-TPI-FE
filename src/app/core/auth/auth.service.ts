@@ -16,15 +16,16 @@ import {
 } from 'rxjs';
 
 import { API } from '../config/api.config';
-import { SILENT_AUTH_CHECK } from '../interceptors/auth.interceptor';
+import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
   AlternateCodeRequest,
   AlternateCodeResponse,
   GestorRegistrationRequest,
-  LoginChallengeResponse,
+  isLoginChallenge,
   LoginRequest,
+  LoginResponse,
   MeResponse,
   OnboardingRequest,
   PasswordChangeRequest,
@@ -36,7 +37,6 @@ import {
   SecondaryResetResponse,
   SessionResponse,
   StudentRegistrationRequest,
-  TermsOfService,
   Verify2faRequest,
 } from '../models/auth.model';
 import { ApiError } from '../models/problem-details.model';
@@ -74,8 +74,18 @@ export class AuthService {
   private refreshInFlight$: Observable<SessionResponse> | null = null;
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-  login(body: LoginRequest): Observable<LoginChallengeResponse> {
-    return this.http.post<LoginChallengeResponse>(API.login, body);
+  /**
+   * Password step. Answers with a second-factor challenge, or with a session when a trusted-device
+   * cookie skipped it; in that case the claims are loaded like after a verified code.
+   */
+  login(body: LoginRequest): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(API.login, body)
+      .pipe(
+        switchMap(response =>
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+        ),
+      );
   }
 
   /**
@@ -267,8 +277,14 @@ export class AuthService {
     this.tokenStore.patchClaims({ onb: false });
   }
 
-  me(): Observable<MeResponse> {
-    return this.http.get<MeResponse>(API.me);
+  /**
+   * The signed-in account. A `silent` read is a background one that fails without an error toast.
+   */
+  me(options: { silent?: boolean } = {}): Observable<MeResponse> {
+    if (!options.silent) return this.http.get<MeResponse>(API.me);
+    return this.http.get<MeResponse>(API.me, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Keeps the photo shown in the shell in sync when the profile changes or removes it. */
@@ -319,9 +335,5 @@ export class AuthService {
     const appearance = role === 'STUDENT' ? 'arcade' : 'sober';
     this.appearanceService.appearance.set(appearance);
     document.documentElement.setAttribute('data-appearance', appearance);
-  }
-
-  terms(): Observable<TermsOfService> {
-    return this.http.get<TermsOfService>(API.terms);
   }
 }

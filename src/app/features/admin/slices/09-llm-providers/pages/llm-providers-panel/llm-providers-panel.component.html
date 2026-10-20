@@ -6,6 +6,7 @@
       </h2>
       <p class="lede">
         {{ copy().lede | t }}
+        <span class="note">{{ copy().note | t }}</span>
       </p>
     </div>
     <generic-button
@@ -19,28 +20,25 @@
     </generic-button>
   </div>
 
-  <div class="strip" [class.down]="vaultDown()" role="status">
-    @if (vaultDown()) {
-      <span>
-        <span class="dot down" aria-hidden="true"></span>
-        <b>{{ 'admin.llm.providers.vault.down' | t }}</b>
+  <div class="bar">
+    <div class="strip" [class.down]="vaultDown()" role="status">
+      @if (vaultDown()) {
+        <span>
+          <span class="dot down" aria-hidden="true"></span>
+          <b>{{ 'admin.llm.providers.vault.down' | t }}</b>
+        </span>
+        <span class="muted">{{ 'admin.llm.providers.vault.downBody' | t }}</span>
+      } @else if (status.value()) {
+        <span>
+          <span class="dot ok" aria-hidden="true"></span>
+          <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
+        </span>
+        <span class="muted">{{ 'admin.llm.providers.vault.upBody' | t }}</span>
+      }
+      <span class="muted count">
+        {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}
       </span>
-      <span class="muted">{{ 'admin.llm.providers.vault.downBody' | t }}</span>
-    } @else if (status.value()) {
-      <span>
-        <span class="dot ok" aria-hidden="true"></span>
-        <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
-      </span>
-      <span class="muted">{{ 'admin.llm.providers.vault.upBody' | t }}</span>
-    }
-    <span class="muted count">
-      {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}
-    </span>
-  </div>
-
-  <p class="note">{{ copy().note | t }}</p>
-
-  <div class="toolbar">
+    </div>
     <generic-view-toggle
       [mode]="mode()"
       (modeChange)="setMode($event)"
@@ -86,11 +84,11 @@
         </li>
       }
     </ul>
-    @if (total() > pageSize) {
+    @if (total() > pageSize()) {
       <div class="pagination">
         <generic-pagination
           [(page)]="page"
-          [pageSize]="pageSize"
+          [pageSize]="pageSize()"
           [pageSizeOptions]="[]"
           [total]="total()"
           [noun]="'admin.llm.providers.noun' | t"

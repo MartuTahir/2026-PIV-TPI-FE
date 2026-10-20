@@ -34,25 +34,34 @@ const sheets = (file: string, ground = GROUND): PetArt => ({
  * character until it is drawn.
  */
 export const PET_ART: Readonly<Partial<Record<PetKind, PetArt>>> = {
+  DRONE: sheets('drone', 0),
   CHICKEN: sheets('chicken', 1),
-  FOX: sheets('fox'),
-  DEMON: sheets('demon'),
-  FLYING_DEMON: sheets('flying_demon', 0),
+  ROBOT: sheets('robot', 1),
+  ROBOT_V2: sheets('robot_v2', 1),
+  // Roadmap names it ALPAKING but it is a flying creature: it floats like the bat.
+  ALPAKING: sheets('alpaking', 0),
   PENGUIN: sheets('penguin'),
-  SNOWMAN: sheets('snowman'),
-  YETI: sheets('yeti'),
-  CACTUS_MAN: sheets('cactus_man'),
-  ALIEN: sheets('alien'),
-  FLYING_ALIEN: sheets('flying_alien', 0),
+  FOX: sheets('fox'),
   BAT: sheets('bat', 0),
   GHOST: sheets('ghost', 0),
-  NINJA: sheets('ninja'),
-  ZOMBIE: sheets('zombie'),
-  MUMMY: sheets('mummy'),
-  CAT: sheets('cat'),
-  DRAGON: sheets('dragon'),
+  // DEMON flies and DEMON_WALK walks: the sheets were named the other way round.
+  DEMON: sheets('flying_demon', 0),
+  DEMON_WALK: sheets('demon'),
+  ALIEN: sheets('alien'),
+  OVNI: sheets('flying_alien', 0),
   OWL: sheets('owl'),
-  DRONE: sheets('drone', 0),
+  DRAGON: sheets('dragon'),
+  CACTORO: sheets('cactus_man'),
+  NINJA: sheets('ninja'),
+  SNOWMAN: sheets('snowman'),
+  YETI: sheets('yeti'),
+  ZOMBIE: sheets('zombie'),
+};
+
+/** The B variant of the pets that have one (roadmap admits A and B, only for the chicken and the robot). */
+export const PET_ART_B: Readonly<Partial<Record<PetKind, PetArt>>> = {
+  CHICKEN: sheets('chicken_b', 1),
+  ROBOT: sheets('robot_b', 1),
 };
 
 /**
@@ -60,5 +69,7 @@ export const PET_ART: Readonly<Partial<Record<PetKind, PetArt>>> = {
  * @param pet the student's pet, or null
  * @returns its sprites, or null to use the scene's character
  */
-export const petArt = (pet: StudentPet | null | undefined): PetArt | null =>
-  (pet && PET_ART[pet.kind]) ?? null;
+export const petArt = (pet: StudentPet | null | undefined): PetArt | null => {
+  if (!pet) return null;
+  return (pet.color === 'B' ? PET_ART_B[pet.kind] : undefined) ?? PET_ART[pet.kind] ?? null;
+};

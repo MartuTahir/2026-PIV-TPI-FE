@@ -3,13 +3,9 @@ import { Injectable, Signal, computed, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
-import {
-  toCourseAccounting,
-  toEquipSummary,
-  toPendingPurchases,
-} from './accounting-http/accounting-mapper';
+import { toCourseAccounting } from './accounting-http/accounting-mapper';
 import type { BackendItemStatus } from './accounting-http/backend-accounting.dto';
-import { CourseAccounting, CourseRef, EquipSummary, PendingPurchase } from './accounting.models';
+import { CourseAccounting, CourseRef } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
 import {
   BackendCourseEnrollment,
@@ -43,16 +39,6 @@ export interface CourseAccountingRef {
   reloadItems(): void;
 }
 
-/** Equipment summary of one course, read with `httpResource`. */
-export interface EquipSummaryRef {
-  readonly value: Signal<EquipSummary | undefined>;
-  readonly isLoading: Signal<boolean>;
-  readonly error: Signal<unknown>;
-  reload(): void;
-  /** Same as `CourseAccountingRef.applyEquipped`, for the summary. */
-  applyEquipped(equipped: readonly string[]): void;
-}
-
 /**
  * The instances in their state after an equipment change: the listed ones become EQUIPPED
  * and an EQUIPPED one left out goes back to AVAILABLE. Reserved and consumed ones stay.
@@ -71,14 +57,6 @@ export function withEquipped<T extends { itemInstanceId: string; status: Backend
     }
     return item;
   });
-}
-
-/** Purchases in progress of one course, read with `httpResource`. */
-export interface PendingPurchasesRef {
-  readonly value: Signal<PendingPurchase[] | undefined>;
-  readonly isLoading: Signal<boolean>;
-  readonly error: Signal<unknown>;
-  reload(): void;
 }
 
 /**
@@ -146,58 +124,6 @@ export class CourseAccountingService {
       },
       reloadItems: (): void => {
         items.reload();
-      },
-    };
-  }
-
-  /**
-   * Equipment summary of the signed-in student in the course `courseId` names, from
-   * Accounting `equip-summary` (the student may only ask for their own id). Like the course
-   * accounting, it is only asked for a course the student is enrolled in, so a stale or
-   * unrelated id never reaches Accounting. Must be called in an injection context.
-   */
-  equipSummary(courseId: () => string | undefined): EquipSummaryRef {
-    const summary = this.api.studentEquipSummaryResource(() => {
-      const id = this.courses().find(c => c.courseId === courseId())?.courseId;
-      const studentId = this.studentId();
-      return id && studentId ? { courseId: id, studentId } : undefined;
-    });
-    return {
-      value: computed(() => {
-        const raw = valueOf(summary);
-        return raw ? toEquipSummary(raw) : undefined;
-      }),
-      isLoading: summary.isLoading,
-      error: summary.error,
-      reload: (): void => {
-        summary.reload();
-      },
-      applyEquipped: (equipped): void => {
-        if (!summary.hasValue()) return;
-        summary.value.update(raw =>
-          raw ? { ...raw, items: withEquipped(raw.items, equipped) } : raw,
-        );
-      },
-    };
-  }
-
-  /**
-   * Coins the signed-in student has reserved in the course `courseId` names for Market
-   * orders still in progress (PENDING coin holds). Must be called in an injection context.
-   */
-  pendingPurchases(courseId: () => string | undefined): PendingPurchasesRef {
-    const holds = this.api.myCoinHoldsResource(() =>
-      this.studentId() !== undefined ? courseId() : undefined,
-    );
-    return {
-      value: computed(() => {
-        const raw = valueOf(holds);
-        return raw ? toPendingPurchases(raw) : undefined;
-      }),
-      isLoading: holds.isLoading,
-      error: holds.error,
-      reload: (): void => {
-        holds.reload();
       },
     };
   }
