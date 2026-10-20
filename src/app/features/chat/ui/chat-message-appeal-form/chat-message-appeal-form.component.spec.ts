@@ -11,7 +11,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LocalChatMessage } from '../../data-access/chat.models';
-import { ChatMessageAppealModalComponent } from './chat-message-appeal-modal.component';
+import { ChatMessageAppealFormComponent } from './chat-message-appeal-form.component';
 
 const blockedMessage: LocalChatMessage = {
   id: 'server-msg-1',
@@ -24,18 +24,18 @@ const blockedMessage: LocalChatMessage = {
   createdAt: '2026-10-09T12:00:00Z',
 };
 
-describe('ChatMessageAppealModalComponent', () => {
-  let fixture: ComponentFixture<ChatMessageAppealModalComponent>;
-  let component: ChatMessageAppealModalComponent;
+describe('ChatMessageAppealFormComponent', () => {
+  let fixture: ComponentFixture<ChatMessageAppealFormComponent>;
+  let component: ChatMessageAppealFormComponent;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
-      imports: [ChatMessageAppealModalComponent],
+      imports: [ChatMessageAppealFormComponent],
       providers: [provideSpanishI18n()],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(ChatMessageAppealModalComponent);
+    fixture = TestBed.createComponent(ChatMessageAppealFormComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('message', blockedMessage);
     fixture.detectChanges();
@@ -71,5 +71,49 @@ describe('ChatMessageAppealModalComponent', () => {
     component.submitFromShortcut(event);
 
     expect(submitted).toHaveBeenCalledOnce();
+  });
+
+  it('sits in the page, named by its heading, not in a modal', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const section = element.querySelector('section');
+    const heading = element.querySelector('h3');
+
+    expect(element.querySelector('generic-modal')).toBeNull();
+    expect(section?.getAttribute('aria-labelledby')).toBe(heading?.id);
+    expect(heading?.textContent).toContain('Pedir revisión');
+  });
+
+  it('moves the focus to the reason when it opens', async () => {
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('textarea'),
+    );
+  });
+
+  it('closes with Escape without letting it reach the chat panel', () => {
+    const cancelled = vi.fn();
+    const outside = vi.fn();
+    component.cancelled.subscribe(cancelled);
+    document.addEventListener('keydown', outside);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.removeEventListener('keydown', outside);
+
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(outside).not.toHaveBeenCalled();
+  });
+
+  it('cannot be closed while the request is being sent', () => {
+    const cancelled = vi.fn();
+    component.cancelled.subscribe(cancelled);
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    component.cancel();
+
+    expect(cancelled).not.toHaveBeenCalled();
   });
 });

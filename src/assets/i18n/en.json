@@ -2019,15 +2019,25 @@
       "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
         "title": "The badge could not be created",
+        "titleEdit": "The badge could not be saved",
         "duplicateName": "A badge with this name already exists in the course. Choose another name.",
         "forbidden": "You do not have edit permissions in this course.",
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
+        "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
+        "genericEdit": "Something went wrong while saving the badge. Try again in a few seconds.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
+      "editTitle": "Edit badge",
+      "edit": "Edit",
+      "editAria": "Edit the badge {{ name }}",
+      "editBlocked": "It cannot be edited: its rule has no criterion.",
+      "description": "Description",
+      "save": "save changes",
+      "saving": "saving…",
       "name": "Name",
       "icon": "Icon",
       "iconPending": "pending",
@@ -4083,11 +4093,18 @@
       "progress": {
         "label": "Goal progress"
       },
+      "remaining": {
+        "days": "{{ count }} days left",
+        "oneDay": "1 day left",
+        "hours": "{{ count }} hours left",
+        "oneHour": "1 hour left",
+        "lessThanHour": "less than 1 hour left"
+      },
       "manage": {
         "navButton": "Collective goals",
         "title": "Collective goals",
         "subtitle": "Group objectives where students collaborate by gathering coins.",
-        "backToCatalog": "Back to showcase",
+        "backToCatalog": "Back to showcase management",
         "backToGoals": "Back to goals",
         "create": "New goal",
         "createFirst": "Create the first goal",
@@ -4113,9 +4130,6 @@
           "chargesCount": "{{ count }} charges",
           "attempts": "{{ count }} attempts",
           "multiplier": "{{ multiplier }}x",
-          "daysRemaining": "{{ count }} days left",
-          "hoursRemaining": "{{ count }} hours left",
-          "minutesRemaining": "{{ count }} minutes left",
           "closingAt": "Closes on {{ date }}"
         },
         "table": {
@@ -4141,7 +4155,6 @@
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
-        "remainingSeconds": "{{ seconds }}s remaining",
         "deadline": {
           "closingSoon": "Closing soon",
           "closing": "Closing in progress",
@@ -4344,6 +4357,7 @@
         "targetAmountRequired": "Target amount must be greater than 0.",
         "targetAmountPositive": "Target amount must be greater than 0.",
         "targetAmountWhole": "Target amount must be a whole number of coins.",
+        "targetAmountMax": "Target amount cannot exceed {{ max }} coins.",
         "targetAmountOnlyDownward": "Target amount can only be reduced when a goal has contributions.",
         "targetAmountBelowCommitted": "Target amount cannot be lower than coins already committed.",
         "benefitTypeRequired": "You must choose a benefit type.",
@@ -4366,19 +4380,22 @@
         "fixedAmountForbiddenInFree": "Fixed amount does not apply in free mode.",
         "minContributionPositive": "Minimum contribution must be at least 1 coin.",
         "minContributionWhole": "Minimum contribution must be a whole number of coins.",
+        "minContributionMax": "Minimum contribution cannot exceed {{ max }} coins.",
         "minContributionExceedsTarget": "Minimum contribution cannot exceed target amount.",
         "maxPerStudentBelowMin": "Maximum per student cannot be lower than minimum contribution.",
         "maxPerStudentWhole": "Maximum per student must be a whole number of coins.",
+        "maxPerStudentMax": "Maximum per student cannot exceed {{ max }} coins.",
         "minContributionForbiddenInFixed": "Minimum contribution does not apply in fixed quota mode.",
         "maxPerStudentForbiddenInFixed": "Maximum per student does not apply in fixed quota mode.",
         "fixedAmountRequiredInFixed": "Fixed quota amount is required.",
         "fixedAmountPositive": "Fixed quota amount must be greater than 0.",
         "fixedAmountWhole": "Fixed quota amount must be a whole number of coins.",
+        "fixedAmountMax": "Fixed quota amount cannot exceed {{ max }} coins.",
         "fixedAmountExceedsTarget": "Fixed quota amount cannot exceed target amount.",
         "closesAtRequired": "Closing date is required.",
         "closesAtInvalid": "Closing date is invalid.",
         "closesAtMustBeFuture": "Closing date must be in the future.",
-        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication.",
+        "closesAtDurationExceeded": "Closing date cannot exceed 2 months from publication. The latest allowed date is {{ date }}.",
         "immutableWithContributions": "This parameter cannot be modified because the goal already has contributions.",
         "immutableClosesAtWithContributions": "Closing date cannot be modified on a goal with contributions.",
         "onFailureOnlyRefundWithContributions": "Failure policy can only be changed in students' favor (Refund).",
@@ -4434,12 +4451,6 @@
         "contributors": "{{ count }} contributors",
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
-        "remaining": {
-          "days": "{{ count }} days left",
-          "oneDay": "1 day left",
-          "hours": "{{ count }} h left",
-          "lessThanHour": "less than 1 h left"
-        },
         "table": {
           "title": "Goal",
           "status": "Status",
@@ -4594,6 +4605,28 @@
       "errorTooLong": "The reason can be up to 500 characters.",
       "errorConflict": "A pending review already exists for this message.",
       "errorGeneric": "Could not send the request. Try again."
+    },
+    "appealResolution": {
+      "acceptTitle": "Approve the message and publish it in the room",
+      "acceptConsequence": "The message is enabled in the chat room and the incident is closed.",
+      "acceptConfirm": "Confirm and enable in the room",
+      "rejectTitle": "Keep the message blocked",
+      "rejectConsequence": "The message stays blocked and the sanction is confirmed.",
+      "rejectConfirm": "Confirm and keep it blocked",
+      "commentLabel": "Teaching rationale for the verdict",
+      "commentHint": "Explain your decision in 5 to 500 characters. The student who appealed receives this feedback.",
+      "commentPlaceholder": "Write the teaching rationale…",
+      "errorTooShort": "The comment must have at least 5 characters.",
+      "errorTooLong": "The comment cannot exceed 500 characters.",
+      "cancel": "Cancel",
+      "submitting": "Sending verdict…",
+      "errorTitle": "The verdict could not be sent",
+      "errorAlreadyResolved": "This appeal was already resolved. Refresh the list to see the result.",
+      "errorGeneric": "The verdict could not be sent. Try again in a few seconds.",
+      "discardTitle": "Discard the rationale?",
+      "discardMessage": "You already wrote a rationale for another appeal. Opening this one discards what you wrote.",
+      "discardConfirm": "Discard and open",
+      "discardCancel": "Keep writing"
     },
     "courseChannel": {
       "title": "Group room",
@@ -5803,6 +5836,8 @@
         "noModels": "No models recorded for this domain in this period."
       },
       "users": {
+        "disabledTitle": "Per-user view disabled",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
         "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
@@ -6502,6 +6537,28 @@
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
+      "chatModeration": {
+        "name": "Chat moderator",
+        "readOnly": "Read only",
+        "description": "Reviews chat messages between people. Its models are set by the service configuration and are not changed here.",
+        "loading": "Loading the moderation providers",
+        "loadError": "The moderation providers could not be loaded",
+        "empty": "No moderation providers are configured.",
+        "mode": {
+          "PRIORITY": "The first one decides; the next one answers only if the first one fails.",
+          "ROUND_ROBIN": "Providers take turns, one message each."
+        },
+        "deciding": "Decides",
+        "fallback": "Fallback",
+        "notRegistered": "No key",
+        "breaker": {
+          "CLOSED": "Available",
+          "HALF_OPEN": "Recovering",
+          "OPEN": "Cut off"
+        },
+        "timeout": "{{ ms }} ms limit",
+        "hint": "Changing a model requires changing the llm-service configuration."
+      },
       "functions": {
         "title": "Models by function",
         "lede": "Choose which model each AI function uses. The models come from the providers you added.",
@@ -6517,12 +6574,16 @@
           "description": "Answers the students in the course chat."
         },
         "MODERATOR": {
-          "name": "Moderator",
+          "name": "Tutor classifier",
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
           "name": "Evaluator",
-          "description": "Grades attempts against the rubric. A new model must pass calibration before it becomes active."
+          "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
+        },
+        "GENERATOR": {
+          "name": "Generator",
+          "description": "Drafts theory and practice assessments from the course material. It is set for the whole platform only."
         },
         "EMBEDDING": {
           "name": "Embeddings",
@@ -8046,6 +8107,119 @@
         "PAR20": { "name": "Resolution time", "description": "Time allowed to solve." }
       }
     },
+    "help": {
+      "restrictions": {
+        "title": "Access restrictions",
+        "step1": "Access restrictions are conditions a student must meet to enter this section; teachers can always enter.",
+        "step2": "You choose whether they must meet all of them or just one, and whether the section is shown locked or hidden while they do not meet them.",
+        "step3": "If you add no conditions, the section is available according to its visibility."
+      },
+      "conditions": {
+        "title": "Conditions",
+        "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
+        "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
+        "step3": "With a previous section, the student must have completed that other section first."
+      },
+      "importMetrics": {
+        "title": "Metrics",
+        "step1": "Processed are the rows of the file that had content, not counting the header or empty rows.",
+        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded."
+      },
+      "skippedRows": {
+        "title": "Skipped rows",
+        "step1": "Skipped rows are the ones that were not added to the roster, each with its row number in the file.",
+        "step2": "A row is a duplicate if the email was already in the roster or repeats in the file, and rejected if the email is empty or not valid.",
+        "step3": "Fix the rejected rows and upload only those again."
+      },
+      "cohortStatus": {
+        "title": "Course status",
+        "step1": "The course status tells which stage it is in: Draft, Active or Archived.",
+        "step2": "A Draft course is prepared before it starts; activating it creates its invitation code and students can enroll.",
+        "step3": "An Archived course is read-only: it can be consulted but no longer changed."
+      },
+      "sectionVisibility": {
+        "title": "Section visibility",
+        "step1": "Each section is Visible or Hidden: students only see the visible ones and the teaching team sees all of them.",
+        "step2": "A new section is created hidden, unless you turn on “Visible to students” when you create it.",
+        "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone."
+      },
+      "lockedSections": {
+        "title": "Locked sections",
+        "step1": "A locked section is one you can see but cannot open yet.",
+        "step2": "It opens when you meet its conditions: a date, belonging to a group or completing another section first.",
+        "step3": "If a section is a requirement of another one, you mark it here with “Mark as completed”."
+      },
+      "participants": {
+        "title": "Participants",
+        "step1": "Participants are the people of the course, each with a role: Manager, Professor, Read-only professor or Student.",
+        "step2": "The Manager and the Professor can change the course; the Read-only professor and the Student can only consult it.",
+        "step3": "A Pending student enrolled with the code but is not on the roster, and an Inactive one was withdrawn and their record is kept."
+      },
+      "invitationCode": {
+        "title": "Invitation code",
+        "step1": "The invitation code is what a student enters, together with their student ID, to enroll in the course.",
+        "step2": "If they are on the roster they are enrolled; otherwise their enrollment stays Pending.",
+        "step3": "If you regenerate or customize it, the previous code stops working; students already enrolled are not affected."
+      },
+      "groups": {
+        "title": "Groups",
+        "step1": "A group brings together students of this course, and a student can be in several groups.",
+        "step2": "It is used to restrict sections: you can make a section open only for the students of a group.",
+        "step3": "Groups can only be created while the course is active, and a group used by a restriction cannot be deleted."
+      },
+      "enrollment": {
+        "title": "Enrollment",
+        "step1": "The enrollment period is the dates when a student can enroll with the invitation code.",
+        "step2": "The maximum number of students limits how many take a place: enrolled and pending students count.",
+        "step3": "If you leave a field empty, that limit does not apply; the maximum cannot go below the students the course already has."
+      },
+      "invitations": {
+        "title": "Invitations",
+        "step1": "The link lifetime is how many hours the invitation link that roster students receive by email works; the default is 72.",
+        "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet."
+      },
+      "archiveCohort": {
+        "title": "Archive course",
+        "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
+        "step2": "An archived course can be consulted, but nobody can change it or enroll with a code.",
+        "step3": "A blocking quiz is one that every student has to submit before the course can be archived."
+      },
+      "attendancePercent": {
+        "title": "Attendance percentage",
+        "step1": "The attendance percentage is the share of the counted classes in which the student was present; each class without a present is an absence.",
+        "step2": "A QR class starts counting only when the teacher closes it."
+      },
+      "attendanceStatuses": {
+        "title": "Attendance statuses",
+        "step1": "In each class the student is Present or Absent; if nobody marked them, it counts as Absent.",
+        "step2": "The other statuses, such as “Arrived late”, are tags that go with the mark and do not change the absences or the percentage.",
+        "step3": "You can have up to 6 statuses counting Present and Absent, which cannot be removed."
+      },
+      "absenceAlert": {
+        "title": "Absence alert",
+        "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
+        "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
+        "step3": "The note you write on each alert is shown to the student."
+      },
+      "attendanceRanking": {
+        "title": "Attendance ranking",
+        "step1": "The ranking orders the students of the course by attendance percentage, from highest to lowest.",
+        "step2": "If two have the same percentage they share the position; whoever has no percentage yet goes last.",
+        "step3": "The teaching team and the students of the course can see it."
+      },
+      "qrAttendance": {
+        "title": "QR attendance",
+        "step1": "With the QR, each student scans the projected code and confirms from their phone with their account; only then are they Present.",
+        "step2": "The code changes every few seconds and each scan works for a single student.",
+        "step3": "If the teacher already gave them another mark, confirming does not change it."
+      },
+      "suspicionAlerts": {
+        "title": "Suspicion alerts",
+        "step1": "Suspicion alerts warn when a student confirmed the QR from another network or from an unusual device; they never stop the student from registering.",
+        "step2": "Each type has a level and you can hide it; hidden alerts are still recorded.",
+        "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark."
+      }
+    },
     "common": {
       "retry": "Retry",
       "loading": "Loading...",
@@ -8170,7 +8344,7 @@
       "roles": {
         "manager": "Academic Manager / Lead",
         "professor": "Lead Professor",
-        "readOnly": "Professor (Read Only)",
+        "readOnly": "Read-only professor",
         "assigned": "Assigned Professor"
       },
       "rankingAria": "View the {{ name }} ranking"
@@ -8449,7 +8623,7 @@
     "roles": {
       "manager": "Manager",
       "student": "Student",
-      "readOnlyProfessor": "Read-only Professor",
+      "readOnlyProfessor": "Read-only professor",
       "professor": "Professor"
     },
     "layout": {
@@ -8767,7 +8941,7 @@
       "enrollmentDeadline": "Enrollment deadline",
       "maxStudents": "Maximum number of students",
       "maxStudentsPlaceholder": "No limit",
-      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active (up to {{ max }}).",
+      "enrollmentHint": "Outside this period, enrollments with the invitation code are not accepted. If you don't set it, students can enroll while the course is active. If you leave the maximum empty there is no limit; you can set up to {{ max }}.",
       "errors": {
         "maxLength": "Use at most {{ max }} characters.",
         "datesRequired": "Fill in the start and end dates.",
@@ -9267,7 +9441,7 @@
     },
     "participantRole": {
       "PROFESSOR": "Professor",
-      "PROFESSOR_READ_ONLY": "Professor (Read only)",
+      "PROFESSOR_READ_ONLY": "Read-only professor",
       "GESTOR": "Manager",
       "STUDENT": "Student"
     },
@@ -9295,7 +9469,7 @@
       "allRoles": "All roles",
       "students": "Students",
       "professors": "Lead/Assistant Professors",
-      "observers": "Observer Professors",
+      "observers": "Read-only professors",
       "managers": "Managers",
       "group": "Group",
       "allGroups": "All groups",
@@ -9381,7 +9555,7 @@
       "roles": {
         "STUDENT": "Student",
         "PROFESSOR": "Lead/Assistant Professor",
-        "PROFESSOR_READ_ONLY": "Observer Professor (Read only)",
+        "PROFESSOR_READ_ONLY": "Read-only professor",
         "GESTOR": "Manager"
       }
     },
@@ -9561,7 +9735,8 @@
       "errors": {
         "forbidden": "You don't have permission to manage groups in this course.",
         "notFound": "The course, group or student is no longer available.",
-        "conflict": "There's already an active group with that name."
+        "conflict": "There's already an active group with that name.",
+        "usedByRestriction": "The group cannot be deleted because an access restriction uses it. Remove it from that restriction and try again."
       },
       "singleGroupBadge": "Viewing group",
       "edit": "Edit group",
@@ -9571,7 +9746,7 @@
       "deleted": "The group was deleted successfully.",
       "deleteError": "Couldn't delete the group.",
       "deleteConfirmTitle": "Delete group?",
-      "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will have no group assigned.",
+      "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will leave it; their other groups do not change.",
       "deleteConfirmAction": "Delete group"
     },
     "groupCreate": {
@@ -9790,10 +9965,10 @@
         "RESERVED_NEXT_KEY": "That key is reserved. Pick another.",
         "NEXT_KEY_USED_BY_STATUS": "A status already uses that key. Pick another.",
         "INVALID_NEXT_KEY": "That key cannot be used.",
-        "INVALID_THRESHOLD_COUNT": "The number of absences must be between 1 and 30.",
+        "INVALID_THRESHOLD_COUNT": "The number of absences must be 1 or more.",
         "INVALID_THRESHOLD_PERCENT": "The percentage of absences must be between 1 and 100.",
         "FUTURE_CLASS_DATE": "The class date cannot be in the future.",
-        "LABEL_TOO_LONG": "The label is too long (30 characters at most).",
+        "LABEL_TOO_LONG": "The label is too long (20 characters at most).",
         "TOKEN_EXPIRED": "The code expired. Scan the QR on the projector again.",
         "TICKET_INVALID": "The scan expired. Scan the QR on the projector again.",
         "TICKET_ALREADY_USED": "This scan was already used by another student. Scan the QR on the projector with your own phone.",
@@ -9865,7 +10040,7 @@
         "legendAria": "Statuses and number of students with each one",
         "helpLabel": "Help about the class list",
         "hintKeys": "Click a student to pick them and use the keys: the letter of Present or Absent marks them and moves to the next one, the letter of another tag adds or removes it, Delete leaves them absent with no tags, and the arrows move you around the list. Click the note to write it.",
-        "hintChecks": "Tick “Present” for each student who came; if it is not ticked, the student is absent. The other boxes add a tag to the present one, for example “Arrived late”. Click the note to write it (up to 200 characters) and save the attendance when you are done.",
+        "hintChecks": "Tick “Present” for each student who came; if it is not ticked, the student is absent. The other boxes add a tag to the mark, for example “Arrived late”. Click the note to write it (up to 200 characters) and save the attendance when you are done.",
         "pastClass": "Record changed: who changed it and when stays saved.",
         "save": "Save attendance",
         "saving": "Saving…",
@@ -9902,8 +10077,6 @@
         "alerts": {
           "title": "Absence alerts",
           "noteOf": "Note about the absences of {{ student }}",
-          "helpLabel": "Help about the absence alerts",
-          "noteHelp": "The note of each alert is shown to the student.",
           "noteSaved": "Note saved.",
           "emptyTitle": "Nobody reached the absence limit.",
           "emptyBody": "When a student does, they will show up in this list.",
@@ -9968,7 +10141,7 @@
         },
         "statuses": {
           "title": "Attendance statuses",
-          "help": "Present and Absent are always there: a student is one or the other. The other statuses add to the present one, for example “Arrived late” or “Left early”, and do not change the percentage or the absences.",
+          "help": "Present and Absent are always there: a student is one or the other. The other statuses are tags that go with the mark, for example “Arrived late” or “Left early”, and do not change the percentage or the absences.",
           "empty": "There are no statuses yet.",
           "preview": "Preview",
           "name": "Name",
@@ -11572,7 +11745,11 @@
       },
       "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
-      "macosUnsupported": "macOS is not supported yet.",
+      "macosExperimental": "macOS is experimental and has not been validated on a real Mac. Docker Desktop must support linux/amd64 emulation, including on Apple Silicon.",
+      "macosInstall": "First install Docker Desktop. If Homebrew is already installed, install XQuartz with this command in a macOS terminal:",
+      "macosManualInstall": "If you do not have Homebrew, download XQuartz from ",
+      "macosManualInstallLink": "the official XQuartz website.",
+      "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
       "unavailable": "There is no short command available for this system."
     }
   },
@@ -14819,6 +14996,98 @@
   "iaGovernance": {
     "alerts": {
       "noun": "alerts"
+    }
+  },
+  "surveys": {
+    "header": {
+      "institution": "National Technological University",
+      "faculty": "Córdoba Regional Faculty",
+      "defaultTitle": "Satisfaction Survey",
+      "subject": "Subject",
+      "anonymityTitle": "100% Anonymous Survey",
+      "anonymityText": "Your responses are strictly confidential and consolidated in aggregate to guarantee your anonymity."
+    },
+    "banner": {
+      "title": "Pending academic evaluation",
+      "description": "You have a mandatory survey to complete for {{ course }}.",
+      "action": "Complete evaluation"
+    },
+    "list": {
+      "title": "Course Evaluations",
+      "subtitle": "Academic satisfaction surveys and feedback for continuous improvement.",
+      "loading": "Loading pending surveys...",
+      "errorTitle": "Error loading surveys",
+      "retry": "Retry",
+      "emptyTitle": "You're all caught up!",
+      "emptyDescription": "You have no pending surveys to complete right now.",
+      "startSurvey": "Complete evaluation"
+    },
+    "respond": {
+      "title": "Satisfaction Survey",
+      "loading": "Loading evaluation form...",
+      "errorTitle": "Error loading evaluation",
+      "retry": "Retry",
+      "noProfessorsTitle": "No instructors assigned",
+      "noProfessorsText": "This section does not have instructors to evaluate.",
+      "textPlaceholder": "Write your feedback or suggestions here...",
+      "allCompleted": "All mandatory questions completed!",
+      "missingRequired": "You have {{ count }} mandatory questions remaining",
+      "prevStep": "Previous",
+      "nextStep": "Next",
+      "submit": "Submit evaluation",
+      "submitting": "Submitting...",
+      "successToastTitle": "Survey submitted successfully!",
+      "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
+      "errorToastTitle": "Error submitting evaluation",
+      "errorToastBody": "Please make sure all mandatory questions are answered and try again."
+    },
+    "matrix": {
+      "label": "Evaluation matrix",
+      "promptHeader": "Criterion",
+      "empty": "No questions in this category.",
+      "required": "Required"
+    },
+    "frequency": {
+      "label": "Frequency matrix",
+      "promptHeader": "Criterion"
+    },
+    "professor": {
+      "anonymous": "Confidential evaluation",
+      "criteriaAnswered": "criteria answered"
+    },
+    "nps": {
+      "notLikely": "Not likely at all",
+      "veryLikely": "Extremely likely"
+    },
+    "scale": {
+      "utn": {
+        "excelente": "Excellent",
+        "muyBueno": "Very Good",
+        "bueno": "Good",
+        "regular": "Fair",
+        "malo": "Poor",
+        "noContesta": "Doesn't know / Prefer not to say"
+      },
+      "frequency": {
+        "siempre": "Always",
+        "muchasVeces": "Often",
+        "aVeces": "Sometimes",
+        "casiNunca": "Rarely",
+        "nunca": "Never",
+        "noDeseaContestar": "Prefer not to say"
+      },
+      "importance": {
+        "muyImportante": "Very important",
+        "importante": "Important",
+        "pocoImportante": "Low importance",
+        "sinImportancia": "Not important",
+        "noDeseaContestar": "Prefer not to say"
+      }
+    },
+    "error": {
+      "loadTitle": "Error checking mandatory surveys",
+      "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
+      "retry": "Retry check"
     }
   }
 }

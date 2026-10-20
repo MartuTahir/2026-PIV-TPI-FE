@@ -108,11 +108,20 @@ generic-card {
   border-top: 1px solid var(--tpi-border);
 }
 
+/* Both may wrap inside the card, but their text never escapes it. */
 .contributors,
 .deadline {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* "(quedan N días)" moves to the next line as a whole instead of breaking inside. */
+.deadline-remaining {
+  white-space: nowrap;
 }
 
 .card-actions {
