@@ -1,12 +1,15 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NEVER, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
-import { AppealResolutionFormComponent } from './appeal-resolution-form.component';
+import {
+  AppealResolutionFormComponent,
+  RESOLVE_TIMEOUT_MS,
+} from './appeal-resolution-form.component';
 
 describe('AppealResolutionFormComponent', () => {
   let fixture: ComponentFixture<AppealResolutionFormComponent>;
@@ -182,6 +185,95 @@ describe('AppealResolutionFormComponent', () => {
     expect(component.isSubmitting()).toBe(false);
     expect(component.comment()).toContain('Devolución pedagógica');
     expect(element().textContent).toContain('El usuario no tiene permisos de docente asignado.');
+  });
+
+  describe('a request that does not answer', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    function submitAndStay(): void {
+      appealsServiceMock.resolveAppeal.mockReturnValue(NEVER);
+      component.onCommentChange('Devolución pedagógica de prueba con más de 5 caracteres.');
+      component.onSubmit();
+    }
+
+    it('keeps waiting until the limit', () => {
+      submitAndStay();
+
+      vi.advanceTimersByTime(RESOLVE_TIMEOUT_MS - 1);
+
+      expect(component.isSubmitting()).toBe(true);
+      expect(component.errorMessage()).toBeNull();
+    });
+
+    it('stops waiting at the limit, keeps the rationale and says to check the list', () => {
+      submitAndStay();
+
+      vi.advanceTimersByTime(RESOLVE_TIMEOUT_MS);
+
+      expect(component.isSubmitting()).toBe(false);
+      expect(component.comment()).toContain('Devolución pedagógica');
+      expect(component.errorMessage()).toBe(
+        'El servidor tardó demasiado en responder. Actualizá la lista para ver si el dictamen se guardó.',
+      );
+    });
+
+    it('tells the page that the answer may have been lost, so it can read the list again', () => {
+      let noAnswer = 0;
+      component.noAnswer.subscribe(() => noAnswer++);
+      submitAndStay();
+
+      vi.advanceTimersByTime(RESOLVE_TIMEOUT_MS);
+
+      expect(noAnswer).toBe(1);
+    });
+
+    it('lets the teacher send again after the limit', () => {
+      submitAndStay();
+      vi.advanceTimersByTime(RESOLVE_TIMEOUT_MS);
+
+      expect(component.isFormValid()).toBe(true);
+      expect(component.isSubmitting()).toBe(false);
+    });
+  });
+
+  describe('an appeal that was already resolved', () => {
+    function submitFailingWith(error: unknown): void {
+      appealsServiceMock.resolveAppeal.mockReturnValue(throwError(() => error));
+      component.onCommentChange('Devolución pedagógica de prueba con más de 5 caracteres.');
+      component.onSubmit();
+    }
+
+    it('tells the page, so it closes the form and reads the list again', () => {
+      let alreadyResolved = 0;
+      component.alreadyResolved.subscribe(() => alreadyResolved++);
+
+      submitFailingWith({
+        error: { message: 'Cannot resolve an appeal that is not in PENDING status' },
+      });
+
+      expect(alreadyResolved).toBe(1);
+    });
+
+    it('also recognises it by the 409 status', () => {
+      let alreadyResolved = 0;
+      component.alreadyResolved.subscribe(() => alreadyResolved++);
+
+      submitFailingWith({ status: 409, message: 'Conflict' });
+
+      expect(alreadyResolved).toBe(1);
+    });
+
+    it('does not tell the page for any other error', () => {
+      let alreadyResolved = 0;
+      component.alreadyResolved.subscribe(() => alreadyResolved++);
+
+      submitFailingWith({
+        error: { message: 'El usuario no tiene permisos de docente asignado.' },
+      });
+
+      expect(alreadyResolved).toBe(0);
+    });
   });
 
   describe('backend errors', () => {

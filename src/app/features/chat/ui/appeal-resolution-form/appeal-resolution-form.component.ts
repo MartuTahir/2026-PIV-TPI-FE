@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { TimeoutError, timeout } from 'rxjs';
 
 import { type ButtonVariant, GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
 
@@ -19,6 +20,12 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
 /** Length the backend requires for the teaching rationale (BR-01). */
 export const MIN_COMMENT_LENGTH = 5;
 export const MAX_COMMENT_LENGTH = 500;
+
+/**
+ * How long the form waits for the answer of the backend. The verdict can be stored and the answer
+ * still not come back, so the teacher is never left on "sending" without an end.
+ */
+export const RESOLVE_TIMEOUT_MS = 15_000;
 
 /** Verdict the teacher is writing: let the message through or keep it blocked. */
 export type AppealVerdict = 'ACCEPTED' | 'REJECTED';
@@ -139,6 +146,12 @@ export class AppealResolutionFormComponent {
   /** Emits once the backend stored the verdict. */
   readonly resolved = output<AppealResolutionResult>();
 
+  /** Emits when the backend says the appeal was already resolved, so the page can read the list again. */
+  readonly alreadyResolved = output<void>();
+
+  /** Emits when the request got no answer in time: the verdict may or may not have been stored. */
+  readonly noAnswer = output<void>();
+
   /** Emits when the teacher closes the form without sending it. */
   readonly cancelled = output<void>();
 
@@ -237,6 +250,7 @@ export class AppealResolutionFormComponent {
         resolutionStatus: action,
         resolutionComment: comment,
       })
+      .pipe(timeout(RESOLVE_TIMEOUT_MS))
       .subscribe({
         next: (result: AppealResolutionResult) => {
           this.isSubmitting.set(false);
@@ -250,9 +264,18 @@ export class AppealResolutionFormComponent {
             resolutionComment,
           });
         },
-        error: (err: { message?: string; error?: { message?: string } }) => {
+        error: (err: { status?: number; message?: string; error?: { message?: string } }) => {
           this.isSubmitting.set(false);
-          this.errorMessage.set(this.readableError(err.error?.message ?? err.message ?? ''));
+          if (err instanceof TimeoutError) {
+            this.errorMessage.set(this.i18n.t('chat.appealResolution.errorTimeout'));
+            this.noAnswer.emit();
+            return;
+          }
+          const detail = err.error?.message ?? err.message ?? '';
+          this.errorMessage.set(this.readableError(detail));
+          if (err.status === 409 || ALREADY_RESOLVED.test(detail)) {
+            this.alreadyResolved.emit();
+          }
         },
       });
   }
@@ -262,7 +285,7 @@ export class AppealResolutionFormComponent {
    * message, such as a permission error, reaches the teacher as the backend wrote it.
    */
   private readableError(detail: string): string {
-    if (/cannot resolve an appeal that is not in pending/i.test(detail)) {
+    if (ALREADY_RESOLVED.test(detail)) {
       return this.i18n.t('chat.appealResolution.errorAlreadyResolved');
     }
     if (!detail.trim() || RAW_EXCEPTION.test(detail)) {
@@ -271,6 +294,9 @@ export class AppealResolutionFormComponent {
     return detail;
   }
 }
+
+/** The backend refuses a verdict on an appeal that already has one (BR-01). */
+const ALREADY_RESOLVED = /cannot resolve an appeal that is not in pending/i;
 
 /** A Java exception name or package that leaked into the message, not a sentence for people. */
 const RAW_EXCEPTION = /\b(?:java|javax|org|com)\.[a-z]+\.[\w.]*|\w+Exception\b/;
