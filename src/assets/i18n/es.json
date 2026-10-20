@@ -4461,7 +4461,32 @@
       "student": {
         "title": "Metas del curso",
         "subtitle": "Juntá monedas con tu curso para desbloquear un beneficio. Cada alumno decide si aporta y cuánto.",
-        "backToHub": "Volver al mercado del curso",
+        "filters": {
+          "label": "Filtros",
+          "statusLabel": "Estado",
+          "status": {
+            "inProgress": "Abierta",
+            "finished": "Terminadas",
+            "all": "Todas"
+          },
+          "benefitLabel": "Beneficio",
+          "all": "Todas",
+          "modeLabel": "Aporte",
+          "clear": "Limpiar filtros",
+          "searchLabel": "Buscar metas",
+          "searchPlaceholder": "Buscá por nombre",
+          "clearSearch": "Borrar búsqueda",
+          "results": "{{ n }} metas",
+          "resultsOne": "1 meta",
+          "sortTrigger": "Ordenar: {{ sort }}",
+          "sort": {
+            "closesAt": "Fecha de cierre",
+            "progress": "Más avanzadas",
+            "name": "Nombre"
+          },
+          "noResultsTitle": "Ninguna meta coincide",
+          "noResultsDescription": "Probá con otra búsqueda o limpiá los filtros."
+        },
         "backToGoals": "Volver a las metas",
         "loading": "Cargando las metas...",
         "loadingDetail": "Cargando la meta...",
@@ -4471,15 +4496,13 @@
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",
         "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
-        "tabs": {
-          "inProgress": "Abiertas",
-          "finished": "Terminadas"
-        },
         "empty": {
           "inProgressTitle": "No hay metas abiertas",
           "inProgressDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá.",
           "finishedTitle": "Todavía no hay metas terminadas",
-          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas."
+          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas.",
+          "allTitle": "No hay metas todavía",
+          "allDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá."
         },
         "status": {
           "OPEN": "Abierta",
@@ -4516,7 +4539,8 @@
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
-          "viewDetailFor": "Ver la meta {{ title }}"
+          "viewDetailFor": "Ver la meta {{ title }}",
+          "moreTags": "Más etiquetas"
         },
         "detail": {
           "benefitTitle": "Beneficio",

@@ -4461,7 +4461,32 @@
       "student": {
         "title": "Course goals",
         "subtitle": "Pool coins with your course to unlock a benefit. Each student decides whether and how much to contribute.",
-        "backToHub": "Back to the course market",
+        "filters": {
+          "label": "Filters",
+          "statusLabel": "Status",
+          "status": {
+            "inProgress": "Open",
+            "finished": "Finished",
+            "all": "All"
+          },
+          "benefitLabel": "Benefit",
+          "all": "All",
+          "modeLabel": "Contribution",
+          "clear": "Clear filters",
+          "searchLabel": "Search goals",
+          "searchPlaceholder": "Search by name",
+          "clearSearch": "Clear search",
+          "results": "{{ n }} goals",
+          "resultsOne": "1 goal",
+          "sortTrigger": "Sort: {{ sort }}",
+          "sort": {
+            "closesAt": "Closing date",
+            "progress": "Most advanced",
+            "name": "Name"
+          },
+          "noResultsTitle": "No goal matches",
+          "noResultsDescription": "Try another search or clear the filters."
+        },
         "backToGoals": "Back to goals",
         "loading": "Loading goals...",
         "loadingDetail": "Loading the goal...",
@@ -4471,15 +4496,13 @@
         "retry": "Retry",
         "notFoundTitle": "We could not find this goal",
         "notFoundDescription": "It may have been deleted or belong to another course.",
-        "tabs": {
-          "inProgress": "Open",
-          "finished": "Finished"
-        },
         "empty": {
           "inProgressTitle": "No open goals",
           "inProgressDescription": "When your professor publishes a goal, you will be able to contribute from here.",
           "finishedTitle": "No finished goals yet",
-          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here."
+          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here.",
+          "allTitle": "No goals yet",
+          "allDescription": "When your professor publishes a goal, you will be able to contribute from here."
         },
         "status": {
           "OPEN": "Open",
@@ -4516,7 +4539,8 @@
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",
-          "viewDetailFor": "View the goal {{ title }}"
+          "viewDetailFor": "View the goal {{ title }}",
+          "moreTags": "More tags"
         },
         "detail": {
           "benefitTitle": "Benefit",
