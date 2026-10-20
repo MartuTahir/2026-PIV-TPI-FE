@@ -52,15 +52,6 @@
             <generic-button variant="primary" (click)="openNewQuestion()">
               {{ 'myQuiz.composer.newQuestion' | t }}
             </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="selected().length < 2"
-              [title]="'myQuiz.composer.shuffleTitle' | t"
-              (click)="shuffleQuestions()"
-            >
-              {{ 'myQuiz.composer.shuffle' | t }}
-            </generic-button>
           </div>
         </header>
         <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">

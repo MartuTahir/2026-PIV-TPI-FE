@@ -737,7 +737,11 @@ export class ComposeQuizPageComponent {
     this.updateSelections(list => list.map(selection => ({ ...selection, locked: false })));
   }
 
-  /** Puts the questions in a random order; each keeps its points. */
+  /**
+   * Puts the questions in a random order; each keeps its points. HU100 took its button off the
+   * composer, since the "Orden aleatorio" switch already gives each attempt its own order; the
+   * logic stays for a later use.
+   */
   shuffleQuestions(): void {
     const next = [...this.selected()];
     for (let index = next.length - 1; index > 0; index--) {
