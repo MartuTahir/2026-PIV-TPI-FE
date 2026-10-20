@@ -14,6 +14,10 @@ describe('InvitationCodeChipComponent', () => {
     fixture.detectChanges();
   }
 
+  function stubClipboard(writeText: (text: string) => Promise<void>): void {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InvitationCodeChipComponent],
@@ -44,13 +48,9 @@ describe('InvitationCodeChipComponent', () => {
   it('copies the code to the clipboard', async () => {
     render('FRONT-2026');
     let copiedText = '';
-    Object.assign(navigator, {
-      clipboard: {
-        writeText: (text: string) => {
-          copiedText = text;
-          return Promise.resolve();
-        },
-      },
+    stubClipboard((text: string) => {
+      copiedText = text;
+      return Promise.resolve();
     });
 
     await component.copy();
@@ -61,9 +61,7 @@ describe('InvitationCodeChipComponent', () => {
 
   it('handles a clipboard failure gracefully', async () => {
     render('FRONT-2026');
-    Object.assign(navigator, {
-      clipboard: { writeText: () => Promise.reject(new Error('Permission denied')) },
-    });
+    stubClipboard(() => Promise.reject(new Error('Permission denied')));
 
     await component.copy();
 
