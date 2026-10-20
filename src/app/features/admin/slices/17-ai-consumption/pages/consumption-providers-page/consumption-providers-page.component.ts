@@ -255,7 +255,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                 @if (row['lastUpdateLabel']; as update) {
                   <span class="update-date">{{ update }}</span>
                 } @else {
-                  <span class="muted">â€”</span>
+                  <span class="muted">-</span>
                 }
               </ng-template>
 
@@ -331,7 +331,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                       <span class="update-label">
                         {{ 'admin.aiConsumption.providers.cards.lastUpdate' | t }}:
                       </span>
-                      <span class="update-value">{{ item.lastUpdate ?? 'â€”' }}</span>
+                      <span class="update-value">{{ item.lastUpdate ?? '-' }}</span>
                     </div>
                     <generic-button
                       variant="secondary"

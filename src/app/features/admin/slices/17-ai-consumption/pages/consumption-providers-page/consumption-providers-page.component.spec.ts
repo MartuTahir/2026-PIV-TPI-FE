@@ -114,6 +114,28 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
   });
 
+  it('lastUpdate_missing_showsAPlainDashInTheTableAndInTheCards', async () => {
+    // GIVEN: Anthropic has no funds update, so it has no date to show
+    await createComponent();
+
+    // THEN: table, with no broken characters
+    const tableText = host().querySelector('generic-table')?.textContent ?? '';
+    expect(host().querySelector('.update-date')).not.toBeNull();
+    expect(host().querySelector('.muted')?.textContent?.trim()).toBe('-');
+    expect(tableText).not.toContain('â');
+
+    // WHEN: cards
+    await harness.navigateByUrl(`${PAGE_URL}?view=cards`, ConsumptionProvidersPageComponent);
+    await harness.fixture.whenStable();
+
+    // THEN
+    const cardsText = host().querySelector('.cards-grid')?.textContent ?? '';
+    expect(cardsText).not.toContain('â');
+    expect(
+      Array.from(host().querySelectorAll('.update-value')).map(el => el.textContent?.trim()),
+    ).toContain('-');
+  });
+
   it('view_inTheUrl_opensTheCardsView', async () => {
     // GIVEN / WHEN: a link to the cards
     await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
