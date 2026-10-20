@@ -131,8 +131,8 @@ describe('FieldHelpService', () => {
     const { help } = setup();
 
     const example = help.steps('scoreRounding')[1];
-    expect(example).toContain("'Hacia arriba' la sube a 70 y aprueba");
-    expect(example).toContain("'Hacia abajo' la deja en 69 y reprueba");
+    expect(example).toContain("'Hacia arriba' sube a 71 y aprueba al superar el mínimo");
+    expect(example).toContain("'Hacia abajo' deja la nota en 70 y no alcanza para aprobar");
   });
 
   it('tells the retries ceiling as its own last step', () => {
@@ -154,7 +154,7 @@ describe('FieldHelpService', () => {
 
     expect(help.steps('xpMultiplier')).toEqual([
       'Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.',
-      'Si lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia establecida para el curso según la dificultad elegida.',
+      'Si lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.',
     ]);
   });
 
