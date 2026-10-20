@@ -231,6 +231,27 @@ export interface CourseSetupResult {
   readonly functions: readonly CourseAssignment[];
 }
 
+/** A chat moderation provider (`GET /llm/admin/moderation/providers`). */
+export interface ChatModerationProvider {
+  readonly provider: string;
+  /** Null when it is not registered (no key). */
+  readonly model: string | null;
+  /** Place in the routing order (1 is the first); null when it is not in the order. */
+  readonly position: number | null;
+  /** Answers in normal operation: the first one with PRIORITY, every one with ROUND_ROBIN. */
+  readonly deciding: boolean;
+  readonly registered: boolean;
+  readonly breaker: 'CLOSED' | 'HALF_OPEN' | 'OPEN';
+  /** Null when it uses the general timeout. */
+  readonly timeoutMs: number | null;
+}
+
+/** How the chat moderation picks a provider; its models are not assigned from the UI. */
+export interface ChatModerationStatus {
+  readonly routingMode: 'PRIORITY' | 'ROUND_ROBIN';
+  readonly providers: readonly ChatModerationProvider[];
+}
+
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
 export interface CourseOverride {
   readonly function: LlmFunction;

@@ -59,6 +59,29 @@ describe('LlmFunctionsPanelComponent', () => {
       moderator: fakeResource({ modelDeploymentId: 'd2' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
       embedding: fakeResource(undefined),
+      chatModeration: fakeResource({
+        routingMode: 'PRIORITY',
+        providers: [
+          {
+            provider: 'llama-guard',
+            model: 'openai/gpt-oss-safeguard-20b',
+            position: 1,
+            deciding: true,
+            registered: true,
+            breaker: 'CLOSED',
+            timeoutMs: 1800,
+          },
+          {
+            provider: 'omni-moderation',
+            model: 'omni-moderation-latest',
+            position: 2,
+            deciding: false,
+            registered: true,
+            breaker: 'CLOSED',
+            timeoutMs: null,
+          },
+        ],
+      }),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
       candidate: fakeResource(null),
       overrides: fakeResource([
@@ -87,6 +110,7 @@ describe('LlmFunctionsPanelComponent', () => {
     models = {
       tutorResource: vi.fn(() => resources['tutor']),
       singleResource: vi.fn((fn: string) => resources[fn.toLowerCase()]),
+      chatModerationResource: vi.fn(() => resources['chatModeration']),
       activeEvaluatorResource: vi.fn(() => resources['active']),
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
       overridesResource: vi.fn(() => resources['overrides']),
@@ -138,6 +162,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
   it('theGeneratorIsAPlatformFunction_savedAsASingleModel', () => {
@@ -197,11 +222,27 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.failed()).toBe(false);
   });
 
+  it('theChatModeratorIsReadOnly_andItsFailureIsLocalToItsCard', () => {
+    const host = render();
+
+    expect(host.textContent).toContain('Moderador del chat');
+    expect(host.textContent).toContain('openai/gpt-oss-safeguard-20b');
+    expect(panel.chatModerationStatus()?.providers.length).toBe(2);
+
+    resources['chatModeration'].error.set(new Error('down'));
+    fixture.detectChanges();
+
+    expect(panel.chatModerationStatus()).toBeNull();
+    expect(host.textContent).toContain('No se pudieron cargar los proveedores de moderación');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+  });
+
   it('aCourseHidesThePlatformOnlyCards', () => {
     const host = render(COURSE);
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {

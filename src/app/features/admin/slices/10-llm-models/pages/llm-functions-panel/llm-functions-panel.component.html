@@ -62,6 +62,14 @@
           (goToCalibration)="goToCalibration.emit()"
         />
       }
+      @if (!isCourse()) {
+        <app-chat-moderation-card
+          [status]="chatModerationStatus()"
+          [loading]="chatModeration.isLoading()"
+          [failed]="!!chatModeration.error()"
+          (retry)="chatModeration.reload()"
+        />
+      }
     </div>
   }
 

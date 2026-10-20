@@ -54,6 +54,7 @@ import {
   LlmCourseSetupDrawerComponent,
   SetupKey,
 } from '../../ui/llm-course-setup-drawer/llm-course-setup-drawer.component';
+import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
 import {
   CourseFunctionState,
   EvaluatorState,
@@ -71,6 +72,7 @@ const NEW_KEY = 'new';
 @Component({
   selector: 'app-llm-functions-panel',
   imports: [
+    ChatModerationCardComponent,
     GenericButton,
     GenericEmptyState,
     GenericSkeleton,
@@ -128,6 +130,11 @@ export class LlmFunctionsPanelComponent {
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
+  /** Read only: the chat moderation models come from the llm-service configuration. */
+  readonly chatModeration = this.models.chatModerationResource(this.isGlobal);
+  readonly chatModerationStatus = computed(() =>
+    this.chatModeration.error() ? null : (this.chatModeration.value() ?? null),
+  );
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());

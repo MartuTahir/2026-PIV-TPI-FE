@@ -6501,6 +6501,28 @@
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
+      "chatModeration": {
+        "name": "Chat moderator",
+        "readOnly": "Read only",
+        "description": "Reviews chat messages between people. Its models are set by the service configuration and are not changed here.",
+        "loading": "Loading the moderation providers",
+        "loadError": "The moderation providers could not be loaded",
+        "empty": "No moderation providers are configured.",
+        "mode": {
+          "PRIORITY": "The first one decides; the next one answers only if the first one fails.",
+          "ROUND_ROBIN": "Providers take turns, one message each."
+        },
+        "deciding": "Decides",
+        "fallback": "Fallback",
+        "notRegistered": "No key",
+        "breaker": {
+          "CLOSED": "Available",
+          "HALF_OPEN": "Recovering",
+          "OPEN": "Cut off"
+        },
+        "timeout": "{{ ms }} ms limit",
+        "hint": "Changing a model requires changing the llm-service configuration."
+      },
       "functions": {
         "title": "Models by function",
         "lede": "Choose which model each AI function uses. The models come from the providers you added.",

@@ -8,6 +8,7 @@ import { skipCaseConversion } from '../../../../../core/interceptors/case-conver
 import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import {
   BackupEntry,
+  ChatModerationStatus,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
@@ -24,6 +25,9 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 
 /** Evaluator candidates and calibration target. */
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
+
+/** Chat moderation providers, read only: their models come from the service configuration. */
+export const CHAT_MODERATION_PROVIDERS = '/llm/admin/moderation/providers';
 
 /** Functions with a single platform model, without backups or calibration. */
 type SingleFunction = 'MODERATOR' | 'GENERATOR' | 'EMBEDDING';
@@ -81,6 +85,16 @@ export class FunctionModelsService {
             context: quiet(),
           }
         : undefined,
+    );
+  }
+
+  /**
+   * @param when whether to fetch (platform only)
+   * @returns the routing of the chat moderation: providers in order, model and breaker
+   */
+  chatModerationResource(when: () => boolean): HttpResourceRef<ChatModerationStatus | undefined> {
+    return this.http.resource<ChatModerationStatus>(() =>
+      when() ? { url: CHAT_MODERATION_PROVIDERS, context: quiet() } : undefined,
     );
   }
 
