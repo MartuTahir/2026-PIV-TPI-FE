@@ -55,6 +55,46 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
     { filled: false },
   ],
   coins: 125,
+  actions: [
+    {
+      id: 'act-1',
+      action: 'Aprobó 4 desafíos',
+      category: 'challenge',
+      badgeTone: 'success',
+      timestamp: '01/10/2026 10:00',
+      detail: 'Suma XP y recompensas en el curso.',
+    },
+    {
+      id: 'act-2',
+      action: 'Registró 6 intentos fallidos',
+      category: 'challenge',
+      badgeTone: 'danger',
+      timestamp: '01/10/2026 10:00',
+      detail: 'Intentos pendientes de superación.',
+    },
+  ],
+  challengeHistory: [
+    {
+      id: 'ch-1',
+      title: 'Desafío Práctico #1',
+      status: 'COMPLETED',
+      statusLabel: 'Aprobado',
+      statusTone: 'success',
+      attempts: 1,
+      lastAttemptAt: '01/10/2026 10:00',
+      xpEarned: 100,
+    },
+    {
+      id: 'ch-2',
+      title: 'Desafío Práctico #2',
+      status: 'FAILED',
+      statusLabel: 'Fallido',
+      statusTone: 'danger',
+      attempts: 2,
+      lastAttemptAt: '01/10/2026 10:00',
+      xpEarned: 0,
+    },
+  ],
   ...overrides,
 });
 
@@ -311,6 +351,8 @@ describe('TeacherPanelStudentDetailComponent', () => {
       'Desafíos',
       'Riesgo y evolución',
       'Gamificación',
+      'Historial de acciones',
+      'Seguimiento de desafíos',
       'Recordatorio pedagógico',
     ]);
   });
@@ -546,5 +588,46 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(fixture.componentInstance.showNoticeForm()).toBe(false);
     expect(fixture.componentInstance.noticeReason()).toBe('');
     expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
+  });
+  it('actionHistory_whenStudentHasActions_rendersTimelineItems', () => {
+    // GIVEN
+    show(student());
+
+    // THEN
+    const actionItems = dialog()?.querySelectorAll('.action-item');
+    expect(actionItems?.length).toBe(2);
+    expect(text()).toContain('Aprobó 4 desafíos');
+    expect(text()).toContain('Suma XP y recompensas en el curso.');
+    expect(text()).toContain('Registró 6 intentos fallidos');
+  });
+
+  it('actionHistory_whenStudentHasNoActions_rendersEmptyMessage', () => {
+    // GIVEN
+    show(student({ actions: [] }));
+
+    // THEN
+    expect(dialog()?.querySelectorAll('.action-item').length).toBe(0);
+    expect(text()).toContain('Sin acciones recientes registradas.');
+  });
+
+  it('challengeHistory_whenStudentHasChallenges_rendersTrackingCards', () => {
+    // GIVEN
+    show(student());
+
+    // THEN
+    const cards = dialog()?.querySelectorAll('.challenge-tracking-card');
+    expect(cards?.length).toBe(2);
+    expect(text()).toContain('Desafío Práctico #1');
+    expect(text()).toContain('+100 XP');
+    expect(text()).toContain('Desafío Práctico #2');
+  });
+
+  it('challengeHistory_whenStudentHasNoChallenges_rendersEmptyMessage', () => {
+    // GIVEN
+    show(student({ challengeHistory: [] }));
+
+    // THEN
+    expect(dialog()?.querySelectorAll('.challenge-tracking-card').length).toBe(0);
+    expect(text()).toContain('Sin desafíos registrados para este alumno.');
   });
 });

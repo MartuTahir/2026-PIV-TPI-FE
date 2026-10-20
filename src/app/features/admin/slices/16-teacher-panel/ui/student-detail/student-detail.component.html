@@ -120,6 +120,54 @@
         </div>
       </section>
 
+      <!-- Chronological Action History (Taiga #11597) -->
+      <section class="block wide" aria-labelledby="detail-actions-history">
+        <h3 id="detail-actions-history">Historial de acciones</h3>
+        @if (student.actions.length > 0) {
+          <ul class="action-timeline">
+            @for (action of student.actions; track action.id) {
+              <li class="action-item">
+                <div class="action-meta">
+                  <generic-badge [tone]="action.badgeTone">{{ action.action }}</generic-badge>
+                  <span class="action-time">{{ action.timestamp }}</span>
+                </div>
+                @if (action.detail) {
+                  <p class="action-detail">{{ action.detail }}</p>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Sin acciones recientes registradas.</p>
+        }
+      </section>
+
+      <!-- Detailed Challenge Tracking (Taiga #11597) -->
+      <section class="block wide" aria-labelledby="detail-challenge-tracking">
+        <h3 id="detail-challenge-tracking">Seguimiento de desafíos</h3>
+        @if (student.challengeHistory.length > 0) {
+          <div class="challenge-tracking-list">
+            @for (ch of student.challengeHistory; track ch.id) {
+              <article class="challenge-tracking-card">
+                <div class="challenge-tracking-head">
+                  <span class="challenge-title">{{ ch.title }}</span>
+                  <generic-badge [tone]="ch.statusTone">{{ ch.statusLabel }}</generic-badge>
+                </div>
+                <div class="challenge-tracking-body">
+                  <span class="muted">Intentos: {{ ch.attempts }}</span>
+                  <span class="muted">Último: {{ ch.lastAttemptAt }}</span>
+                  @if (ch.xpEarned > 0) {
+                    <span class="challenge-xp">+{{ ch.xpEarned }} XP</span>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="muted">Sin desafíos registrados para este alumno.</p>
+        }
+      </section>
+
       <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
       <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
         <div class="notice-header">

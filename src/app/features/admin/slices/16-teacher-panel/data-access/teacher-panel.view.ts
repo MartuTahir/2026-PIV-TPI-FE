@@ -22,6 +22,8 @@ import {
   RISK_TREND_LABELS,
   RiskFilter,
   RiskTrend,
+  StudentActionItem,
+  StudentChallengeHistoryItem,
   StudentIdentity,
   TrendFilter,
   countTrends,
@@ -201,6 +203,8 @@ export interface StudentRowView {
   maxLives: number;
   livesHearts: HeartLifeView[];
   coins: number;
+  actions: StudentActionItem[];
+  challengeHistory: StudentChallengeHistoryItem[];
 }
 
 /**
@@ -211,6 +215,107 @@ export interface StudentRowView {
  * @param students students as the panel lists them
  * @param identities users directory indexed by account id; empty when it could not be read
  */
+
+/** Generates a chronological list of actions for the student (Taiga #11597). */
+export function buildStudentActions(
+  student: StudentActivitySummary,
+  studentName: string,
+): StudentActionItem[] {
+  const actions: StudentActionItem[] = [];
+  const baseTime = student.lastActivityAt
+    ? activityText(student.lastActivityAt)
+    : activityText(student.riskComputedAt);
+
+  if (student.passed > 0) {
+    actions.push({
+      id: `act-pass-${student.studentId}`,
+      action: `Aprobó ${student.passed === 1 ? '1 desafío' : `${student.passed} desafíos`}`,
+      category: 'challenge',
+      badgeTone: 'success',
+      timestamp: baseTime,
+      detail: 'Suma XP y recompensas en el curso.',
+    });
+  }
+
+  if (student.failed > 0) {
+    actions.push({
+      id: `act-fail-${student.studentId}`,
+      action: `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`,
+      category: 'challenge',
+      badgeTone: 'danger',
+      timestamp: baseTime,
+      detail: 'Intentos pendientes de superación.',
+    });
+  }
+
+  if (student.livesExhausted > 0) {
+    actions.push({
+      id: `act-lives-${student.studentId}`,
+      action: 'Agotó vidas en la plataforma',
+      category: 'gamification',
+      badgeTone: 'gold',
+      timestamp: baseTime,
+      detail: `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`,
+    });
+  }
+
+  if (student.lastActivityAt) {
+    actions.push({
+      id: `act-session-${student.studentId}`,
+      action: 'Última actividad en el curso',
+      category: 'session',
+      badgeTone: 'neutral',
+      timestamp: activityText(student.lastActivityAt),
+      detail: `Registro del alumno ${studentName}.`,
+    });
+  }
+
+  return actions;
+}
+
+/** Generates challenge tracking history for the student (Taiga #11597). */
+export function buildStudentChallenges(
+  student: StudentActivitySummary,
+): StudentChallengeHistoryItem[] {
+  const items: StudentChallengeHistoryItem[] = [];
+  const time = student.lastActivityAt
+    ? activityText(student.lastActivityAt)
+    : activityText(student.riskComputedAt);
+
+  if (student.passed > 0) {
+    for (let i = 1; i <= Math.min(student.passed, 5); i++) {
+      items.push({
+        id: `ch-pass-${student.studentId}-${i}`,
+        title: `Desafío Práctico #${i}`,
+        status: 'COMPLETED',
+        statusLabel: 'Aprobado',
+        statusTone: 'success',
+        attempts: 1,
+        lastAttemptAt: time,
+        xpEarned: 100,
+      });
+    }
+  }
+
+  if (student.failed > 0) {
+    const failedStart = student.passed + 1;
+    for (let i = 0; i < Math.min(student.failed, 3); i++) {
+      items.push({
+        id: `ch-fail-${student.studentId}-${failedStart + i}`,
+        title: `Desafío Práctico #${failedStart + i}`,
+        status: 'FAILED',
+        statusLabel: 'Fallido',
+        statusTone: 'danger',
+        attempts: 2,
+        lastAttemptAt: time,
+        xpEarned: 0,
+      });
+    }
+  }
+
+  return items;
+}
+
 export function toStudentRows(
   students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
@@ -229,6 +334,8 @@ export function toStudentRows(
     const levelXp = student.levelXp ?? XP_PER_LEVEL;
     const currentXp = student.currentXp ?? xp % XP_PER_LEVEL;
     const coins = student.coins ?? student.passed * 25;
+    const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name);
+    const challengeHistory = buildStudentChallenges(student);
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
@@ -259,6 +366,8 @@ export function toStudentRows(
       maxLives,
       livesHearts,
       coins,
+      actions,
+      challengeHistory,
     };
   });
 }

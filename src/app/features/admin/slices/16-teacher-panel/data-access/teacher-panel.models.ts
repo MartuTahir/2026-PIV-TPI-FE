@@ -283,3 +283,25 @@ export interface ManualNoticeResult {
   createdAt: string;
   replayed: boolean;
 }
+
+/** Chronological action performed by a student (Taiga #11597). */
+export interface StudentActionItem {
+  id: string;
+  action: string;
+  category: 'challenge' | 'gamification' | 'notice' | 'session';
+  badgeTone: 'primary' | 'success' | 'danger' | 'gold' | 'neutral';
+  timestamp: string;
+  detail?: string;
+}
+
+/** Tracking of a specific challenge attempted by a student (Taiga #11597). */
+export interface StudentChallengeHistoryItem {
+  id: string;
+  title: string;
+  status: 'COMPLETED' | 'IN_PROGRESS' | 'FAILED';
+  statusLabel: string;
+  statusTone: 'success' | 'gold' | 'danger';
+  attempts: number;
+  lastAttemptAt: string;
+  xpEarned: number;
+}

@@ -2691,6 +2691,8 @@ describe('TeacherPanelPageComponent', () => {
         { filled: true },
       ],
       coins: 125,
+      actions: [],
+      challengeHistory: [],
       ...overrides,
     });
 
