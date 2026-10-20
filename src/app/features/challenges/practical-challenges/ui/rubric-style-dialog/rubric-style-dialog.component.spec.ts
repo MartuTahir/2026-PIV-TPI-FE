@@ -43,6 +43,11 @@ describe('RubricStyleDialogComponent', () => {
   describe('content', () => {
     beforeEach(() => render());
 
+    it('opens as a right drawer, not a modal, because it is a configuration form', () => {
+      expect(host().querySelector('generic-drawer')).not.toBeNull();
+      expect(host().querySelector('generic-modal')).toBeNull();
+    });
+
     it('splits the criteria in the usual ones and the optional ones', () => {
       const groups = [...host().querySelectorAll('.group')];
 

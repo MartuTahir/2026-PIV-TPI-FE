@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { RankingView } from './ranking.models';
+import { RankingOrder, RankingView } from './ranking.models';
 
 /** Why the ranking could not be read; the page has one message per cause (T-45.7). */
 export type RankingFailure = 'forbidden' | 'notFound' | 'unavailable' | 'network' | 'unknown';
@@ -52,4 +52,9 @@ export abstract class RankingDataPort {
     studentId: string,
     isOwn: boolean,
   ): Observable<number | null>;
+
+  /**
+   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
+   */
+  abstract updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void>;
 }

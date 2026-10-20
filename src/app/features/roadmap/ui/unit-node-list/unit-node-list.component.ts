@@ -73,6 +73,9 @@ interface NodeRow {
       flex-grow: 1;
       flex-direction: column;
       gap: var(--space-1);
+      /* Long titles (file names) must wrap inside the row instead of overflowing the panel */
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .node-title {
       font-size: 0.875rem;

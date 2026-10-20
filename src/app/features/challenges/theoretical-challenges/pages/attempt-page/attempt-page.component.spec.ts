@@ -29,7 +29,7 @@ import {
   SENT_MS,
 } from './attempt-page.component';
 
-/** Lets the delivery animation run its course: the plane, the tick, and the result dialog. */
+/** Lets the delivery animation run its course: the plane, the tick, and the result in the page. */
 const ANIMATION_MS = MIN_SENDING_MS + SENT_MS + 50;
 
 /** The same, in the arcade with a grade: the tick stays longer, before the tour back. */
@@ -147,6 +147,34 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(false);
     });
 
+    it('asks in the page itself, not in a modal opened on load', () => {
+      render(false);
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('section.mode-choice app-presentation-mode-picker')).not.toBeNull();
+      expect(host.querySelector('generic-modal, [role="dialog"], [aria-modal="true"]')).toBeNull();
+      expect(host.querySelector('#mode-choice-title')?.textContent).toContain(
+        'theoretical.attempt.modeChoice.title',
+      );
+    });
+
+    it('starts with "Empezar" on the card the student picked', () => {
+      const page = render(false);
+      page.pendingMode.set('ARCADE');
+      fixture.detectChanges();
+
+      const start = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.mode-choice-actions button',
+        ),
+      ).find(button => button.textContent?.includes('theoretical.attempt.modeChoice.start'));
+      start?.click();
+      fixture.detectChanges();
+
+      expect(page.needsModeChoice()).toBe(false);
+      expect(page.arcade()).toBe(true);
+    });
+
     it('starts in the classic view by default', () => {
       const page = render(false);
 
@@ -187,7 +215,7 @@ describe('AttemptPageComponent', () => {
 
       expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
 
-      // A different attempt: nothing is kept for it, so the modal asks again, on the last view used.
+      // A different attempt: nothing is kept for it, so the picker asks again, on the last view used.
       sessionStorage.clear();
       const next = render(false);
 
@@ -238,11 +266,11 @@ describe('AttemptPageComponent', () => {
       expect(page.pendingMode()).toBe('CLASSIC');
     });
 
-    describe('the way out of the modal (HU97)', () => {
-      const leaveButton = (): HTMLElement | undefined =>
+    describe('the way out of the picker (HU97)', () => {
+      const leaveButton = (): HTMLButtonElement | undefined =>
         Array.from(
-          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-            'app-mode-choice-dialog generic-button',
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-button button',
           ),
         ).find(button => button.textContent?.includes('theoretical.attempt.header.backToRoadmap'));
 
@@ -697,7 +725,7 @@ describe('AttemptPageComponent', () => {
 
       expect(service.submit).not.toHaveBeenCalled();
       expect(page.submitted()).toBe(true);
-      expect(page.delivery()).toBe('result');
+      expect(page.delivery()).toBe('idle');
       expect(page.waitingForEngine()).toBe(false);
 
       vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * 3);
@@ -763,7 +791,7 @@ describe('AttemptPageComponent', () => {
 
       expect(page.engineWaitTimedOut()).toBe(false);
       expect(page.submitted()).toBe(true);
-      expect(page.delivery()).toBe('result');
+      expect(page.delivery()).toBe('idle');
       expect(service.submit).not.toHaveBeenCalled();
     });
 
@@ -880,7 +908,7 @@ describe('AttemptPageComponent', () => {
 
       expect(broadcast).toHaveBeenCalledWith({ type: 'roadmap_updated' });
       expect([...page.committed()]).toEqual([7]);
-      expect(page.delivery()).toBe('result');
+      expect(page.delivery()).toBe('idle');
     });
 
     it('in the arcade, says what happens, never submits, and takes the tour back with a grade', () => {
@@ -1024,7 +1052,6 @@ describe('AttemptPageComponent', () => {
       expect(page.lateNote()).toBe('theoretical.attempt.confirm.noteLate');
       page.submit();
       vi.advanceTimersByTime(ANIMATION_MS);
-      page.closeResult();
       fixture.detectChanges();
 
       expect(service.saveDraft).not.toHaveBeenCalled();
@@ -1032,6 +1059,22 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).toContain('Entregado sin respuestas');
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     });
+  });
+
+  it('can ask to submit again when a confirmed delivery could not run', () => {
+    const page = render();
+    page.askToSubmit();
+    expect(page.delivery()).toBe('confirm');
+
+    // Something else is already handing the attempt in when the student confirms.
+    page.submitting.set(true);
+    page.submit();
+
+    expect(page.delivery()).toBe('idle');
+    expect(service.submit).not.toHaveBeenCalled();
+    page.submitting.set(false);
+    page.askToSubmit();
+    expect(page.delivery()).toBe('confirm');
   });
 
   it('shows the professor is grading and keeps the answers read-only (UNDER_REVIEW)', () => {
@@ -1177,7 +1220,7 @@ describe('AttemptPageComponent', () => {
     return { fixture, page, walkway };
   };
 
-  it('gives the walkway the outcome of each question once the delivery dialog goes away (HU74)', async () => {
+  it('gives the walkway the outcome of each question once the delivery status goes away (HU74)', async () => {
     const { fixture, page, walkway } = await playCastle();
 
     expect(walkway.outcomes()).toBeNull();
@@ -1459,8 +1502,8 @@ describe('AttemptPageComponent', () => {
         header => header.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       );
     const dialogs = (): { confirm: HTMLElement | null; sent: HTMLElement | null } => ({
-      confirm: host().querySelector('app-submit-confirm-dialog .panel'),
-      sent: host().querySelector('app-submit-sent-dialog .panel'),
+      confirm: host().querySelector('[role="alertdialog"]'),
+      sent: host().querySelector('generic-callout.delivery-status'),
     });
 
     const freeView = { ...view, navigation: 'FREE' as const, questions: three };
@@ -1554,6 +1597,46 @@ describe('AttemptPageComponent', () => {
       expect(service.submit).not.toHaveBeenCalled();
     });
 
+    it('asks with the kit confirmation, destructive, with verb labels', () => {
+      render();
+      press(NEXT);
+      press(NEXT);
+
+      press(SUBMIT);
+
+      const confirm = dialogs().confirm!;
+      const labels = Array.from(confirm.querySelectorAll('button')).map(
+        candidate => candidate.textContent?.trim() ?? '',
+      );
+      expect(labels).toEqual([
+        'theoretical.attempt.confirm.keep',
+        'theoretical.attempt.confirm.confirm',
+      ]);
+      const danger = fixture.debugElement
+        .queryAll(By.css('[role="alertdialog"] generic-button'))
+        .map(element => element.componentInstance as { variant: () => string })
+        .map(button => button.variant());
+      expect(danger).toContain('danger');
+      expect(host().querySelector('generic-modal')).toBeNull();
+    });
+
+    it('closes the confirmation before the delivery runs, and delivers once confirmed', () => {
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      const page = render();
+      press(NEXT);
+      press(NEXT);
+      press(SUBMIT);
+
+      Array.from(dialogs().confirm!.querySelectorAll<HTMLButtonElement>('button'))
+        .find(candidate => candidate.textContent?.includes('theoretical.attempt.confirm.confirm'))!
+        .click();
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.delivery()).toBe('sending');
+      expect(dialogs().confirm).toBeNull();
+    });
+
     it('says "1 pregunta" in the singular when only one was left', () => {
       const page = render();
       page.answer(7, { value: true });
@@ -1641,6 +1724,8 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
         expect(page.delivery()).toBe('sending');
         expect(dialogs().sent?.querySelector('.plane')).not.toBeNull();
+        // The status takes the place of the questions, in the page.
+        expect(host().querySelector('.stage')).toBeNull();
 
         vi.advanceTimersByTime(MIN_SENDING_MS);
         fixture.detectChanges();
@@ -1649,10 +1734,29 @@ describe('AttemptPageComponent', () => {
 
         vi.advanceTimersByTime(SENT_MS);
         fixture.detectChanges();
-        expect(page.delivery()).toBe('result');
-        expect(host().querySelector('app-attempt-result-dialog .panel')?.textContent).toContain(
-          '80,00',
-        );
+        expect(page.delivery()).toBe('idle');
+        expect(dialogs().sent).toBeNull();
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(host().querySelector('generic-modal, [role="dialog"]')).toBeNull();
+      });
+
+      it('announces the delivery status in a live region, not in a modal', () => {
+        service.submit.mockReturnValue(of(graded(80)));
+        const page = render();
+
+        page.submit();
+        fixture.detectChanges();
+
+        const status = dialogs().sent!;
+        expect(status.querySelector('[role="status"]')).not.toBeNull();
+        expect(status.textContent).toContain('theoretical.attempt.sent.sending');
+        expect(host().querySelector('generic-modal, [role="dialog"]')).toBeNull();
+
+        vi.advanceTimersByTime(MIN_SENDING_MS);
+        fixture.detectChanges();
+        expect(page.delivery()).toBe('sent');
+        expect(status.textContent).toContain('theoretical.attempt.sent.text');
+        expect(button('theoretical.attempt.sent.seeResult')).toBeDefined();
       });
 
       it('shows the tick at once, with no wait for the plane, under reduced motion', () => {
@@ -1680,8 +1784,10 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(MIN_SENDING_MS);
 
         page.showResultNow();
+        fixture.detectChanges();
 
-        expect(page.delivery()).toBe('result');
+        expect(page.delivery()).toBe('idle');
+        expect(host().querySelector('.attempt-detail')).not.toBeNull();
       });
 
       it('does not show a grade when a professor still has to correct (manual correction)', () => {
@@ -1701,14 +1807,13 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        const dialog = host().querySelector('app-attempt-result-dialog .panel')?.textContent ?? '';
-        expect(page.delivery()).toBe('result');
-        expect(dialog).toContain('theoretical.attempt.result.pendingText');
-        expect(dialog).not.toContain('theoretical.attempt.result.gradeLabel');
-        expect(host().querySelector('app-attempt-result-dialog .grade')).toBeNull();
+        const detail = host().querySelector('.attempt-detail')?.textContent ?? '';
+        expect(page.delivery()).toBe('idle');
+        expect(detail).toContain('En corrección por el profesor');
+        expect(host().querySelector('.attempt-detail .grade')).toBeNull();
       });
 
-      it('"Ver mis respuestas" of the result dialog goes to the review route of the attempt', () => {
+      it('"Ver mis respuestas" goes to the review route of the attempt', () => {
         service.submit.mockReturnValue(of(graded(100)));
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const page = render();
@@ -1722,7 +1827,7 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('idle');
       });
 
-      it('"Ver mis respuestas" closes the result and shows what went right and wrong', () => {
+      it('"Ver detalle" shows what went right and wrong, in the page', () => {
         service.submit.mockReturnValue(of(graded(100)));
         const page = render();
         page.submit();
@@ -1734,19 +1839,15 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(page.delivery()).toBe('idle');
-        expect(host().querySelector('app-attempt-result-dialog .panel')).toBeNull();
         expect(host().querySelector('.result-row .outcome-label')?.textContent?.trim()).toBe(
           'Correcta',
         );
       });
 
-      it('after closing the result, shows the grade and a button to see the answers', () => {
+      it('once delivered, shows the grade in the page and a button to see the answers', () => {
         service.submit.mockReturnValue(of(graded(100)));
-        const page = render();
-        page.submit();
+        render().submit();
         vi.advanceTimersByTime(ANIMATION_MS);
-
-        page.closeResult();
         fixture.detectChanges();
 
         expect(host().querySelector('.result-row')).toBeNull();
@@ -1777,8 +1878,28 @@ describe('AttemptPageComponent', () => {
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
 
-        expect(page.delivery()).toBe('result');
+        expect(page.delivery()).toBe('idle');
+        expect(page.arcadeDetail()).not.toBeNull();
+        expect(host().querySelector('.attempt-detail')).not.toBeNull();
+      });
+
+      it('shows the arcade delivery status over the scene', () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(of(graded(80)));
+        render();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        fixture.detectChanges();
+
+        expect(
+          host().querySelector(
+            'app-arcade-walkway .scene-delivery generic-callout.delivery-status',
+          ),
+        ).not.toBeNull();
       });
 
       it('lets the arcade run its own tour when it has a grade, and opens the result from its sign', () => {
@@ -1793,7 +1914,11 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('idle');
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('detail');
-        expect(page.delivery()).toBe('result');
+        fixture.detectChanges();
+        expect(page.delivery()).toBe('idle');
+        expect(page.showDetail()).toBe(true);
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
     });
   });

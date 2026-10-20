@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, Subject, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,8 +17,17 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
+import {
+  GitLinkSettings,
+  GitLinkSettingsService,
+} from '../../data-access/git-link-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
@@ -27,11 +38,37 @@ describe('SystemSettingsPageComponent', () => {
     warning: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+  let parametersService: {
+    createParameter: ReturnType<typeof vi.fn>;
+  };
   let element: HTMLElement;
+
+  /** The stored repository linking setting; `undefined` stands for a failed load. */
+  let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
+  let gitLinkReload: ReturnType<typeof vi.fn>;
+  let gitLinkUpdate: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    parametersService = {
+      createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+    };
+    gitLinkStored = signal<GitLinkSettings | undefined>({
+      gitLinkRequired: true,
+      updatedAt: '2026-10-19T10:00:00Z',
+      updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+      updatedByName: 'Ada Lovelace',
+    });
+    gitLinkReload = vi.fn();
+    gitLinkUpdate = vi.fn((gitLinkRequired: boolean) =>
+      of({
+        gitLinkRequired,
+        updatedAt: '2026-10-19T12:00:00Z',
+        updatedBy: '5d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f4a',
+        updatedByName: 'Grace Hopper',
+      }),
+    );
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
@@ -39,6 +76,26 @@ describe('SystemSettingsPageComponent', () => {
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
+        { provide: ParametersService, useValue: parametersService },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: GitLinkSettingsService,
+          useValue: {
+            // Like a real httpResource: value() throws once the load failed.
+            settingsResource: (): unknown => ({
+              value: (): GitLinkSettings => {
+                const stored = gitLinkStored();
+                if (stored === undefined) throw new Error('Resource is in an error state');
+                return stored;
+              },
+              hasValue: (): boolean => gitLinkStored() !== undefined,
+              isLoading: (): boolean => false,
+              set: (value: GitLinkSettings): void => gitLinkStored.set(value),
+              reload: gitLinkReload,
+            }),
+            update: gitLinkUpdate,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(SystemSettingsPageComponent);
@@ -47,7 +104,14 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
-  const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
+  const inputs = (): HTMLInputElement[] =>
+    Array.from(element.querySelectorAll('input:not([role="switch"])'));
+  const gitLinkSwitch = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>('input[role="switch"]')!;
+  const toggleGitLink = (): void => {
+    gitLinkSwitch().click();
+    fixture.detectChanges();
+  };
   const domainInput = (): HTMLInputElement => inputs()[0];
   const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
   const domainBadges = (): HTMLElement[] =>
@@ -421,6 +485,120 @@ describe('SystemSettingsPageComponent', () => {
     );
   });
 
+  describe('repository linking', () => {
+    const group = (): HTMLElement =>
+      element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('shows the stored value, who changed it last and how it reads in the preview', () => {
+      expect(group().textContent).toContain('Vinculación de repositorios');
+      expect(gitLinkSwitch().checked).toBe(true);
+      expect(group().textContent).toContain('Ada Lovelace');
+      expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
+      expect(preview()).toContain('Vinculación de repositorios Obligatoria');
+    });
+
+    it('never shows the author id when the name is missing', () => {
+      gitLinkStored.set({
+        gitLinkRequired: true,
+        updatedAt: '2026-10-19T10:00:00Z',
+        updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+        updatedByName: null,
+      });
+      fixture.detectChanges();
+
+      expect(group().textContent).toContain('un administrador');
+      expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
+    });
+
+    it('waits for the save button like every other setting', async () => {
+      const update = vi.spyOn(settings, 'update');
+      toggleGitLink();
+
+      expect(gitLinkUpdate).not.toHaveBeenCalled();
+      expect(element.textContent).toContain('Sin guardar: Vinculación de repositorios.');
+      expect(preview()).toContain('Vinculación de repositorios Opcional');
+
+      await submit();
+
+      expect(gitLinkUpdate).toHaveBeenCalledWith(false);
+      expect(update).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalled();
+      expect(gitLinkSwitch().checked).toBe(false);
+      expect(group().textContent).toContain('Grace Hopper');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('saves it together with the other changed settings', async () => {
+      const update = vi.spyOn(settings, 'update');
+      toggleGitLink();
+      choose(selects()[3], 'en-US');
+
+      expect(element.textContent).toContain(
+        'Sin guardar: Formato de números y Vinculación de repositorios.',
+      );
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
+      expect(gitLinkUpdate).toHaveBeenCalledWith(false);
+    });
+
+    it('goes back to the stored value when the changes are discarded', () => {
+      toggleGitLink();
+      button('Descartar cambios').click();
+      fixture.detectChanges();
+
+      expect(gitLinkSwitch().checked).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('holds a navigation back while the switch is unsaved', () => {
+      toggleGitLink();
+
+      expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
+    });
+
+    it('explains a concurrent change and shows the current value', async () => {
+      gitLinkUpdate.mockReturnValue(
+        throwError(() => new ApiError({ status: 409 } as ProblemDetails, 'conflict')),
+      );
+      toggleGitLink();
+
+      await submit();
+
+      expect(gitLinkReload).toHaveBeenCalled();
+      expect(group().textContent).toContain(
+        'Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual.',
+      );
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('keeps the rejected value next to its error when the save fails', async () => {
+      gitLinkUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      toggleGitLink();
+
+      await submit();
+
+      expect(gitLinkSwitch().checked).toBe(false);
+      expect(group().textContent).toContain('No se pudo guardar. Intentá de nuevo.');
+    });
+
+    it('offers to retry inside its group when it cannot be loaded, and the rest still works', () => {
+      gitLinkStored.set(undefined);
+      fixture.detectChanges();
+
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
+      expect(group().textContent).toContain('No se pudo cargar esta opción.');
+      expect(selects().length).toBe(4);
+      expect(preview()).toContain('Vinculación de repositorios — ');
+
+      button('Reintentar').click();
+      expect(gitLinkReload).toHaveBeenCalled();
+    });
+  });
+
   describe('help', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(
@@ -435,6 +613,7 @@ describe('SystemSettingsPageComponent', () => {
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
         'Ayuda: Organización',
+        'Ayuda: Vinculación de repositorios',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -453,6 +632,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
+        'h-settings-git-link',
         'h-settings-region',
         'h-settings-formats',
         'h-settings-reports',
@@ -538,5 +718,133 @@ describe('SystemSettingsPageComponent', () => {
       'admin.settings.errors.network',
     );
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+
+  describe('parameter creation drawer integration', () => {
+    it('opens and closes the create parameter drawer from header action', () => {
+      // GIVEN
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      expect(createBtn).toBeDefined();
+
+      // WHEN
+      createBtn?.click();
+      fixture.detectChanges();
+
+      // THEN
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+      expect(drawerInstance.open()).toBe(true);
+
+      // WHEN: cancelled
+      drawerInstance.cancelled.emit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('submits parameter creation and displays success toast', () => {
+      // GIVEN
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.cache.timeout',
+        name: 'Cache Timeout',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3600,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(toast.success).toHaveBeenCalled();
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('handles 409 conflict error when creating parameter with duplicate key', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { message: 'Parameter definition already exists: sys.dup' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.dup',
+        name: 'Duplicate',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('Ya existe una definición');
+      expect(drawerInstance.open()).toBe(true);
+    });
+
+    it('handles 403 forbidden error when creating parameter without permissions', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { message: 'Forbidden' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.forbidden',
+        name: 'Forbidden',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.open()).toBe(true);
+    });
   });
 });

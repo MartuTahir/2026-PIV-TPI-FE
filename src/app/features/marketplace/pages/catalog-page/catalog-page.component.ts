@@ -128,8 +128,14 @@ const ROW_MIN_HEIGHT = 108;
 const GAP = 12;
 /** Height kept for the pager and its top margin under the last row. */
 const PAGER_SPACE = 56;
-/** Layout of the first page, before the area is measured, and of the showcase. */
+/** Layout of the first page before the area is measured, and of the showcase. */
 const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
+/**
+ * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
+ * its buy button: 348px measured, plus a little room. On a 1920px screen each card is 362px wide,
+ * so there they keep their full size.
+ */
+const SHOWCASE_CARD_WIDTH = 352;
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
 const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
@@ -413,6 +419,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     [style.--cols]="layout().cols"
                     [style.--rows]="layout().rows"
                     [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
+                    [style.--card-scale]="cardScale()"
                   >
                     @for (shopOffer of pageOffers(); track shopOffer.view.id) {
                       <app-shop-offer-card
@@ -571,6 +578,19 @@ export class CatalogPageComponent {
     };
   });
   protected readonly pageSize = computed(() => this.layout().cols * this.layout().rows);
+  /**
+   * Zoom of the showcase cards on a fixed screen: it always shows its six offers (3 x 2), so on a
+   * smaller screen every card keeps its layout and shrinks by the same factor until it fits its
+   * cell. 1 on phones, where the page scrolls, and wherever the cards fit at full size.
+   */
+  protected readonly cardScale = computed(() => {
+    const { width, height } = this.area();
+    if (!this.showcase() || this.narrow() || width <= 0 || height <= 0) return 1;
+    const { cols, rows } = FIRST_PAGE_LAYOUT;
+    const cellWidth = (width - GAP * (cols - 1)) / cols;
+    const cellHeight = (height - GAP * (rows - 1)) / rows;
+    return Math.min(1, cellWidth / SHOWCASE_CARD_WIDTH, cellHeight / CARD_MIN.height);
+  });
 
   readonly affordableOnly = perCourseState(this.courseId, false);
   readonly sort = perCourseState(this.courseId, 'featured');
@@ -722,28 +742,26 @@ export class CatalogPageComponent {
   protected readonly isCancellableOrderStatus = isCancellableOrderStatus;
 
   constructor() {
+    const canMeasure = (): boolean =>
+      typeof ResizeObserver !== 'undefined' && typeof globalThis.matchMedia !== 'undefined';
     afterNextRender(() => {
-      if (
-        this.showcase() ||
-        typeof ResizeObserver === 'undefined' ||
-        typeof globalThis.matchMedia === 'undefined'
-      ) {
-        return;
-      }
-      const element = this.offersArea()?.nativeElement;
-      if (!element) return;
+      if (!canMeasure()) return;
       const query = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
       this.narrow.set(!query.matches);
       const onMedia = (event: MediaQueryListEvent): void => this.narrow.set(!event.matches);
       query.addEventListener('change', onMedia);
+      this.destroyRef.onDestroy(() => query.removeEventListener('change', onMedia));
+    });
+    // Follows the area, which may appear after the first render (the showcase's course arrives
+    // from its page) or be rebuilt.
+    effect(onCleanup => {
+      const element = this.offersArea()?.nativeElement;
+      if (!element || !canMeasure()) return;
       const observer = new ResizeObserver(([entry]) =>
         this.area.set({ width: entry.contentRect.width, height: entry.contentRect.height }),
       );
       observer.observe(element);
-      this.destroyRef.onDestroy(() => {
-        query.removeEventListener('change', onMedia);
-        observer.disconnect();
-      });
+      onCleanup(() => observer.disconnect());
     });
     effect(() => {
       this.courseId();

@@ -21,6 +21,8 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
+import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
@@ -82,13 +84,17 @@ const PRESENCE_OWNER = 'course-channel';
         [muteBusy]="muteBusy()"
         [mentionCandidates]="mentionCandidates()"
         [showingOlder]="showingOlder()"
+        [replyingTo]="replyingTo()"
         (send)="send($event)"
+        (reply)="startReply($event)"
+        (replyCancel)="cancelReply()"
         (retry)="reload()"
         (appeal)="appeals.open($event.id)"
         (mutedChange)="setMuted($event)"
         (jumpToLatest)="aroundMessageId.set(null)"
-      />
-      <app-chat-appeal-dock #appeals />
+      >
+        <app-chat-appeal-dock #appeals chatComposerTop />
+      </app-course-channel-view>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -216,6 +222,23 @@ export class CourseChannelPageComponent {
     });
   });
 
+  /** How to name the author of an answered message: the viewer reads "Vos" for their own. */
+  private readonly quoteContext = computed<ReplyQuoteContext>(() => ({
+    viewerId: this.authorId(),
+    youLabel: this.i18n.t('chat.reply.you'),
+    nameOf: (userId: string): string | null => this.people.nameOf(userId),
+  }));
+
+  /** Whom the next message answers (HU3/22), for the bar above the text field. */
+  readonly replyingTo = computed<ChatReplyBarTarget | null>(() => {
+    const target = this.channelState.replyTarget();
+    if (!target) {
+      return null;
+    }
+    const quote = quoteOf(referenceTo(target), this.quoteContext());
+    return { authorName: quote.authorName, text: quote.text ?? '' };
+  });
+
   readonly messages = computed<CourseChannelMessage[]>(() =>
     this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
@@ -229,8 +252,10 @@ export class CourseChannelPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
+      replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
     })),
   );
 
@@ -265,6 +290,15 @@ export class CourseChannelPageComponent {
       .subscribe(raw => this.handleRealtimeError(raw));
   }
 
+  /** The person picked "Responder" in a message: the next send answers it. */
+  startReply(message: CourseChannelMessage): void {
+    this.channelState.startReply(message.id);
+  }
+
+  cancelReply(): void {
+    this.channelState.cancelReply();
+  }
+
   send(draft: CourseChannelDraft): void {
     const authorId = this.authorId();
     if (!authorId || !this.channelId()) {
@@ -295,8 +329,13 @@ export class CourseChannelPageComponent {
   }
 
   private handleRealtimeError(raw: string): void {
-    if (this.errorCode(raw) === 'ROOM_CLOSED') {
+    const code = this.errorCode(raw);
+    if (code === 'ROOM_CLOSED') {
       this.forcedReadOnly.set(true);
+      return;
+    }
+    if (code.endsWith('PARENT_NOT_FOUND')) {
+      this.sendError.set(this.i18n.t('chat.reply.parentGone'));
       return;
     }
     this.sendError.set(this.i18n.t('chat.courseChannel.sendError'));

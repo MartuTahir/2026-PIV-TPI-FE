@@ -109,6 +109,19 @@ describe('TimeseriesChartComponent', () => {
       expect(new Set(ids).size).toBe(2);
     });
 
+    it('tells whether a detail is open, and points the button at it while it is', () => {
+      expect(toggles()[0].getAttribute('aria-expanded')).toBe('false');
+      expect(toggles()[0].hasAttribute('aria-controls')).toBe(false);
+
+      toggles()[0].click();
+      fixture.detectChanges();
+
+      const detail = host().querySelector('.bar-detail')!;
+      expect(toggles()[0].getAttribute('aria-expanded')).toBe('true');
+      expect(toggles()[0].getAttribute('aria-controls')).toBe(detail.id);
+      expect(toggles()[1].getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('closes it again with the same button', () => {
       toggles()[0].click();
       fixture.detectChanges();
@@ -128,6 +141,56 @@ describe('TimeseriesChartComponent', () => {
       expect(host().querySelector('.bar-detail')).toBeNull();
     });
   });
+  describe('legend', () => {
+    const items = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('.legend .legend-item'));
+
+    it('draws no legend when it is given no states', () => {
+      fixture.componentRef.setInput('bars', [bar()]);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.legend')).toBeNull();
+    });
+
+    it('names each state with its meaning, as a labelled list', () => {
+      fixture.componentRef.setInput('bars', [bar()]);
+      fixture.componentRef.setInput('legendLabel', 'Referencias del gráfico');
+      fixture.componentRef.setInput('legend', [
+        {
+          key: 'closed',
+          label: 'Cerrado',
+          description: 'suma todos sus días.',
+          isIncomplete: false,
+        },
+        { key: 'partial', label: 'Parcial', description: 'sigue en curso.', isIncomplete: true },
+      ]);
+      fixture.detectChanges();
+
+      const legend = host().querySelector('ul.legend')!;
+      expect(legend.getAttribute('aria-label')).toBe('Referencias del gráfico');
+      expect(items().map(item => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'Cerrado suma todos sus días.',
+        'Parcial sigue en curso.',
+      ]);
+    });
+
+    it('paints the swatch with the tone of its bars and hides it from screen readers', () => {
+      fixture.componentRef.setInput('bars', [bar()]);
+      fixture.componentRef.setInput('legend', [
+        { key: 'closed', label: 'Cerrado', description: '', isIncomplete: false },
+        { key: 'clipped', label: 'Recortado', description: '', isIncomplete: true },
+      ]);
+      fixture.detectChanges();
+
+      const swatches = items().map(item => item.querySelector('.legend-swatch')!);
+      expect(swatches.map(swatch => swatch.classList.contains('is-incomplete'))).toEqual([
+        false,
+        true,
+      ]);
+      expect(swatches.every(swatch => swatch.getAttribute('aria-hidden') === 'true')).toBe(true);
+    });
+  });
+
   it('hides the bars from screen readers, since each row already reads its amount', () => {
     fixture.componentRef.setInput('bars', [bar()]);
     fixture.detectChanges();

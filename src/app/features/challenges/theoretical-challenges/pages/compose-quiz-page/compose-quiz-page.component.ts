@@ -43,7 +43,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericConfirmModal,
-  GenericModal,
   GenericOptionCard,
   GenericOptionCards,
   GenericSelectOption,
@@ -199,7 +198,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericEmptyState,
     GenericIcon,
     GenericConfirmModal,
-    GenericModal,
     GenericOptionCards,
     GenericSpinner,
     GenericStepper,
@@ -264,6 +262,10 @@ export class ComposeQuizPageComponent {
   readonly previewErrors = signal<PreviewErrorMap>({});
   readonly openPreviews = signal<ReadonlySet<number>>(new Set());
   readonly editor = signal<EditorState | null>(null);
+  /** Whether the editor gave way to the question asking to drop its unsaved edits. */
+  readonly editorDiscardPending = signal(false);
+  /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
+  readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
@@ -865,6 +867,29 @@ export class ComposeQuizPageComponent {
   closeEditor(): void {
     this.editor.set(null);
     this.editorProblems.set([]);
+    this.editorDiscardPending.set(false);
+  }
+
+  /**
+   * The drawer's close button, Esc, its backdrop or "Cancelar": with unsaved edits in the form it
+   * asks before dropping them, otherwise it closes at once.
+   */
+  requestCloseEditor(): void {
+    if (this.editor() !== null && this.editorForm()?.dirty()) {
+      this.editorDiscardPending.set(true);
+      return;
+    }
+    this.closeEditor();
+  }
+
+  /** Drops the edits of the question and closes the editor. */
+  discardEditor(): void {
+    this.closeEditor();
+  }
+
+  /** Back to the editor, with the edits as they were. */
+  keepEditing(): void {
+    this.editorDiscardPending.set(false);
   }
 
   // ── Leaving ─────────────────────────────────────────────────────────
