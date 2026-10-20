@@ -65,8 +65,11 @@ import {
   resolveMarketplaceAuthor,
 } from '../../utils/marketplace-author.util';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
-import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
