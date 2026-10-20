@@ -84,6 +84,11 @@ export interface ComposeContentRequest {
   navigation?: NavigationMode;
   /** HU74: absent means `WALKWAY`. Only the arcade mode has a level. */
   levelKind?: LevelKind;
+  /**
+   * HU51 (CI-54): the Cursos cohort the challenge is published in, from the authoring context.
+   * Lets the backend refuse edits once the course is archived; absent leaves the course unknown.
+   */
+  courseCohortId?: string;
 }
 
 /**

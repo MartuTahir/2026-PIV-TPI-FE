@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
+import { inlineErrors } from './theory-bank.service';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
@@ -59,6 +60,7 @@ export class ContentCatalogService {
    * @param presentationMode how the student sees it (HU74)
    * @param navigation whether the student can go back to answered questions (HU74)
    * @param levelKind the shape of the arcade level (HU74)
+   * @param courseCohortId HU51: the course cohort of the authoring context, if any
    * @returns the created content
    */
   compose(
@@ -67,6 +69,7 @@ export class ContentCatalogService {
     presentationMode: PresentationMode = 'CLASSIC',
     navigation: NavigationMode = 'FREE',
     levelKind: LevelKind = 'WALKWAY',
+    courseCohortId?: string,
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
       challengeId,
@@ -74,7 +77,14 @@ export class ContentCatalogService {
       presentationMode,
       navigation,
       levelKind,
+      // HU51: the course the challenge is published in; the backend validates it with Cursos.
+      ...(courseCohortId ? { courseCohortId } : {}),
     };
-    return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request);
+    // The composer shows every composition failure on the page (HU51 adds the course ones).
+    return this.httpService.post<ComposedContent, ComposeContentRequest>(
+      CONTENTS_PATH,
+      request,
+      inlineErrors(),
+    );
   }
 }
