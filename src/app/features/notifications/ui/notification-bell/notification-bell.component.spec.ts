@@ -376,6 +376,51 @@ describe('NotificationBellComponent', () => {
     expect(panel().querySelector('generic-callout')).toBeNull();
   });
 
+  it('clamps the title and body of each item to two lines', async () => {
+    http.items = [notification('n1')];
+    await create();
+    await clickTrigger();
+
+    const item = panel().querySelector('.bell-item');
+    expect(item?.querySelector('.bell-item-title')?.classList).toContain('bell-clamp');
+    expect(item?.querySelector('.bell-item-body')?.classList).toContain('bell-clamp');
+  });
+
+  it('shows the full text over the list while the pointer is on a clamped item', async () => {
+    const long = 'Completaste un desafío. Revisá tu resultado en la plataforma. '.repeat(4);
+    http.items = [{ ...notification('n1'), body: long }];
+    await create();
+    await clickTrigger();
+    const item = panel().querySelector<HTMLElement>('.bell-item');
+    if (!item) throw new Error('Notification item was not rendered');
+    clampText(item);
+
+    item.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+
+    const peek = panel().querySelector('.bell-peek');
+    expect(peek?.getAttribute('aria-hidden')).toBe('true');
+    expect(peek?.querySelector('.bell-item-body')?.classList).not.toContain('bell-clamp');
+    expect(peek?.textContent).toContain(long.trim());
+
+    item.dispatchEvent(new MouseEvent('mouseleave'));
+    fixture.detectChanges();
+
+    expect(panel().querySelector('.bell-peek')).toBeNull();
+  });
+
+  it('shows no full card for an item whose text fits', async () => {
+    http.items = [notification('n1')];
+    await create();
+    await clickTrigger();
+    const item = panel().querySelector<HTMLElement>('.bell-item');
+
+    item?.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+
+    expect(panel().querySelector('.bell-peek')).toBeNull();
+  });
+
   it('opens the full history from the panel', async () => {
     await create();
     await clickTrigger();
@@ -410,6 +455,14 @@ describe('NotificationBellComponent', () => {
       throw new Error('Bell panel is not open');
     }
     return element;
+  }
+
+  /** jsdom lays nothing out, so a clamped text is faked by a content taller than its box. */
+  function clampText(item: HTMLElement): void {
+    for (const text of item.querySelectorAll('.bell-clamp')) {
+      Object.defineProperty(text, 'scrollHeight', { configurable: true, value: 80 });
+      Object.defineProperty(text, 'clientHeight', { configurable: true, value: 40 });
+    }
   }
 
   async function clickTrigger(): Promise<void> {
