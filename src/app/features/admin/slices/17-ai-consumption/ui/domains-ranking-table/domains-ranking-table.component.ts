@@ -53,6 +53,7 @@ const ROW_ACTIONS: GenericTableAction[] = [{ id: 'detail', label: 'Ver detalle' 
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
+        [searchable]="false"
         [pageSize]="rows().length"
         [caption]="'admin.aiConsumption.domainsRanking.tableCaption' | t"
         actionsMode="menu"

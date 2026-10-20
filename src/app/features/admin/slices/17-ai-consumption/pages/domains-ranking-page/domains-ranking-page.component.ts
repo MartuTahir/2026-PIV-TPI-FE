@@ -104,8 +104,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             class="domain-search"
             [label]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
             [placeholder]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
-            [value]="searchTerm()"
-            (valueChange)="onSearchChange($event)"
+            [(value)]="searchTerm"
           />
         </div>
 
@@ -144,7 +143,9 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
           />
         }
 
-        <app-domain-cost-share-chart [items]="filteredItems()" />
+        <div class="chart-section">
+          <app-domain-cost-share-chart [items]="filteredItems()" />
+        </div>
 
         <app-domain-detail-drawer
           [open]="isDrawerOpen()"
@@ -243,6 +244,11 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
       align-items: flex-end;
       margin-inline-start: auto;
     }
+    .chart-section {
+      margin-top: 2rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--tpi-border, #282f3d);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -326,12 +332,6 @@ export class DomainsRankingPageComponent {
 
   onSearchChange(term: string): void {
     this.searchTerm.set(term);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { q: term.trim() ? term.trim() : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
   }
 
   onViewModeChange(mode: ViewMode): void {
