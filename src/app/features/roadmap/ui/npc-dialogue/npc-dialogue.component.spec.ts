@@ -69,7 +69,7 @@ describe('NpcDialogueComponent', () => {
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(dialog?.querySelector('generic-card')).toBeTruthy();
     const titleId = dialog?.getAttribute('aria-labelledby') ?? '';
-    expect(document.getElementById(titleId)?.textContent?.trim()).toBe('Charla con Zorg');
+    expect(document.getElementById(titleId)?.textContent?.trim()).toBe('Zorg');
   });
 
   it('takes the focus when it opens and gives it back when it closes', async () => {

@@ -19,6 +19,9 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { GenericButton, GenericCard, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import type { MentorLook } from '../../domain/npc/mentor-look';
+import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
+import { NpcPortraitComponent } from './npc-portrait.component';
 
 /** One option the student can pick at the end of a frame. */
 export interface NpcDialogueOption {
@@ -57,7 +60,7 @@ let nextDialogueId = 0;
  */
 @Component({
   selector: 'app-npc-dialogue',
-  imports: [A11yModule, GenericButton, GenericCard, GenericIconButton, TPipe],
+  imports: [A11yModule, GenericButton, GenericCard, GenericIconButton, NpcPortraitComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.enter)': 'onEnter($event)', '(keydown.tab)': 'onTab($event)' },
   template: `
@@ -72,9 +75,14 @@ let nextDialogueId = 0;
     >
       <generic-card padding="md">
         <header class="npc-dialogue-head">
-          <span class="npc-dialogue-avatar" aria-hidden="true">{{ avatar() }}</span>
+          <app-npc-portrait
+            class="npc-dialogue-portrait"
+            [character]="character()"
+            [look]="look()"
+            [fallbackEmoji]="avatar()"
+          />
           <h2 class="npc-dialogue-name" [id]="titleId">
-            {{ 'npcDialogue.talkWith' | t: { name: speaker() } }}
+            {{ speaker() }}
           </h2>
           <button
             type="button"
@@ -149,16 +157,8 @@ let nextDialogueId = 0;
       border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
-    .npc-dialogue-avatar {
+    .npc-dialogue-portrait {
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2.25rem;
-      height: 2.25rem;
-      border-radius: 9999px;
-      background: var(--bg-surface-alt);
-      font-size: 1.25rem;
-      line-height: 1;
       flex-shrink: 0;
     }
 
@@ -245,6 +245,10 @@ let nextDialogueId = 0;
 })
 export class NpcDialogueComponent {
   readonly speaker = input.required<string>();
+  /** Character object being spoken to, for rendering its portrait. */
+  readonly character = input<NpcCharacter | null>(null);
+  /** Course mentor look when talking to the librarian. */
+  readonly look = input<MentorLook | null>(null);
   /** Emoji next to the speaker's name (alien, astronaut, robot...). */
   readonly avatar = input('👽');
   readonly frame = input.required<NpcDialogueFrame>();
