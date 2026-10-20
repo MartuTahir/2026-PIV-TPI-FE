@@ -266,7 +266,13 @@ describe('CalibrationGovernancePageComponent', () => {
 
     expect(page.activeTab()).toBe('audit');
     expect(page.date(null)).toBe('—');
-    expect(page.tabs().map(tab => tab.id)).toEqual(['audit', 'drafts', 'policy']);
+    expect(page.tabs().map(tab => tab.id)).toEqual(['audit', 'drafts', 'policy', 'limits']);
+  });
+
+  it('opens the institutional limits tab', () => {
+    page.selectTab('limits');
+
+    expect(page.activeTab()).toBe('limits');
   });
 
   it('ignores the answer of a policy load that a newer one replaced', () => {

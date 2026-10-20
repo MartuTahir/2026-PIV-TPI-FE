@@ -42,8 +42,9 @@ import {
   VerificationPolicy,
 } from '../../data-access/calibration-governance.models';
 import { CalibrationGovernanceService } from '../../data-access/calibration-governance.service';
+import { CalibrationLimitsPanelComponent } from '../calibration-limits-panel/calibration-limits-panel.component';
 
-export type GovernanceTab = 'audit' | 'drafts' | 'policy';
+export type GovernanceTab = 'audit' | 'drafts' | 'policy' | 'limits';
 
 const PAGE_SIZE = 20;
 /** @param reason what the admin typed @returns whether the service would accept it as a reason */
@@ -59,13 +60,15 @@ const shortId = (id: string | null | undefined): string => (id ? id.slice(0, 8) 
 /**
  * Calibration governance (`/admin/llm/golden-set/governance`, ADMIN only).
  *
- * Three administrative views of the calibration that llm-service already serves: the audit trail
- * and the calibration drafts of every course (reading either asks for a reason, recorded with the
- * access), and the periodic verification policy of one course, which the admin can turn on or off.
+ * Administrative views of the calibration that llm-service already serves: the audit trail and the
+ * calibration drafts of every course (reading either asks for a reason, recorded with the access),
+ * the periodic verification policy of one course, which the admin can turn on or off, and the
+ * institutional calibration limits.
  */
 @Component({
   selector: 'app-calibration-governance-page',
   imports: [
+    CalibrationLimitsPanelComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -98,7 +101,7 @@ export class CalibrationGovernancePageComponent {
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return (['audit', 'drafts', 'policy'] as const).map(id => ({
+    return (['audit', 'drafts', 'policy', 'limits'] as const).map(id => ({
       id,
       label: this.i18n.t(`admin.calibrationGovernance.tabs.${id}`),
     }));
@@ -359,7 +362,7 @@ export class CalibrationGovernancePageComponent {
 
   /** @param id a tab the tabs emitted */
   selectTab(id: string): void {
-    if (id === 'audit' || id === 'drafts' || id === 'policy') {
+    if (id === 'audit' || id === 'drafts' || id === 'policy' || id === 'limits') {
       this.activeTab.set(id);
     }
   }

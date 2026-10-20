@@ -139,6 +139,9 @@
           }
         }
       }
+      @case ('limits') {
+        <app-calibration-limits-panel />
+      }
       @case ('policy') {
         <p class="hint">{{ 'admin.calibrationGovernance.policy.intro' | t }}</p>
         <div class="filters">

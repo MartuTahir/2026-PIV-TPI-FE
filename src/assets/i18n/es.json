@@ -6635,6 +6635,25 @@
       }
     },
     "calibrationGovernance": {
+      "limits": {
+        "intro": "Topes institucionales de una calibración. Rigen para todos los cursos desde que los guardás.",
+        "saved": "Límites guardados: {{ skills }} skills de {{ size }} KB, {{ tokens }} tokens de contexto y {{ requests }} corridas cada {{ minutes }} minutos.",
+        "saving": "Guardando…",
+        "save": "Guardar límites",
+        "fields": {
+          "maxSkillCount": "Skills por calibración",
+          "maxSkillKilobytes": "Tamaño máximo por skill (KB)",
+          "maxContextTokens": "Tokens de contexto",
+          "maxRequestsPerWindow": "Corridas por ventana",
+          "windowMinutes": "Ventana (minutos)"
+        },
+        "errors": {
+          "number": "Poné un número entero desde 0.",
+          "window": "La ventana tiene que ser de al menos 1 minuto.",
+          "reason": "El motivo tiene que tener entre {{ min }} y {{ max }} caracteres.",
+          "save": "No se pudieron guardar los límites. Probá de nuevo."
+        }
+      },
       "searching": "Consultando…",
       "link": "Auditoría, borradores y verificación",
       "title": "Gobierno de la calibración",
@@ -6642,7 +6661,8 @@
       "tabs": {
         "audit": "Auditoría",
         "drafts": "Borradores",
-        "policy": "Verificación"
+        "policy": "Verificación",
+        "limits": "Límites"
       },
       "reason": "Motivo de la consulta",
       "reasonHint": "Queda registrado con el acceso. Entre {{ min }} y {{ max }} caracteres.",
@@ -8400,6 +8420,10 @@
       "back": "Volver a General"
     },
     "routes": {
+      "calibrationWizard": {
+        "title": "Calibrar con borrador",
+        "description": "Elegir los recursos, sumar skills y lanzar una calibración"
+      },
       "participants": {
         "title": "Participantes",
         "description": "Nómina completa de alumnos y equipo docente del curso."
@@ -10373,6 +10397,111 @@
       }
     },
     "calibration": {
+      "reason": {
+        "close": "Cerrar sin confirmar",
+        "label": "Motivo",
+        "hint": "Queda registrado en la auditoría. Hasta {{ max }} caracteres.",
+        "cancel": "Cancelar",
+        "working": "Enviando…",
+        "required": "Contá el motivo: llm-service lo pide para registrar la acción.",
+        "tooLong": "El motivo no puede pasar de {{ max }} caracteres."
+      },
+      "verification": {
+        "intro": "Podés verificar que la calibración activa siga dentro de la tolerancia: se corre de nuevo el Golden Set con el modelo calibrado.",
+        "verifyNow": "Verificar ahora",
+        "drawerTitle": "Verificar la calibración activa",
+        "drawerBody": "Se vuelve a correr el Golden Set con el modelo calibrado y se compara con PAR-14. La calibración no cambia mientras corre.",
+        "confirm": "Verificar",
+        "state": {
+          "QUEUED": "En cola",
+          "RUNNING": "Verificando",
+          "PASSED": "Sigue en tolerancia",
+          "FAILED_TOLERANCE": "Fuera de tolerancia",
+          "FAILED_OPERATIONAL": "No se pudo verificar",
+          "CANCELLED": "Cancelada"
+        },
+        "outcome": {
+          "passed": "La calibración activa sigue valiendo.",
+          "tolerance": "El modelo se desvió: conviene calibrar de nuevo.",
+          "operational": "El proveedor no respondió. La calibración sigue activa; probá más tarde.",
+          "running": "Te mostramos el resultado cuando termine."
+        },
+        "errors": {
+          "VERIFICATION_ALREADY_OPEN": "Ya hay una verificación en curso para este curso.",
+          "CALIBRATION_ACTIVATION_NOT_ACTIVE": "La calibración ya no está activa. Recargá la página.",
+          "CALIBRATED_PROVIDER_UNAVAILABLE": "El modelo calibrado no está disponible ahora. Probá más tarde.",
+          "CALIBRATION_VERIFICATION_PENDING": "La calibración tiene una verificación pendiente.",
+          "HISTORICAL_CALIBRATION_NOT_REACTIVATABLE": "Esa corrida no se puede reactivar: tiene que estar aprobada.",
+          "REACTIVATION_PRECONDITION_FAILED": "Esa calibración ya no sirve: cambió la rúbrica, el Golden Set, las skills o venció.",
+          "CALIBRATION_ACTIVATION_CONFLICT": "Otra activación llegó primero. Recargá la página.",
+          "forbidden": "No tenés permiso para esta acción en el curso.",
+          "generic": "No se pudo completar. Probá de nuevo en un rato."
+        }
+      },
+      "reactivation": {
+        "done": "La calibración volvió a estar activa.",
+        "aria": "Reactivar la calibración del {{ date }}",
+        "action": "Reactivar",
+        "drawerTitle": "Reactivar esta calibración",
+        "drawerBody": "Pasa a ser la calibración activa del curso, en lugar de la actual. llm-service revisa que sus recursos sigan vigentes.",
+        "confirm": "Reactivar"
+      },
+      "wizard": {
+        "back": "Volver a la calibración",
+        "title": "Calibrar con borrador",
+        "intro": "Elegí la rúbrica y el Golden Set, sumá skills si querés y lanzá la corrida. El borrador guarda lo que elegís mientras avanzás.",
+        "readOnlyTitle": "Solo lectura",
+        "readOnly": "Tu rol en el curso no permite lanzar calibraciones.",
+        "steps": {
+          "resources": "Rúbrica y Golden Set",
+          "skills": "Skills",
+          "confirm": "Confirmar"
+        },
+        "missingTitle": "Faltan recursos publicados",
+        "missing": "Necesitás una rúbrica publicada y un Golden Set publicado con al menos 3 casos.",
+        "saving": "Guardando…",
+        "next": "Siguiente",
+        "previous": "Anterior",
+        "skillsIntro": "Opcional: sumá archivos Markdown con instrucciones para el evaluador. Se guardan en el borrador.",
+        "skillLimits": "Hasta {{ count }} skills de {{ size }} KB cada una.",
+        "attached": "Skills sumadas",
+        "noSkills": "No sumaste skills.",
+        "addSkill": "Sumar skill (.md)",
+        "version": "versión {{ version }}",
+        "cases": "{{ count }} casos",
+        "skillsLabel": "Skills",
+        "requestLimits": "El curso puede lanzar hasta {{ requests }} corridas cada {{ minutes }} minutos.",
+        "noCancel": "Una corrida en curso no se puede cancelar. Si te equivocaste, esperá que termine y lanzá otra.",
+        "launching": "Lanzando…",
+        "launch": "Lanzar calibración",
+        "backToCourse": "Volver a la calibración del curso",
+        "recalibrate": "Calibrar de nuevo con cambios",
+        "recalibrateHint": "Una corrida no se edita: arrancás una nueva con estas versiones elegidas.",
+        "entryHint": "¿Querés sumar skills o retomar más tarde?",
+        "entry": "Calibrar con borrador",
+        "errors": {
+          "resources": "Elegí una rúbrica y un Golden Set publicados.",
+          "notMarkdown": "Las skills tienen que ser archivos .md.",
+          "tooManySkills": "Llegaste al máximo de {{ max }} skills.",
+          "skillTooLarge": "El archivo pasa de {{ max }} KB.",
+          "CALIBRATION_VERSIONS_NOT_PUBLISHED": "La rúbrica o el Golden Set ya no están publicados. Elegí otros.",
+          "CALIBRATION_MODEL_NOT_SELECTED": "Falta elegir el modelo del Evaluador para el curso.",
+          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "El Golden Set no tiene puntajes para todas las dimensiones de la rúbrica.",
+          "stale": "El borrador cambió en otro lado. Volvé a la calibración y empezá de nuevo.",
+          "payloadTooLarge": "La skill pasa los límites de calibración.",
+          "forbidden": "No tenés permiso para calibrar este curso.",
+          "rejected": "llm-service rechazó el pedido. Revisá lo elegido y probá de nuevo.",
+          "generic": "No se pudo completar. Probá de nuevo en un rato."
+        }
+      },
+      "goldenSetRuns": {
+        "title": "Corridas que lo usaron",
+        "calibrate": "Calibrar con este Golden Set",
+        "loadError": "No pudimos cargar las corridas del curso.",
+        "none": "Ninguna de las últimas {{ count }} corridas del curso usó esta versión.",
+        "open": "Ver corrida",
+        "scope": "Se miran las últimas {{ count }} corridas del curso."
+      },
       "challenge": {
         "title": "Calibración del desafío",
         "intro": "Un desafío usa la calibración del curso, salvo que le hagas una propia. Por ahora la propia solo cambia el Golden Set.",

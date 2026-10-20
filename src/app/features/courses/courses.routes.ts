@@ -336,6 +336,18 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'settings/calibration/new',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-wizard-page/calibration-wizard-page.component').then(
+            m => m.CalibrationWizardPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.calibrationWizard.title',
+          description: 'courses.routes.calibrationWizard.description',
+        },
+      },
+      {
         path: 'settings/calibration/runs/:runId',
         canActivate: [cohortProfessorGuard],
         canDeactivate: [pendingCorrectionsGuard],

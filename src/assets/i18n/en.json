@@ -6634,6 +6634,25 @@
       }
     },
     "calibrationGovernance": {
+      "limits": {
+        "intro": "Institutional caps of a calibration. They apply to every course from the moment you save them.",
+        "saved": "Limits saved: {{ skills }} skills of {{ size }} KB, {{ tokens }} context tokens and {{ requests }} runs every {{ minutes }} minutes.",
+        "saving": "Saving…",
+        "save": "Save limits",
+        "fields": {
+          "maxSkillCount": "Skills per calibration",
+          "maxSkillKilobytes": "Maximum size per skill (KB)",
+          "maxContextTokens": "Context tokens",
+          "maxRequestsPerWindow": "Runs per window",
+          "windowMinutes": "Window (minutes)"
+        },
+        "errors": {
+          "number": "Enter a whole number from 0.",
+          "window": "The window must be at least 1 minute.",
+          "reason": "The reason must have between {{ min }} and {{ max }} characters.",
+          "save": "The limits could not be saved. Try again."
+        }
+      },
       "searching": "Searching…",
       "link": "Audit, drafts and verification",
       "title": "Calibration governance",
@@ -6641,7 +6660,8 @@
       "tabs": {
         "audit": "Audit",
         "drafts": "Drafts",
-        "policy": "Verification"
+        "policy": "Verification",
+        "limits": "Limits"
       },
       "reason": "Reason for the query",
       "reasonHint": "It is recorded with the access. Between {{ min }} and {{ max }} characters.",
@@ -8381,6 +8401,10 @@
       "back": "Back to General"
     },
     "routes": {
+      "calibrationWizard": {
+        "title": "Calibrate with a draft",
+        "description": "Pick the resources, add skills and start a calibration"
+      },
       "participants": {
         "title": "Participants",
         "description": "Full roster of students and teaching staff of the course."
@@ -10354,6 +10378,111 @@
       }
     },
     "calibration": {
+      "reason": {
+        "close": "Close without confirming",
+        "label": "Reason",
+        "hint": "It is kept in the audit trail. Up to {{ max }} characters.",
+        "cancel": "Cancel",
+        "working": "Sending…",
+        "required": "Give the reason: llm-service needs it to record the action.",
+        "tooLong": "The reason cannot be longer than {{ max }} characters."
+      },
+      "verification": {
+        "intro": "You can check that the active calibration is still within tolerance: the Golden Set runs again with the calibrated model.",
+        "verifyNow": "Verify now",
+        "drawerTitle": "Verify the active calibration",
+        "drawerBody": "The Golden Set runs again with the calibrated model and is compared against PAR-14. The calibration does not change while it runs.",
+        "confirm": "Verify",
+        "state": {
+          "QUEUED": "Queued",
+          "RUNNING": "Verifying",
+          "PASSED": "Still within tolerance",
+          "FAILED_TOLERANCE": "Out of tolerance",
+          "FAILED_OPERATIONAL": "Could not verify",
+          "CANCELLED": "Cancelled"
+        },
+        "outcome": {
+          "passed": "The active calibration is still valid.",
+          "tolerance": "The model drifted: calibrating again is advised.",
+          "operational": "The provider did not answer. The calibration stays active; try later.",
+          "running": "We will show the result when it finishes."
+        },
+        "errors": {
+          "VERIFICATION_ALREADY_OPEN": "A verification is already running for this course.",
+          "CALIBRATION_ACTIVATION_NOT_ACTIVE": "The calibration is no longer active. Reload the page.",
+          "CALIBRATED_PROVIDER_UNAVAILABLE": "The calibrated model is not available now. Try later.",
+          "CALIBRATION_VERIFICATION_PENDING": "The calibration has a pending verification.",
+          "HISTORICAL_CALIBRATION_NOT_REACTIVATABLE": "That run cannot be reactivated: it must have passed.",
+          "REACTIVATION_PRECONDITION_FAILED": "That calibration is no longer valid: the rubric, Golden Set or skills changed, or it expired.",
+          "CALIBRATION_ACTIVATION_CONFLICT": "Another activation came first. Reload the page.",
+          "forbidden": "You are not allowed to do this in the course.",
+          "generic": "It could not be completed. Try again in a moment."
+        }
+      },
+      "reactivation": {
+        "done": "The calibration is active again.",
+        "aria": "Reactivate the calibration of {{ date }}",
+        "action": "Reactivate",
+        "drawerTitle": "Reactivate this calibration",
+        "drawerBody": "It becomes the active calibration of the course, instead of the current one. llm-service checks its resources are still valid.",
+        "confirm": "Reactivate"
+      },
+      "wizard": {
+        "back": "Back to calibration",
+        "title": "Calibrate with a draft",
+        "intro": "Pick the rubric and the Golden Set, add skills if you want and start the run. The draft keeps your choice as you go.",
+        "readOnlyTitle": "Read only",
+        "readOnly": "Your role in the course does not allow starting calibrations.",
+        "steps": {
+          "resources": "Rubric and Golden Set",
+          "skills": "Skills",
+          "confirm": "Confirm"
+        },
+        "missingTitle": "Published resources are missing",
+        "missing": "You need a published rubric and a published Golden Set with at least 3 cases.",
+        "saving": "Saving…",
+        "next": "Next",
+        "previous": "Back",
+        "skillsIntro": "Optional: add Markdown files with instructions for the evaluator. They are kept in the draft.",
+        "skillLimits": "Up to {{ count }} skills of {{ size }} KB each.",
+        "attached": "Added skills",
+        "noSkills": "You added no skills.",
+        "addSkill": "Add skill (.md)",
+        "version": "version {{ version }}",
+        "cases": "{{ count }} cases",
+        "skillsLabel": "Skills",
+        "requestLimits": "The course can start up to {{ requests }} runs every {{ minutes }} minutes.",
+        "noCancel": "A running calibration cannot be cancelled. If you made a mistake, wait for it to finish and start another one.",
+        "launching": "Starting…",
+        "launch": "Start calibration",
+        "backToCourse": "Back to the course calibration",
+        "recalibrate": "Calibrate again with changes",
+        "recalibrateHint": "A run is not edited: you start a new one with these versions selected.",
+        "entryHint": "Want to add skills or come back later?",
+        "entry": "Calibrate with a draft",
+        "errors": {
+          "resources": "Pick a published rubric and Golden Set.",
+          "notMarkdown": "Skills must be .md files.",
+          "tooManySkills": "You reached the maximum of {{ max }} skills.",
+          "skillTooLarge": "The file is larger than {{ max }} KB.",
+          "CALIBRATION_VERSIONS_NOT_PUBLISHED": "The rubric or the Golden Set is no longer published. Pick others.",
+          "CALIBRATION_MODEL_NOT_SELECTED": "The Evaluator model of the course is not chosen yet.",
+          "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric.",
+          "stale": "The draft changed elsewhere. Go back to calibration and start again.",
+          "payloadTooLarge": "The skill goes over the calibration limits.",
+          "forbidden": "You are not allowed to calibrate this course.",
+          "rejected": "llm-service rejected the request. Check your choice and try again.",
+          "generic": "It could not be completed. Try again in a moment."
+        }
+      },
+      "goldenSetRuns": {
+        "title": "Runs that used it",
+        "calibrate": "Calibrate with this Golden Set",
+        "loadError": "We could not load the runs of the course.",
+        "none": "None of the latest {{ count }} runs of the course used this version.",
+        "open": "View run",
+        "scope": "The latest {{ count }} runs of the course are checked."
+      },
       "challenge": {
         "title": "Challenge calibration",
         "intro": "A challenge uses the course calibration unless you give it its own. For now its own one only changes the Golden Set.",

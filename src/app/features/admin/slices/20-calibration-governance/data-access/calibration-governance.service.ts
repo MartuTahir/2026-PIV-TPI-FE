@@ -6,6 +6,10 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import {
+  CalibrationLimits,
+  CalibrationLimitsUpdate,
+} from '../../../../course-calibration/data-access/calibration-verification.models';
+import {
   AdminCalibrationDraft,
   AdminPage,
   AuditQuery,
@@ -62,6 +66,18 @@ export class CalibrationGovernanceService {
     return this.http.get<VerificationPolicy>(`${BASE}/calibration-verification-policy`, {
       ...WIRE,
       params: { course_id: courseCohortId },
+    });
+  }
+
+  /**
+   * Replaces the institutional calibration limits from `effective_from` on. The reason is required
+   * and recorded with the change; llm-service correlates it by X-Request-Id.
+   */
+  updateLimits(reason: string, update: CalibrationLimitsUpdate): Observable<CalibrationLimits> {
+    return this.http.put<CalibrationLimits>(`${BASE}/calibration-limits`, update, {
+      ...WIRE,
+      params: { reason },
+      headers: new HttpHeaders({ 'X-Request-Id': crypto.randomUUID() }),
     });
   }
 
