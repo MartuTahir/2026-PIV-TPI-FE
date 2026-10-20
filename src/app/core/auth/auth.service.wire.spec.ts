@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../interceptors/case-converter.interceptor';
-import { MeResponse } from '../models/auth.model';
+import { isLoginChallenge, MeResponse } from '../models/auth.model';
 import { AuthService } from './auth.service';
 
 describe('AuthService (users-service wire contract)', () => {
@@ -28,16 +28,71 @@ describe('AuthService (users-service wire contract)', () => {
 
   it('sends the login credentials and reads challenge_id as camelCase', () => {
     let challengeId: string | undefined;
-    service
-      .login({ email: 'ana@utn.edu.ar', password: 'secret' })
-      .subscribe(value => (challengeId = value.challengeId));
+    service.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe(value => {
+      if (isLoginChallenge(value)) challengeId = value.challengeId;
+    });
 
     const req = http.expectOne('/api/users/public/auth/login');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'ana@utn.edu.ar', password: 'secret' });
-    req.flush({ challenge_id: 'ch-1', message: 'Enter the code' });
+    req.flush({ challenge_id: 'ch-1', message: 'Enter the code', remember_device_allowed: true });
 
     expect(challengeId).toBe('ch-1');
+  });
+
+  it('sends force_challenge and reads remember_device_allowed', () => {
+    let allowed: boolean | undefined;
+    service
+      .login({ email: 'ana@utn.edu.ar', password: 'secret', forceChallenge: true })
+      .subscribe(value => {
+        if (isLoginChallenge(value)) allowed = value.rememberDeviceAllowed;
+      });
+
+    const req = http.expectOne('/api/users/public/auth/login');
+    expect(req.request.body).toEqual({
+      email: 'ana@utn.edu.ar',
+      password: 'secret',
+      force_challenge: true,
+    });
+    req.flush({ challenge_id: 'ch-1', message: 'm', remember_device_allowed: true });
+
+    expect(allowed).toBe(true);
+  });
+
+  it('adopts the session when a trusted device skips the second factor', () => {
+    let result: unknown;
+    service.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe(v => (result = v));
+
+    http.expectOne('/api/users/public/auth/login').flush({ expires_in: 900, trusted_device: true });
+    http.expectOne('/api/users/me').flush({
+      id: 'u-1',
+      first_names: 'Ana',
+      last_names: 'Paz',
+      email: 'ana@utn.edu.ar',
+      role: 'STUDENT',
+      account_status: 'ACTIVE',
+      must_change_password: false,
+      first_login: false,
+      guided_tour_completed: true,
+      email_verified: true,
+    });
+
+    expect(result).toEqual({ expiresIn: 900, trustedDevice: true });
+    expect(service.currentUser()).not.toBeNull();
+  });
+
+  it('sends remember_device with the code', () => {
+    service
+      .verify2fa({ challengeId: 'ch-1', code: '123456', rememberDevice: true })
+      .subscribe({ error: () => undefined });
+
+    const req = http.expectOne('/api/users/public/auth/2fa/verify');
+    expect(req.request.body).toEqual({
+      challenge_id: 'ch-1',
+      code: '123456',
+      remember_device: true,
+    });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
   });
 
   it('sends the 2FA challenge in snake_case', () => {

@@ -47,8 +47,10 @@
   }
 
   <nav class="page-links" [attr.aria-label]="'admin.calibration.profile.navLabel' | t">
-    <a routerLink="/admin/llm/golden-set/runs">{{ 'admin.calibration.profile.runsLink' | t }}</a>
-    <a routerLink="/admin/llm/golden-set/governance">
+    <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/runs">
+      {{ 'admin.calibration.profile.runsLink' | t }}
+    </a>
+    <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/governance">
       {{ 'admin.calibrationGovernance.link' | t }}
     </a>
   </nav>

@@ -131,6 +131,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
       courses,
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
+      marketplace,
     ],
     secondary: [],
   },

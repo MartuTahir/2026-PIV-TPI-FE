@@ -156,14 +156,14 @@ describe('AiConsumptionUsersPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('reads the students tab first with the page size fixed at 50', async () => {
+  it('reads the students tab first with the page size fixed at 10', async () => {
     // GIVEN / WHEN
     await render(answer());
 
     // THEN
     expect(component.role()).toBe('STUDENT');
     expect(component.query().role).toBe('STUDENT');
-    expect(component.query().size).toBe(50);
+    expect(component.query().size).toBe(10);
     expect(component.query().includeNonAi).toBe(false);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Usuarios y total del curso');
@@ -312,9 +312,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('renders the pager with the translated labels of the kit', async () => {
-    // GIVEN / WHEN
+  it('hides the pager when every user fits in one page', async () => {
+    // GIVEN / WHEN: two users, below the page size of 10
     await render(answer());
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('renders the pager with the translated labels of the kit', async () => {
+    // GIVEN / WHEN: more users than one page holds
+    await render(answer({ page: { number: 0, size: 10, totalElements: 25, totalPages: 3 } }));
 
     // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
     expect(host().querySelector('generic-pagination')).not.toBeNull();

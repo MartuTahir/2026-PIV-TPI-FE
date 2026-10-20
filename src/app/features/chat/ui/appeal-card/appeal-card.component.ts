@@ -85,11 +85,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
             [attr.aria-controls]="'context-visor-' + appeal().appealId"
             (click)="toggleContext()"
           >
-            {{
-              isContextExpanded()
-                ? '▲ Ocultar contexto adyacente'
-                : '▼ Ver contexto adyacente (mensaje anterior y posterior)'
-            }}
+            {{ isContextExpanded() ? '▲ Ocultar contexto adyacente' : '▼ Ver contexto adyacente' }}
           </generic-button>
         </div>
 
@@ -156,11 +152,16 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
   styles: `
     :host {
       display: block;
+      min-width: 0;
       margin-bottom: 1.25rem;
     }
 
     .appeal-card {
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
       padding: 1.25rem;
+      overflow-wrap: anywhere;
       border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: var(--radius-card, 0.5rem);
       background: var(--bg-surface, var(--tpi-surface));
@@ -221,7 +222,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
     .appeal-card__meta {
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
+      align-items: center;
       gap: 0.35rem;
     }
 
@@ -232,6 +233,8 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
     .appeal-card__badges {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       align-items: center;
       gap: 0.5rem;
     }
@@ -298,7 +301,7 @@ import type { AppealQueueItem } from '../../data-access/appeals.models';
 
     .appeal-card__context-toggle-row {
       display: flex;
-      justify-content: flex-start;
+      justify-content: center;
     }
 
     .appeal-card__context-body {

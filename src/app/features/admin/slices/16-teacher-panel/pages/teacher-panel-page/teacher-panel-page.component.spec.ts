@@ -831,6 +831,49 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rosa Rojo']);
   });
 
+  it('should have pageSize fixed to ten', () => {
+    // THEN
+    expect(fixture.componentInstance.pageSize).toBe(10);
+  });
+
+  it('should hide pagination controls when there are ten or fewer students', async () => {
+    // GIVEN: exactly 10 students
+    const tenStudents = Array.from({ length: 10 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    // WHEN
+    await answer(
+      panel({
+        students: tenStudents,
+        riskDistribution: { GREEN: 10 },
+      }),
+    );
+
+    // THEN: exactly 1 page means no pagination controls are rendered
+    expect(element().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('should render pagination controls when there are more than ten students', async () => {
+    // GIVEN: 11 students (2 pages)
+    const elevenStudents = Array.from({ length: 11 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    // WHEN
+    await answer(
+      panel({
+        students: elevenStudents,
+        riskDistribution: { GREEN: 11 },
+      }),
+    );
+
+    // THEN: pagination controls appear to navigate pages
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('should look up only the page of the table on screen, and each student once', async () => {
     // GIVEN: 25 students on a table of ten per page
     const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);

@@ -61,7 +61,7 @@ import { ParameterValueComponent } from '../../ui/parameter-value/parameter-valu
 import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
 
 /** Rows per page of the catalog table. */
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'key', header: 'Clave', width: '6rem' },

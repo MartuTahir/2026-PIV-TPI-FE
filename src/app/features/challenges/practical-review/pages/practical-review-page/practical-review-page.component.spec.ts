@@ -148,6 +148,82 @@ describe('PracticalReviewPageComponent', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('loads AI evaluation on disclosure, retries failures and resets it on another attempt', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: false });
+    http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    await tick();
+    expect(text()).toContain('practicalReview.aiEvaluation.failed');
+    expect(fixture.componentInstance.view()).toBe('ready');
+    fixture.componentInstance.aiEvaluation.reload();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({
+      attempt_id: 'a1',
+      course_cohort_id: 'course',
+      score: 82,
+      dimensions: [
+        {
+          key: 'clarity',
+          label: 'Claridad',
+          weight: 100,
+          score: 82,
+          justification: 'Preguntas precisas',
+        },
+      ],
+    });
+    await tick();
+    expect(text()).toContain('Preguntas precisas');
+    expect(text()).toContain('82 / 100');
+    fixture.componentInstance.detailsOpen.set(false);
+    await tick();
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
+    attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
+    await tick();
+    expect(fixture.componentInstance.detailsOpen()).toBe(false);
+    expect(text()).not.toContain('Preguntas precisas');
+    http
+      .expectOne(MOTOR('a2'))
+      .flush(motor({ attempt_id: 'a2', status: 'IN_PROGRESS', score: null, verdict: null }));
+    await answerList();
+    http.expectNone(PRACTICAL('a2', 'ai-evaluation'));
+  });
+
+  it('does not present a missing or foreign-course evaluation as a zero grade', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: false });
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+      .flush({}, { status: 404, statusText: 'Not found' });
+    await tick();
+    expect(text()).toContain('practicalReview.aiEvaluation.unavailable');
+    expect(fixture.componentInstance.aiEvaluationData()).toBeNull();
+    fixture.componentInstance.aiEvaluation.reload();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush({
+      attempt_id: 'a1',
+      course_cohort_id: 'foreign-course',
+      score: 0,
+      dimensions: [],
+    });
+    await tick();
+    expect(fixture.componentInstance.aiEvaluationData()).toBeNull();
+  });
+
   it('places the approved review and grade help beside, not inside, their headings', async () => {
     await openReady();
     http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
@@ -164,13 +240,38 @@ describe('PracticalReviewPageComponent', () => {
       expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
       expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
     }
-    expect(host.querySelectorAll('app-help-hint')).toHaveLength(2);
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
     expect(host.querySelector('.head [role="heading"][aria-level="1"]')?.textContent).toContain(
       'practicalReview.title',
     );
     expect(host.querySelector('.head generic-subtitle')?.textContent).toContain(
       'practicalReview.fallbackTitle',
     );
+  });
+
+  it('places rubric and AI-use help beside the detail headings, including an unpublished evaluation', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    fixture.componentInstance.detailsOpen.set(true);
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush(null, {
+      status: 404,
+      statusText: 'Not Found',
+    });
+    await tick();
+    const host = fixture.nativeElement as HTMLElement;
+    for (const label of ['Ayuda: Rúbrica técnica', 'Ayuda: Evaluación del uso de IA']) {
+      const button = host.querySelector<HTMLButtonElement>(
+        `app-help-hint button[aria-label="${label}"]`,
+      );
+      expect(button).not.toBeNull();
+      expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
+      expect(button?.closest('.title-row')?.querySelector('generic-title')).not.toBeNull();
+    }
+    expect(host.querySelectorAll('app-help-hint')).toHaveLength(4);
   });
 
   it('keeps six attempts individually navigable and marks only the current one', async () => {
