@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
@@ -119,6 +119,9 @@ describe('AttemptWorkspacePageComponent', () => {
     serviceStub.originalFiles = vi.fn();
     serviceStub.sendTutorMessage = vi.fn();
     TestBed.configureTestingModule({
+      // The editors sit in @defer blocks that load Monaco. These tests never await that load, so
+      // in Playthrough mode it outlives the test and fails after Vitest tears the environment down.
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       imports: [AttemptWorkspacePageComponent],
       providers: [
         provideSpanishI18n(),
