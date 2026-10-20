@@ -11421,7 +11421,8 @@
       },
       "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
       "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
-      "macosUnsupported": "macOS todavía no está soportado.",
+      "macosExperimental": "macOS es experimental y todavía no se validó en una Mac real. Docker Desktop debe permitir emulación linux/amd64, incluso en Apple Silicon.",
+      "macosSetup": "Primero instala Docker Desktop y XQuartz. En Preferencias > Seguridad de XQuartz, activa Permitir conexiones de clientes de red, luego cierra y vuelve a abrir XQuartz. Ejecuta este comando de preparación en una terminal de XQuartz y después el comando del desafío que aparece debajo. Al terminar, revoca el permiso con /opt/X11/bin/xhost -localhost. Nunca uses xhost +.",
       "unavailable": "No hay comando corto disponible para este sistema."
     }
   },

@@ -142,12 +142,17 @@ describe('LaunchShortCommandComponent', () => {
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.shortCommand.linuxExperimental'));
   });
 
-  it('defaults to macOS with the unsupported message and no command', () => {
+  it('defaults to macOS with setup guidance and the Unix command', () => {
     const fixture = render({ windows: WINDOWS, unix: UNIX, platform: 'MacIntel' });
 
-    expect(host(fixture).querySelector('[data-testid="short-command-code"]')).toBeNull();
+    expect(
+      host(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
+    ).toContain(UNIX);
+    expect(host(fixture).querySelector('[data-testid="short-macos-setup"]')?.textContent).toContain(
+      '/opt/X11/bin/xhost +localhost',
+    );
     expect(host(fixture).querySelector('[data-testid="short-macos"]')?.textContent).toContain(
-      i18n.t('attemptLaunch.shortCommand.macosUnsupported'),
+      i18n.t('attemptLaunch.shortCommand.macosExperimental'),
     );
   });
 
