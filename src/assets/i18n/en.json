@@ -7166,6 +7166,16 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "order": {
+      "label": "Order criterion",
+      "xp": "XP",
+      "score": "Grades",
+      "saving": "Saving...",
+      "errorTitle": "Could not change the order",
+      "errorDescription": "An error occurred while updating the ranking order criterion. You can retry or cancel.",
+      "retry": "Retry",
+      "cancel": "Cancel"
+    },
     "panel": {
       "noCourseTitle": "No course specified",
       "noCourseDescription": "A course is required to view the ranking."
@@ -7175,7 +7185,8 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order.",
+      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives and more completed exercises, in that order (XP does not apply)."
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -7225,15 +7236,25 @@
         "risk": "You are in the risk zone"
       },
       "meXp": "{{ xp }} XP",
+      "meScore": "Average grade: {{ score }}",
       "meLevel": "Level {{ level }}",
       "meBar": "Progress to the next position",
       "meBarValue": "{{ xp }} of {{ target }} XP",
+      "meBarScore": "Progress to the next position",
+      "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "noScore": "No grade",
+      "order": {
+        "label": "Order",
+        "activeXp": "Order: XP",
+        "activeScore": "Order: Grades"
+      },
       "col": {
         "staffStudent": "Student",
         "student": "Student",
         "level": "Level",
         "xp": "XP",
+        "score": "Grade",
         "state": "Status",
         "badges": "Badges",
         "fileNumber": "File number",
@@ -7264,7 +7285,9 @@
       },
       "gap": {
         "behind": "{{ xp }} XP to reach position {{ position }}",
+        "behindScore": "{{ score }} grade points to reach position {{ position }}",
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
+        "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
       },
       "course": {
@@ -7283,6 +7306,10 @@
       "xp": "Total XP",
       "xpHint": "{{ pct }}% of the current level",
       "levelXp": "Level {{ level }} · XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "scoreHint": "Best grade of each challenge",
+      "noScoreHint": "No challenges attempted",
       "lives": "Lives",
       "closing": "Course closing",
       "badges": "Badges",
@@ -7302,7 +7329,9 @@
       "nextPosition": "Next position",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
+        "behindScore": "{{ score }} grade points behind position {{ position }}",
         "tied": "Tied on XP with position {{ position }}",
+        "tiedScore": "Tied on grade with position {{ position }}",
         "top": "First place"
       },
       "checklist": {
