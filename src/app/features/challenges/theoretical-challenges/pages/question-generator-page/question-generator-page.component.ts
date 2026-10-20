@@ -240,7 +240,7 @@ export const followedStatusMessage = (
                     {{ 'theoretical.generator.review' | t }}
                   </generic-button>
                 }
-                @if (retryPayload()) {
+                @if (retryPayload() && !retryError()?.rejected) {
                   <generic-button
                     action
                     variant="secondary"

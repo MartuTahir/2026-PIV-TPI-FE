@@ -298,9 +298,9 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(importItem).toHaveBeenCalledTimes(3);
     const origins = importItem.mock.calls.map(call => (call[0] as { origin: unknown }).origin);
     expect(origins).toEqual([
-      { generationRequestId: 'req-1', position: 1 },
-      { generationRequestId: 'req-1', position: 2 },
-      { generationRequestId: 'req-1', position: 3 },
+      { generationRequestId: 'req-1', position: 1, courseCohortId: 'cohort-1' },
+      { generationRequestId: 'req-1', position: 2, courseCohortId: 'cohort-1' },
+      { generationRequestId: 'req-1', position: 3, courseCohortId: 'cohort-1' },
     ]);
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');

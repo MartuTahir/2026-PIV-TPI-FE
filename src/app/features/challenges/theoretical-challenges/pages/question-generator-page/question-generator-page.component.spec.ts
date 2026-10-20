@@ -710,35 +710,32 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         expect(alertText(fixture)).toContain('no se puede repetir tal cual');
         expect(alertText(fixture)).not.toContain('documento fue retirado');
         expect(createRequest).toHaveBeenCalledTimes(1);
-        expect(retryButton(fixture)?.disabled).toBe(false);
+        expect(retryButton(fixture)).toBeUndefined();
       });
 
-      it('uses a new key if the professor tries again, because the rejection is final', () => {
-        createRequest
-          .mockReturnValueOnce(throwError(reject))
-          .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      it('offers to adjust the request inside the explanation instead of repeating it', () => {
+        createRequest.mockReturnValueOnce(throwError(reject));
         const fixture = render();
         openFailed(fixture);
 
         retryButton(fixture)?.click();
         fixture.detectChanges();
-        retryButton(fixture)?.click();
 
-        expect(createRequest).toHaveBeenCalledTimes(2);
-        expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
+        const alert = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]'),
+        ).find(candidate => candidate.textContent?.includes('tal cual'));
+        expect(alert?.textContent).toContain('Ajustar el pedido');
+        expect(createRequest).toHaveBeenCalledTimes(1);
       });
 
-      it('clears the explanation once the request is followed again', () => {
-        createRequest
-          .mockReturnValueOnce(throwError(reject))
-          .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      it('clears the explanation once another request is followed', () => {
+        createRequest.mockReturnValueOnce(throwError(reject));
         const fixture = render();
         openFailed(fixture);
 
         retryButton(fixture)?.click();
         fixture.detectChanges();
-        retryButton(fixture)?.click();
-        fixture.detectChanges();
+        openFailed(fixture, failedRequest({ id: 'req-2', failureCode: 'GENERATION_FAILED' }));
 
         expect(alertText(fixture)).not.toContain('tal cual');
       });
@@ -749,14 +746,10 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       const consoleSpies = (['debug', 'error', 'info', 'log', 'warn'] as const).map(method =>
         vi.spyOn(console, method).mockImplementation(() => undefined),
       );
-      createRequest
-        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })))
-        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      createRequest.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
       const fixture = render();
       openFailed(fixture, failedRequest({ parameters: { ...PARAMS, instructions: secret } }));
 
-      retryButton(fixture)?.click();
-      fixture.detectChanges();
       retryButton(fixture)?.click();
       fixture.detectChanges();
 
