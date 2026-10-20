@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { forkJoin, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { CohortCommunity, CohortMe, Forum } from './community.models';
@@ -34,5 +34,20 @@ export class CommunityService {
    */
   getForums(cohortId: string): Observable<Forum[]> {
     return this.http.get<Forum[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/forums`);
+  }
+
+  /**
+   * Loads full cohort community context (me, community info, forums) in a single unified call.
+   */
+  loadCohortData(cohortId: string): Observable<{
+    me: CohortMe;
+    community: CohortCommunity;
+    forums: Forum[];
+  }> {
+    return forkJoin({
+      me: this.getMe(cohortId),
+      community: this.getCommunity(cohortId),
+      forums: this.getForums(cohortId),
+    });
   }
 }

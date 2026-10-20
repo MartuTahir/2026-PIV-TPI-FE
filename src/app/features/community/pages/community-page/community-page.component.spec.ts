@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +18,7 @@ describe('CommunityPageComponent', () => {
     getCommunity: ReturnType<typeof vi.fn>;
     getMe: ReturnType<typeof vi.fn>;
     getForums: ReturnType<typeof vi.fn>;
+    loadCohortData: ReturnType<typeof vi.fn>;
   };
 
   const mockCohortId = 'c-100';
@@ -68,6 +69,17 @@ describe('CommunityPageComponent', () => {
       createdByUserId: 't-1',
       createdAt: '2026-10-19T00:00:00Z',
     },
+    {
+      id: 'f-2',
+      cohortId: mockCohortId,
+      title: 'Dudas TP',
+      description: 'Consultas sobre el TP',
+      displayOrder: 2,
+      isOfficial: false,
+      isArchived: false,
+      createdByUserId: 't-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
   ];
 
   beforeEach(async () => {
@@ -75,6 +87,13 @@ describe('CommunityPageComponent', () => {
       getCommunity: vi.fn().mockReturnValue(of(mockCommunity)),
       getMe: vi.fn().mockReturnValue(of(mockMe)),
       getForums: vi.fn().mockReturnValue(of(mockForums)),
+      loadCohortData: vi.fn().mockReturnValue(
+        of({
+          me: mockMe,
+          community: mockCommunity,
+          forums: mockForums,
+        }),
+      ),
     };
 
     await TestBed.configureTestingModule({
@@ -90,6 +109,7 @@ describe('CommunityPageComponent', () => {
     store = TestBed.inject(CommunityStore);
     router = TestBed.inject(Router);
 
+    store.reset();
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);
     store.setMe(mockMe);
@@ -145,15 +165,47 @@ describe('CommunityPageComponent', () => {
     expect(retryButton).toBeTruthy();
   });
 
-  it('invokes communityService and clears error on retry', () => {
+  it('invokes loadCohortData and clears error on retry', () => {
     store.setError('community.errorState');
     fixture.detectChanges();
 
     component.retry();
 
-    expect(communityService.getCommunity).toHaveBeenCalledWith(mockCohortId);
-    expect(communityService.getMe).toHaveBeenCalledWith(mockCohortId);
-    expect(communityService.getForums).toHaveBeenCalledWith(mockCohortId);
+    expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
     expect(store.error()).toBeNull();
+  });
+
+  it('initializes selectedForumId from query param when present', () => {
+    TestBed.resetTestingModule();
+
+    TestBed.configureTestingModule({
+      imports: [CommunityPageComponent],
+      providers: [
+        CommunityStore,
+        { provide: CommunityService, useValue: communityService },
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap({ foro: 'f-2' }),
+            },
+          },
+        },
+        provideFakeI18n(),
+      ],
+    });
+
+    const testStore = TestBed.inject(CommunityStore);
+    testStore.reset();
+    testStore.setCohortId(mockCohortId);
+    testStore.setCommunity(mockCommunity);
+    testStore.setMe(mockMe);
+    testStore.setForums(mockForums);
+
+    const testFixture = TestBed.createComponent(CommunityPageComponent);
+    testFixture.detectChanges();
+
+    expect(testStore.selectedForumId()).toBe('f-2');
   });
 });

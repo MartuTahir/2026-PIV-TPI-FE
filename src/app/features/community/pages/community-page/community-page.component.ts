@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
 
 import {
   GenericButtonStyle,
@@ -64,6 +63,13 @@ export class CommunityPageComponent {
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
 
+  constructor() {
+    const initialForo = this.route.snapshot.queryParamMap.get('foro');
+    if (initialForo) {
+      this.store.setSelectedForumId(initialForo);
+    }
+  }
+
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
     void this.router.navigate([], {
@@ -80,11 +86,7 @@ export class CommunityPageComponent {
     this.store.setLoading(true);
     this.store.setError(null);
 
-    forkJoin({
-      me: this.communityService.getMe(cohortId),
-      community: this.communityService.getCommunity(cohortId),
-      forums: this.communityService.getForums(cohortId),
-    }).subscribe({
+    this.communityService.loadCohortData(cohortId).subscribe({
       next: ({ me, community, forums }) => {
         this.store.setMe(me);
         this.store.setCommunity(community);

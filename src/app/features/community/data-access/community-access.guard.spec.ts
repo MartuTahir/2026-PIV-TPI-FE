@@ -12,9 +12,7 @@ import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 describe('communityAccessGuard', () => {
   let communityServiceMock: {
-    getMe: ReturnType<typeof vi.fn>;
-    getCommunity: ReturnType<typeof vi.fn>;
-    getForums: ReturnType<typeof vi.fn>;
+    loadCohortData: ReturnType<typeof vi.fn>;
   };
   let communityStore: CommunityStore;
   let routerMock: { parseUrl: ReturnType<typeof vi.fn> };
@@ -76,9 +74,7 @@ describe('communityAccessGuard', () => {
 
   beforeEach(() => {
     communityServiceMock = {
-      getMe: vi.fn(),
-      getCommunity: vi.fn(),
-      getForums: vi.fn(),
+      loadCohortData: vi.fn(),
     };
 
     routerMock = {
@@ -110,13 +106,16 @@ describe('communityAccessGuard', () => {
   }
 
   it('allows access and populates store when user is an authorized member', () => {
-    communityServiceMock.getMe.mockReturnValue(of(mockMe));
-    communityServiceMock.getCommunity.mockReturnValue(of(mockCommunity));
-    communityServiceMock.getForums.mockReturnValue(of(mockForums));
+    communityServiceMock.loadCohortData.mockReturnValue(
+      of({ me: mockMe, community: mockCommunity, forums: mockForums }),
+    );
 
     const route = {
       paramMap: {
         get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: () => null,
       },
       parent: null,
     } as unknown as ActivatedRouteSnapshot;
@@ -131,15 +130,36 @@ describe('communityAccessGuard', () => {
     expect(communityStore.forums()).toEqual(mockForums);
   });
 
-  it('redirects to access-denied when backend returns 403 Forbidden', () => {
-    const error403 = new HttpErrorResponse({ status: 403, statusText: 'Forbidden' });
-    communityServiceMock.getMe.mockReturnValue(throwError(() => error403));
-    communityServiceMock.getCommunity.mockReturnValue(of(mockCommunity));
-    communityServiceMock.getForums.mockReturnValue(of([]));
+  it('reads ?foro= query param on entry and selects that forum', () => {
+    communityServiceMock.loadCohortData.mockReturnValue(
+      of({ me: mockMe, community: mockCommunity, forums: mockForums }),
+    );
 
     const route = {
       paramMap: {
         get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: (param: string) => (param === 'foro' ? 'f-special' : null),
+      },
+      parent: null,
+    } as unknown as ActivatedRouteSnapshot;
+
+    executeGuard(route).subscribe();
+
+    expect(communityStore.selectedForumId()).toBe('f-special');
+  });
+
+  it('redirects to access-denied when backend returns 403 Forbidden', () => {
+    const error403 = new HttpErrorResponse({ status: 403, statusText: 'Forbidden' });
+    communityServiceMock.loadCohortData.mockReturnValue(throwError(() => error403));
+
+    const route = {
+      paramMap: {
+        get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: () => null,
       },
       parent: null,
     } as unknown as ActivatedRouteSnapshot;
@@ -158,6 +178,9 @@ describe('communityAccessGuard', () => {
       paramMap: {
         get: () => null,
       },
+      queryParamMap: {
+        get: () => null,
+      },
       parent: null,
     } as unknown as ActivatedRouteSnapshot;
 
@@ -173,13 +196,16 @@ describe('communityAccessGuard', () => {
     communityStore.setCohortId('different-cohort');
     communityStore.setSelectedForumId('forum-xyz');
 
-    communityServiceMock.getMe.mockReturnValue(of(mockMe));
-    communityServiceMock.getCommunity.mockReturnValue(of(mockCommunity));
-    communityServiceMock.getForums.mockReturnValue(of(mockForums));
+    communityServiceMock.loadCohortData.mockReturnValue(
+      of({ me: mockMe, community: mockCommunity, forums: mockForums }),
+    );
 
     const route = {
       paramMap: {
         get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: () => null,
       },
       parent: null,
     } as unknown as ActivatedRouteSnapshot;
@@ -191,13 +217,14 @@ describe('communityAccessGuard', () => {
 
   it('allows navigation and sets error signal on store when backend returns 500 or network error', () => {
     const error500 = new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' });
-    communityServiceMock.getMe.mockReturnValue(throwError(() => error500));
-    communityServiceMock.getCommunity.mockReturnValue(of(mockCommunity));
-    communityServiceMock.getForums.mockReturnValue(of(mockForums));
+    communityServiceMock.loadCohortData.mockReturnValue(throwError(() => error500));
 
     const route = {
       paramMap: {
         get: (param: string) => (param === 'cohortId' ? mockCohortId : null),
+      },
+      queryParamMap: {
+        get: () => null,
       },
       parent: null,
     } as unknown as ActivatedRouteSnapshot;

@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular/router';
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CommunityService } from './community.service';
@@ -36,15 +36,16 @@ export const communityAccessGuard: CanActivateFn = (
     communityStore.reset();
   }
 
+  const initialForum = route.queryParamMap.get('foro');
+  if (initialForum) {
+    communityStore.setSelectedForumId(initialForum);
+  }
+
   communityStore.setCohortId(cohortId);
   communityStore.setLoading(true);
   communityStore.setError(null);
 
-  return forkJoin({
-    me: communityService.getMe(cohortId),
-    community: communityService.getCommunity(cohortId),
-    forums: communityService.getForums(cohortId),
-  }).pipe(
+  return communityService.loadCohortData(cohortId).pipe(
     map(({ me, community, forums }) => {
       communityStore.setMe(me);
       communityStore.setCommunity(community);
