@@ -141,7 +141,7 @@ describe('sortCohort', () => {
       expect(r[0].studentId).toBe('less-xp-more-badges');
     });
 
-    it('does not break a full tie by who reached their XP first', () => {
+    it('breaks a full tie by who reached their XP first too', () => {
       const tied = { avgScore: 90, badges: 3, lostLives: 1, completedExercises: 10 };
       const r = sortCohort(
         [
@@ -150,7 +150,7 @@ describe('sortCohort', () => {
         ],
         'SCORE',
       );
-      expect(r.map(f => f.studentId)).toEqual(['later', 'earlier']);
+      expect(r.map(f => f.studentId)).toEqual(['earlier', 'later']);
     });
   });
 });

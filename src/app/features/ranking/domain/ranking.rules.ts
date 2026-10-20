@@ -23,8 +23,7 @@ function reachedAtSecond(row: RankingRow): number {
  *     1° more badges · 2° fewer historical lost lives · 3° more completed exercises ·
  *     4° reached that XP first (last XP movement, to the second).
  * When order is 'SCORE' (T-45.11):
- *   Order: avgScore desc (nulls last) and, on a tie, the RF-RNK-11 tiebreak cascade
- *   without the 4° criterion (XP does not enter).
+ *   Order: avgScore desc (nulls last) and, on a tie, the RF-RNK-11 tiebreak cascade (XP does not enter).
  * Returns a new array; does not mutate the input.
  */
 export function sortCohort<T extends RankingRow>(
@@ -50,7 +49,7 @@ export function sortCohort<T extends RankingRow>(
         b.badges - a.badges ||
         (a.lostLives ?? 0) - (b.lostLives ?? 0) ||
         b.completedExercises - a.completedExercises ||
-        (order === 'XP' ? reachedAtSecond(a) - reachedAtSecond(b) : 0)
+        reachedAtSecond(a) - reachedAtSecond(b)
       );
     })
     .map((row, i) => ({ ...row, position: i + 1 }));
