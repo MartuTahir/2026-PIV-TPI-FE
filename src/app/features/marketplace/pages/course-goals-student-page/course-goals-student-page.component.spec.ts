@@ -100,7 +100,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(courseId()).toBe('COURSE_PROG4_2026');
   });
 
-  it('keeps open, settling and forfeiting goals under "Abiertas"', () => {
+  it('keeps open, settling and forfeiting goals under "Abierta"', () => {
     const text = native().textContent ?? '';
     expect(text).toContain('Metas del curso');
     expect(text).toContain('Meta abierta');
@@ -111,7 +111,7 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('shows funded, failed and cancelled goals under "Terminadas"', () => {
-    fixture.componentInstance.onTabChange('finished');
+    fixture.componentInstance.setStatus('finished');
     fixture.detectChanges();
 
     const text = native().textContent ?? '';
@@ -121,22 +121,46 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(text).not.toContain('Meta abierta');
   });
 
-  it('ignores unknown tab ids', () => {
-    fixture.componentInstance.onTabChange('ALL');
-    expect(fixture.componentInstance.selectedTab()).toBe('inProgress');
+  it('shows every goal under "Todas"', () => {
+    fixture.componentInstance.setStatus('all');
+    fixture.detectChanges();
+
+    expect(native().textContent).toContain('6 metas');
   });
 
-  it('explains the empty open tab', () => {
+  it('ignores unknown status ids', () => {
+    fixture.componentInstance.setStatus('ALL');
+    expect(fixture.componentInstance.statusFilter()).toBe('inProgress');
+  });
+
+  it('clears the status filter and enables the clear action for non-default statuses', () => {
+    fixture.componentInstance.setStatus('all');
+    expect(fixture.componentInstance.hasFilters()).toBe(true);
+
+    fixture.componentInstance.clearFilters();
+
+    expect(fixture.componentInstance.statusFilter()).toBe('inProgress');
+    expect(fixture.componentInstance.hasFilters()).toBe(false);
+  });
+
+  it('explains the empty open status', () => {
     value.set(page([goal(4, 'FUNDED')]));
     fixture.detectChanges();
     expect(native().textContent).toContain('No hay metas abiertas');
   });
 
-  it('explains the empty finished tab', () => {
+  it('explains the empty finished status', () => {
     value.set(page([goal(1, 'OPEN')]));
-    fixture.componentInstance.onTabChange('finished');
+    fixture.componentInstance.setStatus('finished');
     fixture.detectChanges();
     expect(native().textContent).toContain('Todavía no hay metas terminadas');
+  });
+
+  it('explains the empty list under "Todas"', () => {
+    value.set(page([]));
+    fixture.componentInstance.setStatus('all');
+    fixture.detectChanges();
+    expect(native().textContent).toContain('No hay metas todavía');
   });
 
   it('shows skeletons while the first load is in flight', () => {
@@ -157,20 +181,20 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it('paginates each tab on the client', () => {
+  it('paginates each status on the client', () => {
     value.set(page(Array.from({ length: 14 }, (_, i) => goal(i + 1, 'OPEN'))));
     fixture.detectChanges();
 
-    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(12);
+    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(3);
     expect(native().querySelector('generic-pagination')).not.toBeNull();
 
     fixture.componentInstance.onPageChange(1);
     fixture.detectChanges();
-    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(2);
-    expect(native().textContent).toContain('Mostrando 13–14 de 14 metas');
+    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(3);
+    expect(native().textContent).toContain('Mostrando 4–6 de 14 metas');
   });
 
-  it('goes back to the last page when the tab shrinks', () => {
+  it('goes back to the last page when the list shrinks', () => {
     value.set(page(Array.from({ length: 14 }, (_, i) => goal(i + 1, 'OPEN'))));
     fixture.detectChanges();
     fixture.componentInstance.onPageChange(1);
@@ -228,11 +252,5 @@ describe('CourseGoalsStudentPageComponent', () => {
       ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
     fixture.detectChanges();
     expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
-  });
-
-  it('links back to the course market', () => {
-    const back = native().querySelector('generic-back-link a');
-    expect(back?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026');
-    expect(back?.textContent).toContain('Volver al mercado del curso');
   });
 });
