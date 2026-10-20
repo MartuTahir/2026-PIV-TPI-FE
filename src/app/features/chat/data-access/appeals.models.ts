@@ -23,6 +23,8 @@ export interface AppealQueueItem {
   readonly nextMessage: string | null;
   readonly status: AppealStatus;
   readonly createdAt: string;
+  readonly resolutionComment?: string | null;
+  readonly resolvedAt?: string | null;
 }
 
 /**
@@ -41,6 +43,7 @@ export interface AppealResolutionResult {
   readonly status: 'ACCEPTED' | 'REJECTED';
   readonly messageDeliveryStatus?: string;
   readonly resolvedAt: string;
+  readonly resolutionComment?: string;
 }
 
 /**

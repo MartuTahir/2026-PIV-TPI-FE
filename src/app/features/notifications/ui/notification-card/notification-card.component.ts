@@ -21,6 +21,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { chatNotificationTitle, visibleNoticeBody } from '../../data-access/chat-bell-title';
 import { isActionExecuted } from '../../data-access/models/notification.model';
 import {
   getAlertTone,
@@ -72,7 +73,7 @@ import { NotificationsService } from '../../data-access/services/notifications.s
               <generic-icon name="bell" />
             </span>
           }
-          <h3 class="card-title">{{ item().title }}</h3>
+          <h3 class="card-title">{{ visibleTitle() }}</h3>
         </div>
 
         <div class="card-meta">
@@ -98,7 +99,7 @@ import { NotificationsService } from '../../data-access/services/notifications.s
         </div>
       </header>
 
-      <p class="card-body">{{ item().body }}</p>
+      <p class="card-body">{{ visibleBody() }}</p>
 
       @if (isUrgent() && isMobile() && item().targetUrl) {
         <div class="mobile-warning-wrapper">
@@ -313,6 +314,18 @@ export class NotificationCardComponent {
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   );
 
+  /** Resolved person name for a chat title, when the page already looked it up. */
+  readonly senderName = input<string | null>(null);
+
+  /** The title as a sentence; a title that was only an id still gets a readable label. */
+  readonly visibleTitle = computed(
+    () =>
+      chatNotificationTitle(this.item().title, this.senderName(), this.item().notificationType) ||
+      this.i18n.t('notifications.untitled'),
+  );
+
+  readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));
+
   /** Whether the notification is an urgent data retention alert. */
   readonly isUrgent = computed(() => isRetentionAlert(this.item()));
 
@@ -343,8 +356,8 @@ export class NotificationCardComponent {
     const item = this.item();
     const status = this.i18n.t(item.isRead ? 'notifications.card.read' : 'notifications.unread');
     const label = this.i18n.t('notifications.card.ariaLabel', {
-      title: item.title,
-      body: item.body,
+      title: this.visibleTitle(),
+      body: this.visibleBody(),
       status,
     });
     return this.isUrgent() ? `${this.i18n.t('notifications.card.urgentPrefix')} ${label}` : label;

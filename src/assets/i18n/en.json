@@ -4585,7 +4585,8 @@
       "cancel": "Cancel",
       "submit": "Send review",
       "submitting": "Sending...",
-      "pendingLabel": "Under teacher review",
+      "pendingLabel": "Message under review",
+      "removedLabel": "Message removed because it breaks the community rules.",
       "successToast": "Your appeal request was sent to the teacher in charge",
       "errorTitle": "Could not request review",
       "errorTooShort": "Write at least 10 characters.",
@@ -14382,6 +14383,7 @@
     "loading": "Loading notifications",
     "loadMore": "Load more",
     "unread": "Unread",
+    "untitled": "Notification",
     "empty": {
       "title": "No notifications",
       "description": "New notices will show up here.",
