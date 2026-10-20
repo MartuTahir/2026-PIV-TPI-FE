@@ -26,13 +26,22 @@
   </header>
 
   <div class="rk-detail-grid">
-    <!-- Level and XP share one card: the level is the heading of the XP bar. -->
-    <generic-stat
-      [label]="'ranking.detail.levelXp' | t: { level: level() }"
-      [value]="row().xpTotal"
-      [bar]="xpPct()"
-      [hint]="'ranking.detail.xpHint' | t: { pct: xpPct() }"
-    />
+    @if (order() === 'SCORE') {
+      <generic-stat
+        [label]="'ranking.detail.avgScore' | t"
+        [value]="scoreValue()"
+        [bar]="scoreBar()"
+        [hint]="scoreHint()"
+      />
+    } @else {
+      <!-- Level and XP share one card: the level is the heading of the XP bar. -->
+      <generic-stat
+        [label]="'ranking.detail.levelXp' | t: { level: level() }"
+        [value]="row().xpTotal"
+        [bar]="xpPct()"
+        [hint]="'ranking.detail.xpHint' | t: { pct: xpPct() }"
+      />
+    }
     <!-- The earned badges are listed below, with their total; the count stays only where that list is not shown. -->
     @if (!showsBadgeList()) {
       <generic-stat [label]="'ranking.detail.badges' | t" [value]="row().badges" />

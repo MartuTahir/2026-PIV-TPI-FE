@@ -40,6 +40,7 @@ import { TPipe } from '../../../../../../core/i18n';
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.from' | t"
         [hint]="'admin.aiConsumption.timeseries.filters.fromHint' | t"
+        [max]="to() || undefined"
         [value]="from()"
         [error]="fromError()"
         (valueChange)="fromChange.emit($event)"
@@ -49,6 +50,7 @@ import { TPipe } from '../../../../../../core/i18n';
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.to' | t"
         [hint]="'admin.aiConsumption.timeseries.filters.rangeHint' | t"
+        [min]="from() || undefined"
         [value]="to()"
         [error]="toError()"
         (valueChange)="toChange.emit($event)"
@@ -71,8 +73,10 @@ import { TPipe } from '../../../../../../core/i18n';
       align-items: start;
     }
 
+    /* Its own row, but only as wide as its text: a row-wide label made the whole line clickable. */
     .non-ai {
       grid-column: 1 / -1;
+      justify-self: start;
     }
 
     @media (max-width: 56rem) {

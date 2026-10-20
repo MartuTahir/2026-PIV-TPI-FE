@@ -27,6 +27,18 @@ export interface TimeseriesBar {
   readonly details: readonly TimeseriesBarDetail[];
 }
 
+/** One entry of the legend: a state of the periods, its color and what it means. */
+export interface TimeseriesLegendItem {
+  /** Stable identity of the state, e.g. `closed` or `clipped`. */
+  readonly key: string;
+  /** Name of the state, the same word the label of a period carries, e.g. "Recortado". */
+  readonly label: string;
+  /** What the state means for the amount of the period. */
+  readonly description: string;
+  /** Drawn with the tone of an incomplete period (gold) instead of the closed one. */
+  readonly isIncomplete: boolean;
+}
+
 /** Counter that makes the ids of each chart instance unique. */
 let nextChartId = 0;
 
@@ -36,10 +48,7 @@ let nextChartId = 0;
 // GenericProgress scales to any number of periods, reads as "label, amount" one row at a time and
 // carries its own detail, so the team kept it as the design of this screen (ui-kit#84, where the
 // kit takes the "summary only, detail by the consumer" option for many columns).
-// TODO(ui-kit#83): GenericButton has no input for aria-expanded/aria-controls, so the open state of
-// a detail is told by the label of the button ("Ver detalle" / "Ocultar detalle"); once the kit
-// exposes them, bind `[ariaExpanded]="isOpen"` and `[ariaControls]="detailId(bar.key)"` (the id the
-// detail already carries). GenericDisclosure is not used per row: it draws a card with an h2 per item.
+// GenericDisclosure is not used per row: it draws a card with an h2 per item.
 /**
  * Horizontal bar chart of the cost per period: one row per period with its label, a bar sized
  * against `scale` and the amount rounded to the cent. Each row has its own "Ver detalle" that opens
@@ -47,6 +56,8 @@ let nextChartId = 0;
  * one summary and the detail only of the periods the admin wants (overlays-and-disclosure skill).
  * The heading lives in the page and names the list through `labelledBy`. The bars are hidden from
  * screen readers: each row already reads as "label, amount", and the detail follows its button.
+ * Above the bars, the legend names each color and what the state means (WCAG 1.4.1): the color only
+ * repeats the word the label of the period already carries.
  */
 @Component({
   selector: 'app-timeseries-chart',
@@ -56,6 +67,24 @@ let nextChartId = 0;
     <div class="chart">
       @if (note()) {
         <p class="note">{{ note() }}</p>
+      }
+      @if (legend().length) {
+        <ul class="legend" role="list" [attr.aria-label]="legendLabel() || null">
+          @for (item of legend(); track item.key) {
+            <li class="legend-item">
+              <!-- Same fill tokens GenericProgress paints the bars with; the text carries the meaning. -->
+              <span
+                class="legend-swatch"
+                [class.is-incomplete]="item.isIncomplete"
+                aria-hidden="true"
+              ></span>
+              <span class="legend-text">
+                <span class="legend-term">{{ item.label }}</span>
+                {{ item.description }}
+              </span>
+            </li>
+          }
+        </ul>
       }
       <!-- role="list": Safari/VoiceOver drops the list semantics of a list without bullets. -->
       <ul class="bars" role="list" [attr.aria-labelledby]="labelledBy() || null">
@@ -77,6 +106,8 @@ let nextChartId = 0;
               variant="quiet"
               size="sm"
               [ariaLabel]="(isOpen ? hideDetailLabel() : showDetailLabel()) + ' ' + bar.label"
+              [ariaExpanded]="isOpen"
+              [ariaControls]="isOpen ? detailId(bar.key) : null"
               (click)="toggle(bar.key)"
             >
               {{ isOpen ? hideDetailLabel() : showDetailLabel() }}
@@ -106,6 +137,47 @@ let nextChartId = 0;
       margin: 0;
       color: var(--tpi-text-secondary);
       font-size: 0.875rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      max-width: 36rem;
+      font-size: var(--fs-ui);
+      color: var(--tpi-text-secondary);
+    }
+
+    .legend-term {
+      font-weight: 600;
+      color: var(--tpi-text);
+    }
+
+    /* A short piece of a bar, as GenericProgress draws it: the closed tone, or gold when incomplete. */
+    .legend-swatch {
+      flex: none;
+      align-self: center;
+      width: 1.5rem;
+      height: 8px;
+      border: 1px solid var(--tpi-border);
+      background: var(--accent-primary-fill);
+    }
+
+    .legend-swatch.is-incomplete {
+      background: var(--accent-gold-fill);
+    }
+
+    :host-context([data-appearance='sober']) .legend-swatch {
+      border-radius: var(--radius-pill);
     }
 
     /* The list shows every period of the page at its full height: no inner scroll. */
@@ -218,6 +290,12 @@ export class TimeseriesChartComponent {
   /** Text above the bars: how to read them. */
   readonly note = input('');
 
+  /** States of the periods in the data, with their color; empty draws no legend. */
+  readonly legend = input<readonly TimeseriesLegendItem[]>([]);
+
+  /** Accessible name of the legend, e.g. "Referencias del gráfico". */
+  readonly legendLabel = input('');
+
   /** Label of the button that opens the detail of a period, e.g. "Ver detalle". */
   readonly showDetailLabel = input('');
 
@@ -250,7 +328,7 @@ export class TimeseriesChartComponent {
   /** Prefix of the ids of the details, unique per chart so two charts on a page do not clash. */
   private readonly idPrefix = `timeseries-detail-${++nextChartId}`;
 
-  /** Id of the detail of a period, for the `aria-controls` of its button (see ui-kit#83). */
+  /** Id of the detail of a period, for the `aria-controls` of its button. */
   protected detailId(key: string): string {
     return `${this.idPrefix}-${key}`;
   }

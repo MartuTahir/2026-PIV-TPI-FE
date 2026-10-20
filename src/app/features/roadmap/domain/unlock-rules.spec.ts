@@ -237,6 +237,17 @@ describe('unitRuleCandidates', () => {
 
     expect(unitRuleCandidates(withRule, 'u1').map(c => c.id)).toEqual(['u3']);
   });
+
+  it('marks a later unit saved before as misplaced, and the units before as in place', () => {
+    const withRule = sections.map(s =>
+      s.id === 'u2' ? { ...s, prerequisiteSectionIds: ['u1', 'u3'] } : s,
+    );
+
+    expect(unitRuleCandidates(withRule, 'u2').map(c => [c.id, c.misplaced])).toEqual([
+      ['u1', false],
+      ['u3', true],
+    ]);
+  });
 });
 
 describe('unitLockOf (the student cannot enter a unit yet)', () => {
