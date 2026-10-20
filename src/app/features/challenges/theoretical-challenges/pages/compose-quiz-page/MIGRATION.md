@@ -104,7 +104,7 @@ Because no server draft contract exists, leaving the page loses the current
 composition. When the questionnaire contains questions, a confirmation dialog
 warns before the page's Back action navigates away. The same dialog covers every
 other way out of the route (sidebar, navbar, browser Back) through
-`unsavedCompositionGuard`, a `canDeactivate` guard that asks the page and resumes
+`unsavedChangesGuard` (shared in `challenges/data-access`), a `canDeactivate` guard that asks the page and resumes
 the navigation once it is confirmed; it also closes any open drawer.
 
 When the bank rejects a new or edited question during the save, the composition

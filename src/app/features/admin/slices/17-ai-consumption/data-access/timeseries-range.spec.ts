@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_DATE,
+  MIN_DATE,
+  dateBounds,
   defaultRange,
+  firstAllowedFrom,
   lastAllowedTo,
   localToday,
   previousRange,
@@ -69,6 +73,90 @@ describe('utcDateOf', () => {
 describe('lastAllowedTo', () => {
   it('is null for an invalid start', () => {
     expect(lastAllowedTo('2026-02-30')).toBeNull();
+  });
+});
+
+describe('firstAllowedFrom', () => {
+  it('firstAllowedFrom_anyEnd_returnsTheEarliestStartTheServerAccepts', () => {
+    // GIVEN: ends whose 12 months back fall on months of different lengths
+    const ends = ['2026-10-11', '2025-02-27', '2026-03-31', '2025-02-28'];
+
+    // WHEN
+    const starts = ends.map(firstAllowedFrom);
+
+    // THEN: each start reaches its end, and one day earlier would be too long
+    starts.forEach((start, index) => {
+      expect(validateRange(start!, ends[index])).toBeNull();
+      const dayBefore = utcDateOf(
+        Number(start!.slice(0, 4)),
+        Number(start!.slice(5, 7)) - 1,
+        Number(start!.slice(8)) - 1,
+      )
+        .toISOString()
+        .slice(0, 10);
+      expect(validateRange(dayBefore, ends[index])).toBe('tooLong');
+    });
+    expect(starts[0]).toBe('2025-10-12');
+  });
+
+  it('firstAllowedFrom_invalidEnd_returnsNull', () => {
+    // GIVEN
+    const end = '2026-02-30';
+
+    // WHEN
+    const start = firstAllowedFrom(end);
+
+    // THEN
+    expect(start).toBeNull();
+  });
+});
+
+describe('dateBounds', () => {
+  it('dateBounds_validRange_limitsEachDateByTheOtherAndTwelveMonths', () => {
+    // GIVEN
+    const from = '2026-01-05';
+    const to = '2026-10-20';
+
+    // WHEN
+    const bounds = dateBounds(from, to);
+
+    // THEN
+    expect(bounds).toEqual({
+      fromMin: '2025-10-21',
+      fromMax: '2026-10-20',
+      toMin: '2026-01-05',
+      toMax: '2027-01-04',
+    });
+  });
+
+  it('dateBounds_unreadableDates_keepOnlyTheYearsTheServerAccepts', () => {
+    // GIVEN
+    const from = '';
+    const to = '2026-02-30';
+
+    // WHEN
+    const bounds = dateBounds(from, to);
+
+    // THEN
+    expect(bounds).toEqual({
+      fromMin: MIN_DATE,
+      fromMax: MAX_DATE,
+      toMin: MIN_DATE,
+      toMax: MAX_DATE,
+    });
+    expect([MIN_DATE, MAX_DATE]).toEqual(['2000-01-01', '2100-12-31']);
+  });
+
+  it('dateBounds_rangeNearTheLastYear_neverOffersADateAfter2100', () => {
+    // GIVEN
+    const from = '2100-06-01';
+    const to = '2100-07-01';
+
+    // WHEN
+    const bounds = dateBounds(from, to);
+
+    // THEN
+    expect(bounds.toMax).toBe(MAX_DATE);
   });
 });
 

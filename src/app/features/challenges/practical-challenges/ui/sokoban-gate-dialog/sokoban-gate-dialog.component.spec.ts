@@ -40,6 +40,13 @@ describe('SokobanGateDialogComponent', () => {
     expect(host().textContent).toContain('Map con 2 entradas, recorrido con Map.Entry.');
   });
 
+  it('opens as a side drawer, not a modal, so the board stays in sight', () => {
+    set('gate', gate);
+
+    expect(host().querySelector('generic-drawer')).not.toBeNull();
+    expect(host().querySelector('generic-modal')).toBeNull();
+  });
+
   it('labels the editor with the topic of the gate', () => {
     set('gate', gate);
 

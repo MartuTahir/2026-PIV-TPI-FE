@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
 import {
@@ -46,6 +47,7 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
 import { AttendanceInlineNoteComponent } from '../../../ui/attendance/attendance-inline-note/attendance-inline-note.component';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
@@ -82,6 +84,7 @@ interface SelectedCell {
     AttendanceInlineNoteComponent,
     AttendanceObservationComponent,
     AttendanceStatusChipComponent,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -138,10 +141,7 @@ interface SelectedCell {
           <section id="alerts-section" class="block" aria-labelledby="alerts-title">
             <div class="title-row">
               <h2 id="alerts-title">{{ 'courses.attendance.history.alerts.title' | t }}</h2>
-              <app-attendance-help
-                [text]="'courses.attendance.history.alerts.noteHelp' | t"
-                [label]="'courses.attendance.history.alerts.helpLabel' | t"
-              />
+              <app-help-hint [topic]="help.absenceAlert" />
             </div>
             @if (flaggedRows().length === 0) {
               <generic-empty-state
@@ -504,6 +504,8 @@ interface SelectedCell {
 })
 export class AttendanceHistoryPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
+  /** Help of the absence alert, which also says that its note reaches the student. */
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);

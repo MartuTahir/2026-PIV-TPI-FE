@@ -1,6 +1,6 @@
 import type { Biome, AttachmentType, ChallengeKind, Section } from './world-types';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
-import { LIBRARIAN, castFor, type NpcCharacter } from '../npc/npc-dialogue';
+import { LIBRARIAN, type NpcCharacter } from '../npc/npc-dialogue';
 import type { MentorLook } from '../npc/mentor-look';
 export type { Biome } from './world-types';
 
@@ -142,7 +142,7 @@ const PIRATE_PROPS = pirateModels(
 export interface BiomeBuildings {
   /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
   tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
-  /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
+  /** Building at each annex spot, in turn. */
   annexes?: string[];
   /** Section's end building, when the biome overrides the medieval castle (e.g. Japan). */
   castle?: string;
@@ -162,6 +162,9 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       `${SPACE_DIR}/round_rover_1.glb`,
       `${SPACE_DIR}/solar_panel_structure_1.glb`,
     ],
+    // Retro rocket as the end landmark: the tallest silhouette in the biome, visible from afar
+    castle: `${SPACE_DIR}/rocket_ship.glb`,
+    castleScale: 1.5,
   },
   // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
   cyberpunk: {
@@ -241,7 +244,7 @@ export interface NpcSpot extends TileRef {
   moduleId: string;
 }
 
-/** Module id of the librarian: starts with `__`, so it lives in the always-open start stretch. */
+/** Id of the librarian's stretch: starts with `__`, so it lives in the always-open start stretch. */
 export const LIBRARY_ID = '__library';
 export interface Cloud {
   x: number;
@@ -263,10 +266,11 @@ export interface WorldLayout {
   ridge: Placed[]; // background mountain ring
   streets: Placed[]; // road pieces laid over the field (zombie only)
   volcanoes: TileRef[]; // ring mountains with an active crater (lava only)
-  npcs: NpcSpot[]; // the librarian (every biome) plus a keeper per challenge (space)
+  npcs: NpcSpot[]; // the librarian, the only character in every biome
   /**
-   * Space: keepers hand the annexes, so the chests are scenery and theoretical towers vanish.
-   * Elsewhere the chests stay and the only character is the librarian.
+   * Space used to hand the annexes through keeper characters, with the chests as scenery and no
+   * theoretical towers. Every biome now uses the chests, so this is always false; the flag stays
+   * for the engine branches that still read it.
    */
   annexesByNpc: boolean;
   spawn: TileRef;
@@ -413,7 +417,10 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         ? CYBER.market
         : japan
           ? JAPAN_KIT.house
-          : `${G}/buildings/${color}/building_market_${color}.gltf`,
+          : space
+            ? // The lunar lander that used to end the course, now parked as the trade post
+              `${SPACE_DIR}/lander_a.glb`
+            : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
     rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
@@ -1220,15 +1227,13 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
 
-  // Talking characters. Every biome: the librarian waits at the door of the Biblioteca, a building
-  // next to the start (like the market), and keeps the annexes already read. Space only: a keeper
-  // per challenge, shown with its stretch when the fog clears; the theoretical one *is* its
-  // challenge (it takes the tower's tile, no tower is drawn, and walks to its door), the practical
-  // one patrols two free tiles next to its stretch. Deterministic: `free` is seeded and the cast
-  // goes in the section's order. Placed after everything else (no `rand()`), so no layout moves.
+  // Talking characters. Every biome: the librarian waits on a free tile next to the start road and
+  // keeps the annexes already read. The annexes themselves stay in their chests, as in any other
+  // biome. Deterministic: `free` is seeded. Placed after everything else (no `rand()`), so no
+  // layout moves.
   const npcs: NpcSpot[] = [];
   {
-    /** A start-stretch road tile next to `t` (the building's door), if any. */
+    /** A start-stretch road tile next to `t` (the character's door), if any. */
     const nextToStart = (t: TileRef): TileRef | undefined =>
       NB.map(([dq, dr]) => ({ q: t.q + dq, r: t.r + dr })).find(
         n => roadGroups.get(key(n.q, n.r)) === '__start',
@@ -1237,21 +1242,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       .filter(t => !(t.q === spawn.q && t.r === spawn.r) && !taken.has(key(t.q, t.r)))
       .filter(t => dist(t.q - mkSpot.q, t.r - mkSpot.r) >= 2 && nextToStart(t))
       .sort((a, b) => dist(a.q - spawn.q, a.r - spawn.r) - dist(b.q - spawn.q, b.r - spawn.r))[0];
-    if (librarySpot) {
-      const door = nextToStart(librarySpot)!;
-      taken.add(key(librarySpot.q, librarySpot.r));
-      modules.push({
-        q: librarySpot.q,
-        r: librarySpot.r,
-        model: cyber ? CYBER.library : `${G}/buildings/${color}/building_church_${color}.gltf`,
-        ox: 0,
-        oz: 0,
-        rotY: faceDoor(librarySpot.q, librarySpot.r, door.q, door.r),
-        sectionId: u.id,
-        moduleId: LIBRARY_ID,
-        title: 'Biblioteca',
-      });
-    }
     const decorKeys = new Set(decor.map(d => key(d.q, d.r)));
     const buildings: TileRef[] = [...modules, ...attachments, { q: endQ, r: endR }];
     const npcTaken = new Set<string>();
@@ -1269,7 +1259,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     };
     /**
      * Two open tiles next to a road of `group`, the closest to `near` first; null if none. `gaps`:
-     * how far from every building, best first (the librarian stands right at its Biblioteca).
+     * how far from every building, best first (the librarian stands right next to the start road).
      */
     const patrolNextTo = (
       group: string,
@@ -1310,20 +1300,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       npcTaken.add(key(at.q, at.r));
       npcTaken.add(key(patrolTo.q, patrolTo.r));
     };
-    modules
-      .filter(m => space && m.challenge)
-      .forEach((tower, i) => {
-        const character = castFor(i);
-        if (tower.challenge === 'theoretical') {
-          const door = NB.map(([dq, dr]) => ({ q: tower.q + dq, r: tower.r + dr })).find(
-            n => roadGroups.get(key(n.q, n.r)) === tower.moduleId,
-          );
-          if (door) place(tower, door, character, 'keeper', tower.moduleId);
-          return;
-        }
-        const spot = patrolNextTo(tower.moduleId, tower);
-        if (spot) place(spot[0], spot[1], character, 'keeper', tower.moduleId);
-      });
     // The course's guide (T-69.2) is the same teacher in every biome, Japan included. A crowded
     // start used to leave it out: it may now stand right next to a building, and if there is no
     // room to pace at all it stands still on one tile next to the start road.
@@ -1536,7 +1512,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     streets,
     volcanoes,
     npcs,
-    annexesByNpc: space,
+    annexesByNpc: false,
     spawn,
     boundR: boundTiles + 2,
     biome,

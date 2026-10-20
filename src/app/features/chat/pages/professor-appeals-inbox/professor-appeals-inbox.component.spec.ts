@@ -6,6 +6,7 @@ import { Signal, signal, WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
@@ -83,6 +84,7 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
       providers: [
         { provide: AppealsService, useValue: appealsService },
         { provide: TokenStoreService, useValue: stubTokenStore(isAuthorized) },
+        provideSpanishI18n(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -153,25 +155,118 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
     expect(appealsService.reloadCallCount).toBe(1);
   });
 
-  it('opens resolution modal with ACCEPTED verdict when onAcceptAppeal is triggered', async () => {
-    await createComponent(true);
-    component.onAcceptAppeal(sampleAppeal);
+  describe('verdict form (in the page, not a modal)', () => {
+    const otherAppeal: AppealQueueItem = {
+      ...sampleAppeal,
+      appealId: 'app-2',
+      studentName: 'Ana Paz',
+    };
 
-    expect(component.isResolutionModalOpen()).toBe(true);
-    expect(component.selectedAppeal()).toEqual(sampleAppeal);
-    expect(component.selectedAction()).toBe('ACCEPTED');
+    async function withQueue(): Promise<HTMLElement> {
+      await createComponent(true);
+      appealsService.mockValue.set([sampleAppeal, otherAppeal]);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function cards(compiled: HTMLElement): HTMLElement[] {
+      return [...compiled.querySelectorAll<HTMLElement>('app-appeal-card')];
+    }
+
+    it('opens the ACCEPTED form inside the card of that appeal', async () => {
+      const compiled = await withQueue();
+
+      component.onAcceptAppeal(sampleAppeal);
+      fixture.detectChanges();
+
+      expect(component.openVerdict()?.action).toBe('ACCEPTED');
+      expect(cards(compiled)[0].querySelector('app-appeal-resolution-form')).not.toBeNull();
+      expect(cards(compiled)[1].querySelector('app-appeal-resolution-form')).toBeNull();
+      expect(compiled.querySelector('generic-modal')).toBeNull();
+    });
+
+    it('switches the verdict of the open card without opening a second form', async () => {
+      const compiled = await withQueue();
+
+      component.onAcceptAppeal(sampleAppeal);
+      component.onRejectAppeal(sampleAppeal);
+      fixture.detectChanges();
+
+      expect(component.openVerdict()?.action).toBe('REJECTED');
+      expect(compiled.querySelectorAll('app-appeal-resolution-form').length).toBe(1);
+    });
+
+    it('keeps one form open at a time', async () => {
+      const compiled = await withQueue();
+
+      component.onAcceptAppeal(sampleAppeal);
+      component.onRejectAppeal(otherAppeal);
+      fixture.detectChanges();
+
+      expect(compiled.querySelectorAll('app-appeal-resolution-form').length).toBe(1);
+      expect(cards(compiled)[1].querySelector('app-appeal-resolution-form')).not.toBeNull();
+      expect(component.discardOpen()).toBe(false);
+    });
+
+    it('asks before discarding a written rationale to open another card', async () => {
+      await withQueue();
+      component.onAcceptAppeal(sampleAppeal);
+      component.draftDirty.set(true);
+
+      component.onRejectAppeal(otherAppeal);
+
+      expect(component.discardOpen()).toBe(true);
+      expect(component.openVerdict()?.appeal.appealId).toBe('app-1');
+
+      component.discardAndOpen();
+
+      expect(component.openVerdict()?.appeal.appealId).toBe('app-2');
+      expect(component.openVerdict()?.action).toBe('REJECTED');
+      expect(component.draftDirty()).toBe(false);
+    });
+
+    it('keeps the written rationale when the teacher goes back to it', async () => {
+      await withQueue();
+      component.onAcceptAppeal(sampleAppeal);
+      component.draftDirty.set(true);
+      component.onRejectAppeal(otherAppeal);
+
+      component.keepWriting();
+
+      expect(component.openVerdict()?.appeal.appealId).toBe('app-1');
+      expect(component.queuedVerdict()).toBeNull();
+      expect(component.draftDirty()).toBe(true);
+    });
+
+    it('closes the form and gives the focus back to the button that opened it', async () => {
+      await withQueue();
+      const trigger = document.createElement('button');
+      document.body.appendChild(trigger);
+      trigger.focus();
+
+      component.onAcceptAppeal(sampleAppeal);
+      fixture.detectChanges();
+      component.onResolutionCancelled();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.openVerdict()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      trigger.remove();
+    });
+
+    it('marks the open verdict on the card buttons', async () => {
+      await withQueue();
+
+      component.onRejectAppeal(sampleAppeal);
+      fixture.detectChanges();
+
+      expect(component.openActionFor(sampleAppeal)).toBe('REJECTED');
+      expect(component.openActionFor(otherAppeal)).toBeNull();
+    });
   });
 
-  it('opens resolution modal with REJECTED verdict when onRejectAppeal is triggered', async () => {
-    await createComponent(true);
-    component.onRejectAppeal(sampleAppeal);
-
-    expect(component.isResolutionModalOpen()).toBe(true);
-    expect(component.selectedAppeal()).toEqual(sampleAppeal);
-    expect(component.selectedAction()).toBe('REJECTED');
-  });
-
-  it('reloads queue and resets selected state when modal resolves', async () => {
+  it('reloads queue and closes the form when the verdict is stored', async () => {
     await createComponent(true);
     component.onAcceptAppeal(sampleAppeal);
 
@@ -181,8 +276,7 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
       resolvedAt: '2026-10-09T20:00:00Z',
     });
 
-    expect(component.selectedAppeal()).toBeNull();
-    expect(component.selectedAction()).toBeNull();
+    expect(component.openVerdict()).toBeNull();
     expect(appealsService.reloadCallCount).toBe(1);
   });
 
@@ -243,14 +337,13 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
     expect(compiled.querySelector('.history-row__status--block')).not.toBeNull();
   });
 
-  it('resets selected state when modal cancellation is received', async () => {
+  it('closes the form when the teacher cancels it', async () => {
     await createComponent(true);
     component.onRejectAppeal(sampleAppeal);
 
-    component.onResolutionModalCancelled();
+    component.onResolutionCancelled();
 
-    expect(component.selectedAppeal()).toBeNull();
-    expect(component.selectedAction()).toBeNull();
+    expect(component.openVerdict()).toBeNull();
   });
 
   describe('closed history queues', () => {
