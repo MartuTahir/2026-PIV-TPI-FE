@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* Every card of the grid takes the height of its row, so they all measure the same. */
+.course-card {
+  display: block;
+  block-size: 100%;
+}
+
+.card-body {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.kpi-notice {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--tpi-warning);
+  border-radius: 0.5rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+}
+
+.kpi-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.kpi-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.kpi-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.kpi-label {
+  grid-column: 1;
+  color: var(--tpi-text-secondary);
+}
+
+.kpi-value {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.kpi-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
