@@ -1322,6 +1322,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
    */
   private preparedChallengeId: string | undefined;
 
+  /** Challenge whose creation language was already applied to the form. */
+  private languageAppliedFor: string | undefined;
+
   /**
    * Resizable panes that host the embedded Monaco editors.
    */
@@ -1398,6 +1401,19 @@ export class ChallengeContentPageComponent implements OnDestroy {
       this.statement.set('');
       this.editedInlineKey.set(undefined);
       this.statementError.set(undefined);
+    });
+
+    // The language chosen at creation travels in the authoring context. It fills the form once per
+    // challenge, ahead of the hand-off below, so the challenge is materialized in that language and
+    // never in the Java the form starts with.
+    effect(() => {
+      const id = this.challengeId();
+      const language = this.authoringContext().language;
+      if (!language || this.languageAppliedFor === id) {
+        return;
+      }
+      this.languageAppliedFor = id;
+      this.courseForm.controls.language.setValue(language);
     });
 
     // Uses the course, the course cohort and the challenge type carried by the

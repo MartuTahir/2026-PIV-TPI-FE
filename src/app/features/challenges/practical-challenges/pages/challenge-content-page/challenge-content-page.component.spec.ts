@@ -309,6 +309,50 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
 
+  it('materializes the challenge in the language the authoring context carries', () => {
+    params.next(convertToParamMap({ language: 'JAVASCRIPT' }));
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+      'JAVASCRIPT',
+    );
+  });
+
+  it('retries the hand-off in that language and not in the Java the form starts with', () => {
+    params.next(convertToParamMap({ language: 'JAVASCRIPT' }));
+    serviceStub.ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('down')));
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    fixture.componentInstance.retryEnsure();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(serviceStub.ensureFromMotor.mock.calls.at(-1)).toEqual([
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+      'JAVASCRIPT',
+    ]);
+  });
+
+  it('keeps materializing in Java when the context carries no language', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor.mock.calls[0]).toEqual([
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    ]);
+  });
+
   it('autocompletes the hand-off from a route that carries course, cohort and type', () => {
     setChallenge('challenge-1', 'course-1', 'cohort-1', ChallengeType.TimedHackathon);
     fixture.detectChanges();
