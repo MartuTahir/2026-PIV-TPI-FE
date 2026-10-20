@@ -1105,19 +1105,60 @@ export class RoadmapStore {
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port
-      .updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds)
-      .subscribe({
-        next: () => {
-          this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
-          onOk();
-        },
-        error: err => {
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
-          onError(err);
-        },
-      });
+    this.finishUnitRules(
+      this.port.updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds),
+      onOk,
+      onError,
+    );
+  }
+
+  /**
+   * Saves a unit rule that a flat one cannot say (HU-58): units plus a minimum XP. Same feedback as
+   * {@link updateSectionRules}.
+   */
+  updateSectionRuleTree(
+    sectionId: string,
+    rule: RuleGroup,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.finishUnitRules(
+      this.port.updateSectionRuleTree(courseCohortId, sectionId, rule),
+      onOk,
+      onError,
+    );
+  }
+
+  /** Saves what the rules editor produced for a unit: the tree with a minimum XP, the flat rule otherwise. */
+  saveUnitRules(
+    sectionId: string,
+    choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError);
+    else this.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, onOk, onError);
+  }
+
+  /** Reloads and tells the teacher when a unit rule was saved, or why it was not. */
+  private finishUnitRules(
+    request: Observable<void>,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
+    request.subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+        onError(err);
+      },
+    });
   }
 
   /**

@@ -62,6 +62,8 @@ export class NotificationFiltersComponent {
   /** Categories the user has notifications in, with their counters. */
   readonly categories = input<readonly NotificationCategorySummary[]>([]);
   readonly variant = input<'compact' | 'full'>('full');
+  /** Whether the full version carries its own clear button; a host with a results bar hides it. */
+  readonly showClear = input(true);
 
   /** New filters picked by the user. */
   readonly filtersChange = output<NotificationFilters>();

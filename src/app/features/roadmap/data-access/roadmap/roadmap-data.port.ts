@@ -165,6 +165,20 @@ export abstract class RoadmapDataPort {
   ): Observable<void>;
 
   /**
+   * Replaces the rules of a unit with a rule tree (HU-58) — mirrors PATCH /sections/{sectionId}/rules
+   * with `{ rule }`: units combined with AND / OR plus an optional `minXp` the student also needs.
+   * Only for rules a flat one cannot say; a flat rule keeps using {@link updateSectionRules}. An
+   * empty root without `minXp` clears the rules. Fails with 400 for an invalid `minXp`, a repeated
+   * unit or one of another roadmap, and with 409 if it would close a cycle. The backend refuses
+   * `minXp` with 400 `rule.min-xp-not-enforced` until the gate evaluates it (roadmap PR 268).
+   */
+  abstract updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void>;
+
+  /**
    * Replaces the unlock rules of a node (HU-13) — mirrors PATCH /nodes/{nodeId}/rules: saves the
    * mode and leaves exactly `prerequisiteNodeIds` as the node's prerequisites. Fails with 400 if a
    * prerequisite is not in the same roadmap and with 409 if it would close a cycle.

@@ -15,6 +15,7 @@ describe('InvitationCodeChipComponent', () => {
   }
 
   function stubClipboard(writeText: (text: string) => Promise<void>): void {
+    // defineProperty and not assignment: another spec may leave clipboard read-only.
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   }
 

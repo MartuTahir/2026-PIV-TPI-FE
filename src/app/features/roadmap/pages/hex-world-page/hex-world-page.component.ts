@@ -541,6 +541,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
   // `read` is required: a template ref on a component host resolves to the instance, not the node.
   protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
+  /** Same pair for the unit's node list: Enter or Esc closes it (T-05.4). */
+  protected readonly contentsPanel = viewChild<ElementRef<HTMLElement>>('contentsPanel');
+  private readonly contentsToggle = viewChild('contentsToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
@@ -966,13 +969,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
-    if (e.key === 'Escape' && this.reading()) {
+    // Enter does the same when the focus is not on one of its controls (Finalizar, Releer).
+    if (this.reading() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
       const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
       // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
       if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Same for the challenge panel: Esc leaves it, and so does Enter unless a control inside it
+    // has the focus (an answer option must keep its own Enter).
+    if (this.challenge() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
+      e.preventDefault();
+      this.challenge.set(null);
       return;
     }
     if (
@@ -1011,6 +1022,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.closeShop();
       }
     }
+    // Last, so Enter keeps its world actions (Market) and only leaves the unit's node list when
+    // nothing else took the key. A control inside the list keeps its own Enter (HU-14, T-14.3).
+    if (
+      !e.defaultPrevented &&
+      (e.key === 'Escape' || (e.key === 'Enter' && !onControl)) &&
+      this.contentsOpen()
+    ) {
+      e.preventDefault();
+      this.closeContents();
+    }
   }
 
   /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
@@ -1020,12 +1041,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (hadFocus) this.focusInventoryToggle();
   }
 
+  /** Closes the unit's node list, returning the focus to its toggle only if the list had it. */
+  protected closeContents(): void {
+    const hadFocus = this.contentsPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.contentsOpen.set(false);
+    if (hadFocus) this.focusContentsToggle();
+  }
+
   /**
    * The toggle is a `generic-button`, so the element that can actually take the focus is the
    * native button it wraps. The world keeps the focus in every other case.
    */
   private focusInventoryToggle(): void {
     const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
+  }
+
+  /** Same, for the toggle of the unit's node list. */
+  private focusContentsToggle(): void {
+    const host = this.contentsToggle()?.nativeElement as HTMLElement | undefined;
     if (!host) return;
     if (host.tagName === 'BUTTON') host.focus();
     else host.querySelector('button')?.focus();

@@ -46,6 +46,20 @@ describe('TimeseriesFiltersComponent', () => {
     expect(hints).toEqual(['Fecha en UTC.', 'Fecha en UTC. Rango de hasta 12 meses.']);
   });
 
+  it('bounds each date by the other, so the picker offers no reversed range', () => {
+    const [from, to] = Array.from(host().querySelectorAll<HTMLInputElement>('input[type="date"]'));
+    expect(from.max).toBe('2026-10-12');
+    expect(to.min).toBe('2026-08-01');
+  });
+
+  it('leaves a date unbounded while the other one is empty', () => {
+    fixture.componentRef.setInput('to', '');
+    fixture.detectChanges();
+
+    const from = host().querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(from.hasAttribute('max')).toBe(false);
+  });
+
   it('reports the granularity the admin picks', () => {
     const picked: string[] = [];
     fixture.componentInstance.granularityChange.subscribe(value => picked.push(value));

@@ -13,7 +13,6 @@ describe('IslandDockCardComponent', () => {
     const fixture = TestBed.createComponent(IslandDockCardComponent);
     fixture.componentRef.setInput('section', SECTION);
     fixture.componentRef.setInput('emoji', '🌿');
-    fixture.componentRef.setInput('biomeLabel', 'Pradera');
     fixture.componentRef.setInput('label', 'Entrar');
     fixture.componentRef.setInput('lockedMessage', lockedMessage);
     fixture.detectChanges();
@@ -47,7 +46,6 @@ describe('IslandDockCardComponent', () => {
       const fixture = TestBed.createComponent(IslandDockCardComponent);
       fixture.componentRef.setInput('section', { ...SECTION, modules });
       fixture.componentRef.setInput('emoji', '🌿');
-      fixture.componentRef.setInput('biomeLabel', 'Pradera');
       fixture.componentRef.setInput('label', 'Entrar');
       fixture.componentRef.setInput('total', chests);
       fixture.detectChanges();

@@ -2,6 +2,7 @@
   display: block;
   min-width: 0;
   height: 100%;
+  container-type: inline-size;
 }
 
 .card {
@@ -220,6 +221,24 @@
   min-height: 2rem;
   margin: 0;
   padding: 0;
+}
+
+/* Narrower than a grouped seven-digit price ("2.000.000") beside the button, 348px (a phone): the
+   art column hugs its 64px object and the button drops below the price instead of covering it. */
+@container (width < 21.75rem) {
+  .is-compact.tpi-offer-card {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .is-compact .bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-compact .tpi-offer-cta {
+    grid-row: 3;
+    grid-column: 1;
+    justify-self: end;
+  }
 }
 
 /* Why the buy button is off: the coins missing. */

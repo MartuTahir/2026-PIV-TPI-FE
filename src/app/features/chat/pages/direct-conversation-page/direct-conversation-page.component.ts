@@ -17,6 +17,8 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
+import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChatService } from '../../data-access/chat.service';
@@ -57,12 +59,16 @@ const PRESENCE_OWNER = 'direct-conversation';
       [sendError]="sendError()"
       [muted]="muted()"
       [muteBusy]="muteBusy()"
+      [replyingTo]="replyingTo()"
       (send)="send($event)"
+      (reply)="startReply($event)"
+      (replyCancel)="cancelReply()"
       (retry)="reload()"
       (appeal)="appeals.open($event.id)"
       (mutedChange)="setMuted($event)"
-    />
-    <app-chat-appeal-dock #appeals />
+    >
+      <app-chat-appeal-dock #appeals chatComposerTop />
+    </app-direct-conversation-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -154,6 +160,23 @@ export class DirectConversationPageComponent {
   /** True while a mute change of this conversation is in flight. */
   readonly muteBusy = computed(() => this.mute.isPending(this.roomId()));
 
+  /** How to name the author of an answered message: the viewer reads "Vos" for their own. */
+  private readonly quoteContext = computed<ReplyQuoteContext>(() => ({
+    viewerId: this.actorId(),
+    youLabel: this.i18n.t('chat.reply.you'),
+    nameOf: (userId: string): string | null => this.people.nameOf(userId),
+  }));
+
+  /** Whom the next message answers (HU3/22), for the bar above the text field. */
+  readonly replyingTo = computed<ChatReplyBarTarget | null>(() => {
+    const target = this.channelState.replyTarget();
+    if (!target) {
+      return null;
+    }
+    const quote = quoteOf(referenceTo(target), this.quoteContext());
+    return { authorName: quote.authorName, text: quote.text ?? '' };
+  });
+
   readonly messages = computed<CourseChannelMessage[]>(() =>
     this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
@@ -169,6 +192,8 @@ export class DirectConversationPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
+      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
+      replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
     })),
   );
 
@@ -207,6 +232,15 @@ export class DirectConversationPageComponent {
   private readRouteId(): string | undefined {
     const params = this.route?.snapshot.paramMap;
     return params?.get('conversationId') ?? params?.get('channelId') ?? undefined;
+  }
+
+  /** The person picked "Responder" in a message: the next send answers it. */
+  startReply(message: CourseChannelMessage): void {
+    this.channelState.startReply(message.id);
+  }
+
+  cancelReply(): void {
+    this.channelState.cancelReply();
   }
 
   send(text: string): void {
@@ -271,6 +305,10 @@ export class DirectConversationPageComponent {
     const code = /([A-Z][A-Z_]+)\s*$/.exec(raw.trim())?.[1] ?? '';
     if (code === 'ROOM_CLOSED' || code === 'NOT_ALLOWED') {
       this.forcedReadOnly.set(true);
+      return;
+    }
+    if (code.endsWith('PARENT_NOT_FOUND')) {
+      this.sendError.set(this.i18n.t('chat.reply.parentGone'));
       return;
     }
     this.sendError.set(this.i18n.t('chat.teacherDirect.sendError'));

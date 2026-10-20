@@ -458,18 +458,38 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
           </generic-confirm-modal>
         }
+        @if (discardTarget(); as target) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.discardConfirm.title' | t"
+            [message]="
+              'practicalAuthoringV2.discardConfirm.message.' + target
+                | t: { count: headerPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.discardConfirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.discardConfirm.cancel' | t"
+            (confirmed)="confirmDiscard()"
+            (cancelled)="cancelDiscard()"
+          >
+            <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
+          </generic-confirm-modal>
+        }
         @if (pendingLeave()) {
           <generic-confirm-modal
             destructive
             [open]="true"
-            [title]="'practicalAuthoringV2.rubricLeave.title' | t"
-            [message]="'practicalAuthoringV2.rubricLeave.description' | t"
-            [confirmLabel]="'practicalAuthoringV2.rubricLeave.confirm' | t"
-            [cancelLabel]="'practicalAuthoringV2.rubricLeave.stay' | t"
+            [title]="'practicalAuthoringV2.unsavedLeave.title' | t"
+            [message]="
+              'practicalAuthoringV2.unsavedLeave.message.' + leaveScope()
+                | t: { files: pendingChanges(), rubric: rubricPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.unsavedLeave.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.unsavedLeave.stay' | t"
             (confirmed)="confirmLeave()"
             (cancelled)="cancelLeave()"
           >
-            <p>{{ 'practicalAuthoringV2.rubricLeave.warning' | t }}</p>
+            <p>{{ 'practicalAuthoringV2.unsavedLeave.warning.' + leaveScope() | t }}</p>
           </generic-confirm-modal>
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
@@ -530,6 +550,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
   /** What a held-back departure was heading to: another URL or another tab of this page. */
   readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  /** What the header Cancel is about to discard while its confirmation is open. */
+  readonly discardTarget = signal<'files' | 'rubric' | null>(null);
+  /**
+   * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
+   * the leave guard lets that navigation through.
+   */
   private leaveConfirmed = false;
   /**
    * The calibration panel mounts the first time its tab opens and then stays mounted (hidden),
@@ -731,6 +757,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   /** The header acts on the rubric while its tab is open and on the files otherwise. */
   private readonly onRubric = computed(() => this.activeTab() === 'rubric');
+  /** Edits of the rubric not saved yet, as the rubric tab counts them. */
+  readonly rubricPending = computed(() => this.rubricTab()?.pendingChanges() ?? 0);
+  /**
+   * The one condition behind every leave notice: unsaved files, unsaved rubric edits, or a save
+   * still in flight, which is not over until the backend answers.
+   */
+  readonly hasUnsavedChanges = computed(
+    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.saving(),
+  );
+  /**
+   * What the confirmation tells the student is at stake. Leaving for another tab only loses the
+   * rubric, because the files live in this page; leaving the page loses whatever is unsaved.
+   */
+  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'saving'>(() => {
+    const pending = this.pendingLeave();
+    if (pending && 'tab' in pending) return 'rubric';
+    const files = this.isDirty();
+    const rubric = this.rubricDirty();
+    if (files && rubric) return 'both';
+    if (rubric) return 'rubric';
+    return files ? 'files' : 'saving';
+  });
   readonly headerDirty = computed(() => (this.onRubric() ? this.rubricDirty() : this.isDirty()));
   readonly headerPending = computed(() =>
     this.onRubric() ? (this.rubricTab()?.pendingChanges() ?? 0) : this.pendingChanges(),
@@ -758,10 +806,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   constructor() {
-    // The browser asks before the tab is closed or reloaded with an unsaved rubric. In-app
-    // navigation is covered by the leave guard and the tab switch by selectTab.
+    // The browser asks before the tab is closed or reloaded with unsaved changes. In-app
+    // navigation is covered by the leave guard and the rubric tab switch by selectTab.
     effect(onCleanup => {
-      if (!this.rubricDirty() || typeof window === 'undefined') return;
+      if (!this.hasUnsavedChanges() || typeof window === 'undefined') return;
       const handler = (event: BeforeUnloadEvent): void => {
         event.preventDefault();
         event.returnValue = '';
@@ -825,10 +873,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.toast.info(this.i18n.t('practicalAuthoringV2.setupRequired'));
       const context = this.authoringContext();
       const navigation = Object.keys(context).length
-        ? this.router.navigate(['/challenges/practical/setup', id], {
-            queryParams: { ...context },
-          })
-        : this.router.navigate(['/challenges/practical/setup', id]);
+        ? this.runUnguarded(() =>
+            this.router.navigate(['/challenges/practical/setup', id], {
+              queryParams: { ...context },
+            }),
+          )
+        : this.runUnguarded(() => this.router.navigate(['/challenges/practical/setup', id]));
       void navigation.catch(() => undefined);
     });
     // An inline challenge (bug hunting, code completion) is authored with its
@@ -846,19 +896,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         return;
       }
       this.redirectedChallengeId = id;
-      void this.router
-        .navigate(['/challenges/practical/setup', id], {
+      void this.runUnguarded(() =>
+        this.router.navigate(['/challenges/practical/setup', id], {
           replaceUrl: true,
           ...(Object.keys(this.authoringContext()).length
             ? { queryParams: { ...this.authoringContext() } }
             : {}),
-        })
-        .catch(() => undefined);
+        }),
+      ).catch(() => undefined);
     });
   }
 
   selectTab(id: string): void {
-    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdForRubric({ tab: id })) {
+    if (this.activeTab() === 'rubric' && id !== 'rubric' && this.holdTab(id)) {
       this.shownTab.set('rubric');
       return;
     }
@@ -871,9 +921,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.shownTab.set(this.activeTab());
   }
 
+  /**
+   * The header Cancel drops every unsaved change of the files (and their local draft) or of the
+   * rubric, so it only asks for confirmation; nothing is discarded until it is accepted.
+   */
   cancelHeader(): void {
-    if (this.onRubric()) this.rubricTab()?.discardChanges();
-    else this.cancelChanges();
+    if (!this.headerDirty() || this.headerSaving()) return;
+    this.discardTarget.set(this.onRubric() ? 'rubric' : 'files');
+  }
+
+  /** Discards what the confirmation named: the rubric edits or the file changes. */
+  confirmDiscard(): void {
+    const target = this.discardTarget();
+    this.discardTarget.set(null);
+    if (target === 'rubric') this.rubricTab()?.discardChanges();
+    else if (target === 'files') this.cancelChanges();
+  }
+
+  /** Keeps every unsaved change; focus goes back to the Cancel button. */
+  cancelDiscard(): void {
+    this.discardTarget.set(null);
   }
 
   saveHeader(): void {
@@ -882,41 +949,55 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Asked by the route guard before any navigation leaves the page. Unsaved rubric edits hold it
-   * back and open the confirmation; the files keep their own local draft and do not.
+   * Asked by the route guard before any navigation leaves the page. Any unsaved change (files or
+   * rubric) holds it back and opens the confirmation. The page's own redirects pass through.
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
-    return !this.holdForRubric({ url: targetUrl });
+    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+    if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
+    return false;
   }
 
-  /** Leaves through the held-back navigation or tab switch, dropping the rubric edits. */
+  /** Leaves through the held-back navigation or tab switch, dropping what was not saved. */
   confirmLeave(): void {
     const pending = this.pendingLeave();
     this.pendingLeave.set(null);
     if (!pending) return;
-    this.leaveConfirmed = true;
     if ('tab' in pending) {
+      this.leaveConfirmed = true;
       this.selectTab(pending.tab);
       this.leaveConfirmed = false;
       return;
     }
-    // The flag clears once the resumed navigation settles, so a second guard run inside the
-    // same navigation still sees it.
-    void this.router.navigateByUrl(pending.url).finally(() => {
-      this.leaveConfirmed = false;
-    });
+    void this.runUnguarded(() => this.router.navigateByUrl(pending.url));
   }
 
-  /** Stays on the page; the rubric edits are untouched. */
+  /** Stays on the page; nothing that was edited is touched. */
   cancelLeave(): void {
     this.pendingLeave.set(null);
   }
 
-  private holdForRubric(target: { url: string } | { tab: string }): boolean {
+  /**
+   * Leaving the rubric tab destroys it, so only unsaved rubric edits hold a tab switch. The files
+   * live in this page and survive any switch.
+   */
+  private holdTab(id: string): boolean {
     if (this.leaveConfirmed || !this.rubricDirty()) return false;
-    if (!this.pendingLeave()) this.pendingLeave.set(target);
+    if (!this.pendingLeave()) this.pendingLeave.set({ tab: id });
     return true;
+  }
+
+  /**
+   * Runs a navigation the page starts itself (a confirmed departure or a redirect) without the
+   * leave guard asking. The flag clears once it settles, so a second guard run inside the same
+   * navigation still sees it.
+   */
+  private runUnguarded(navigate: () => Promise<boolean>): Promise<boolean> {
+    this.leaveConfirmed = true;
+    return navigate().finally(() => {
+      this.leaveConfirmed = false;
+    });
   }
   selectFile(path: string): void {
     if (!this.draftFiles().some(file => file.path === path)) return;
