@@ -132,7 +132,9 @@ describe('FieldHelpService', () => {
 
     const example = help.steps('scoreRounding')[1];
     expect(example).toContain('el redondeo estándar sube a 71 y aprueba al superar el mínimo');
-    expect(example).toContain("'Hacia abajo' deja la nota en 70 y no alcanza para aprobar");
+    expect(example).toContain(
+      "'Hacia abajo' deja la nota en 70 y, con la regla por defecto, no alcanza para aprobar",
+    );
   });
 
   it('tells the retries ceiling as its own last step', () => {
