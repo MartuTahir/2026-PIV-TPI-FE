@@ -130,6 +130,14 @@
         {{ feedback.message }}
       </generic-callout>
     }
+    @if (archiveFeedback(); as feedback) {
+      <generic-callout
+        [tone]="feedback.tone"
+        [attr.role]="feedback.tone === 'danger' ? 'alert' : 'status'"
+      >
+        {{ feedback.message }}
+      </generic-callout>
+    }
   </div>
 
   <p class="visually-hidden" aria-live="polite">
@@ -218,11 +226,11 @@
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
               (preview)="openDrawerDetails($event)"
-              (publish)="publishChallenge($event)"
+              (publish)="requestPublish($event)"
               (remove)="openDelete($event)"
               (content)="openContent($event)"
               (share)="onShare($event)"
-              (unshare)="onUnshare($event)"
+              (unshare)="requestUnshare($event)"
               (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
@@ -275,7 +283,7 @@
               (save)="saveFromPanel($event)"
               (closed)="closeDrawer(true)"
               (retryVersions)="versionsResource.reload()"
-              (publish)="publishChallenge($event)"
+              (publish)="requestPublish($event)"
               (content)="openContent($event)"
               (openFull)="openDetail($event)"
               (remove)="openDelete($event)"
@@ -311,7 +319,35 @@
       [(open)]="isDeleteModalOpen"
       [challengeId]="item.id"
       [challengeTitle]="item.title"
+      (confirmed)="onArchiveStarted()"
+      (cancelled)="onArchiveCancelled()"
       (deleted)="onChallengeDeleted()"
+      (failed)="onArchiveFailed($event)"
+    />
+  }
+
+  @if (publishCandidate(); as item) {
+    <generic-confirm-modal
+      [(open)]="isPublishConfirmOpen"
+      [title]="'challengeForm.publishConfirm.title' | t: { title: item.title }"
+      [message]="'challengeForm.publishConfirm.message' | t"
+      [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
+      [cancelLabel]="'challengeForm.cancel' | t"
+      (confirmed)="confirmPublish()"
+      (cancelled)="dismissPublish()"
+    />
+  }
+
+  @if (unshareCandidate(); as item) {
+    <generic-confirm-modal
+      destructive
+      [(open)]="isUnshareConfirmOpen"
+      [title]="'teacherCatalog.sharing.confirmWithdraw.title' | t: { title: item.title }"
+      [message]="'teacherCatalog.sharing.confirmWithdraw.message' | t"
+      [confirmLabel]="'teacherCatalog.sharing.confirmWithdraw.confirm' | t"
+      [cancelLabel]="'challengeForm.cancel' | t"
+      (confirmed)="confirmUnshare()"
+      (cancelled)="dismissUnshare()"
     />
   }
 </section>
