@@ -5641,7 +5641,29 @@
         "empty": "No hay consumo en el rango",
         "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
-        "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+        "view": {
+          "label": "Ver como",
+          "chart": "Gráfico",
+          "table": "Tabla"
+        },
+        "legend": {
+          "label": "Referencias del gráfico",
+          "closed": "el período terminó y suma todos sus días.",
+          "partial": "el período sigue en curso: su monto todavía puede crecer.",
+          "clipped": "el período empieza o termina fuera del rango y solo suma los días de adentro.",
+          "upcoming": "el período todavía no empezó: su cero no es un resultado cerrado."
+        },
+        "table": {
+          "columns": {
+            "period": "Período",
+            "cost": "Costo exacto",
+            "calls": "Llamadas",
+            "average": "Costo por llamada",
+            "tokensIn": "Tokens de entrada",
+            "tokensOut": "Tokens de salida",
+            "status": "Estado"
+          }
+        },
         "showDetail": "Ver detalle",
         "hideDetail": "Ocultar detalle",
         "detail": {
