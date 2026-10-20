@@ -2,7 +2,6 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpResourceRef } from '@angular/common/http';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Signal, signal, WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -132,7 +131,6 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
         { provide: AppealsService, useValue: appealsService },
         { provide: ChatReportsService, useValue: reportsService },
         { provide: TokenStoreService, useValue: stubTokenStore(isAuthorized) },
-        provideSpanishI18n(),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -475,6 +473,7 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
     component.onAcceptReport(sampleReport);
 
     const resolveResult: ResolveReportResult = {
+      incidentId: 'rep-1',
       reportId: 'rep-1',
       status: 'ACCEPTED',
       resolvedAt: '2026-10-19T14:30:00Z',

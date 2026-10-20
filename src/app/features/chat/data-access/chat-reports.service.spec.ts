@@ -9,12 +9,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import type {
-  ChatReportCreatedResponse,
-  CreateChatReportPayload,
-  ProfessorReportQueueItem,
-  ResolveReportPayload,
-  ResolveReportResult,
+import {
+  type ChatReportCreatedResponse,
+  type CreateChatReportPayload,
+  type ProfessorReportQueueItem,
+  type ResolveReportPayload,
+  type ResolveReportResult,
+  readReportQueue,
 } from './chat-reports.models';
 import { ChatReportsService } from './chat-reports.service';
 
@@ -81,8 +82,9 @@ class HttpGenericServiceStub {
     this.patchEndpoint = endpoint;
     this.patchBody = body;
     const result: ResolveReportResult = {
+      incidentId: 'rep-1',
       reportId: 'rep-1',
-      status: 'ACCEPTED',
+      status: 'RESUELTO',
       resolvedAt: '2026-10-19T19:00:00Z',
     };
     return of(result as unknown as T);
@@ -118,16 +120,14 @@ describe('ChatReportsService', () => {
     expect(result?.status).toBe('PENDING');
   });
 
-  it('declares reactive resource targeting GET /notifications/chat/professor/courses/:courseId/reports', () => {
+  it('declares reactive resource targeting GET /notifications/chat/courses/:courseId/retained?status=ABIERTO', () => {
     const courseId = signal<string | null>('course-101');
-    const status = signal<string>('PENDING');
+    const status = signal<string>('ABIERTO');
 
     service.getReportsResource(courseId, status);
 
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe(
-      '/notifications/chat/professor/courses/course-101/reports?status=PENDING',
-    );
+    expect(request.url).toBe('/notifications/chat/courses/course-101/retained?status=ABIERTO');
   });
 
   it('returns undefined from resource requestFn when courseId is null', () => {
@@ -139,7 +139,7 @@ describe('ChatReportsService', () => {
     expect(request).toBeUndefined();
   });
 
-  it('executes resolveReport PATCH mutation to /notifications/chat/incidents/:id/resolve with compatible payload', () => {
+  it('executes resolveReport PATCH mutation to /notifications/chat/incidents/:id/resolve with notes payload', () => {
     const payload: ResolveReportPayload = {
       resolution: 'ACCEPTED',
       comment: 'Infracción confirmada.',
@@ -152,13 +152,50 @@ describe('ChatReportsService', () => {
 
     expect(httpStub.patchEndpoint).toBe('/notifications/chat/incidents/rep-1/resolve');
     expect(httpStub.patchBody).toEqual({
-      resolution: 'ACCEPTED',
-      comment: 'Infracción confirmada.',
       notes: 'Infracción confirmada.',
       resolutionNotes: 'Infracción confirmada.',
     });
     expect(result?.reportId).toBe('rep-1');
-    expect(result?.status).toBe('ACCEPTED');
+    expect(result?.incidentId).toBe('rep-1');
+    expect(result?.status).toBe('RESUELTO');
+  });
+});
+
+describe('readReportQueue parsing', () => {
+  it('parses Spring Data Page with retained incidents into queue items', () => {
+    const springPage = {
+      content: [
+        {
+          incident_id: 'inc-100',
+          course_id: 'course-101',
+          channel_id: 'chan-200',
+          origin_message_id: 'msg-300',
+          reason: 'USER_REPORT',
+          severity: 'HIGH',
+          report_reason: 'HARASSMENT',
+          status: 'ABIERTO',
+          opened_at: '2026-10-20T12:00:00Z',
+          resolved_at: null,
+          resolved_by: null,
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+    };
+
+    const parsed = readReportQueue(springPage);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].reportId).toBe('inc-100');
+    expect(parsed[0].messageId).toBe('msg-300');
+    expect(parsed[0].reasonCategory).toBe('HARASSMENT');
+    expect(parsed[0].status).toBe('PENDING');
+    expect(parsed[0].llmEvaluation?.severity).toBe('HIGH');
+  });
+
+  it('returns empty array when given non-object or empty content', () => {
+    expect(readReportQueue(null)).toEqual([]);
+    expect(readReportQueue({})).toEqual([]);
+    expect(readReportQueue({ content: [] })).toEqual([]);
   });
 });
 
@@ -227,22 +264,27 @@ describe('ChatReportsService HTTP wire integration', () => {
     const req = http.expectOne('/api/notifications/chat/incidents/inc-999/resolve');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
-      resolution: 'REJECTED',
-      comment: 'Falso positivo, desestimado.',
       notes: 'Falso positivo, desestimado.',
       resolution_notes: 'Falso positivo, desestimado.',
     });
 
     req.flush({
-      report_id: 'inc-999',
-      status: 'REJECTED',
+      incident_id: 'inc-999',
+      course_id: 'course-101',
+      channel_id: 'chan-1',
+      status: 'RESUELTO',
       resolved_at: '2026-10-20T12:05:00Z',
+      resolution_notes: 'Falso positivo, desestimado.',
     });
 
     expect(result).toEqual({
+      incidentId: 'inc-999',
       reportId: 'inc-999',
-      status: 'REJECTED',
+      courseId: 'course-101',
+      channelId: 'chan-1',
+      status: 'RESUELTO',
       resolvedAt: '2026-10-20T12:05:00Z',
+      resolutionNotes: 'Falso positivo, desestimado.',
     });
   });
 });

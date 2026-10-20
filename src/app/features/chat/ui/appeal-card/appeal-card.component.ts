@@ -33,49 +33,49 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-appeal-card',
   standalone: true,
-   imports: [DatePipe, GenericBadge, GenericButton, TPipe, ResolvedPersonNameComponent],
+  imports: [DatePipe, GenericBadge, GenericButton, TPipe, ResolvedPersonNameComponent],
   template: `
     <article class="appeal-card" role="article" [attr.aria-label]="cardAriaLabel()">
       <!-- Card Header: Student details, legajo and timestamp -->
       <header class="appeal-card-header">
-            <div class="appeal-card-student-info">
-              <div class="appeal-card-avatar" aria-hidden="true">
-                {{ studentInitials() }}
-              </div>
-              <div>
-                <span class="appeal-card-section-label">
-                  {{ 'chat.moderationQueue.author' | t }}
-                </span>
-                <h3 class="appeal-card-student-name">
-                  @if (placeholderName()) {
-                    <app-resolved-person-name
-                      [userId]="appeal().studentId"
-                      [fallback]="appeal().studentName"
-                    />
-                  } @else {
-                    {{ appeal().studentName }}
-                  }
-                </h3>
-                <span class="appeal-card-legajo">
-                  {{ 'chat.moderationQueue.studentLegajo' | t: { legajo: appeal().studentLegajo } }}
-                </span>
-              </div>
-            </div>
+        <div class="appeal-card-student-info">
+          <div class="appeal-card-avatar" aria-hidden="true">
+            {{ studentInitials() }}
+          </div>
+          <div>
+            <span class="appeal-card-section-label">
+              {{ 'chat.moderationQueue.author' | t }}
+            </span>
+            <h3 class="appeal-card-student-name">
+              @if (placeholderName()) {
+                <app-resolved-person-name
+                  [userId]="appeal().studentId"
+                  [fallback]="appeal().studentName"
+                />
+              } @else {
+                {{ appeal().studentName }}
+              }
+            </h3>
+            <span class="appeal-card-legajo">
+              {{ 'chat.moderationQueue.studentLegajo' | t: { legajo: appeal().studentLegajo } }}
+            </span>
+          </div>
+        </div>
 
-            <div class="appeal-card-meta">
-              <time class="appeal-card-date" [attr.datetime]="appeal().createdAt">
-                {{ appeal().createdAt | date: 'dd/MM/yyyy HH:mm' }}
-              </time>
-              <div class="appeal-card-badges">
-                <generic-badge tone="secondary" appearance="outline" size="sm">
-                  {{ appeal().detectedCategory }}
-                </generic-badge>
-                <generic-badge [tone]="severityTone()" appearance="soft" size="sm">
-                  {{ severityLabel() }}
-                </generic-badge>
-              </div>
-            </div>
-          </header>
+        <div class="appeal-card-meta">
+          <time class="appeal-card-date" [attr.datetime]="appeal().createdAt">
+            {{ appeal().createdAt | date: 'dd/MM/yyyy HH:mm' }}
+          </time>
+          <div class="appeal-card-badges">
+            <generic-badge tone="secondary" appearance="outline" size="sm">
+              {{ appeal().detectedCategory }}
+            </generic-badge>
+            <generic-badge [tone]="severityTone()" appearance="soft" size="sm">
+              {{ severityLabel() }}
+            </generic-badge>
+          </div>
+        </div>
+      </header>
 
       <!-- Main Content: Blocked message & student justification -->
       <div class="appeal-card-content">
@@ -183,27 +183,27 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
       </section>
 
       <!-- Action Footer: Aceptar / Rechazar -->
- <footer class="appeal-card-actions">
-            <generic-button
-              variant="success"
-              size="md"
-              type="button"
-              [ariaExpanded]="activeAction() === 'ACCEPTED'"
-              (click)="onAccept()"
-            >
-              {{ 'chat.moderationQueue.actionAllow' | t }}
-            </generic-button>
+      <footer class="appeal-card-actions">
+        <generic-button
+          variant="success"
+          size="md"
+          type="button"
+          [ariaExpanded]="activeAction() === 'ACCEPTED'"
+          (click)="onAccept()"
+        >
+          {{ 'chat.moderationQueue.actionAllow' | t }}
+        </generic-button>
 
-            <generic-button
-              variant="danger"
-              size="md"
-              type="button"
-              [ariaExpanded]="activeAction() === 'REJECTED'"
-              (click)="onReject()"
-            >
-              {{ 'chat.moderationQueue.actionKeepBlocked' | t }}
-            </generic-button>
-          </footer>
+        <generic-button
+          variant="danger"
+          size="md"
+          type="button"
+          [ariaExpanded]="activeAction() === 'REJECTED'"
+          (click)="onReject()"
+        >
+          {{ 'chat.moderationQueue.actionKeepBlocked' | t }}
+        </generic-button>
+      </footer>
 
       <!-- Verdict form, opened in place by the page when a verdict is picked (T06). -->
       <ng-content />

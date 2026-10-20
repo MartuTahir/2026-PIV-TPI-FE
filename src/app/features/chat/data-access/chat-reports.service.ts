@@ -1,14 +1,17 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
-import type {
-  ChatReportCreatedResponse,
-  CreateChatReportPayload,
-  ProfessorReportQueueItem,
-  ResolveReportPayload,
-  ResolveReportResult,
+import {
+  type ChatReportCreatedResponse,
+  type CreateChatReportPayload,
+  type ProfessorReportQueueItem,
+  type ResolveReportPayload,
+  type ResolveReportResult,
+  type RetainedIncidentDetailResponse,
+  readReportQueue,
 } from './chat-reports.models';
 
 const NOTIFICATIONS_CHAT_API = '/notifications/chat';
@@ -39,50 +42,81 @@ export class ChatReportsService {
   }
 
   /**
-   * Declarative reactive resource fetching reported messages for a course.
+   * Declarative reactive resource fetching retained reports/incidents for a course.
    * Automatically re-fetches whenever `courseId` or `status` signal modifies.
    *
+   * Calls GET /api/notifications/chat/courses/{courseId}/retained?status=ABIERTO
+   * Note: Backend accepts status=ABIERTO or status=RESUELTO (returns 400 on PENDING).
+   *
    * @param courseId Reactive course UUID signal.
-   * @param status Reactive status filter signal (defaults to PENDING).
+   * @param status Reactive status filter signal (defaults to ABIERTO).
    * @returns HttpResourceRef with the report list and reactive status.
    */
   getReportsResource(
     courseId: Signal<string | null>,
-    status: Signal<string> = signal('PENDING'),
+    status: Signal<string> = signal('ABIERTO'),
   ): HttpResourceRef<ProfessorReportQueueItem[] | undefined> {
-    return this.http.resource<ProfessorReportQueueItem[]>(() => {
-      const id = courseId();
-      if (!id) {
-        return undefined;
-      }
-      return {
-        url: `${NOTIFICATIONS_CHAT_API}/professor/courses/${id}/reports?status=${status()}`,
-      };
-    });
+    return this.http.resource<ProfessorReportQueueItem[]>(
+      () => {
+        const id = courseId();
+        if (!id) {
+          return undefined;
+        }
+        return {
+          url: `${NOTIFICATIONS_CHAT_API}/courses/${id}/retained?status=${status()}`,
+        };
+      },
+      { parse: readReportQueue },
+    );
   }
 
   /**
    * Submits a professor verdict for a reported message incident.
    * PATCH /api/notifications/chat/incidents/{incidentId}/resolve
-   * Sends both `resolution` and `notes`/`resolutionNotes` to maintain compatibility with backend contracts.
+   * Sends `notes` and `resolutionNotes` matching ResolveChatIncidentRequest.
    *
    * @param incidentId Unique report or incident identifier.
-   * @param payload Verdict payload containing resolution (ACCEPTED / REJECTED) and comment.
+   * @param payload Verdict payload containing resolution and optional notes/comment.
    * @returns Observable with the resolution result.
    */
   resolveReport(
     incidentId: string,
     payload: ResolveReportPayload,
   ): Observable<ResolveReportResult> {
-    const body: ResolveReportPayload = {
-      resolution: payload.resolution,
-      comment: payload.comment,
-      notes: payload.notes ?? payload.comment,
-      resolutionNotes: payload.resolutionNotes ?? payload.comment,
+    const notes = payload.notes ?? payload.comment;
+    const body: { notes?: string; resolutionNotes?: string } = {
+      ...(notes ? { notes, resolutionNotes: notes } : {}),
     };
-    return this.http.patch<ResolveReportResult, ResolveReportPayload>(
-      `${NOTIFICATIONS_CHAT_API}/incidents/${incidentId}/resolve`,
-      body,
+
+    return this.http
+      .patch<ResolveReportResult, { notes?: string; resolutionNotes?: string }>(
+        `${NOTIFICATIONS_CHAT_API}/incidents/${incidentId}/resolve`,
+        body,
+      )
+      .pipe(
+        map(res => ({
+          ...res,
+          incidentId: res.incidentId ?? incidentId,
+          reportId: res.reportId ?? res.incidentId ?? incidentId,
+          status: res.status ?? 'RESUELTO',
+        })),
+      );
+  }
+
+  /**
+   * Retrieves detailed incident view with retained origin and surrounding context messages.
+   * GET /api/notifications/chat/courses/{courseId}/retained/{incidentId}
+   *
+   * @param courseId Associated course UUID.
+   * @param incidentId Associated incident UUID.
+   * @returns Observable with detailed retained incident response.
+   */
+  getIncidentDetail(
+    courseId: string,
+    incidentId: string,
+  ): Observable<RetainedIncidentDetailResponse> {
+    return this.http.get<RetainedIncidentDetailResponse>(
+      `${NOTIFICATIONS_CHAT_API}/courses/${courseId}/retained/${incidentId}`,
     );
   }
 }

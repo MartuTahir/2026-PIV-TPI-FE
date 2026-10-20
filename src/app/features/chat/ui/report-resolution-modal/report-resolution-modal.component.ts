@@ -242,9 +242,12 @@ export class ReportResolutionModalComponent {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
+    const comment = this.comment().trim() || undefined;
     const payload: ResolveReportPayload = {
       resolution: verdict,
-      comment: this.comment().trim() || undefined,
+      comment,
+      notes: comment,
+      resolutionNotes: comment,
     };
 
     this.reportsService.resolveReport(reportItem.reportId, payload).subscribe({
