@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, model, signal } f
 
 import { GenericDrawer, type GenericTabItem, GenericTabs } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 export type GuideTabId = 'telegram' | 'discord' | 'personal' | 'alerts';
@@ -13,7 +14,7 @@ export type GuideTabId = 'telegram' | 'discord' | 'personal' | 'alerts';
 @Component({
   selector: 'app-notification-guide-drawer',
   standalone: true,
-  imports: [GenericDrawer, GenericTabs, TPipe],
+  imports: [GenericDrawer, GenericTabs, OverlayFocusDirective, TPipe],
   templateUrl: './notification-guide-drawer.component.html',
   styleUrl: './notification-guide-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
