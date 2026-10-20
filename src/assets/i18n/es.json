@@ -4050,7 +4050,8 @@
       "auctionDescription": "Cuando haya una subasta en este curso, la vas a encontrar acá.",
       "communityDescription": "Juntá monedas con tu curso para desbloquear objetos que ayudan a todos.",
       "chestsDescription": "Abrí cofres con tus monedas y descubrí qué objetos te tocan.",
-      "comingSoon": "Próximamente"
+      "comingSoon": "Próximamente",
+      "viewGoals": "Ver metas"
     },
     "orders": {
       "statusLabel": "Estado",
@@ -4385,6 +4386,173 @@
         "cannotAddMaxPerStudent": "No se puede restringir el tope por estudiante cuando la meta ya tiene aportes.",
         "maxPerStudentOnlyUpward": "El tope por estudiante solo puede aumentarse en una meta con aportes.",
         "rewardCustomDescriptionRequired": "Falta la descripción del ítem de la plantilla."
+      },
+      "student": {
+        "title": "Metas del curso",
+        "subtitle": "Juntá monedas con tu curso para desbloquear un beneficio. Cada alumno decide si aporta y cuánto.",
+        "backToHub": "Volver al mercado del curso",
+        "backToGoals": "Volver a las metas",
+        "loading": "Cargando las metas...",
+        "loadingDetail": "Cargando la meta...",
+        "loadFailedTitle": "No pudimos cargar las metas",
+        "loadFailedDetailTitle": "No pudimos cargar la meta",
+        "loadFailed": "Probá de nuevo en unos segundos.",
+        "retry": "Reintentar",
+        "notFoundTitle": "No encontramos esta meta",
+        "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
+        "tabs": {
+          "inProgress": "Abiertas",
+          "finished": "Terminadas"
+        },
+        "empty": {
+          "inProgressTitle": "No hay metas abiertas",
+          "inProgressDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá.",
+          "finishedTitle": "Todavía no hay metas terminadas",
+          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas."
+        },
+        "status": {
+          "OPEN": "Abierta",
+          "SETTLING": "Confirmando cobro",
+          "FORFEITING": "Cerrando",
+          "FUNDED": "Cumplida",
+          "FAILED": "No alcanzada",
+          "CANCELLED": "Cancelada",
+          "DRAFT": "Borrador"
+        },
+        "benefitType": {
+          "ITEM": "Ítem para quienes aportan",
+          "EXTERNAL": "Beneficio para el curso"
+        },
+        "mode": {
+          "FREE": "Monto libre",
+          "FIXED": "Cuota fija"
+        },
+        "progress": "{{ confirmed }} de {{ target }} monedas",
+        "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
+        "progressLabel": "Progreso de la meta",
+        "contributors": "{{ count }} aportantes",
+        "closesAt": "Cierra el {{ date }}",
+        "closedAt": "Cerró el {{ date }}",
+        "remaining": {
+          "days": "quedan {{ count }} días",
+          "oneDay": "queda 1 día",
+          "hours": "quedan {{ count }} h",
+          "lessThanHour": "queda menos de 1 h"
+        },
+        "table": {
+          "title": "Meta",
+          "status": "Estado",
+          "progress": "Progreso",
+          "contributors": "Aportantes",
+          "closesAt": "Cierre",
+          "actions": "Acciones"
+        },
+        "card": {
+          "myContribution": "Tu aporte: {{ amount }} monedas",
+          "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
+          "viewDetail": "Ver meta",
+          "viewDetailFor": "Ver la meta {{ title }}"
+        },
+        "detail": {
+          "benefitTitle": "Beneficio",
+          "benefitItemNote": "Si se cumple la meta, cada alumno que aportó recibe una unidad de este ítem.",
+          "benefitExternalNote": "Si se cumple la meta, el profesor entrega este beneficio por su cuenta.",
+          "progressTitle": "Progreso",
+          "rulesTitle": "Reglas de aporte",
+          "rules": {
+            "modeFree": "Monto libre: aportás lo que quieras y podés sumar más después.",
+            "modeFixed": "Cuota fija: cada alumno aporta {{ amount }} monedas, una sola vez.",
+            "minContribution": "Tu primer aporte tiene que ser de al menos {{ amount }} monedas.",
+            "maxPerStudent": "Podés aportar hasta {{ amount }} monedas en total.",
+            "lastPaysRemainder": "Si falta menos que tu aporte, pagás solo lo que falta para completar la meta.",
+            "noWithdraw": "Los aportes no se pueden retirar.",
+            "onFailureRefund": "Si la meta no se completa antes del {{ date }}, te devolvemos las monedas.",
+            "onFailureForfeit": "Si la meta no se completa antes del {{ date }}, perdés las monedas que aportaste."
+          },
+          "mineTitle": "Tu aporte",
+          "mine": {
+            "confirmed": "Confirmado",
+            "pending": "En proceso",
+            "allowance": "Podés aportar hasta",
+            "coins": "{{ amount }} monedas"
+          },
+          "terminal": {
+            "settlingTitle": "La meta llegó al monto",
+            "settlingDescription": "Estamos confirmando el cobro de los aportes. En unos minutos se actualiza.",
+            "forfeitingTitle": "La meta no llegó al monto",
+            "forfeitingDescription": "Estamos cerrando la meta. Según sus reglas, las monedas aportadas se pierden.",
+            "fundedTitle": "¡Meta cumplida!",
+            "fundedItemContributor": "Como aportaste, el ítem se acredita en tu inventario.",
+            "fundedItemNonContributor": "El ítem es solo para quienes aportaron.",
+            "fundedExternal": "El profesor va a coordinar la entrega de «{{ title }}».",
+            "failedTitle": "La meta no llegó al monto",
+            "failedRefundContributor": "Te devolvimos las monedas que aportaste.",
+            "failedForfeitContributor": "Según las reglas de la meta, perdiste las monedas que aportaste.",
+            "failedRefundGeneric": "Las monedas aportadas se devolvieron.",
+            "failedForfeitGeneric": "Según las reglas de la meta, las monedas aportadas se perdieron.",
+            "cancelledTitle": "Meta cancelada",
+            "cancelledContributor": "El profesor canceló la meta y te devolvimos las monedas que aportaste.",
+            "cancelledGeneric": "El profesor canceló la meta. A quienes aportaron se les devolvió todo."
+          }
+        },
+        "contribute": {
+          "amountLabel": "Monedas a aportar",
+          "amountHint": "Podés aportar hasta {{ cap }} monedas.",
+          "amountHintMinimum": "Podés aportar entre {{ min }} y {{ cap }} monedas.",
+          "clamped": "Lo ajustamos a {{ amount }} monedas, lo máximo que podés aportar ahora.",
+          "errors": {
+            "required": "Escribí cuántas monedas querés aportar.",
+            "belowMinimum": "Tu primer aporte tiene que ser de al menos {{ min }} monedas.",
+            "goalAlreadyFunded": "La meta ya se completó, así que no hace falta que aportes.",
+            "goalNotOpen": "La meta ya no recibe aportes.",
+            "contributionInProgress": "Ya tenés un aporte en proceso. Esperá a que se confirme para aportar de nuevo.",
+            "contributionAboveStudentMax": "Ya llegaste al tope de aporte por alumno.",
+            "fixedContributionAlreadyMade": "Ya pagaste tu cuota en esta meta.",
+            "contributionBelowMinimum": "Tu primer aporte no llega al mínimo de la meta. Aumentá el monto y probá de nuevo.",
+            "goalNotFound": "No encontramos esta meta. Puede que la hayan borrado.",
+            "idempotencyConflict": "No pudimos registrar el aporte. Probá de nuevo.",
+            "uncertain": "No sabemos si tu aporte llegó. Reintentá: si ya se había registrado, no se cobra dos veces.",
+            "generic": "No pudimos hacer el aporte. Probá de nuevo en unos segundos."
+          },
+          "fixed": "Tu aporte es de {{ amount }} monedas.",
+          "fixedRemainder": "Tu aporte es de {{ amount }} monedas (lo que falta).",
+          "submit": "Aportar",
+          "submitAmount": "Aportar {{ amount }} monedas",
+          "submitting": "Aportando...",
+          "blocked": {
+            "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
+            "fixedPaid": "Ya pagaste tu cuota.",
+            "maxReached": "Llegaste al tope de aporte por alumno.",
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+          },
+          "confirm": {
+            "title": "Confirmar aporte",
+            "amount": "Vas a aportar {{ amount }} monedas. Podés terminar pagando menos si otro alumno completa la meta antes.",
+            "forfeit": "Si la meta no se completa antes del {{ date }}, perdés estas monedas.",
+            "noWithdraw": "Los aportes no se pueden retirar.",
+            "accept": "Aportar {{ amount }} monedas",
+            "cancel": "Cancelar"
+          },
+          "status": {
+            "sendingTitle": "Enviando tu aporte",
+            "sending": "Estamos enviando tu aporte de {{ amount }} monedas.",
+            "trackingTitle": "Aporte en proceso",
+            "tracking": "Estamos reservando tus {{ amount }} monedas. Se confirma en unos segundos.",
+            "adjusted": "Pediste {{ requested }} monedas, pero solo podías aportar {{ amount }}: es lo que vamos a reservar.",
+            "slowTitle": "Tu aporte sigue en proceso",
+            "slow": "Reservar tus {{ amount }} monedas está tardando más de lo normal. No hace falta que vuelvas a aportar: actualizá en un rato.",
+            "confirmedTitle": "¡Aporte confirmado!",
+            "confirmed": "Aportaste {{ amount }} monedas a la meta.",
+            "rejectedTitle": "No pudimos reservar tus monedas",
+            "rejected": "El aporte de {{ amount }} monedas no se hizo y no se te cobró nada. Revisá que tengas saldo suficiente y probá de nuevo.",
+            "releasedTitle": "La meta cerró antes de confirmar tu aporte",
+            "released": "Te devolvemos las {{ amount }} monedas.",
+            "failedTitle": "No pudimos hacer el aporte",
+            "retry": "Reintentar",
+            "refresh": "Actualizar",
+            "dismiss": "Cerrar"
+          }
+        }
       }
     }
   },
@@ -7342,20 +7510,15 @@
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos",
       "backpackOf": "Maleta de {{ course }}",
-      "reservedTitle": "En uso en un desafío",
-      "reservedHint": "Quedan reservados hasta que termine el desafío.",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
-      "searchIn": "Buscar en {{ scope }}",
-      "noMatch": "Ningún ítem coincide con \"{{ query }}\".",
-      "poolEmpty": "Sin ítems disponibles",
       "slotsUsed": "{{ count }} de {{ total }} ranuras ocupadas · 3 por fila",
       "rowHint": "{{ scope }} o de todos los desafíos",
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a su grupo o usá Quitar.",
+      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. Para sacarlo, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -7370,9 +7533,41 @@
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse."
       },
-      "page": "{{ page }} / {{ total }}",
-      "previousPage": "Página anterior de {{ scope }}",
-      "nextPage": "Página siguiente de {{ scope }}"
+      "filters": {
+        "title": "Ítems disponibles",
+        "search": "Buscar ítems por nombre",
+        "scopes": "Filtrar por alcance",
+        "kinds": "Filtrar por tipo",
+        "fitsNow": "Solo los que entran en la mochila ahora",
+        "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
+        "sortTrigger": "Ordenar: {{ sort }}",
+        "sort": {
+          "name": "Nombre",
+          "units": "Más unidades",
+          "usesLeft": "Menos usos restantes"
+        },
+        "results": "{{ count }} de {{ total }} ítems disponibles",
+        "clear": "Limpiar filtros",
+        "noMatchTitle": "Ningún ítem coincide con tus filtros",
+        "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
+        "noun": "ítems"
+      },
+      "detailTitle": "Ítem seleccionado",
+      "kindDescriptions": {
+        "SHIELD": "Absorbe fallos en desafíos.",
+        "LIFE": "Devuelve vidas perdidas.",
+        "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
+        "BOOST_COINS": "Multiplica las monedas que ganás."
+      },
+      "kinds": {
+        "SHIELD": "Escudos",
+        "LIFE": "Vidas",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Monedas",
+        "STREAK_FREEZE": "Rachas",
+        "LOOT_CHEST": "Cofres",
+        "OTHER": "Otros"
+      }
     },
     "slot": {
       "units": "unidades",
@@ -12815,6 +13010,11 @@
     "sectionRemoved": "Unidad eliminada",
     "sectionRemoveFailed": "No se pudo eliminar la unidad",
     "orderSaved": "Orden guardado",
+    "orderSavedUnlinked": {
+      "one": "Orden guardado. Se quitó 1 restricción que quedaba hacia adelante.",
+      "many": "Orden guardado. Se quitaron {{ count }} restricciones que quedaban hacia adelante."
+    },
+    "unlinkAfterMoveFailed": "Orden guardado, pero no se pudieron quitar las restricciones que quedaron hacia adelante. Revisalas a mano.",
     "nameLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "sectionMoveFailed": "No se pudo reordenar la unidad",
     "nodeAdded": "Contenido agregado",

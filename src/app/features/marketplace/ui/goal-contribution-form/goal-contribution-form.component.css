@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.contribution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.amount {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.fixed-amount,
+.blocked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.fixed-amount {
+  flex: 1 1 14rem;
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.blocked {
+  color: var(--tpi-text-secondary);
+}

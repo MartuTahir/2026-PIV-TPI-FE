@@ -4049,7 +4049,8 @@
       "auctionDescription": "When this course has an auction, you will find it here.",
       "communityDescription": "Pool coins with your course to unlock items that help everyone.",
       "chestsDescription": "Open chests with your coins and find out which items you get.",
-      "comingSoon": "Coming soon"
+      "comingSoon": "Coming soon",
+      "viewGoals": "View goals"
     },
     "orders": {
       "statusLabel": "Status",
@@ -4384,6 +4385,173 @@
         "cannotAddMaxPerStudent": "Cannot add a maximum cap when the goal already has contributions.",
         "maxPerStudentOnlyUpward": "Maximum cap per student can only be increased when the goal has contributions.",
         "rewardCustomDescriptionRequired": "The template item description is missing."
+      },
+      "student": {
+        "title": "Course goals",
+        "subtitle": "Pool coins with your course to unlock a benefit. Each student decides whether and how much to contribute.",
+        "backToHub": "Back to the course market",
+        "backToGoals": "Back to goals",
+        "loading": "Loading goals...",
+        "loadingDetail": "Loading the goal...",
+        "loadFailedTitle": "We could not load the goals",
+        "loadFailedDetailTitle": "We could not load the goal",
+        "loadFailed": "Try again in a few seconds.",
+        "retry": "Retry",
+        "notFoundTitle": "We could not find this goal",
+        "notFoundDescription": "It may have been deleted or belong to another course.",
+        "tabs": {
+          "inProgress": "Open",
+          "finished": "Finished"
+        },
+        "empty": {
+          "inProgressTitle": "No open goals",
+          "inProgressDescription": "When your professor publishes a goal, you will be able to contribute from here.",
+          "finishedTitle": "No finished goals yet",
+          "finishedDescription": "Funded goals, goals that did not reach the amount and cancelled goals show up here."
+        },
+        "status": {
+          "OPEN": "Open",
+          "SETTLING": "Confirming charge",
+          "FORFEITING": "Closing",
+          "FUNDED": "Funded",
+          "FAILED": "Not reached",
+          "CANCELLED": "Cancelled",
+          "DRAFT": "Draft"
+        },
+        "benefitType": {
+          "ITEM": "Item for contributors",
+          "EXTERNAL": "Benefit for the course"
+        },
+        "mode": {
+          "FREE": "Free amount",
+          "FIXED": "Fixed quota"
+        },
+        "progress": "{{ confirmed }} of {{ target }} coins",
+        "progressValue": "{{ confirmed }} of {{ target }} coins ({{ percent }}%)",
+        "progressLabel": "Goal progress",
+        "contributors": "{{ count }} contributors",
+        "closesAt": "Closes on {{ date }}",
+        "closedAt": "Closed on {{ date }}",
+        "remaining": {
+          "days": "{{ count }} days left",
+          "oneDay": "1 day left",
+          "hours": "{{ count }} h left",
+          "lessThanHour": "less than 1 h left"
+        },
+        "table": {
+          "title": "Goal",
+          "status": "Status",
+          "progress": "Progress",
+          "contributors": "Contributors",
+          "closesAt": "Closes",
+          "actions": "Actions"
+        },
+        "card": {
+          "myContribution": "Your contribution: {{ amount }} coins",
+          "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
+          "viewDetail": "View goal",
+          "viewDetailFor": "View the goal {{ title }}"
+        },
+        "detail": {
+          "benefitTitle": "Benefit",
+          "benefitItemNote": "If the goal is funded, each student who contributed gets one unit of this item.",
+          "benefitExternalNote": "If the goal is funded, the professor hands out this benefit on their own.",
+          "progressTitle": "Progress",
+          "rulesTitle": "Contribution rules",
+          "rules": {
+            "modeFree": "Free amount: contribute what you want and add more later.",
+            "modeFixed": "Fixed quota: each student contributes {{ amount }} coins, only once.",
+            "minContribution": "Your first contribution must be at least {{ amount }} coins.",
+            "maxPerStudent": "You can contribute up to {{ amount }} coins in total.",
+            "lastPaysRemainder": "If less than your contribution is missing, you only pay what completes the goal.",
+            "noWithdraw": "Contributions cannot be withdrawn.",
+            "onFailureRefund": "If the goal is not completed before {{ date }}, your coins are returned.",
+            "onFailureForfeit": "If the goal is not completed before {{ date }}, you lose the coins you contributed."
+          },
+          "mineTitle": "Your contribution",
+          "mine": {
+            "confirmed": "Confirmed",
+            "pending": "In progress",
+            "allowance": "You can contribute up to",
+            "coins": "{{ amount }} coins"
+          },
+          "terminal": {
+            "settlingTitle": "The goal reached its amount",
+            "settlingDescription": "We are confirming the charge of the contributions. It updates in a few minutes.",
+            "forfeitingTitle": "The goal did not reach its amount",
+            "forfeitingDescription": "We are closing the goal. Under its rules, the contributed coins are lost.",
+            "fundedTitle": "Goal funded!",
+            "fundedItemContributor": "Since you contributed, the item is credited to your inventory.",
+            "fundedItemNonContributor": "The item is only for those who contributed.",
+            "fundedExternal": "The professor will arrange the delivery of “{{ title }}”.",
+            "failedTitle": "The goal did not reach its amount",
+            "failedRefundContributor": "We returned the coins you contributed.",
+            "failedForfeitContributor": "Under the goal rules, you lost the coins you contributed.",
+            "failedRefundGeneric": "The contributed coins were returned.",
+            "failedForfeitGeneric": "Under the goal rules, the contributed coins were lost.",
+            "cancelledTitle": "Goal cancelled",
+            "cancelledContributor": "The professor cancelled the goal and we returned the coins you contributed.",
+            "cancelledGeneric": "The professor cancelled the goal. Everyone who contributed got everything back."
+          }
+        },
+        "contribute": {
+          "amountLabel": "Coins to contribute",
+          "amountHint": "You can contribute up to {{ cap }} coins.",
+          "amountHintMinimum": "You can contribute between {{ min }} and {{ cap }} coins.",
+          "clamped": "We set it to {{ amount }} coins, the most you can contribute now.",
+          "errors": {
+            "required": "Type how many coins you want to contribute.",
+            "belowMinimum": "Your first contribution must be at least {{ min }} coins.",
+            "goalAlreadyFunded": "The goal is already funded, so there is no need to contribute.",
+            "goalNotOpen": "The goal no longer takes contributions.",
+            "contributionInProgress": "You already have a contribution in progress. Wait for it to be confirmed to contribute again.",
+            "contributionAboveStudentMax": "You already reached the per-student contribution cap.",
+            "fixedContributionAlreadyMade": "You already paid your quota in this goal.",
+            "contributionBelowMinimum": "Your first contribution is below the goal minimum. Raise the amount and try again.",
+            "goalNotFound": "We could not find this goal. It may have been deleted.",
+            "idempotencyConflict": "We could not register the contribution. Try again.",
+            "uncertain": "We do not know whether your contribution arrived. Retry: if it was already registered, it is not charged twice.",
+            "generic": "We could not make the contribution. Try again in a few seconds."
+          },
+          "fixed": "Your contribution is {{ amount }} coins.",
+          "fixedRemainder": "Your contribution is {{ amount }} coins (what is missing).",
+          "submit": "Contribute",
+          "submitAmount": "Contribute {{ amount }} coins",
+          "submitting": "Contributing...",
+          "blocked": {
+            "inFlight": "You have a contribution in progress. Once it is confirmed you can contribute again.",
+            "fixedPaid": "You already paid your quota.",
+            "maxReached": "You reached the per-student contribution cap.",
+            "goalCommitted": "Contributions in progress already cover the goal amount."
+          },
+          "confirm": {
+            "title": "Confirm contribution",
+            "amount": "You are about to contribute {{ amount }} coins. You may end up paying less if another student completes the goal first.",
+            "forfeit": "If the goal is not completed before {{ date }}, you lose these coins.",
+            "noWithdraw": "Contributions cannot be withdrawn.",
+            "accept": "Contribute {{ amount }} coins",
+            "cancel": "Cancel"
+          },
+          "status": {
+            "sendingTitle": "Sending your contribution",
+            "sending": "We are sending your contribution of {{ amount }} coins.",
+            "trackingTitle": "Contribution in progress",
+            "tracking": "We are holding your {{ amount }} coins. It is confirmed in a few seconds.",
+            "adjusted": "You asked for {{ requested }} coins, but you could only contribute {{ amount }}: that is what we hold.",
+            "slowTitle": "Your contribution is still in progress",
+            "slow": "Holding your {{ amount }} coins is taking longer than usual. There is no need to contribute again: refresh in a while.",
+            "confirmedTitle": "Contribution confirmed!",
+            "confirmed": "You contributed {{ amount }} coins to the goal.",
+            "rejectedTitle": "We could not hold your coins",
+            "rejected": "The contribution of {{ amount }} coins was not made and nothing was charged. Check that you have enough balance and try again.",
+            "releasedTitle": "The goal closed before confirming your contribution",
+            "released": "We are returning the {{ amount }} coins.",
+            "failedTitle": "We could not make the contribution",
+            "retry": "Retry",
+            "refresh": "Refresh",
+            "dismiss": "Close"
+          }
+        }
       }
     }
   },
@@ -7341,20 +7509,15 @@
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses",
       "backpackOf": "{{ course }} backpack",
-      "reservedTitle": "In use by a challenge",
-      "reservedHint": "They stay reserved until the challenge ends.",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
-      "searchIn": "Search in {{ scope }}",
-      "noMatch": "No item matches \"{{ query }}\".",
-      "poolEmpty": "No available items",
       "slotsUsed": "{{ count }} of {{ total }} slots used · 3 per row",
       "rowHint": "{{ scope }} or any-challenge items",
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
-      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to its group or use Remove.",
+      "dragHint": "Drag an item to a free slot of its row, or tap it and use Equip. To take it out, drag it back to the item list or use Remove.",
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
@@ -7369,9 +7532,41 @@
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed."
       },
-      "page": "{{ page }} / {{ total }}",
-      "previousPage": "Previous page of {{ scope }}",
-      "nextPage": "Next page of {{ scope }}"
+      "filters": {
+        "title": "Available items",
+        "search": "Search items by name",
+        "scopes": "Filter by scope",
+        "kinds": "Filter by type",
+        "fitsNow": "Only what fits the backpack now",
+        "fitsNowHint": "Hides the items with no free slot in their row.",
+        "sortTrigger": "Sort: {{ sort }}",
+        "sort": {
+          "name": "Name",
+          "units": "Most units",
+          "usesLeft": "Fewest uses left"
+        },
+        "results": "{{ count }} of {{ total }} available items",
+        "clear": "Clear filters",
+        "noMatchTitle": "No item matches your filters",
+        "noMatchDescription": "Try another search or clear the filters to see all your items.",
+        "noun": "items"
+      },
+      "detailTitle": "Selected item",
+      "kindDescriptions": {
+        "SHIELD": "Absorbs failures in challenges.",
+        "LIFE": "Gives back lost lives.",
+        "BOOST_XP": "Multiplies the XP you earn for a while.",
+        "BOOST_COINS": "Multiplies the coins you earn."
+      },
+      "kinds": {
+        "SHIELD": "Shields",
+        "LIFE": "Lives",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Coins",
+        "STREAK_FREEZE": "Streaks",
+        "LOOT_CHEST": "Chests",
+        "OTHER": "Other"
+      }
     },
     "slot": {
       "units": "units",
@@ -12796,6 +12991,11 @@
     "sectionRemoved": "Unit removed",
     "sectionRemoveFailed": "The unit could not be removed",
     "orderSaved": "Order saved",
+    "orderSavedUnlinked": {
+      "one": "Order saved. 1 prerequisite that pointed forward was removed.",
+      "many": "Order saved. {{ count }} prerequisites that pointed forward were removed."
+    },
+    "unlinkAfterMoveFailed": "Order saved, but the prerequisites that now point forward could not be removed. Review them by hand.",
     "nameLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "sectionMoveFailed": "The unit could not be reordered",
     "nodeAdded": "Content added",
