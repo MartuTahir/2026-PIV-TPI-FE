@@ -307,6 +307,25 @@ suites:
     expect(minSecond).toBe(minFirst);
   });
 
+  it('reads the limits with YAML 1.1 like the Sandbox (SnakeYAML)', () => {
+    const read = readGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 020\n  memoryMb: 1_024\n',
+    );
+
+    expect(read).toEqual({ profile: 'java21-junit', timeoutSec: 16, memoryMb: 1024 });
+  });
+
+  it('writes patched limits in decimal and keeps the suites as the Sandbox reads them', () => {
+    const patched = patchGradingExecution(
+      'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 020\n  memoryMb: 512\n' +
+        'suites:\n  - points: 017\n',
+      { profile: 'java21-junit', timeoutSec: 60, memoryMb: 512 },
+    );
+
+    expect(patched).toContain('timeoutSec: 60\n');
+    expect(patched).toContain('points: 017\n');
+  });
+
   it('ensures numbers stay integers', () => {
     const patched = patchGradingExecution(null, {
       profile: 'java21-junit',

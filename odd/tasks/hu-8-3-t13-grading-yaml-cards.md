@@ -135,3 +135,13 @@ Independent verifier at the end of the feature (Verification trigger).
   `classes` are both errors; `points: 30.0` is an error; missing `scoring` is `REQUIRED` with no default;
   `schemaVersion` accepts only the integer 1; unknown keys are rejected at root, `limits`, suite and `select`. The
   root also accepts `image` (ignored in favour of the profile image, decision 14), which the reader marks unsupported.
+- L9 (19/10/2026, user): "Avancemos con alinear el front entonces, me parece muy correcto tu análisis." Decision: the
+  front reads and writes `grading.yml` as YAML 1.1 like the Sandbox (`yaml` option `version: '1.1'` in
+  `parseOrThrow` and the new-document path of `patchGradingExecution`; same package version, only the two
+  `auto-grading` files import `yaml`). Moving the Sandbox to 1.2 was discarded for now: new dependency (SnakeYAML
+  Engine), 4 production files and the T8 contract tests, and it would change the meaning of stored files. The
+  heuristic guards of L6 are removed; `points: 017` is now editable (15, as the Sandbox reads it). Kept guard:
+  integers must match the SnakeYAML 1.1 int forms (`08`, `30.0`, `1e2` stay unsupported). Differential check of
+  `patchGradingExecution` against the base commit: same output except `points: 017` in a suite, which develop
+  rewrote as 17 (15 → 17 for the Sandbox, a pre-existing bug) and now stays `017`, and limits written in octal,
+  now overwritten in decimal. Specs: RED then GREEN, 283/283 auto-grading.

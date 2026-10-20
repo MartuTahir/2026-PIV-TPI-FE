@@ -1,6 +1,5 @@
 import { isMap, isScalar, isSeq, YAMLMap } from 'yaml';
 
-import { YAML_KEYWORDS } from '../compile/compile-grading-yaml';
 import { parseOrThrow } from '../grading-yaml.util';
 
 import {
@@ -34,13 +33,11 @@ const SUITE_KEYS = new Set(['id', 'name', 'points', 'scoring', 'visibility', 'se
 const SELECT_KEYS = new Set(['classes', 'methods']);
 
 /**
- * Plain scalars that are text for the parser here (YAML 1.2) but a number or a date for the
- * Sandbox (SnakeYAML, YAML 1.1): `12_34`, `1:30`, `2026-10-19`, `.inf`.
+ * Integer forms of the SnakeYAML 1.1 resolver the Sandbox uses. The `yaml` 1.1 schema also reads
+ * `08`, `30.0` or `1e2` as integers, but SnakeYAML reads them as text or a decimal and rejects them.
  */
-const YAML_11_NON_TEXT = /^([-+]?[0-9][0-9_:.-]*|[-+]?\.(inf|nan))$/i;
-
-/** Integers written the same way in YAML 1.1 and 1.2 (no leading zero, sign, base or `_`). */
-const PORTABLE_INTEGER = /^-?(0|[1-9][0-9]*)$/;
+const SNAKEYAML_INT =
+  /^[-+]?(0b[01_]+|0[0-7_]+|0|[1-9][0-9_]*|0x[0-9a-fA-F_]+|[1-9][0-9_]*(:[0-5]?[0-9])+)$/;
 
 const NO_SUITES: GradingSuitesRead = { cards: [], unsupported: false };
 const UNSUPPORTED: GradingSuitesRead = { cards: [], unsupported: true };
@@ -158,20 +155,12 @@ function optionalText(node: unknown): string {
 }
 
 /**
- * An unquoted YAML 1.1 keyword (`yes`, `on`, `null`...) or number-like scalar is text for the parser
- * here but a boolean, null, number or date for the Sandbox (SnakeYAML), so it is not read as text.
  * @param node scalar node
  * @returns its string value
- * @throws UnsupportedSuiteError when it is not a string scalar for the Sandbox
+ * @throws UnsupportedSuiteError when it is not a string scalar
  */
 function text(node: unknown): string {
   if (!isScalar(node) || typeof node.value !== 'string') {
-    throw new UnsupportedSuiteError();
-  }
-  if (
-    node.type === 'PLAIN' &&
-    (YAML_KEYWORDS.has(node.value.toLowerCase()) || YAML_11_NON_TEXT.test(node.value))
-  ) {
     throw new UnsupportedSuiteError();
   }
   return node.value;
@@ -195,7 +184,7 @@ function textList(node: unknown): string[] {
 /**
  * @param node scalar node, or undefined when the key is missing
  * @returns its integer value, null when missing
- * @throws UnsupportedSuiteError when it is not an integer written the same way in YAML 1.1 and 1.2
+ * @throws UnsupportedSuiteError when it is not an integer for the Sandbox
  */
 function optionalInteger(node: unknown): number | null {
   if (node === undefined) {
@@ -205,7 +194,7 @@ function optionalInteger(node: unknown): number | null {
     !isScalar(node) ||
     typeof node.value !== 'number' ||
     !Number.isInteger(node.value) ||
-    !PORTABLE_INTEGER.test(node.source ?? '')
+    !SNAKEYAML_INT.test(node.source ?? '')
   ) {
     throw new UnsupportedSuiteError();
   }

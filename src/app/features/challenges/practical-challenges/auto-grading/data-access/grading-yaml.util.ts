@@ -1,4 +1,4 @@
-import { Document, isMap, isScalar, parseDocument } from 'yaml';
+import { Document, isMap, isScalar, parseDocument, Scalar } from 'yaml';
 
 export class GradingYamlParseError extends Error {
   constructor(message = 'Invalid YAML document') {
@@ -48,8 +48,14 @@ export function defaultDocument(change: PatchGradingExecutionChange): {
   };
 }
 
+/**
+ * YAML version of `grading.yml`: the Sandbox reads it with SnakeYAML, which implements YAML 1.1
+ * (`017` is 15, `yes` is a boolean), so the front reads and writes it the same way.
+ */
+const GRADING_YAML_OPTIONS = { version: '1.1' } as const;
+
 export function parseOrThrow(text: string): Document {
-  const doc = parseDocument(text);
+  const doc = parseDocument(text, GRADING_YAML_OPTIONS);
   if (doc.errors.length > 0) {
     throw new GradingYamlParseError(
       doc.errors.map(error => error.message).join('; ') || 'Invalid YAML document',
@@ -103,7 +109,7 @@ export function patchGradingExecution(
   const memoryMb = toInteger(change.memoryMb);
 
   if (text === null || text.trim() === '') {
-    const doc = new Document(defaultDocument(change));
+    const doc = new Document(defaultDocument(change), GRADING_YAML_OPTIONS);
     return toYamlString(doc);
   }
 
@@ -135,8 +141,9 @@ export function patchGradingExecution(
   if (doc.has('limits')) {
     const limitsNode = doc.get('limits');
     if (isMap(limitsNode)) {
-      limitsNode.set('timeoutSec', timeoutSec);
-      limitsNode.set('memoryMb', memoryMb);
+      // New scalars, so a limit written in octal (`020`) is not rewritten in that format.
+      limitsNode.set('timeoutSec', new Scalar(timeoutSec));
+      limitsNode.set('memoryMb', new Scalar(memoryMb));
     } else {
       doc.set('limits', {
         timeoutSec,

@@ -18,18 +18,7 @@ const PLAIN_SCALAR = /^[A-Za-z][A-Za-z0-9_.-]*$/;
 /**
  * YAML 1.1 tokens that SnakeYAML resolves to booleans or null, compared in lower case.
  */
-export const YAML_KEYWORDS = new Set([
-  'y',
-  'n',
-  'yes',
-  'no',
-  'true',
-  'false',
-  'on',
-  'off',
-  'null',
-  '~',
-]);
+const YAML_KEYWORDS = new Set(['y', 'n', 'yes', 'no', 'true', 'false', 'on', 'off', 'null', '~']);
 
 /**
  * Compiles the form model to the canonical `grading.yml` (`schemaVersion: 1`, without `image`).

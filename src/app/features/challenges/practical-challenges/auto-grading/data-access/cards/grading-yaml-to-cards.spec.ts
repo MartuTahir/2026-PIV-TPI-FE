@@ -97,6 +97,17 @@ describe('readGradingSuites', () => {
     });
   });
 
+  it('readsOctalPointsAsTheSandboxDoes', () => {
+    const text = withSuites(
+      '  - scoring: proportional\n    points: 017\n    select:\n      classes: []\n',
+    );
+
+    expect(readGradingSuites(text)).toEqual({
+      unsupported: false,
+      cards: [draft({ points: 15 })],
+    });
+  });
+
   it('readsMissingFieldsAsEmpty', () => {
     const text = withSuites('  - scoring: all_or_nothing\n    select:\n      classes: []\n');
 
@@ -132,8 +143,16 @@ describe('readGradingSuites', () => {
     ['a schemaVersion other than 1', 'schemaVersion: 2\nprofile: java21-junit\nsuites: []\n'],
     ['limits that are not a mapping', `${HEADER}limits: 20\nsuites: []\n`],
     [
-      'points with a leading zero',
-      withSuites('  - scoring: proportional\n    points: 017\n    select:\n      classes: []\n'),
+      'points written as a decimal',
+      withSuites('  - scoring: proportional\n    points: 30.0\n    select:\n      classes: []\n'),
+    ],
+    [
+      'points that are not a valid octal',
+      withSuites('  - scoring: proportional\n    points: 08\n    select:\n      classes: []\n'),
+    ],
+    [
+      'points in exponent form',
+      withSuites('  - scoring: proportional\n    points: 1e2\n    select:\n      classes: []\n'),
     ],
     [
       'a plain id the Sandbox reads as a number',
