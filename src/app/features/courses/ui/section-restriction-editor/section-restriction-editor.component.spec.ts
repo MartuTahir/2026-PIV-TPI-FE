@@ -51,6 +51,14 @@ describe('SectionRestrictionEditorComponent', () => {
     expect(host.querySelector('h2 app-help-hint, h3 app-help-hint')).toBeNull();
   });
 
+  it('calls the group condition a group, the same word the Groups tab and its help use', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const text = host.textContent ?? '';
+
+    expect(text).toContain('+ Grupo');
+    expect(text).not.toContain('Comisión');
+  });
+
   it('validates that a date condition has at least one boundary', () => {
     const component = fixture.componentInstance;
     component.addCondition('DATE');
@@ -131,7 +139,7 @@ describe('SectionRestrictionEditorComponent', () => {
 
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a este curso');
+    expect(component.validationError()).toContain('activo y pertenecer a este curso');
   });
 
   it('keeps a persisted inactive group restriction when saving unrelated changes', () => {
@@ -139,7 +147,7 @@ describe('SectionRestrictionEditorComponent', () => {
     const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();
     fixture.componentInstance.saved.subscribe(saved);
     fixture.componentRef.setInput('availableGroups', []);
-    fixture.componentRef.setInput('groupsError', 'No se pudieron cargar las comisiones.');
+    fixture.componentRef.setInput('groupsError', 'No se pudieron cargar los grupos.');
     fixture.componentRef.setInput('configuration', {
       operator: 'ALL',
       onUnmet: 'LOCKED',
@@ -173,7 +181,7 @@ describe('SectionRestrictionEditorComponent', () => {
     );
     component.submit();
 
-    expect(component.validationError()).toContain('activa y pertenecer a este curso');
+    expect(component.validationError()).toContain('activo y pertenecer a este curso');
   });
 
   it('emits a completed-section prerequisite selected from the current cohort', () => {

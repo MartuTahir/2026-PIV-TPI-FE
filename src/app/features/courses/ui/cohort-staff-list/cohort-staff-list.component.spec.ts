@@ -61,7 +61,7 @@ describe('CohortStaffListComponent', () => {
     expect(first['nombre']).toBe('María González');
     expect(first['permiso']).toBe('Profesor con escritura');
     expect(second['nombre']).toBe('Sofía López');
-    expect(second['permiso']).toBe('Profesor solo lectura');
+    expect(second['permiso']).toBe('Profesor de solo lectura');
     expect(compiled.textContent).toContain('Equipo docente');
     expect(compiled.textContent).toContain('(2)');
     expect(compiled.querySelector('generic-table')).toBeTruthy();
