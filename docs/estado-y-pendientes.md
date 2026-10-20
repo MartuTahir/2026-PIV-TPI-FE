@@ -14,9 +14,15 @@
   El generador envía y recibe `SHORT_ANSWER` y `OPEN_ANSWER`. `type_percent` viaja con
   `short_answer` y `open_answer`. La importación al banco es directa, sin traducción.
 - `a993651d2` documenta el flujo y el contrato de llm-service (HU92).
+- `fec6a7a48` `feat(G04): enviar la cohorte al importar y ruteo de /api/llm para el generador (HU92)`.
+  La importación manda `course_cohort_id` (HU91), el corto sin respuesta manda `answers: []`, y el
+  proxy de desarrollo tiene la ruta `/api/llm` con identidad de docente.
+- `86b4efeb1` documenta el estado y el runbook (este documento y `generador-e2e-local.md`).
 - Estos cambios van en la misma ventana de despliegue que el LLM en 4.0.0.
 
-### 1.2 Sin commitear (listo para revisar y commitear)
+### 1.2 Sin commitear
+
+Nada. Todo el código del front está en la rama.
 
 | Archivo                                                    | Cambio                                                                                                                                  |
 | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,8 +51,8 @@ que volver a correrla. Los 4 tests de attendance fallan igual que antes, y no lo
 
 1. **Correr `npm run verify` completo** con más memoria (`NODE_OPTIONS=--max-old-space-size=8192`).
    Hay que resolver o justificar los 4 tests de attendance antes de decir que el gate está verde.
-2. **Commitear** los cambios de la §1.2 si el equipo lo acepta. Sin attribution de IA
-   (`AGENTS.md`, §10).
+2. **Push y PR:** los hace una persona, no el agente. Antes, conviene que el PR diga que el LLM
+   y el front se despliegan juntos.
 3. **E2E** con el runbook `docs/generador-e2e-local.md`. Nadie lo corrió todavía.
 4. **Servicio de cursos (Tema 02):** sin él no hay cohortes en el front. Es un repo aparte.
 
