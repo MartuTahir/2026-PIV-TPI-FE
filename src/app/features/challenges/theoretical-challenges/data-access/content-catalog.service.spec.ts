@@ -26,13 +26,17 @@ describe('ContentCatalogService', () => {
     it('leaves the grade scale out, so the backend keeps 100, with the points on 100', () => {
       service().compose('challenge-1', ITEMS).subscribe();
 
-      expect(post).toHaveBeenCalledWith(CONTENTS_PATH, {
-        challengeId: 'challenge-1',
-        items: ITEMS,
-        presentationMode: 'CLASSIC',
-        navigation: 'FREE',
-        levelKind: 'WALKWAY',
-      });
+      expect(post).toHaveBeenCalledWith(
+        CONTENTS_PATH,
+        {
+          challengeId: 'challenge-1',
+          items: ITEMS,
+          presentationMode: 'CLASSIC',
+          navigation: 'FREE',
+          levelKind: 'WALKWAY',
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -40,13 +44,17 @@ describe('ContentCatalogService', () => {
     it('sends the navigation and the level the professor chose', () => {
       service().compose('challenge-1', ITEMS, 'ARCADE', 'FORWARD_ONLY', 'TOWER').subscribe();
 
-      expect(post).toHaveBeenCalledWith(CONTENTS_PATH, {
-        challengeId: 'challenge-1',
-        items: ITEMS,
-        presentationMode: 'ARCADE',
-        navigation: 'FORWARD_ONLY',
-        levelKind: 'TOWER',
-      });
+      expect(post).toHaveBeenCalledWith(
+        CONTENTS_PATH,
+        {
+          challengeId: 'challenge-1',
+          items: ITEMS,
+          presentationMode: 'ARCADE',
+          navigation: 'FORWARD_ONLY',
+          levelKind: 'TOWER',
+        },
+        expect.anything(),
+      );
     });
 
     it('sends a free walkway when none is given', () => {

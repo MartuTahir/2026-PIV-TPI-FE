@@ -1,16 +1,28 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  RouterStateSnapshot,
+} from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
-import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
+import {
+  TheoryItem,
+  TheoryItemImpact,
+  TheoryItemRequest,
+  TheoryItemSummary,
+} from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
 import {
@@ -77,6 +89,16 @@ describe('ComposeQuizPageComponent', () => {
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
+  let previewImpact: ReturnType<typeof vi.fn>;
+  /** HU51: the authoring link of the page; a test swaps its snapshot to reuse the page elsewhere. */
+  const route = { snapshot: { queryParamMap: convertToParamMap({}) } };
+  /** HU51: what the backend answers for an edit that changes no grade. */
+  const erratum: TheoryItemImpact = {
+    editClassification: 'ERRATUM',
+    estimatedSubmissions: 0,
+    requeuedAnswers: 0,
+    affectedContents: [],
+  };
 
   beforeEach(async () => {
     compose = vi
@@ -86,6 +108,7 @@ describe('ComposeQuizPageComponent', () => {
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
+    previewImpact = vi.fn().mockReturnValue(of(erratum));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -96,9 +119,14 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
-        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
+        {
+          provide: TheoryBankService,
+          useValue: { getItem, createItem, updateItem, previewImpact },
+        },
+        { provide: ActivatedRoute, useValue: route },
       ],
     }).compileComponents();
+    route.snapshot = { queryParamMap: convertToParamMap({}) };
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(ComposeQuizPageComponent);
@@ -754,6 +782,433 @@ describe('ComposeQuizPageComponent', () => {
       page.editQuestion(page.selected()[0].key);
 
       expect(editorForm().statement()).toBe('HTTP no guarda estado.');
+    });
+  });
+
+  describe('confirming the impact of bank edits (HU51)', () => {
+    const recalculationImpact = (): TheoryItemImpact => ({
+      editClassification: 'RECALCULATION',
+      estimatedSubmissions: 3,
+      requeuedAnswers: 0,
+      affectedContents: [{ contentId: 'c-1', courseCohortId: null, submissions: 3 }],
+    });
+
+    function editBank(question: TheoryItemSummary, statement: string): void {
+      page.addItem(question);
+      page.editQuestion(`bank-${question.itemVersionId}`);
+      editorForm().statement.set(statement);
+      page.confirmEditor();
+    }
+
+    it('leaving with the confirmation open closes it, so only the leave dialog is active', async () => {
+      previewImpact.mockReturnValue(of(recalculationImpact()));
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      page.save();
+      expect(page.isConfirmOpen()).toBe(true);
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(page.pendingNavigation()).not.toBeNull();
+      expect(page.submitting()).toBe(false);
+      page.cancelNavigation();
+      page.save();
+      expect(page.isConfirmOpen()).toBe(true);
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('a late impact while the question editor is open opens no dialog and writes nothing', async () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      page.save();
+
+      page.editQuestion(`bank-${firstQuestion.itemVersionId}`);
+      pending.next(recalculationImpact());
+      pending.complete();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    });
+
+    it('a late impact after the professor edited and closed a question writes nothing old (FE-05)', async () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      page.save();
+
+      page.editQuestion(`bank-${firstQuestion.itemVersionId}`);
+      editorForm().statement.set('¿Cuál es el costo de la búsqueda binaria?');
+      page.confirmEditor();
+      expect(page.editor()).toBeNull();
+      pending.next(recalculationImpact());
+      pending.complete();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+      expect(page.selected()[0].request?.statement).toBe(
+        '¿Cuál es el costo de la búsqueda binaria?',
+      );
+    });
+
+    it('names the only recalculating question among several edits (FE-09)', async () => {
+      previewImpact.mockImplementation((itemId: number) =>
+        of(itemId === 1 ? recalculationImpact() : erratum),
+      );
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      editBank(secondQuestion, 'TCP es orientado a la conexión.');
+
+      page.save();
+      fixture.detectChanges();
+
+      const questions = Array.from(element.querySelectorAll('.impact-question')).map(item =>
+        item.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
+      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
+      );
+    });
+
+    it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      page.bankOpen.set(false);
+      page.save();
+
+      page.bankOpen.set(true);
+      TestBed.tick();
+      flushBank([firstQuestion, secondQuestion]);
+      pending.next(recalculationImpact());
+      pending.complete();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    });
+
+    it('a late impact failure while another question is being edited keeps that editor (FE-08)', async () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      page.addItem(secondQuestion);
+      page.save();
+
+      page.editQuestion(`bank-${secondQuestion.itemVersionId}`);
+      editorForm().statement.set('TCP, ¿orientado a conexión?');
+      const session = page.editor()?.session;
+      pending.error(
+        new HttpErrorResponse({
+          status: 409,
+          error: { status: 409, message: 'payload.option_ids: item.edit.option_id_reused' },
+        }),
+      );
+
+      expect(page.editor()?.session).toBe(session);
+      expect(editorForm().statement()).toBe('TCP, ¿orientado a conexión?');
+      expect(page.submitError()).toBeNull();
+      expect(page.submitting()).toBe(false);
+    });
+
+    it('leaving while the impact is loading drops it: a late answer opens no dialog', async () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      page.save();
+
+      expect(page.canLeave('/dashboard')).toBe(false);
+      pending.next(recalculationImpact());
+
+      expect(pending.observed).toBe(false);
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(page.submitting()).toBe(false);
+    });
+
+    const recalculation: TheoryItemImpact = {
+      editClassification: 'RECALCULATION',
+      estimatedSubmissions: 3,
+      requeuedAnswers: 0,
+      affectedContents: [{ contentId: 'c-1', courseCohortId: null, submissions: 3 }],
+    };
+
+    /** The open confirmation dialog, or null. */
+    const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+
+    /** Adds a bank question and changes its statement in the drawer, so saving updates it. */
+    function editBankQuestion(question: TheoryItemSummary, statement: string): void {
+      page.addItem(question);
+      page.editQuestion(`bank-${question.itemVersionId}`);
+      editorForm().statement.set(statement);
+      page.confirmEditor();
+    }
+
+    it('asks for the impact of every bank edit before writing anything', async () => {
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+
+      expect(previewImpact).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ statement: '¿Complejidad de la búsqueda binaria?' }),
+      );
+      expect(updateItem).toHaveBeenCalled();
+      expect(
+        (updateItem.mock.calls[0][1] as TheoryItemRequest).recalculationConfirmed,
+      ).toBeUndefined();
+    });
+
+    it('a recalculating edit opens the confirmation and writes nothing until it is confirmed', async () => {
+      previewImpact.mockReturnValue(of(recalculation));
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(dialog()?.textContent).toContain(
+        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
+      );
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(createItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+    });
+
+    it('cancelling writes neither the edits nor the composition and frees the save', async () => {
+      previewImpact.mockReturnValue(of(recalculation));
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      createOpenAnswer('HTTP no guarda estado.');
+
+      page.save();
+      fixture.detectChanges();
+      page.cancelRecalculation();
+      fixture.detectChanges();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(createItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    });
+
+    it('confirming flags only the edits that recalculate, with the reason, and composes', async () => {
+      previewImpact.mockImplementation((itemId: number) =>
+        of(itemId === 1 ? recalculation : erratum),
+      );
+      updateItem.mockImplementation((itemId: number) =>
+        of({ ...firstDetail, itemId, itemVersionId: itemId * 10 + 1 }),
+      );
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      editBankQuestion(secondQuestion, 'TCP es orientado a la conexión.');
+
+      page.save();
+      fixture.detectChanges();
+      page.reason.set('la correcta era O(log n)');
+      page.confirmRecalculation();
+
+      const requestFor = (itemId: number): TheoryItemRequest =>
+        updateItem.mock.calls.find(([id]) => id === itemId)![1] as TheoryItemRequest;
+      expect(requestFor(1)).toMatchObject({
+        recalculationConfirmed: true,
+        reason: 'la correcta era O(log n)',
+      });
+      expect(requestFor(2).recalculationConfirmed).toBeUndefined();
+      expect(compose).toHaveBeenCalled();
+    });
+
+    it('with no bank edit there is nothing to preview and the composition is saved as before', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      createOpenAnswer('HTTP no guarda estado.');
+
+      page.save();
+
+      expect(previewImpact).not.toHaveBeenCalled();
+      expect(createItem).toHaveBeenCalled();
+      expect(compose).toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    });
+
+    it('without a course in the authoring context the composition carries no course', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.save();
+
+      expect(compose.mock.calls[0][5]).toBeUndefined();
+    });
+
+    it('an archived course stops the save before any write and names the question', async () => {
+      previewImpact.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, message: 'course_cohort_id: item.edit.course_archived' },
+            }),
+        ),
+      );
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+      expect(page.submitError()).toBe(
+        'La pregunta está en un curso archivado: ya no se puede editar',
+      );
+    });
+
+    it('shows the 428 of an edit that lost its confirmation, not a generic review-the-fields', async () => {
+      updateItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 428,
+              error: {
+                status: 428,
+                message: 'recalculation_confirmed: item.edit.recalculation_confirmation_required',
+              },
+            }),
+        ),
+      );
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+
+      expect(page.submitError()).toContain('Este cambio recalcula notas y hay que confirmarlo');
+    });
+
+    for (const [message, text] of [
+      ['payload.option_ids: item.edit.option_id_reused', 'Una opción cambió a la vez su texto'],
+      [
+        'quiz_mode: content.wizard.attempts_in_progress',
+        'Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago',
+      ],
+    ] as const) {
+      it(`shows the 409 ${message} of an edit with its reason, also wrapped by the auth interceptor`, async () => {
+        await start();
+        editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+        previewImpact.mockReturnValueOnce(
+          throwError(() => new HttpErrorResponse({ status: 409, error: { status: 409, message } })),
+        );
+        page.save();
+        expect(page.submitError()).toContain(text);
+        // The failure opens the question; the professor closes it and saves again.
+        page.closeEditor();
+
+        updateItem.mockReturnValueOnce(
+          throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'about:blank',
+                  title: 'Conflict',
+                  status: 409,
+                  detail: message,
+                  instance: '/api/theoretical-challenge/items/1',
+                  requestId: 'r-1',
+                },
+                null,
+              ),
+          ),
+        );
+        page.save();
+        expect(page.submitError()).toContain(text);
+      });
+    }
+
+    it('shows why Cursos refused the course of the composition', async () => {
+      compose.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { status: 403, message: 'course_cohort_id: content.course_cohort.not_member' },
+            }),
+        ),
+      );
+      await start();
+      page.addItem(firstQuestion);
+
+      page.save();
+
+      expect(page.submitError()).toBe(
+        'No sos docente con permiso de edición en el curso de este desafío',
+      );
+    });
+
+    it('sends the course of the current authoring link, also when the page is reused (R2)', async () => {
+      route.snapshot = {
+        queryParamMap: convertToParamMap({
+          courseCohortId: '786b5411-3abe-42a7-a49d-f42f64d6d001',
+        }),
+      };
+      await start();
+      page.addItem(firstQuestion);
+      page.save();
+      expect(compose.mock.calls[0][5]).toBe('786b5411-3abe-42a7-a49d-f42f64d6d001');
+
+      route.snapshot = {
+        queryParamMap: convertToParamMap({
+          courseCohortId: '99999999-3abe-42a7-a49d-f42f64d6d001',
+        }),
+      };
+      fixture.componentRef.setInput('challengeId', otherChallengeId);
+      fixture.detectChanges();
+      page.addItem(secondQuestion);
+      page.save();
+      expect(compose.mock.calls[1][5]).toBe('99999999-3abe-42a7-a49d-f42f64d6d001');
+
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
+      fixture.componentRef.setInput('challengeId', challengeId);
+      fixture.detectChanges();
+      page.addItem(thirdQuestion);
+      page.save();
+      expect(compose.mock.calls[2][5]).toBeUndefined();
+    });
+
+    it('with several recalculating questions shows each one with its own count (F2b)', async () => {
+      previewImpact.mockReturnValue(of(recalculation));
+      updateItem.mockImplementation((itemId: number) =>
+        of({ ...firstDetail, itemId, itemVersionId: itemId * 10 + 1 }),
+      );
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+      editBankQuestion(secondQuestion, 'TCP es orientado a la conexión.');
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(dialog()?.textContent).toContain(
+        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden bajar.',
+      );
+      const questions = Array.from(dialog()!.querySelectorAll('.impact-question')).map(item =>
+        item.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(questions).toEqual([
+        'Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas',
+        'Pregunta 2: TCP es orientado a la conexión. 3 entregas',
+      ]);
+      expect(dialog()?.textContent).toContain('6 recálculos');
     });
   });
 
