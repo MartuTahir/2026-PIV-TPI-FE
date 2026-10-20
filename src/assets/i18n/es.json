@@ -2027,15 +2027,25 @@
       "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
       "errors": {
         "title": "No se pudo crear la insignia",
+        "titleEdit": "No se pudo guardar la insignia",
         "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
         "forbidden": "No tenés permisos de edición en este curso.",
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "genericEdit": "Algo falló al guardar la insignia. Intentá nuevamente en unos segundos.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
       },
       "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",
       "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
+      "editTitle": "Editar insignia",
+      "edit": "Editar",
+      "editAria": "Editar la insignia {{ name }}",
+      "editBlocked": "No se puede editar: a su regla le falta el criterio.",
+      "description": "Descripción",
+      "save": "guardar cambios",
+      "saving": "guardando…",
       "name": "Nombre",
       "icon": "Ícono",
       "iconPending": "pendiente",
@@ -5838,6 +5848,8 @@
         "noModels": "No hay modelos registrados para este dominio en el período."
       },
       "users": {
+        "disabledTitle": "Vista por usuario deshabilitada",
+        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Dominios y Evolución.",
         "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
@@ -6537,6 +6549,28 @@
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
+      "chatModeration": {
+        "name": "Moderador del chat",
+        "readOnly": "Solo lectura",
+        "description": "Revisa los mensajes del chat entre personas. Sus modelos los fija la configuración del servicio y no se cambian desde acá.",
+        "loading": "Cargando los proveedores de moderación",
+        "loadError": "No se pudieron cargar los proveedores de moderación",
+        "empty": "No hay proveedores de moderación configurados.",
+        "mode": {
+          "PRIORITY": "Decide el primero; el siguiente responde solo si el primero falla.",
+          "ROUND_ROBIN": "Los proveedores se turnan, un mensaje cada uno."
+        },
+        "deciding": "Decide",
+        "fallback": "Respaldo",
+        "notRegistered": "Sin clave",
+        "breaker": {
+          "CLOSED": "Disponible",
+          "HALF_OPEN": "Recuperándose",
+          "OPEN": "Cortado"
+        },
+        "timeout": "Límite de {{ ms }} ms",
+        "hint": "Para cambiar un modelo hay que cambiar la configuración de llm-service."
+      },
       "functions": {
         "title": "Modelos por función",
         "lede": "Elegí qué modelo usa cada función de IA. Los modelos salen de los proveedores que cargaste.",
@@ -6552,12 +6586,16 @@
           "description": "Responde a los alumnos en el chat del curso."
         },
         "MODERATOR": {
-          "name": "Moderador",
+          "name": "Clasificador del tutor",
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
           "name": "Evaluador",
-          "description": "Corrige los intentos contra la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+        },
+        "GENERATOR": {
+          "name": "Generador",
+          "description": "Genera borradores de evaluaciones teóricas y prácticas con el material del curso. Se configura solo para toda la plataforma."
         },
         "EMBEDDING": {
           "name": "Embeddings",
@@ -11625,7 +11663,11 @@
       },
       "whatItDoes": "Descarga la app y la abre. Cuando aparezca la ventana, podés cerrar la terminal.",
       "linuxExperimental": "Linux es experimental: necesita un servidor X11 (DISPLAY) y Docker en marcha. Si no aparece la ventana, mirá la ayuda.",
-      "macosUnsupported": "macOS todavía no está soportado.",
+      "macosExperimental": "macOS es experimental y todavía no se validó en una Mac real. Docker Desktop debe permitir emulación linux/amd64, incluso en Apple Silicon.",
+      "macosInstall": "Primero instalá Docker Desktop. Si ya tenés Homebrew, instalá XQuartz con este comando en una terminal de macOS:",
+      "macosManualInstall": "Si no tenés Homebrew, descargá XQuartz desde ",
+      "macosManualInstallLink": "el sitio oficial de XQuartz.",
+      "macosSetup": "En Preferencias > Seguridad de XQuartz, activá Permitir conexiones de clientes de red, luego cerrá y volvé a abrir XQuartz. Ejecutá este comando de preparación en una terminal de XQuartz y después el comando del desafío que aparece debajo. Al terminar, revocá el permiso con /opt/X11/bin/xhost -localhost. Nunca uses xhost +.",
       "unavailable": "No hay comando corto disponible para este sistema."
     }
   },

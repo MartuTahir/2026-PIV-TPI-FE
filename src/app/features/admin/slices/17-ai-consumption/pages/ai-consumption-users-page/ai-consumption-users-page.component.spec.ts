@@ -429,6 +429,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.problem()).not.toBeNull();
   });
 
+  it('reads a 404 as the view switched off by the service, not as a failure', async () => {
+    // GIVEN / WHEN
+    await render(answer());
+    errorSignal.set(new HttpErrorResponse({ status: 404, error: { status: 404 } }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.viewDisabled()).toBe(true);
+    expect(text()).toContain('Vista por usuario deshabilitada');
+  });
+
   it('considers a page without rows empty, and an error is not empty', async () => {
     // GIVEN / WHEN
     await render(answer({ items: [] }));
