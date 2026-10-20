@@ -77,6 +77,7 @@ export interface N {
   height?: number;
   sectionId?: string;
   nodeType?: NodeType;
+  orderNumber?: number;
   url?: string;
   available?: boolean;
   challengeUnavailable?: boolean;
@@ -100,6 +101,16 @@ export interface E {
   directed: boolean;
   variant: 'default' | 'accent' | 'muted';
   pathD?: string;
+}
+
+export interface UnitFlow {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  pathD: string;
+  label: string;
+  midX: number;
+  midY: number;
 }
 
 export interface SectionGroupBounds {
@@ -159,19 +170,33 @@ function nodeRadius(type: NodeType): number {
 
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
-  if (t.length <= 22) return [t];
-  const words = t.split(/\s+/);
-  const l1: string[] = [];
-  let len = 0;
-  for (const w of words) {
-    if (!l1.length || len + 1 + w.length <= 22) {
-      l1.push(w);
-      len += (l1.length > 1 ? 1 : 0) + w.length;
-    } else break;
+  const MAX_LINE = 18;
+  if (t.length <= MAX_LINE) return [t];
+
+  // Tokenize by breakable boundaries (space, underscore, hyphen, dot)
+  const tokens = t.match(/[^\s_.-]+[\s_.-]*/g) ?? [t];
+  const l1Tokens: string[] = [];
+  let l1Len = 0;
+
+  for (const token of tokens) {
+    if (l1Len === 0 && token.length > MAX_LINE) {
+      l1Tokens.push(token.slice(0, MAX_LINE));
+      break;
+    }
+    if (l1Len + token.length <= MAX_LINE) {
+      l1Tokens.push(token);
+      l1Len += token.length;
+    } else {
+      break;
+    }
   }
-  const rest = t.slice(l1.join(' ').length).trim();
-  if (!rest) return [l1.join(' ')];
-  return [l1.join(' '), rest.length > 23 ? rest.slice(0, 22) + '…' : rest];
+
+  const line1 = l1Tokens.join('').trimEnd();
+  const rest = t.slice(line1.length).replace(/^[\s_.-]+/, '');
+  if (!rest) return [line1];
+
+  const line2 = rest.length > MAX_LINE ? rest.slice(0, MAX_LINE - 1).trimEnd() + '…' : rest;
+  return [line1, line2];
 }
 
 @Component({
@@ -203,12 +228,16 @@ export class CourseMapPageComponent {
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.store.materialChoicesOf(sectionId);
   protected readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
+  readonly courseLink = computed(() => {
+    const id = this.store.courseCohortId();
+    return id ? ['/courses', id, 'general'] : ['/courses'];
+  });
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
-  private static readonly MIN_ZOOM = 0.5;
+  private static readonly MIN_ZOOM = 1.0;
   private static readonly MAX_ZOOM = 4;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
@@ -258,32 +287,18 @@ export class CourseMapPageComponent {
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
     const hide = new Set(this.collapsed());
-    const name = this.courseName();
-    const courseName = name === undefined ? '' : name || this.i18n.t('courseEditor.newCourse');
 
     const NODE_WIDTH = 230;
     const NODE_HEIGHT = 74;
-    const COL_GAP = 70;
-    const ROW_GAP = 30;
-    const PADDING_X = 36;
-    const HEADER_H = 50;
-    const PADDING_Y = 28;
-    const SECTION_GAP = 90;
+    const COL_GAP = 50;
+    const ROW_GAP = 24;
+    const PADDING_X = 24;
+    const HEADER_H = 44;
+    const PADDING_Y = 20;
+    const SECTION_GAP = 80;
 
-    const ns: N[] = [
-      {
-        id: roadmap.courseCohortId,
-        label: courseName,
-        kind: 'course',
-        detail: courseName,
-        color: '#8b5cf6',
-        x: 0,
-        y: -40,
-        r: 34,
-        width: 320,
-        height: 60,
-      },
-    ];
+    const ns: N[] = [];
+    let activityIndex = 0;
 
     let currentSectionX = 0;
     for (const u of roadmap.sections) {
@@ -342,19 +357,15 @@ export class CourseMapPageComponent {
         if (acts.length > maxRowsInCol) maxRowsInCol = acts.length;
       }
 
-      const uWidth = Math.max(
-        300,
-        u.name.length * 10 + 140,
-        PADDING_X * 2 + totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP,
-      );
-      const uHeight = Math.max(
-        150,
+      const minHeaderWidth = Math.max(240, u.name.length * 8 + 80);
+      const contentWidth = PADDING_X * 2 + totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP;
+      const uWidth = Math.max(minHeaderWidth, contentWidth);
+      const uHeight =
         HEADER_H +
-          PADDING_Y +
-          maxRowsInCol * NODE_HEIGHT +
-          (maxRowsInCol - 1) * ROW_GAP +
-          PADDING_Y,
-      );
+        PADDING_Y +
+        maxRowsInCol * NODE_HEIGHT +
+        (maxRowsInCol - 1) * ROW_GAP +
+        PADDING_Y;
 
       ns.push({
         id: u.id,
@@ -371,6 +382,7 @@ export class CourseMapPageComponent {
 
       for (const [col, acts] of byCol.entries()) {
         acts.forEach((a, row) => {
+          activityIndex++;
           const nx = currentSectionX + PADDING_X + col * (NODE_WIDTH + COL_GAP) + NODE_WIDTH / 2;
           const ny = 70 + HEADER_H + PADDING_Y + row * (NODE_HEIGHT + ROW_GAP) + NODE_HEIGHT / 2;
           const ruleNode = combinedRuleOf(a);
@@ -397,6 +409,7 @@ export class CourseMapPageComponent {
             visited: done.has(a.id),
             passed: passed.has(a.id),
             ruleSummary,
+            orderNumber: activityIndex,
           });
         });
       }
@@ -404,8 +417,6 @@ export class CourseMapPageComponent {
       currentSectionX += uWidth + SECTION_GAP;
     }
 
-    const totalWidth = Math.max(currentSectionX - SECTION_GAP, 280);
-    ns[0].x = totalWidth / 2;
     return ns;
   });
 
@@ -435,6 +446,33 @@ export class CourseMapPageComponent {
         biome: section.biome,
       };
     });
+  });
+
+  readonly unitFlows = computed<UnitFlow[]>(() => {
+    const gs = this.groupBounds();
+    if (gs.length < 2) return [];
+    const flows: UnitFlow[] = [];
+    for (let i = 0; i < gs.length - 1; i++) {
+      const g1 = gs[i];
+      const g2 = gs[i + 1];
+      const startX = g1.x + g1.width;
+      const startY = g1.y + 22;
+      const endX = g2.x;
+      const endY = g2.y + 22;
+      const midX = (startX + endX) / 2;
+      const midY = (startY + endY) / 2;
+      const pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
+      flows.push({
+        id: `unit-flow-${g1.id}-${g2.id}`,
+        sourceId: g1.id,
+        targetId: g2.id,
+        pathD,
+        label: `U${i + 1} ➔ U${i + 2}`,
+        midX,
+        midY,
+      });
+    }
+    return flows;
   });
 
   readonly edges = computed<E[]>(() => {
@@ -520,13 +558,6 @@ export class CourseMapPageComponent {
     };
 
     for (const u of roadmap.sections) {
-      link(
-        `tree-${roadmap.courseCohortId}-${u.id}`,
-        roadmap.courseCohortId,
-        u.id,
-        'tree',
-        'PART_OF',
-      );
       for (const a of u.activities) {
         link(`tree-${u.id}-${a.id}`, u.id, a.id, 'tree', 'PART_OF');
       }
@@ -1026,11 +1057,15 @@ export class CourseMapPageComponent {
 
   private zoomTowards(factor: number, screenX?: number, screenY?: number): void {
     const current = this.zoom();
-    const next = Math.min(
-      CourseMapPageComponent.MAX_ZOOM,
-      Math.max(CourseMapPageComponent.MIN_ZOOM, current * factor),
-    );
-    if (next === current) return;
+    const minZ = CourseMapPageComponent.MIN_ZOOM;
+    const maxZ = CourseMapPageComponent.MAX_ZOOM;
+    const next = Math.min(maxZ, Math.max(minZ, current * factor));
+    if (Math.abs(next - current) < 0.001) {
+      if (next <= 1.0) {
+        this.pan.set({ x: 0, y: 0 });
+      }
+      return;
+    }
     const svg = this.svgRef()?.nativeElement;
     const ctm = svg?.getScreenCTM();
     if (svg && ctm) {
@@ -1041,10 +1076,16 @@ export class CourseMapPageComponent {
       const anchor = point.matrixTransform(ctm.inverse());
       const p = this.pan();
       const ratio = next / current;
-      this.pan.set({
-        x: anchor.x - (anchor.x - p.x) * ratio,
-        y: anchor.y - (anchor.y - p.y) * ratio,
-      });
+      if (next <= 1.0) {
+        this.pan.set({ x: 0, y: 0 });
+      } else {
+        this.pan.set({
+          x: anchor.x - (anchor.x - p.x) * ratio,
+          y: anchor.y - (anchor.y - p.y) * ratio,
+        });
+      }
+    } else if (next <= 1.0) {
+      this.pan.set({ x: 0, y: 0 });
     }
     this.zoom.set(next);
   }

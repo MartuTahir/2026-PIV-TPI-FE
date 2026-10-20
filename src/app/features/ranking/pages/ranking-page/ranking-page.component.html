@@ -111,33 +111,165 @@
       />
     } @else {
       <nav class="course-pick" [attr.aria-label]="'ranking.picker.choose' | t">
-        <p class="course-pick-heading muted">{{ 'ranking.picker.choose' | t }}</p>
-        <ul class="course-pick-grid" role="list">
-          @for (course of choices(); track course.id) {
-            <li class="course-pick-item">
-              <generic-card padding="md" class="course-card">
-                <div class="course-card-body">
-                  <div class="course-card-top">
-                    <span class="course-card-icon" aria-hidden="true">🏆</span>
-                    <h2 class="course-card-title">{{ course.name }}</h2>
-                  </div>
-                  <div class="course-card-actions">
-                    <a
-                      genericButton
-                      variant="primary"
-                      size="sm"
-                      [routerLink]="['/ranking', course.id]"
-                      (click)="openCourse($event, course.id)"
-                    >
-                      {{ 'ranking.picker.viewRanking' | t }}
-                      <span aria-hidden="true">→</span>
-                    </a>
-                  </div>
+        <div class="course-pick-toolbar">
+          <div class="course-pick-filters">
+            <generic-search-field
+              class="course-pick-search"
+              [label]="'ranking.picker.searchLabel' | t"
+              [placeholder]="'ranking.picker.searchPlaceholder' | t"
+              [value]="coursePickerSearch()"
+              (valueChange)="coursePickerSearch.set($event)"
+            />
+            <generic-select
+              class="course-pick-sort"
+              [label]="'ranking.picker.sortLabel' | t"
+              [options]="coursePickerSortOptions()"
+              [value]="coursePickerSort()"
+              (valueChange)="onCoursePickerSortChange($event)"
+            />
+            @if (!isStudent()) {
+              <div class="course-pick-archived-toggle">
+                <generic-switch
+                  [checked]="coursePickerShowArchived()"
+                  (checkedChange)="coursePickerShowArchived.set($event)"
+                  [label]="'ranking.picker.showArchived' | t"
+                />
+              </div>
+            }
+          </div>
+
+          <generic-view-toggle
+            [mode]="coursePickerViewMode()"
+            (modeChange)="setCoursePickerViewMode($event)"
+            [groupLabel]="'ranking.page.view.label' | t"
+            [cardsLabel]="'ranking.page.view.cards' | t"
+            [cardsTitle]="'ranking.page.view.cards' | t"
+            [listLabel]="'ranking.page.view.list' | t"
+            [listTitle]="'ranking.page.view.list' | t"
+          />
+        </div>
+
+        @if (filteredChoices().length === 0) {
+          <generic-empty-state
+            [title]="'ranking.picker.emptySearchTitle' | t"
+            [description]="'ranking.picker.emptySearchBody' | t"
+          >
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              (click)="coursePickerSearch.set('')"
+            >
+              {{ 'ranking.picker.clearSearch' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          <div class="course-pick-groups">
+            @for (group of groupedChoices(); track group.year) {
+              <section
+                class="course-year-group"
+                [attr.aria-labelledby]="'year-heading-' + group.year"
+              >
+                <div class="course-year-header">
+                  <h2 [id]="'year-heading-' + group.year" class="course-year-title">
+                    {{ group.year }}
+                  </h2>
+                  <span class="course-year-count">
+                    {{ 'ranking.picker.studentsCount' | t: { count: group.items.length } }}
+                  </span>
                 </div>
-              </generic-card>
-            </li>
-          }
-        </ul>
+
+                @if (coursePickerViewMode() === 'cards') {
+                  <ul class="course-pick-grid" role="list">
+                    @for (course of group.items; track course.id) {
+                      <li class="course-pick-item">
+                        <a
+                          class="course-card-link"
+                          [routerLink]="['/ranking', course.id]"
+                          (click)="openCourse($event, course.id)"
+                        >
+                          <generic-card padding="sm" class="course-card">
+                            <div class="course-card-body">
+                              <div class="course-card-top">
+                                <h3 class="course-card-title" [title]="course.name">
+                                  {{ course.name }}
+                                </h3>
+                                <div class="course-card-badges">
+                                  @if (course.year) {
+                                    <generic-badge tone="neutral" size="sm">
+                                      {{ course.year }}
+                                    </generic-badge>
+                                  }
+                                  @if (course.commission) {
+                                    <generic-badge tone="secondary" size="sm">
+                                      {{ course.commission }}
+                                    </generic-badge>
+                                  }
+                                  @if (course.status === 'ARCHIVED') {
+                                    <generic-badge tone="neutral" size="sm">
+                                      {{ 'courses.tabs.ARCHIVED' | t }}
+                                    </generic-badge>
+                                  }
+                                </div>
+                              </div>
+                              <div class="course-card-actions">
+                                <span class="course-card-arrow" aria-hidden="true">
+                                  {{ 'ranking.picker.viewRanking' | t }} →
+                                </span>
+                              </div>
+                            </div>
+                          </generic-card>
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <ul class="course-pick-rows" role="list">
+                    @for (course of group.items; track course.id) {
+                      <li class="course-row-item">
+                        <a
+                          class="course-row-link"
+                          [routerLink]="['/ranking', course.id]"
+                          (click)="openCourse($event, course.id)"
+                        >
+                          <div class="course-row-body">
+                            <div class="course-row-main">
+                              <h3 class="course-row-title" [title]="course.name">
+                                {{ course.name }}
+                              </h3>
+                              <div class="course-row-badges">
+                                @if (course.year) {
+                                  <generic-badge tone="neutral" size="sm">
+                                    {{ course.year }}
+                                  </generic-badge>
+                                }
+                                @if (course.commission) {
+                                  <generic-badge tone="secondary" size="sm">
+                                    {{ course.commission }}
+                                  </generic-badge>
+                                }
+                                @if (course.status === 'ARCHIVED') {
+                                  <generic-badge tone="neutral" size="sm">
+                                    {{ 'courses.tabs.ARCHIVED' | t }}
+                                  </generic-badge>
+                                }
+                              </div>
+                            </div>
+                            <div class="course-row-actions">
+                              <span class="course-row-arrow" aria-hidden="true">
+                                {{ 'ranking.picker.viewRanking' | t }} →
+                              </span>
+                            </div>
+                          </div>
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
+          </div>
+        }
       </nav>
     }
   } @else if (loading()) {
@@ -199,12 +331,11 @@
     <generic-card padding="md" class="promo-overview-card">
       <div class="promo-overview-content">
         <div class="promo-overview-header">
-          <span class="promo-icon" aria-hidden="true">🎯</span>
-          <div class="promo-overview-titles">
-            <h2 class="promo-overview-title">{{ 'ranking.page.promoRequirement' | t }}</h2>
-            <p class="promo-overview-summary">
-              {{ 'ranking.page.howPromoSummaryBlock' | t }}
-            </p>
+          <div class="title-row">
+            <generic-title [level]="2" class="promo-overview-title">
+              {{ 'ranking.page.promoSummary' | t }}
+            </generic-title>
+            <app-help-hint [topic]="helpTopics.promo" />
           </div>
         </div>
         @if (me(); as m) {
@@ -226,18 +357,6 @@
           </div>
         }
       </div>
-      <!-- How the zones and the promotion work (RF-RNK-05/06/09), for students and staff alike. -->
-      <generic-disclosure class="how-promo" [title]="'ranking.page.howPromo.summary' | t">
-        <p>{{ 'ranking.page.howPromo.intro' | t }}</p>
-        <ul>
-          <li>{{ 'ranking.page.howPromo.zone' | t }}</li>
-          <li>{{ 'ranking.page.howPromo.lives' | t }}</li>
-          <li>{{ 'ranking.page.howPromo.mandatory' | t }}</li>
-        </ul>
-        <p>{{ 'ranking.page.howPromo.risk' | t }}</p>
-        <p>{{ 'ranking.tiebreak.legend' | t }}</p>
-        <p class="muted">{{ 'ranking.page.howPromo.min' | t }}</p>
-      </generic-disclosure>
     </generic-card>
 
     @if (me(); as m) {
@@ -341,7 +460,6 @@
                 <div class="podium-card-content">
                   <div class="podium-top-bar">
                     <div class="podium-medal-tag">
-                      <span class="podium-medal" aria-hidden="true">🥇</span>
                       <generic-badge tone="gold" size="sm">
                         {{ 'ranking.page.topThree.first' | t }}
                       </generic-badge>
@@ -388,7 +506,6 @@
                 <div class="podium-card-content">
                   <div class="podium-top-bar">
                     <div class="podium-medal-tag">
-                      <span class="podium-medal" aria-hidden="true">🥈</span>
                       <generic-badge tone="secondary" size="sm">
                         {{ 'ranking.page.topThree.second' | t }}
                       </generic-badge>
@@ -435,7 +552,6 @@
                 <div class="podium-card-content">
                   <div class="podium-top-bar">
                     <div class="podium-medal-tag">
-                      <span class="podium-medal" aria-hidden="true">🥉</span>
                       <generic-badge tone="neutral" size="sm">
                         {{ 'ranking.page.topThree.third' | t }}
                       </generic-badge>
@@ -663,22 +779,130 @@
           <table [attr.aria-label]="'ranking.page.title' | t">
             <thead>
               <tr>
-                <th scope="col" class="center">#</th>
-                <th scope="col">
-                  {{ (staff() ? 'ranking.page.col.staffStudent' : 'ranking.page.col.student') | t }}
+                <th scope="col" class="center" [attr.aria-sort]="sortAria('pos')">
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    class="th-sort-btn center"
+                    (click)="toggleSort('pos')"
+                  >
+                    #
+                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('pos') }}</span>
+                  </button>
+                </th>
+                <th scope="col" [attr.aria-sort]="sortAria('name')">
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    class="th-sort-btn"
+                    (click)="toggleSort('name')"
+                  >
+                    {{
+                      (staff() ? 'ranking.page.col.staffStudent' : 'ranking.page.col.student') | t
+                    }}
+                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('name') }}</span>
+                  </button>
                 </th>
                 @if (staff()) {
-                  <th scope="col">{{ 'ranking.page.col.fileNumber' | t }}</th>
+                  <th scope="col" [attr.aria-sort]="sortAria('fileNumber')">
+                    <button
+                      type="button"
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      class="th-sort-btn"
+                      (click)="toggleSort('fileNumber')"
+                    >
+                      {{ 'ranking.page.col.fileNumber' | t }}
+                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('fileNumber') }}</span>
+                    </button>
+                  </th>
                 }
-                <th scope="col" class="num">{{ 'ranking.page.col.level' | t }}</th>
-                <th scope="col" class="num">{{ 'ranking.page.col.xp' | t }}</th>
-                <th scope="col" class="num">{{ 'ranking.page.col.badges' | t }}</th>
+                <th scope="col" class="num" [attr.aria-sort]="sortAria('level')">
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    class="th-sort-btn right"
+                    (click)="toggleSort('level')"
+                  >
+                    {{ 'ranking.page.col.level' | t }}
+                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('level') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="num" [attr.aria-sort]="sortAria('xp')">
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    class="th-sort-btn right"
+                    (click)="toggleSort('xp')"
+                  >
+                    {{ 'ranking.page.col.xp' | t }}
+                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('xp') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="num" [attr.aria-sort]="sortAria('badges')">
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    class="th-sort-btn right"
+                    (click)="toggleSort('badges')"
+                  >
+                    {{ 'ranking.page.col.badges' | t }}
+                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('badges') }}</span>
+                  </button>
+                </th>
                 @if (staff()) {
-                  <th scope="col" class="num">{{ 'ranking.page.col.mandatory' | t }}</th>
-                  <th scope="col" class="num">{{ 'ranking.page.col.lostLives' | t }}</th>
+                  <th scope="col" class="num" [attr.aria-sort]="sortAria('mandatory')">
+                    <button
+                      type="button"
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      class="th-sort-btn right"
+                      (click)="toggleSort('mandatory')"
+                    >
+                      {{ 'ranking.page.col.mandatory' | t }}
+                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('mandatory') }}</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="num" [attr.aria-sort]="sortAria('lostLives')">
+                    <button
+                      type="button"
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      class="th-sort-btn right"
+                      (click)="toggleSort('lostLives')"
+                    >
+                      {{ 'ranking.page.col.lostLives' | t }}
+                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('lostLives') }}</span>
+                    </button>
+                  </th>
                 }
                 @if (zonesActive()) {
-                  <th scope="col" class="center">{{ 'ranking.page.col.state' | t }}</th>
+                  <th scope="col" class="center" [attr.aria-sort]="sortAria('standing')">
+                    <button
+                      type="button"
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      class="th-sort-btn center"
+                      (click)="toggleSort('standing')"
+                    >
+                      {{ 'ranking.page.col.state' | t }}
+                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('standing') }}</span>
+                    </button>
+                  </th>
                 }
               </tr>
             </thead>
