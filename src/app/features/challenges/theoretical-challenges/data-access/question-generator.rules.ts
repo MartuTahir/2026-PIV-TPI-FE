@@ -360,8 +360,9 @@ export const toAdjustedForm = (
       continue;
     }
     const fits = (page: number | undefined): boolean =>
-      page === undefined || page <= known.pageCount;
-    if (fits(pageFrom) && fits(pageTo)) {
+      page === undefined || (page >= 1 && page <= known.pageCount);
+    const ordered = pageFrom === undefined || pageTo === undefined || pageFrom <= pageTo;
+    if (fits(pageFrom) && fits(pageTo) && ordered) {
       documents.push({ documentId, pageFrom: pageFrom ?? null, pageTo: pageTo ?? null });
     } else {
       removals.pageRanges.push(known.name);

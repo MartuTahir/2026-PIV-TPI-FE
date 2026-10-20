@@ -382,6 +382,24 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
     },
   );
 
+  it.each([
+    ['is reversed', { documentId: 'doc-2', pageFrom: 3, pageTo: 2 }],
+    ['starts at page 0', { documentId: 'doc-2', pageFrom: 0, pageTo: 1 }],
+  ])(
+    'drops the page range of a request whose range %s, and keeps the document',
+    (_why, reference) => {
+      const adjusted = toAdjustedForm(
+        failed({ parameters: { ...parameters, documents: [reference] } }),
+        material,
+      );
+
+      expect(adjusted?.value.documents).toEqual([
+        { documentId: 'doc-2', pageFrom: null, pageTo: null },
+      ]);
+      expect(adjusted?.removals).toEqual({ documents: 0, pageRanges: ['Guia.pdf'] });
+    },
+  );
+
   it('keeps a range that still fits, up to the last page', () => {
     const adjusted = toAdjustedForm(
       failed({
