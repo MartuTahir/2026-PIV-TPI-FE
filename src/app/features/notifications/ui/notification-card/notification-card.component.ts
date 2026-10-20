@@ -108,14 +108,18 @@ import {
     `
       :host {
         display: block;
+        height: 100%;
+        container-type: inline-size;
       }
 
       .notification-card {
         position: relative;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        column-gap: var(--space-3);
+        grid-template-columns: minmax(0, 1fr);
+        box-sizing: border-box;
+        height: 100%;
+        align-content: start;
+        row-gap: var(--space-1);
         padding: var(--space-3) var(--space-4);
         border: 1px solid var(--border-subtle);
         border-radius: var(--tpi-radius-md);
@@ -235,6 +239,15 @@ import {
       .card-footer {
         display: flex;
         justify-content: flex-end;
+      }
+
+      /* A wide card (the list view) puts the action next to the text; a narrow one stacks it. */
+      @container (min-width: 32rem) {
+        .notification-card {
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          column-gap: var(--space-3);
+        }
       }
     `,
   ],
