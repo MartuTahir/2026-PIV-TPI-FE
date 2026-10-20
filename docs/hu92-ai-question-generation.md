@@ -47,6 +47,10 @@ only takes part in the import. The two backends never call each other.
 | `GENERATION_FAILED`, `ATTEMPTS_EXHAUSTED`, unknown | The model failed                                                                                                                         | **Volver a pedir con los mismos datos** |
 | `INSUFFICIENT_MATERIAL`                            | The chosen material has fewer usable fragments than the request needs (short documents, or fragments already used by approved questions) | **Ajustar el pedido**                   |
 | `INVALID_REQUEST`                                  | A chosen document stopped being available before the request was processed                                                               | **Ajustar el pedido**                   |
+| `AI_DISABLED`                                      | The course does not use AI, or llm-service could not confirm that it does                                                                | None: the message says why              |
+
+A `409 ai_disabled` from E1 or from a draft regeneration gets the same message and is not
+retryable: no change to the request makes the course use AI.
 
 ## What changed in this branch
 
@@ -138,5 +142,6 @@ available_fragments }` would let the front say "your material is enough for abou
   and 320 px, axe or Lighthouse (`docs/skills/accessibility/SKILL.md` §3). Not done yet. These
   screens are not in `docs/accessibility/wcag-2.2-aa-evaluation.md`.
 - **Manual check in the browser** with the llm-service generator demo
-  (`scripts/up.sh local generador-demo` in `tpi-llm`). The FE proxy has no `/api/llm` entry yet.
+  (`scripts/up.sh local generador-demo` in `tpi-llm`). The FE proxy routes `/api/llm` to
+  `localhost:8007`; see `docs/hu92-generator-e2e-local.md`.
 - Taiga status of HU92 and its tasks (8461–8465) is not updated.
