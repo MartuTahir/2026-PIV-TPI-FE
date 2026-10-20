@@ -66,9 +66,6 @@ export class PersonalNotificationPreferencesComponent {
   readonly unlinkTarget = signal<'telegram' | 'discord' | null>(null);
   readonly unlinkConfirmOpen = signal(false);
 
-  private unlinkTriggerEl: HTMLElement | null = null;
-  private guideTriggerEl: HTMLElement | null = null;
-
   readonly unlinkModalTitle = computed(() => {
     return this.unlinkTarget() === 'telegram'
       ? this.i18n.t('notifications.personalPreferences.telegram.unlinkConfirmTitle')
@@ -190,24 +187,20 @@ export class PersonalNotificationPreferencesComponent {
     });
   }
 
-  openGuide(trigger?: HTMLElement): void {
-    this.guideTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+  openGuide(): void {
     this.guideOpen.set(true);
   }
 
   onGuideClosed(): void {
     this.guideOpen.set(false);
-    this.guideTriggerEl?.focus();
   }
 
-  askUnlinkTelegram(trigger?: HTMLElement): void {
-    this.unlinkTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+  askUnlinkTelegram(): void {
     this.unlinkTarget.set('telegram');
     this.unlinkConfirmOpen.set(true);
   }
 
-  askUnlinkDiscord(trigger?: HTMLElement): void {
-    this.unlinkTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+  askUnlinkDiscord(): void {
     this.unlinkTarget.set('discord');
     this.unlinkConfirmOpen.set(true);
   }
@@ -215,7 +208,6 @@ export class PersonalNotificationPreferencesComponent {
   onCancelUnlink(): void {
     this.unlinkConfirmOpen.set(false);
     this.unlinkTarget.set(null);
-    this.unlinkTriggerEl?.focus();
   }
 
   onConfirmUnlink(): void {
@@ -241,11 +233,9 @@ export class PersonalNotificationPreferencesComponent {
         this.telegramExpiresAt.set(null);
         this.toast.success(this.i18n.t('notifications.personalPreferences.telegramUnlinked'));
         this.preferencesResource.reload();
-        this.unlinkTriggerEl?.focus();
       },
       error: () => {
         this.toast.error(this.i18n.t('notifications.personalPreferences.errorUnlinkingTelegram'));
-        this.unlinkTriggerEl?.focus();
       },
     });
   }
@@ -261,11 +251,9 @@ export class PersonalNotificationPreferencesComponent {
         this.discordWebhookInput.set('');
         this.toast.success(this.i18n.t('notifications.personalPreferences.discordUnlinked'));
         this.preferencesResource.reload();
-        this.unlinkTriggerEl?.focus();
       },
       error: () => {
         this.toast.error(this.i18n.t('notifications.personalPreferences.errorUnlinkingDiscord'));
-        this.unlinkTriggerEl?.focus();
       },
     });
   }

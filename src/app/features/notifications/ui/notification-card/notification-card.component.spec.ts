@@ -287,7 +287,7 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
       expect(actionBtn).toBeNull();
     });
 
-    it('executes action on click, calls executeAction, and stops event propagation', () => {
+    it('executes action on click, calls executeAction, and disables button with executed label', () => {
       const emitSpy = vi.fn();
       component.actionSelected.subscribe(emitSpy);
 
@@ -298,11 +298,16 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
         '.card-footer generic-button[variant="primary"]',
       );
       actionBtn?.click();
+      fixture.detectChanges();
 
       expect(mockNotificationsService.executeAction).toHaveBeenCalledWith('notif-action-1');
       expect(mockNotificationsService.markAsRead).toHaveBeenCalledWith('notif-action-1');
       expect(mockToastService.success).toHaveBeenCalledWith('Acción ejecutada');
       expect(emitSpy).not.toHaveBeenCalled();
+      expect(component.isActionDisabled()).toBe(true);
+      expect(
+        compiled.querySelector('.card-footer generic-button[variant="primary"]')?.textContent,
+      ).toContain('Acción ejecutada');
     });
 
     it('shows spinner while executing action', () => {

@@ -309,6 +309,9 @@ export class NotificationCardComponent {
   /** ID of the notification currently executing an action, or null if none. */
   readonly executingActionId = signal<string | null>(null);
 
+  /** Tracks local execution state after successful action call. */
+  readonly isActionLocallyExecuted = signal<boolean>(false);
+
   /** Detects mobile screen size for WCAG responsive handling. */
   readonly isMobile = signal<boolean>(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
@@ -404,14 +407,18 @@ export class NotificationCardComponent {
     this.actionSelected.emit(this.item());
   }
 
-  protected isActionDisabled(): boolean {
+  isActionDisabled(): boolean {
     const current = this.item();
-    return this.executingActionId() === current.id || isActionExecuted(current);
+    return (
+      this.executingActionId() === current.id ||
+      isActionExecuted(current) ||
+      this.isActionLocallyExecuted()
+    );
   }
 
-  protected getActionLabel(): string {
+  getActionLabel(): string {
     const current = this.item();
-    if (isActionExecuted(current)) {
+    if (isActionExecuted(current) || this.isActionLocallyExecuted()) {
       return this.i18n.t('notifications.actionExecuted');
     }
     return current.actionLabel ?? this.i18n.t('notifications.executeAction');
@@ -428,6 +435,7 @@ export class NotificationCardComponent {
     this.notificationsService.executeAction(current.id).subscribe({
       next: response => {
         this.executingActionId.set(null);
+        this.isActionLocallyExecuted.set(true);
         this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
         this.notificationsService.markAsRead(current.id);
       },

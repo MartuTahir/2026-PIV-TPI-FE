@@ -46,12 +46,12 @@ describe('StudentCoursesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [StudentCoursesComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
+      imports: [StudentCoursesComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);

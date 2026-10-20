@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -35,13 +36,13 @@ describe('CourseAlertRulesComponent', () => {
   let fixture: ComponentFixture<CourseAlertRulesComponent>;
   let component: CourseAlertRulesComponent;
   const rules = signal<CourseAlertRuleView[] | undefined>([mockRule]);
-  let reloadSpy: jasmine.Spy;
-  let upsertRuleSpy: jasmine.Spy;
-  let triggerAlertSpy: jasmine.Spy;
-  let toastSpy: {
-    show: jasmine.Spy;
-    success: jasmine.Spy;
-    error: jasmine.Spy;
+  let reloadSpy = vi.fn();
+  let upsertRuleSpy = vi.fn();
+  let triggerAlertSpy = vi.fn();
+  let toastSpy = {
+    show: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
   };
 
   function host(): HTMLElement {
@@ -60,15 +61,13 @@ describe('CourseAlertRulesComponent', () => {
 
   beforeEach(async () => {
     rules.set([mockRule]);
-    reloadSpy = jasmine.createSpy('reload');
-    upsertRuleSpy = jasmine.createSpy('upsertRule').and.returnValue(of(mockRule));
-    triggerAlertSpy = jasmine
-      .createSpy('triggerInactivityAlert')
-      .and.returnValue(of(mockNotification));
+    reloadSpy = vi.fn();
+    upsertRuleSpy = vi.fn().mockReturnValue(of(mockRule));
+    triggerAlertSpy = vi.fn().mockReturnValue(of(mockNotification));
     toastSpy = {
-      show: jasmine.createSpy('show'),
-      success: jasmine.createSpy('success'),
-      error: jasmine.createSpy('error'),
+      show: vi.fn(),
+      success: vi.fn(),
+      error: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -83,12 +82,14 @@ describe('CourseAlertRulesComponent', () => {
               value: typeof rules;
               isLoading: () => boolean;
               error: () => undefined;
-              reload: jasmine.Spy;
+              reload: () => void;
             } => ({
               value: rules,
               isLoading: (): boolean => false,
               error: (): undefined => undefined,
-              reload: reloadSpy,
+              reload: (): void => {
+                reloadSpy();
+              },
             }),
             upsertRule: upsertRuleSpy,
             triggerInactivityAlert: triggerAlertSpy,

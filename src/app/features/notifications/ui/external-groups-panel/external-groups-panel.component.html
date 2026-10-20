@@ -15,24 +15,17 @@
       </div>
 
       <div class="panel-header-actions">
-        <generic-button
-          #guideBtn
-          variant="ghost"
-          size="sm"
-          type="button"
-          (click)="openGuide(guideBtn)"
-        >
+        <generic-button variant="ghost" size="sm" type="button" (click)="openGuide()">
           <generic-icon name="book" [size]="16" />
           {{ 'notifications.guide.openButton' | t }}
         </generic-button>
 
         @if (canConfigure() && !isCampaignClosed() && hasActiveChannels()) {
           <generic-button
-            #closeCampaignBtn
             variant="danger"
             size="sm"
             type="button"
-            (click)="openCloseCampaignModal(closeCampaignBtn)"
+            (click)="openCloseCampaignModal()"
           >
             {{ 'notifications.externalGroups.closeCampaign' | t }}
           </generic-button>

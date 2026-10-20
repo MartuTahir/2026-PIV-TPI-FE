@@ -9,13 +9,7 @@
           {{ 'notifications.personalPreferences.subtitle' | t }}
         </p>
       </div>
-      <generic-button
-        #guideBtn
-        variant="ghost"
-        size="sm"
-        type="button"
-        (click)="openGuide(guideBtn)"
-      >
+      <generic-button variant="ghost" size="sm" type="button" (click)="openGuide()">
         <generic-icon name="book" [size]="16" />
         {{ 'notifications.guide.openButton' | t }}
       </generic-button>
@@ -68,12 +62,7 @@
 
             <div class="channel-card-actions">
               @if (isTelegramLinked()) {
-                <generic-button
-                  #unlinkTgBtn
-                  variant="danger"
-                  size="sm"
-                  (click)="askUnlinkTelegram(unlinkTgBtn)"
-                >
+                <generic-button variant="danger" size="sm" (click)="askUnlinkTelegram()">
                   {{ 'notifications.personalPreferences.telegram.unlink' | t }}
                 </generic-button>
               } @else {
@@ -168,12 +157,7 @@
               </div>
               @if (isDiscordLinked()) {
                 <div class="webhook-unlink">
-                  <generic-button
-                    #unlinkDiscordBtn
-                    variant="danger"
-                    size="sm"
-                    (click)="askUnlinkDiscord(unlinkDiscordBtn)"
-                  >
+                  <generic-button variant="danger" size="sm" (click)="askUnlinkDiscord()">
                     {{ 'notifications.personalPreferences.discord.unlink' | t }}
                   </generic-button>
                 </div>

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   HttpGenericService,
@@ -116,10 +117,11 @@ describe('NotificationBellComponent', () => {
   let fixture: ComponentFixture<NotificationBellComponent>;
   let http: HttpStub;
   const navigated: string[] = [];
+  const navigatedCommands: { commands: unknown[]; extras?: unknown }[] = [];
   let toastSpy: {
-    success: jasmine.Spy;
-    error: jasmine.Spy;
-    info: jasmine.Spy;
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
 
   async function create(): Promise<void> {
@@ -132,10 +134,11 @@ describe('NotificationBellComponent', () => {
   beforeEach(async () => {
     http = new HttpStub();
     navigated.length = 0;
+    navigatedCommands.length = 0;
     toastSpy = {
-      success: jasmine.createSpy('success'),
-      error: jasmine.createSpy('error'),
-      info: jasmine.createSpy('info'),
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
     };
     await TestBed.configureTestingModule({
       imports: [NotificationBellComponent],
@@ -151,6 +154,11 @@ describe('NotificationBellComponent', () => {
           useValue: {
             navigateByUrl: (url: string): Promise<boolean> => {
               navigated.push(url);
+              return Promise.resolve(true);
+            },
+            navigate: (commands: unknown[], extras?: unknown): Promise<boolean> => {
+              navigated.push(commands[0] as string);
+              navigatedCommands.push({ commands, extras });
               return Promise.resolve(true);
             },
           },
@@ -420,7 +428,7 @@ describe('NotificationBellComponent', () => {
 
   it('navigates to /profile from the preferences button in the footer', async () => {
     await create();
-    clickTrigger();
+    await clickTrigger();
 
     const preferencesBtn = [...host().querySelectorAll('generic-button')].find(element =>
       element.textContent?.includes('Preferencias'),
@@ -430,6 +438,10 @@ describe('NotificationBellComponent', () => {
     fixture.detectChanges();
 
     expect(navigated).toEqual(['/profile']);
+    expect(navigatedCommands[0]).toEqual({
+      commands: ['/profile'],
+      extras: { queryParams: { tab: 'security' } },
+    });
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
@@ -437,7 +449,7 @@ describe('NotificationBellComponent', () => {
     it('renders the action button when isActionable is true', async () => {
       http.items = [actionableNotification('act-1')];
       await create();
-      clickTrigger();
+      await clickTrigger();
 
       const actionBtn = host().querySelector<HTMLElement>('.bell-item-actions generic-button');
       expect(actionBtn).toBeTruthy();
@@ -447,11 +459,11 @@ describe('NotificationBellComponent', () => {
     it('executes action on click, calls executeAction, and stops event propagation', async () => {
       http.items = [actionableNotification('act-1')];
       await create();
-      clickTrigger();
+      await clickTrigger();
 
       const service = TestBed.inject(NotificationsService);
-      const executeSpy = spyOn(service, 'executeAction').and.callThrough();
-      const markSpy = spyOn(service, 'markAsRead').and.callThrough();
+      const executeSpy = vi.spyOn(service, 'executeAction');
+      const markSpy = vi.spyOn(service, 'markAsRead');
 
       const actionBtn = host().querySelector<HTMLElement>('.bell-item-actions generic-button');
       actionBtn?.click();

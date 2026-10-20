@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -38,12 +39,12 @@ describe('ExternalGroupsPanelComponent', () => {
     deep_link: 'https://t.me/bot?start=abc',
     expires_at: '2026-10-08T12:00:00Z',
   };
-  let reloadSpy: jasmine.Spy;
-  let closeCampaignSpy: jasmine.Spy;
-  let toastSpy: {
-    show: jasmine.Spy;
-    success: jasmine.Spy;
-    error: jasmine.Spy;
+  let reloadSpy = vi.fn();
+  let closeCampaignSpy = vi.fn();
+  let toastSpy = {
+    show: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
   };
 
   function host(): HTMLElement {
@@ -62,12 +63,12 @@ describe('ExternalGroupsPanelComponent', () => {
 
   beforeEach(async () => {
     view.set(readyView);
-    reloadSpy = jasmine.createSpy('reload');
-    closeCampaignSpy = jasmine.createSpy('closeCampaign').and.returnValue(of(closedView));
+    reloadSpy = vi.fn();
+    closeCampaignSpy = vi.fn().mockReturnValue(of(closedView));
     toastSpy = {
-      show: jasmine.createSpy('show'),
-      success: jasmine.createSpy('success'),
-      error: jasmine.createSpy('error'),
+      show: vi.fn(),
+      success: vi.fn(),
+      error: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -82,12 +83,14 @@ describe('ExternalGroupsPanelComponent', () => {
               value: typeof view;
               isLoading: () => boolean;
               error: () => undefined;
-              reload: jasmine.Spy;
+              reload: () => void;
             } => ({
               value: view,
               isLoading: (): boolean => false,
               error: (): undefined => undefined,
-              reload: reloadSpy,
+              reload: (): void => {
+                reloadSpy();
+              },
             }),
             save: (): Observable<ExternalGroupView> => of(readyView),
             createBindCode: (): Observable<TelegramBindCodeResponse> => of(bind),

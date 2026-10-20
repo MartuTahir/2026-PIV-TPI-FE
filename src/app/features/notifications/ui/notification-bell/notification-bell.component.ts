@@ -48,7 +48,6 @@ import { NotificationFiltersComponent } from '../notification-filters/notificati
 
 const PANEL_PAGE_SIZE = 20;
 const HISTORY_ROUTE = '/notifications';
-const PREFERENCES_ROUTE = '/profile';
 
 /**
  * Bell trigger and floating history panel, with the compact filters. The kit GenericPopover
@@ -244,7 +243,7 @@ export class NotificationBellComponent {
 
   openPreferences(): void {
     this.service.closePanel();
-    void this.router.navigateByUrl(PREFERENCES_ROUTE);
+    void this.router.navigate(['/profile'], { queryParams: { tab: 'security' } });
   }
 
   formatDate(value: string): string {

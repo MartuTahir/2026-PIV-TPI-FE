@@ -11,9 +11,6 @@
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
-  "src/app/features/accounting/ui/economy-inventory/economy-inventory.component.css": {
-    "unknown-token": 3
-  },
   "src/app/features/admin/pages/user-create-page/user-create-page.component.css": {
     "font-size": 1,
     "color": 2
@@ -206,9 +203,6 @@
     "font-size": 5,
     "color": 11
   },
-  "src/app/features/marketplace/ui/goal-card/goal-card.component.css": {
-    "unknown-token": 1
-  },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1
   },
@@ -217,9 +211,6 @@
   },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
-  },
-  "src/app/features/roadmap/embeds/section-nodes/roadmap-section-nodes.component.css": {
-    "unknown-token": 1
   },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
     "font-size": 8
@@ -238,9 +229,6 @@
   },
   "src/app/features/roadmap/ui/roadmap-theme/roadmap-theme.component.css": {
     "font-size": 3
-  },
-  "src/app/shared/ui/course-switcher/course-switcher.component.css": {
-    "unknown-token": 2
   },
   "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
     "color": 12,

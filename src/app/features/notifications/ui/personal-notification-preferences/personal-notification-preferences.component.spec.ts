@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -58,10 +59,22 @@ describe('PersonalNotificationPreferencesComponent', () => {
   let toastMessages: { message: string; tone?: string }[] = [];
 
   const mockToastService = {
-    show: (message: string, options?: { tone?: string }): string => {
+    show: vi.fn((message: string, options?: { tone?: string }) => {
       toastMessages.push({ message, tone: options?.tone });
       return 'toast-id';
-    },
+    }),
+    info: vi.fn((message: string) => {
+      toastMessages.push({ message, tone: 'info' });
+      return 'toast-id';
+    }),
+    success: vi.fn((message: string) => {
+      toastMessages.push({ message, tone: 'success' });
+      return 'toast-id';
+    }),
+    error: vi.fn((message: string) => {
+      toastMessages.push({ message, tone: 'error' });
+      return 'toast-id';
+    }),
   };
 
   const mockPreferencesService = {
