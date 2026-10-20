@@ -18,6 +18,7 @@ import { Observable, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericSelect,
   GenericCallout,
   GenericEmptyState,
   GenericTextarea,
@@ -28,6 +29,14 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
+import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
+import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import {
+  isLanguageTestPath,
+  monacoLanguageForPath,
+  validLanguageTestPath,
+} from '../../data-access/language-registry';
 import {
   TeachingDestination,
   validTeachingDestination,
@@ -74,174 +83,20 @@ import {
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 
+const isChallengeType = (value: string | undefined): value is ChallengeType =>
+  Object.values(ChallengeType).includes(value as ChallengeType);
+const SUPPORTED_TYPES: readonly ChallengeType[] = [ChallengeType.AlgorithmsWithAutomaticTests];
+
 /**
  * Kind of template file the professor can add. It decides the repository
  * directory (the layout lives in one place here, mirroring the backend rule)
  * and, for tests, the visibility the case carries.
  */
-type TemplateFileKind = 'readme' | 'pom' | 'main' | 'test-public' | 'test-private';
-
-/**
- * Repository directory of each kind of template file.
- */
-const TEMPLATE_PATHS: Record<TemplateFileKind, string> = {
-  readme: 'README.md',
-  pom: 'pom.xml',
-  main: 'src/main/java/ar/edu/utn/Main.java',
-  'test-public': 'src/test/java/ar/edu/utn/visible',
-  'test-private': 'tests/src/test/java/ar/edu/utn/hidden',
-};
-
-/**
- * Tells whether a value is one of the practical challenge types, used when the
- * entry link carries the chosen `type`.
- * @param value value carried by the route, or undefined
- * @returns whether the value is a known challenge type
- */
-const isChallengeType = (value: string | undefined): value is ChallengeType =>
-  Object.values(ChallengeType).includes(value as ChallengeType);
-
-/**
- * Extension of a JUnit test source authored in the Maven test source tree.
- */
-const TEST_EXTENSION = '.java';
-
-/**
- * Practical challenge types with a working preparation flow.
- */
-const SUPPORTED_TYPES: readonly ChallengeType[] = [ChallengeType.AlgorithmsWithAutomaticTests];
-
-/**
- * Tells whether a kind is a test case.
- * @param kind kind of template file
- * @returns whether the kind is a test case
- */
-const isTestKind = (kind: TemplateFileKind): boolean =>
-  kind === 'test-public' || kind === 'test-private';
-
-/**
- * Builds the repository path of a new template file from its kind and name.
- * @param kind kind of template file
- * @param name the file name typed by the professor
- * @returns the repository relative path
- */
-const buildFilePath = (kind: TemplateFileKind, name: string): string => {
-  const cleaned = name.trim();
-  if (kind === 'readme' || kind === 'pom' || kind === 'main') {
-    return TEMPLATE_PATHS[kind];
-  }
-  const withExtension = cleaned.endsWith(TEST_EXTENSION) ? cleaned : `${cleaned}${TEST_EXTENSION}`;
-  return `${TEMPLATE_PATHS[kind]}/${withExtension}`;
-};
-
-/**
- * Builds the initial content of a new template file.
- * @param kind kind of template file
- * @returns the initial file content
- */
-const buildFileContent = (kind: TemplateFileKind): string => {
-  if (kind === 'readme') {
-    return '# Desafío\n\nCompletá la implementación en `src/main/java/ar/edu/utn/Main.java`.\n';
-  }
-  if (kind === 'pom') {
-    return [
-      '<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
-      '         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">',
-      '  <modelVersion>4.0.0</modelVersion>',
-      '  <groupId>ar.edu.utn</groupId>',
-      '  <artifactId>desafio</artifactId>',
-      '  <version>1.0-SNAPSHOT</version>',
-      '  <properties><maven.compiler.release>21</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>',
-      '  <dependencies>',
-      '    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.2</version><scope>test</scope></dependency>',
-      '  </dependencies>',
-      '  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version></plugin></plugins></build>',
-      '</project>',
-    ].join('\n');
-  }
-  if (kind === 'main') {
-    return [
-      'package ar.edu.utn;',
-      '',
-      'public class Main {',
-      '    public static int metodo() {',
-      '        return 0;',
-      '    }',
-      '',
-      '    public static void main(String[] args) {',
-      '        // TODO: implementar el desafío',
-      '    }',
-      '}',
-    ].join('\n');
-  }
-  return [
-    'package ar.edu.utn.' + (kind === 'test-private' ? 'hidden' : 'visible') + ';',
-    '',
-    'import static org.junit.jupiter.api.Assertions.assertEquals;',
-    '',
-    'import org.junit.jupiter.api.Test;',
-    '',
-    'class MiTest {',
-    '',
-    '    @Test',
-    '    void caso() {',
-    '        assertEquals(0, ar.edu.utn.Main.metodo());',
-    '    }',
-    '}',
-  ].join('\n');
-};
-
-/**
- * Default file name suggested for a demo example of each kind.
- */
-const EXAMPLE_FILE_NAME: Record<TemplateFileKind, string> = {
-  readme: 'README.md',
-  pom: 'pom.xml',
-  main: 'Main.java',
-  'test-public': 'SumaParesTest.java',
-  'test-private': 'ReservadosTest.java',
-};
-
-/**
- * Builds a ready-to-use demo example for a kind.
- * @param kind kind of template file
- * @returns example file content
- */
-const buildExampleContent = (kind: TemplateFileKind): string => {
-  if (kind === 'readme' || kind === 'pom' || kind === 'main') {
-    return buildFileContent(kind);
-  }
-  return [
-    'package ar.edu.utn.' + (kind === 'test-private' ? 'hidden' : 'visible') + ';',
-    '',
-    'import static org.junit.jupiter.api.Assertions.assertEquals;',
-    '',
-    'import org.junit.jupiter.api.DisplayName;',
-    'import org.junit.jupiter.api.Test;',
-    '',
-    'class SumaParesTest {',
-    '',
-    '    @Test',
-    '    @DisplayName("caso: suma de los pares")',
-    '    void sumaDePares() {',
-    '        assertEquals(12, ar.edu.utn.Main.sumaPares(new int[] {2, 3, 4, 5, 6}));',
-    '    }',
-    '}',
-  ].join('\n');
-};
-
-/**
- * Tests tree inside the editor root, used to split code from tests in the tabs.
- */
-const TESTS_DIRECTORY = 'src/test/java/ar/edu/utn';
-
 /**
  * Tells whether a template path lives under the tests tree.
  * @param path the repository relative path of a template file
  * @returns whether the file is a test source
  */
-const isTestPath = (path: string): boolean =>
-  path.startsWith(`${TESTS_DIRECTORY}/`) || path.startsWith('tests/src/test/java/ar/edu/utn/');
 
 /**
  * Repository path of the statement file. It is authored in its own editor and
@@ -371,6 +226,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     ReactiveFormsModule,
     RouterLink,
     GenericButton,
+    GenericSelect,
     GenericCallout,
     GenericEmptyState,
     GenericTextarea,
@@ -426,10 +282,12 @@ const writeEditorHeight = (key: string, height: number): void => {
             }
             <div class="add__row">
               <div class="add__field">
-                <label for="language">{{ 'contentPage.language' | t }}</label>
-                <select id="language" formControlName="language">
-                  <option value="JAVA">Java</option>
-                </select>
+                <generic-select
+                  [label]="'contentPage.language' | t"
+                  [options]="languageOptions()"
+                  [value]="courseForm.controls.language.value"
+                  (valueChange)="courseForm.controls.language.setValue($event)"
+                />
               </div>
               <div class="add__field">
                 <label for="type">{{ 'contentPage.challengeType' | t }}</label>
@@ -442,7 +300,13 @@ const writeEditorHeight = (key: string, height: number): void => {
                 </select>
               </div>
             </div>
-            <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
+
+            @if (
+              languageCatalog.languages().length === 1 &&
+              languageCatalog.languages()[0].code === 'JAVA'
+            ) {
+              <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
+            }
             <generic-button
               variant="primary"
               size="sm"
@@ -552,7 +416,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               <pre
                 class="tree"
                 [attr.aria-label]="'contentPage.projectStructureAria' | t"
-              ><code>{{ 'contentPage.projectStructure' | t: { privateTestsPath: templatePaths['test-private'] } }}</code></pre>
+              ><code>{{ language().code === 'JAVA' ? ('contentPage.projectStructure' | t: { privateTestsPath: templatePaths()['test-private'] }) : scaffoldPaths() }}</code></pre>
             </header>
 
             @if (draft().length === 0) {
@@ -616,7 +480,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                       class="files__editor"
                       [value]="file.content"
                       (valueChange)="onFileContent(file.path, $event)"
-                      [language]="addLanguage()"
+                      [language]="languageForPath(file.path)"
                       [theme]="monacoTheme()"
                     />
                   } @placeholder {
@@ -678,7 +542,13 @@ const writeEditorHeight = (key: string, height: number): void => {
                 <label for="kind">{{ 'contentPage.fileKind' | t }}</label>
                 <select id="kind" formControlName="kind" (change)="onKindChange()">
                   <option value="readme">{{ 'contentPage.kindReadme' | t }}</option>
-                  <option value="pom">{{ 'contentPage.kindPom' | t }}</option>
+                  <option value="pom">
+                    {{
+                      language().code === 'JAVA'
+                        ? ('contentPage.kindPom' | t)
+                        : language().descriptor
+                    }}
+                  </option>
                   <option value="main">{{ 'contentPage.kindMain' | t }}</option>
                   <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
                   <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
@@ -687,7 +557,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   id="name"
                   [attr.aria-label]="'contentPage.testFileNameAria' | t"
                   [hidden]="!isTestSelected()"
-                  [placeholder]="'SumaParesTest.java'"
+                  [placeholder]="testPlaceholder()"
                   formControlName="name"
                 />
               </div>
@@ -695,7 +565,12 @@ const writeEditorHeight = (key: string, height: number): void => {
                 {{ 'contentPage.filePath' | t }}
                 <code>{{ addPreview() }}</code>
                 @if (isTestSelected()) {
-                  {{ 'contentPage.testsInJava' | t }}
+                  {{
+                    (language().code === 'JAVA'
+                      ? 'contentPage.testsInJava'
+                      : 'autoGrading.languageFileTests'
+                    ) | t
+                  }}
                   {{
                     addValue().kind === 'test-private'
                       ? ('contentPage.privateTestHint' | t)
@@ -1055,7 +930,17 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly typeChosen = signal<ChallengeType>(ChallengeType.AlgorithmsWithAutomaticTests);
 
   /** Repository locations displayed in the project tree and used for new files. */
-  readonly templatePaths = TEMPLATE_PATHS;
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly languageOptions = computed(() =>
+    this.languageCatalog
+      .languages()
+      .map(language => ({ value: language.code, label: language.name })),
+  );
+  readonly language = computed(() =>
+    this.languageCatalog.definition(this.challengeDetail()?.language ?? 'JAVA'),
+  );
+  readonly templatePaths = computed(() => this.language().setupPaths);
+  readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
    * Supported type options shown in the hand-off selector.
@@ -1182,7 +1067,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly courseForm = this.fb.group({
     course: ['', [Validators.required]],
     cohort: [''],
-    language: [ProgrammingLanguage.Java, [Validators.required]],
+    language: [ProgrammingLanguage.Java as string, [Validators.required]],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
@@ -1281,7 +1166,13 @@ export class ChallengeContentPageComponent implements OnDestroy {
   /**
    * Monaco language of the content being added: Java for source and tests.
    */
-  readonly addLanguage = computed(() => 'java');
+  readonly scaffoldPaths = computed(() =>
+    this.language()
+      .scaffolding.map(file => file.path)
+      .join('\n'),
+  );
+  readonly languageForPath = monacoLanguageForPath;
+  readonly addLanguage = computed(() => monacoLanguageForPath(this.addPreview()));
 
   /**
    * Preview of the repository path the add form would create.
@@ -1289,7 +1180,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly addPreview = computed(() => {
     const kind = this.addValue().kind ?? 'readme';
     const name = (this.addValue().name ?? '').trim();
-    return buildFilePath(kind, name);
+    return this.language().setupPath(kind, name);
   });
 
   /**
@@ -1314,23 +1205,27 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * consigna is authored in its own editor, not as a code file.
    */
   readonly codeFiles = computed(() =>
-    this.draft().filter(file => !isTestPath(file.path) && !isStatementFile(file.path)),
+    this.draft().filter(
+      file => !isLanguageTestPath(file.path, this.language()) && !isStatementFile(file.path),
+    ),
   );
 
   /** Public tests are optional for a complete challenge template. */
   readonly publicTestFiles = computed(() =>
-    this.draft().filter(file => file.path.startsWith(`${TEMPLATE_PATHS['test-public']}/`)),
+    this.draft().filter(file => file.path.startsWith(`${this.templatePaths()['test-public']}/`)),
   );
 
   /** Hidden tests are mandatory and must not be exposed to students. */
   readonly hiddenTestFiles = computed(() =>
-    this.draft().filter(file => file.path.startsWith(`${TEMPLATE_PATHS['test-private']}/`)),
+    this.draft().filter(file => file.path.startsWith(`${this.templatePaths()['test-private']}/`)),
   );
 
   /**
    * Test files of the working copy.
    */
-  readonly testFiles = computed(() => this.draft().filter(file => isTestPath(file.path)));
+  readonly testFiles = computed(() =>
+    this.draft().filter(file => isLanguageTestPath(file.path, this.language())),
+  );
 
   /**
    * Files of the active main tab, as file tabs.
@@ -1589,9 +1484,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
       this.draft.set(files);
       this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
       this.originalFiles.set((local?.originalFiles ?? serverFiles).map(file => ({ ...file })));
-      const first = files.find(file => file.path === TEMPLATE_PATHS.main) ?? files[0];
+      const first = files.find(file => file.path === this.templatePaths().main) ?? files[0];
       if (first) {
-        this.mainTab.set(isTestPath(first.path) ? 'tests' : 'code');
+        this.mainTab.set(isLanguageTestPath(first.path, this.language()) ? 'tests' : 'code');
         this.selectedFilePath.set(first.path);
       }
     });
@@ -1661,7 +1556,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * Pre-fills the content with the template of the chosen kind when the kind changes.
    */
   onKindChange(): void {
-    this.addForm.controls.content.setValue(buildFileContent(this.addForm.controls.kind.value));
+    this.addForm.controls.content.setValue(
+      this.language().setupContent(this.addForm.controls.kind.value),
+    );
   }
 
   /**
@@ -1671,9 +1568,9 @@ export class ChallengeContentPageComponent implements OnDestroy {
   insertExample(): void {
     const kind = this.addForm.controls.kind.value;
     if (!this.addForm.controls.name.value) {
-      this.addForm.controls.name.setValue(EXAMPLE_FILE_NAME[kind]);
+      this.addForm.controls.name.setValue(this.language().setupExamples[kind]);
     }
-    this.addForm.controls.content.setValue(buildExampleContent(kind));
+    this.addForm.controls.content.setValue(this.language().setupExampleContent(kind));
   }
 
   /**
@@ -1684,7 +1581,14 @@ export class ChallengeContentPageComponent implements OnDestroy {
       return;
     }
     const { kind, name, content } = this.addForm.getRawValue();
-    const path = buildFilePath(kind, name);
+    const path = this.language().setupPath(kind, name);
+    if (
+      this.language().code !== 'JAVA' &&
+      (!isValidAuthoringPath(path) || !validLanguageTestPath(path, this.language()))
+    ) {
+      this.addError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
+      return;
+    }
     if (this.draft().some(file => file.path === path)) {
       this.addError.set(this.i18n.t('contentPage.duplicatePath'));
       return;
@@ -1695,7 +1599,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
     this.selectedFilePath.set(path);
     this.mainTab.set(isTestKind(kind) ? 'tests' : 'code');
     this.addForm.controls.name.reset('');
-    this.addForm.controls.content.setValue(buildFileContent(kind));
+    this.addForm.controls.content.setValue(this.language().setupContent(kind));
   }
 
   /**
@@ -1870,36 +1774,46 @@ export class ChallengeContentPageComponent implements OnDestroy {
     const generation = ++this.ensureGeneration;
     this.ensuring.set(true);
     this.ensureError.set(undefined);
-    this.service.ensureFromMotor(id, course, type, cohort).subscribe({
-      next: created => {
-        if (generation !== this.ensureGeneration) {
-          return;
-        }
-        this.ensuring.set(false);
-        if (cohort && created.courseCohortId !== cohort) {
-          this.ensureError.set(this.i18n.t('teachingDestination.conflict'));
-          return;
-        }
-        this.service.select(id);
-        // Inline challenges keep their answer key editor on this page.
-        if (!isInlineType(type)) {
-          const context = this.authoringContext();
-          const navigation = Object.keys(context).length
-            ? this.router.navigate(['/challenges/practical/edit', id], {
-                queryParams: { ...context },
-              })
-            : this.router.navigate(['/challenges/practical/edit', id]);
-          void navigation.catch(() => undefined);
-        }
-      },
-      error: (error: unknown) => {
-        if (generation !== this.ensureGeneration) {
-          return;
-        }
-        this.ensuring.set(false);
-        this.ensureError.set(this.describeEnsureError(error));
-      },
-    });
+    this.service
+      .ensureFromMotor(
+        id,
+        course,
+        type,
+        cohort,
+        ...(this.courseForm.controls.language.value === 'JAVA'
+          ? []
+          : ([this.courseForm.controls.language.value] as [string])),
+      )
+      .subscribe({
+        next: created => {
+          if (generation !== this.ensureGeneration) {
+            return;
+          }
+          this.ensuring.set(false);
+          if (cohort && created.courseCohortId !== cohort) {
+            this.ensureError.set(this.i18n.t('teachingDestination.conflict'));
+            return;
+          }
+          this.service.select(id);
+          // Inline challenges keep their answer key editor on this page.
+          if (!isInlineType(type)) {
+            const context = this.authoringContext();
+            const navigation = Object.keys(context).length
+              ? this.router.navigate(['/challenges/practical/edit', id], {
+                  queryParams: { ...context },
+                })
+              : this.router.navigate(['/challenges/practical/edit', id]);
+            void navigation.catch(() => undefined);
+          }
+        },
+        error: (error: unknown) => {
+          if (generation !== this.ensureGeneration) {
+            return;
+          }
+          this.ensuring.set(false);
+          this.ensureError.set(this.describeEnsureError(error));
+        },
+      });
   }
 
   /**

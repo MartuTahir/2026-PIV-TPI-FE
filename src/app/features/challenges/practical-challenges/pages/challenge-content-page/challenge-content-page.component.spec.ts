@@ -11,6 +11,10 @@ import {
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { languageDefinition } from '../../data-access/language-registry';
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
@@ -25,7 +29,6 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 describe('ChallengeContentPageComponent', () => {
   const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
@@ -138,6 +141,7 @@ describe('ChallengeContentPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         { provide: ChallengeAuthoringService, useValue: serviceStub },
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: TeachingOptionsService, useValue: teachingStub },
@@ -1263,4 +1267,32 @@ describe('ChallengeContentPageComponent', () => {
       );
     },
   );
+  it('adds JavaScript scaffolding through the same setup form', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({ ...readyChallenge, language: 'JAVASCRIPT' });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const language = languageDefinition('JAVASCRIPT');
+    for (const kind of ['readme', 'pom', 'main', 'test-public', 'test-private'] as const) {
+      page.addForm.setValue({
+        kind,
+        name: language.setupExamples[kind],
+        content: language.setupContent(kind),
+      });
+      page.addFile();
+    }
+    expect(page.draft().map(file => file.path)).toEqual([
+      'README.md',
+      'package.json',
+      'src/index.js',
+      'visible/index.test.js',
+      'tests/hidden/index.spec.js',
+    ]);
+    expect(page.publicTestFiles().length).toBe(1);
+    expect(page.hiddenTestFiles().length).toBe(1);
+    expect(page.languageForPath('src/index.js')).toBe('javascript');
+  });
 });

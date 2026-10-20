@@ -13,7 +13,7 @@ import { InlineBlankKind, LineRange, linesOf } from './inline-attempt.models';
 /** Repository path of the answer key, on the hidden branch. */
 export const ANSWER_KEY_PATH = 'tests/answer-key.yml';
 
-/** Repository path of the code shown to the student. */
+/** Repository path of the code shown to the student. Inline types are Java-only by backend policy. */
 export const INLINE_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 
 /** Repository path of the README the template requires. */

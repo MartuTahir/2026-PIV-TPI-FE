@@ -114,7 +114,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     privateTests: 'tests/hidden',
     testFile: 'index.test.js',
     testExtension: '.test.js',
-    testNamePattern: /\.(test|spec)\.[cm]?js$/i,
+    testNamePattern: /\.(test|spec)\.js$/i,
     setupPaths: {
       readme: 'README.md',
       pom: 'package.json',
@@ -133,7 +133,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
       const definition = LANGUAGE_REGISTRY['JAVASCRIPT'];
       const base = definition.setupPaths[kind];
       return kind === 'test-public' || kind === 'test-private'
-        ? `${base}/${/\.(test|spec)\.[cm]?js$/.test(name) ? name : name + '.test.js'}`
+        ? `${base}/${/\.(test|spec)\.js$/.test(name) ? name : name + '.test.js'}`
         : base;
     },
     setupContent: kind => {

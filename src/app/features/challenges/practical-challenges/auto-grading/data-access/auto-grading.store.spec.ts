@@ -211,6 +211,19 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.memoryOptions()).toEqual([]);
     expect(store.imageOfSelectedProfile()).toBeNull();
   });
+  it('never selects a Java profile for a JavaScript challenge', () => {
+    const node_profile = {
+      ...SAMPLE_WIRE_PAYLOAD.profiles[0],
+      id: 'node22-vitest',
+      display_name: 'Node / Vitest',
+    };
+    fakeHttp.setResponse(of({ profiles: [...SAMPLE_WIRE_PAYLOAD.profiles, node_profile] }));
+    store.setLanguage('JAVASCRIPT');
+    store.loadProfiles();
+    expect(store.profilesStatus()).toBe('loaded');
+    expect(store.profiles().map(profile => profile.id)).toEqual(['node22-vitest']);
+    expect(store.selectedProfileId()).toBe('node22-vitest');
+  });
 
   it('1. happy load: loads profiles and picks the first profile with its defaults', () => {
     fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));

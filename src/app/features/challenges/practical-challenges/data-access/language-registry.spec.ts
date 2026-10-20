@@ -51,6 +51,7 @@ describe('language registry', () => {
     const javascript = LANGUAGE_REGISTRY['JAVASCRIPT'];
     expect(validLanguageTestPath('src/leak.test.js', javascript)).toBe(false);
     expect(validLanguageTestPath('visible/helper.js', javascript)).toBe(false);
+    expect(validLanguageTestPath('visible/index.test.mjs', javascript)).toBe(false);
     expect(validLanguageTestPath('visible/index.spec.js', javascript)).toBe(true);
     expect(validLanguageTestPath('tests/hidden/index.test.js', javascript)).toBe(true);
   });

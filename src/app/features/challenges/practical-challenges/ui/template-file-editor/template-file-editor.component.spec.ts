@@ -1,10 +1,9 @@
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { By } from '@angular/platform-browser';
 
-import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
+import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
 import { TemplateFileEditorComponent } from './template-file-editor.component';
 
 describe('TemplateFileEditorComponent', () => {
@@ -169,5 +168,12 @@ describe('TemplateFileEditorComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.activePath()).toBe('template/starter/Main.java');
+  });
+  it('highlights JavaScript files with the registry Monaco id', () => {
+    fixture.componentRef.setInput('files', [
+      { path: 'src/index.js', content: 'export const answer = 42;' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeLanguage()).toBe('javascript');
   });
 });
