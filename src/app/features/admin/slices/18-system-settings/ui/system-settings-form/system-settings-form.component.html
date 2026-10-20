@@ -62,16 +62,18 @@
               (focusout)="domainBlur.emit()"
             />
           </div>
-          <generic-button
-            type="button"
-            variant="secondary"
-            class="add-domain-btn"
-            [disabled]="saving() || !newDomain().trim()"
-            (click)="addDomain()"
-          >
-            <generic-icon name="plus" [size]="14" />
-            {{ 'admin.settings.fields.institutionalDomain.add' | t }}
-          </generic-button>
+          <div class="add-domain-submit">
+            <generic-button
+              type="button"
+              variant="secondary"
+              class="add-domain-btn"
+              [disabled]="saving() || !newDomain().trim()"
+              (click)="addDomain()"
+            >
+              <generic-icon name="plus" [size]="14" />
+              {{ 'admin.settings.fields.institutionalDomain.add' | t }}
+            </generic-button>
+          </div>
         </div>
       </div>
     </fieldset>

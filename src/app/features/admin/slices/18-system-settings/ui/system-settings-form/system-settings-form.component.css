@@ -159,8 +159,37 @@
   min-width: 0;
 }
 
-.add-domain-btn {
-  margin-top: var(--space-6);
+/*
+ * An empty line drawn like the field label (same size, weight and 5px gap as the kit's
+ * .tpi-field), so the button starts exactly where the input does.
+ */
+.add-domain-submit {
+  display: flex;
+  flex-direction: column;
+
+  /* ui-review: UI-003; must equal the kit's literal 5px label gap in .tpi-field, which has no token. */
+  gap: 5px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.add-domain-submit::before {
+  content: '\00a0';
+}
+
+@container (width < 24rem) {
+  .add-domain-row {
+    flex-direction: column;
+  }
+
+  .add-domain-input {
+    flex-basis: auto;
+    align-self: stretch;
+  }
+
+  .add-domain-submit::before {
+    content: none;
+  }
 }
 
 .fields {
