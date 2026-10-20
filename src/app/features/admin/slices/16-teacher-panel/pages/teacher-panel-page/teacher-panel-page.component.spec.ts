@@ -2874,5 +2874,35 @@ describe('TeacherPanelPageComponent', () => {
       // 3 students * 5 hearts = 15 hearts
       expect(heartIcons.length).toBe(15);
     });
+
+    it('onInlineSendNotice_sendsNoticeAndShowsSuccessToast', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const toastService = TestBed.inject(ToastService);
+      const toastSpy = vi.spyOn(toastService, 'success');
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Inline notice reason' });
+      const req = http.expectOne('/api/backoffice/reports/notices');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        courseId: 'CURS-1',
+        studentId: testStudent.studentId,
+        reason: 'Inline notice reason',
+      });
+      req.flush({
+        noticeId: 'notice-123',
+        eventId: 'evt-123',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
+
+      // THEN
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
+      expect(comp.remindSending()).toBe(false);
+    });
   });
 });

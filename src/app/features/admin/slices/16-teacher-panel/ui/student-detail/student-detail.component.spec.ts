@@ -306,7 +306,13 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const names = sections.map(section =>
       section.querySelector(`h3#${section.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
     );
-    expect(names).toEqual(['Alumno', 'Desafíos', 'Riesgo y evolución', 'Gamificación']);
+    expect(names).toEqual([
+      'Alumno',
+      'Desafíos',
+      'Riesgo y evolución',
+      'Gamificación',
+      'Recordatorio pedagógico',
+    ]);
   });
 
   it('should give the close button a name that says what it closes', () => {
@@ -479,5 +485,66 @@ describe('TeacherPanelStudentDetailComponent', () => {
       icon => (icon.componentInstance as GenericIcon).name() === 'heart',
     );
     expect(filledHearts.length).toBe(3);
+  });
+
+  it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {
+    // GIVEN
+    show(student());
+    expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
+
+    // WHEN
+    fixture.componentInstance.toggleNoticeForm();
+    fixture.detectChanges();
+
+    // THEN
+    const form = fixture.debugElement.query(By.css('.notice-inline-form'));
+    expect(form).not.toBeNull();
+    expect(fixture.componentInstance.showNoticeForm()).toBe(true);
+    expect(fixture.componentInstance.remainingChars()).toBe(500);
+  });
+
+  it('inlineNotice_whenReasonTyped_updatesValidityAndEmitsOnSubmit', () => {
+    // GIVEN
+    let emittedNotice: { student: StudentRowView; reason: string } | null = null;
+    fixture.componentInstance.sendNotice.subscribe(val => (emittedNotice = val));
+    const currentStudent = student();
+    show(currentStudent);
+    fixture.componentInstance.toggleNoticeForm();
+    fixture.detectChanges();
+
+    // WHEN - initially empty, cannot submit
+    expect(fixture.componentInstance.canSendNotice()).toBe(false);
+    fixture.componentInstance.onReasonInput('   Por favor entrega el TP 1   ');
+
+    // THEN
+    expect(fixture.componentInstance.canSendNotice()).toBe(true);
+    expect(fixture.componentInstance.noticeReasonTrimmed()).toBe('Por favor entrega el TP 1');
+
+    // WHEN - submit
+    fixture.componentInstance.submitNotice();
+
+    // THEN
+    expect(emittedNotice).toEqual({
+      student: currentStudent,
+      reason: 'Por favor entrega el TP 1',
+    });
+    expect(fixture.componentInstance.showNoticeForm()).toBe(false);
+    expect(fixture.componentInstance.noticeReason()).toBe('');
+  });
+
+  it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {
+    // GIVEN
+    show(student());
+    fixture.componentInstance.toggleNoticeForm();
+    fixture.componentInstance.onReasonInput('Mensaje descartado');
+
+    // WHEN
+    fixture.componentInstance.cancelNotice();
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.showNoticeForm()).toBe(false);
+    expect(fixture.componentInstance.noticeReason()).toBe('');
+    expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
   });
 });

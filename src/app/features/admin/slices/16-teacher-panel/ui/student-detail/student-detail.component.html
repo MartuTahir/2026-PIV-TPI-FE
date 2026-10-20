@@ -120,7 +120,66 @@
         </div>
       </section>
 
-      <div class="detail-actions wide">
+      <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
+      <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
+        <div class="notice-header">
+          <h3 id="detail-notice-heading">Recordatorio pedagógico</h3>
+          @if (!showNoticeForm()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="toggleNoticeForm()"
+            >
+              <generic-icon name="edit" tone="primary" />
+              Redactar recordatorio
+            </generic-button>
+          }
+        </div>
+
+        @if (showNoticeForm()) {
+          <div class="notice-inline-form">
+            <p class="muted">
+              Envía un aviso pedagógico o recordatorio directo al alumno sin salir de este panel.
+            </p>
+            <generic-textarea
+              label="Motivo del recordatorio"
+              [maxLength]="500"
+              [showCount]="true"
+              [rows]="3"
+              [disabled]="sendingNotice()"
+              [value]="noticeReason()"
+              (valueChange)="onReasonInput($event)"
+            />
+            <div class="notice-form-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                [disabled]="sendingNotice()"
+                (click)="cancelNotice()"
+              >
+                Cancelar
+              </generic-button>
+              <generic-button
+                variant="primary"
+                size="sm"
+                type="button"
+                [disabled]="!canSendNotice()"
+                (click)="submitNotice()"
+              >
+                @if (sendingNotice()) {
+                  Enviando...
+                } @else {
+                  Confirmar y enviar
+                }
+              </generic-button>
+            </div>
+          </div>
+        }
+      </section>
+
+      <div class="detail-actions wide" style="display: none">
         <generic-button variant="primary" size="sm" type="button" (click)="remind.emit(student)">
           {{ 'admin.teacherPanel.notice.open' | t }}
         </generic-button>

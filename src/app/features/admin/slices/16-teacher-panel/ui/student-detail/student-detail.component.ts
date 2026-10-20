@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericAvatar,
@@ -9,6 +9,7 @@ import {
   GenericIcon,
   GenericLevelBadge,
   GenericProgress,
+  GenericTextarea,
   GenericXpBar,
 } from '@2026-p4-fe/ui';
 
@@ -34,6 +35,7 @@ import { TPipe } from '../../../../../../core/i18n';
     GenericIcon,
     GenericLevelBadge,
     GenericProgress,
+    GenericTextarea,
     GenericXpBar,
     TPipe,
   ],
@@ -50,4 +52,62 @@ export class TeacherPanelStudentDetailComponent {
 
   /** Emitted when the teacher asks to send a manual reminder for this student. */
   readonly remind = output<StudentRowView>();
+
+  /** Whether a notice is currently being dispatched through the backend outbox. */
+  readonly sendingNotice = input<boolean>(false);
+
+  /** Emitted with the payload to send an inline notice without opening a modal. */
+  readonly sendNotice = output<{ student: StudentRowView; reason: string }>();
+
+  /** Whether the inline notice form is open. */
+  readonly showNoticeForm = signal<boolean>(false);
+
+  /** Reason text typed by the teacher. */
+  readonly noticeReason = signal<string>('');
+
+  /** Trimmed reason string. */
+  readonly noticeReasonTrimmed = computed(() => this.noticeReason().trim());
+
+  /** Whether the notice can be submitted. */
+  readonly canSendNotice = computed(
+    () =>
+      this.noticeReasonTrimmed().length > 0 &&
+      this.noticeReasonTrimmed().length <= 500 &&
+      !this.sendingNotice(),
+  );
+
+  /** Remaining characters for the reason input. */
+  readonly remainingChars = computed(() => 500 - this.noticeReason().length);
+
+  /** Opens or closes the inline notice form. */
+  toggleNoticeForm(): void {
+    this.showNoticeForm.update(open => !open);
+    if (!this.showNoticeForm()) {
+      this.noticeReason.set('');
+    }
+  }
+
+  /** Updates the notice reason while typing. */
+  onReasonInput(value: string): void {
+    this.noticeReason.set(value);
+  }
+
+  /** Cancels the inline notice compose state. */
+  cancelNotice(): void {
+    this.showNoticeForm.set(false);
+    this.noticeReason.set('');
+  }
+
+  /** Submits the inline notice. */
+  submitNotice(): void {
+    const student = this.row();
+    const reason = this.noticeReasonTrimmed();
+    if (!student || !this.canSendNotice()) {
+      return;
+    }
+    this.sendNotice.emit({ student, reason });
+    this.remind.emit(student);
+    this.noticeReason.set('');
+    this.showNoticeForm.set(false);
+  }
 }

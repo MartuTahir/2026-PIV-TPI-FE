@@ -598,6 +598,27 @@ export class TeacherPanelPageComponent {
     this.remindIdempotencyKey.set('');
   }
 
+  onInlineSendNotice(event: { student: StudentRowView; reason: string }): void {
+    const currentCourse = this.course();
+    if (!currentCourse || this.remindSending()) {
+      return;
+    }
+    this.remindSending.set(true);
+    const idempotencyKey = crypto.randomUUID();
+    this.teacherPanel
+      .sendManualNotice(currentCourse, event.student.studentId, event.reason, idempotencyKey)
+      .subscribe({
+        next: () => {
+          this.remindSending.set(false);
+          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+        },
+        error: () => {
+          this.remindSending.set(false);
+          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+        },
+      });
+  }
+
   confirmRemindNotice(reason: string): void {
     const student = this.remindStudent();
     const currentCourse = this.course();
