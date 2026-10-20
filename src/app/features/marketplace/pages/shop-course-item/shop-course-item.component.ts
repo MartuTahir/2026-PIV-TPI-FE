@@ -25,6 +25,7 @@ import { ShopCourseCardComponent } from '../../ui/shop-course-card';
       [view]="view()"
       [balance]="balance()"
       [reach]="reach()"
+      [reserved]="RESERVED_MOCK"
     />
   `,
   styleUrl: './shop-course-item.component.css',
@@ -48,4 +49,11 @@ export class ShopCourseItemComponent {
   );
 
   readonly reach = computed(() => shopReach(this.offers(), this.balance()));
+
+  /**
+   * TODO: replace with the course's real reserved coins. The picker's shared accounting
+   * resource does not carry them, and reading the per-course account would cost one
+   * request per card. Placeholder only so the reserved line of the card is visible.
+   */
+  protected readonly RESERVED_MOCK = 30;
 }

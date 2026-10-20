@@ -115,7 +115,7 @@ describe('ShopCourseCardComponent', () => {
   it('shows the balance with the coin art, plural and singular', () => {
     const el = render({ kind: 'empty' }, 1250);
 
-    expect(el.querySelector('.wallet-line generic-item-icon')).not.toBeNull();
+    expect(el.querySelector('.wallet-line svg.vit-coin')).not.toBeNull();
     expect(flat(el.querySelector('.wallet-line'))).toBe('1.250 monedas');
 
     expect(flat(render({ kind: 'empty' }, 1).querySelector('.wallet-line'))).toBe('1 moneda');
