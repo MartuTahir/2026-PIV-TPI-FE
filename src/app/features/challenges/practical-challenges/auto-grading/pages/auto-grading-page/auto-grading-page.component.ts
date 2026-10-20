@@ -124,6 +124,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
             this.applyGradingYaml(yaml);
           });
         }
+        // Read-only: the Sandbox validation of the current text never rewrites it (HU-8.3-T9).
+        untracked(() => this.store.gradingYamlChanged(yaml));
       }
     });
 

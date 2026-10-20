@@ -14,16 +14,21 @@ import {
 import { HttpGenericService } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
+import {
+  GradingProfile,
+  GradingProfilesWire,
+  SANDBOX_API_PATH,
+  mapGradingProfiles,
+} from './auto-grading.models';
+import { countCardErrors } from './cards/card-validation';
 import { withTestCards } from './cards/cards.store-slice';
 import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { readGradingExecution } from './grading-yaml.util';
+import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
+import { withGradingValidation } from './validation/grading-validation.store-slice';
 
-/**
- * Base API path for Sandbox services.
- * `HttpGenericService` prepends `environment.apiUrl` (`/api`).
- */
-export const SANDBOX_API_PATH = '/sandbox';
+/** Base API path for Sandbox services, defined in the models and kept here for its importers. */
+export { SANDBOX_API_PATH };
 
 /**
  * Endpoint for fetching auto-grading execution profiles.
@@ -320,6 +325,18 @@ export const AutoGradingStore = signalStore(
   withFeature(store => withTestCards(store.selectedProfile)),
   // True when the suites of `grading.yml` cannot be edited as cards: the form leaves them untouched.
   withState({ suitesUnsupported: false }),
+  // Sandbox validation (HU-8.3-T9): automatic validation waits while the form has local errors.
+  withFeature(store =>
+    withGradingValidation({
+      cards: store.cards,
+      hasLocalErrors: computed(
+        () =>
+          store.yamlInvalid() ||
+          Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
+          totalsLimitErrors(computeTotals(store.cards())).length > 0,
+      ),
+    }),
+  ),
   withMethods(store => ({
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
@@ -343,6 +360,8 @@ export const AutoGradingStore = signalStore(
         _selection: next,
         suitesUnsupported: suites.unsupported,
       });
+      // The cards were replaced: earlier Sandbox errors point at cards that no longer exist.
+      store.resetValidation(yaml);
     },
 
     selectProfile(id: string): void {
@@ -400,6 +419,7 @@ export const AutoGradingStore = signalStore(
         cards: [],
         suitesUnsupported: false,
       });
+      store.resetValidation();
     },
   })),
 );

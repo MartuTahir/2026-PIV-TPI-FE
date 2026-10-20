@@ -140,6 +140,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
+    gradingYamlChanged: vi.fn(),
   };
 
   const resource = (): {

@@ -1,4 +1,10 @@
 /**
+ * Base API path for Sandbox services.
+ * `HttpGenericService` prepends `environment.apiUrl` (`/api`).
+ */
+export const SANDBOX_API_PATH = '/sandbox';
+
+/**
  * Wire representation of a card selector as returned by the Sandbox API.
  */
 export interface CardSelectorWire {

@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injector, ResourceStatus, computed, signal, untracked } from '@angular/core';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 
@@ -27,6 +27,14 @@ class FakeHttpGenericService {
 
   setResponse(response$: Observable<unknown>): void {
     this.response$ = response$;
+  }
+
+  /** Bodies of the validation POSTs; their answers never arrive unless a test sends them. */
+  readonly posts: unknown[] = [];
+
+  post<T>(_endpoint: string, body: unknown): Observable<T> {
+    this.posts.push(body);
+    return new Subject<T>();
   }
 
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
@@ -803,6 +811,96 @@ limits:
     expect(store.suitesUnsupported()).toBe(false);
   });
 });
+
+describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
+  let fakeHttp: FakeHttpGenericService;
+  let store: InstanceType<typeof AutoGradingStore>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakeHttp = new FakeHttpGenericService();
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    const injector = Injector.create({
+      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: fakeHttp }],
+    });
+    store = injector.get(AutoGradingStore);
+    store.loadProfiles();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('validates the text applyGradingYaml loaded, without validating on load', () => {
+    store.applyGradingYaml(ONE_SUITE_YAML);
+    vi.advanceTimersByTime(5000);
+
+    expect(fakeHttp.posts).toEqual([]);
+
+    store.validateGradingYaml();
+
+    expect(fakeHttp.posts).toEqual([{ grading_config: ONE_SUITE_YAML }]);
+  });
+
+  it('auto-validates a change when the cards and the file have no local errors', () => {
+    store.applyGradingYaml(ONE_SUITE_YAML);
+    const changed = ONE_SUITE_YAML.replace('Base', 'Base 2');
+
+    store.gradingYamlChanged(changed);
+    vi.advanceTimersByTime(1000);
+
+    expect(fakeHttp.posts).toEqual([{ grading_config: changed }]);
+  });
+
+  it('does not auto-validate while a card has a local error', () => {
+    store.applyGradingYaml(ONE_SUITE_YAML);
+    store.updateCard(store.cards()[0].uid, { points: null });
+
+    store.gradingYamlChanged('changed');
+    vi.advanceTimersByTime(5000);
+
+    expect(fakeHttp.posts).toEqual([]);
+  });
+
+  it('does not auto-validate an invalid file', () => {
+    store.applyGradingYaml(': [invalid yaml');
+    expect(store.yamlInvalid()).toBe(true);
+
+    store.gradingYamlChanged(': [invalid yaml 2');
+    vi.advanceTimersByTime(5000);
+
+    expect(fakeHttp.posts).toEqual([]);
+  });
+
+  it('reset and a new file clear the validation', () => {
+    store.applyGradingYaml(ONE_SUITE_YAML);
+    store.validateGradingYaml();
+    expect(store.validation.status()).toBe('validating');
+
+    store.applyGradingYaml(FORM_CANONICAL_V1_YAML);
+    expect(store.validation.status()).toBe('idle');
+
+    store.validateGradingYaml();
+    store.reset();
+    expect(store.validation.status()).toBe('idle');
+    store.validateGradingYaml();
+    expect(fakeHttp.posts.length).toBe(2);
+  });
+});
+
+const ONE_SUITE_YAML = `schemaVersion: 1
+profile: java21-junit
+suites:
+  - id: base
+    name: Base
+    points: 100
+    scoring: proportional
+    select:
+      classes:
+        - a.BTest
+      methods:
+        - testOne
+`;
 
 const SEVERAL_CLASSES_YAML = `schemaVersion: 1
 profile: java21-junit

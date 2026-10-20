@@ -80,10 +80,10 @@ order root → suites by index and field → global (`suites`); one entry per (f
 
 ## Tasks
 
-| ID                                                                                                                                                           | Specs         | Route                        | Status  | Commit |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ---------------------------- | ------- | ------ |
-| U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop) | pending |        |
-| U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | delegated (context backstop) | pending |        |
+| ID                                                                                                                                                           | Specs         | Route                        | Status                                                       | Commit |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ---------------------------- | ------------------------------------------------------------ | ------ |
+| U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop) | done (RED: modules missing; GREEN 1636 practical-challenges) | see L5 |
+| U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | delegated (context backstop) | pending                                                      |        |
 
 Route evidence: U2 needs U1 (not independent), so they run one after the other. Each one is delegated only because
 the parent session is past the ~150k context backstop, not for size.
@@ -104,3 +104,13 @@ contract changed). Risk: none, pending the U2 diff check of shared card componen
   `X-Principal-Type: user`, `X-User-Id`, `X-User-Roles: PROFESSOR`; `proxy.conf.json` has no `/api/sandbox` rule, so
   dev calls go to the gateway fallback (`localhost:8080`).
 - L4 (20/10/2026): Taiga T9 moved to In progress.
+- L5 (20/10/2026): U1 done by a delegated writer, diff inside its surface, parent re-ran
+  `ng test --include=practical-challenges/**` → 118 files, 1636 passed. API for U2: `mapServerErrors`, `errorsForTarget`,
+  `targetKey` (`data-access/validation/field-error-map.ts`); `store.validation()` `{status, yaml, errors, errorKind,
+errorCount}`; `validateGradingYaml()` (button), `gradingYamlChanged(yaml)` (page effect, 1000 ms debounce),
+  `clearServerErrors(target)` (S5), `resetValidation()`. Deviations accepted: the service is a function
+  (`validateGradingConfig(http, text)`) because store specs build it with `Injector.create`; `SANDBOX_API_PATH` moved to
+  `auto-grading.models.ts`; a suite index with no card goes to general; class/method selector errors do not block
+  auto-validation; a failed call keeps the previous `yaml`/`errors`; loading a new file clears the result. Full `npm run
+verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n), then full verify, push only when
+  asked, never the PR.

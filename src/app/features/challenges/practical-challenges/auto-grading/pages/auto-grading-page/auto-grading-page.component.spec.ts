@@ -58,6 +58,7 @@ describe('AutoGradingPageComponent', () => {
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
   const resetMock = vi.fn();
+  const gradingYamlChangedMock = vi.fn();
 
   const storeMock = {
     profiles: profilesSignal,
@@ -77,6 +78,7 @@ describe('AutoGradingPageComponent', () => {
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
     reset: resetMock,
+    gradingYamlChanged: gradingYamlChangedMock,
   };
 
   beforeEach(() => {
@@ -681,6 +683,41 @@ suites: []
       cardsSignal.set([{ ...LOADED_CARD }]);
       fixture.detectChanges();
 
+      expect(emitted).toEqual([]);
+    });
+
+    it('openingTheTabReportsNoChangeToTheValidation', () => {
+      open([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(gradingYamlChangedMock).not.toHaveBeenCalled();
+    });
+
+    it('reportsItsOwnEmissionToTheValidationWithoutReloadingTheCards', () => {
+      open();
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('gradingYaml', emitted[0]);
+      fixture.detectChanges();
+
+      expect(gradingYamlChangedMock).toHaveBeenCalledTimes(1);
+      expect(gradingYamlChangedMock).toHaveBeenCalledWith(emitted[0]);
+      expect(applyGradingYamlMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('reportsAChangeFromOutsideAfterApplyingIt', () => {
+      open();
+      const outside = FILE_YAML.replace('timeoutSec: 60', 'timeoutSec: 30');
+
+      fixture.componentRef.setInput('gradingYaml', outside);
+      fixture.detectChanges();
+
+      expect(applyGradingYamlMock).toHaveBeenLastCalledWith(outside);
+      expect(gradingYamlChangedMock).toHaveBeenCalledWith(outside);
+      expect(applyGradingYamlMock.mock.invocationCallOrder.at(-1)).toBeLessThan(
+        gradingYamlChangedMock.mock.invocationCallOrder[0],
+      );
       expect(emitted).toEqual([]);
     });
   });
