@@ -48,8 +48,12 @@ app-community-markdown .markdown-html h3 {
   font-size: var(--fs-lead);
 }
 
+/*
+ * --accent-primary-text is the kit accent meant for text: at least 4.5:1 (WCAG AA) on
+ * --bg-surface and --bg-app in the four modes. --accent-primary gave 4.10:1 in light/arcade.
+ */
 app-community-markdown .markdown-html a {
-  color: var(--accent-primary);
+  color: var(--accent-primary-text);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
