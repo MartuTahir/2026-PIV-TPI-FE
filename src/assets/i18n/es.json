@@ -3091,7 +3091,7 @@
         "listTitle": "Ver una pregunta por línea"
       },
       "shuffle": "Mezclar preguntas",
-      "shuffleTitle": "Ordenar las preguntas al azar; cada una conserva su puntaje",
+      "shuffleTitle": "Ordenar al azar tu lista una sola vez; cada pregunta conserva su puntaje",
       "gameMode": {
         "STANDARD": {
           "title": "Clásico"
@@ -3281,6 +3281,14 @@
       "navigationForward": "Solo avanzar",
       "navigationFreeHint": "Puede volver a preguntas anteriores y cambiar sus respuestas.",
       "navigationForwardHint": "Cada respuesta queda fija al pasar a la siguiente pregunta.",
+      "randomOrder": "Orden aleatorio",
+      "randomOrderOnHint": "Cada intento ve su propio orden, que queda guardado.",
+      "randomOrderOffHint": "Todos ven el orden en que las armaste.",
+      "randomOrderStateOn": "ON",
+      "randomOrderStateOff": "OFF",
+      "randomOrderReview": "Orden de las preguntas",
+      "randomOrderOn": "Aleatorio, uno por intento",
+      "randomOrderOff": "El que armaste",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",

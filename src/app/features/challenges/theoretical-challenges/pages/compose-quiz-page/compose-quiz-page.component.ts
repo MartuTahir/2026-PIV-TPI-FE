@@ -357,6 +357,8 @@ export class ComposeQuizPageComponent {
 
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
+  /** Whether each attempt draws its own question order (HU100); off keeps the professor's order. */
+  readonly randomOrder = signal(false);
   /**
    * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
    * and the walkway, the only level the game builds, always goes.
@@ -382,6 +384,22 @@ export class ComposeQuizPageComponent {
       this.navigation() === 'FREE'
         ? 'myQuiz.mode.navigationFreeHint'
         : 'myQuiz.mode.navigationForwardHint',
+    );
+  });
+
+  /** What the random order does, under its switch (HU100). */
+  readonly randomOrderHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.randomOrder() ? 'myQuiz.mode.randomOrderOnHint' : 'myQuiz.mode.randomOrderOffHint',
+    );
+  });
+
+  /** The question order the student gets, for the review (HU100). */
+  readonly randomOrderLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.randomOrder() ? 'myQuiz.mode.randomOrderOn' : 'myQuiz.mode.randomOrderOff',
     );
   });
 
@@ -721,7 +739,11 @@ export class ComposeQuizPageComponent {
     this.updateSelections(list => list.map(selection => ({ ...selection, locked: false })));
   }
 
-  /** Puts the questions in a random order; each keeps its points. */
+  /**
+   * Puts the questions in a random order; each keeps its points. HU100 took its button off the
+   * composer, since the "Orden aleatorio" switch already gives each attempt its own order; the
+   * logic stays for a later use.
+   */
   shuffleQuestions(): void {
     const next = [...this.selected()];
     for (let index = next.length - 1; index > 0; index--) {
@@ -771,6 +793,11 @@ export class ComposeQuizPageComponent {
   /** Chooses how the student can move between questions (HU74). */
   onNavigationChange(value: string): void {
     this.navigation.set(value === 'FORWARD_ONLY' ? 'FORWARD_ONLY' : 'FREE');
+  }
+
+  /** Turns the random question order on or off (HU100). */
+  onRandomOrderChange(value: boolean): void {
+    this.randomOrder.set(value);
   }
   // ── Editor drawer ───────────────────────────────────────────────────
 
@@ -990,6 +1017,7 @@ export class ComposeQuizPageComponent {
             CLASSIC_PRESENTATION,
             this.navigation(),
             this.levelKind(),
+            this.randomOrder(),
           );
         }),
       )
@@ -1166,6 +1194,7 @@ export class ComposeQuizPageComponent {
     this.submitting.set(false);
     this.submitError.set(null);
     this.navigation.set('FREE');
+    this.randomOrder.set(false);
     this.openDetails.set(new Set());
     this.bankOpen.set(false);
     this.previewItems.set(new Map());
