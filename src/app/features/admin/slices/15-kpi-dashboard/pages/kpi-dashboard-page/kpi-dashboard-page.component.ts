@@ -257,7 +257,7 @@ export class KpiDashboardPageComponent {
             this.exportService.saveBlob(blob, filename);
             this.toastService.success(
               'Reporte descargado',
-              `Se descargó el CSV del curso ${courseId}`,
+              `Se descargó el CSV del curso ${this.courseName(courseId)}`,
             );
           } catch {
             this.toastService.error(

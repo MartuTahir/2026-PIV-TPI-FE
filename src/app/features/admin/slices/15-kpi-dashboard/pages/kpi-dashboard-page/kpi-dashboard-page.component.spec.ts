@@ -592,7 +592,7 @@ describe('KpiDashboardPageComponent', () => {
       expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-101.csv');
       expect(toastServiceMock.success).toHaveBeenCalledWith(
         'Reporte descargado',
-        'Se descargó el CSV del curso C-101',
+        'Se descargó el CSV del curso Programación IV',
       );
       expect(component.isDownloading()).toBe(false);
     });
