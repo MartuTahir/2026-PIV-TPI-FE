@@ -121,7 +121,7 @@ export class WhitelistAdminPageComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly pageSize = 8;
+  protected readonly pageSize = 10;
   protected readonly poolSize = SEARCH_POOL_SIZE;
 
   protected readonly view = signal<WhitelistView>('enabled');
@@ -207,12 +207,6 @@ export class WhitelistAdminPageComponent {
   protected readonly showPager = computed(
     () =>
       this.view() === 'enabled' && !this.searching() && !!this.entries() && this.totalPages() > 1,
-  );
-  protected readonly rangeFrom = computed(() =>
-    this.totalElements() ? this.page() * this.pageSize + 1 : 0,
-  );
-  protected readonly rangeTo = computed(() =>
-    Math.min(this.totalElements(), (this.page() + 1) * this.pageSize),
   );
 
   constructor() {

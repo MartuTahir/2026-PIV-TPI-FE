@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, expand, map, of, reduce, tap } from 'rxjs';
@@ -18,6 +19,7 @@ import {
   SubmissionMetadata,
 } from './attempt-feedback.models';
 import { attemptsOfChallenge, toNumber } from './attempt-feedback.rules';
+import { AiEvaluation } from './ai-evaluation.models';
 
 /** Motor's largest page for both listings. */
 const PAGE_SIZE = 48;
@@ -54,6 +56,16 @@ export class AttemptFeedbackService {
 
   clearCache(): void {
     this.cache.clear();
+  }
+
+  /** Read on demand through Practical; service credentials never reach the browser. */
+  aiEvaluation(attemptId: () => string | undefined): HttpResourceRef<AiEvaluation | undefined> {
+    return this.http.resource<AiEvaluation>(() => {
+      const id = attemptId();
+      return id
+        ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`
+        : undefined;
+    });
   }
 
   private remember<T>(

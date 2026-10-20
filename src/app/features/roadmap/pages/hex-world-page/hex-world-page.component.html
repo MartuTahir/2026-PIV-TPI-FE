@@ -87,10 +87,32 @@
           [triggerLabel]="'hexWorld.controlsHelp' | t"
           placement="bottom"
           alignment="end"
-          [width]="280"
+          [width]="320"
+          [viewportMargin]="4"
         >
-          <span popoverTrigger aria-hidden="true">?</span>
-          <p class="hud-help">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
+          <span popoverTrigger class="hud-help-trigger" aria-hidden="true">?</span>
+          <div class="hud-help">
+            <p class="hud-help-line">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
+            <strong class="hud-help-title">{{ 'hexWorld.cameraHelpTitle' | t }}</strong>
+            <ul class="hud-help-list">
+              <li>
+                <kbd>1</kbd>
+                {{ 'hexWorld.camFirstFull' | t }}
+              </li>
+              <li>
+                <kbd>2</kbd>
+                {{ 'hexWorld.camThirdFull' | t }}
+              </li>
+              <li>
+                <kbd>3</kbd>
+                {{ 'hexWorld.camFreeFull' | t }}
+              </li>
+              <li>
+                <kbd>V</kbd>
+                {{ 'hexWorld.cameraCycle' | t }}
+              </li>
+            </ul>
+          </div>
         </generic-popover>
       </div>
     </div>

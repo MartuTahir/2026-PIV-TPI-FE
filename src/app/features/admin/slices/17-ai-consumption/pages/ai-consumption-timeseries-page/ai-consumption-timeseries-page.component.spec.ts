@@ -178,15 +178,15 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   const filters = (): HTMLElement => host().querySelector('app-timeseries-filters')!;
 
   function pickGranularity(label: string): void {
-    const option = Array.from(
-      filters().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    ).find(button => button.textContent?.trim() === label);
+    const select = filters().querySelector<HTMLSelectElement>('generic-select.granularity select')!;
+    const option = Array.from(select.options).find(item => item.textContent?.trim() === label);
     expect(option).toBeDefined();
-    option!.click();
+    select.value = option!.value;
+    select.dispatchEvent(new Event('change'));
   }
 
   function pickDomain(value: string): void {
-    const select = filters().querySelector<HTMLSelectElement>('select')!;
+    const select = filters().querySelector<HTMLSelectElement>('generic-select.domain select')!;
     select.value = value;
     select.dispatchEvent(new Event('change'));
   }

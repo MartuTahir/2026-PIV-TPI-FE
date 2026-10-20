@@ -26,6 +26,8 @@ export const API = {
   logout: `${API_BASE}/api/users/auth/logout`,
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
+  trustedDevices: `${API_BASE}/api/users/auth/trusted-devices`,
+  trustedDevice: (id: string) => `${API_BASE}/api/users/auth/trusted-devices/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
   passwordResetConfirm: `${API_BASE}/api/users/public/auth/password/reset/confirm`,

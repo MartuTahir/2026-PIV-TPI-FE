@@ -23,8 +23,9 @@ import {
   AlternateCodeRequest,
   AlternateCodeResponse,
   GestorRegistrationRequest,
-  LoginChallengeResponse,
+  isLoginChallenge,
   LoginRequest,
+  LoginResponse,
   MeResponse,
   OnboardingRequest,
   PasswordChangeRequest,
@@ -73,8 +74,18 @@ export class AuthService {
   private refreshInFlight$: Observable<SessionResponse> | null = null;
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-  login(body: LoginRequest): Observable<LoginChallengeResponse> {
-    return this.http.post<LoginChallengeResponse>(API.login, body);
+  /**
+   * Password step. Answers with a second-factor challenge, or with a session when a trusted-device
+   * cookie skipped it; in that case the claims are loaded like after a verified code.
+   */
+  login(body: LoginRequest): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(API.login, body)
+      .pipe(
+        switchMap(response =>
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+        ),
+      );
   }
 
   /**

@@ -39,7 +39,7 @@ import { SetCourseBudgetDrawerComponent } from '../../ui/set-course-budget-drawe
 import { UsersTableComponent } from '../../ui/users-table/users-table.component';
 
 /** Rows per page this screen asks for. It never changes: the admin reads one page at a time. */
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 
 /** Prefix of the ids that link the role tabs to their panels. */
 const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
@@ -120,22 +120,23 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           [userNames]="userNames()"
         />
 
-        <div class="pager-row">
-          <generic-pagination
-            class="pager"
-            [noun]="'admin.aiConsumption.users.pager.noun' | t"
-            [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="data.page.totalElements"
-            [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
-            [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
-            [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
-            [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
-            [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
-            (pageChange)="setPage($event)"
-          />
-        </div>
+        @if (data.page.totalElements > pageSize) {
+          <div class="pager-row">
+            <generic-pagination
+              [noun]="'admin.aiConsumption.users.pager.noun' | t"
+              [page]="page()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="data.page.totalElements"
+              [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
+              [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
+              [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
+              [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
+              [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
+              (pageChange)="setPage($event)"
+            />
+          </div>
+        }
       }
     </app-consumption-state>
 
@@ -195,12 +196,10 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       align-items: end;
       gap: 0.5rem;
     }
+    /* A plain block: the pager measures its own box to choose its layout, and a flex parent
+       that shrinks it to its content makes it stack the page numbers vertically. */
     .pager-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
+      display: block;
     }
     .budget-actions {
       display: flex;

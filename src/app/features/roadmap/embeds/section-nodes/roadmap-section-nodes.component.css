@@ -111,8 +111,16 @@ li.dep-dimmed {
   }
 }
 
+/*
+ * Sits on the row's top border, out of the flow: growing the row would push the rows below away
+ * from the pointer, drop the hover and loop (grow, shrink, grow...).
+ */
 .dep-badge {
-  justify-self: start;
+  position: absolute;
+  top: 0;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .dep-panel {

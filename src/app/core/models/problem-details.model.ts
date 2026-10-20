@@ -96,7 +96,8 @@ export type ErrorTypeSlug =
   | 'totp-already-active'
   | 'totp-not-active'
   | 'totp-setup-required'
-  | 'totp-setup-conflict';
+  | 'totp-setup-conflict'
+  | 'trusted-device-not-found';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
