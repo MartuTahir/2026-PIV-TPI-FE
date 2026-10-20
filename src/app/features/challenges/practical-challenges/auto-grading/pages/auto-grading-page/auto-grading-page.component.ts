@@ -39,7 +39,10 @@ import {
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
-import { ExecutionServerErrorField } from '../../data-access/validation/grading-validation.models';
+import {
+  ExecutionServerErrorField,
+  ServerFieldError,
+} from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
@@ -94,7 +97,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   /** Sandbox errors of each control of section 1 (HU-8.3-T9). */
   readonly executionErrors = computed(() => {
     const errors = this.store.validation().errors;
-    const of = (field: ExecutionServerErrorField) =>
+    const of = (field: ExecutionServerErrorField): ServerFieldError[] =>
       errorsForTarget(errors, { kind: 'execution', field });
     return { profile: of('profile'), timeoutSec: of('timeoutSec'), memoryMb: of('memoryMb') };
   });
