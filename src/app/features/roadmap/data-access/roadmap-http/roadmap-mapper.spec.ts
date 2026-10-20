@@ -408,6 +408,21 @@ describe('roadmap-mapper', () => {
     });
   });
 
+  it('keeps the streak fields of the progress for the screen model (HU-73, T-73.3)', () => {
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      currentStreak: 4,
+      maxStreak: 9,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(4);
+    expect(progress.maxStreak).toBe(9);
+  });
+
   describe('progress block reason (HU-14)', () => {
     const progressWith = (
       node: BackendNodeProgressView,

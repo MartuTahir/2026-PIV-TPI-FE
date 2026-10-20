@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import { englishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { StreakComponent } from './streak.component';
 
@@ -49,10 +50,13 @@ describe('StreakComponent', () => {
     expect((withoutBest.nativeElement as HTMLElement).querySelector('.streak-max')).toBeNull();
   });
 
-  it('names the HUD with the current and the best streak for screen readers', () => {
-    const wrapper = (render(4, 9).nativeElement as HTMLElement).querySelector('.streak');
+  it('leaves the accessible name on the kit flame, which exposes it as a status region', () => {
+    // The wrapper is a plain span: naming it again would either be ignored by assistive tech
+    // (WCAG 4.1.2) or announce the same thing twice (skill accessibility §1.3).
+    const host = render(4, 9).nativeElement as HTMLElement;
 
-    expect(wrapper?.getAttribute('aria-label')).toBe('4 días de racha. Racha máxima: 9 días');
+    expect(host.querySelector('.streak')?.hasAttribute('aria-label')).toBe(false);
+    expect(host.querySelector('generic-streak-flame')?.getAttribute('role')).toBe('status');
   });
 
   it('gives the flame a localised accessible name that also carries the best streak', () => {
@@ -69,6 +73,15 @@ describe('StreakComponent', () => {
     expect(flame?.getAttribute('aria-label')).toBe('Sin racha');
   });
 
+  it('names the HUD in English too, instead of the Spanish-only default of the kit', () => {
+    TestBed.overrideProvider(I18nPort, { useValue: englishI18n() });
+    const host = render(3, 7).nativeElement as HTMLElement;
+
+    const expected = '3 day streak. Best streak: 7 days';
+    expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toBe(expected);
+    expect(host.querySelector('.streak-max')?.textContent).toBe('7');
+  });
+
   it('updates the flame and the best streak when the inputs change', () => {
     const fixture = render(1, 1);
 
@@ -79,7 +92,7 @@ describe('StreakComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(flameOf(fixture)?.textContent).toContain('6');
     expect(host.querySelector('.streak-max')?.textContent).toBe('12');
-    expect(host.querySelector('.streak')?.getAttribute('aria-label')).toBe(
+    expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toBe(
       '6 días de racha. Racha máxima: 12 días',
     );
   });

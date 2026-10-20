@@ -164,7 +164,9 @@ describe('RankingDetailComponent', () => {
   });
 
   it('renders the streak HUD with the real current and best streak of the logged-in student', () => {
-    const streak = (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak');
+    const streak = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-streak generic-streak-flame',
+    );
 
     expect(streak).toBeTruthy();
     expect(streak?.getAttribute('aria-label')).toBe('4 días de racha. Racha máxima: 9 días');
@@ -176,8 +178,11 @@ describe('RankingDetailComponent', () => {
     otherFixture.componentRef.setInput('total', 30);
     otherFixture.detectChanges();
 
-    const streak = (otherFixture.nativeElement as HTMLElement).querySelector('app-streak .streak');
-    expect(streak?.getAttribute('aria-label')).toBe('0 días de racha. Racha máxima: 0 días');
+    const streak = (otherFixture.nativeElement as HTMLElement).querySelector(
+      'app-streak generic-streak-flame',
+    );
+    // A zero streak is announced with the lost-streak label the kit exposes from its status region.
+    expect(streak?.getAttribute('aria-label')).toBe('Sin racha');
   });
 
   it('falls back to a zero streak when the progress request fails instead of breaking the HUD', () => {
@@ -191,9 +196,34 @@ describe('RankingDetailComponent', () => {
     failingFixture.detectChanges();
 
     const streak = (failingFixture.nativeElement as HTMLElement).querySelector(
-      'app-streak .streak',
+      'app-streak generic-streak-flame',
     );
-    expect(streak?.getAttribute('aria-label')).toBe('0 días de racha. Racha máxima: 0 días');
+    // A zero streak is announced with the lost-streak label the kit exposes from its status region.
+    expect(streak?.getAttribute('aria-label')).toBe('Sin racha');
+  });
+
+  it('hands the real current streak to the institutional flame, lit and with its days', () => {
+    const flame = (fixture.nativeElement as HTMLElement).querySelector('generic-streak-flame');
+
+    expect(flame).toBeTruthy();
+    expect(flame?.classList.contains('inactive')).toBe(false);
+    expect(flame?.textContent).toContain('4');
+    expect(flame?.textContent).toContain('días');
+  });
+
+  it('shows the best streak as a counter next to the flame, and hides it when there is none', () => {
+    const best = (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max');
+
+    expect(best?.textContent).toBe('9');
+
+    const otherFixture = TestBed.createComponent(RankingDetailComponent);
+    otherFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-99' });
+    otherFixture.componentRef.setInput('total', 30);
+    otherFixture.detectChanges();
+
+    expect(
+      (otherFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
+    ).toBeNull();
   });
 
   it('identifies the logged-in student and fetches their badges, and not CURRENT_STUDENT_ID when they differ (T-14.3)', () => {
