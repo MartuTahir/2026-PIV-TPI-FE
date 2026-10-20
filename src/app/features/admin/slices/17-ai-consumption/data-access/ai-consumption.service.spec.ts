@@ -99,6 +99,12 @@ describe('AiConsumptionService', () => {
     expect(expectGet('/providers').request.params.get('include_non_ai')).toBe('true');
   });
 
+  it('asks for the providers without include_non_ai when omitted', () => {
+    start(() => service.providersResource());
+
+    expect(expectGet('/providers').request.params.has('include_non_ai')).toBe(false);
+  });
+
   it('asks for the domain ranking with the filters', () => {
     start(() => service.domainsResource(() => ({ from: '2026-10-01', includeNonAi: false })));
 

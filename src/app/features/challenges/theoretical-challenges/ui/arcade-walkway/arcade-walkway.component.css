@@ -142,43 +142,15 @@
   background: #2a2f3a;
 }
 
-.door-portrait {
-  background-color: #2a2f3a;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 60% auto;
-  image-rendering: pixelated;
-}
-
-.door-portrait.drawn {
-  background-image: repeating-linear-gradient(90deg, #7a4e2a 0 1.2rem, #5e3a1e 1.2rem 1.4rem);
-  background-size: 50% 75%;
-}
-
-.exit-question {
-  margin: 0;
-  font-family: var(--font-retro, monospace);
-  font-size: 1.05rem;
-}
-
+/* What the door's confirmation adds under its question: what is missing and what it means. */
 .exit-warning {
-  margin: 0;
+  margin: 0.5rem 0 0;
   font-weight: 600;
-  color: var(--color-danger, #9b2c1c);
+  color: var(--tpi-danger);
 }
 
 .exit-note {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.exit-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.pixel-button.secondary {
-  background: var(--walk-ink);
+  margin: 0.5rem 0 0;
 }
 
 .dialog-body {
@@ -199,10 +171,6 @@
   background: var(--walk-gold);
   border: 3px solid var(--walk-night);
   cursor: pointer;
-}
-
-.exit-actions .pixel-button {
-  min-width: 5rem;
 }
 
 .pixel-button:disabled {
