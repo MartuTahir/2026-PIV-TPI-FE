@@ -48,6 +48,28 @@ ServerFieldError[] }`; `yaml` es el último YAML validado (lo usan HU-9.2 y HU-9
   ningún texto sale del `detail` del servidor." "Textos en es y en; solo componentes del kit."
 - S9 Out of scope: "el dry-run (HU-9.2); habilitar "Publicar" (HU-9.3-T4); el acceso de servicio de G05 (HU-9.3-T1)."
   Also out: a dev proxy rule for `/api/sandbox` (L3 §4, kept for HU-8.3-T11).
+- S10 Mock server for grading execution & limits:
+  Mock endpoints implemented according to pattern (`mock-server/auto-grading-api.mjs`, `mock-server/server.mjs`,
+  `proxy.conf.auto-grading.cjs`, `dev:auto-grading` npm script):
+  - `GET /api/sandbox/grading/profiles` (`GradingProfilesWire` with `java21-junit` supporting both `class` and `methods`).
+  - `POST /api/sandbox/grading/config/validate` (200, 422 with `SANDBOX_INVALID_GRADING_CONFIG`, `params.errorCount`,
+    `errors[].params.rule`, 400, 401, 403, 500).
+  - `GET .../challenges/:id/template/files` and `POST .../challenges/:id/template/sync`.
+  - Challenge ID variants: valid, `authoring-sum-90` (POINTS_SUM 422), `authoring-overlap` (OVERLAP 422),
+    `authoring-403`, `authoring-500`, `authoring-slow` (3000ms delay).
+- S11 Issue #847 resolution:
+  - (1) Action priority: "Agregar prueba" is primary (`variant="primary"`); "Repartir puntos" is secondary
+    (`variant="secondary"`). Single cardType adds directly without dropdown; multiple cardTypes retain accessible
+    keyboard dropdown.
+  - (2) No premature errors: freshly added cards do not display required errors until touched or on validate/save
+    attempt (`touched` state). Expanded card has no red border (`emphasis="none"`). Collapsed card retains error badge.
+    Validation/save reveals all pending errors (`allTouched`) and focuses the first invalid element.
+  - (3) Actionable points text: "Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar." / "Las pruebas suman
+    90 puntos. Sumá 10 puntos para poder guardar." in `es.json` and `en.json`, replacing "faltan N" / "se pasa por N".
+  - (4) Save blocking rule: "Guardar" in `TemplateAuthoringV2PageComponent` is disabled while grading configuration is
+    not valid (local card/section errors, points != 100, or latest Sandbox validation returned `invalid`). Button
+    explains reason with text and focus moves to first invalid field. Reason and validity exposed from
+    `AutoGradingStore` (`canSaveGradingConfig`, `saveDisabledReason`). If `suitesUnsupported`, Sandbox validation decides.
 
 ### Sandbox contract (L3, verified in `tpi-sandbox` origin/develop 216c150d)
 
@@ -84,6 +106,8 @@ order root → suites by index and field → global (`suites`); one entry per (f
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------- | ------------------------------------------------------------ | ------ |
 | U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop)              | done (RED: modules missing; GREEN 1636 practical-challenges) | see L5 |
 | U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | inline (fresh session, no writer trigger) | done (RED per spec; GREEN 1667 practical-challenges)         | see L6 |
+| U3 Mock: `mock-server/auto-grading-api.mjs`, `proxy.conf.auto-grading.cjs`, `package.json` (`dev:auto-grading`) + specs                                      | S10           | inline                                    | done (specs 2/2 passed)                                      | see L8 |
+| U4 Issue #847: Action priority, touched state without premature errors, actionable points copy, save disabled rule with reason + specs                       | S11           | inline                                    | done (RED per spec; GREEN)                                   | see L8 |
 
 Route evidence: U2 needs U1 (not independent), so they run one after the other. Each one is delegated only because
 the parent session is past the ~150k context backstop, not for size.
@@ -131,3 +155,12 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   Keys removed: `autoGrading.totals.overlapsNotValidatedTitle/Description`. Evidence: each spec observed RED first;
   `ng test --include=practical-challenges/**` → 119 files, 1667 passed (1 expected fail). Next: full `npm run verify`
   through the pre-push hook, push, no PR.
+- L7 (20/10/2026): Back agent query (G05): Practical Challenges `POST /challenges/:id/template/sync` commits files
+  directly into Git; it does NOT validate `grading.yml` on sync. Validation runs in Sandbox during execution dispatch.
+- L8 (20/10/2026): Part A (mock endpoints + proxy + tests) and Part B (Issue #847) completed. Action priority updated
+  (primary "Agregar prueba", secondary "Repartir puntos", single cardType adds directly without menu), card touched state
+  suppresses premature errors until blur/change/validation with `emphasis="none"` on expanded cards, actionable points
+  status copy implemented ("Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar." / "Las pruebas suman 90
+  puntos. Sumá 10 puntos para poder guardar."), and authoring page blocks save when grading config is invalid with clear
+  reason message and focus on first invalid field. All tests RED then GREEN. Verified locally with `check:fast` and full
+  verification gate.

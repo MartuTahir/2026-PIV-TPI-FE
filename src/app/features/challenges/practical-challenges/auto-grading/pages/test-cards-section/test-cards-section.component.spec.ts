@@ -74,13 +74,69 @@ describe('TestCardsSectionComponent', () => {
       title => title.textContent?.trim() ?? '',
     );
 
-  it('disables "Agregar prueba" with its reason while no profile is selected', () => {
+  it('disables "Agregar prueba" as a primary button with its reason while no profile is selected', () => {
     fixture.detectChanges();
 
-    expect(host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button')?.disabled).toBe(
-      true,
-    );
+    const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
+    expect(addBtn?.disabled).toBe(true);
+    const genericBtn = host.querySelector('[data-testid="add-card"]');
+    expect(
+      genericBtn?.getAttribute('variant') ?? genericBtn?.getAttribute('ng-reflect-variant'),
+    ).toBe('primary');
     expect(host.textContent).toContain('Elegí un perfil de ejecución para agregar pruebas.');
+  });
+
+  it('renders a direct primary button with a single card type and adds the card without a dropdown', async () => {
+    store.loadProfiles();
+    store.profilesStatus();
+    TestBed.tick();
+    http
+      .expectOne(request => request.url.endsWith('/grading/profiles'))
+      .flush({
+        profiles: [
+          {
+            id: 'single-type-profile',
+            display_name: 'Single Profile',
+            image: 'img',
+            desktop_toolchain_image: null,
+            card_types: [{ id: 'methods', label: 'Métodos específicos', selectors: [] }],
+            limits: {
+              default_timeout_sec: 60,
+              max_timeout_sec: 60,
+              timeout_options_sec: [60],
+              default_memory_mb: 512,
+              max_memory_mb: 512,
+              memory_options_mb: [512],
+            },
+          },
+        ],
+      });
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-dropdown')).toBeNull();
+    const addBtn = host.querySelector<HTMLButtonElement>('[data-testid="add-card"] button');
+    expect(addBtn).not.toBeNull();
+    expect(addBtn?.disabled).toBe(false);
+
+    addBtn?.click();
+    fixture.detectChanges();
+
+    expect(store.cards().length).toBe(1);
+    expect(store.cards()[0].typeId).toBe('methods');
+  });
+
+  it('marks all touched when validating from totals', async () => {
+    await loadProfiles();
+    store.addCard('methods', 'Prueba 1');
+    fixture.detectChanges();
+
+    expect(store.allTouched()).toBe(false);
+    host.querySelector<HTMLButtonElement>('[data-testid="validate"] button')?.click();
+    fixture.detectChanges();
+
+    expect(store.allTouched()).toBe(true);
   });
 
   it('labels each section instance with its own title id', () => {

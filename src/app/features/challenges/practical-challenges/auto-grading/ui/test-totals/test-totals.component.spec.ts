@@ -61,15 +61,42 @@ describe('TestTotalsComponent', () => {
   const splitButton = (): HTMLButtonElement | null =>
     host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button');
 
-  it('changes the summary text with the points status', () => {
+  it('changes the summary text with the points status (90, 99, 100, 101, 120, and empty/non-numeric)', () => {
     render([card(1, 50, ['a', 'b']), card(2, 40)]);
-    expect(summary()).toBe('Pruebas: 2 · Métodos: 3 de 500 · Puntaje: 90 de 100 (faltan 10)');
+    expect(summary()).toBe(
+      'Pruebas: 2 · Métodos: 3 de 500 · Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
+    );
 
     render([card(1, 60), card(2, 40)]);
-    expect(summary()).toContain('(completo)');
+    expect(summary()).toBe('Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 100 puntos.');
+
+    render([card(1, 59), card(2, 40)]);
+    expect(summary()).toBe(
+      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 99 puntos. Sumá 1 punto para poder guardar.',
+    );
+
+    render([card(1, 61), card(2, 40)]);
+    expect(summary()).toBe(
+      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar.',
+    );
 
     render([card(1, 80), card(2, 40)]);
-    expect(summary()).toContain('(se pasa por 20)');
+    expect(summary()).toBe(
+      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 120 puntos. Reducí 20 puntos para poder guardar.',
+    );
+
+    render([card(1, null), card(2, NaN)]);
+    expect(summary()).toBe(
+      'Pruebas: 2 · Métodos: 2 de 500 · Las pruebas suman 0 puntos. Sumá 100 puntos para poder guardar.',
+    );
+  });
+
+  it('renders split points as a secondary action', () => {
+    render([card(1, 50), card(2, 50)]);
+    const splitBtn = host.querySelector('[data-testid="split-evenly"]');
+    expect(
+      splitBtn?.getAttribute('ng-reflect-variant') ?? splitBtn?.getAttribute('variant'),
+    ).toMatch(/secondary/);
   });
 
   it('disables the split button with 0 cards and says why', () => {

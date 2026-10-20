@@ -103,11 +103,18 @@ export class TestTotalsComponent {
     this.i18n.lang();
     const { tests, methods, points } = this.totals();
     const { kind, amount } = this.status();
+    const statusText =
+      kind === 'complete'
+        ? this.i18n.t('autoGrading.totals.complete', { p: points })
+        : this.i18n.t(
+            amount === 1 ? `autoGrading.totals.${kind}One` : `autoGrading.totals.${kind}`,
+            { n: amount, p: points },
+          );
     return this.i18n.t('autoGrading.totals.summary', {
       n: tests,
       m: methods,
-      p: points,
-      status: this.i18n.t(`autoGrading.totals.${kind}`, { n: amount }),
+
+      status: statusText,
     });
   });
 

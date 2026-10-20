@@ -14374,10 +14374,12 @@
       "moreErrorsOne": "There is 1 more error the Sandbox did not detail. Fix these and validate again."
     },
     "totals": {
-      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · Score: {{ p }} of 100 ({{ status }})",
-      "complete": "complete",
-      "missing": "{{ n }} missing",
-      "over": "{{ n }} over",
+      "summary": "Tests: {{ n }} · Methods: {{ m }} of 500 · {{ status }}",
+      "complete": "Tests total 100 points.",
+      "missing": "Tests total {{ p }} points. Add {{ n }} points to be able to save.",
+      "missingOne": "Tests total {{ p }} points. Add 1 point to be able to save.",
+      "over": "Tests total {{ p }} points. Reduce {{ n }} points to be able to save.",
+      "overOne": "Tests total {{ p }} points. Reduce 1 point to be able to save.",
       "overlaps": "Overlaps: {{ value }}",
       "overlapsNotValidated": "not validated",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
@@ -14463,6 +14465,13 @@
         "scoringInvalid": "Choose a valid scoring mode.",
         "typeUnavailable": "Type not available: the chosen profile no longer offers this test type. Change the profile or remove the test."
       }
+    },
+    "saveDisabled": {
+      "yamlInvalid": "The YAML file is not valid.",
+      "needsProfile": "Choose an execution profile.",
+      "cardErrors": "There are errors in the configured tests.",
+      "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
+      "sandboxValidating": "Validating configuration against Sandbox…"
     }
   },
   "studentAttempts": {

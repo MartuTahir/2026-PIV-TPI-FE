@@ -10,6 +10,7 @@
         [hint]="classHint()"
         [required]="true"
         (valueChange)="onClassChange($event)"
+        (focusout)="markTouched('className')"
       />
       @if (selectsMethods() && (classMethods().length > 0 || goneMethods().length > 0)) {
         <fieldset
@@ -57,6 +58,7 @@
         [required]="true"
         autocomplete="off"
         (valueChange)="onClassChange($event)"
+        (focusout)="markTouched('className')"
       />
       @if (selectsMethods()) {
         <generic-input
@@ -67,6 +69,7 @@
           [required]="true"
           autocomplete="off"
           (valueChange)="onMethodsTyped($event)"
+          (focusout)="markTouched('methods')"
         />
       }
     }

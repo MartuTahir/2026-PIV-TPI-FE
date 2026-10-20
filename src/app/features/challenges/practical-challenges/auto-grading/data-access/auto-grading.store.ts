@@ -12,6 +12,7 @@ import {
 } from '@ngrx/signals';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { I18nPort } from '../../../../../core/i18n/i18n.port';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -324,7 +325,7 @@ export const AutoGradingStore = signalStore(
   }),
   withFeature(store => withTestCards(store.selectedProfile)),
   // True when the suites of `grading.yml` cannot be edited as cards: the form leaves them untouched.
-  withState({ suitesUnsupported: false }),
+  withState({ suitesUnsupported: false, allTouched: false }),
   // Sandbox validation (HU-8.3-T9): automatic validation waits while the form has local errors.
   withFeature(store =>
     withGradingValidation({
@@ -337,7 +338,109 @@ export const AutoGradingStore = signalStore(
       ),
     }),
   ),
+  withComputed((store, i18n = inject(I18nPort, { optional: true })) => {
+    const canSaveGradingConfig = computed<boolean>(() => {
+      if (store.suitesUnsupported()) {
+        return !store.yamlInvalid() && store.validation().status !== 'invalid';
+      }
+      if (store.yamlInvalid() || store.selectedProfileId() === null) {
+        return false;
+      }
+      const hasLocalErrors =
+        Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
+        totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+        store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0));
+      if (hasLocalErrors) {
+        return false;
+      }
+      const totals = computeTotals(store.cards());
+      if (totals.points !== 100) {
+        return false;
+      }
+      if (store.validation().status === 'invalid') {
+        return false;
+      }
+      return true;
+    });
+
+    const saveDisabledReason = computed<string | null>(() => {
+      i18n?.lang();
+
+      if (store.suitesUnsupported()) {
+        if (store.yamlInvalid()) {
+          return i18n?.t('autoGrading.saveDisabled.yamlInvalid') ?? 'El archivo YAML no es válido.';
+        }
+        if (store.validation().status === 'invalid') {
+          return (
+            i18n?.t('autoGrading.saveDisabled.sandboxInvalid') ??
+            'La configuración contiene errores según la validación del Sandbox.'
+          );
+        }
+        return null;
+      }
+
+      if (store.yamlInvalid()) {
+        return i18n?.t('autoGrading.saveDisabled.yamlInvalid') ?? 'El archivo YAML no es válido.';
+      }
+      if (store.selectedProfileId() === null) {
+        return i18n?.t('autoGrading.saveDisabled.needsProfile') ?? 'Elegí un perfil de ejecución.';
+      }
+
+      const hasLocalErrors =
+        Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
+        totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+        store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0));
+      if (hasLocalErrors) {
+        return (
+          i18n?.t('autoGrading.saveDisabled.cardErrors') ??
+          'Hay errores en las pruebas configuradas.'
+        );
+      }
+
+      const totals = computeTotals(store.cards());
+      if (totals.points !== 100) {
+        const points = totals.points;
+        if (points < 100) {
+          const diff = 100 - points;
+          const key = diff === 1 ? 'autoGrading.totals.missingOne' : 'autoGrading.totals.missing';
+          return (
+            i18n?.t(key, { p: points, n: diff, total: points, diff }) ??
+            (diff === 1
+              ? `Las pruebas suman ${points} puntos. Sumá 1 punto para poder guardar.`
+              : `Las pruebas suman ${points} puntos. Sumá ${diff} puntos para poder guardar.`)
+          );
+        } else {
+          const diff = points - 100;
+          const key = diff === 1 ? 'autoGrading.totals.overOne' : 'autoGrading.totals.over';
+          return (
+            i18n?.t(key, { p: points, n: diff, total: points, diff }) ??
+            (diff === 1
+              ? `Las pruebas suman ${points} puntos. Reducí 1 punto para poder guardar.`
+              : `Las pruebas suman ${points} puntos. Reducí ${diff} puntos para poder guardar.`)
+          );
+        }
+      }
+
+      if (store.validation().status === 'invalid') {
+        return (
+          i18n?.t('autoGrading.saveDisabled.sandboxInvalid') ??
+          'La configuración contiene errores según la validación del Sandbox.'
+        );
+      }
+
+      return null;
+    });
+
+    return {
+      canSaveGradingConfig,
+      saveDisabledReason,
+    };
+  }),
   withMethods(store => ({
+    markAllTouched(): void {
+      patchState(store, { allTouched: true });
+    },
+
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
         store._gradingYaml.set(yaml);
@@ -359,6 +462,7 @@ export const AutoGradingStore = signalStore(
       patchState(store, {
         _selection: next,
         suitesUnsupported: suites.unsupported,
+        allTouched: false,
       });
       // The cards were replaced: earlier Sandbox errors point at cards that no longer exist.
       store.resetValidation(yaml);
@@ -418,6 +522,7 @@ export const AutoGradingStore = signalStore(
         _selection: initialSelectionState,
         cards: [],
         suitesUnsupported: false,
+        allTouched: false,
       });
       store.resetValidation();
     },

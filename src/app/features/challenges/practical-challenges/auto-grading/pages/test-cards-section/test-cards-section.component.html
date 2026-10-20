@@ -16,7 +16,7 @@
       [overlapCount]="overlapCount()"
       [errorCount]="store.validation().errorCount"
       (split)="onSplit($event)"
-      (validate)="store.validateGradingYaml()"
+      (validate)="onValidate()"
     />
   }
 
@@ -37,14 +37,18 @@
     }
     <div class="test-cards-section-add">
       @if (store.suitesUnsupported()) {
-        <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
+        <generic-button data-testid="add-card" variant="primary" [disabled]="true">
           {{ 'autoGrading.cards.add' | t }}
         </generic-button>
       } @else if (addDisabledReason(); as reason) {
-        <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
+        <generic-button data-testid="add-card" variant="primary" [disabled]="true">
           {{ 'autoGrading.cards.add' | t }}
         </generic-button>
         <generic-text size="sm">{{ reason }}</generic-text>
+      } @else if (cardTypes().length === 1) {
+        <generic-button data-testid="add-card" variant="primary" (click)="onAddSingle()">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
       } @else {
         <generic-dropdown
           [label]="'autoGrading.cards.add' | t"
@@ -69,6 +73,7 @@
             [treeStatus]="treeStatus()"
             [classes]="treeClasses()"
             [serverErrors]="cardServerErrors().get(card.uid) ?? []"
+            [allTouched]="store.allTouched()"
             (patch)="onPatch(card.uid, $event)"
             (move)="onMove(card.uid, $event, index + 1)"
             (duplicate)="onDuplicate(card.uid)"

@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
 import {
@@ -54,6 +55,17 @@ export class ClassMethodsSelectorComponent {
   readonly classServerError = input('');
   /** Sandbox error text of `select.methods` (HU-8.3-T9); a local error is shown instead. */
   readonly methodsServerError = input('');
+  readonly allTouched = input(true);
+
+  private readonly touchedFields = signal<Set<string>>(new Set());
+
+  markTouched(field: string): void {
+    this.touchedFields.update(s => new Set(s).add(field));
+  }
+
+  isTouched(field: string): boolean {
+    return this.allTouched() || this.touchedFields().has(field);
+  }
 
   readonly classNameChange = output<string>();
   readonly methodsChange = output<readonly string[]>();
@@ -107,7 +119,7 @@ export class ClassMethodsSelectorComponent {
   readonly classError = computed(() => {
     this.i18n.lang();
     const error = this.errors().className;
-    if (error === null) {
+    if (error === null || (error === 'required' && !this.isTouched('className'))) {
       return '';
     }
     const key = { required: 'classRequired', invalid: 'classInvalid', notInTree: 'classNotInTree' };
@@ -123,9 +135,10 @@ export class ClassMethodsSelectorComponent {
 
   readonly methodsError = computed(() => {
     this.i18n.lang();
-    return this.errors()
-      .methods.map(error => this.methodsErrorText(error))
-      .join(' ');
+    const methodErrors = this.errors().methods.filter(
+      err => err.code !== 'required' || this.isTouched('methods'),
+    );
+    return methodErrors.map(error => this.methodsErrorText(error)).join(' ');
   });
 
   /** Error shown under the class control: the local one first, else the Sandbox one. */
@@ -148,6 +161,7 @@ export class ClassMethodsSelectorComponent {
    * @param className the selected or typed class
    */
   onClassChange(className: string): void {
+    this.markTouched('className');
     this.classNameChange.emit(className);
     if (this.treeStatus() === 'tree' && this.methods().length > 0) {
       this.methodsChange.emit([]);
@@ -160,6 +174,7 @@ export class ClassMethodsSelectorComponent {
    * @param checked whether it is now chosen
    */
   onMethodToggle(method: string, checked: boolean): void {
+    this.markTouched('methods');
     const chosen = new Set(this.chosenMethods());
     if (checked) {
       chosen.add(method);
@@ -178,6 +193,7 @@ export class ClassMethodsSelectorComponent {
    * @param text comma-separated method names
    */
   onMethodsTyped(text: string): void {
+    this.markTouched('methods');
     this.methodsText.set(text);
     this.methodsChange.emit(parseMethodList(text).methods);
   }

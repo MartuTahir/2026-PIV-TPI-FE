@@ -60,6 +60,7 @@ describe('totalsStatus', () => {
     expect(totalsStatus(90)).toEqual({ kind: 'missing', amount: 10 });
     expect(totalsStatus(100)).toEqual({ kind: 'complete', amount: 0 });
     expect(totalsStatus(120)).toEqual({ kind: 'over', amount: 20 });
+    expect(totalsStatus(NaN)).toEqual({ kind: 'missing', amount: 100 });
   });
 });
 
@@ -81,9 +82,10 @@ describe('computeTotals', () => {
       card({ points: 30, methods: ['a', 'b'] }),
       card({ typeId: 'class', points: null, methods: [] }),
       card({ points: 40, className: '', methods: ['c'] }),
+      card({ points: NaN }),
     ];
 
-    expect(computeTotals(cards)).toEqual({ tests: 3, methods: 3, classes: 2, points: 70 });
+    expect(computeTotals(cards)).toEqual({ tests: 4, methods: 4, classes: 3, points: 70 });
   });
 });
 

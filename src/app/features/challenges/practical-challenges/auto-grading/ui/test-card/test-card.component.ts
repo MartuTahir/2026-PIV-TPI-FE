@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -92,6 +100,17 @@ export class TestCardComponent {
   readonly classes = input<readonly TestClass[]>([]);
   /** Sandbox validation errors of this card (HU-8.3-T9). */
   readonly serverErrors = input<readonly ServerFieldError[]>([]);
+  readonly allTouched = input(false);
+
+  private readonly touchedFields = signal<Set<string>>(new Set());
+
+  markTouched(field: string): void {
+    this.touchedFields.update(s => new Set(s).add(field));
+  }
+
+  isTouched(field: string): boolean {
+    return this.allTouched() || this.touchedFields().has(field);
+  }
 
   readonly patch = output<TestCardPatch>();
   readonly move = output<TestCardMove>();
@@ -183,18 +202,34 @@ export class TestCardComponent {
       : this.i18n.t('autoGrading.cards.errorCount', { n: this.errorCount() });
   });
 
-  readonly nameError = computed(
-    () => this.errorText(ERROR_KEYS.name, this.errors().name) || this.serverText('name'),
-  );
-  readonly idError = computed(
-    () => this.errorText(ERROR_KEYS.id, this.errors().id) || this.serverText('id'),
-  );
-  readonly pointsError = computed(
-    () => this.errorText(ERROR_KEYS.points, this.errors().points) || this.serverText('points'),
-  );
-  readonly scoringError = computed(
-    () => this.errorText(ERROR_KEYS.scoring, this.errors().scoring) || this.serverText('scoring'),
-  );
+  readonly nameError = computed(() => {
+    const error = this.errors().name;
+    if (error === 'required' && !this.isTouched('name')) {
+      return '';
+    }
+    return this.errorText(ERROR_KEYS.name, error) || this.serverText('name');
+  });
+  readonly idError = computed(() => {
+    const error = this.errors().id;
+    if (error === 'required' && !this.isTouched('id')) {
+      return '';
+    }
+    return this.errorText(ERROR_KEYS.id, error) || this.serverText('id');
+  });
+  readonly pointsError = computed(() => {
+    const error = this.errors().points;
+    if (error === 'required' && !this.isTouched('points')) {
+      return '';
+    }
+    return this.errorText(ERROR_KEYS.points, error) || this.serverText('points');
+  });
+  readonly scoringError = computed(() => {
+    const error = this.errors().scoring;
+    if (error === 'required' && !this.isTouched('scoring')) {
+      return '';
+    }
+    return this.errorText(ERROR_KEYS.scoring, error) || this.serverText('scoring');
+  });
   /** Sandbox error texts of the class and methods selector; it shows its local errors first. */
   readonly classServerError = computed(() => this.serverText('classes'));
   readonly methodsServerError = computed(() => this.serverText('methods'));
@@ -224,11 +259,22 @@ export class TestCardComponent {
     ];
   });
 
+  onNameChange(name: string): void {
+    this.markTouched('name');
+    this.patch.emit({ name });
+  }
+
+  onIdChange(id: string): void {
+    this.markTouched('id');
+    this.patch.emit({ id });
+  }
+
   /**
    * Emits the typed points: empty is `null`; decimals are kept so validation can reject them.
    * @param value raw text of the points field
    */
   onPointsChange(value: string): void {
+    this.markTouched('points');
     const points = value.trim() === '' ? null : Number(value);
     this.patch.emit({ points: points === null || Number.isNaN(points) ? null : points });
   }
@@ -238,6 +284,7 @@ export class TestCardComponent {
    * @param value selected option value
    */
   onScoringChange(value: string): void {
+    this.markTouched('scoring');
     const scoring = SCORING_MODES.find(mode => mode === value);
     if (scoring) {
       this.patch.emit({ scoring });

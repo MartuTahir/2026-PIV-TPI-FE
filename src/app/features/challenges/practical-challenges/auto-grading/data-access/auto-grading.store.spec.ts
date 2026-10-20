@@ -886,6 +886,76 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
     store.validateGradingYaml();
     expect(fakeHttp.posts.length).toBe(2);
   });
+
+  describe('canSaveGradingConfig and saveDisabledReason', () => {
+    it('is false with reason when no profile is selected', () => {
+      store.reset();
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toContain('perfil');
+    });
+
+    it('is false with reason when yaml is invalid', () => {
+      store.applyGradingYaml('schemaVersion: [unclosed sequence');
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toContain('YAML');
+    });
+
+    it('is false with actionable reason when points sum 90, 99, 101 and true at 100', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+
+      store.addCard('methods', 'Prueba 1');
+      const uid1 = store.cards()[0].uid;
+      store.updateCard(uid1, { points: 90, className: 'ar.edu.utn.FooTest', methods: ['testA'] });
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe(
+        'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
+      );
+
+      store.updateCard(uid1, { points: 99 });
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe(
+        'Las pruebas suman 99 puntos. Sumá 1 punto para poder guardar.',
+      );
+
+      store.updateCard(uid1, { points: 101 });
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe(
+        'Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar.',
+      );
+
+      store.updateCard(uid1, { points: 100 });
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('is false when cards have local errors (missing class or methods)', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      store.addCard('methods', 'Prueba 1');
+      const uid1 = store.cards()[0].uid;
+      store.updateCard(uid1, { points: 100, className: '', methods: [] });
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe('Hay errores en las pruebas configuradas.');
+    });
+
+    it('decides by sandbox validation when suites are unsupported', () => {
+      store.applyGradingYaml(SEVERAL_CLASSES_YAML);
+      expect(store.suitesUnsupported()).toBe(true);
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('tracks allTouched state', () => {
+      expect(store.allTouched()).toBe(false);
+      store.markAllTouched();
+      expect(store.allTouched()).toBe(true);
+      store.reset();
+      expect(store.allTouched()).toBe(false);
+    });
+  });
 });
 
 const ONE_SUITE_YAML = `schemaVersion: 1

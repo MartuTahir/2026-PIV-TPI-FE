@@ -99,7 +99,7 @@ export class TestCardsSectionComponent {
     this.treeClasses().length > 0 ? 'tree' : 'manual',
   );
 
-  private readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
+  readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
   readonly typeLabels = computed(
     () => new Map(this.cardTypes().map(cardType => [cardType.id, cardType.label])),
@@ -190,11 +190,39 @@ export class TestCardsSectionComponent {
    * Appends a card of the picked type, named after the new card count.
    * @param item picked card type
    */
+  onAddSingle(): void {
+    const types = this.cardTypes();
+    if (types.length === 1) {
+      const name = this.i18n.t('autoGrading.cards.defaultName', {
+        n: this.store.cards().length + 1,
+      });
+      this.store.addCard(types[0].id, name);
+    }
+  }
+
   onAdd(item: GenericMenuItem): void {
     const name = this.i18n.t('autoGrading.cards.defaultName', {
       n: this.store.cards().length + 1,
     });
     this.store.addCard(item.id, name);
+  }
+
+  onValidate(): void {
+    this.store.markAllTouched();
+    this.store.validateGradingYaml();
+    this.focusFirstInvalid();
+  }
+
+  focusFirstInvalid(): void {
+    setTimeout(() => {
+      const invalid = this.document.querySelector<HTMLElement>(
+        'app-test-cards-section generic-input:not([error=""])[error] input, ' +
+          'app-test-cards-section generic-select:not([error=""])[error] button, ' +
+          'app-test-cards-section generic-select:not([error=""])[error] select, ' +
+          'app-test-cards-section [aria-invalid="true"]',
+      );
+      invalid?.focus();
+    });
   }
 
   /**

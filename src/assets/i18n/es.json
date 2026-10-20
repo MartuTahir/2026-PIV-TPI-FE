@@ -14393,10 +14393,12 @@
       "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y validá de nuevo."
     },
     "totals": {
-      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
-      "complete": "completo",
-      "missing": "faltan {{ n }}",
-      "over": "se pasa por {{ n }}",
+      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · {{ status }}",
+      "complete": "Las pruebas suman 100 puntos.",
+      "missing": "Las pruebas suman {{ p }} puntos. Sumá {{ n }} puntos para poder guardar.",
+      "missingOne": "Las pruebas suman {{ p }} puntos. Sumá 1 punto para poder guardar.",
+      "over": "Las pruebas suman {{ p }} puntos. Reducí {{ n }} puntos para poder guardar.",
+      "overOne": "Las pruebas suman {{ p }} puntos. Reducí 1 punto para poder guardar.",
       "overlaps": "Solapamientos: {{ value }}",
       "overlapsNotValidated": "sin validar",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
@@ -14482,6 +14484,13 @@
         "scoringInvalid": "Elegí un modo de puntaje válido.",
         "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
       }
+    },
+    "saveDisabled": {
+      "yamlInvalid": "El archivo YAML no es válido.",
+      "needsProfile": "Elegí un perfil de ejecución.",
+      "cardErrors": "Hay errores en las pruebas configuradas.",
+      "sandboxInvalid": "La configuración contiene errores según la validación del Sandbox.",
+      "sandboxValidating": "Validando la configuración en el Sandbox…"
     }
   },
   "studentAttempts": {

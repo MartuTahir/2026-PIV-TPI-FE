@@ -106,6 +106,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const autoGradingSelectedProfileIdSignal = signal<string | null>('java21-junit');
   const autoGradingTimeoutSecSignal = signal<number | null>(120);
   const autoGradingMemoryMbSignal = signal<number | null>(1024);
+  const autoGradingCanSaveSignal = signal(true);
+  const autoGradingSaveReasonSignal = signal<string | null>(null);
+  const autoGradingAllTouchedSignal = signal(false);
 
   const autoGradingStoreMock = {
     profiles: autoGradingProfilesSignal,
@@ -119,6 +122,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     yamlInvalid: signal(false),
     cards: signal([]),
     suitesUnsupported: signal(false),
+    canSaveGradingConfig: autoGradingCanSaveSignal,
+    saveDisabledReason: autoGradingSaveReasonSignal,
+    allTouched: autoGradingAllTouchedSignal,
+    markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
