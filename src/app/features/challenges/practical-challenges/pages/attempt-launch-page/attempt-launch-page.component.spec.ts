@@ -1238,6 +1238,35 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(requestCode).toHaveBeenCalledTimes(1);
     });
 
+    it('waits for the late navigation to be confirmed before requesting a code', () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.announceLate({ attemptId: ATTEMPT, queryParams: {} });
+      handoff.prepareLateOpen();
+
+      render();
+
+      // The page is created while the router is still deciding: no pairing-code POST yet.
+      expect(requestCode).not.toHaveBeenCalled();
+
+      handoff.confirmLateOpen(ATTEMPT);
+      fixture.detectChanges();
+
+      expect(requestCode).toHaveBeenCalledTimes(1);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('never requests a code when the late navigation is refused', () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.announceLate({ attemptId: ATTEMPT, queryParams: {} });
+      handoff.prepareLateOpen();
+
+      render();
+      handoff.cancelLateOpen(ATTEMPT);
+      fixture.detectChanges();
+
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
     it('never requests a code on a direct visit, so a reload keeps the live code', () => {
       render();
       fixture.detectChanges();

@@ -113,7 +113,7 @@ describe('LateAttemptNoticeComponent', () => {
     expect(query('[data-testid="late-attempt-notice"]')).toBeNull();
   });
 
-  it('restores the code request when the attempt page spent it and the navigation failed', async () => {
+  it('does not arm the code request while the navigation is still pending', async () => {
     const pendingNavigation = deferred<boolean>();
     navigate.mockReturnValue(pendingNavigation.promise);
     handoff.announceLate({ attemptId: 'att-1', queryParams: {} });
@@ -121,13 +121,14 @@ describe('LateAttemptNoticeComponent', () => {
 
     query('[data-testid="late-attempt-open"] button')?.click();
 
-    expect(handoff.consumeCodeRequest('att-1')).toBe(true);
+    // The destination page may already be created while the router is still deciding; spending
+    // the request now would send a real pairing-code POST for a navigation that may still fail.
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
 
     pendingNavigation.resolve(false);
     await settle();
 
     expect(query('[data-testid="late-attempt-notice"]')).not.toBeNull();
-    expect(handoff.consumeCodeRequest('att-1')).toBe(true);
     expect(handoff.consumeCodeRequest('att-1')).toBe(false);
 
     navigate.mockResolvedValue(true);
@@ -135,6 +136,7 @@ describe('LateAttemptNoticeComponent', () => {
     await settle();
 
     expect(handoff.consumeCodeRequest('att-1')).toBe(true);
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
     expect(query('[data-testid="late-attempt-notice"]')).toBeNull();
   });
 

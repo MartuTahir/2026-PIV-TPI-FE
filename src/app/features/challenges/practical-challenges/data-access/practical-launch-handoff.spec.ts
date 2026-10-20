@@ -115,17 +115,16 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.consumeCodeRequest('att-9')).toBe(false);
   });
 
-  it('gives the code request back when the page spent it and the navigation then failed', () => {
+  it('never arms the code request while the late navigation is still pending', () => {
     const handoff = new PracticalLaunchHandoff();
     handoff.announceLate({ attemptId: 'att-9', queryParams: {} });
     handoff.prepareLateOpen();
 
-    expect(handoff.consumeCodeRequest('att-9')).toBe(true);
+    expect(handoff.consumeCodeRequest('att-9')).toBe(false);
 
     handoff.cancelLateOpen('att-9');
 
     expect(handoff.lateAttempt()?.attemptId).toBe('att-9');
-    expect(handoff.consumeCodeRequest('att-9')).toBe(true);
     expect(handoff.consumeCodeRequest('att-9')).toBe(false);
   });
 
