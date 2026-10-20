@@ -205,7 +205,6 @@ function cohortYear(startDate: string): number {
                   [disabled]="submitting()"
                   [(value)]="cohortName"
                 />
-                <!-- TODO(ui-kit): GenericInput has no character counter; this copies GenericTextarea's foot. -->
                 <div class="tpi-field name-foot">
                   <span class="foot">
                     <span class="tpi-messages"></span>
@@ -434,7 +433,6 @@ function cohortYear(startDate: string): number {
                   [disabled]="submitting()"
                   [(value)]="displayName"
                 />
-                <!-- TODO(ui-kit): GenericInput has no character counter; this copies GenericTextarea's foot. -->
                 <div class="tpi-field name-foot">
                   <span class="foot">
                     <span class="tpi-messages">

@@ -947,6 +947,25 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 
+  it('asks with the destructive confirmation before removing the course', () => {
+    component.openDeleteModal();
+    fixture.detectChanges();
+
+    const dialog = document.querySelector<HTMLElement>(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('¿Confirmás que querés dar de baja el curso');
+    expect(dialog?.textContent).toContain('Comisión 1');
+
+    const confirm = Array.from(dialog?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Dar de baja curso'),
+    );
+    confirm?.click();
+    fixture.detectChanges();
+
+    expect(service.deactivateCourseCohort).toHaveBeenCalledWith('cohort-1');
+  });
+
   it('displays error when deactivating cohort fails', () => {
     service.deactivateCourseCohort.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 500 })),

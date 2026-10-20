@@ -147,7 +147,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                   [disabled]="locked()"
                   [(value)]="displayName"
                 />
-                <!-- TODO(ui-kit): GenericInput has no character counter; this copies GenericTextarea's foot. -->
                 <div class="tpi-field name-foot">
                   <span class="foot">
                     <span class="tpi-messages">

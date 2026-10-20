@@ -17,6 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericIcon,
+  GenericConfirmModal,
   GenericModal,
   GenericSpinner,
   GenericStatusIcon,
@@ -165,6 +166,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     GenericButton,
     GenericCallout,
     GenericIcon,
+    GenericConfirmModal,
     GenericModal,
     GenericSpinner,
     GenericStatusIcon,
@@ -344,7 +346,9 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                       [disabled]="isDeleting()"
                       (click)="openDeleteModal()"
                     >
-                      {{ 'courses.settings.delete' | t }}
+                      {{
+                        (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.delete') | t
+                      }}
                     </generic-button>
                   </div>
                 </article>
@@ -448,33 +452,21 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       </generic-modal>
 
       <!-- Modal de Confirmación para Dar de Baja Curso -->
-      <generic-modal
+      <generic-confirm-modal
         [(open)]="isDeleteModalOpen"
         [title]="'courses.settings.deleteModalTitle' | t"
-        [subtitle]="'courses.settings.deleteModalSubtitle' | t"
-        size="sm"
-        [dismissable]="!isDeleting()"
+        [message]="'courses.settings.deleteModalSubtitle' | t"
+        [confirmLabel]="'courses.settings.deleteModalTitle' | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        destructive
+        (confirmed)="confirmDeactivateDraft()"
       >
         <p class="modal-message">
           {{ 'courses.settings.deleteQuestion' | t }}
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
-        <div footer class="modal-actions">
-          <generic-button variant="ghost" [disabled]="isDeleting()" (click)="closeDeleteModal()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="danger"
-            [disabled]="isDeleting()"
-            (click)="confirmDeactivateDraft()"
-          >
-            {{
-              (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.deleteModalTitle') | t
-            }}
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
 
       <!-- Modal de Clonación -->
       @if (isCloneModalOpen()) {
@@ -987,12 +979,6 @@ export class CohortSettingsPageComponent {
     if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canWrite()) return;
     this.deleteError.set('');
     this.isDeleteModalOpen.set(true);
-  }
-
-  closeDeleteModal(): void {
-    if (!this.isDeleting()) {
-      this.isDeleteModalOpen.set(false);
-    }
   }
 
   confirmDeactivateDraft(): void {
