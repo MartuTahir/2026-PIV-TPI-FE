@@ -1,11 +1,14 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
+  Renderer2,
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -80,7 +83,6 @@ interface CardBadge {
                 size="sm"
                 class="more-trigger"
                 [attr.aria-describedby]="moreId()"
-                (keydown.escape)="moreOpen.set(false)"
               >
                 <generic-badge appearance="outline" tone="neutral">
                   <span aria-hidden="true">…</span>
@@ -165,6 +167,8 @@ interface CardBadge {
 })
 export class GoalStudentCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+  private readonly renderer = inject(Renderer2);
 
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
@@ -234,7 +238,15 @@ export class GoalStudentCardComponent {
       this.badgeRowWidth();
       const shown = this.shownCount();
       const row = this.badgeRow().nativeElement;
-      if (shown > 0 && row.scrollWidth > row.clientWidth + 1) this.shownCount.set(shown - 1);
+      // Keep the status visible: it is the primary state, even on the narrowest cards.
+      if (shown > 1 && row.scrollWidth > row.clientWidth + 1) this.shownCount.set(shown - 1);
+    });
+    effect(onCleanup => {
+      if (!this.moreOpen()) return;
+      const unlisten = this.renderer.listen(this.document, 'keydown', (event: KeyboardEvent) => {
+        if (event.key === 'Escape') this.moreOpen.set(false);
+      });
+      onCleanup(unlisten);
     });
   }
 

@@ -368,7 +368,9 @@ describe('GoalDetailStudentPageComponent', () => {
       type('500');
       submit();
       confirm();
-      expect(native().querySelector('app-goal-contribution-form')).toBeNull();
+      expect(
+        native().querySelector('app-goal-contribution-form')?.hasAttribute('hidden'),
+      ).toBe(true);
       expect(native().querySelector('app-goal-contribution-status')).not.toBeNull();
 
       contributions[0].next({
@@ -412,6 +414,9 @@ describe('GoalDetailStudentPageComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(native().querySelector('app-goal-contribution-form')).not.toBeNull();
+      expect(
+        native().querySelector<HTMLInputElement>('app-goal-contribution-form input')?.value,
+      ).toBe('60');
       expect(document.activeElement?.closest('app-goal-contribution-form')).not.toBeNull();
     });
 
@@ -469,7 +474,7 @@ describe('GoalDetailStudentPageComponent', () => {
         type('60');
         submit();
         confirm();
-        expect(formButton()).toBeNull();
+        expect(formButton()?.disabled).toBe(true);
 
         fixture.componentInstance.askConfirmation(60);
         fixture.detectChanges();

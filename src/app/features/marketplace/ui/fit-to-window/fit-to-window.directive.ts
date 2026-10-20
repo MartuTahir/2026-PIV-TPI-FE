@@ -13,8 +13,8 @@ import {
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
 
-/** Smallest zoom, as in the showcase: below it the text would no longer be readable. */
-const MIN_SCALE = 0.45;
+/** Smallest app scale: keep 32px controls above WCAG's 24px target-size minimum. */
+const MIN_SCALE = 0.8;
 /** The fit stops once the zoom that fits is this close to the smallest one that does not. */
 const FIT_PRECISION = 0.01;
 /**
@@ -28,7 +28,7 @@ const MAX_FIT_STEPS = 24;
 /**
  * Shrinks a market page with `zoom` until it fits the screen, as the showcase does with its cards:
  * on the market's desktop viewport (`MARKET_FIXED_VIEWPORT_QUERY`, where the shell stops scrolling
- * for a host with `data-market-viewport`) everything fits, whatever the size of the window. `zoom`
+ * for a host with `data-market-viewport`) the page fits when it can. `zoom`
  * scales lengths, not percentages, so the page still fills its width. Outside that viewport
  * (phones, narrow or short windows) the page keeps its full size and scrolls like every market
  * page, so its text reflows instead of getting tiny (WCAG 1.4.10).
@@ -123,7 +123,7 @@ export class FitToWindowDirective {
         scale = Math.min(1, (scale + overflowed) / 2);
       }
     }
-    // Out of tries, or at the smallest zoom: the last zoom that fitted, if any did.
+    // Out of tries, or at the smallest scale: the last scale that fitted, if any did.
     if (fitted > 0) this.apply(fitted, this.fitFill() ? this.fillTarget(fitted) : null);
   }
 

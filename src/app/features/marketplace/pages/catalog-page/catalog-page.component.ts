@@ -68,6 +68,7 @@ import {
   OrderStatusEvent,
 } from '../../data-access/order-status.models';
 import { describePurchaseOutcome, PurchaseOutcome } from '../../data-access/purchase-outcome';
+import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
@@ -163,16 +164,6 @@ export function catalogErrorMessage(i18n: I18nPort, error: unknown): string {
 /** UI state scoped to one course: it goes back to `initial` whenever the course changes. */
 function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): WritableSignal<T> {
   return linkedSignal({ source: courseId, computation: () => initial });
-}
-
-/** Normalizes catalog text for case- and accent-insensitive matching. */
-export function normalizeCatalogSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/n\u0303/gi, match => (match.startsWith('N') ? '\u00D1' : '\u00F1'))
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLocaleLowerCase('es-AR');
 }
 
 /**

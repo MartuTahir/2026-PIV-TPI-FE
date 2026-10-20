@@ -24,6 +24,7 @@ import { CourseWallet } from '../../data-access/market-header-data.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
+import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
@@ -33,7 +34,6 @@ import { StudentOrderDetail } from '../../data-access/student-orders.models';
 import {
   CatalogPageComponent,
   catalogErrorMessage,
-  normalizeCatalogSearch,
 } from './catalog-page.component';
 
 const trackingStub = {

@@ -270,7 +270,7 @@ const LONG_TITLE_LENGTH = 60;
                   />
                 }
               </div>
-              <!-- The status takes the form's place, so the card never grows past the screen. -->
+              <!-- Keep the form mounted while hidden so a dismissed error restores its draft. -->
               @if (contributionState(); as state) {
                 <app-goal-contribution-status
                   [state]="state"
@@ -278,10 +278,12 @@ const LONG_TITLE_LENGTH = 60;
                   (refresh)="goalResource.reload()"
                   (dismiss)="dismissContribution()"
                 />
-              } @else if (g.status === 'OPEN') {
+              }
+              @if (g.status === 'OPEN') {
                 <app-goal-contribution-form
                   [goal]="g"
                   [busy]="submission.busy()"
+                  [hidden]="!!contributionState()"
                   (contributeRequested)="askConfirmation($event)"
                 />
               }
@@ -414,7 +416,9 @@ export class GoalDetailStudentPageComponent {
 
   /** Closes the status: the form comes back in its place and its amount field takes the focus. */
   dismissContribution(): void {
+    const phase = this.submission.state()?.phase;
     this.submission.reset();
+    if (phase !== 'failed' && phase !== 'rejected') this.contributionForm()?.clearAmount();
     afterNextRender(() => this.contributionForm()?.focusAmount(), { injector: this.injector });
   }
 

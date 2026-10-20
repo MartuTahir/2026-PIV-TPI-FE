@@ -204,4 +204,12 @@ export class GoalContributionFormComponent {
     const id = this.amountInput()?.inputId;
     if (id) this.document.getElementById(id)?.focus();
   }
+
+  /** Clears the draft after a contribution status that is not an error. */
+  clearAmount(): void {
+    this.raw.set('');
+    this.amountInput()?.value.set('');
+    this.submitted.set(false);
+    this.clampedTo.set(null);
+  }
 }

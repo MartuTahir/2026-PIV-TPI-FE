@@ -44,6 +44,7 @@ import {
   GoalBenefitType,
   GoalContributionMode,
 } from '../../data-access/course-goals-manage.models';
+import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -55,7 +56,6 @@ import {
 import { marketErrorMessage } from '../../data-access/market-api-error';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
-import { normalizeCatalogSearch } from '../catalog-page/catalog-page.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 const PAGE_SIZE = 3;
