@@ -58,7 +58,7 @@ describe('NpcDialogueComponent', () => {
     fixture.detectChanges();
     el.querySelector<HTMLElement>('.npc-dialogue-options button')!.click();
     const close = el.querySelector<HTMLButtonElement>('.npc-dialogue-close')!;
-    expect(close.textContent?.trim()).toBe('Cerrar');
+    expect(close.getAttribute('aria-label')).toBe('Cerrar');
     close.click();
     expect(picked).toEqual(['answer-0', 'bye']);
   });

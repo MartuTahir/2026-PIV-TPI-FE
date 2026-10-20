@@ -16,7 +16,7 @@ import { DOCUMENT } from '@angular/common';
 
 import { A11yModule } from '@angular/cdk/a11y';
 
-import { GenericButton, GenericButtonStyle, GenericCard } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -57,7 +57,7 @@ let nextDialogueId = 0;
  */
 @Component({
   selector: 'app-npc-dialogue',
-  imports: [A11yModule, GenericButton, GenericButtonStyle, GenericCard, TPipe],
+  imports: [A11yModule, GenericButton, GenericCard, GenericIconButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.enter)': 'onEnter($event)', '(keydown.tab)': 'onTab($event)' },
   template: `
@@ -78,13 +78,20 @@ let nextDialogueId = 0;
           </h2>
           <button
             type="button"
-            genericButton
-            variant="ghost"
+            genericIconButton
             size="sm"
             class="npc-dialogue-close"
+            [attr.aria-label]="'common.actions.close' | t"
             (click)="choose.emit('bye')"
           >
-            {{ 'common.actions.close' | t }}
+            <svg class="npc-dialogue-close-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M18 6 6 18M6 6l12 12"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
           </button>
         </header>
         <div class="npc-dialogue-content">
@@ -119,10 +126,10 @@ let nextDialogueId = 0;
     .npc-dialogue {
       position: absolute;
       left: 50%;
-      bottom: 1rem;
+      bottom: 1.5rem;
       transform: translateX(-50%);
       /* Grows sideways, never upwards: wide lines keep the box low so the characters stay visible. */
-      width: min(72rem, calc(100% - 2rem));
+      width: min(48rem, calc(100% - 2rem));
       border-radius: var(--radius-card);
       box-shadow: var(--shadow-card);
       z-index: 30;
@@ -137,19 +144,36 @@ let nextDialogueId = 0;
       display: flex;
       align-items: center;
       gap: var(--space-2);
-      margin-bottom: var(--space-2);
+      margin-bottom: var(--space-3);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
     }
 
     .npc-dialogue-avatar {
-      font-size: var(--fs-h3);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 9999px;
+      background: var(--bg-surface-alt);
+      font-size: 1.25rem;
       line-height: 1;
+      flex-shrink: 0;
     }
 
     .npc-dialogue-name {
       flex: 1;
       margin: 0;
-      font-size: var(--fs-h3);
-      line-height: 1.5;
+      font-size: var(--fs-body);
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--accent-primary);
+    }
+
+    .npc-dialogue-close-icon {
+      width: 14px;
+      height: 14px;
     }
 
     .npc-dialogue-body {
@@ -184,7 +208,9 @@ let nextDialogueId = 0;
 
     .npc-dialogue-text {
       margin: 0;
-      line-height: 1.35;
+      font-size: var(--fs-body);
+      line-height: 1.55;
+      color: var(--tpi-text);
     }
 
     .npc-dialogue-code {
