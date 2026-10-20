@@ -779,5 +779,105 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         queryParams: { courseId: 'c-1', sectionId: 's-1' },
       });
     });
+
+    it('re-attaches to the attempt in flight when the student clicks the node again', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      // The student left the preparing screen while the Motor was still creating the attempt.
+      handoff.leave();
+      expect(handoff.progress()).toBeNull();
+      expect(service.opening()).toBe(true);
+      navigate.mockClear();
+
+      service.open(command);
+
+      // The click is not dropped: it returns to the preparing screen of the same request.
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/challenges/practical/launch', 'chal-1'], {
+        queryParams: { courseId: 'c-1', sectionId: 's-1' },
+      });
+      expect(handoff.progress()).toEqual({
+        challengeId: 'chal-1',
+        phase: 'preparing',
+        failure: null,
+      });
+      // A second Motor creation is never requested: only the original one exists.
+      httpTesting.expectNone(gateUrl);
+      httpTesting.expectNone(intentos);
+
+      request.flush({ attempt_id: 'att-late', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      // The original request now takes the student to its attempt instead of a late notice.
+      expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-late'], {
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      expect(handoff.lateAttempt()).toBeNull();
+      expect(handoff.progress()).toBeNull();
+      expect(service.opening()).toBe(false);
+      httpTesting.expectNone(intentos);
+    });
+
+    it('shows the refusal of the original request on the screen after the student comes back', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      const request = httpTesting.expectOne(intentos);
+
+      handoff.leave();
+      service.open(command);
+      expect(handoff.progress()?.phase).toBe('preparing');
+
+      request.flush(
+        { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      // The refusal belongs to the screen the student just returned to, not to a toast.
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toBe(
+        'No te quedan intentos disponibles para este desafío.',
+      );
+      expect(toastError).not.toHaveBeenCalled();
+      expect(service.opening()).toBe(false);
+      httpTesting.expectNone(intentos);
+
+      // The retry is a real affordance again: one new Motor creation, still without the gate.
+      handoff.retry();
+      expect(handoff.progress()?.phase).toBe('preparing');
+      expect(service.opening()).toBe(true);
+      httpTesting.expectNone(gateUrl);
+      httpTesting
+        .expectOne(intentos)
+        .flush({ attempt_id: 'att-retry', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(navigate).toHaveBeenLastCalledWith(
+        ['/challenges/practical/attempts', 'att-retry'],
+        expect.objectContaining({ replaceUrl: true }),
+      );
+    });
+
+    it('re-attaches even while the gate is still being asked and opens the attempt it creates', () => {
+      service.open(command);
+      handoff.leave();
+      expect(handoff.progress()).toBeNull();
+
+      service.open(command);
+      expect(navigate).toHaveBeenCalledTimes(2);
+      expect(handoff.progress()?.phase).toBe('preparing');
+
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting
+        .expectOne(intentos)
+        .flush({ attempt_id: 'att-back', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+      expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-back'], {
+        queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+        replaceUrl: true,
+      });
+      expect(handoff.lateAttempt()).toBeNull();
+      expect(handoff.progress()).toBeNull();
+      expect(service.opening()).toBe(false);
+    });
   });
 });

@@ -109,10 +109,19 @@ export class ChallengeAttemptService {
   private detached = false;
   /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
   private request: { challengeId: string; payload: StartAttemptRequest } | undefined;
+  /**
+   * The round-trip in flight and the screen it belongs to, so a student who comes back and clicks
+   * again re-attaches to it instead of losing the click (and without a second Motor creation).
+   */
+  private pending:
+    { command: OpenAttemptCommand; studentId: string; challengeId: string } | undefined;
 
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
-    if (this._opening()) return;
+    if (this._opening()) {
+      if (this.detached) this.reattach();
+      return;
+    }
     const studentId = this.auth.currentUser()?.id;
     if (!studentId) {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
@@ -121,6 +130,7 @@ export class ChallengeAttemptService {
     this._opening.set(true);
     this.detached = false;
     this.request = undefined;
+    this.pending = { command, studentId, challengeId: command.challengeId };
     const practical = command.nodeType !== 'theoretical-challenge';
     if (practical) {
       // The screen is the answer to the click: it does not wait for the gate.
@@ -135,6 +145,7 @@ export class ChallengeAttemptService {
             return EMPTY;
           }
           const challengeId = eligibility?.challengeId ?? command.challengeId;
+          if (this.pending) this.pending.challengeId = challengeId;
           const payload: StartAttemptRequest = {
             courseId: command.courseId,
             nodeId: command.nodeId,
@@ -156,39 +167,52 @@ export class ChallengeAttemptService {
     command: OpenAttemptCommand,
     studentId: string,
   ): void {
-    source.pipe(finalize(() => this._opening.set(false))).subscribe({
-      next: attempt => {
-        if (command.nodeType === 'theoretical-challenge') {
-          void this.navigate(command, attempt, studentId);
-        } else if (this.detached) {
-          // The student left while the Motor was creating it: never open it behind their back.
-          this.handoff.announceLate({
-            attemptId: attempt.attemptId,
-            queryParams: {
-              desafioId: attempt.challengeId,
-              alumnoId: studentId,
-              ...this.backParams(command),
-            },
-          });
-        } else {
-          this.handoff.finish(attempt.attemptId);
-          void this.navigate(command, attempt, studentId);
-        }
-      },
-      error: (error: unknown) => this.onOpenFailure(command, error),
-    });
+    source
+      .pipe(
+        finalize(() => {
+          this._opening.set(false);
+          this.pending = undefined;
+        }),
+      )
+      .subscribe({
+        next: attempt => {
+          if (command.nodeType === 'theoretical-challenge') {
+            void this.navigate(command, attempt, studentId);
+          } else if (this.detached) {
+            // The student left while the Motor was creating it: never open it behind their back.
+            this.handoff.announceLate({
+              attemptId: attempt.attemptId,
+              queryParams: {
+                desafioId: attempt.challengeId,
+                alumnoId: studentId,
+                ...this.backParams(command),
+              },
+            });
+          } else {
+            this.handoff.finish(attempt.attemptId);
+            void this.navigate(command, attempt, studentId);
+          }
+        },
+        error: (error: unknown) => this.onOpenFailure(command, error),
+      });
   }
 
   /**
    * Moves to the launch screen while the gate and the Motor work. Retrying sends only the Motor
    * request again: the gate already said yes.
+   * @param challengeId challenge the screen shows; the gate can have named another one
    */
-  private showPreparing(command: OpenAttemptCommand, studentId: string): void {
-    this.handoff.begin(command.challengeId, {
+  private showPreparing(
+    command: OpenAttemptCommand,
+    studentId: string,
+    challengeId = command.challengeId,
+  ): void {
+    this.handoff.begin(challengeId, {
       retry: () => {
         const request = this.request;
         if (this._opening() || !request) return;
         this._opening.set(true);
+        this.pending = { command, studentId, challengeId: request.challengeId };
         this.handoff.resume();
         this.run(this.startAttempt(request.challengeId, request.payload), command, studentId);
       },
@@ -196,9 +220,27 @@ export class ChallengeAttemptService {
         this.detached = true;
       },
     });
-    void this.router.navigate(['/challenges/practical/launch', command.challengeId], {
+    void this.router.navigate(['/challenges/practical/launch', challengeId], {
       queryParams: this.backParams(command),
     });
+  }
+
+  /**
+   * The student came back and clicked again while the attempt was still being created: returns to
+   * the preparing screen of that same request, whose outcome then opens the attempt or shows its
+   * refusal there. It never sends a second Motor creation: the first may already have consumed a
+   * life and the Motor's idempotency is not guaranteed.
+   */
+  private reattach(): void {
+    const pending = this.pending;
+    if (!pending || pending.studentId !== this.auth.currentUser()?.id) return;
+    if (pending.command.nodeType === 'theoretical-challenge') {
+      // There is no screen to return to; at least the click is not silent.
+      this.toast.info(this.i18n.t('attemptPreparing.opening'));
+      return;
+    }
+    this.detached = false;
+    this.showPreparing(pending.command, pending.studentId, pending.challengeId);
   }
 
   /** The gate named another challenge than the node's own: the screen follows it. */
