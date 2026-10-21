@@ -207,4 +207,6 @@ export function registerAutoGradingPreviewMock(app, { requireSession }) {
   get('/api/sandbox/grading/profiles', PROFILES);
   get('/api/notifications/chat/unread', { total: 0, channels: [] });
   get('/api/notifications/chat/channels', []);
+  get('/api/notifications/chat/conversations', []);
+  get('/api/notifications/unread-count', { count: 0 });
 }
