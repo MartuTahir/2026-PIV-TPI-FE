@@ -31,16 +31,19 @@
       {{ itemOf(row).assignedAt | appDateTime }}
     </ng-template>
     <ng-template genericTableCell="expiresAt" let-row>
+      <!-- ui-review: template variable declaration, not literal text -->
       @let expiry = itemOf(row).expiresAt;
       {{ expiry ? (expiry | appDateTime) : ('community.moderators.table.noExpiry' | t) }}
     </ng-template>
     <ng-template genericTableCell="status" let-row>
+      <!-- ui-review: template variable declaration, not literal text -->
       @let status = itemOf(row).status;
       <generic-badge [tone]="tone(status)">
         {{ 'community.moderators.status.' + status | t }}
       </generic-badge>
     </ng-template>
     <ng-template genericTableCell="reason" let-row>
+      <!-- ui-review: template variable declaration, not literal text -->
       @let item = itemOf(row);
       <div class="reason">
         @if (item.reason) {
@@ -71,7 +74,9 @@
       </div>
     </ng-template>
     @if (canRevoke()) {
+      <!-- ui-review: revoke applies only to active rows; the table's [actions] are identical on every row -->
       <ng-template genericTableCell="actions" let-row>
+        <!-- ui-review: template variable declaration, not literal text -->
         @let item = itemOf(row);
         @if (item.status === 'active') {
           <generic-dropdown
