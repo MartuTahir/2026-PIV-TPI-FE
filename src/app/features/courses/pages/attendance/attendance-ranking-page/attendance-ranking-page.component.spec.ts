@@ -49,6 +49,15 @@ describe('AttendanceRankingPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('explains the ranking next to its title, not inside it', () => {
+    const labels = [...host().querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Ranking de asistencias']);
+    expect(host().querySelector('generic-title app-help-hint')).toBeNull();
+  });
+
   it('has a name for screen readers', () => {
     expect(host().querySelector('section')?.getAttribute('aria-label')).toBe(
       'Ranking de asistencia',

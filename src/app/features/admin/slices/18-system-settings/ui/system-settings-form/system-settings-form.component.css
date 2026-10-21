@@ -189,6 +189,19 @@
   max-width: 40rem;
 }
 
+/* The switch with what it does and who changed it last, read as one field. */
+.switch-field {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+}
+
+.switch-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 /* The actions close the preview: what is pending first, then the buttons that act on it. */
 .actions {
   display: grid;

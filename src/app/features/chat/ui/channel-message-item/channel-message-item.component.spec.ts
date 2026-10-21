@@ -91,8 +91,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Docente');
     expect(element.querySelector('.message--professor')).not.toBeNull();
   });
@@ -106,8 +106,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
     expect(element.querySelector('.message--role-student')).not.toBeNull();
   });
@@ -121,7 +121,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__meta .message__sr-only')).toBeNull();
   });
 
@@ -243,6 +244,61 @@ describe('ChannelMessageItemComponent', () => {
     });
   });
 
+  describe('quote of a reply', () => {
+    const answering = (quote: CourseChannelMessage['replyTo']): CourseChannelMessage => ({
+      id: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      text: 'probando',
+      from: 'me',
+      authorRole: 'STUDENT',
+      authorName: 'Ana Paz',
+      status: 'DELIVERED',
+      replyTo: quote,
+    });
+
+    it('draws who is answered and what they wrote above the text', () => {
+      const element = render(
+        answering({ authorName: 'Bruno Gil', text: 'prueba', available: true }),
+      );
+
+      const quote = element.querySelector('.message__quote');
+      expect(quote?.textContent).toContain('Bruno Gil');
+      expect(quote?.textContent).toContain('prueba');
+      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe('probando');
+    });
+
+    it('says in words that it is an answer, for a screen reader', () => {
+      const element = render(
+        answering({ authorName: 'Bruno Gil', text: 'prueba', available: true }),
+      );
+
+      expect(element.querySelector('.message__quote .message__sr-only')?.textContent?.trim()).toBe(
+        'En respuesta a',
+      );
+    });
+
+    it('names an author the roster does not know as a participant', () => {
+      const element = render(answering({ authorName: null, text: 'prueba', available: true }));
+
+      expect(element.querySelector('.message__quote-name')?.textContent?.trim()).toBe(
+        'Participante',
+      );
+    });
+
+    it('says the original is not available when it is not', () => {
+      const element = render(answering({ authorName: null, text: null, available: false }));
+
+      const quote = element.querySelector('.message__quote');
+      expect(quote?.textContent).toContain('Mensaje no disponible');
+      expect(quote?.classList.contains('message__quote--unavailable')).toBe(true);
+    });
+
+    it('draws no quote for a message that answers nothing', () => {
+      const element = render(answering(undefined));
+
+      expect(element.querySelector('.message__quote')).toBeNull();
+    });
+  });
+
   describe('actions menu', () => {
     const SERVER_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
     const delivered = (extra: Partial<CourseChannelMessage> = {}): CourseChannelMessage => ({
@@ -255,7 +311,7 @@ describe('ChannelMessageItemComponent', () => {
       ...extra,
     });
     const trigger = (): HTMLButtonElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('generic-popover button');
+      (fixture.nativeElement as HTMLElement).querySelector('.message__actions button');
     const items = (): HTMLButtonElement[] =>
       Array.from(document.querySelectorAll<HTMLButtonElement>('.message-menu__item'));
     const open = (message: CourseChannelMessage): void => {
@@ -316,10 +372,10 @@ describe('ChannelMessageItemComponent', () => {
       expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
     });
 
-    it('does not offer to report a message the server has not stored yet', () => {
+    it('offers only to copy a message the server has not stored yet', () => {
       open(delivered({ id: 'local-1' }));
 
-      expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
+      expect(items().map(item => item.textContent?.trim())).toEqual(['Copiar']);
     });
 
     it('has no menu while the message is sending, under review or blocked', () => {

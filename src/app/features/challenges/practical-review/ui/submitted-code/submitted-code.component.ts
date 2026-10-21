@@ -4,22 +4,15 @@ import { GenericButton, GenericCodeBlock, GenericEmptyState, GenericSelect } fro
 
 import { TPipe } from '../../../../../core/i18n';
 
+import {
+  languageDefinition,
+  monacoLanguageForPath,
+} from '../../../practical-challenges/data-access/language-registry';
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import { ReadFailure } from '../../data-access/attempt-feedback.rules';
 
 /** State of the on-demand code read, independent from the grade and the feedback. */
 export type CodeState = 'loading' | 'ready' | 'unavailable' | 'failed';
-
-const LANGUAGES: Readonly<Record<string, string>> = {
-  java: 'java',
-  py: 'python',
-  js: 'js',
-  ts: 'ts',
-  kt: 'kotlin',
-  xml: 'xml',
-  json: 'json',
-  md: 'md',
-};
 
 /**
  * Read-only view of the frozen submission. The content goes to `generic-code-block` as plain
@@ -38,6 +31,7 @@ export class SubmittedCodeComponent {
   readonly failure = input<ReadFailure | 'noFiles' | 'notAvailable' | null>(null);
   readonly files = input<readonly SubmissionFile[]>([]);
   readonly selectedPath = input<string | null>(null);
+  readonly languageCode = input<string>();
 
   readonly selected = output<string>();
   readonly retry = output<void>();
@@ -52,7 +46,13 @@ export class SubmittedCodeComponent {
 
   readonly language = computed(() => {
     const path = this.current()?.path ?? '';
-    return LANGUAGES[path.split('.').pop()?.toLowerCase() ?? ''] ?? '';
+    const code = this.languageCode();
+    const definition = code ? languageDefinition(code) : undefined;
+    if (definition?.monacoId === 'plaintext') return 'plaintext';
+    const extension = path.split('.').pop()?.toLowerCase() ?? '';
+    return definition?.extensions.includes(extension)
+      ? definition.monacoId
+      : monacoLanguageForPath(path);
   });
 
   readonly messageKey = computed(() => {

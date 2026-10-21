@@ -1,12 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -41,12 +41,12 @@ describe('CourseGoalsManagePageComponent', () => {
     return textOf(fixture);
   }
 
-  async function renderAs(role: Role): Promise<void> {
+  async function renderAs(role: Role, i18n: Provider = provideSpanishI18n()): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseGoalsManagePageComponent],
       providers: [
         provideRouter([]),
-        provideSpanishI18n(),
+        i18n,
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
@@ -76,6 +76,12 @@ describe('CourseGoalsManagePageComponent', () => {
   async function settle(): Promise<void> {
     await fixture.whenStable();
     fixture.detectChanges();
+  }
+
+  function rowActionNames(): (string | null)[] {
+    return Array.from(
+      element().querySelectorAll('ul.goals-list app-goal-row .actions [aria-label]'),
+    ).map(action => action.getAttribute('aria-label'));
   }
 
   function buttonNamed(label: string, root: ParentNode = element()): HTMLButtonElement | undefined {
@@ -133,6 +139,33 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(text()).toContain('Metas colectivas');
     expect(text()).toContain('Meta de parcial');
     expect(text()).toContain('Borrador de meta');
+  });
+
+  it('has no back link of its own: the breadcrumb goes up to the showcase management (issue #11153)', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(element().querySelector('a.back')).toBeNull();
+  });
+
+  it('groups the thousands of the progress amounts in the list view (G11)', async () => {
+    localStorage.setItem('tpi.view.marketplace.goals', 'list');
+    await renderAs('PROFESSOR');
+    const big = { ...sampleGoals[0], confirmedAmount: 123456789, targetAmount: 987654321 };
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({ content: [big], page: { size: 12, number: 0, totalElements: 1, totalPages: 1 } });
+    await settle();
+    localStorage.removeItem('tpi.view.marketplace.goals');
+
+    const amounts = element().querySelector('app-goal-row .amounts')?.textContent;
+    expect(amounts?.replace(/\s+/g, ' ').trim()).toBe('123.456.789 / 987.654.321 (50%)');
   });
 
   it('renders empty state when no goals exist and links to create', async () => {
@@ -197,7 +230,7 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
   });
 
-  it('publishes a draft goal directly and reloads list', async () => {
+  it('publishes a draft goal and reloads list', async () => {
     await renderAs('PROFESSOR');
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
@@ -361,14 +394,11 @@ describe('CourseGoalsManagePageComponent', () => {
 
     expect(fixture.componentInstance.viewMode()).toBe('list');
     expect(localStorage.getItem('tpi.view.marketplace.goals')).toBe('list');
-    expect(fixture.componentInstance.tableRows().length).toBe(2);
-
-    const router = TestBed.inject(Router);
-    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    element()
-      .querySelector<HTMLButtonElement>('button[aria-label="Ver detalle: Meta de parcial"]')
-      ?.click();
-    expect(navSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals', 10]);
+    expect(element().querySelectorAll('ul.goals-list > li > app-goal-row').length).toBe(2);
+    expect(element().querySelector('app-goal-card')).toBeNull();
+    expect(
+      element().querySelector('a[aria-label="Ver detalle: Meta de parcial"]')?.getAttribute('href'),
+    ).toBe('/marketplace/manage/C1/goals/10');
   });
 
   it('offers in the list view the same per-status actions and data as the cards', async () => {
@@ -382,9 +412,7 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const labels = Array.from(element().querySelectorAll('generic-table button[aria-label]')).map(
-      b => b.getAttribute('aria-label'),
-    );
+    const labels = rowActionNames();
     // OPEN goal: view, edit and cancel.
     expect(labels).toContain('Ver detalle: Meta de parcial');
     expect(labels).toContain('Editar: Meta de parcial');
@@ -407,6 +435,70 @@ describe('CourseGoalsManagePageComponent', () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
   });
 
+  describe('closing and over-target states (issue #11155)', () => {
+    const closingGoals: GoalSummary[] = [
+      { ...sampleGoals[0], closesAt: '2026-11-01T12:00:00' },
+      {
+        ...sampleGoals[0],
+        goalId: 12,
+        title: 'Meta superada',
+        status: 'FUNDED',
+        targetAmount: 2000,
+        confirmedAmount: 5000,
+        progressPercent: 100,
+      },
+    ];
+
+    async function renderGoals(view: 'cards' | 'list'): Promise<void> {
+      localStorage.setItem('tpi.view.marketplace.goals', view);
+      await renderAs('PROFESSOR');
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: closingGoals,
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+        });
+      // Two hours before an OPEN goal closes, with its deadline read as UTC.
+      fixture.componentInstance.now.set(new Date(Date.UTC(2026, 10, 1, 10, 0, 0)));
+      await settle();
+      localStorage.removeItem('tpi.view.marketplace.goals');
+    }
+
+    it('hands the page clock to the cards', async () => {
+      await renderGoals('cards');
+
+      expect(text()).toContain('Cierra pronto');
+      expect(text()).toContain('Objetivo superado');
+
+      fixture.componentInstance.now.set(new Date(Date.UTC(2026, 10, 1, 12, 0, 0)));
+      fixture.detectChanges();
+      expect(text()).toContain('Cierre en proceso');
+    });
+
+    it('shows the same states, the real percentage and the UTC deadline in the list view', async () => {
+      await renderGoals('list');
+      const [open, funded] = Array.from(element().querySelectorAll('app-goal-row'));
+      const badges = (row: Element): string[] =>
+        Array.from(row.querySelectorAll('generic-badge')).map(b => b.textContent?.trim() ?? '');
+
+      expect(badges(open)).toEqual(expect.arrayContaining(['Abierta', 'Cierra pronto']));
+      expect(open.querySelector('.closing .date')?.textContent?.trim()).toBe(
+        new Date(Date.UTC(2026, 10, 1, 12, 0, 0)).toLocaleDateString('es-AR', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      );
+      expect(open.querySelector('.closing .remaining')?.textContent?.trim()).toBe('quedan 2 horas');
+      expect(badges(funded)).toEqual(expect.arrayContaining(['Financiada', 'Objetivo superado']));
+      expect(funded.querySelector('.amounts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '5.000 / 2.000 (250%)',
+      );
+    });
+  });
+
   it('hides every mutation in the list view for a read-only professor', async () => {
     localStorage.setItem('tpi.view.marketplace.goals', 'list');
     readOnlyProfessor.set(true);
@@ -419,15 +511,16 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const labels = Array.from(element().querySelectorAll('generic-table button[aria-label]')).map(
-      b => b.getAttribute('aria-label'),
-    );
-    expect(labels).toEqual(['Ver detalle: Meta de parcial', 'Ver detalle: Borrador de meta']);
+    expect(rowActionNames()).toEqual([
+      'Ver detalle: Meta de parcial',
+      'Ver detalle: Borrador de meta',
+    ]);
     localStorage.removeItem('tpi.view.marketplace.goals');
   });
 
   it('gives the view toggle buttons the translated titles, not the kit defaults', async () => {
-    await renderAs('PROFESSOR');
+    // The Spanish copy matches the kit's own Spanish defaults: English tells them apart.
+    await renderAs('PROFESSOR', provideEnglishI18n());
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
       .flush({
@@ -436,13 +529,12 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const titles = Array.from(element().querySelectorAll('generic-view-toggle button')).map(
-      button => button.getAttribute('title'),
-    );
-    expect(titles).toEqual([
-      'Mostrar metas en cuadrícula de tarjetas',
-      'Mostrar metas en tabla compacta',
+    const buttons = Array.from(element().querySelectorAll('generic-view-toggle button'));
+    expect(buttons.map(button => button.getAttribute('title'))).toEqual([
+      'View as cards',
+      'View as grid',
     ]);
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Cards', 'Grid']);
   });
 
   it('renders the cards as a list for assistive technologies', async () => {
@@ -660,5 +752,335 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.selectedStatus()).toBe('ALL');
+  });
+
+  describe('confirmation dialogs (US-11555)', () => {
+    const DRAFT_ID = 11;
+
+    async function loadList(): Promise<void> {
+      await renderAs('PROFESSOR');
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: sampleGoals,
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+        });
+      await settle();
+    }
+
+    function buttonIn(scope: string, label: string): HTMLButtonElement {
+      const found = Array.from(
+        element().querySelectorAll<HTMLButtonElement>(`${scope} button`),
+      ).find(b => b.textContent?.trim() === label);
+      expect(found).toBeDefined();
+      return found!;
+    }
+
+    function dialog(): Element | null {
+      return element().querySelector('generic-confirm-modal [role="alertdialog"]');
+    }
+
+    function pressEscape(): void {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+    }
+
+    function openPublishFromCard(): void {
+      buttonIn('app-goal-card', 'Publicar meta').click();
+      fixture.detectChanges();
+    }
+
+    it('asks before publishing a draft from a card and sends nothing yet', async () => {
+      await loadList();
+      openPublishFromCard();
+
+      expect(dialog()?.textContent).toContain('¿Publicar la meta?');
+      expect(dialog()?.textContent).toContain('los estudiantes podrán aportar monedas');
+      http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+    });
+
+    it('publishes exactly once after the dialog is confirmed', async () => {
+      await loadList();
+      openPublishFromCard();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+
+      http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+    });
+
+    it('does not publish when the dialog is cancelled, and it can be reopened', async () => {
+      await loadList();
+      openPublishFromCard();
+
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+
+      openPublishFromCard();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('asks before publishing from the table row too', async () => {
+      localStorage.setItem('tpi.view.marketplace.goals', 'list');
+      try {
+        await loadList();
+        element()
+          .querySelector<HTMLButtonElement>('button[aria-label="Publicar meta: Borrador de meta"]')
+          ?.click();
+        fixture.detectChanges();
+
+        expect(dialog()?.textContent).toContain('¿Publicar la meta?');
+        http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+      } finally {
+        localStorage.removeItem('tpi.view.marketplace.goals');
+      }
+    });
+
+    it('closes the cancel dialog with Esc without a request and lets it open again', async () => {
+      await loadList();
+      fixture.componentInstance.openCancelModal(10);
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Cancelar la meta?');
+
+      pressEscape();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.cancelModalOpen()).toBe(false);
+      expect(fixture.componentInstance.activeGoalId()).toBeNull();
+      http.expectNone(`${GOALS_BASE_URL}/10/cancel`);
+
+      fixture.componentInstance.openCancelModal(10);
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('closes the discard dialog with its cancel button and lets it open again', async () => {
+      await loadList();
+      fixture.componentInstance.openDiscardModal(DRAFT_ID);
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Descartar el borrador?');
+
+      buttonIn('generic-confirm-modal', 'Conservar borrador').click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.activeGoalId()).toBeNull();
+      http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}`);
+
+      fixture.componentInstance.openDiscardModal(DRAFT_ID);
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('cancels the goal once, only after the dialog is confirmed', async () => {
+      await loadList();
+      fixture.componentInstance.openCancelModal(10);
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Cancelar meta').click();
+      fixture.detectChanges();
+
+      http.expectOne(`${GOALS_BASE_URL}/10/cancel`).flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[1]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+    });
+    it('cannot open another dialog while a mutation is pending', async () => {
+      await loadList();
+      openPublishFromCard();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      const pending = http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+
+      fixture.componentInstance.openCancelModal(10);
+      fixture.componentInstance.openDiscardModal(DRAFT_ID);
+      fixture.componentInstance.openPublishModal(DRAFT_ID);
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.cancelModalOpen()).toBe(false);
+      expect(fixture.componentInstance.discardModalOpen()).toBe(false);
+      expect(fixture.componentInstance.publishModalOpen()).toBe(false);
+
+      const cardButtons = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+      );
+      expect(cardButtons.length).toBeGreaterThan(0);
+      expect(cardButtons.every(b => b.disabled)).toBe(true);
+
+      pending.flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+    });
+
+    it('returns focus to the trigger when the request fails', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(trigger.disabled).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('moves focus to the results region when the trigger is gone after success', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+
+      expect(document.activeElement).toBe(element().querySelector('.results'));
+    });
+    it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
+      await loadList();
+      const successSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+      openPublishFromCard();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      const pending = http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
+
+      fixture.destroy();
+      expect(() => pending.flush({})).not.toThrow();
+
+      expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
+    });
+
+    it('records the trigger from the pointer even when the browser never focused it', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      expect(document.activeElement).not.toBe(trigger);
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('returns focus to the trigger when the dialog is closed with Esc', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      pressEscape();
+      await settle();
+
+      expect(document.activeElement).toBe(trigger);
+    });
+    it('returns focus to the second card trigger after dismissing the first one', async () => {
+      await renderAs('PROFESSOR');
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[1], { ...sampleGoals[1], goalId: 12, title: 'Otra meta' }],
+          page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+        });
+      await settle();
+      const [triggerA, triggerB] = Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+      ).filter(b => b.textContent?.trim() === 'Publicar meta');
+
+      // A: opened and dismissed, so focus sits on A's button.
+      triggerA.focus();
+      triggerA.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      triggerA.click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+      expect(document.activeElement).toBe(triggerA);
+
+      // B: a pointer click that Safari would not focus; A still holds focus.
+      triggerB.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      triggerB.click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+
+      expect(document.activeElement).toBe(triggerB);
+    });
+    it('keeps focus on the results region while the confirmed request is pending', async () => {
+      await loadList();
+      const trigger = buttonIn('app-goal-card', 'Publicar meta');
+      trigger.focus();
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      await settle();
+      const results = element().querySelector('.results');
+      expect(trigger.disabled).toBe(true);
+      expect(document.activeElement).toBe(results);
+
+      http
+        .expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('leaves focus on the results region when the pending request succeeds', async () => {
+      await loadList();
+      openPublishFromCard();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      await settle();
+      expect(document.activeElement).toBe(element().querySelector('.results'));
+
+      http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
+      fixture.detectChanges();
+      http
+        .expectOne(r => r.url === GOALS_BASE_URL)
+        .flush({
+          content: [sampleGoals[0]],
+          page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
+        });
+      await settle();
+      expect(document.activeElement).toBe(element().querySelector('.results'));
+    });
   });
 });

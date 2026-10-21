@@ -11,6 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { DatePipe } from '@angular/common';
+
 import {
   GenericBadge,
   GenericButton,
@@ -21,6 +23,8 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
+  GenericSkeleton,
+  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -40,13 +44,7 @@ import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
 /** A change to one of the select-backed or text-backed settings. */
 export interface SettingFieldChange {
-  field:
-    | 'language'
-    | 'timeZone'
-    | 'dateTimeFormat'
-    | 'numberLocale'
-    | 'institutionalDomains'
-    | 'institutionalDomain';
+  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
   value: string;
 }
 
@@ -62,7 +60,24 @@ export interface SettingsPreview {
   period: { days: string; min: string; max: string } | null;
   institutionalDomains: string[] | null;
   institutionalDomain: string | null;
+  /** Whether students must link a repository provider; null while it is not loaded. */
+  gitLinkRequired: boolean | null;
 }
+
+/**
+ * The repository linking switch. It lives in users-service, not in the system settings, so it
+ * loads and fails on its own; `error` is the translation key of the last failed save.
+ */
+export type GitLinkField =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | {
+      status: 'ready';
+      required: boolean;
+      updatedAt: string | null;
+      updatedByName: string | null;
+      error: string | null;
+    };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -78,6 +93,7 @@ export interface ReportLimitChange {
   selector: 'app-system-settings-form',
   standalone: true,
   imports: [
+    DatePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -86,6 +102,8 @@ export interface ReportLimitChange {
     GenericIconButton,
     GenericInput,
     GenericSelect,
+    GenericSkeleton,
+    GenericSwitch,
     GenericTitle,
     HelpHintComponent,
     TPipe,
@@ -99,6 +117,9 @@ export class SystemSettingsFormComponent {
   private readonly injector = inject(Injector);
   private readonly status = viewChild<ElementRef<HTMLElement>>('status');
   private readonly limitsError = viewChild<string, ElementRef<HTMLElement>>('limitsError', {
+    read: ElementRef,
+  });
+  private readonly gitLinkError = viewChild<string, ElementRef<HTMLElement>>('gitLinkError', {
     read: ElementRef,
   });
 
@@ -116,12 +137,15 @@ export class SystemSettingsFormComponent {
   readonly pendingSummary = input('');
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
+  readonly gitLink = input<GitLinkField>({ status: 'loading' });
 
   /** Candidate domain typed into the add-domain input. */
   readonly newDomain = signal('');
   readonly newDomainError = signal<string | null>(null);
 
   readonly fieldChange = output<SettingFieldChange>();
+  readonly gitLinkChange = output<boolean>();
+  readonly gitLinkRetry = output<void>();
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
@@ -208,14 +232,18 @@ export class SystemSettingsFormComponent {
   }
 
   /**
-   * Moves focus to the first control marked invalid, once the errors are on screen. A period the
-   * backend rejected marks no single field, so focus then goes to its message.
+   * Moves focus to the first control marked invalid, once the errors are on screen. A period or a
+   * switch the backend rejected marks no single field, so focus then goes to its message.
    */
   focusFirstInvalid(): void {
     afterNextRender(
       () => {
         const invalid = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
-        (invalid ?? this.limitsError()?.nativeElement)?.focus();
+        (
+          invalid ??
+          this.limitsError()?.nativeElement ??
+          this.gitLinkError()?.nativeElement
+        )?.focus();
       },
       { injector: this.injector },
     );

@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
+  GenericSwitch,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -13,16 +15,18 @@ import { TPipe } from '../../../../../core/i18n';
 
 /**
  * The footer of the composer's question step: the score of the quiz with "Repartir parejo", how
- * the student moves through the quiz, and "Revisar y guardar". Presentational: the page owns the
- * points, the navigation and the steps.
+ * the student moves through the quiz, whether the questions come in a random order, and "Revisar
+ * y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({
   selector: 'app-quiz-score-footer',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericProgress,
     GenericSelect,
+    GenericSwitch,
     GenericTooltip,
     TPipe,
   ],
@@ -43,6 +47,9 @@ export class QuizScoreFooterComponent {
   readonly navigationOptions = input.required<GenericSelectOption[]>();
   readonly navigation = input.required<string>();
   readonly navigationHint = input('');
+  /** Whether each attempt draws its own question order (HU100). */
+  readonly randomOrder = input(false);
+  readonly randomOrderHint = input('');
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);
@@ -52,6 +59,7 @@ export class QuizScoreFooterComponent {
 
   readonly split = output<void>();
   readonly navigationChange = output<string>();
+  readonly randomOrderChange = output<boolean>();
   /** "Revisar y guardar": on to the review. */
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */

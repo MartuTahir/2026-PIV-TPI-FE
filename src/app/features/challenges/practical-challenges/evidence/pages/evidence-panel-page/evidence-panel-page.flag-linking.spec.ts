@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
+import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
@@ -70,6 +71,7 @@ describe('EvidencePanelPageComponent flag linking', () => {
     TestBed.overrideComponent(EvidencePanelPageComponent, {
       set: {
         providers: [
+          EvidenceAttemptInfoService,
           { provide: EvidenceTimelineSnapshot, useValue: new EvidenceTimelineSnapshotStub() },
         ],
       },

@@ -111,8 +111,21 @@ export class CameraController {
 
   /** Toggles in order Free → Third → First; returns the active view. */
   toggleView(): View {
-    this.view = this.view === 'free' ? 'third' : this.view === 'third' ? 'first' : 'free';
+    const next = this.view === 'free' ? 'third' : this.view === 'third' ? 'first' : 'free';
+    return this.setView(next);
+  }
+
+  /** Sets a specific camera view; returns the active view. */
+  setView(view: View): View {
+    this.view = view;
     return this.view;
+  }
+
+  /** Snaps the camera immediately behind/around the character with no swoop or smoothing delay. */
+  snapTo(char: THREE.Object3D): void {
+    this.mode = 'follow';
+    this.smoothYaw = char.rotation.y;
+    this.update(0, char);
   }
 
   startReading(): void {

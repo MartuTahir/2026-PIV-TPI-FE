@@ -6,8 +6,8 @@ import type {
   CourseChannel,
   DirectoryPerson,
 } from './chat.models';
-import { courseChatPeople } from './course-people.logic';
-import type { RosterPerson } from './course-people.logic';
+import { chatRole, courseChatPeople } from './course-people.logic';
+import type { CourseChatPerson, RosterPerson } from './course-people.logic';
 
 /** One course row of the floating chat panel, with its total unread count. */
 export interface PanelCourse {
@@ -260,9 +260,10 @@ export function listPanelPeople(
   },
 ): readonly PanelPersonRow[] {
   const peers = existingPeerIds(args);
-  return courseChatPeople(args.actor, args.roster, args.offers, args.query, {
+  const listed = courseChatPeople(args.actor, args.roster, args.offers, args.query, {
     existingPeerIds: peers,
-  })
+  });
+  return [...listed, ...roomsOutsideRoster(args, listed)]
     .map(person => {
       const conversationId = existingConversationId(
         args.conversations,
@@ -289,7 +290,7 @@ function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
   const peers = new Set<string>();
   for (const conversation of args.conversations) {
     if (conversation.kind === 'GROUP') continue;
-    if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
+    if (!sameCourse(args, conversation)) continue;
     for (const memberId of conversation.memberIds) {
       if (memberId !== args.actor.id) peers.add(memberId);
     }
@@ -313,11 +314,53 @@ function existingConversationId(
 ): string | null {
   const found = conversations.find(
     conversation =>
-      (courseId === null || conversation.courseId === courseId) &&
+      (courseId === null || conversation.courseId === courseId || conversation.courseId === null) &&
       conversation.kind !== 'GROUP' &&
       conversation.memberIds.includes(personId),
   );
   return found?.id ?? null;
+}
+
+/**
+ * A room with no course id counts for the person it is with, so it is found when that
+ * person is on the roster. It does not make the room part of every course.
+ */
+function sameCourse(args: SearchPeopleArgs, conversation: Conversation): boolean {
+  if (args.actor.role === 'ADMIN') return true;
+  if (!conversation.courseId) return true;
+  return conversation.courseId === args.courseId;
+}
+
+/**
+ * People who already have a room in this course but are missing from the roster,
+ * so the professor tab can open a chat the notification already opened. Only a room
+ * the backend filed under this course qualifies: one with no course would show up in
+ * the panel of every course.
+ */
+function roomsOutsideRoster(
+  args: SearchPeopleArgs,
+  listed: readonly { userId: string }[],
+): CourseChatPerson[] {
+  const known = new Set(listed.map(person => person.userId));
+  const extras: CourseChatPerson[] = [];
+  for (const conversation of args.conversations) {
+    if (conversation.kind === 'GROUP') continue;
+    if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
+    const peerId = conversation.memberIds.find(memberId => memberId !== args.actor.id);
+    if (!peerId || known.has(peerId)) continue;
+    if (args.actor.role === 'STUDENT' && conversation.kind !== 'STUDENT_TEACHER') continue;
+    known.add(peerId);
+    const member = conversation.members?.find(row => row.userId === peerId);
+    extras.push({
+      userId: peerId,
+      name: '',
+      legajo: null,
+      role: conversation.kind === 'STUDENT_TEACHER' ? 'PROFESSOR' : chatRole(member?.role),
+      kind: conversation.kind,
+      access: conversation.access === 'HIDDEN' ? 'OPEN' : conversation.access,
+    });
+  }
+  return extras;
 }
 
 /**

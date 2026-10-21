@@ -161,9 +161,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
   afterEach(() => http.verify());
 
   it('sends the item in snake_case with its origin', () => {
-    service.importItem(toImportedItem(question({ position: 3 }), 'req-1')!).subscribe();
+    service.importItem(toImportedItem(question({ position: 3 }), 'req-1')!, 'course-1').subscribe();
 
-    const request = http.expectOne('/api/theoretical-challenge/items');
+    // HU111: the question lands in the bank of the course of the generation request.
+    const request = http.expectOne('/api/theoretical-challenge/items?cohortId=course-1');
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       statement: '¿Qué política sigue una pila?',
@@ -177,10 +178,12 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   it('CA1 - a 201 means the question was created now', () => {
     let imported: ImportedItem | undefined;
-    service.importItem(toImportedItem(question(), 'req-1')!).subscribe(value => (imported = value));
+    service
+      .importItem(toImportedItem(question(), 'req-1')!, 'course-1')
+      .subscribe(value => (imported = value));
 
     http
-      .expectOne('/api/theoretical-challenge/items')
+      .expectOne('/api/theoretical-challenge/items?cohortId=course-1')
       .flush({ item_id: 10 }, { status: 201, statusText: 'Created' });
 
     expect(imported?.created).toBe(true);
@@ -189,10 +192,12 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   it('CA2 - a 200 means it was already imported', () => {
     let imported: ImportedItem | undefined;
-    service.importItem(toImportedItem(question(), 'req-1')!).subscribe(value => (imported = value));
+    service
+      .importItem(toImportedItem(question(), 'req-1')!, 'course-1')
+      .subscribe(value => (imported = value));
 
     http
-      .expectOne('/api/theoretical-challenge/items')
+      .expectOne('/api/theoretical-challenge/items?cohortId=course-1')
       .flush({ item_id: 10 }, { status: 200, statusText: 'OK' });
 
     expect(imported?.created).toBe(false);

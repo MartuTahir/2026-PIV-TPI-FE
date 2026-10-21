@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
@@ -27,9 +28,11 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
 import { CourseRubricsService, IdempotencyKeys } from '../../../data-access/course-calibration-api';
+import { RubricTemplatePreviewComponent } from '../../../ui/rubric-template-preview/rubric-template-preview.component';
 
 /** @param state a version state @returns the badge tone that goes with its text */
 export function versionTone(state: VersionState): 'success' | 'neutral' | 'secondary' {
@@ -49,13 +52,16 @@ export function versionTone(state: VersionState): 'success' | 'neutral' | 'secon
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    OverlayFocusDirective,
     RouterLink,
+    RubricTemplatePreviewComponent,
     TPipe,
   ],
   templateUrl: './rubric-versions-tab.component.html',
@@ -82,6 +88,11 @@ export class RubricVersionsTabComponent {
     })),
   );
   readonly templateId = linkedSignal(() => this.templates.value()?.items[0]?.id ?? '');
+  /** The template the teacher picked, shown in the preview drawer before creating from it. */
+  readonly selectedTemplate = computed(
+    () => this.templates.value()?.items.find(template => template.id === this.templateId()) ?? null,
+  );
+  readonly previewOpen = signal(false);
   readonly name = signal('');
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);

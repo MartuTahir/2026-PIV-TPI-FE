@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
+import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
@@ -117,16 +118,27 @@ export class LoginPageComponent {
         ),
       )
       .subscribe({
-        next: challenge => {
+        next: response => {
+          const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+          if (!isLoginChallenge(response)) {
+            // A trusted-device cookie skipped the second factor: the session is already open.
+            this.loginFlowState.clear();
+            void this.router
+              .navigateByUrl(returnUrl ?? '/dashboard')
+              .finally(() => this.loading.set(false));
+            return;
+          }
+          const challenge = response;
           // Stays loading until the code screen opens, so a second submit can't start another challenge.
           this.loginFlowState.set({
             challengeId: challenge.challengeId,
             email,
-            returnUrl: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
+            returnUrl,
             maskedEmail: challenge.maskedEmail,
             channel: challenge.channel,
             alternateAvailable: challenge.alternateAvailable,
             secondFactor: challenge.secondFactor ?? 'EMAIL',
+            rememberDeviceAllowed: challenge.rememberDeviceAllowed ?? false,
           });
           const goToCode = (): void => {
             void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));

@@ -8,6 +8,7 @@ import {
   linkedSignal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -16,17 +17,19 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
+  GenericTabs,
+  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { trackingState } from '../../../data-access/submission-tracking.models';
+import { ReviewMarksService } from '../../../practical-challenges/evidence/data-access/review-marks.service';
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
@@ -44,16 +47,18 @@ import {
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
-import { AttemptTimelineComponent } from '../../ui/attempt-timeline/attempt-timeline.component';
+import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
+import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
   CodeState,
   SubmittedCodeComponent,
 } from '../../ui/submitted-code/submitted-code.component';
+import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
@@ -78,22 +83,25 @@ const safeId = (value: string | null): string | null =>
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
   imports: [
+    NgTemplateOutlet,
+    GenericTabs,
+    BackLinkComponent,
     RouterLink,
     TPipe,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
-    AttemptTimelineComponent,
+    AiEvaluationComponent,
     DimensionBreakdownComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
+    ReviewMarkWarningComponent,
     RubricUsedComponent,
     RunTelemetryComponent,
     SubmittedCodeComponent,
@@ -105,7 +113,9 @@ const safeId = (value: string | null): string | null =>
 export class PracticalReviewPageComponent {
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly reviewMarks = inject(ReviewMarksService);
   readonly i18n = inject(I18nPort);
 
   private readonly params = toSignal(this.route.paramMap, {
@@ -128,6 +138,25 @@ export class PracticalReviewPageComponent {
     this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() },
   );
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
+  readonly activeTab = linkedSignal<string | null, string>({
+    source: this.attemptId,
+    computation: () => 'summary',
+  });
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return ['summary', 'review', 'technical'].map(id => ({
+      id,
+      label: this.i18n.t(`practicalReview.tabs.${id}.title`),
+    }));
+  });
+
+  selectTab(id: string): void {
+    if (!['summary', 'review', 'technical'].includes(id)) return;
+    this.activeTab.set(id);
+    if (id === 'review') this.detailsOpen.set(true);
+    if (id === 'technical') this.codeOpen.set(true);
+    this.host.nativeElement.querySelector<HTMLElement>(`#student-review-tab-${id}`)?.focus();
+  }
   readonly challengeId = computed(() => safeId(this.query().get('challengeId')));
   private readonly ref = computed(() => {
     const attemptId = this.attemptId();
@@ -142,6 +171,12 @@ export class PracticalReviewPageComponent {
     const value = this.result.hasValue() ? this.result.value() : undefined;
     return value?.attemptId === this.attemptId() ? value : undefined;
   });
+  readonly reviewMark = this.reviewMarks.myMark(
+    computed(() => (this.current() ? (this.attemptId() ?? undefined) : undefined)),
+  );
+  readonly reviewMarkData = computed(() =>
+    this.reviewMark.hasValue() ? (this.reviewMark.value() ?? null) : null,
+  );
   readonly gate = computed(() => resultGate(this.current()));
 
   // The history and the progress are read for the course of the reviewed attempt, which Motor
@@ -188,6 +223,30 @@ export class PracticalReviewPageComponent {
   // ---- Practical: correction, submission and code ----
   readonly correction = this.service.correction(this.technicalId);
   readonly submission = this.service.submission(this.technicalId);
+  readonly detailsOpen = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  /** Keep the read alive after the first expansion, without refetching on every toggle. */
+  private readonly aiEvaluationRequested = linkedSignal({
+    source: () => ({ attemptId: this.attemptId(), open: this.detailsOpen() }),
+    computation: (source, previous): boolean =>
+      source.open || (previous?.source.attemptId === source.attemptId && previous?.value === true),
+  });
+  readonly aiEvaluation = this.service.aiEvaluation(() =>
+    this.aiEvaluationRequested() ? this.technicalId() : undefined,
+  );
+  readonly aiEvaluationData = computed(() => {
+    const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
+    return value?.attemptId === this.attemptId() &&
+      value.courseCohortId === this.current()?.courseId
+      ? value
+      : null;
+  });
+  readonly aiEvaluationFailure = computed(() => {
+    const error = this.aiEvaluation.error();
+    return error ? readFailure(error) : null;
+  });
   readonly codeOpen = linkedSignal<string | null, boolean>({
     source: this.attemptId,
     computation: () => false,
@@ -198,6 +257,12 @@ export class PracticalReviewPageComponent {
     return this.technicalId();
   });
   readonly files = this.service.files(this.filesId);
+  readonly codeChallenge = this.service.challenge(() =>
+    this.filesId() ? (this.challengeId() ?? undefined) : undefined,
+  );
+  readonly codeLanguage = computed(() =>
+    this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
+  );
 
   readonly correctionData = computed(() => {
     const value = this.correction.hasValue() ? this.correction.value() : undefined;
@@ -284,6 +349,7 @@ export class PracticalReviewPageComponent {
 
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));
+  readonly headerSubmittedAt = computed(() => this.formatDate(this.current()?.submittedAt));
   readonly shortSha = computed(() => this.submissionData()?.submittedSha?.slice(0, 7) ?? null);
   readonly elapsed = computed(() => {
     const ms = this.submissionData()?.elapsedToSubmissionMs;
@@ -342,6 +408,7 @@ export class PracticalReviewPageComponent {
     this.progress.reload();
     this.correction.reload();
     this.submission.reload();
+    this.aiEvaluation.reload();
   }
 
   reloadCorrection(): void {

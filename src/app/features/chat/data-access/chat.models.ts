@@ -112,6 +112,18 @@ export interface OpenConversationRequest {
   readonly reason?: string | null;
 }
 
+/**
+ * The message a message answers (HU3/22): who wrote it and its first words, so the quote can be
+ * drawn without loading it. When it is not available (hidden, gone) the author and the text are null.
+ */
+export interface ChatReplyReference {
+  readonly messageId: string;
+  readonly type: 'QUOTE' | 'THREAD_REPLY';
+  readonly authorId: string | null;
+  readonly content: string | null;
+  readonly available: boolean;
+}
+
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
@@ -121,6 +133,8 @@ export interface ChannelMessage {
   readonly createdAt: string;
   /** People the message mentions (HU3/16); absent on older backends and plain messages. */
   readonly mentions?: readonly string[];
+  /** The message it answers (HU3/22); absent or null when it answers nothing. */
+  readonly replyTo?: ChatReplyReference | null;
 }
 
 /** Newest-first page of a channel the caller belongs to. */
@@ -138,6 +152,8 @@ export interface ChatLiveMessage {
   readonly createdAt: string;
   /** People the message mentions (HU3/16), when there are any. */
   readonly mentions?: readonly string[];
+  /** The message it answers (HU3/22); absent or null when it answers nothing. */
+  readonly replyTo?: ChatReplyReference | null;
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */
@@ -334,6 +350,8 @@ export interface LocalChatMessage {
   readonly errorMessage?: string;
   /** People this message mentions, kept so a retry sends them again. */
   readonly mentions?: readonly string[];
+  /** The message it answers, kept so a retry sends the same parent again. */
+  readonly replyTo?: ChatReplyReference;
 }
 
 /**
@@ -348,6 +366,10 @@ export interface SendStompChatMessagePayload {
   readonly clientMessageId: string;
   /** People the message mentions (HU3/16), absent when it mentions nobody. Wire key: `mentions`. */
   readonly mentions?: readonly string[];
+  /** Message this one answers (HU3/22), absent for a plain message. Wire key: `parent_message_id`. */
+  readonly parentMessageId?: string;
+  /** How it relates to the parent; only a quote is sent. Wire key: `reply_type`. */
+  readonly replyType?: 'QUOTE';
 }
 
 /**

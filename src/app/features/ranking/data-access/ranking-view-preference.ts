@@ -1,0 +1,46 @@
+import { ViewMode } from '@2026-p4-fe/ui';
+
+export const RANKING_VIEW_STORAGE_KEY = 'tpi.view.ranking.list';
+export const RANKING_PICKER_VIEW_STORAGE_KEY = 'tpi.view.ranking.picker';
+
+/** Ranking is an engaging competition screen, so it defaults to cards view. */
+export const DEFAULT_RANKING_VIEW: ViewMode = 'cards';
+export const DEFAULT_RANKING_PICKER_VIEW: ViewMode = 'cards';
+
+/** Reads the ranking view mode stored in previous sessions. */
+export function readRankingView(): ViewMode {
+  try {
+    const value = localStorage.getItem(RANKING_VIEW_STORAGE_KEY);
+    return value === 'cards' || value === 'list' ? value : DEFAULT_RANKING_VIEW;
+  } catch {
+    return DEFAULT_RANKING_VIEW;
+  }
+}
+
+/** Stores the ranking view mode choice. Storage errors are caught and ignored. */
+export function storeRankingView(mode: ViewMode): void {
+  try {
+    localStorage.setItem(RANKING_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Local storage may be disabled or restricted in private browsing.
+  }
+}
+
+/** Reads the course picker view mode stored in previous sessions. */
+export function readRankingPickerView(): ViewMode {
+  try {
+    const value = localStorage.getItem(RANKING_PICKER_VIEW_STORAGE_KEY);
+    return value === 'cards' || value === 'list' ? value : DEFAULT_RANKING_PICKER_VIEW;
+  } catch {
+    return DEFAULT_RANKING_PICKER_VIEW;
+  }
+}
+
+/** Stores the course picker view mode choice. Storage errors are caught and ignored. */
+export function storeRankingPickerView(mode: ViewMode): void {
+  try {
+    localStorage.setItem(RANKING_PICKER_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Local storage may be disabled or restricted in private browsing.
+  }
+}

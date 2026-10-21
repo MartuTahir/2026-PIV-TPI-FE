@@ -24,8 +24,6 @@ import {
   AppearanceName,
   AppearanceService,
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -49,7 +47,6 @@ import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
-import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -87,6 +84,7 @@ import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profi
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
+import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trusted-devices-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
@@ -96,6 +94,7 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
+import { PersonalNotificationPreferencesComponent } from '../../../notifications/ui/personal-notification-preferences/personal-notification-preferences.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -130,7 +129,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -150,6 +148,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
+    TrustedDevicesPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
@@ -164,6 +163,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
+    PersonalNotificationPreferencesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -346,11 +346,6 @@ export class ProfilePageComponent {
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
     ];
-  });
-
-  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'profile', label: this.i18n.t('navbar.account.profile') }];
   });
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -551,13 +546,6 @@ export class ProfilePageComponent {
         this.enrollments.set(enrollments);
         this.enrollmentsLoading.set(false);
       });
-  }
-
-  /** The breadcrumb's home is the first destination of the role (its home in the shell). */
-  protected goHome(): void {
-    const current = this.me()?.role;
-    const role = primaryRole(current ? [current] : []);
-    void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
   }
 
   /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */

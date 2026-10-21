@@ -13,7 +13,10 @@
       </p>
 
       <div class="domains-wrapper">
-        <ul class="domain-badges" aria-label="Dominios institucionales configurados">
+        <ul
+          class="domain-badges"
+          [attr.aria-label]="'admin.settings.fields.institutionalDomain.configuredList' | t"
+        >
           @for (domain of draft().institutionalDomains; track domain) {
             <li class="domain-badge-item">
               <generic-badge tone="neutral" size="md">
@@ -71,6 +74,61 @@
           </generic-button>
         </div>
       </div>
+    </fieldset>
+
+    <!-- Saved with the rest through the actions beside the form, though it lives in users-service:
+         one way to save on the whole screen. It loads and fails on its own, without the others. -->
+    <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
+      <div class="title-row">
+        <generic-title id="h-settings-git-link" [level]="3">
+          {{ 'admin.settings.groups.gitLink' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().gitLink" />
+      </div>
+
+      @let gitLinkField = gitLink();
+      @if (gitLinkField.status === 'ready') {
+        <div class="switch-field">
+          <generic-switch
+            [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+            [checked]="gitLinkField.required"
+            [disabled]="saving()"
+            (checkedChange)="gitLinkChange.emit($event)"
+          />
+          <p class="switch-hint">{{ 'admin.settings.fields.gitLinkRequired.hint' | t }}</p>
+          @if (gitLinkField.updatedAt) {
+            <p class="switch-hint">
+              {{
+                'admin.settings.gitLink.lastChange'
+                  | t
+                    : {
+                        by:
+                          gitLinkField.updatedByName ??
+                          ('admin.settings.gitLink.unknownAuthor' | t),
+                        date: (gitLinkField.updatedAt | date: 'medium') ?? '',
+                      }
+              }}
+            </p>
+          }
+        </div>
+        @if (gitLinkField.error) {
+          <!-- Focusable: the switch has no invalid state, so focus comes here after a failed save. -->
+          <generic-callout #gitLinkError tone="danger" [live]="true" tabindex="-1">
+            {{ gitLinkField.error | t }}
+          </generic-callout>
+        }
+      } @else if (gitLinkField.status === 'failed') {
+        <generic-callout tone="danger">
+          {{ 'admin.settings.gitLink.loadError' | t }}
+        </generic-callout>
+        <div>
+          <generic-button type="button" variant="secondary" size="sm" (click)="gitLinkRetry.emit()">
+            {{ 'admin.settings.load.retry' | t }}
+          </generic-button>
+        </div>
+      } @else {
+        <generic-skeleton variant="text" [lines]="2" />
+      }
     </fieldset>
 
     <!-- Each group is named by its heading and not by a legend: a help button inside the legend
@@ -221,6 +279,22 @@
                 {{ preview().institutionalDomain }}
               } @else {
                 —
+              }
+            </dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.gitLink' | t }}</dt>
+            <dd>
+              @switch (preview().gitLinkRequired) {
+                @case (true) {
+                  {{ 'admin.settings.preview.gitLinkRequired' | t }}
+                }
+                @case (false) {
+                  {{ 'admin.settings.preview.gitLinkOptional' | t }}
+                }
+                @default {
+                  —
+                }
               }
             </dd>
           </div>

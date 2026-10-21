@@ -2,7 +2,7 @@
 // Pure functions, without Angular or rxjs: tested directly with Vitest. Consumed by the
 // `InMemoryRankingAdapter` today and reused by the `HttpRankingAdapter` / backend in Phase 3.
 
-import { RankingRow, Zone } from '../data-access/ranking.models';
+import { RankingOrder, RankingRow, Zone } from '../data-access/ranking.models';
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
@@ -11,21 +11,47 @@ export function activeCutoffs(totalEnrolled: number): boolean {
   return totalEnrolled >= MIN_ENROLLED_PERCENTILES;
 }
 
+/** Second of the last XP movement; rows that never earned XP go after everyone. */
+function reachedAtSecond(row: RankingRow): number {
+  return row.xpReachedAt ? Math.floor(Date.parse(row.xpReachedAt) / 1000) : Number.MAX_SAFE_INTEGER;
+}
+
 /**
  * Sorts the cohort and reassigns `position` (1..n).
- * Order: total XP desc and, on a tie, the RF-RNK-11 tiebreak cascade:
- *   1° more badges · 2° fewer historical lost lives · 3° more completed exercises.
+ * When order is 'XP' (default):
+ *   Order: total XP desc and, on a tie, the RF-RNK-11 tiebreak cascade:
+ *     1° more badges · 2° fewer historical lost lives · 3° more completed exercises ·
+ *     4° reached that XP first (last XP movement, to the second).
+ * When order is 'SCORE' (T-45.11):
+ *   Order: avgScore desc (nulls last) and, on a tie, the RF-RNK-11 tiebreak cascade (XP does not enter).
  * Returns a new array; does not mutate the input.
  */
-export function sortCohort<T extends RankingRow>(rows: readonly T[]): T[] {
+export function sortCohort<T extends RankingRow>(
+  rows: readonly T[],
+  order: RankingOrder = 'XP',
+): T[] {
   return [...rows]
-    .sort(
-      (a, b) =>
-        b.xpTotal - a.xpTotal ||
+    .sort((a, b) => {
+      if (order === 'SCORE') {
+        const aScore = a.avgScore;
+        const bScore = b.avgScore;
+        if (aScore == null && bScore != null) return 1;
+        if (aScore != null && bScore == null) return -1;
+        if (aScore != null && bScore != null) {
+          const scoreDiff = bScore - aScore;
+          if (scoreDiff !== 0) return scoreDiff;
+        }
+      } else {
+        const xpDiff = b.xpTotal - a.xpTotal;
+        if (xpDiff !== 0) return xpDiff;
+      }
+      return (
         b.badges - a.badges ||
         (a.lostLives ?? 0) - (b.lostLives ?? 0) ||
-        b.completedExercises - a.completedExercises,
-    )
+        b.completedExercises - a.completedExercises ||
+        reachedAtSecond(a) - reachedAtSecond(b)
+      );
+    })
     .map((row, i) => ({ ...row, position: i + 1 }));
 }
 
@@ -70,24 +96,44 @@ export function inRiskRegularity(row: RiskData): boolean {
   return row.zone === 'p10' && row.mandatoryPassedPct < 100;
 }
 
-/** XP between a row and the position right above it (the next one to reach). */
+/** XP or Score between a row and the position right above it (the next one to reach). */
 export type PositionGap =
   | { kind: 'top' }
   | { kind: 'tied'; position: number }
-  | { kind: 'behind'; position: number; xp: number };
+  | { kind: 'behind'; position: number; xp?: number; score?: number };
 
 /**
  * How far a row is from the position above it, read from the same list the ranking shows.
- * `top` for the first place; `tied` when the row above has the same XP (the tiebreak decides).
+ * `top` for the first place; `tied` when the row above has the same primary metric (the tiebreak decides).
  * Null when the row above is not in the list (it cannot happen with a full cohort).
  */
 export function positionGap(
-  row: Pick<RankingRow, 'position' | 'xpTotal'>,
-  rows: readonly Pick<RankingRow, 'position' | 'xpTotal'>[],
+  row: Pick<RankingRow, 'position' | 'xpTotal'> & Partial<Pick<RankingRow, 'avgScore'>>,
+  rows: readonly (Pick<RankingRow, 'position' | 'xpTotal'> &
+    Partial<Pick<RankingRow, 'avgScore'>>)[],
+  order: RankingOrder = 'XP',
 ): PositionGap | null {
   if (row.position <= 1) return { kind: 'top' };
   const above = rows.find(r => r.position === row.position - 1);
   if (!above) return null;
+
+  if (order === 'SCORE') {
+    if (above.avgScore == null && row.avgScore == null) {
+      return { kind: 'tied', position: above.position };
+    }
+    if (above.avgScore != null && row.avgScore != null) {
+      const diff = Math.round((above.avgScore - row.avgScore) * 10) / 10;
+      if (diff <= 0) {
+        return { kind: 'tied', position: above.position };
+      }
+      return { kind: 'behind', position: above.position, score: diff };
+    }
+    if (above.avgScore != null && row.avgScore == null) {
+      return { kind: 'behind', position: above.position, score: above.avgScore };
+    }
+    return { kind: 'tied', position: above.position };
+  }
+
   const xp = above.xpTotal - row.xpTotal;
   return xp <= 0
     ? { kind: 'tied', position: above.position }

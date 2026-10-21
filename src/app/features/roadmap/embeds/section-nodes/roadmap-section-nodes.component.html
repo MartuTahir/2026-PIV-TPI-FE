@@ -90,6 +90,9 @@
             } @else {
               <span class="node-title">{{ node?.name }}</span>
             }
+            @if (node) {
+              <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
+            }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
@@ -261,6 +264,7 @@
       [candidates]="unitCandidates(un.id)"
       [selected]="un.prerequisiteSectionIds ?? []"
       [mode]="un.prerequisiteMode ?? 'AND'"
+      [rule]="un.rule"
       (cancelled)="unitRulesOpen.set(false)"
       (completed)="onUnitRulesSave(un.id, $event)"
     />

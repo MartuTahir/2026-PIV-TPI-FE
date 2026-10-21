@@ -64,13 +64,12 @@ const REPOSITORIES_STEP: TourStep = {
   ],
 };
 
-const PROGRESS_STEPS: readonly TourStep[] = [...TOUR_STEPS, REPOSITORIES_STEP];
-
 type Phase = 'checking' | 'entering' | 'tour' | 'link';
 
 /**
  * Onboarding = tour + at least one provider link (DEC-BB-12).
  * The tour alone does not open the gate while a provider is available.
+ * When the admin switch makes linking optional, onboarding is the tour alone.
  */
 @Component({
   selector: 'app-github-link-page',
@@ -107,11 +106,17 @@ export class GithubLinkPageComponent {
 
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  /** Follows the claims: a refresh after the tour brings any change an ADMIN made meanwhile. */
+  private readonly linkRequired = this.tokenStore.gitLinkRequired;
   private entering = false;
   /** An error came back from the provider. Stay on the list so it can be read. */
   private readonly showingNotice = this.gitLinks.hasNotice();
 
   constructor() {
+    if (!this.linkRequired()) {
+      this.phase.set('tour');
+      return;
+    }
     if (this.showingNotice) this.phase.set('link');
     this.gitLinks.list().subscribe({
       next: links => {
@@ -134,12 +139,13 @@ export class GithubLinkPageComponent {
 
   /** Zero-based step shown by the visual-only stepper. Linking is the last one. */
   protected shownStep(): number {
-    return this.phase() === 'link' ? PROGRESS_STEPS.length - 1 : this.stepIndex();
+    return this.phase() === 'link' ? this.progressSteps().length - 1 : this.stepIndex();
   }
 
   protected readonly progressSteps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    return PROGRESS_STEPS.map(step => ({
+    const shown = this.linkRequired() ? [...TOUR_STEPS, REPOSITORIES_STEP] : TOUR_STEPS;
+    return shown.map(step => ({
       id: step.id,
       label: this.i18n.t(`onboarding.stepper.${step.id}`),
       locked: true,
@@ -170,7 +176,12 @@ export class GithubLinkPageComponent {
           },
           error: () => {
             this.loading.set(false);
-            this.phase.set('link');
+            if (this.linkRequired()) {
+              this.phase.set('link');
+              return;
+            }
+            // Without a confirmed first_login=false the gate stays: the button retries.
+            this.errorMessage.set('No pudimos confirmar el onboarding. Probá de nuevo.');
           },
         });
       },

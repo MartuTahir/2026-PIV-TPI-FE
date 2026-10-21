@@ -1,0 +1,125 @@
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { PendingSurvey } from '../../data-access/survey.models';
+import { SurveysService } from '../../data-access/surveys.service';
+
+/**
+ * Lists pending academic evaluation surveys for the student.
+ * If only one survey is pending, automatically forwards to it.
+ */
+@Component({
+  selector: 'app-survey-list-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCard,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSkeleton,
+    GenericTitle,
+    TPipe,
+  ],
+  template: `
+    <section class="surveys-list-page">
+      <header class="page-header">
+        <generic-title [level]="1">{{ 'surveys.list.title' | t }}</generic-title>
+        <p class="page-subtitle">{{ 'surveys.list.subtitle' | t }}</p>
+      </header>
+
+      @if (loading()) {
+        <div class="surveys-grid" aria-busy="true">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      } @else if (error()) {
+        <generic-callout tone="danger" [title]="'surveys.list.errorTitle' | t">
+          <p>{{ error() }}</p>
+          <generic-button variant="ghost" size="sm" (click)="loadPendingSurveys()">
+            {{ 'surveys.list.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (pendingSurveys().length === 0) {
+        <generic-empty-state
+          [title]="'surveys.list.emptyTitle' | t"
+          [description]="'surveys.list.emptyDescription' | t"
+        />
+      } @else {
+        <div class="surveys-grid">
+          @for (survey of pendingSurveys(); track survey.surveyId) {
+            <generic-card class="survey-card">
+              <div class="card-content">
+                <div class="card-titles">
+                  <span class="subject-badge">{{ survey.subjectName }}</span>
+                  <generic-title [level]="3" class="survey-card-title">
+                    {{ survey.title }}
+                  </generic-title>
+                  @if (survey.description) {
+                    <p class="survey-card-desc">{{ survey.description }}</p>
+                  }
+                </div>
+
+                <div class="card-actions">
+                  <a
+                    genericButton
+                    variant="primary"
+                    [routerLink]="['/courses', survey.cohortId, 'survey']"
+                  >
+                    {{ 'surveys.list.startSurvey' | t }}
+                  </a>
+                </div>
+              </div>
+            </generic-card>
+          }
+        </div>
+      }
+    </section>
+  `,
+  styleUrl: './survey-list-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SurveyListPageComponent implements OnInit {
+  private readonly surveysService = inject(SurveysService);
+  private readonly router = inject(Router);
+
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly pendingSurveys = signal<PendingSurvey[]>([]);
+
+  ngOnInit(): void {
+    this.loadPendingSurveys();
+  }
+
+  loadPendingSurveys(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.surveysService.refreshPendingSurveys().subscribe({
+      next: surveys => {
+        this.pendingSurveys.set(surveys);
+        this.loading.set(false);
+        // If single pending survey, automatically forward the student to it
+        if (surveys.length === 1) {
+          void this.router.navigate(['/courses', surveys[0].cohortId, 'survey']);
+        }
+      },
+      error: () => {
+        this.error.set('No se pudieron cargar las encuestas pendientes.');
+        this.loading.set(false);
+      },
+    });
+  }
+}

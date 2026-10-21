@@ -30,12 +30,9 @@ import {
 } from '../../ui/section-resource-list/section-resource-list.component';
 import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
-import {
-  XP_BY_DIFFICULTY,
-  type Activity,
-} from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -103,6 +100,7 @@ export class SectionResourcesContainerComponent {
       courseId: this.courseCohortId(),
       nodeId: node.id,
       challengeId: node.challengeId,
+      challengeName: node.name,
       nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
       sectionId: unit.id,
       livesPolicy: node.livesPolicy,
@@ -130,19 +128,10 @@ export class SectionResourcesContainerComponent {
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
+  /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    const parts: string[] = [];
-    parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
-    if (node.difficulty) {
-      parts.push(
-        this.i18n.t('courseBuilder.xp', {
-          label: DIFFICULTY_LABEL[node.difficulty],
-          xp: XP_BY_DIFFICULTY[node.difficulty],
-        }),
-      );
-    }
-    return parts.join(' · ');
+    return this.i18n.t(NODE_TYPE_LABEL[node.type]);
   }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),

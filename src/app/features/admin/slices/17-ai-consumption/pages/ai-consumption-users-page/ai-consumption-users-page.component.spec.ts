@@ -2,6 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -9,7 +10,11 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
-import { UsersConsumption } from '../../data-access/ai-consumption.models';
+import {
+  AllUsersQuery,
+  UserConsumption,
+  UsersConsumption,
+} from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import {
   MOCK_COURSE_POOL,
@@ -24,7 +29,10 @@ import {
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
+import {
+  AiConsumptionUsersPageComponent,
+  USERS_PAGE_SIZE,
+} from './ai-consumption-users-page.component';
 
 /** The resource the page reads. */
 interface FakeResource {
@@ -47,6 +55,19 @@ function answer(overrides: Partial<UsersConsumption> = {}): UsersConsumption {
   };
 }
 
+/**
+ * `count` students in the service order (highest consumption first): student 0 consumed the most,
+ * the last one the least, and the calls grow the other way round.
+ */
+function students(count: number): UserConsumption[] {
+  return Array.from({ length: count }, (_, index) => ({
+    ...MOCK_STUDENT,
+    userId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    consumedUsd: `${count - index}.0000`,
+    calls: index,
+  }));
+}
+
 describe('AiConsumptionUsersPageComponent', () => {
   let fixture: ComponentFixture<AiConsumptionUsersPageComponent>;
   let component: AiConsumptionUsersPageComponent;
@@ -67,11 +88,14 @@ describe('AiConsumptionUsersPageComponent', () => {
       realCourseLookup?: boolean;
       realUserLookup?: boolean;
       catalogNames?: [string, string][];
+      /** URL the page opens on, e.g. with `?pools=list`. */
+      url?: string;
     },
   ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
+    // The single query of the page: every row of the tab in one answer.
     usersResourceSpy = vi.fn((): FakeResource => ({
       value: () => valueSignal(),
       error: () => errorSignal(),
@@ -85,9 +109,10 @@ describe('AiConsumptionUsersPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideRouter([]),
         {
           provide: AiConsumptionService,
-          useValue: { usersResource: usersResourceSpy, setCourseBudget: setBudget },
+          useValue: { allUsersResource: usersResourceSpy, setCourseBudget: setBudget },
         },
         { provide: ToastService, useValue: { success: toast } },
         {
@@ -137,6 +162,9 @@ describe('AiConsumptionUsersPageComponent', () => {
       },
     });
     await moduleDef.compileComponents();
+    if (options?.url) {
+      await TestBed.inject(Router).navigateByUrl(options.url);
+    }
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
@@ -155,31 +183,178 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
+  /** Query the page sends: the function it handed the service. */
+  const sentQuery = (): AllUsersQuery | undefined =>
+    (usersResourceSpy.mock.calls[0][0] as () => AllUsersQuery | undefined)();
+  /** Ids of the rows the table on screen draws, in order. */
+  const shownIds = (): string[] => component.pageItems().map(item => item.userId);
 
-  it('reads the students tab first with the page size fixed at 10', async () => {
-    // GIVEN / WHEN
-    await render(answer());
+  it('render_header_keepsTitleAndDescriptionTogetherInOneBlock', async () => {
+    // GIVEN
+    const data = answer();
 
-    // THEN
+    // WHEN
+    await render(data);
+
+    // THEN: both live in one header, so the page gap does not split them
+    const head = host().querySelector('header.page-head');
+    expect(head?.querySelector('generic-title')?.textContent).toContain(
+      'Usuarios y total del curso',
+    );
+    expect(head?.querySelector('.lede')).not.toBeNull();
+  });
+
+  describe('view of the course pools', () => {
+    it('render_noViewInTheUrl_showsThePoolsAsCards', async () => {
+      // GIVEN
+      const data = answer();
+
+      // WHEN
+      await render(data);
+
+      // THEN
+      expect(component.poolsView()).toBe('cards');
+      expect(host().querySelector('app-course-pools generic-card')).not.toBeNull();
+    });
+
+    it('render_poolsListInTheUrl_showsThePoolsAsATable', async () => {
+      // GIVEN
+      const data = answer();
+
+      // WHEN
+      await render(data, { url: '/?pools=list' });
+
+      // THEN
+      expect(component.poolsView()).toBe('list');
+      expect(host().querySelector('app-course-pools table')).not.toBeNull();
+    });
+
+    it('setPoolsView_adminPicksTheTable_keepsItInTheUrlWithoutAHistoryEntry', async () => {
+      // GIVEN
+      await render(answer());
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate');
+
+      // WHEN
+      component.setPoolsView('list');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const extras = navigate.mock.calls[0][1];
+      expect(extras?.replaceUrl).toBe(true);
+      expect(extras?.queryParamsHandling).toBe('merge');
+      expect(router.url).toContain('pools=list');
+      expect(component.poolsView()).toBe('list');
+    });
+  });
+
+  it('render_firstVisit_readsStudentsTabWithTenRowsPerPage', async () => {
+    // GIVEN
+    const data = answer();
+
+    // WHEN
+    await render(data);
+
+    // THEN: one query for every row of the tab; the page pages it ten at a time
     expect(component.role()).toBe('STUDENT');
-    expect(component.query().role).toBe('STUDENT');
-    expect(component.query().size).toBe(10);
-    expect(component.query().includeNonAi).toBe(false);
+    expect(component.pageSize()).toBe(10);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
+    expect(sentQuery()).toEqual({
+      role: 'STUDENT',
+      courseCohortId: undefined,
+      includeNonAi: false,
+    });
     expect(text()).toContain('Usuarios y total del curso');
     expect(text()).toContain('Alumnos');
     expect(text()).toContain('Profesores');
   });
 
-  it('never sends a date range: the users query only carries role, page, size and course', async () => {
-    // GIVEN / WHEN
-    await render(answer());
+  it('query_anyTab_carriesNoDateRangeNorPage', async () => {
+    // GIVEN
+    const data = answer();
 
-    // THEN
+    // WHEN
+    await render(data);
+
+    // THEN: the service is asked for every row; paging happens on screen
     const query = component.query();
-    expect('from' in query).toBe(false);
-    expect('to' in query).toBe(false);
-    expect(query.page).toBe(0);
+    expect(Object.keys(query).sort()).toEqual(['courseCohortId', 'includeNonAi', 'role']);
+  });
+
+  describe('sort arrows', () => {
+    it('pageItems_noArrowPicked_keepsTheServiceOrderTenAtATime', async () => {
+      // GIVEN
+      const data = answer({ items: students(25) });
+
+      // WHEN
+      await render(data);
+
+      // THEN
+      expect(component.pageItems().length).toBe(10);
+      expect(component.pageItems()[0].consumedUsd).toBe('25.0000');
+      expect(component.totalPages()).toBe(3);
+    });
+
+    it('setSort_costAscending_bringsTheCheapestOfEveryPageToTheFirstOne', async () => {
+      // GIVEN: the cheapest student comes last from the service, on page 3
+      await render(answer({ items: students(25) }));
+      component.setPage(2);
+
+      // WHEN
+      component.setSort({ key: 'consumed', direction: 'asc' });
+      fixture.detectChanges();
+
+      // THEN: it is first, and the screen goes back to page one
+      expect(component.page()).toBe(0);
+      expect(
+        component
+          .pageItems()
+          .map(item => item.consumedUsd)
+          .slice(0, 3),
+      ).toEqual(['1.0000', '2.0000', '3.0000']);
+    });
+
+    it('setSort_callsDescending_showsTheMostCallsFirst', async () => {
+      // GIVEN
+      await render(answer({ items: students(25) }));
+
+      // WHEN
+      component.setSort({ key: 'calls', direction: 'desc' });
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.pageItems()[0].calls).toBe(24);
+      expect(shownIds().length).toBe(10);
+    });
+
+    it('sortChange_adminClicksAHeaderOfTheTable_sortsEveryRow', async () => {
+      // GIVEN
+      await render(answer({ items: students(25) }));
+      const header = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(
+        button => button.textContent?.includes('Consumido'),
+      )!;
+
+      // WHEN: first click, smallest first
+      header.click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.sort()).toEqual({ key: 'consumed', direction: 'asc' });
+      expect(component.pageItems()[0].consumedUsd).toBe('1.0000');
+    });
+
+    it('selectRole_otherTab_dropsTheArrowAndGoesBackToTheServiceOrder', async () => {
+      // GIVEN
+      await render(answer({ items: students(25) }));
+      component.setSort({ key: 'calls', direction: 'asc' });
+
+      // WHEN
+      component.selectRole('PROFESSOR');
+
+      // THEN
+      expect(component.sort()).toBeNull();
+    });
   });
 
   describe('course filter', () => {
@@ -257,17 +432,105 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.courseCohortId()).toBe(COURSE_UUID);
   });
 
-  it('shows the professor fields as "No aplica" through the table', async () => {
-    // GIVEN / WHEN
-    valueSignal = signal<UsersConsumption | undefined>(
-      answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }),
-    );
-    await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }));
-    component.role.set('PROFESSOR');
-    fixture.detectChanges();
+  describe('professors tab', () => {
+    /** Renders the page with a professors answer; the tab is not picked yet. */
+    async function renderWithProfessors(overrides: Partial<UsersConsumption> = {}): Promise<void> {
+      await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR], ...overrides }));
+    }
 
-    // THEN
-    expect(text()).toContain('No aplica');
+    /** Picks the professors tab and renders it. */
+    function showProfessors(): void {
+      component.selectRole('PROFESSOR');
+      fixture.detectChanges();
+    }
+
+    it('selectRole_professors_pagesTenRowsLikeTheStudentsTab', async () => {
+      // GIVEN
+      await renderWithProfessors();
+
+      // WHEN
+      showProfessors();
+
+      // THEN
+      expect(component.pageSize()).toBe(USERS_PAGE_SIZE);
+      expect(component.query().role).toBe('PROFESSOR');
+    });
+
+    it('selectRole_professors_showsProfessorsTableWithoutAllocationColumns', async () => {
+      // GIVEN
+      await renderWithProfessors();
+
+      // WHEN
+      showProfessors();
+
+      // THEN
+      expect(host().querySelector('app-professors-table')).not.toBeNull();
+      expect(host().querySelector('app-users-table')).toBeNull();
+      expect(text()).not.toContain('No aplica');
+      expect(text()).toContain('Ver detalle');
+    });
+
+    it('openDetail_professorWithTwoCourses_addsEveryCourseOfTheRowsWithoutAnotherRequest', async () => {
+      // GIVEN: the professor has a row per course in the answer of the tab
+      const secondCourse = {
+        ...MOCK_PROFESSOR,
+        courseCohortId: 'c0ffee00-0000-4000-8000-000000000002',
+        consumedUsd: '2.0000',
+      };
+      await renderWithProfessors({ items: [MOCK_PROFESSOR, secondCourse] });
+      showProfessors();
+
+      // WHEN
+      component.openDetail(PROFESSOR_UUID);
+      fixture.detectChanges();
+
+      // THEN: the detail comes from the rows the page already holds
+      expect(usersResourceSpy).toHaveBeenCalledTimes(1);
+      expect(component.detail()?.consumedUsd).toBe('10.0000');
+      expect(component.detail()?.courses.length).toBe(2);
+      expect(document.body.textContent).toContain('Historial mensual');
+    });
+
+    it('openDetail_professorNotInTheRows_showsEmptyState', async () => {
+      // GIVEN: an answer without that professor
+      const other = { ...MOCK_PROFESSOR, userId: 'b2c3d4e5-0000-4000-8000-000000000002' };
+      await renderWithProfessors({ items: [other] });
+      showProfessors();
+
+      // WHEN
+      component.openDetail(PROFESSOR_UUID);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.detail()).toBeNull();
+      expect(document.body.textContent).toContain('Sin consumo para mostrar');
+    });
+
+    it('selectRole_studentsWhileDetailOpen_closesTheDetail', async () => {
+      // GIVEN
+      await renderWithProfessors();
+      showProfessors();
+      component.openDetail(PROFESSOR_UUID);
+
+      // WHEN
+      component.selectRole('STUDENT');
+
+      // THEN
+      expect(component.detailUserId()).toBeNull();
+      expect(component.detail()).toBeNull();
+    });
+
+    it('setPage_anotherPage_movesFocusToTheStartOfTheList', async () => {
+      // GIVEN
+      await renderWithProfessors({ items: students(30) });
+      showProfessors();
+
+      // WHEN
+      component.setPage(1);
+
+      // THEN
+      expect(document.activeElement).toBe(host().querySelector('.list'));
+    });
   });
 
   it('treats an audited-away answer as an error, never as an empty page', async () => {
@@ -278,6 +541,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     // THEN
     expect(component.isEmpty()).toBe(false);
     expect(component.problem()).not.toBeNull();
+  });
+
+  it('reads a 404 as the view switched off by the service, not as a failure', async () => {
+    // GIVEN / WHEN
+    await render(answer());
+    errorSignal.set(new HttpErrorResponse({ status: 404, error: { status: 404 } }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.viewDisabled()).toBe(true);
+    expect(text()).toContain('Vista por usuario deshabilitada');
   });
 
   it('considers a page without rows empty, and an error is not empty', async () => {
@@ -312,17 +586,35 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('hides the pager when every user fits in one page', async () => {
-    // GIVEN / WHEN: two users, below the page size of 10
-    await render(answer());
+  it('render_moreRowsThanOnePage_showsPagerWithTranslatedLabels', async () => {
+    // GIVEN: more rows than one page
+    const data = answer({ items: students(120) });
+
+    // WHEN
+    await render(data);
+
+    // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
+    const pager = host().querySelector('.pager-row generic-pagination');
+    expect(pager).not.toBeNull();
+    expect(text()).toContain('Mostrando');
+    expect(text()).toContain('120');
+    expect(pager!.querySelector('nav')?.getAttribute('aria-label')).toBe('Paginación de usuarios');
+  });
+
+  it('render_everyRowFitsInOnePage_hidesThePager', async () => {
+    // GIVEN
+    const data = answer();
+
+    // WHEN
+    await render(data);
 
     // THEN
     expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
   it('hides the pager when exactly 10 users fill the only page', async () => {
-    // GIVEN / WHEN: the total matches the page size
-    await render(answer({ page: { number: 0, size: 10, totalElements: 10, totalPages: 1 } }));
+    // GIVEN / WHEN: the rows match the page size
+    await render(answer({ items: students(10) }));
 
     // THEN
     expect(host().querySelector('generic-pagination')).toBeNull();
@@ -330,19 +622,10 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   it('shows the pager once there are 11 users', async () => {
     // GIVEN / WHEN: one user more than a page holds
-    await render(answer({ page: { number: 0, size: 10, totalElements: 11, totalPages: 2 } }));
+    await render(answer({ items: students(11) }));
 
     // THEN
     expect(host().querySelector('generic-pagination')).not.toBeNull();
-  });
-
-  it('renders the pager with the translated labels of the kit', async () => {
-    // GIVEN / WHEN: more users than one page holds
-    await render(answer({ page: { number: 0, size: 10, totalElements: 25, totalPages: 3 } }));
-
-    // THEN: the kit draws its own summary in the user's language (no duplicate, no en/es mix)
-    expect(host().querySelector('generic-pagination')).not.toBeNull();
-    expect(text()).toContain('Mostrando');
   });
 
   it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {
@@ -467,30 +750,45 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   it('renders the users table without fetching the whole directory', async () => {
     // GIVEN / WHEN: the page never lists the whole users directory; it only asks users-service
-    // for the ids of the page, and the table keeps the abbreviated ids until a name arrives.
+    // for the ids of the page, and the table says "Usuario sin nombre" until a name arrives.
     await render(answer());
 
     // THEN
     expect(userRequest).toHaveBeenCalledWith([STUDENT_UUID]);
-    expect(text()).toContain('09819779\u2026');
+    expect(text()).toContain('Usuario sin nombre');
     expect(component.problem()).toBeNull();
     expect(component.isEmpty()).toBe(false);
   });
 
-  it('drops the pool overlay when a new page is requested', async () => {
+  it('poolsOverlay_otherPageOfTheSameAnswer_keepsTheFixedTotal', async () => {
+    // GIVEN: a total was fixed, so the overlay holds an update for that course
+    await render(answer({ items: students(25) }));
+    component.budgetCourse.set(COURSE_UUID);
+    component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
+
+    // WHEN: only the page on screen changes; nothing is asked again
+    component.setPage(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // THEN
+    expect(component.pools()[0].totalUsd).toBe('60.0000');
+  });
+
+  it('poolsOverlay_newAnswerForAnotherCourse_dropsTheFixedTotal', async () => {
     // GIVEN: a total was fixed, so the overlay holds an update for that course
     await render(answer());
     component.budgetCourse.set(COURSE_UUID);
     component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
     expect(component.pools()[0].totalUsd).toBe('60.0000');
 
-    // WHEN: the query changes (page number), the reset effect runs
-    component.setPage(1);
+    // WHEN: the query changes, the reset effect runs
+    component.onCourseChange(COURSE_UUID);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // THEN: the overlay is dropped, the page answer wins again
+    // THEN: the overlay is dropped, the answer wins again
     expect(component.pools()[0].totalUsd).toBe(MOCK_COURSE_POOL.totalUsd);
   });
 
@@ -537,10 +835,10 @@ describe('AiConsumptionUsersPageComponent', () => {
         .flush({ id: PROFESSOR_UUID, firstNames: 'Luis', lastNames: 'Gómez', email: null });
       fixture.detectChanges();
 
-      // THEN: both rows show the person, the id stays as secondary data
+      // THEN: both rows show the person, never the id
       expect(text()).toContain('Ana María Pérez');
       expect(text()).toContain('Luis Gómez');
-      expect(text()).toContain('09819779\u2026');
+      expect(text()).not.toContain('09819779');
 
       // WHEN: the same page answers again
       valueSignal.set(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }));
@@ -558,10 +856,10 @@ describe('AiConsumptionUsersPageComponent', () => {
       lookup.flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      // THEN: the lookup opts out of the global error toast, the row keeps "Usuario <id>" and
+      // THEN: the lookup opts out of the global error toast, the row keeps "Usuario sin nombre" and
       // the page does not enter its error state
       expect(lookup.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      expect(text()).toContain('Usuario 09819779\u2026');
+      expect(text()).toContain('Usuario sin nombre');
       expect(component.problem()).toBeNull();
 
       // WHEN: the ADMIN reloads the page
@@ -588,7 +886,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN: a 404 is final, the fallback stays
       http.expectNone(profileUrl(STUDENT_UUID));
-      expect(text()).toContain('Usuario 09819779\u2026');
+      expect(text()).toContain('Usuario sin nombre');
     });
   });
 });

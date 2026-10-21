@@ -2,14 +2,6 @@
 
 @if (me(); as me) {
   <div class="profile">
-    <generic-breadcrumb
-      [showHome]="true"
-      [homeLabel]="'navbar.items.dashboard' | t"
-      [navLabel]="'profile.breadcrumb' | t"
-      [items]="breadcrumb()"
-      (homeClick)="goHome()"
-    />
-
     <app-profile-identity
       [me]="me"
       [photoAccept]="photoAccept"
@@ -262,6 +254,7 @@
             <app-google-account-panel />
             <app-secondary-email-panel />
             <app-totp-panel />
+            <app-trusted-devices-panel />
           </div>
 
           <!-- Opt-in/out of the staff access request notifications. -->
@@ -309,6 +302,8 @@
               }
             </section>
           </generic-card>
+
+          <app-personal-notification-preferences />
 
           <div class="security-row">
             <generic-card>

@@ -4,4 +4,9 @@ describe('Monaco setup', () => {
   it('registers Java as a supported editor language', () => {
     expect(monaco.languages.getLanguages().some(language => language.id === 'java')).toBe(true);
   });
+  it('registers JavaScript for source and test highlighting', () => {
+    expect(monaco.languages.getLanguages().some(language => language.id === 'javascript')).toBe(
+      true,
+    );
+  });
 });

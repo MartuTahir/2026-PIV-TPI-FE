@@ -15,6 +15,7 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
     newerTermsAvailable: me.newerTermsAvailable ?? false,
     termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
+    gitLinkRequired: me.gitLinkRequired ?? true,
   };
 }
 
@@ -57,6 +58,7 @@ export class TokenStoreService {
   readonly accountStatus = computed(() => this._claims()?.est ?? null);
   readonly mustChangePassword = computed(() => this._claims()?.pwd ?? false);
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
+  readonly gitLinkRequired = computed(() => this._claims()?.gitLinkRequired ?? true);
   readonly userId = computed(() => this._claims()?.sub ?? null);
   readonly termsReacceptanceRequired = computed(
     () => this._claims()?.termsReacceptanceRequired ?? false,

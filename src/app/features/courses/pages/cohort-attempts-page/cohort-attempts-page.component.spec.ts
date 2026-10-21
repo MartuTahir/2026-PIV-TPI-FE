@@ -114,6 +114,20 @@ describe('CohortAttemptsPageComponent', () => {
     ).toContain('9');
   });
 
+  it('gives the kit pager a full-width host instead of a shrinking flex item', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const wrapper = root.querySelector<HTMLElement>('.pagination')!;
+    const pager = wrapper.querySelector<HTMLElement>('generic-pagination')!;
+    expect(getComputedStyle(wrapper).display).toBe('block');
+    expect(getComputedStyle(pager).width).toBe('100%');
+    expect(getComputedStyle(pager).display).toBe('block');
+    const secondPage = pager.querySelector<HTMLButtonElement>('button[aria-label="Página 2"]');
+    expect(secondPage).not.toBeNull();
+    secondPage!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.page()).toBe(1);
+  });
+
   it('uses six challenge groups in cards mode and resets the page after filtering', () => {
     const page = fixture.componentInstance;
     page.setMode('cards');

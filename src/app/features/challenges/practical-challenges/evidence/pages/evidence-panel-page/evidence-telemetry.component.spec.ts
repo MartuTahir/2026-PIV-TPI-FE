@@ -82,6 +82,139 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
     fixture.detectChanges();
   };
 
+  it('formats the range locally and round-trips local calendar input as a UTC instant', () => {
+    create(false);
+    const component = fixture.componentInstance;
+    const format = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+    expect(component.rangeLabel()).toBe(
+      format.formatRange(new Date('2026-10-01T10:00:00Z'), new Date('2026-10-01T12:00:00Z')),
+    );
+    component.setCalendar('from', '2026-10-01T09:15');
+    expect(component.draftFrom()).toBe(new Date(2026, 9, 1, 9, 15).toISOString());
+    expect(component.calendarFrom()).toBe('2026-10-01T09:15');
+    component.setCalendar('from', '2026-02-30T09:15');
+    expect(component.draftFrom()).toBe('');
+  });
+
+  it('composes the unified time picker with the local date and rejects invalid times', () => {
+    create(false);
+    const component = fixture.componentInstance;
+    component.setCalendarPart('from', 'date', '2026-10-01');
+    component.setCalendarPart('from', 'time', '09:17');
+    expect(component.draftFrom()).toBe(new Date(2026, 9, 1, 9, 17).toISOString());
+    component.setCalendarPart('from', 'time', '24:00');
+    expect(component.draftFrom()).toBe('');
+    component.applyRange();
+    expect(component.calendarError('from', 'time')).not.toBe('');
+    component.setCalendarPart('from', 'time', '');
+    expect(component.draftFrom()).toBe('');
+  });
+
+  it('shows authorized whole-attempt signal counts rather than treating ordinary events as suspicious', async () => {
+    create();
+    http
+      .expectOne(req => req.url.endsWith('/summary'))
+      .flush({
+        ...body(),
+        flags: [
+          {
+            code: 'PASTE_BURST_VS_AI',
+            severity: 'REVIEW',
+            evidence_event_ids: ['a', 'a', 'b'],
+            detail: null,
+          },
+        ],
+      });
+    await settle();
+    expect(fixture.componentInstance.reviewSignals()?.eventCount).toBe(2);
+    const summary = root().querySelector('.telemetry-context-description')!.textContent;
+    expect(summary).toContain('Eventos vinculados: 2');
+    expect(summary).toContain('Pegado grande cercano a una respuesta de IA');
+    expect(summary).toContain('no prueban plagio ni trampa');
+    expect(summary).toContain('todo el intento');
+    fixture.componentInstance.rangeOpen.set(true);
+    fixture.detectChanges();
+    expect(root().querySelectorAll('generic-input input[type="time"]').length).toBe(2);
+    expect(root().querySelector('generic-time-field')).toBeNull();
+    expect(fixture.componentInstance.reviewSignalTone()).toBe('info');
+    expect(root().querySelector('input[type="number"]')).toBeNull();
+    actor.set('professor-b');
+    expect(fixture.componentInstance.reviewSignals()).toBeNull();
+    fixture.detectChanges();
+    http
+      .expectOne(req => req.url.endsWith('/summary'))
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    await settle(false);
+    expect(fixture.componentInstance.reviewSignals()).toBeNull();
+    expect(root().querySelector('.telemetry-context-description')?.textContent).not.toContain(
+      'Pegado grande',
+    );
+  });
+
+  for (const [count, tone] of [
+    [2, 'warning'],
+    [5, 'warning'],
+    [6, 'danger'],
+  ] as const) {
+    it(`highlights ${count} persisted review signals with ${tone} priority`, async () => {
+      create();
+      http
+        .expectOne(req => req.url.endsWith('/summary'))
+        .flush({
+          ...body(),
+          flags: Array.from({ length: count }, (_, index) => ({
+            code: 'CHAIN_BREAK',
+            severity: 'REVIEW',
+            evidence_event_ids: [`event-${index}`],
+            detail: null,
+          })),
+        });
+      await settle();
+      expect(fixture.componentInstance.reviewSignalTone()).toBe(tone);
+      expect(root().querySelector('.telemetry-context-description generic-callout')).not.toBeNull();
+      expect(root().textContent).toContain(
+        tone === 'danger' ? 'Priorizar la revisión' : 'Atención: varias señales',
+      );
+    });
+  }
+
+  it('shows linked signal events by default and emits their exact reference without payload reads', async () => {
+    create();
+    fixture.componentRef.setInput('eventMetadata', [
+      {
+        eventId: 'linked',
+        type: 'EDITOR_PASTE',
+        serverTs: '2026-10-01T10:15:00Z',
+        source: 'CLIENT',
+        summary: '',
+      },
+    ]);
+    http
+      .expectOne(req => req.url.endsWith('/summary'))
+      .flush({
+        ...body(),
+        flags: [
+          {
+            code: 'CHAIN_BREAK',
+            severity: 'REVIEW',
+            evidence_event_ids: ['linked', 'linked'],
+            detail: null,
+          },
+        ],
+      });
+    await settle();
+    const list = root().querySelector('.telemetry-signals')!;
+    expect(list.querySelector('details')?.open).toBe(true);
+    expect(list.textContent).toContain('problema de integridad');
+    expect(list.textContent).toContain('Pegado');
+    expect(list.querySelectorAll('app-evidence-linked-events li').length).toBe(1);
+    const ids: string[] = [];
+    fixture.componentInstance.referenceSelected.subscribe(id => ids.push(id));
+    list.querySelector<HTMLButtonElement>('app-evidence-linked-events button')!.click();
+    expect(ids).toEqual(['linked']);
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
   beforeEach(() => {
     vi.stubGlobal(
       'ResizeObserver',
@@ -213,10 +346,10 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
     expect(data.markers[0].before?.storedConfidence).toBe('CLIENT_REPORTED');
     expect(data.clockEpisodes[0].firstEvent?.sourceId).toBe(secondAttemptId);
     expect(data.clockEpisodes[0].lastEvent).toBeNull();
-    // The additive fields are projected into readable context without an eager payload read.
-    expect(root().querySelector('app-evidence-telemetry-context')).not.toBeNull();
-    expect(root().textContent).toContain('Sesiones registradas');
-    expect(root().textContent).toContain('1 diferencias de reloj registradas');
+    // Technical context is not rendered; charts do not read captured payloads.
+    expect(root().querySelector('app-evidence-telemetry-context')).toBeNull();
+    expect(root().textContent).not.toContain('Sesiones registradas');
+    expect(root().textContent).not.toContain('1 diferencias de reloj registradas');
     expect(root().textContent).not.toContain('evidencePanel.');
     http.expectNone(req => req.url.includes('/payload'));
   });

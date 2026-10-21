@@ -13,6 +13,8 @@ export interface PendingChallenge {
   alternateAvailable: boolean;
   /** How the code is answered. Missing means e-mail. */
   secondFactor?: SecondFactorMethod;
+  /** Whether the code screen offers to remember this device. */
+  rememberDeviceAllowed?: boolean;
 }
 
 /** In-memory bridge between the password and verification-code login steps. */

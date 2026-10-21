@@ -41,8 +41,7 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
 
 /**
  * Presentational short launch command: one line that pulls the pinned image and starts the app,
- * per operating system. Windows and Linux get a command with a copy button; macOS is not supported
- * yet and only gets a message. The container decides when to render it (never with an expired
+ * per operating system. macOS reuses the Unix command after explicit XQuartz setup. The container decides when to render it (never with an expired
  * code), so it owns no expiry logic.
  */
 @Component({
@@ -68,32 +67,50 @@ export function detectLaunchOs(navigatorLike: NavigatorLike | null | undefined):
         }
       </p>
 
-      @switch (os()) {
-        @case ('macos') {
-          <p class="short-note" data-testid="short-macos">
-            {{ 'attemptLaunch.shortCommand.macosUnsupported' | t }}
+      @if (os() === 'macos' && command()) {
+        <p class="short-note" data-testid="short-macos">
+          {{ 'attemptLaunch.shortCommand.macosExperimental' | t }}
+        </p>
+        <p class="short-note" data-testid="short-macos-install-note">
+          {{ 'attemptLaunch.shortCommand.macosInstall' | t }}
+        </p>
+        <generic-code-block
+          [code]="macosInstallCommand"
+          language="bash"
+          [showCopyButton]="true"
+          data-testid="short-macos-install"
+        />
+        <p class="short-note">
+          {{ 'attemptLaunch.shortCommand.macosManualInstall' | t }}
+          <a href="https://www.xquartz.org/" target="_blank" rel="noopener noreferrer">
+            {{ 'attemptLaunch.shortCommand.macosManualInstallLink' | t }}
+          </a>
+        </p>
+        <p class="short-note">{{ 'attemptLaunch.shortCommand.macosSetup' | t }}</p>
+        <generic-code-block
+          [code]="macosSetupCommand"
+          language="bash"
+          [showCopyButton]="true"
+          data-testid="short-macos-setup"
+        />
+      }
+      @if (command(); as current) {
+        <generic-code-block
+          [code]="current"
+          [language]="os() === 'windows' ? 'powershell' : 'bash'"
+          [showCopyButton]="true"
+          data-testid="short-command-code"
+        />
+        @if (os() === 'linux') {
+          <p class="short-note" data-testid="short-linux-note">
+            {{ 'attemptLaunch.shortCommand.linuxExperimental' | t }}
           </p>
         }
-        @default {
-          @if (command(); as current) {
-            <generic-code-block
-              [code]="current"
-              [language]="os() === 'windows' ? 'powershell' : 'bash'"
-              [showCopyButton]="true"
-              data-testid="short-command-code"
-            />
-            @if (os() === 'linux') {
-              <p class="short-note" data-testid="short-linux-note">
-                {{ 'attemptLaunch.shortCommand.linuxExperimental' | t }}
-              </p>
-            }
-            <p class="short-note">{{ 'attemptLaunch.shortCommand.whatItDoes' | t }}</p>
-          } @else {
-            <p class="short-note" data-testid="short-unavailable">
-              {{ 'attemptLaunch.shortCommand.unavailable' | t }}
-            </p>
-          }
-        }
+        <p class="short-note">{{ 'attemptLaunch.shortCommand.whatItDoes' | t }}</p>
+      } @else {
+        <p class="short-note" data-testid="short-unavailable">
+          {{ 'attemptLaunch.shortCommand.unavailable' | t }}
+        </p>
       }
     </section>
   `,
@@ -106,7 +123,12 @@ export class LaunchShortCommandComponent {
 
   /** One-line command for Windows (PowerShell), or null when the backend sent none. */
   readonly windowsCommand = input<string | null | undefined>(null);
-  /** One-line command for Linux, or null when the backend sent none. */
+  protected readonly macosInstallCommand = 'brew install --cask xquartz';
+  /** Explicit XQuartz ACL argument, not an application URL or API host. */
+  // eslint-disable-next-line no-restricted-syntax -- localhost is the XQuartz access-control target.
+  protected readonly macosSetupCommand = '/opt/X11/bin/xhost +localhost';
+
+  /** One-line command for Linux and macOS, or null when the backend sent none. */
   readonly unixCommand = input<string | null | undefined>(null);
 
   /**

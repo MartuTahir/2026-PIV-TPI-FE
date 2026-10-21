@@ -5,7 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore, groupChoicesOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { CONTENT_LINK_FAILED, NewActivity, Roadmap, RuleGroup } from './roadmap.models';
+import {
+  Activity,
+  CONTENT_LINK_FAILED,
+  NewActivity,
+  Roadmap,
+  RuleGroup,
+  Section,
+} from './roadmap.models';
+import { withoutElement } from '../../domain/rule-tree';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -332,6 +340,62 @@ describe('RoadmapStore', () => {
 
       expect(failed).not.toBeNull();
       expect(store.sectionById(first.id)?.prerequisiteSectionIds ?? []).toEqual([]);
+    });
+  });
+
+  describe('saveUnitRules() (unit rules with a minimum XP, HU-58)', () => {
+    it('sends a rule with XP as a tree, shows it after the reload and reports it', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const rule: RuleGroup = { op: 'AND', operands: [{ elementId: first.id }], minXp: 500 };
+      const tree = vi.spyOn(port, 'updateSectionRuleTree');
+      const flat = vi.spyOn(port, 'updateSectionRules');
+      const onOk = vi.fn();
+
+      store.saveUnitRules(second.id, { mode: 'AND', prerequisiteIds: [first.id], rule }, onOk);
+
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, rule);
+      expect(flat).not.toHaveBeenCalled();
+      expect(onOk).toHaveBeenCalledOnce();
+      expect(store.sectionById(second.id)?.rule).toEqual(rule);
+    });
+
+    it('sends a rule without XP in the flat shape, as always', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const tree = vi.spyOn(port, 'updateSectionRuleTree');
+      const flat = vi.spyOn(port, 'updateSectionRules');
+
+      store.saveUnitRules(second.id, { mode: 'OR', prerequisiteIds: [first.id] });
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'OR', [first.id]);
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('calls onError and keeps the unit as it was when the rule is rejected', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const onError = vi.fn();
+      const onOk = vi.fn();
+
+      store.updateSectionRuleTree(
+        second.id,
+        { op: 'AND', operands: [{ elementId: first.id }], minXp: -5 },
+        onOk,
+        onError,
+      );
+
+      expect(onError).toHaveBeenCalledOnce();
+      expect(onOk).not.toHaveBeenCalled();
+      expect(store.sectionById(second.id)?.rule).toBeUndefined();
+    });
+
+    it('does nothing without an open course', () => {
+      const tree = vi.spyOn(port, 'updateSectionRuleTree');
+
+      store.updateSectionRuleTree('s-1', { op: 'AND', operands: [], minXp: 1 });
+
+      expect(tree).not.toHaveBeenCalled();
     });
   });
 
@@ -1210,6 +1274,126 @@ describe('RoadmapStore', () => {
       expect(store.sectionById(sectionId)?.activities.length).toBe(before);
       expect(read).not.toHaveBeenCalled();
       expect(closed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('moveActivityTo() (rules only look backwards)', () => {
+    function openUnit(): { section: Section; first: Activity; second: Activity; third: Activity } {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const [first, second, third] = section.activities;
+      store.saveRules(second.id, { mode: 'AND', prerequisiteIds: [first.id] });
+      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [first.id, second.id] });
+      return { section, first, second, third };
+    }
+
+    it('unlinks the prerequisites left pointing forward, with a single reload', () => {
+      const { section, first, second, third } = openUnit();
+      const flat = vi.spyOn(port, 'updateRules');
+      const reload = vi.spyOn(store, 'reload');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', []);
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', [second.id]);
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(ok).toHaveBeenCalledOnce();
+      expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(false);
+    });
+
+    it('prunes a rule with groups through the tree', () => {
+      const { section, first, second, third } = openUnit();
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: second.id },
+          { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+        ],
+      };
+      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [second.id, first.id], rule });
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, withoutElement(rule, first.id));
+    });
+
+    it('touches no rule when the move breaks nothing', () => {
+      const { section, first, second } = openUnit();
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, first.id, second.id, true);
+
+      expect(flat).not.toHaveBeenCalled();
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('clears a rule with groups that loses every leaf through the flat body', () => {
+      const { section, first, second, third } = openUnit();
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: first.id }, { elementId: second.id }] },
+        ],
+      };
+      store.saveRules(third.id, { mode: 'AND', prerequisiteIds: [first.id, second.id], rule });
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, third.id, first.id, true);
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('sends a grouped rule left flat with leaves through the flat body', () => {
+      const { section, first, second, third } = openUnit();
+      const fourth = section.activities[3];
+      const rule: RuleGroup = {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: second.id }, { elementId: third.id }] },
+        ],
+      };
+      store.saveRules(fourth.id, {
+        mode: 'AND',
+        prerequisiteIds: [first.id, second.id, third.id],
+        rule,
+      });
+      const flat = vi.spyOn(port, 'updateRules');
+      const tree = vi.spyOn(port, 'updateRuleTree');
+
+      store.moveActivityTo(section.id, fourth.id, second.id, true);
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, 'AND', [first.id]);
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('words the toast in the singular when a single prerequisite is unlinked', () => {
+      const { section, second, third } = openUnit();
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.moveActivityTo(section.id, third.id, second.id, true);
+
+      expect(ok).toHaveBeenCalledWith(expect.stringContaining('Se quitó 1 restricción'));
+    });
+
+    it('keeps the order, reloads once and warns when the unlink fails', () => {
+      const { section, first, third } = openUnit();
+      vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('down')));
+      const reload = vi.spyOn(store, 'reload');
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onOk = vi.fn();
+
+      store.moveActivityTo(section.id, first.id, third.id, false, onOk);
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('no se pudieron quitar'));
+      expect(onOk).toHaveBeenCalledOnce();
     });
   });
 });
