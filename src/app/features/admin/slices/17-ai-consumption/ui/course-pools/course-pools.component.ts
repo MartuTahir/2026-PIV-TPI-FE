@@ -24,6 +24,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { CoursePool } from '../../data-access/ai-consumption.models';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Prefix of the translation keys of the pools. */
 const KEYS = 'admin.aiConsumption.users.pools';
@@ -43,6 +44,7 @@ export const POOLS_PAGE_SIZE = 10;
   selector: 'app-course-pools',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCard,
     GenericPagination,
@@ -54,9 +56,9 @@ export const POOLS_PAGE_SIZE = 10;
   template: `
     <section class="pools" aria-labelledby="pools-title">
       <div class="pools-head">
-        <h3 id="pools-title" class="pools-title">
+        <h2 id="pools-title" class="pools-title">
           {{ 'admin.aiConsumption.users.pools.title' | t }}
-        </h3>
+        </h2>
         @if (pools().length > 0) {
           <generic-view-toggle
             size="compact"
@@ -133,6 +135,7 @@ export const POOLS_PAGE_SIZE = 10;
       @if (pools().length > pageSize) {
         <div class="pools-pager">
           <generic-pagination
+            appAnnouncePagination
             [noun]="'admin.aiConsumption.users.pools.noun' | t"
             [page]="page()"
             [pageSize]="pageSize"
@@ -150,72 +153,7 @@ export const POOLS_PAGE_SIZE = 10;
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    /* Title on the left, the view switch on the right; the switch wraps under it when narrow. */
-    .pools-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-block-end: 0.75rem;
-    }
-    .pools-title {
-      margin: 0;
-      font-size: var(--fs-ui);
-      font-weight: 600;
-    }
-    .pools-pager {
-      display: block;
-      margin-block-start: 0.75rem;
-    }
-    .pools-empty {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .pools-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-      gap: 0.75rem;
-    }
-    .pool-card {
-      display: grid;
-      gap: 0.5rem;
-    }
-    .pool-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-    .pool-course {
-      margin: 0;
-      font-size: var(--fs-ui);
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    .pool-values {
-      display: grid;
-      gap: 0.25rem;
-      margin: 0;
-    }
-    .pool-values div {
-      display: flex;
-      justify-content: space-between;
-      gap: 0.5rem;
-      font-size: var(--fs-ui);
-    }
-    .pool-values dt {
-      color: var(--tpi-text-secondary);
-    }
-    .pool-values dd {
-      margin: 0;
-      font-variant-numeric: tabular-nums;
-    }
-  `,
+  styleUrl: './course-pools.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoursePoolsComponent {

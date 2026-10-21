@@ -44,16 +44,26 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
         @if (contributors().length === 0) {
           <generic-empty-state [title]="'marketplace.goals.manage.detail.noContributors' | t" />
         } @else {
-          <generic-table
-            [caption]="
+          <div
+            class="table-scroll"
+            role="region"
+            tabindex="0"
+            [attr.aria-label]="
               'marketplace.goals.manage.detail.contributorsTab'
                 | t: { count: contributors().length }
             "
-            [columns]="contributorColumns()"
-            [rows]="contributorRows()"
-            [pageSize]="50"
-            [searchable]="false"
-          />
+          >
+            <generic-table
+              [caption]="
+                'marketplace.goals.manage.detail.contributorsTab'
+                  | t: { count: contributors().length }
+              "
+              [columns]="contributorColumns()"
+              [rows]="contributorRows()"
+              [pageSize]="50"
+              [searchable]="false"
+            />
+          </div>
         }
       } @else {
         @if (!nonContributorsAvailable()) {
@@ -66,16 +76,26 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
         } @else if (nonContributors().length === 0) {
           <generic-empty-state [title]="'marketplace.goals.manage.detail.noNonContributors' | t" />
         } @else {
-          <generic-table
-            [caption]="
+          <div
+            class="table-scroll"
+            role="region"
+            tabindex="0"
+            [attr.aria-label]="
               'marketplace.goals.manage.detail.nonContributorsTab'
                 | t: { count: nonContributors().length }
             "
-            [columns]="nonContributorColumns()"
-            [rows]="nonContributorRows()"
-            [pageSize]="50"
-            [searchable]="false"
-          />
+          >
+            <generic-table
+              [caption]="
+                'marketplace.goals.manage.detail.nonContributorsTab'
+                  | t: { count: nonContributors().length }
+              "
+              [columns]="nonContributorColumns()"
+              [rows]="nonContributorRows()"
+              [pageSize]="50"
+              [searchable]="false"
+            />
+          </div>
         }
       }
     </section>

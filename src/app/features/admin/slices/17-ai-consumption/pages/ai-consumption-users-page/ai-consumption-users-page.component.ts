@@ -48,6 +48,7 @@ import { ProfessorDetailDrawerComponent } from '../../ui/professor-detail-drawer
 import { ProfessorsTableComponent } from '../../ui/professors-table/professors-table.component';
 import { SetCourseBudgetDrawerComponent } from '../../ui/set-course-budget-drawer/set-course-budget-drawer.component';
 import { UsersTableComponent } from '../../ui/users-table/users-table.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Rows per page of both tabs: the kit's default and the size of every Backoffice table. */
 export const USERS_PAGE_SIZE = 10;
@@ -71,6 +72,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   selector: 'app-ai-consumption-users-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     CoursePickerComponent,
     CoursePoolsComponent,
     ConsumptionStateComponent,
@@ -88,7 +90,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   template: `
     <!-- Title and description read as one block: the page gap is for the sections below. -->
     <header class="page-head">
-      <generic-title [level]="2">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
+      <generic-title [level]="1">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
       <p class="lede">{{ 'admin.aiConsumption.users.subtitle' | t }}</p>
     </header>
 
@@ -166,6 +168,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
         @if (totalPages() > 1) {
           <div class="pager-row">
             <generic-pagination
+              appAnnouncePagination
               [noun]="pagerNounKey() | t"
               [page]="page()"
               [pageSize]="pageSize()"
@@ -230,52 +233,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       (submitted)="saveBudget($event)"
     />
   `,
-  styles: `
-    :host {
-      display: grid;
-      gap: var(--page-gap);
-    }
-    /* Same spacing as the header of "Evolución del costo". */
-    .page-head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.5rem;
-    }
-    .lede {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      gap: 1rem;
-    }
-    .role-tabs {
-      flex: 1 1 auto;
-    }
-    .course-filter {
-      display: flex;
-      align-items: end;
-      gap: 0.5rem;
-    }
-    .list:focus {
-      outline: none;
-    }
-    .list:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 4px;
-    }
-    /* A plain block: the pager measures its own box to choose its layout, and a flex parent
-       that shrinks it to its content makes it stack the page numbers vertically. */
-    .pager-row {
-      display: block;
-    }
-    .budget-actions {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `,
+  styleUrl: './ai-consumption-users-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [CourseLookupService, UserLookupService],
 })

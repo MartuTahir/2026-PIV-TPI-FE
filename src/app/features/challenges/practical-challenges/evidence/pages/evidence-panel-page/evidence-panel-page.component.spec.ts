@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
+import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
 import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
@@ -58,6 +59,7 @@ describe('EvidencePanelPageComponent', () => {
   let snapshot: EvidenceTimelineSnapshotStub;
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const hostElement = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,7 +67,12 @@ describe('EvidencePanelPageComponent', () => {
     serviceStub.summaryError = undefined;
     snapshot = new EvidenceTimelineSnapshotStub();
     TestBed.overrideComponent(EvidencePanelPageComponent, {
-      set: { providers: [{ provide: EvidenceTimelineSnapshot, useValue: snapshot }] },
+      set: {
+        providers: [
+          { provide: EvidenceTimelineSnapshot, useValue: snapshot },
+          EvidenceAttemptInfoService,
+        ],
+      },
     });
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
@@ -104,6 +111,34 @@ describe('EvidencePanelPageComponent', () => {
     expect(back?.querySelector('generic-icon')).not.toBeNull();
   });
 
+  it('keeps its header and back link when it stands alone', () => {
+    serviceStub.summaryValue = summary;
+    fixture.componentRef.setInput('cohortId', 'course-1');
+    fixture.componentRef.setInput('studentId', 'student-1');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+
+    fixture.detectChanges();
+
+    expect(hostElement().querySelector('app-back-link')).not.toBeNull();
+    expect(nativeText()).toContain('Evidencia de la sesión');
+  });
+
+  it('hides its back link and its page header when it is embedded in the teacher review', () => {
+    serviceStub.summaryValue = summary;
+    fixture.componentRef.setInput('embedded', true);
+    fixture.componentRef.setInput('cohortId', 'course-1');
+    fixture.componentRef.setInput('studentId', 'student-1');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+
+    fixture.detectChanges();
+
+    expect(hostElement().querySelector('app-back-link')).toBeNull();
+    expect(hostElement().querySelector('app-evidence-summary-header h1')).toBeNull();
+    expect(nativeText()).not.toContain('Evidencia de la sesión');
+    // The panel itself still loads for the attempt it was given.
+    expect(snapshot.select).toHaveBeenCalledWith('intento-1');
+  });
+
   it('reaches ready and loads the timeline from the summary alone', () => {
     serviceStub.summaryValue = summary;
 
@@ -113,7 +148,8 @@ describe('EvidencePanelPageComponent', () => {
     // without any timeline item existing beforehand.
     expect(snapshot.select).toHaveBeenCalledWith('intento-1');
     expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
-    expect(nativeText()).toContain('Cadena continua');
+    expect(nativeText()).toContain('Evidencia de la sesión');
+    expect(nativeText()).not.toContain('Cadena continua');
   });
 
   it('does not loop when the attempt is ready but has no events', () => {
@@ -201,6 +237,10 @@ describe('EvidencePanelPageComponent', () => {
   it('locates telemetry references without eager payload reads, clearing filters for a fresh search', () => {
     serviceStub.summaryValue = summary;
     fixture.detectChanges();
+    const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '#evidence-timeline-title',
+    )!;
+    title.scrollIntoView = vi.fn();
     const component = fixture.componentInstance;
     component.onTelemetryReference('../invalid');
     expect(component.highlightEventId()).toBeNull();
@@ -211,8 +251,49 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.highlightEventId()).toBe(eventId);
     expect(component.typeFilter()).toBeNull();
     expect(component.confidenceFilter()).toBeNull();
+    expect(component.chartSelection()).toEqual({ type: null, eventId });
+    expect(component.selectionLabel()).toContain('Evento vinculado');
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('marks');
+    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
     component.onTelemetryReference(eventId);
     expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+  });
+
+  it('keeps the full capture and mark components mounted while switching accessible panels', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+    const timeline = root.querySelector('app-evidence-timeline');
+    const marks = root.querySelector('app-evidence-review-marks');
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(3);
+    expect(root.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
+    const summaryPanel = root.querySelector('#professor-review-panel-summary');
+    expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
+    expect(summaryPanel?.querySelector('generic-disclosure')).toBeNull();
+    expect(summaryPanel?.querySelector('app-evidence-telemetry')).not.toBeNull();
+    expect(
+      Array.from(root.querySelectorAll('.summary-facts dd')).map(node => node.textContent?.trim()),
+    ).toEqual(['1', '3', '0', '0']);
+    expect(root.querySelector('#review-mark-form-title')).not.toBeNull();
+    expect(root.querySelector('.marks__form')?.closest('generic-disclosure')).toBeNull();
+    expect(root.querySelector<HTMLElement>('#professor-review-panel-marks')?.hidden).toBe(true);
+    component.openTab('marks');
+    fixture.detectChanges();
+    expect(root.querySelector('app-evidence-timeline')).toBe(timeline);
+    expect(root.querySelector('app-evidence-review-marks')).toBe(marks);
+    for (const tab of root.querySelectorAll('[role="tab"]')) {
+      const panel = root.querySelector('#' + tab.getAttribute('aria-controls'));
+      expect(panel?.getAttribute('aria-labelledby')).toBe(tab.id);
+    }
+    component.openTab('summary');
+    fixture.detectChanges();
+    expect(root.querySelector('app-evidence-timeline')).toBe(timeline);
+    expect(root.querySelector('app-evidence-review-marks')).toBe(marks);
+    fixture.componentRef.setInput('intentoId', 'intento-2');
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('summary');
   });
 });

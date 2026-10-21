@@ -4,6 +4,7 @@
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
       <generic-empty-state
+        role="status"
         [title]="'teacherCatalog.errorTitle' | t"
         [description]="'teacherCatalog.errorDescription' | t"
       >
@@ -127,7 +128,7 @@
             <div class="intro-grid">
               <generic-select
                 [label]="'contentPage.language' | t"
-                [options]="languageOptions"
+                [options]="languageOptions()"
                 [required]="true"
                 [(value)]="programmingLanguage"
                 [disabled]="fieldsDisabled()"

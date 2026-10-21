@@ -125,3 +125,18 @@ export function englishI18n(extra: Record<string, string> = {}): FakeI18nPort {
 export function provideEnglishI18n(extra: Record<string, string> = {}): Provider {
   return { provide: I18nPort, useValue: englishI18n(extra) };
 }
+
+/**
+ * Provides a port that answers from the real Spanish or English dictionary by its current `lang()`,
+ * for specs that switch the language at runtime with `setLang()`. It starts in Spanish.
+ */
+export function provideSwitchableI18n(): Provider {
+  const es = spanishI18n();
+  const en = englishI18n();
+  class SwitchablePort extends FakeI18nPort {
+    override t(key: string, params?: I18nParams): string {
+      return (this.lang() === 'en' ? en : es).t(key, params);
+    }
+  }
+  return { provide: I18nPort, useValue: new SwitchablePort() };
+}

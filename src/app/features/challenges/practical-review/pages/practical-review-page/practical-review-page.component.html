@@ -2,11 +2,7 @@
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
   <header class="head">
-    <app-back-link
-      [to]="backUrl()"
-      [queryParams]="backQuery()"
-      [label]="'practicalReview.back' | t"
-    />
+    <app-back-link [to]="backUrl()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
     <div class="title-row">
       <generic-title #heading [level]="1" tabindex="-1">
         {{ 'practicalReview.title' | t }}
@@ -14,8 +10,18 @@
       <app-help-hint [topic]="help.review" />
     </div>
     <generic-subtitle>{{ title() }}</generic-subtitle>
-    @if (view() === 'hidden' || view() === 'notCorrected') {
+    @if (isTeacher && !studentNameLoading()) {
+      @if (studentName(); as name) {
+        <p class="muted" data-testid="student-name">{{ name }}</p>
+      } @else {
+        <p class="muted">{{ 'evidencePanel.summary.studentUnavailable' | t }}</p>
+      }
+    }
+    @if (current()) {
       <div class="chips">
+        @if (attemptNumber(); as number) {
+          <span>{{ 'practicalReview.header.attempt' | t: { number } }}</span>
+        }
         @if (stateKey(); as key) {
           <generic-badge tone="neutral">{{ key | t }}</generic-badge>
         }
@@ -23,20 +29,116 @@
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
       </div>
+      @if (headerSubmittedAt(); as when) {
+        <p class="muted">{{ 'practicalReview.delivery.submittedAt' | t }}: {{ when }}</p>
+      }
     }
     <generic-button variant="quiet" size="sm" (click)="reloadResult()">
       {{ 'practicalReview.refresh' | t }}
     </generic-button>
   </header>
 
-  @if (list(); as data) {
-    <app-attempt-timeline
-      [attempts]="data.attempts"
-      [currentId]="attemptId() ?? ''"
-      [challengeId]="challengeId() ?? ''"
-      [courseId]="backUrl() === '/attempts' ? undefined : (current()?.courseId ?? undefined)"
+  @if (current()) {
+    <generic-tabs
+      idPrefix="student-review"
+      [tabs]="tabs()"
+      [activeId]="activeTab()"
+      (activeIdChange)="selectTab($event)"
     />
+    @for (tab of panels(); track tab.id) {
+      <section
+        class="review-panel"
+        role="tabpanel"
+        [id]="'student-review-panel-' + tab.id"
+        [attr.aria-labelledby]="'student-review-tab-' + tab.id"
+        [hidden]="activeTab() !== tab.id"
+        tabindex="0"
+      >
+        <header class="tab-intro">
+          <h2>{{ tab.titleKey | t }}</h2>
+          <p>{{ tab.descriptionKey | t }}</p>
+        </header>
+        @switch (tab.id) {
+          @case ('summary') {
+            @if (view() === 'ready') {
+              <ng-container [ngTemplateOutlet]="scoreSummary" />
+              @if (!isTeacher && reviewMarkData()) {
+                <generic-callout tone="warning" [title]="'practicalReview.tabs.markNotice' | t">
+                  {{ 'practicalReview.tabs.markNoticeBody' | t }}
+                </generic-callout>
+              }
+              <div class="tab-actions">
+                <generic-button variant="primary" (click)="selectTab('review')">
+                  {{ 'practicalReview.tabs.openReview' | t }}
+                </generic-button>
+                @if (hasDelivery()) {
+                  <generic-button variant="secondary" (click)="selectTab('technical')">
+                    {{
+                      (isTeacher
+                        ? 'practicalReview.teacher.openDelivery'
+                        : 'practicalReview.tabs.openTechnical'
+                      ) | t
+                    }}
+                  </generic-button>
+                }
+              </div>
+            }
+          }
+          @case ('review') {
+            @if (!isTeacher) {
+              <ng-container [ngTemplateOutlet]="reviewMarkContent" />
+            }
+            @if (view() === 'ready') {
+              <ng-container [ngTemplateOutlet]="feedbackContent" />
+              <ng-container [ngTemplateOutlet]="evaluationContent" />
+            }
+          }
+          @case ('technical') {
+            @if (view() === 'ready') {
+              <ng-container [ngTemplateOutlet]="codeContent" />
+              <ng-container [ngTemplateOutlet]="runContent" />
+            }
+          }
+          @case ('telemetry') {
+            @if (telemetryOpen()) {
+              @if (attemptId(); as id) {
+                <app-evidence-panel-page [intentoId]="id" [embedded]="true" />
+              }
+            }
+          }
+        }
+        @if (view() === 'hidden' || view() === 'notCorrected') {
+          <generic-empty-state
+            [title]="
+              (view() === 'hidden'
+                ? 'practicalReview.states.hidden.title'
+                : 'practicalReview.states.notCorrected.title'
+              ) | t
+            "
+            [description]="
+              (view() === 'hidden'
+                ? 'practicalReview.states.hidden.body'
+                : 'practicalReview.states.notCorrected.body'
+              ) | t
+            "
+          />
+        }
+      </section>
+    }
   }
+
+  <ng-template #reviewMarkContent>
+    @if (reviewMark.error()) {
+      <generic-callout tone="warning" [title]="'practicalReview.reviewMark.loadError' | t">
+        {{ 'practicalReview.reviewMark.loadErrorBody' | t }}
+        <generic-button variant="secondary" (click)="reviewMark.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <app-review-mark-warning [mark]="reviewMarkData()" />
+    }
+  </ng-template>
 
   @switch (view()) {
     @case ('loading') {
@@ -62,6 +164,7 @@
     }
     @case ('error') {
       <generic-empty-state
+        role="status"
         [title]="'practicalReview.states.error.title' | t"
         [description]="'practicalReview.states.error.body' | t"
       >
@@ -70,25 +173,148 @@
         </generic-button>
       </generic-empty-state>
     }
-    @case ('notCorrected') {
-      <generic-empty-state
-        [title]="'practicalReview.states.notCorrected.title' | t"
-        [description]="'practicalReview.states.notCorrected.body' | t"
-      />
+    @case ('notCorrected') {}
+    @case ('hidden') {}
+    @case ('ready') {}
+  }
+  <ng-template #scoreSummary>
+    @if (attemptsUsed() !== null || attemptsLeft() !== null) {
+      <p class="muted" data-testid="attempts-budget">
+        @if (attemptsUsed() !== null) {
+          {{ 'practicalReview.progress.used' | t: { count: attemptsUsed() ?? 0 } }}
+        }
+        @if (attemptsLeft() !== null) {
+          {{ 'practicalReview.progress.left' | t: { count: attemptsLeft() ?? 0 } }}
+        }
+      </p>
     }
-    @case ('hidden') {
-      <generic-empty-state
-        [title]="'practicalReview.states.hidden.title' | t"
-        [description]="'practicalReview.states.hidden.body' | t"
-      />
-    }
-    @case ('ready') {
-      <div class="title-row">
-        <generic-title [level]="2">{{ 'practicalReview.metrics.label' | t }}</generic-title>
-        <app-help-hint [topic]="help.grade" />
-      </div>
+    <div class="title-row">
+      <generic-title [level]="2">{{ 'practicalReview.metrics.label' | t }}</generic-title>
+      <app-help-hint [topic]="help.grade" />
+    </div>
+    <app-review-metrics
+      [effectiveScore]="attemptScore()"
+      [originalScore]="originalScore()"
+      [verdict]="current()?.verdict ?? null"
+      [quality]="quality()"
+      [technical]="technical()"
+      [late]="late()"
+      [technicalLoading]="correction.isLoading()"
+    />
+  </ng-template>
+  <ng-template #feedbackContent>
+    <section aria-labelledby="technical-title" class="block feedback">
+      <generic-title id="technical-title" [level]="2">
+        {{ 'practicalReview.technical.title' | t }}
+      </generic-title>
+      <p class="muted">{{ 'practicalReview.technical.scope' | t }}</p>
+
+      @if (correction.isLoading() && !correctionData()) {
+        <generic-skeleton variant="text" [lines]="4" />
+      } @else if (correctionFailure(); as failure) {
+        @if (failure === 'unavailable') {
+          <generic-callout tone="info" [title]="'practicalReview.technical.unavailable' | t">
+            {{ 'practicalReview.technical.unavailableBody' | t }}
+          </generic-callout>
+        } @else {
+          <generic-callout tone="danger" [title]="'practicalReview.technical.failed' | t">
+            {{ 'practicalReview.technical.failedBody' | t }}
+            <generic-button action variant="secondary" size="sm" (click)="reloadCorrection()">
+              {{ 'practicalReview.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+      } @else if (correctionData()) {
+        @switch (technical()) {
+          @case ('pending') {
+            <generic-callout tone="info" [title]="'practicalReview.technical.pending' | t">
+              {{ 'practicalReview.technical.pendingBody' | t }}
+            </generic-callout>
+          }
+          @case ('noCompile') {
+            <generic-callout tone="warning" [title]="'practicalReview.technical.noCompile' | t">
+              {{ 'practicalReview.technical.noCompileBody' | t }}
+            </generic-callout>
+          }
+          @case ('error') {
+            <generic-callout tone="warning" [title]="'practicalReview.technical.error' | t">
+              {{ 'practicalReview.technical.errorBody' | t }}
+            </generic-callout>
+          }
+        }
+        @if (evaluatedAt(); as when) {
+          <p class="muted" data-testid="evaluated-at">
+            {{ 'practicalReview.technical.evaluatedAt' | t: { date: when } }}
+          </p>
+        }
+        @if (feedback() === 'legacy') {
+          <div class="legacy">
+            <ul class="legacy-lines">
+              @for (line of legacyLines(); track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+          </div>
+        } @else if (feedback() === 'none') {
+          <p class="muted" data-testid="no-feedback">
+            {{ 'practicalReview.technical.noFeedback' | t }}
+          </p>
+        }
+      }
+      @if (findings().length > 0) {
+        <app-findings-list [groups]="findings()" />
+      }
+    </section>
+  </ng-template>
+
+  <ng-template #codeContent>
+    <section class="block">
+      @if (deliveredAt() || elapsed() || shortSha()) {
+        <dl class="delivery">
+          @if (deliveredAt(); as when) {
+            <div>
+              <dt>{{ 'practicalReview.delivery.submittedAt' | t }}</dt>
+              <dd>{{ when }}</dd>
+            </div>
+          }
+          @if (elapsed(); as span) {
+            <div>
+              <dt>{{ 'practicalReview.delivery.elapsed' | t }}</dt>
+              <dd>{{ span }}</dd>
+            </div>
+          }
+          @if (shortSha(); as sha) {
+            <div>
+              <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
+              <dd class="mono">{{ sha }}</dd>
+            </div>
+          }
+        </dl>
+      }
+      @if (codeOpen()) {
+        <app-submission-code-viewer
+          [(view)]="codeView"
+          [languageCode]="codeLanguage()"
+          [diff]="diffData()"
+          [changesState]="changesState()"
+          [changesFailure]="changesFailure()"
+          [files]="filesList()"
+          [filesState]="codeState()"
+          [filesFailure]="codeFailure()"
+          [selectedPath]="selectedPath()"
+          (selected)="selectFile($event)"
+          (filesNeeded)="filesNeeded.set(true)"
+          (retryChanges)="reloadDiff()"
+          (retryFiles)="reloadFiles()"
+        />
+      }
+    </section>
+  </ng-template>
+
+  <ng-template #evaluationContent>
+    <div class="block">
       <app-review-metrics
-        [countedScore]="countedScore()"
+        mode="details"
         [effectiveScore]="attemptScore()"
         [originalScore]="originalScore()"
         [verdict]="current()?.verdict ?? null"
@@ -97,216 +323,77 @@
         [late]="late()"
         [technicalLoading]="correction.isLoading()"
       />
+      @if (correctionData()) {
+        @if (dimensions().length > 0) {
+          <section aria-labelledby="breakdown-title" class="block">
+            <generic-title id="breakdown-title" [level]="2">
+              {{ 'practicalReview.breakdown.title' | t }}
+            </generic-title>
+            <p class="muted">{{ 'practicalReview.breakdown.scope' | t }}</p>
+            <app-dimension-breakdown [rows]="dimensions()" />
+          </section>
+        }
 
-      <section aria-labelledby="technical-title" class="block feedback">
-        <generic-title id="technical-title" [level]="2">
-          {{ 'practicalReview.technical.title' | t }}
-        </generic-title>
-
-        @if (correction.isLoading() && !correctionData()) {
-          <generic-skeleton variant="text" [lines]="4" />
-        } @else if (correctionFailure(); as failure) {
-          @if (failure === 'unavailable') {
-            <generic-callout tone="info" [title]="'practicalReview.technical.unavailable' | t">
-              {{ 'practicalReview.technical.unavailableBody' | t }}
-            </generic-callout>
+        <section aria-labelledby="rubric-title" class="block">
+          <div class="title-row">
+            <generic-title id="rubric-title" [level]="2">
+              {{ 'practicalReview.rubric.title' | t }}
+            </generic-title>
+            <app-help-hint [topic]="help.technicalRubric" />
+          </div>
+          @if (rubric(); as used) {
+            <app-rubric-used [rubric]="used" />
           } @else {
-            <generic-callout tone="danger" [title]="'practicalReview.technical.failed' | t">
-              {{ 'practicalReview.technical.failedBody' | t }}
-              <generic-button action variant="secondary" size="sm" (click)="reloadCorrection()">
+            <p class="muted" data-testid="rubric-missing">
+              {{ 'practicalReview.rubric.unavailable' | t }}
+            </p>
+          }
+        </section>
+      }
+      <section
+        aria-labelledby="ai-evaluation-title"
+        class="block"
+        [attr.aria-busy]="aiEvaluation.isLoading()"
+      >
+        <div class="title-row">
+          <generic-title id="ai-evaluation-title" [level]="2">
+            {{ 'practicalReview.aiEvaluation.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.aiEvaluation" />
+        </div>
+        @if (detailsOpen()) {
+          @if (aiEvaluation.isLoading()) {
+            <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
+            <generic-skeleton variant="text" [lines]="3" />
+          } @else if (aiEvaluationFailure() === 'unavailable') {
+            <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
+          } @else if (aiEvaluationFailure()) {
+            <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
+              {{ 'practicalReview.aiEvaluation.failedBody' | t }}
+              <generic-button action variant="secondary" size="sm" (click)="aiEvaluation.reload()">
                 {{ 'practicalReview.retry' | t }}
               </generic-button>
             </generic-callout>
+          } @else if (aiEvaluationData(); as evaluation) {
+            <app-ai-evaluation [evaluation]="evaluation" />
+          } @else {
+            <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
           }
-        } @else if (correctionData()) {
-          @switch (technical()) {
-            @case ('pending') {
-              <generic-callout tone="info" [title]="'practicalReview.technical.pending' | t">
-                {{ 'practicalReview.technical.pendingBody' | t }}
-              </generic-callout>
-            }
-            @case ('noCompile') {
-              <generic-callout tone="warning" [title]="'practicalReview.technical.noCompile' | t">
-                {{ 'practicalReview.technical.noCompileBody' | t }}
-              </generic-callout>
-            }
-            @case ('error') {
-              <generic-callout tone="warning" [title]="'practicalReview.technical.error' | t">
-                {{ 'practicalReview.technical.errorBody' | t }}
-              </generic-callout>
-            }
-          }
-          @if (evaluatedAt(); as when) {
-            <p class="muted" data-testid="evaluated-at">
-              {{ 'practicalReview.technical.evaluatedAt' | t: { date: when } }}
-            </p>
-          }
-          @if (feedback() === 'legacy') {
-            <div class="legacy">
-              <ul class="legacy-lines">
-                @for (line of legacyLines(); track $index) {
-                  <li>{{ line }}</li>
-                }
-              </ul>
-            </div>
-          } @else if (feedback() === 'none') {
-            <p class="muted" data-testid="no-feedback">
-              {{ 'practicalReview.technical.noFeedback' | t }}
-            </p>
-          }
-        }
-        @if (findings().length > 0) {
-          <section aria-labelledby="findings-title" class="block">
-            <generic-title id="findings-title" [level]="3">
-              {{ 'practicalReview.findings.title' | t }}
-            </generic-title>
-            <app-findings-list [groups]="findings()" />
-          </section>
         }
       </section>
-
-      <generic-disclosure
-        [title]="'practicalReview.delivery.title' | t"
-        [summary]="'practicalReview.code.disclosure' | t"
-        [(open)]="codeOpen"
-      >
-        <section class="block">
-          @if (deliveredAt() || elapsed() || shortSha()) {
-            <dl class="delivery">
-              @if (deliveredAt(); as when) {
-                <div>
-                  <dt>{{ 'practicalReview.delivery.submittedAt' | t }}</dt>
-                  <dd>{{ when }}</dd>
-                </div>
-              }
-              @if (elapsed(); as span) {
-                <div>
-                  <dt>{{ 'practicalReview.delivery.elapsed' | t }}</dt>
-                  <dd>{{ span }}</dd>
-                </div>
-              }
-              @if (shortSha(); as sha) {
-                <div>
-                  <dt>{{ 'practicalReview.delivery.version' | t }}</dt>
-                  <dd class="mono">{{ sha }}</dd>
-                </div>
-              }
-            </dl>
-          }
-          @if (codeOpen()) {
-            <app-submitted-code
-              [state]="codeState()"
-              [failure]="codeFailure()"
-              [files]="filesList()"
-              [selectedPath]="selectedPath()"
-              (selected)="selectFile($event)"
-              (retry)="reloadFiles()"
-            />
-          }
-        </section>
-      </generic-disclosure>
-
-      <generic-disclosure
-        [title]="'practicalReview.details.title' | t"
-        [summary]="'practicalReview.details.summary' | t"
-        [(open)]="detailsOpen"
-      >
-        <div class="block">
-          <app-review-metrics
-            mode="details"
-            [countedScore]="countedScore()"
-            [effectiveScore]="attemptScore()"
-            [originalScore]="originalScore()"
-            [verdict]="current()?.verdict ?? null"
-            [quality]="quality()"
-            [technical]="technical()"
-            [late]="late()"
-            [technicalLoading]="correction.isLoading()"
-          />
-          @if (attemptsUsed() !== null || attemptsLeft() !== null) {
-            <p class="muted" data-testid="attempts-budget">
-              @if (attemptsUsed() !== null) {
-                {{ 'practicalReview.progress.used' | t: { count: attemptsUsed() ?? 0 } }}
-              }
-              @if (attemptsLeft() !== null) {
-                {{ 'practicalReview.progress.left' | t: { count: attemptsLeft() ?? 0 } }}
-              }
-            </p>
-          }
-          @if (correctionData()) {
-            @if (dimensions().length > 0) {
-              <section aria-labelledby="breakdown-title" class="block">
-                <generic-title id="breakdown-title" [level]="2">
-                  {{ 'practicalReview.breakdown.title' | t }}
-                </generic-title>
-                <p class="muted">{{ 'practicalReview.breakdown.scope' | t }}</p>
-                <app-dimension-breakdown [rows]="dimensions()" />
-              </section>
-            }
-
-            @if (telemetry(); as run) {
-              <section aria-labelledby="telemetry-title" class="block">
-                <generic-title id="telemetry-title" [level]="2">
-                  {{ 'practicalReview.telemetry.title' | t }}
-                </generic-title>
-                <app-run-telemetry [telemetry]="run" />
-              </section>
-            }
-
-            <section aria-labelledby="rubric-title" class="block">
-              <div class="title-row">
-                <generic-title id="rubric-title" [level]="2">
-                  {{ 'practicalReview.rubric.title' | t }}
-                </generic-title>
-                <app-help-hint [topic]="help.technicalRubric" />
-              </div>
-              @if (rubric(); as used) {
-                <app-rubric-used [rubric]="used" />
-              } @else {
-                <p class="muted" data-testid="rubric-missing">
-                  {{ 'practicalReview.rubric.unavailable' | t }}
-                </p>
-              }
-            </section>
-          }
-          <section
-            aria-labelledby="ai-evaluation-title"
-            class="block"
-            [attr.aria-busy]="aiEvaluation.isLoading()"
-          >
-            <div class="title-row">
-              <generic-title id="ai-evaluation-title" [level]="2">
-                {{ 'practicalReview.aiEvaluation.title' | t }}
-              </generic-title>
-              <app-help-hint [topic]="help.aiEvaluation" />
-            </div>
-            @if (detailsOpen()) {
-              @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
-                <generic-skeleton variant="text" [lines]="3" />
-              } @else if (aiEvaluationFailure() === 'unavailable') {
-                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
-              } @else if (aiEvaluationFailure()) {
-                <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
-                  {{ 'practicalReview.aiEvaluation.failedBody' | t }}
-                  <generic-button
-                    action
-                    variant="secondary"
-                    size="sm"
-                    (click)="aiEvaluation.reload()"
-                  >
-                    {{ 'practicalReview.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              } @else if (aiEvaluationData(); as evaluation) {
-                <app-ai-evaluation [evaluation]="evaluation" />
-              } @else {
-                <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>
-              }
-            }
-          </section>
-        </div>
-      </generic-disclosure>
+    </div>
+  </ng-template>
+  <ng-template #runContent>
+    @if (telemetry(); as run) {
+      <section aria-labelledby="telemetry-title" class="block">
+        <generic-title id="telemetry-title" [level]="2">
+          {{ 'practicalReview.telemetry.title' | t }}
+        </generic-title>
+        <p class="muted">{{ 'practicalReview.tabs.runScope' | t }}</p>
+        <app-run-telemetry [telemetry]="run" />
+      </section>
+    } @else {
+      <p class="muted">{{ 'practicalReview.tabs.noRun' | t }}</p>
     }
-  }
+  </ng-template>
 </main>

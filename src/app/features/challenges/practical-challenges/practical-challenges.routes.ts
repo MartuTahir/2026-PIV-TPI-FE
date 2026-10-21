@@ -6,6 +6,7 @@ import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
+import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/attempt-preparing-page.component';
 
 /**
  * Routes for the practical challenges (G05) slice, mounted by the challenges
@@ -21,8 +22,16 @@ import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/pr
  * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
  * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
  * so the authoring pages never add weight to opening an attempt.
+ *
+ * Creating the attempt takes seconds, so the student first lands on `launch/:desafioId`, which
+ * needs no attempt id, and is moved to `attempts/:attemptId` (replacing the entry) when it exists.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
+  {
+    path: 'launch/:desafioId',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    component: AttemptPreparingPageComponent,
+  },
   {
     path: 'attempts/:attemptId',
     title: () => inject(I18nPort).t('practicalReview.title'),
@@ -35,6 +44,18 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
         m => m.EvidencePanelPageComponent,
+      ),
+  },
+  {
+    // The teacher opens the same review as the student, with telemetry as a tab. The mode comes
+    // from this route's data, so a user with both roles still gets the review of the route.
+    path: 'attempts/:attemptId/review',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    canMatch: [permissionGuard('viewAttemptEvidence')],
+    data: { reviewMode: 'teacher' },
+    loadComponent: () =>
+      import('../practical-review/pages/practical-review-page/practical-review-page.component').then(
+        m => m.PracticalReviewPageComponent,
       ),
   },
   {

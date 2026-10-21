@@ -1,4 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,22 +40,27 @@ import {
 import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
 import { evidenceDistribution } from '../../data-access/evidence-dashboard';
 import {
+  evidenceReviewSignals,
+  evidenceReviewSignalTone,
+} from '../../data-access/evidence-review-signals';
+import {
   EVIDENCE_TELEMETRY_CONFIG,
   EVIDENCE_UUID,
   evidenceTelemetryBucketSeconds,
   evidenceTelemetryParams,
   isEvidenceTelemetryRange,
 } from '../../data-access/evidence-telemetry-query';
-import { EvidenceSummary } from '../../evidence-panel.models';
+import { EvidenceSummary, TimelineItem } from '../../evidence-panel.models';
+import { EvidenceLinkedEventsComponent } from '../../ui/evidence-linked-events/evidence-linked-events.component';
 import { evidenceSummaryEndpoint } from '../../evidence-panel.service';
 import { evidenceErrorStatus } from '../../evidence-panel.state';
 import { EvidenceTelemetryChartsComponent } from '../../ui/evidence-telemetry-charts/evidence-telemetry-charts.component';
-import { EvidenceTelemetryContextComponent } from '../../ui/evidence-telemetry-context/evidence-telemetry-context.component';
 
 /** Native rendering shares the ordinary evidence authorization boundary; no iframe or trust bypass. */
 @Component({
   selector: 'app-evidence-telemetry',
   imports: [
+    NgTemplateOutlet,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -66,7 +72,7 @@ import { EvidenceTelemetryContextComponent } from '../../ui/evidence-telemetry-c
     GenericText,
     TPipe,
     EvidenceTelemetryChartsComponent,
-    EvidenceTelemetryContextComponent,
+    EvidenceLinkedEventsComponent,
   ],
   templateUrl: './evidence-telemetry.component.html',
   styleUrl: './evidence-telemetry.component.css',
@@ -79,6 +85,8 @@ export class EvidenceTelemetryComponent {
   private readonly http = this.config.enabled ? inject(HttpGenericService) : null;
   private readonly session = this.config.enabled ? inject(TokenStoreService) : null;
   readonly attemptId = input.required<string>();
+  readonly showReviewSignals = input(true);
+  readonly eventMetadata = input<readonly TimelineItem[]>([]);
   readonly fromTs = input.required<string>();
   readonly toTs = input.required<string>();
   readonly referenceSelected = output<string>();
@@ -91,8 +99,12 @@ export class EvidenceTelemetryComponent {
   );
   readonly draftFrom = linkedSignal(() => this.range().fromTs);
   readonly draftTo = linkedSignal(() => this.range().toTs);
-  readonly calendarFrom = computed(() => this.draftFrom().slice(0, 16));
-  readonly calendarTo = computed(() => this.draftTo().slice(0, 16));
+  readonly calendarFrom = computed(() =>
+    this.draftFrom() ? this.localCalendarValue(new Date(this.draftFrom())) : '',
+  );
+  readonly calendarTo = computed(() =>
+    this.draftTo() ? this.localCalendarValue(new Date(this.draftTo())) : '',
+  );
   readonly calendarDraft = linkedSignal(() => ({
     from: this.timeParts(this.range().fromTs),
     to: this.timeParts(this.range().toTs),
@@ -148,17 +160,29 @@ export class EvidenceTelemetryComponent {
       ? this.telemetry()?.value()
       : undefined,
   );
+  /** Summary flags cover the entire attempt, independently of the chart time range. */
+  readonly reviewSignals = computed(() => {
+    const summary = this.summary();
+    return this.summaryContext() === this.context() &&
+      summary?.status() === 'resolved' &&
+      summary.value()?.attemptId === this.attemptId()
+      ? evidenceReviewSignals(summary.value()?.flags ?? [])
+      : null;
+  });
+  readonly reviewSignalTone = computed(() =>
+    evidenceReviewSignalTone(this.reviewSignals()?.count ?? 0),
+  );
   readonly rangeLabel = computed(() => {
     const format = new Intl.DateTimeFormat(this.i18n.locale(), {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: 'UTC',
     });
     const range = this.range();
     return isEvidenceTelemetryRange(range.fromTs, range.toTs)
-      ? `${format.format(Date.parse(range.fromTs))} – ${format.format(Date.parse(range.toTs))} UTC`
+      ? format.formatRange(new Date(range.fromTs), new Date(range.toTs))
       : this.i18n.t('evidencePanel.telemetry.unknownTime');
   });
+  readonly localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   readonly state = computed(() => {
     if (!this.config.enabled) return 'disabled';
     if (!this.actor()) return 'denied';
@@ -298,21 +322,34 @@ export class EvidenceTelemetryComponent {
   }
 
   setCalendar(boundary: 'from' | 'to', value: string): void {
-    // The picker displays UTC wall time; never reinterpret it in the reviewer's local timezone.
-    const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00.000Z` : '';
+    const parsed = new Date(value);
+    // Read local wall time, reject impossible dates/DST gaps, then send an unambiguous UTC instant.
+    const timestamp =
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) &&
+      Number.isFinite(parsed.getTime()) &&
+      this.localCalendarValue(parsed) === value
+        ? parsed.toISOString()
+        : '';
     (boundary === 'from' ? this.draftFrom : this.draftTo).set(timestamp);
     this.rangeError.set(false);
   }
 
-  private timeParts(timestamp: string): { date: string; hour: string; minute: string } {
+  private timeParts(timestamp: string): { date: string; time: string } {
+    const parsed = new Date(timestamp);
+    if (!Number.isFinite(parsed.getTime())) return { date: '', time: '' };
+    const local = this.localCalendarValue(parsed);
     return {
-      date: timestamp.slice(0, 10),
-      hour: timestamp.slice(11, 13),
-      minute: timestamp.slice(14, 16),
+      date: local.slice(0, 10),
+      time: local.slice(11, 16),
     };
   }
 
-  calendarError(boundary: 'from' | 'to', part: 'date' | 'hour' | 'minute'): string {
+  private localCalendarValue(date: Date): string {
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  calendarError(boundary: 'from' | 'to', part: 'date' | 'time'): string {
     if (!this.rangeError()) return '';
     const value = this.calendarDraft()[boundary][part];
     const valid =
@@ -320,28 +357,21 @@ export class EvidenceTelemetryComponent {
         ? /^\d{4}-\d{2}-\d{2}$/.test(value) &&
           Number.isFinite(Date.parse(`${value}T00:00:00Z`)) &&
           new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
-        : /^\d{1,2}$/.test(value) && Number(value) <= (part === 'hour' ? 23 : 59);
+        : /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
     return valid
       ? ''
-      : this.i18n.t(`evidencePanel.charts.${part === 'date' ? 'rangeError' : part + 'Hint'}`);
+      : this.i18n.t(`evidencePanel.charts.${part === 'date' ? 'rangeError' : 'timeHint'}`);
   }
 
-  setCalendarPart(boundary: 'from' | 'to', part: 'date' | 'hour' | 'minute', value: string): void {
+  setCalendarPart(boundary: 'from' | 'to', part: 'date' | 'time', value: string): void {
     this.calendarDraft.update(draft => ({
       ...draft,
       [boundary]: { ...draft[boundary], [part]: value },
     }));
     const draft = this.calendarDraft()[boundary];
     const valid =
-      /^\d{4}-\d{2}-\d{2}$/.test(draft.date) &&
-      /^\d{1,2}$/.test(draft.hour) &&
-      Number(draft.hour) <= 23 &&
-      /^\d{1,2}$/.test(draft.minute) &&
-      Number(draft.minute) <= 59;
-    this.setCalendar(
-      boundary,
-      valid ? `${draft.date}T${draft.hour.padStart(2, '0')}:${draft.minute.padStart(2, '0')}` : '',
-    );
+      /^\d{4}-\d{2}-\d{2}$/.test(draft.date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(draft.time);
+    this.setCalendar(boundary, valid ? `${draft.date}T${draft.time}` : '');
   }
 
   onRangePreset(id: string): void {

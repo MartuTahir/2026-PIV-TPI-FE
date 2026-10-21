@@ -23,15 +23,6 @@
       [(value)]="description"
     />
 
-    @if (kind() === 'node' && isNew() && isChallengeType()) {
-      <div class="create-challenge">
-        <generic-button variant="secondary" size="sm" (click)="requestNewChallenge()">
-          {{ 'entityEditor.createChallenge' | t }}
-        </generic-button>
-        <p class="field-hint">{{ 'entityEditor.createChallengeHint' | t }}</p>
-      </div>
-    }
-
     <!-- From «Actividad o recurso» the menu already chose the type. -->
     @if (kind() === 'node' && !hideNodeType() && !contentFromMenu()) {
       <generic-select

@@ -37,12 +37,14 @@ describe('LinkedProvidersComponent', () => {
   let host: HTMLElement;
   let toastError: ReturnType<typeof vi.fn>;
   let start: ReturnType<typeof vi.fn>;
+  let unlink: ReturnType<typeof vi.fn>;
   let links: GitProviderLinkView[];
 
   beforeEach(() => {
     links = [];
     toastError = vi.fn();
     start = vi.fn((): Observable<never> => throwError(() => apiError('provider-not-supported')));
+    unlink = vi.fn((): Observable<void> => of(undefined));
 
     TestBed.configureTestingModule({
       imports: [LinkedProvidersComponent],
@@ -54,7 +56,7 @@ describe('LinkedProvidersComponent', () => {
             list: (): Observable<GitProviderLinkView[]> => of(links),
             takeNotice: () => null,
             start,
-            unlink: (): Observable<void> => of(undefined),
+            unlink,
           },
         },
         { provide: ToastService, useValue: { error: toastError, success: vi.fn() } },
@@ -73,10 +75,11 @@ describe('LinkedProvidersComponent', () => {
     return item;
   }
 
-  it('says nothing is linked and offers both providers', () => {
+  it('says nothing is linked and offers every provider', () => {
     expect(host.textContent).toContain('No hay nada vinculado.');
     expect(row('GitHub').textContent).toContain('Vincular');
     expect(row('Bitbucket').textContent).toContain('Vincular');
+    expect(row('GitLab').textContent).toContain('Vincular');
   });
 
   it('toasts and reports a provider that is turned off', () => {
@@ -142,6 +145,102 @@ describe('LinkedProvidersComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('¿Estás seguro de que querés desvincular GitHub?');
+  });
+
+  it('shows the rows in the agreed order: GitHub, Bitbucket, GitLab', () => {
+    const labels = Array.from(host.querySelectorAll('li strong')).map(item =>
+      item.textContent?.trim(),
+    );
+
+    expect(labels).toEqual(['GitHub', 'Bitbucket', 'GitLab']);
+  });
+
+  it('toasts and reports GitLab when it is turned off', () => {
+    const unavailable: string[] = [];
+    fixture.componentInstance.unavailable.subscribe(provider => unavailable.push(provider));
+
+    row('GitLab').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(start).toHaveBeenCalledWith('GITLAB');
+    expect(toastError).toHaveBeenCalledWith('GitLab no está disponible ahora.');
+    expect(unavailable).toEqual(['GITLAB']);
+  });
+
+  it('uses the U8 copy when the GitLab account is already used by another account', () => {
+    start.mockReturnValue(throwError(() => apiError('provider-account-taken')));
+
+    row('GitLab').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith('Este GitLab ya está usado por otra cuenta.');
+  });
+
+  it('uses the U8 copy when this account already has GitLab linked', () => {
+    start.mockReturnValue(throwError(() => apiError('provider-already-linked')));
+
+    row('GitLab').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Ya tenés una cuenta de GitLab vinculada a esta cuenta.',
+    );
+  });
+
+  it('falls back to the generic message for an unexpected GitLab error', () => {
+    start.mockReturnValue(throwError(() => apiError('provider-unavailable')));
+
+    row('GitLab').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith('No pudimos completar la acción. Probá de nuevo.');
+  });
+
+  describe('with a GitLab account linked', () => {
+    beforeEach(() => {
+      links = [{ provider: 'GITLAB', username: 'ada-gl', linkedAt: '2026-01-01T00:00:00Z' }];
+      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      host = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+    });
+
+    it('shows the GitLab username and offers to unlink only that row', () => {
+      expect(row('GitLab').textContent).toContain('ada-gl');
+      expect(row('GitLab').textContent).toContain('Desvincular');
+      expect(row('GitHub').textContent).toContain('No hay nada vinculado.');
+      expect(row('Bitbucket').textContent).toContain('No hay nada vinculado.');
+    });
+
+    it('asks before unlinking GitLab and unlinks it once confirmed', () => {
+      row('GitLab').querySelector('button')?.click();
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('¿Estás seguro de que querés desvincular GitLab?');
+      expect(unlink).not.toHaveBeenCalled();
+
+      const confirm = Array.from(
+        host.querySelectorAll<HTMLButtonElement>(
+          'generic-confirm-modal [role="alertdialog"] button',
+        ),
+      ).find(button => button.textContent?.trim() === 'Desvincular');
+      confirm?.click();
+      fixture.detectChanges();
+
+      expect(unlink).toHaveBeenCalledWith('GITLAB');
+    });
+
+    it('does not unlink when the confirmation is cancelled', () => {
+      row('GitLab').querySelector('button')?.click();
+      fixture.detectChanges();
+
+      const cancel = Array.from(host.querySelectorAll('button')).find(
+        button => button.textContent?.trim() === 'Cancelar',
+      );
+      cancel?.click();
+      fixture.detectChanges();
+
+      expect(unlink).not.toHaveBeenCalled();
+    });
   });
 
   // Keyboard-only pass over the real unlink confirmation (the kit GenericConfirmModal), per the

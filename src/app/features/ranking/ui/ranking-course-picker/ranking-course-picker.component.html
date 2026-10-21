@@ -118,6 +118,7 @@
     @if (total() > pageSize()) {
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           [page]="page()"
           (pageChange)="onPage($event)"
           [total]="total()"

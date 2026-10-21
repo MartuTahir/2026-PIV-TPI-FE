@@ -26,6 +26,7 @@ import {
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   cohortDisplayName,
@@ -80,6 +81,7 @@ interface YearGroup {
   selector: 'app-ranking-course-picker',
   imports: [
     RouterLink,
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
     GenericCard,

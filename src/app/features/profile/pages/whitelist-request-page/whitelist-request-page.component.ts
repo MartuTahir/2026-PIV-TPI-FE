@@ -4,16 +4,16 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericInput,
-  GenericModal,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ProfileService } from '../../data-access/profile.service';
 
 @Component({
@@ -26,8 +26,7 @@ import { ProfileService } from '../../data-access/profile.service';
     GenericInput,
     GenericTextarea,
     GenericTitle,
-    GenericModal,
-    OverlayFocusDirective,
+    GenericCallout,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,6 +38,7 @@ export class WhitelistRequestPageComponent {
   private readonly profileService = inject(ProfileService);
   private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -46,9 +46,7 @@ export class WhitelistRequestPageComponent {
   });
 
   protected readonly loading = signal(false);
-  protected readonly noticeTitle = signal('');
-  protected readonly noticeMessage = signal<string | null>(null);
-  private leaveAfterNotice = false;
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected submit(): void {
     if (this.form.invalid || this.loading()) {
@@ -56,22 +54,19 @@ export class WhitelistRequestPageComponent {
       return;
     }
     this.loading.set(true);
+    this.errorMessage.set(null);
     this.profileService.createWhitelistRequest(this.form.getRawValue()).subscribe({
       next: () => {
         this.loading.set(false);
-        this.openNotice(
+        this.toast.success(
           this.i18n.t('profile.whitelistRequest.sentTitle'),
           this.i18n.t('profile.whitelistRequest.sent'),
-          true,
         );
+        this.location.back();
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        this.openNotice(
-          this.i18n.t('profile.whitelistRequest.errorTitle'),
-          this.requestError(error),
-          false,
-        );
+        this.errorMessage.set(this.requestError(error));
       },
     });
   }
@@ -79,24 +74,6 @@ export class WhitelistRequestPageComponent {
   /** Leaves the form without sending it, back to where the user came from. */
   protected cancel(): void {
     this.location.back();
-  }
-
-  protected onNoticeOpen(open: boolean): void {
-    if (!open) this.closeNotice();
-  }
-
-  protected closeNotice(): void {
-    if (this.noticeMessage() === null) return;
-    const leave = this.leaveAfterNotice;
-    this.leaveAfterNotice = false;
-    this.noticeMessage.set(null);
-    if (leave) this.location.back();
-  }
-
-  private openNotice(title: string, message: string, leave: boolean): void {
-    this.noticeTitle.set(title);
-    this.noticeMessage.set(message);
-    this.leaveAfterNotice = leave;
   }
 
   private requestError(error: unknown): string {

@@ -18,9 +18,9 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../core/i18n';
+
 import {
   RUBRIC_COMMON_STYLE_CHECKS,
-  RUBRIC_OPTIONAL_STYLE_CHECKS,
   RUBRIC_STYLE_CHECKS,
   RubricStyleCheck,
 } from '../../data-access/rubric-authoring.models';
@@ -31,11 +31,6 @@ interface StyleGroup {
   readonly id: 'common' | 'optional';
   readonly checks: readonly RubricStyleCheck[];
 }
-
-const GROUPS: readonly StyleGroup[] = [
-  { id: 'common', checks: RUBRIC_COMMON_STYLE_CHECKS },
-  { id: 'optional', checks: RUBRIC_OPTIONAL_STYLE_CHECKS },
-];
 
 /**
  * Right drawer that explains what the Style dimension evaluates and lets the professor
@@ -82,7 +77,12 @@ export class RubricStyleDialogComponent {
   /** The popup has to close (Apply, Cancel, Escape or the close button). */
   readonly closed = output<void>();
 
-  readonly groups = GROUPS;
+  readonly available = input<readonly RubricStyleCheck[]>(RUBRIC_STYLE_CHECKS);
+  readonly defaults = input<readonly RubricStyleCheck[]>(RUBRIC_COMMON_STYLE_CHECKS);
+  readonly groups = computed<readonly StyleGroup[]>(() => [
+    { id: 'common', checks: this.available().filter(check => this.defaults().includes(check)) },
+    { id: 'optional', checks: this.available().filter(check => !this.defaults().includes(check)) },
+  ]);
 
   /**
    * The choice being edited. It starts over from the page every time the popup opens, not when
@@ -113,7 +113,7 @@ export class RubricStyleDialogComponent {
       const active = new Set(current);
       if (enabled) active.add(check);
       else active.delete(check);
-      return RUBRIC_STYLE_CHECKS.filter(item => active.has(item));
+      return this.available().filter(item => active.has(item));
     });
   }
 

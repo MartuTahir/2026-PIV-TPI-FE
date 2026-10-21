@@ -258,9 +258,18 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('shows a loading status while the first request is pending', async () => {
     await settle();
 
-    const status = host().querySelector('generic-spinner [role="status"]');
-    expect(status?.getAttribute('aria-label')).toBe('Cargando el consumo de IA…');
+    const status = host().querySelector('app-consumption-state [role="status"]');
+    expect(status?.textContent?.trim()).toBe('Cargando el consumo de IA…');
+    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
     expect(host().querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('names the page with a level 1 heading and the chart with a level 2 one', async () => {
+    await settle();
+
+    const page = host().querySelector('#h-timeseries [role="heading"]');
+    expect(page?.getAttribute('aria-level')).toBe('1');
+    expect(host().querySelectorAll('[aria-level="1"]').length).toBe(1);
   });
 
   it('leads with the totals of the range and the change against the previous one', async () => {

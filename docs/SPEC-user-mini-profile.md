@@ -1,21 +1,40 @@
 # Frontend — mini perfil de usuario
 
-Al tocar el nombre de una persona se abre una tarjeta flotante con su mini perfil, con la estética de la plataforma. El backend no se toca: `GET /api/users/profile/{id}/mini` (tpi-users) ya devuelve todo y lo puede leer cualquier rol con sesión, un alumno incluido.
+Al tocar el nombre de una persona se abre una tarjeta flotante con su mini perfil, con la estética de la plataforma. Los datos salen de `GET /api/users/profile/{id}/mini` (tpi-users), que puede leer cualquier rol con sesión, un alumno incluido.
 
 ## Qué muestra
 
-Banner, avatar, nombre y apellido, usuario de GitHub (si lo vinculó), descripción y el botón "Ver perfil" hacia `/profile/public/{id}`. No muestra email, legajo, rol ni estado de la cuenta: la respuesta no los trae. No hay estado en línea, amigos en común ni mensaje directo.
+Banner, avatar, nombre y apellido, usuario de GitHub (si lo vinculó), descripción y el botón "Ver perfil" hacia `/profile/public/{id}`.
+
+Además, los datos del perfil que la persona haya completado. Cada uno se omite si está vacío (nunca se muestra "Sin especificar"):
+
+| Dato             | Cómo se ve                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ubicación        | Una línea con ícono: `Córdoba, Argentina`. Con solo ciudad o solo país, se muestra lo que haya.                                              |
+| Hora local       | En la misma línea, a continuación: `· ahora son las 14:32`. Sin ubicación, la hora ocupa la línea sola.                                      |
+| Lugar de trabajo | Una línea con ícono.                                                                                                                         |
+| Redes            | Fila de íconos (LinkedIn, GitHub, Instagram, sitio web). El nombre de la red y la persona van en el `aria-label`; se abren en pestaña nueva. |
+
+No muestra email, legajo, rol ni estado de la cuenta: la respuesta no los trae. Tampoco la preferencia "mostrar mi email a los integrantes del curso": esa regla gobierna el email, que la tarjeta nunca lleva. No hay estado en línea, amigos en común ni mensaje directo.
+
+Estos datos los ve cualquier persona con sesión, sea cual sea su rol o su curso (decisión de producto).
 
 ## Piezas
 
 | Pieza                      | Lugar                                   | Qué hace                                                                                                                                                               |
 | -------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MiniProfile`              | `core/models/mini-profile.model.ts`     | Forma de la respuesta (camelCase; el interceptor convierte `snake_case`).                                                                                              |
+| `MiniProfile`              | `core/models/mini-profile.model.ts`     | Forma de la respuesta (camelCase; el interceptor convierte `snake_case`). Incluye `country`, `city`, `timeZone`, `workplace` y `socialLinks`.                          |
 | `MiniProfileService`       | `core/services/mini-profile.service.ts` | Pide la tarjeta y la guarda 5 minutos por cuenta. Los pedidos simultáneos comparten una sola llamada. Un pedido fallido se olvida y el próximo intento vuelve a pedir. |
 | `UserMiniProfileComponent` | `shared/ui/user-mini-profile/`          | `app-user-mini-profile`: envuelve `generic-popover`, pide la tarjeta al abrirse y pinta los estados cargando, lista, no disponible (404) y error con reintento.        |
 | `API.miniProfile(id)`      | `core/config/api.config.ts`             | Ruta del endpoint.                                                                                                                                                     |
 
-El servicio vive en `core/services` y no en `features/profile` para que `shared/ui` no dependa de una feature.
+El servicio vive en `core/services` y no en `features/profile` para que `shared/ui` no dependa de una feature. Por la misma razón, lo que la tarjeta comparte con el perfil propio vive fuera de la feature:
+
+| Pieza                        | Lugar                              | Para qué                                                                                         |
+| ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `describeSocialLink`         | `core/utils/social-link.util.ts`   | Clasifica una dirección guardada (LinkedIn, GitHub, Instagram o sitio web) igual que el backend. |
+| `countryName`, `localTimeIn` | `core/utils/profile-place.util.ts` | Nombre del país en el idioma activo y hora actual en una zona IANA.                              |
+| `SocialNetworkIconComponent` | `shared/ui/social-network-icon/`   | Marca de cada red; la usan la tarjeta de datos del perfil y el mini perfil.                      |
 
 ## Cómo se usa
 
@@ -29,7 +48,11 @@ El servicio vive en `core/services` y no en `features/profile` para que `shared/
 - `name` es el nombre que ya muestra la pantalla; nombra el disparador y el panel para lectores de pantalla.
 - Solo se envuelve cuando hay un `userId`. Sin él, se deja el texto como estaba.
 - La tarjeta se pide al abrir, nunca antes: una tabla de 50 filas no hace 50 pedidos.
-- La descripción se corta en 4 líneas con puntos suspensivos; el texto completo está en el perfil público. Así la tarjeta tiene una altura máxima conocida y el popover puede elegir de qué lado abrirse (el estado de carga reserva esa altura).
+- La descripción se corta en 4 líneas con puntos suspensivos; el texto completo está en el perfil público. Así la tarjeta tiene una altura máxima conocida y el popover puede elegir de qué lado abrirse (el estado de carga reserva esa altura: 26 rem, con los datos del perfil incluidos).
+- Para que no se sature, los datos del perfil son una línea corta cada uno y las redes son íconos, no texto. La URL completa queda en el enlace y el nombre de la red en su `aria-label`.
+- La hora local se actualiza cada minuto mientras la tarjeta está abierta y deja de actualizarse al cerrarla.
+- Si el mismo componente pasa a apuntar a otra persona (una fila reutilizada), descarta la tarjeta anterior y, si está abierta, pide la nueva.
+- Los enlaces de redes se dibujan solo si son http(s); cualquier otro esquema (por ejemplo `javascript:`) se descarta.
 
 ## Dónde está integrado
 
@@ -61,7 +84,7 @@ El servicio vive en `core/services` y no en `features/profile` para que `shared/
 ## Pruebas
 
 - `mini-profile.service.spec.ts`: pide la ruta de esa cuenta, reutiliza la tarjeta fresca, una tarjeta por cuenta, vuelve a pedir cuando vence, y olvida un pedido fallido.
-- `user-mini-profile.component.spec.ts`: nombra el disparador, no pide nada antes de abrir, muestra la tarjeta con el enlace a `/profile/public/{id}`, "no disponible" ante 404 y reintento ante otro error.
+- `user-mini-profile.component.spec.ts`: nombra el disparador, no pide nada antes de abrir, muestra la tarjeta con el enlace a `/profile/public/{id}`, "no disponible" ante 404 y reintento ante otro error y reinicio de la tarjeta cuando cambia el `userId`. Con datos del perfil: muestra ubicación, hora local (que avanza con la tarjeta abierta y se detiene al cerrarla) y lugar de trabajo; un enlace por red con su `aria-label`, `target` y `rel`; solo la hora si no hay lugar; omite lo vacío y los esquemas que no son http(s).
 - `channel-message-item.component.spec.ts`: ofrece la tarjeta desde el nombre ajeno, no cuando falta `authorId` ni en la línea propia.
 - Los specs de la tabla de participantes y de seguimiento siguen verdes.
 

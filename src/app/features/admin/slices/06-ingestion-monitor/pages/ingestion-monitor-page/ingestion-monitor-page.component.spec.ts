@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
@@ -104,6 +104,7 @@ describe('IngestionMonitorPageComponent', () => {
       imports: [IngestionMonitorPageComponent],
       providers: [
         { provide: IngestionMonitorService, useValue: serviceStub },
+        provideRouter([]),
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -175,7 +176,9 @@ describe('IngestionMonitorPageComponent', () => {
       'Fecha de Registro',
     );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
+    expect(element().querySelector('.view-head generic-title')?.textContent?.trim()).toBe(
+      'Desafíos',
+    );
     // The "Ingestión" crumb of the top bar is the way back.
     expect(element().textContent).not.toContain('← Temas');
 
@@ -421,38 +424,75 @@ describe('IngestionMonitorPageComponent', () => {
     }
   });
 
-  it('bothViews_loaded_sayWhenTheyWereUpdatedAndThatTheyUpdateEveryMinute', async () => {
+  it('pollingInterval_isConfiguredToFiveSeconds', () => {
+    // GIVEN / WHEN / THEN
+    expect(FRESHNESS_REFRESH_MS).toBe(5_000);
+  });
+
+  it('pageHead_rendersTitleAndDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const overview = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
-    openSource();
-    const detail = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
 
     // THEN
-    expect(overview).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
-    expect(detail).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+    const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
+    const description = element().querySelector('.page-description')?.textContent?.trim();
+    expect(title).toBe('Monitor de datos');
+    expect(description).toContain('Monitoreo en tiempo real');
   });
 
-  it('reloadFails_keepsTheTimeOfTheLastGoodRead', async () => {
-    // GIVEN: the freshness read fine
+  it('render_anyView_namesThePageWithOneLevelOneTitleAndSectionsInLevelTwo', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const before = fixture.componentInstance.updatedAt();
-    expect(before).not.toBeNull();
+    const levels = (): string[] =>
+      Array.from(element().querySelectorAll('[role="heading"]')).map(
+        heading => heading.getAttribute('aria-level') ?? '',
+      );
 
-    // WHEN: a later reload fails
-    freshness.set({ error: new Error('503') });
-    fixture.detectChanges();
+    // THEN: the overview
+    expect(levels()[0]).toBe('1');
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
 
-    // THEN: "Actualizado" stays where it was
-    expect(fixture.componentInstance.updatedAt()).toBe(before);
+    // WHEN: the detail of a source
+    openSource();
+
+    // THEN
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
   });
 
-  it('nothingLoadedYet_saysNoTime', async () => {
-    // GIVEN / WHEN: the first read is still on its way
-    await createFixture({ isLoading: true }, { isLoading: true });
+  it('bothViews_loaded_doNotRenderUpdatedText', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
 
     // THEN
     expect(element().querySelector('.view-updated')).toBeNull();
+
+    openSource();
+    expect(element().querySelector('.view-updated')).toBeNull();
+  });
+
+  it('detailView_rendersAppBackLink_pointingAtTheOverview', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    openSource();
+
+    // THEN: a real link to the overview, not the kit one whose href reloaded the whole app
+    expect(element().querySelector('generic-back-link')).toBeNull();
+    const link = element().querySelector('app-back-link a');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('Temas');
+    expect(link?.getAttribute('href')).toBe('/admin/ingestion');
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {

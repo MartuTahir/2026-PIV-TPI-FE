@@ -37,6 +37,21 @@ export interface CourseRoadmapPatch {
   readonly progressScope?: ProgressScope;
 }
 
+/**
+ * A unit or node of a clone that lost its anchor to Courses: when a roadmap is cloned into another
+ * course, those sections and materials do not exist there, so the teacher has to link them again.
+ */
+export interface UnlinkedItem {
+  readonly type: 'SECTION' | 'NODE';
+  readonly id: string;
+  readonly name: string;
+}
+
+/** Answer of `POST /roadmaps/{id}/clone` (T-71.2): the new roadmap plus what lost its anchor. */
+export interface ClonedRoadmap extends CourseRoadmap {
+  readonly unlinked: readonly UnlinkedItem[];
+}
+
 /** Most characters a roadmap name may have (`RoadmapEntity.NAME_MAX_LENGTH`). */
 export const ROADMAP_NAME_MAX_LENGTH = 120;
 
@@ -59,6 +74,22 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
 /** i18n key (under `courseRoadmaps.errors`) of the message for a backend error code. */
 export function roadmapErrorKey(code: string): string {
   return `courseRoadmaps.errors.${KNOWN_ERRORS[code] ?? 'unknown'}`;
+}
+
+/**
+ * The clone dialog reads some codes differently: the problem is in the target course, not in the
+ * one the teacher is looking at.
+ */
+const CLONE_ERRORS: Readonly<Record<string, string>> = {
+  'roadmap.multiple-not-allowed': 'multipleNotAllowed',
+  'course.archived': 'courseArchived',
+  'course.not-owner': 'notOwner',
+};
+
+/** i18n key of the message for a backend error code of the clone dialog. */
+export function cloneErrorKey(code: string): string {
+  const key = CLONE_ERRORS[code];
+  return key ? `courseRoadmaps.clone.errors.${key}` : roadmapErrorKey(code);
 }
 
 /** Whether the error code says the field the teacher typed is wrong, so it shows at the field. */

@@ -358,6 +358,10 @@ export interface Progress {
   courseCohortId: string;
   xpTotal: number;
   currentLives: number; // PAR-12: max 3
+  /** Current streak of consecutive days with activity (HU-73, T-73.2). */
+  currentStreak: number;
+  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */
+  maxStreak: number;
   nodes: NodeProgress[];
   /** Append-only movements of the mock to mark theory content as read. */
   readingsContent?: ReadingContent[];

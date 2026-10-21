@@ -1,0 +1,71 @@
+import { authoringTemplatePaths, buildAuthoringTemplate } from './authoring-file-templates';
+import {
+  JAVA_LANGUAGE,
+  LANGUAGE_REGISTRY,
+  languageDefinition,
+  monacoLanguageForPath,
+  validLanguageTestPath,
+} from './language-registry';
+
+describe('language registry', () => {
+  it('preserves the Java layout and generated setup bytes', () => {
+    const java = languageDefinition('JAVA');
+    expect(java.mainSource).toBe('src/main/java/ar/edu/utn/Main.java');
+    expect(java.setupPath('test-private', 'HiddenTest')).toBe(
+      'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+    );
+    expect(java.setupContent('readme')).toBe(
+      '# Desafío\n\nCompletá la implementación en `src/main/java/ar/edu/utn/Main.java`.\n',
+    );
+    expect(java.setupContent('pom')).toContain(
+      '<maven.compiler.release>21</maven.compiler.release>',
+    );
+    expect(buildAuthoringTemplate('java', java.mainSource)).toBe(
+      buildAuthoringTemplate('java', java.mainSource, java),
+    );
+  });
+
+  it('owns the JavaScript scaffolding, ESM tests and editor extensions', () => {
+    const javascript = languageDefinition('JAVASCRIPT');
+    expect(javascript.scaffolding.map(file => file.path)).toEqual([
+      'package.json',
+      'README.md',
+      'src/index.js',
+      'visible/index.test.js',
+      'tests/hidden/index.test.js',
+    ]);
+    expect(
+      (JSON.parse(javascript.setupContent('pom')) as { scripts: { test: string } }).scripts.test,
+    ).toBe('vitest run');
+    expect(javascript.setupPath('test-public', 'sum')).toBe('visible/sum.test.js');
+    expect(javascript.setupPath('test-private', 'sum.spec.js')).toBe('tests/hidden/sum.spec.js');
+    expect(javascript.setupContent('test-private')).toContain("'../../src/index.js'");
+    expect(authoringTemplatePaths(javascript)['public-test']).toBe('visible/index.test.js');
+    for (const extension of ['js', 'mjs', 'cjs'])
+      expect(monacoLanguageForPath(`src/index.${extension}`)).toBe('javascript');
+    expect(monacoLanguageForPath('pom.xml')).toBe('xml');
+    expect(monacoLanguageForPath('Main.java')).toBe('java');
+  });
+
+  it('rejects misplaced JavaScript tests and non-test files in test folders', () => {
+    const javascript = LANGUAGE_REGISTRY['JAVASCRIPT'];
+    expect(validLanguageTestPath('src/leak.test.js', javascript)).toBe(false);
+    expect(validLanguageTestPath('visible/helper.js', javascript)).toBe(false);
+    expect(validLanguageTestPath('visible/index.test.mjs', javascript)).toBe(false);
+    expect(validLanguageTestPath('visible/index.spec.js', javascript)).toBe(true);
+    expect(validLanguageTestPath('tests/hidden/index.test.js', javascript)).toBe(true);
+  });
+
+  it('keeps unknown catalog languages readable without Java assumptions', () => {
+    const unknown = languageDefinition('NEW', {
+      ...JAVA_LANGUAGE,
+      code: 'NEW',
+      name: 'New language',
+      defaultFile: 'src/main.new',
+    });
+    expect(unknown.label).toBe('New language');
+    expect(unknown.mainSource).toBe('src/main.new');
+    expect(unknown.monacoId).toBe('plaintext');
+    expect(monacoLanguageForPath('src/main.new')).toBe('plaintext');
+  });
+});

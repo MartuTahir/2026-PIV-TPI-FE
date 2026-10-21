@@ -59,7 +59,14 @@
   color: var(--tpi-danger);
 }
 
+/* Space between the terms disclosure and its checkbox. */
+app-terms-acceptance {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The submit button sits at the right edge of the form. */
 .submit {
-  width: 100%;
+  justify-self: end;
   margin-top: var(--space-2);
 }

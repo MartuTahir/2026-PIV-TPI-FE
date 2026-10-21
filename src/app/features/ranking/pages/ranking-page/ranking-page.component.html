@@ -123,6 +123,7 @@
       </div>
     } @else if (myCourses.error()) {
       <generic-empty-state
+        role="status"
         [title]="'ranking.picker.errorTitle' | t"
         [description]="'ranking.picker.errorBody' | t"
       >
@@ -918,6 +919,7 @@
       @if (filteredLines().length > pageSize) {
         <div class="pagination">
           <generic-pagination
+            appAnnouncePagination
             [(page)]="page"
             [total]="filteredLines().length"
             [pageSize]="pageSize"
@@ -948,6 +950,7 @@
           [row]="sel"
           [total]="total()"
           [gap]="selectedGap()"
+          [streak]="selectedStreakInput()"
           [maxLives]="selectedMaxLives()"
           [order]="currentOrder()"
         />

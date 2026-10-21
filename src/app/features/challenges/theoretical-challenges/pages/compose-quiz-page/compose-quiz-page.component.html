@@ -311,3 +311,14 @@
     <p>{{ 'myQuiz.leave.warning' | t }}</p>
   </generic-confirm-modal>
 }
+
+<!-- HU51 (CI-66): confirm the bank edits that recalculate grades before writing anything. -->
+@if (impact(); as summary) {
+  <app-recalculation-confirm
+    [(open)]="isConfirmOpen"
+    [impact]="summary"
+    [(reason)]="reason"
+    (confirmed)="confirmRecalculation()"
+    (cancelled)="cancelRecalculation()"
+  />
+}
