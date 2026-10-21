@@ -18,6 +18,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import { RichContentComponent } from '../../../../shared/ui/rich-content/rich-content.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionCardAction } from './general-section-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
@@ -33,6 +34,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    RichContentComponent,
     SectionResourcesContainerComponent,
     TPipe,
     forwardRef(() => GeneralSubsectionCardComponent),
@@ -64,7 +66,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
             }
           </div>
           @if (subsection().description) {
-            <div class="subsection-desc" [innerHTML]="subsection().description"></div>
+            <app-rich-content class="subsection-desc" [html]="subsection().description" />
           }
           @if (statsList().length > 0) {
             <div class="subsection-stats">
