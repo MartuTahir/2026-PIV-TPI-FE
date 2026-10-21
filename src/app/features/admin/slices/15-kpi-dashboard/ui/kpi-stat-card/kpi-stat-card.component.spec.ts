@@ -33,6 +33,11 @@ describe('KpiStatCardComponent', () => {
     expect(host().querySelector('.kpi-hint')).toBeNull();
   });
 
+  it('stretches the box of the kit to the height of its cell, so a row of cards is even', () => {
+    expect(getComputedStyle(host()).display).toBe('grid');
+    expect(getComputedStyle(host().querySelector('generic-stat')!).display).toBe('grid');
+  });
+
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }

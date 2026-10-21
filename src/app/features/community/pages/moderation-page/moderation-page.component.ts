@@ -36,6 +36,7 @@ import {
   ModerationTableComponent,
   type ModerationRowEvent,
 } from '../../ui/moderation-table/moderation-table.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Moderation tray of a cohort community: the pending, resolved and dismissed reports of
@@ -56,6 +57,7 @@ import {
   selector: 'app-community-moderation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AnnouncePaginationDirective,
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
@@ -192,6 +194,7 @@ import {
           <!-- Full width on purpose: the approved prototype keeps the pager unwrapped, which
                takes precedence over the centered wrapper of the list-views skill. -->
           <generic-pagination
+            appAnnouncePagination
             [total]="store.total()"
             [noun]="'community.moderation.pagination.noun' | t"
             [showingLabel]="'community.moderation.pagination.showing' | t"

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { MyAttempt } from '../../data-access/my-attempts.models';
 import {
+  AttemptHistoryRow,
   ChallengeAttempt,
   ChallengeAttemptList,
   Correction,
@@ -312,6 +313,37 @@ export function attemptsOfChallenge(
     courseId,
     title: own.find(attempt => attempt.title)?.title ?? null,
     attempts: own.map(toChallengeAttempt).sort(byAttemptOrder),
+  };
+}
+
+/**
+ * Attempts of one challenge from Motor's history of one student, in attempt order. Motor already
+ * filters by challenge, course and student, so this only maps the rows. `null` when there are none.
+ */
+export function historyOfChallenge(
+  rows: readonly AttemptHistoryRow[],
+  courseId: string,
+): ChallengeAttemptList | null {
+  if (rows.length === 0) return null;
+  return {
+    courseId,
+    title: null,
+    attempts: rows.map(toHistoryAttempt).sort(byAttemptOrder),
+  };
+}
+
+function toHistoryAttempt(row: AttemptHistoryRow): ChallengeAttempt {
+  return {
+    attemptId: row.attemptId,
+    attemptNumber: row.attemptNumber,
+    status: row.status,
+    startedAt: row.startedAt,
+    completedAt: row.completedAt,
+    score: row.score,
+    effectiveScore: row.effectiveScore,
+    verdict: row.verdict,
+    closureReason: row.closureReason,
+    late: row.late === true,
   };
 }
 

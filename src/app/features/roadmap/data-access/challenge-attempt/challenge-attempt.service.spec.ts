@@ -479,6 +479,63 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
   });
 
+  it('tells the student to configure the Git provider named by the business code', () => {
+    service.open(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+        params: { provider: 'github' },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(toastError).toHaveBeenLastCalledWith('Debés configurar tu cuenta de GitHub primero.');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(service.opening()).toBe(false);
+  });
+
+  it('never shows a provider value the backend sends without validating it', () => {
+    service.open(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+        params: { provider: '<script>evil</script>' },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(toastError).toHaveBeenLastCalledWith('Debés configurar tu cuenta de Git primero.');
+    expect(toastError).not.toHaveBeenCalledWith(expect.stringContaining('script'));
+  });
+
+  it('falls back to Git when the provider is an inherited object key', () => {
+    service.open(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+        params: { provider: 'constructor' },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(toastError).toHaveBeenLastCalledWith('Debés configurar tu cuenta de Git primero.');
+  });
+
   it('shows any other Motor error once, in our own words and not the server text', () => {
     service.open(theoretical);
     skipTheGate();
@@ -658,6 +715,49 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
     });
 
+    it('explains on the preparing screen that the Git account is missing', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          detail: 'The student has no Git account configured for the course provider',
+          instance: '/api/practical-challenge/attempts',
+          status: 422,
+          title: 'Unprocessable Entity',
+          type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+          code: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+          params: { provider: 'github' },
+          error: 'Unprocessable Entity',
+          message: 'The student has no Git account configured for the course provider',
+          errors: [],
+          timestamp: '2026-10-21T10:48:31Z',
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toBe('Debés configurar tu cuenta de GitHub primero.');
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('keeps the generic refusal when the legacy body carries no business code', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+          title: 'Unprocessable Entity',
+          status: 422,
+          params: { provider: 'github' },
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
+      );
+    });
+
     it('explains a student-not-eligible refusal with the gate reason on the screen', () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
@@ -730,42 +830,39 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     });
 
     it('tells apart an exhausted attempt count (409) from an unavailable service (503)', () => {
-      vi.useFakeTimers();
-      try {
-        service.open(command);
-        httpTesting.expectOne(gateUrl).flush(eligible);
-        httpTesting
-          .expectOne(intentos)
-          .flush(
-            { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
-            { status: 409, statusText: 'Conflict' },
-          );
-        const exhausted = handoff.progress()?.failure;
-        expect(exhausted).toBe('No te quedan intentos disponibles para este desafío.');
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting
+        .expectOne(intentos)
+        .flush(
+          { type: '/errors/attempts-exhausted', title: 'Attempts exhausted', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+      const exhausted = handoff.progress()?.failure;
+      expect(exhausted).toBe('No te quedan intentos disponibles para este desafío.');
 
-        handoff.retry();
-        const unavailableBody = {
-          type: '/errors/service-unavailable',
-          title: 'Service unavailable',
+      handoff.retry();
+      httpTesting.expectOne(intentos).flush(
+        {
+          detail: 'The student identity could not be resolved',
+          instance: '/api/practical-challenge/attempts',
           status: 503,
-          detail: 'upstream said something raw',
-        };
-        // The interceptor retries a 503 once before giving up.
-        httpTesting
-          .expectOne(intentos)
-          .flush(unavailableBody, { status: 503, statusText: 'Service Unavailable' });
-        vi.advanceTimersByTime(1000);
-        httpTesting
-          .expectOne(intentos)
-          .flush(unavailableBody, { status: 503, statusText: 'Service Unavailable' });
+          title: 'Service Unavailable',
+          type: 'https://tpi.utn.frc/errors/identity-unavailable',
+          code: 'SERVICE_UNAVAILABLE',
+          params: { dependency: 'identity' },
+          error: 'Service Unavailable',
+          message: 'The student identity could not be resolved',
+          errors: [],
+          timestamp: '2026-10-21T10:48:30Z',
+        },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
 
-        const unavailable = handoff.progress()?.failure;
-        expect(unavailable).toContain('no responde');
-        expect(unavailable).not.toContain('upstream said something raw');
-        expect(unavailable).not.toBe(exhausted);
-      } finally {
-        vi.useRealTimers();
-      }
+      const unavailable = handoff.progress()?.failure;
+      expect(unavailable).toContain('no responde');
+      expect(unavailable).not.toContain('The student identity could not be resolved');
+      expect(unavailable).not.toBe(exhausted);
     });
 
     it('shows a theoretical node without the preparing screen', () => {

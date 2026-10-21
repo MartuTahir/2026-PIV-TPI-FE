@@ -9,10 +9,14 @@ export interface ProblemDetails {
   instance: string;
   requestId: string;
   retryAfterSeconds?: number;
+  /** Stable backend business code, e.g. `PRACTICAL_STUDENT_GIT_NOT_CONFIGURED`. */
+  code?: string;
   /** Role the account already has. Present on `already-registered-other-role`. */
   currentRole?: string;
   /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */
   reason?: string;
+  /** Extra data some errors carry, e.g. `allowedDomains` on `email-not-whitelisted`. */
+  params?: Record<string, unknown>;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
