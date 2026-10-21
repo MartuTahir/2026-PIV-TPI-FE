@@ -8,7 +8,10 @@ import {
   diffRows,
   hasChange,
   isCreation,
+  isRemoval,
+  removedFieldCount,
   valueText,
+  EMPTY_TEXT,
 } from './audit-diff.view';
 
 function entry(oldValue: unknown, newValue: unknown): AuditEntry {
@@ -214,6 +217,93 @@ describe('audit diff view (S3-15)', () => {
 
     it('diffRows_removalAgainstAPlainValue_isStillAChange', () => {
       expect(diffRows(3, null)).toEqual([{ field: null, before: '3', after: null, changed: true }]);
+    });
+  });
+
+  describe('review of Damián (#878)', () => {
+    it('diffRows_removedObject_listsEveryFieldAsRemoved', () => {
+      // GIVEN an object that was there and is gone
+      const before = { initialLives: 3, maxLives: 5 };
+
+      // WHEN
+      const rows = diffRows(before, null);
+
+      // THEN: one line per key, each one a change with no after
+      expect(rows).toEqual([
+        { field: 'initialLives', before: '3', after: null, changed: true },
+        { field: 'maxLives', before: '5', after: null, changed: true },
+      ]);
+    });
+
+    it('removedFieldCount_removedObject_countsItsFieldsAndIsRemovalTellsIt', () => {
+      // GIVEN
+      const removed = entry({ initialLives: 3, maxLives: 5 }, null);
+
+      // WHEN / THEN
+      expect(isRemoval(removed)).toBe(true);
+      expect(isRemoval(entry(3, 5))).toBe(false);
+      expect(removedFieldCount(removed)).toBe(2);
+      expect(createdFieldCount(entry(null, {}))).toBe(0);
+    });
+
+    it('diffRows_numberAgainstTheSameText_isAChangeShownWithQuotes', () => {
+      // GIVEN 3 and "3", which read the same
+      const before = 3;
+      const after = '3';
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN: the type is part of the change, and the quotes show it
+      expect(rows).toEqual([{ field: null, before: '3', after: '"3"', changed: true }]);
+    });
+
+    it('diffRows_typeChangeInsideAnObject_marksThatField', () => {
+      // GIVEN true against "true" and a list against its text
+      const before = { enabled: true, ids: [1] };
+      const after = { enabled: 'true', ids: '[1]' };
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([
+        { field: 'enabled', before: 'true', after: '"true"', changed: true },
+        { field: 'ids', before: '[1]', after: '"[1]"', changed: true },
+      ]);
+    });
+
+    it('valueText_emptyString_readsAsEmptyQuotes', () => {
+      // GIVEN
+      const empty = '';
+
+      // WHEN
+      const text = valueText(empty);
+
+      // THEN
+      expect(text).toBe(EMPTY_TEXT);
+    });
+
+    it('changeSummary_valueClearedToAnEmptyText_neverEndsInAnArrow', () => {
+      // GIVEN a text parameter left empty
+      const cleared = entry('Recursión', '');
+
+      // WHEN
+      const summary = changeSummary(cleared);
+
+      // THEN
+      expect(summary).toEqual({ before: 'Recursión', after: '""' });
+    });
+
+    it('changeSummary_longValueWithAnEmoji_cutsByCharactersWithoutSplittingIt', () => {
+      // GIVEN 22 letters and an emoji that sits on the cut
+      const long = `${'a'.repeat(22)}🎯🎯🎯`;
+
+      // WHEN
+      const summary = changeSummary(entry(null, long));
+
+      // THEN: 23 whole characters and the ellipsis
+      expect(summary?.after).toBe(`${'a'.repeat(22)}🎯…`);
     });
   });
 });

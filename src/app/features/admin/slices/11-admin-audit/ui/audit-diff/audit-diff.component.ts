@@ -35,6 +35,12 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
       [pageSize]="rows().length"
       [caption]="caption()"
     >
+      <ng-template genericTableCell="field" let-row>
+        <span class="value">{{ row.field }}</span>
+      </ng-template>
+      <ng-template genericTableCell="before" let-row>
+        <span class="value">{{ row.before }}</span>
+      </ng-template>
       <ng-template genericTableCell="after" let-row>
         <span class="after-cell">
           <span class="value">{{ row.after }}</span>

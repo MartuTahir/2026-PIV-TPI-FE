@@ -6299,6 +6299,7 @@
           "parameterChanged": "Parameter change",
           "parameterConfirmed": "Parameter confirmed",
           "parameterDefinitionCreated": "Parameter created",
+          "systemSettingChanged": "System setting changed",
           "adminAssigned": "Administrator added",
           "adminRevoked": "Administrator removed",
           "accessApproved": "Access approved",
@@ -6342,8 +6343,9 @@
           "viewChangeOf": "View change of {{ name }}",
           "viewDetail": "View detail",
           "viewDetailOf": "View detail of {{ name }}",
-          "createdFields": "New record: {{ count }} fields",
+          "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
+          "removedFields": "Removed fields: {{ count }}",
           "createdValue": "New: {{ value }}",
           "removedValue": "Removed: {{ value }}"
         },

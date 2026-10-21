@@ -6300,6 +6300,7 @@
           "parameterChanged": "Cambio de parámetro",
           "parameterConfirmed": "Parámetro confirmado",
           "parameterDefinitionCreated": "Alta de parámetro",
+          "systemSettingChanged": "Cambio de configuración del sistema",
           "adminAssigned": "Alta de administrador",
           "adminRevoked": "Baja de administrador",
           "accessApproved": "Acceso aprobado",
@@ -6343,8 +6344,9 @@
           "viewChangeOf": "Ver cambio de {{ name }}",
           "viewDetail": "Ver detalle",
           "viewDetailOf": "Ver detalle de {{ name }}",
-          "createdFields": "Nuevo registro: {{ count }} campos",
+          "createdFields": "Campos del nuevo registro: {{ count }}",
           "changedFields": "Campos que cambiaron: {{ count }}",
+          "removedFields": "Campos quitados: {{ count }}",
           "createdValue": "Nuevo: {{ value }}",
           "removedValue": "Quitado: {{ value }}"
         },

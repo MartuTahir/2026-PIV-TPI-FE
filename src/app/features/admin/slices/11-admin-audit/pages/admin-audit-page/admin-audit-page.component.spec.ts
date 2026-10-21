@@ -186,7 +186,8 @@ describe('AdminAuditPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
-      expect(page.openChangeSubtitle()).toBe('Cambio de parámetro · 26/09/2026 12:00');
+      // The key goes first: the title is the name, and the filter and the CSV use the key.
+      expect(page.openChangeSubtitle()).toBe('PAR-13 · Cambio de parámetro · 26/09/2026 12:00');
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
 
@@ -511,7 +512,7 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.exporting()).toBe(false);
   });
 
-  it('exportHistory_csv_downloadsTheTableColumnsWithThePayload', async () => {
+  it('exportHistory_csv_downloadsTheTableColumnsWithThePayloadAtTheSys02Hour', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
 
@@ -520,7 +521,8 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(exportService.exportToCsv).toHaveBeenCalledWith(
-      [toAuditExportRow(entry, 'en-US')],
+      // 15:00 UTC is 12:00 in the SYS-02 zone (Córdoba), the hour the table shows.
+      [{ ...toAuditExportRow(entry, 'en-US'), occurredAt: '2026-09-26 12:00:00' }],
       auditExportFileName(),
       AUDIT_CSV_COLUMNS,
     );

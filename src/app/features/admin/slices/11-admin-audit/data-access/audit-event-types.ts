@@ -13,6 +13,11 @@ const EVENT_TYPES: Record<string, { labelKey: string; tone: BadgeTone }> = {
     labelKey: `${AUDIT_KEYS}.events.parameterDefinitionCreated`,
     tone: 'success',
   },
+  // Named so it never shows as a raw code; not offered in the filter groups (S3-16) yet.
+  SYSTEM_SETTING_CHANGED: {
+    labelKey: `${AUDIT_KEYS}.events.systemSettingChanged`,
+    tone: 'gold',
+  },
   ADMIN_ASSIGNED: { labelKey: `${AUDIT_KEYS}.events.adminAssigned`, tone: 'success' },
   ADMIN_REVOKED: { labelKey: `${AUDIT_KEYS}.events.adminRevoked`, tone: 'danger' },
   ACCESS_APPROVED: { labelKey: `${AUDIT_KEYS}.events.accessApproved`, tone: 'success' },
