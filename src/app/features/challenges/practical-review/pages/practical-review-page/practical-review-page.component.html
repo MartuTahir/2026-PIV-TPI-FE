@@ -273,6 +273,7 @@
       }
       @if (codeOpen()) {
         <app-submitted-code
+          [languageCode]="codeLanguage()"
           [state]="codeState()"
           [failure]="codeFailure()"
           [files]="filesList()"

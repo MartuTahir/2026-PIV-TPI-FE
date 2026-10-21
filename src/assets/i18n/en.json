@@ -32,6 +32,8 @@
   "errors": {
     "unexpected": "Something went wrong. Please try again in a moment.",
     "byType": {
+      "unsupported-language": "This challenge language is not enabled. Contact your teaching team to continue.",
+      "workspace-not-configured": "The environment for this language is not configured yet. Contact your teaching team before trying again.",
       "invalid-code": "The code is incorrect or expired.",
       "invalid-link": "The link is invalid or has expired.",
       "not-authenticated": "Your session expired. Sign in again.",
@@ -12347,6 +12349,7 @@
     }
   },
   "attemptLaunch": {
+    "firstLanguageDownload": "The first run downloads the environment for the challenge language and may take a few minutes.",
     "title": "Solve the practical challenge",
     "backToRoadmap": "Back to roadmap",
     "notOpenTitle": "The attempt could not be opened",
@@ -12590,6 +12593,10 @@
         "confirm": "Discard changes"
       }
     }
+  },
+  "practicalLanguages": {
+    "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
+    "workspaceNotConfigured": "The environment for this language is not configured yet. Contact your teaching team before trying again."
   },
   "writeError": {
     "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
@@ -15036,6 +15043,7 @@
     "sealed": "Answer sealed"
   },
   "rubricAuthoring": {
+    "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {
       "open": "View criteria",
       "summary": "{{ active }} of {{ total }} criteria active",
@@ -15165,6 +15173,7 @@
     }
   },
   "practicalAuthoringV2": {
+    "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",
     "expandExplorerShort": "Show explorer",
@@ -15894,6 +15903,7 @@
     }
   },
   "autoGrading": {
+    "languageFileTests": "Edit test files in the public and private test directories for this language.",
     "title": "Execution and limits",
     "tab": "Execution and limits",
     "missingFileTitle": "Configuration not available",

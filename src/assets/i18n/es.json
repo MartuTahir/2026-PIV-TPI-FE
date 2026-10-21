@@ -32,6 +32,8 @@
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
     "byType": {
+      "unsupported-language": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
+      "workspace-not-configured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.",
       "invalid-code": "El código es incorrecto o venció.",
       "invalid-link": "El enlace no es válido o ya venció.",
       "not-authenticated": "Tu sesión expiró. Iniciá sesión de nuevo.",
@@ -12347,6 +12349,7 @@
     }
   },
   "attemptLaunch": {
+    "firstLanguageDownload": "La primera ejecución descarga el entorno del lenguaje del desafío y puede tardar unos minutos.",
     "title": "Resolver el desafío práctico",
     "backToRoadmap": "Volver al roadmap",
     "notOpenTitle": "No se pudo abrir el intento",
@@ -12590,6 +12593,10 @@
         "confirm": "Descartar cambios"
       }
     }
+  },
+  "practicalLanguages": {
+    "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
+    "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
   },
   "writeError": {
     "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
@@ -15036,6 +15043,7 @@
     "sealed": "Respuesta sellada"
   },
   "rubricAuthoring": {
+    "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
       "open": "Ver criterios",
       "summary": "{{ active }} de {{ total }} criterios activos",
@@ -15165,6 +15173,7 @@
     }
   },
   "practicalAuthoringV2": {
+    "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",
     "expandExplorerShort": "Mostrar explorador",
@@ -15894,6 +15903,7 @@
     }
   },
   "autoGrading": {
+    "languageFileTests": "Los tests se editan como archivos en las carpetas públicas y privadas del lenguaje.",
     "title": "Ejecución y límites",
     "tab": "Ejecución y límites",
     "missingFileTitle": "Configuración no disponible",

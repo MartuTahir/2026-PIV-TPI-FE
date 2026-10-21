@@ -130,7 +130,7 @@ export class ChallengeAuthoringService {
    * resolve the Git configuration of the challenge template, using the cohort
    * when present and falling back to the course. The challenge type is the one
    * the professor chose in the authoring screen (Motor does not carry the
-   * practical modality); the language stays Java. The call is idempotent: a
+   * practical modality); absent language keeps the legacy Java contract. The call is idempotent: a
    * challenge that already exists is answered as it is.
    * @param challengeId challenge identifier carried by the hand-off
    * @param courseId course the professor is authoring the challenge for
@@ -144,12 +144,14 @@ export class ChallengeAuthoringService {
     courseId: string,
     type: ChallengeType,
     courseCohortId?: string,
+    language?: string,
   ): Observable<PracticalChallengeResponse> {
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
       courseId,
       type,
       ...(courseCohortId ? { courseCohortId } : {}),
+      ...(language ? { language } : {}),
     });
   }
 

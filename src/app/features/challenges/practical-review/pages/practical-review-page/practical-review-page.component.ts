@@ -257,6 +257,12 @@ export class PracticalReviewPageComponent {
     return this.technicalId();
   });
   readonly files = this.service.files(this.filesId);
+  readonly codeChallenge = this.service.challenge(() =>
+    this.filesId() ? (this.challengeId() ?? undefined) : undefined,
+  );
+  readonly codeLanguage = computed(() =>
+    this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
+  );
 
   readonly correctionData = computed(() => {
     const value = this.correction.hasValue() ? this.correction.value() : undefined;

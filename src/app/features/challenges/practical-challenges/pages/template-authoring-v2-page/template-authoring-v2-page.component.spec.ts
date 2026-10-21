@@ -20,6 +20,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
@@ -116,6 +117,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    setLanguage: vi.fn(),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -262,6 +264,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
@@ -1855,5 +1858,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const afterSwitchInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
       ?.componentInstance as AutoGradingPageComponent | undefined;
     expect(afterSwitchInstance).toBe(initialInstance);
+  });
+  it('opens a JavaScript template with its source selected and uses its test templates', () => {
+    challenge.language = 'JAVASCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'package.json', content: '{}' },
+        { path: 'src/index.js', content: 'export const answer = 42;' },
+        { path: 'visible/index.test.js', content: 'test' },
+        { path: 'tests/hidden/index.spec.js', content: 'test' },
+      ]);
+      const page = fixture.componentInstance;
+      expect(page.selectedPath()).toBe('src/index.js');
+      expect(page.languageForPath('src/index.js')).toBe('javascript');
+      page.beginCreation('template');
+      page.chooseTemplate('private-test');
+      page.newName.set('addition.test.js');
+      page.createEntry();
+      expect(
+        page.draftFiles().find(file => file.path === 'tests/hidden/addition.test.js')?.content,
+      ).toContain("'../../src/index.js'");
+    } finally {
+      challenge.language = 'JAVA';
+    }
   });
 });
