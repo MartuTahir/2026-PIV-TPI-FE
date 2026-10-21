@@ -37,7 +37,7 @@ describe('TrustedDevicesSettingsService', () => {
     expect(PARAMETERS_EDITED_IN_SETTINGS).toContain(TRUSTED_DEVICES_PARAMETER_KEY);
   });
 
-  it('settingResource_parameterAnswer_readsTheDevicesAndTheVersion', async () => {
+  it('settingResource_parameterAnswer_readsTheDevices', async () => {
     // GIVEN
     const resource = TestBed.runInInjectionContext(() => service.settingResource());
     TestBed.tick();
@@ -56,7 +56,7 @@ describe('TrustedDevicesSettingsService', () => {
 
     // THEN
     expect(resource.hasValue()).toBe(true);
-    expect(resource.value()).toEqual({ devices: 5, version: 2 });
+    expect(resource.value()).toEqual({ devices: 5 });
   });
 
   it('settingResource_valueOutOfRange_endsInErrorInsteadOfShowingIt', async () => {
@@ -77,7 +77,7 @@ describe('TrustedDevicesSettingsService', () => {
     expect(resource.hasValue()).toBe(false);
   });
 
-  it('update_newValue_putsItWithAnIdempotencyKeyAndReadsTheNewVersion', () => {
+  it('update_newValue_putsItWithAnIdempotencyKeyAndReturnsTheSentValue', () => {
     // GIVEN
     let result: unknown;
 
@@ -90,17 +90,38 @@ describe('TrustedDevicesSettingsService', () => {
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ value: 3, reason: '' });
     expect(req.request.headers.get('Idempotency-Key')).toBeTruthy();
-    expect(result).toEqual({ devices: 3, version: 3 });
+    expect(result).toEqual({ devices: 3 });
+  });
+
+  it('update_unreadableSuccessBody_stillReportsTheSaveAsDone', () => {
+    // GIVEN
+    let result: unknown;
+    let failure: unknown;
+
+    // WHEN
+    service.update(7).subscribe({
+      next: value => (result = value),
+      error: (error: unknown) => (failure = error),
+    });
+    http.expectOne('/api/backoffice/parameters/PAR-27').flush('not json at all');
+
+    // THEN
+    expect(failure).toBeUndefined();
+    expect(result).toEqual({ devices: 7 });
   });
 
   it('update_zero_sendsZeroToTurnTheFeatureOff', () => {
+    // GIVEN
+    let result: unknown;
+
     // WHEN
-    service.update(0).subscribe();
+    service.update(0).subscribe(value => (result = value));
     const req = http.expectOne('/api/backoffice/parameters/PAR-27');
     req.flush({ key: 'PAR-27', value: 0, version: 4 });
 
     // THEN
     expect(req.request.body).toEqual({ value: 0, reason: '' });
+    expect(result).toEqual({ devices: 0 });
   });
 });
 
@@ -108,18 +129,16 @@ describe('toTrustedDevicesSetting', () => {
   it.each([0, 1, 5, 10])('accepts %d devices', devices => {
     expect(toTrustedDevicesSetting({ key: 'PAR-27', value: devices, version: 1 })).toEqual({
       devices,
-      version: 1,
     });
   });
 
   it.each([
-    ['below the range', { value: -1, version: 1 }],
-    ['above the range', { value: 11, version: 1 }],
-    ['a fraction', { value: 5.5, version: 1 }],
-    ['text', { value: '5', version: 1 }],
-    ['null', { value: null, version: 1 }],
+    ['below the range', { value: -1 }],
+    ['above the range', { value: 11 }],
+    ['a fraction', { value: 5.5 }],
+    ['text', { value: '5' }],
+    ['null', { value: null }],
     ['a missing value', { version: 1 }],
-    ['a missing version', { value: 5 }],
     ['a body that is not an object', 'x'],
     ['an empty body', null],
   ])('rejects %s', (_label, raw) => {

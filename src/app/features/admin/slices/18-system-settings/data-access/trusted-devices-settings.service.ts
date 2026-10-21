@@ -11,31 +11,29 @@ import { MAX_TRUSTED_DEVICES } from './system-settings-form';
 /** Registry key of the maximum of trusted devices, owned by Backoffice and read by Users (T01). */
 export const TRUSTED_DEVICES_PARAMETER_KEY = 'PAR-27';
 
-/** How many trusted devices each user can have (0 turns the feature off) and its version. */
+/** How many trusted devices each user can have (0 turns the feature off). */
 export interface TrustedDevicesSetting {
   devices: number;
-  version: number;
 }
 
 /**
- * Reads the answer of `GET`/`PUT /backoffice/parameters/PAR-27` (`key`, `value`, `version`, plus
- * metadata that is ignored). A value that is not a whole number from 0 to 10 throws, so the
- * resource ends in error instead of showing a number the backend would never store.
+ * Reads the answer of `GET /backoffice/parameters/PAR-27` (`key`, `value`, plus metadata that is
+ * ignored). A value that is not a whole number from 0 to 10 throws, so the resource ends in error
+ * instead of showing a number the backend would never store.
  */
 export function toTrustedDevicesSetting(raw: unknown): TrustedDevicesSetting {
-  const { value, version } = (raw ?? {}) as { value?: unknown; version?: unknown };
+  const { value } = (raw ?? {}) as { value?: unknown };
   if (
     typeof value !== 'number' ||
     !Number.isInteger(value) ||
     value < 0 ||
-    value > MAX_TRUSTED_DEVICES ||
-    typeof version !== 'number'
+    value > MAX_TRUSTED_DEVICES
   ) {
     throw new Error(
       `${TRUSTED_DEVICES_PARAMETER_KEY} answered a value outside 0..${MAX_TRUSTED_DEVICES}`,
     );
   }
-  return { devices: value, version };
+  return { devices: value };
 }
 
 /**
@@ -59,10 +57,16 @@ export class TrustedDevicesSettingsService {
     );
   }
 
-  /** Saves a new maximum (ADMIN only); 400 when it is outside 0..10. */
+  /**
+   * Saves a new maximum (ADMIN only); 400 when it is outside 0..10.
+   *
+   * The backend validates the value before saving it, so a 2xx answer means the sent number is
+   * the one stored. The body is not read back: an unreadable 2xx must not fail a save that already
+   * happened. Concurrency is last-write-wins, because the PUT carries no expected version.
+   */
   update(devices: number): Observable<TrustedDevicesSetting> {
     return this.mutation
       .update(TRUSTED_DEVICES_PARAMETER_KEY, { value: devices, reason: '' })
-      .pipe(map(toTrustedDevicesSetting));
+      .pipe(map((): TrustedDevicesSetting => ({ devices })));
   }
 }

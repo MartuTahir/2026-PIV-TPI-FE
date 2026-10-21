@@ -720,7 +720,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (this.trustedDevicesDirty() && trustedDevices !== null) {
       requests.push(
         this.trustedDevicesService.update(trustedDevices).pipe(
-          // The answer carries the new version, so it replaces the stored value as is.
+          // The saved value is the one sent, so it replaces the stored value as is.
           tap(saved => this.trustedDevicesSetting.set(saved)),
           map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),
           catchError((error: unknown) =>

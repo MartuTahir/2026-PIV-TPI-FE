@@ -58,9 +58,9 @@ describe('SystemSettingsPageComponent', () => {
   let trustedUpdate: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5, version: 1 });
+    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
-    trustedUpdate = vi.fn((devices: number) => of({ devices, version: 2 }));
+    trustedUpdate = vi.fn((devices: number) => of({ devices }));
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     parametersService = {
@@ -671,7 +671,7 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(trustedUpdate.mock.calls).toEqual([[3]]);
-      expect(trustedStored()).toEqual({ devices: 3, version: 2 });
+      expect(trustedStored()).toEqual({ devices: 3 });
       expect(trustedDevicesInput().value).toBe('3');
       expect(toast.success).toHaveBeenCalled();
       expect(element.textContent).toContain('Guardado a las');
@@ -783,6 +783,39 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(toast.warning).toHaveBeenCalled();
       expect(group().textContent).toContain('El servidor no aceptó este valor.');
+    });
+
+    it('shows the generic message and keeps the value when the server fails unexpectedly', async () => {
+      trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+
+      expect(trustedDevicesInput().value).toBe('4');
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBe('true');
+      expect(group().textContent).toContain('No se pudo guardar este valor.');
+    });
+
+    it('keeps the maximum saved when another setting is rejected while it is applied', async () => {
+      const applied = settings.update.bind(settings);
+      settings.update = <K extends SystemSettingKey>(
+        key: K,
+        value: SystemSettingValueMap[K],
+      ): Observable<TypedSystemSetting<K>> =>
+        key === 'SYS-02'
+          ? throwError(() => new HttpErrorResponse({ status: 400 }))
+          : applied(key, value);
+      choose(selects()[1], 'UTC');
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+      button('Aplicar a toda la plataforma').click();
+      await settle();
+
+      expect(trustedUpdate.mock.calls).toEqual([[4]]);
+      expect(trustedDevicesInput().value).toBe('4');
+      expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
+      expect(toast.warning).toHaveBeenCalled();
     });
 
     it('drops the edit and its problem when the changes are discarded', () => {
@@ -952,6 +985,14 @@ describe('SystemSettingsPageComponent', () => {
       'admin.settings.errors.network',
     );
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+
+  it('falls back to the generic message for a status without its own message', () => {
+    for (const status of [404, 409, 500]) {
+      expect(saveErrorKey(new HttpErrorResponse({ status }))).toBe(
+        'admin.settings.errors.unexpected',
+      );
+    }
   });
 
   describe('parameter creation drawer integration', () => {

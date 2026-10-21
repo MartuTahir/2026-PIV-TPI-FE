@@ -215,7 +215,10 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
   return errors;
 }
 
-/** Most trusted devices a user can have (PAR-27); 0 turns the feature off. */
+/**
+ * Most trusted devices a user can have (PAR-27); 0 turns the feature off. Copied by hand from the
+ * `validation_rules` seeded by backoffice `V43__par27_trusted_devices_max.sql`: change both together.
+ */
 export const MAX_TRUSTED_DEVICES = 10;
 
 /** The number of trusted devices typed in the form, or null when it is not a whole 0..10. */
