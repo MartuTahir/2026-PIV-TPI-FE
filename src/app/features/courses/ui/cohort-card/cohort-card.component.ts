@@ -188,6 +188,19 @@ export class CohortCardComponent {
     }
   }
 
+  /** The whole card opens the course, except clicks on its own controls. */
+  onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (
+      target?.closest(
+        'a, button, generic-button, generic-dropdown, input, select, textarea, [role="dialog"], [role="menu"]',
+      )
+    ) {
+      return;
+    }
+    this.onViewCohort();
+  }
+
   toggleTeam(): void {
     this.teamExpanded.update(expanded => !expanded);
   }

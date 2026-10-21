@@ -223,6 +223,21 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
+    it('opens the course when clicking anywhere on the card but not on its buttons', () => {
+      fixture.componentRef.setInput('cohort', mockCohortActive);
+      fixture.detectChanges();
+
+      let views = 0;
+      component.viewCohort.subscribe(() => (views += 1));
+
+      const card = compiled.querySelector<HTMLElement>('.cohort-card');
+      card?.querySelector<HTMLElement>('h2')?.click();
+      expect(views).toBe(1);
+
+      card?.querySelector<HTMLElement>('generic-button')?.click();
+      expect(views).toBe(1);
+    });
+
     it('emits openRoadmap when clicking the "Modo Aventura" button', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();

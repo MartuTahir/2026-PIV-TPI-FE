@@ -10,6 +10,7 @@
     role="article"
     [attr.aria-labelledby]="'cohort-title-' + cohort().id"
     (keydown.enter)="onCardEnter($event)"
+    (click)="onCardClick($event)"
   >
     <header class="tile-head">
       <div class="header-main">
@@ -57,6 +58,7 @@
     role="article"
     [attr.aria-labelledby]="'cohort-title-' + cohort().id"
     (keydown.enter)="onCardEnter($event)"
+    (click)="onCardClick($event)"
   >
     <div class="row-head">
       <div class="row-title-group">
@@ -184,6 +186,7 @@
     role="article"
     [attr.aria-labelledby]="'cohort-title-' + cohort().id"
     (keydown.enter)="onCardEnter($event)"
+    (click)="onCardClick($event)"
   >
     <header class="tile-head">
       <div class="header-main">
