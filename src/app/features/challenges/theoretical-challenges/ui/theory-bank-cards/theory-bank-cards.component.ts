@@ -91,15 +91,31 @@ interface BankCard {
       :host {
         display: block;
         min-width: 0;
+        container-type: inline-size;
       }
 
+      /*
+       * 1, 2 or 4 columns, never 3 or 5: a page holds 8 questions, so every row comes out full.
+       */
       .cards {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-4);
         margin: 0;
         padding: 0;
         list-style: none;
+      }
+
+      @container (min-width: 34rem) {
+        .cards {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @container (min-width: 68rem) {
+        .cards {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
       }
 
       .cards > li {
@@ -114,9 +130,9 @@ interface BankCard {
         outline-offset: 2px;
       }
 
+      /* A grid host stretches the kit's card to the height of the row, so a row lines up. */
       generic-card {
-        display: block;
-        height: 100%;
+        display: grid;
       }
 
       .card {
@@ -148,14 +164,24 @@ interface BankCard {
         font-weight: 600;
       }
 
-      /* The statement is the button that opens the question: it wraps like a title. */
-      .card-open {
+      /*
+       * The statement is the button that opens the question: it reads like a title, in the text
+       * colour, and shows it is clickable with the underline on hover and the focus ring.
+       */
+      .card-title .card-open {
         display: block;
         height: auto;
         padding: 0;
+        color: var(--tpi-text);
+        font-weight: 600;
         text-align: start;
+        text-decoration: none;
         white-space: normal;
         overflow-wrap: anywhere;
+      }
+
+      .card-title .card-open:hover {
+        text-decoration: underline;
       }
 
       .card-categories {
