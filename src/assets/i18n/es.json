@@ -2708,7 +2708,17 @@
       "sendSecondary": "Enviar al secundario",
       "sentTo": "Te enviamos el enlace a {{ email }}.",
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
-      "httpError": "No pudimos enviar el enlace"
+      "httpError": "No pudimos enviar el enlace",
+      "title": "Recuperar contraseña",
+      "subtitle": "Te enviamos un enlace para restablecerla",
+      "emailValid": "Ingresá un email válido.",
+      "emailRequired": "Ingresá tu email.",
+      "successTitle": "Revisá tu email",
+      "successText": "Si el email está registrado, vas a recibir un enlace para restablecer tu contraseña. Es válido por 15 minutos y de un solo uso.",
+      "backToLogin": "Volver a iniciar sesión",
+      "errorTitle": "No pudimos enviar el enlace",
+      "sending": "Enviando enlace",
+      "send": "Enviar enlace"
     },
     "google": {
       "or": "o",
@@ -2739,6 +2749,43 @@
         "text": "Vas a salir de tu cuenta. Podés volver a iniciar sesión cuando quieras.",
         "confirm": "Cerrar sesión"
       }
+    },
+    "resendActivation": {
+      "title": "Reenviar activación",
+      "subtitle": "Te mandamos un nuevo enlace a tu email",
+      "email": "Email",
+      "emailValid": "Ingresá un email válido.",
+      "emailRequired": "Ingresá tu email.",
+      "successText": "Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.",
+      "backToLogin": "Volver a iniciar sesión",
+      "sending": "Enviando…",
+      "send": "Reenviar enlace"
+    },
+    "resetPassword": {
+      "title": "Nueva contraseña",
+      "newPassword": "Nueva contraseña",
+      "passwordRequirements": "La contraseña no cumple los requisitos indicados.",
+      "passwordHint": "Mínimo 12 caracteres, con mayúscula, minúscula y número.",
+      "confirmPassword": "Confirmar contraseña",
+      "passwordMismatch": "Las contraseñas no coinciden.",
+      "successTitle": "Contraseña actualizada",
+      "successText": "Tu contraseña fue actualizada. Ya podés iniciar sesión.",
+      "login": "Iniciar sesión",
+      "updating": "Actualizando contraseña…",
+      "submit": "Restablecer contraseña"
+    },
+    "changePassword": {
+      "sessionNoticeTitle": "Tu sesión se cerrará",
+      "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual. Vas a tener que volver a iniciar sesión.",
+      "currentPassword": "Contraseña actual",
+      "currentPasswordRequired": "Ingresá tu contraseña actual.",
+      "newPassword": "Nueva contraseña",
+      "passwordRequirements": "La contraseña no cumple los requisitos indicados.",
+      "passwordHint": "Mínimo 12 caracteres, con mayúscula, minúscula y número.",
+      "confirmPassword": "Confirmar nueva contraseña",
+      "passwordMismatch": "Las contraseñas no coinciden.",
+      "updating": "Cambiando contraseña…",
+      "submit": "Cambiar contraseña"
     }
   },
   "profile": {

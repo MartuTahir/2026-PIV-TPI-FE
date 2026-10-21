@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../password-strength/password-strength';
 
@@ -38,6 +39,7 @@ function passwordsMatch(group: {
     PasswordStrength,
     GenericProgress,
     GenericText,
+    TPipe,
   ],
   templateUrl: './change-password-form.component.html',
   styleUrl: './change-password-form.component.css',

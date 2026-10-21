@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 
@@ -37,6 +38,7 @@ function passwordsMatch(group: {
     GenericProgress,
     GenericText,
     GenericTitle,
+    TPipe,
   ],
   templateUrl: './reset-password-page.component.html',
   styleUrl: './reset-password-page.component.css',
