@@ -3,12 +3,12 @@
 } @else if (termsResource.error()) {
   <generic-callout tone="danger">{{ 'termsAcceptance.loadError' | t }}</generic-callout>
 } @else if (termsResource.value(); as doc) {
-  @if (!summaryInside()) {
+  @if (!summaryInside() && !compact()) {
     <p class="change-summary">{{ doc.changeSummary }}</p>
   }
   <generic-disclosure
     [title]="disclosureTitle()"
-    [summary]="'termsAcceptance.viewFullSummary' | t"
+    [summary]="compact() ? '' : ('termsAcceptance.viewFullSummary' | t)"
     [(open)]="expanded"
   >
     @if (summaryInside()) {

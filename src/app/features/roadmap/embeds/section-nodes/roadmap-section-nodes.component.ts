@@ -20,6 +20,8 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { filter, take } from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -44,8 +46,6 @@ import type { Challenge } from '../../../challenges/types/challenge-response';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
-  NODE_EDITOR_DRAFT_STATE_KEY,
-  type NodeEditorDraft,
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import {
   type ChallengePoolCatalog,
@@ -66,6 +66,7 @@ import type {
   PrerequisiteMode,
   RuleGroup,
   RuleNode,
+  Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import {
@@ -361,14 +362,13 @@ export class RoadmapSectionNodesComponent {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
     });
-    // The challenge creation opened from this unit's node editor comes back here: a created
-    // challenge becomes its node, a cancelled one reopens the editor as it was.
+    // The challenge creation opened from this unit comes back here: a created challenge becomes
+    // its node.
     effect(() => {
       const unit = this.unit();
       if (unit) {
         untracked(() => {
           this.assignCreatedChallenge(unit.id);
-          this.reopenNodeEditor(unit.id);
         });
       }
     });
@@ -1101,14 +1101,68 @@ export class RoadmapSectionNodesComponent {
     });
   }
 
+  /** A click is waiting for the Courses sync: further clicks are dropped instead of queued. */
+  private readonly ensuringUnit = signal(false);
+
   /**
-   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it offers, for a
-   * new node of the unit (a theoretical challenge to start with). Nothing to do until the section
-   * is a unit of the roadmap.
+   * Runs `onReady` with the unit of the section. A section that is not a unit yet waits for the
+   * Courses sync to mirror it: units only come from Courses, never from here, so a subsection or a
+   * name shared by two units never gets a unit of its own. Still missing after the sync, an error.
+   */
+  private ensureUnit(onReady: (unit: Section) => void): void {
+    const unit = this.unit();
+    if (unit) {
+      onReady(unit);
+      return;
+    }
+    if (this.ensuringUnit()) return;
+    this.ensuringUnit.set(true);
+    this.store.syncSections({ quiet: true });
+    // The sync is one HTTP call: it always settles, so the flag is always released.
+    toObservable(this.store.sectionSync, { injector: this.injector })
+      .pipe(
+        filter(s => s.status !== 'syncing'),
+        take(1),
+      )
+      .subscribe(sync => {
+        this.ensuringUnit.set(false);
+        const synced = this.unit();
+        if (synced) onReady(synced);
+        // A failed sync says why; a sync that went through just has no unit with this name.
+        else
+          this.feedback.error(
+            sync.status === 'error' ? sync.message : this.i18n.t('roadmapNodes.unitMissing'),
+          );
+      });
+  }
+
+  /**
+   * «Añadir contenido → Agregar desafío» of the section: the node dialog, with everything it
+   * offers, for a new node of the unit (a theoretical challenge to start with).
    */
   addChallenge(): void {
-    const unit = this.unit();
-    if (unit) this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
+    this.ensureUnit(unit =>
+      this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading'),
+    );
+  }
+
+  /**
+   * «Añadir contenido → Crear desafío» of the section: takes the teacher to the challenge authoring
+   * form. On the way back, the created challenge becomes a node of this unit.
+   */
+  createChallenge(): void {
+    this.ensureUnit(unit => {
+      const cohortId = this.store.courseCohortId();
+      void this.router.navigate(['/challenges', 'new'], {
+        queryParams: {
+          origin: 'course',
+          ...(cohortId ? { courseCohortId: cohortId } : {}),
+          ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
+          nodeUnitId: unit.id,
+          returnUrl: this.router.url,
+        },
+      });
+    });
   }
 
   /**
@@ -1246,28 +1300,6 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Opens the challenge creation form filled with what the node editor holds. Once the challenge
-   * is created, the form comes back to this page and the node is created with it.
-   */
-  onCreateChallenge(sectionId: string, r: EditorResult): void {
-    const returnUrl = this.router.url;
-    this.cancelEditing();
-    void this.router.navigate(['/challenges', 'new'], {
-      queryParams: {
-        title: r.title || null,
-        description: r.description || null,
-        difficulty: r.difficulty ?? null,
-        origin: 'course',
-        courseCohortId: this.store.courseCohortId(),
-        nodeUnitId: sectionId,
-        // Only to reopen the editor as it was on cancel; it does not fix the form's modality.
-        nodeChallengeType: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
-        returnUrl,
-      },
-    });
-  }
-
-  /**
    * Creates the node of a challenge authored from this unit's editor: its id travels in the history
    * state when the author leaves the authoring flow, and the rest is read from the Motor. The state
    * is cleared first, so a reload never creates it twice, and a node that already has that
@@ -1321,23 +1353,6 @@ export class RoadmapSectionNodesComponent {
         this.ownChallenges.set({ PRACTICAL: failed, THEORETICAL: failed });
       },
     });
-  }
-
-  /** Reopens the node editor the teacher left to create a challenge and then cancelled. */
-  private reopenNodeEditor(unitId: string): void {
-    const state = this.location.getState() as Record<string, unknown> | null;
-    const draft = state?.[NODE_EDITOR_DRAFT_STATE_KEY] as NodeEditorDraft | undefined;
-    if (!state || draft?.nodeUnitId !== unitId) return;
-    const { [NODE_EDITOR_DRAFT_STATE_KEY]: _consumed, ...rest } = state;
-    this.location.replaceState(this.location.path(true), '', rest);
-    this.newNode(
-      unitId,
-      draft.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-      'roadmapNodes.newChallengeHeading',
-    );
-    this.editing.update(e =>
-      e ? { ...e, title: draft.title, description: draft.description } : e,
-    );
   }
 
   /** Closes the editor discarding the Motor retries preview. */

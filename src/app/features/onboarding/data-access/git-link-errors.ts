@@ -1,7 +1,7 @@
 import { ProblemDetails } from '../../../core/models/problem-details.model';
 
 /**
- * U8 wire contract for the GitHub email mismatch (see
+ * U8 wire contract for the provider email mismatch (GitHub, Bitbucket and GitLab) (see
  * `docs/invitaciones/workers/reports/u8-report.md`, "Contrato exacto del error
  * para el front"): the backend answers 409 `github-email-mismatch` with the
  * provider, the GitHub username and both emails already masked. The case
@@ -42,14 +42,17 @@ export function githubEmailMismatchOf(
 /**
  * "El GitHub @usuario tiene el mail X, pero tu cuenta usa Y. Cambiá el mail
  * principal verificado de tu GitHub (o usá otra cuenta de GitHub) y reintentá".
+ * The same copy serves Bitbucket and GitLab through `providerLabel`.
  */
-export function githubEmailMismatchMessage(details: GithubEmailMismatch): string {
-  const advice =
-    'Cambiá el mail principal verificado de tu GitHub (o usá otra cuenta de GitHub) y reintentá.';
+export function githubEmailMismatchMessage(
+  details: GithubEmailMismatch,
+  providerLabel = 'GitHub',
+): string {
+  const advice = `Cambiá el mail principal verificado de tu ${providerLabel} (o usá otra cuenta de ${providerLabel}) y reintentá.`;
   if (!details.providerUsername || !details.providerEmail || !details.accountEmail) {
-    return `El mail de tu GitHub no coincide con el de tu cuenta. ${advice}`;
+    return `El mail de tu ${providerLabel} no coincide con el de tu cuenta. ${advice}`;
   }
-  return `El GitHub @${details.providerUsername} tiene el mail ${details.providerEmail}, pero tu cuenta usa ${details.accountEmail}. ${advice}`;
+  return `El ${providerLabel} @${details.providerUsername} tiene el mail ${details.providerEmail}, pero tu cuenta usa ${details.accountEmail}. ${advice}`;
 }
 
 /** U8: this account already has an active link for that provider. */

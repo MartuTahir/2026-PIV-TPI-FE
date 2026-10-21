@@ -69,6 +69,7 @@ import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -106,6 +107,7 @@ import { MaterialAccessComponent } from '../../ui/material-access/material-acces
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
@@ -167,6 +169,7 @@ const CAMERA_KEYS: Record<string, View> = {
     LevelHudComponent,
     Icon3dComponent,
     InventoryHudComponent,
+    StreakComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -174,9 +177,18 @@ const CAMERA_KEYS: Record<string, View> = {
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
+   * payload the world already loads. 0 while the progress is not available, so the flame stays
+   * inactive instead of breaking the HUD.
+   */
+  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
+  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
+  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   private port = inject(RoadmapDataPort);
   private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
@@ -190,6 +202,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
+  readonly opening = this.challengeAttempts.opening;
+  /** The tower button waits, except to come back to the attempt this very tower is creating. */
+  isChallengeLocked(nodeId: string): boolean {
+    return this.challengeAttempts.isLocked(nodeId);
+  }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly document = inject(DOCUMENT);
@@ -929,8 +947,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.loading.set(false);
         this.worldReady.set(true);
       })
-      .catch(e => {
-        this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
+      .catch((e: unknown) => {
+        this.logger.error('Failed to load the 3D world', e);
+        this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
       });
   }
@@ -1417,7 +1436,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         courseId: this.aid(),
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
-        challengeName: activity.name,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,

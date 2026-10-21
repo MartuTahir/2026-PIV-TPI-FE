@@ -222,11 +222,6 @@ export class EntityEditorDialogComponent {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
-  /**
-   * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (title, description and node type); the modality is still chosen in the form.
-   */
-  readonly createChallenge = output<EditorResult>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -771,16 +766,6 @@ export class EntityEditorDialogComponent {
 
   /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
-
-  /** Hands the current choices to the challenge creation form; nothing is saved here. */
-  requestNewChallenge(): void {
-    if (!this.isChallengeType()) return;
-    this.createChallenge.emit({
-      title: this.title().trim(),
-      description: this.description().trim(),
-      nodeType: this.nodeType(),
-    });
-  }
 
   save(): void {
     if (!this.canSave()) return;

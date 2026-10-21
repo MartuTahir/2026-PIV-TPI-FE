@@ -19,7 +19,7 @@
   />
 } @else {
   @if (challengeNodes().length) {
-    <ul class="challenge-list">
+    <ul class="challenge-list" [attr.aria-busy]="opening()">
       @for (node of challengeNodes(); track node.id) {
         <li>
           <span class="node-icon" aria-hidden="true">
@@ -30,7 +30,7 @@
               class="node-title-link"
               variant="link"
               size="sm"
-              [disabled]="opening()"
+              [disabled]="isChallengeLocked(node.id)"
               (click)="openChallenge(node)"
             >
               {{ node.name }}
@@ -43,6 +43,12 @@
       }
     </ul>
   }
+  <!-- Always mounted so assistive technology hears the opening announcement. -->
+  <p class="challenge-status" role="status" data-testid="challenge-opening">
+    @if (opening()) {
+      {{ 'attemptPreparing.opening' | t }}
+    }
+  </p>
   <app-section-resource-list
     [contents]="contents()"
     [isLoading]="contentsResource.isLoading()"
