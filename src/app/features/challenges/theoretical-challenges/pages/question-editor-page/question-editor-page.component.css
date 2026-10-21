@@ -2,15 +2,11 @@
   display: block;
 }
 
-/* Same fixed frame as the quiz composition: the whole question fits the window. */
+/* The page scrolls as a whole: it lives under the course header, so a fixed frame overflowed. */
 .question-editor-container {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  height: calc(100vh - 7.5rem);
-  max-height: calc(100vh - 7.5rem);
-  box-sizing: border-box;
-  overflow: hidden;
 }
 
 /* Header: a single line */
@@ -34,34 +30,28 @@
   margin-left: auto;
 }
 
-/* Form: the two columns fill the space between the header and the actions */
 .editor-form {
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: 0;
-}
-
-.editor-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
 }
 
 .editor-body > app-theory-item-form {
   height: auto;
 }
 
-/* Footer Actions */
+/* The actions stay at the bottom of the window however long the question is. */
 .form-actions-footer {
-  flex: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
   border-top: 2px solid var(--tpi-border);
-  padding-top: 0.75rem;
+  padding-block: 0.75rem;
+  background: var(--tpi-bg);
 }
 
 /* Cancel on the left, the saving actions on the right. */

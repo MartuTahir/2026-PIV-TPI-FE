@@ -50,7 +50,7 @@
 
     <!-- Main Editor Form -->
     <form #editorForm class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
-      <!-- Header above and actions below stay in sight; a long column scrolls on its own. -->
+      <!-- The actions below stick to the bottom of the window while the form scrolls. -->
       <div class="editor-body">
         <!-- One round per question created in a row: a new round builds the form again, blank. -->
         @for (round of [formRound()]; track round) {
