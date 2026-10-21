@@ -16,12 +16,12 @@ export const routes: Routes = [
   {
     path: 'o/:slug',
     loadChildren: () =>
-      import('./core/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
+      import('./features/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
   },
   {
     path: 'platform',
     loadChildren: () =>
-      import('./core/organization/organization.routes').then(m => m.PLATFORM_ROUTES),
+      import('./features/organization/platform.routes').then(m => m.PLATFORM_ROUTES),
   },
   // ── Auth (public, guest-only and gate screens; guards live in AUTH_ROUTES) ─
   {

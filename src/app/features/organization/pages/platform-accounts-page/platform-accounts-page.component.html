@@ -1,0 +1,259 @@
+<main class="page" aria-labelledby="platform-accounts-title">
+  <header class="page-header">
+    <div>
+      <h1 id="platform-accounts-title">{{ 'organization.platformAccounts.title' | t }}</h1>
+      <p>{{ 'organization.platformAccounts.description' | t }}</p>
+    </div>
+  </header>
+
+  @if (canManage()) {
+    <section class="invite-section" aria-labelledby="platform-invite-title">
+      <h2 id="platform-invite-title">{{ 'organization.platformAccounts.createTitle' | t }}</h2>
+      <p>{{ 'organization.platformAccounts.createDescription' | t }}</p>
+      @if (defaultPack(); as pack) {
+        <generic-callout tone="info" [title]="'organization.platformAccounts.defaultPackTitle' | t">
+          <div class="default-pack-summary">
+            <generic-badge tone="success">
+              {{ 'organization.permissions.defaultBadge' | t }}
+            </generic-badge>
+            <p>
+              {{
+                'organization.platformAccounts.defaultPackDescription' | t: { pack: packName(pack) }
+              }}
+            </p>
+          </div>
+        </generic-callout>
+      }
+      <form class="invite-form" (submit)="createAccount(); $event.preventDefault()">
+        <generic-input
+          name="firstNames"
+          autocomplete="given-name"
+          [label]="'organization.platformAccounts.firstNamesLabel' | t"
+          [value]="firstNames()"
+          (valueChange)="firstNames.set($event)"
+          [error]="nameError() ? (nameError() | t) : ''"
+          [disabled]="creating()"
+          [required]="true"
+        />
+        <generic-input
+          name="lastNames"
+          autocomplete="family-name"
+          [label]="'organization.platformAccounts.lastNamesLabel' | t"
+          [value]="lastNames()"
+          (valueChange)="lastNames.set($event)"
+          [error]="lastNameError() ? (lastNameError() | t) : ''"
+          [disabled]="creating()"
+          [required]="true"
+        />
+        <generic-input
+          name="email"
+          type="email"
+          autocomplete="email"
+          [label]="'organization.platformAccounts.emailLabel' | t"
+          [value]="email()"
+          (valueChange)="email.set($event)"
+          [error]="emailError() ? (emailError() | t) : ''"
+          [disabled]="creating()"
+          [required]="true"
+        />
+        <generic-button type="submit" variant="primary" [disabled]="creating()">
+          {{
+            (creating()
+              ? 'organization.platformAccounts.creating'
+              : 'organization.platformAccounts.createAction'
+            ) | t
+          }}
+        </generic-button>
+      </form>
+      @if (createdAccount(); as account) {
+        <generic-callout tone="success" [title]="'organization.platformAccounts.createdTitle' | t">
+          <p>
+            {{ 'organization.platformAccounts.createdDescription' | t: { email: account.email } }}
+          </p>
+          <p class="password-warning">{{ 'organization.platformAccounts.passwordOneTime' | t }}</p>
+          <code class="temporary-password" tabindex="0">{{ account.temporaryPassword }}</code>
+          <p>{{ 'organization.platformAccounts.mustChangePassword' | t }}</p>
+          <generic-button action variant="secondary" (click)="dismissCredential()">
+            {{ 'organization.platformAccounts.dismissCredential' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (createError(); as error) {
+        <generic-callout
+          tone="danger"
+          [title]="'organization.platformAccounts.createErrorTitle' | t"
+        >
+          {{ error | t }}
+        </generic-callout>
+      }
+    </section>
+  }
+
+  <section class="account-section" aria-labelledby="account-list-title">
+    <div class="list-heading">
+      <div>
+        <h2 #listHeading id="account-list-title" tabindex="-1">
+          {{ 'organization.platformAccounts.listTitle' | t }}
+        </h2>
+        <p>{{ 'organization.platformAccounts.listDescription' | t }}</p>
+      </div>
+      @if (canRead() && page.hasValue() && !page.error()) {
+        <generic-view-toggle
+          [groupLabel]="'organization.platformAccounts.view.groupLabel' | t"
+          [cardsLabel]="'organization.platformAccounts.view.cards' | t"
+          [cardsTitle]="'organization.platformAccounts.view.cardsTitle' | t"
+          [listLabel]="'organization.platformAccounts.view.list' | t"
+          [listTitle]="'organization.platformAccounts.view.listTitle' | t"
+          [mode]="view()"
+          (modeChange)="onViewChange($event)"
+        />
+      }
+    </div>
+
+    @if (!canRead()) {
+      <generic-empty-state
+        [title]="'organization.platformAccounts.readDeniedTitle' | t"
+        [description]="'organization.platformAccounts.readDeniedDescription' | t"
+      />
+    } @else if (page.error()) {
+      <generic-empty-state
+        [title]="'organization.platformAccounts.errorTitle' | t"
+        [description]="'organization.platformAccounts.errorDescription' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="retry()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (!page.hasValue()) {
+      <div class="loading-list" [attr.data-view]="view()" aria-busy="true">
+        <span class="visually-hidden">{{ 'organization.platformAccounts.loading' | t }}</span>
+        @for (item of skeletonItems; track item) {
+          <generic-skeleton [variant]="view() === 'cards' ? 'card' : 'text'" aria-hidden="true" />
+        }
+      </div>
+    } @else if (items().length === 0 && pageIndex() > 0) {
+      <generic-empty-state
+        [title]="'organization.platformAccounts.pageOutOfRangeTitle' | t"
+        [description]="'organization.platformAccounts.pageOutOfRangeDescription' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="setPage(0)">
+          {{ 'organization.platformAccounts.firstPage' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (items().length === 0) {
+      <generic-empty-state
+        [title]="'organization.platformAccounts.emptyTitle' | t"
+        [description]="'organization.platformAccounts.emptyDescription' | t"
+      />
+    } @else {
+      <div class="result-region">
+        <p class="visually-hidden" role="status">{{ pageSummary() }}</p>
+        @if (lifecycleSuccess(); as successKey) {
+          <generic-callout
+            tone="success"
+            [title]="'organization.platformAccounts.actionComplete' | t"
+          >
+            {{ successKey | t }}
+          </generic-callout>
+        }
+        @if (lifecycleError(); as error) {
+          <generic-callout tone="danger" [title]="'organization.platformAccounts.actionFailed' | t">
+            {{ error | t }}
+          </generic-callout>
+        }
+
+        <ul
+          class="account-list"
+          [class.cards]="view() === 'cards'"
+          [class.rows]="view() === 'list'"
+          [attr.aria-label]="'organization.platformAccounts.listLabel' | t"
+        >
+          @for (account of items(); track account.id) {
+            <li>
+              <generic-content-card
+                [title]="account.email"
+                [subtitle]="'organization.platform.navigation.label' | t"
+                [layout]="view() === 'cards' ? 'card' : 'row'"
+                [headingLevel]="3"
+              >
+                <span detail>
+                  <generic-badge [tone]="statusTone(account)">
+                    {{ statusLabel(account) }}
+                  </generic-badge>
+                  <span class="created-at">
+                    {{ 'organization.platformAccounts.createdAt' | t }}
+                    {{ account.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </span>
+                </span>
+                <div footer class="account-actions">
+                  @if (canReadAccess()) {
+                    <a
+                      genericButton
+                      variant="secondary"
+                      [routerLink]="['/platform/accounts', account.id, 'access']"
+                    >
+                      {{ 'organization.platformAccounts.manageAccess' | t }}
+                    </a>
+                  }
+                  @if (canManage()) {
+                    <generic-button
+                      [variant]="account.status === 'ACTIVE' ? 'danger' : 'primary'"
+                      [disabled]="mutatingAccountId() !== null"
+                      (click)="requestStatusChange(account)"
+                    >
+                      {{
+                        (mutatingAccountId() === account.id
+                          ? 'organization.platformAccounts.updating'
+                          : account.status === 'ACTIVE'
+                            ? 'organization.platformAccounts.suspendAction'
+                            : 'organization.platformAccounts.reactivateAction'
+                        ) | t
+                      }}
+                    </generic-button>
+                  }
+                </div>
+              </generic-content-card>
+            </li>
+          }
+        </ul>
+
+        @if (totalPages() > 1 || pageSizeOptions.length > 0) {
+          <div class="pagination">
+            <generic-pagination
+              [page]="pageIndex()"
+              (pageChange)="setPage($event)"
+              [pageSize]="pageSize()"
+              (pageSizeChange)="setPageSize($event)"
+              [pageSizeOptions]="pageSizeOptions"
+              [total]="totalItems()"
+              [noun]="'organization.platformAccounts.noun' | t"
+              [summaryText]="pageSummary()"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+            />
+          </div>
+        }
+      </div>
+    }
+
+    @if (suspendConfirmationOpen()) {
+      <generic-confirm-modal
+        [(open)]="suspendConfirmationOpen"
+        [title]="
+          'organization.platformAccounts.suspendConfirmTitle'
+            | t: { name: suspendTarget()?.email ?? '' }
+        "
+        [message]="'organization.platformAccounts.suspendConfirmDescription' | t"
+        [confirmLabel]="'organization.platformAccounts.confirmSuspend' | t"
+        [cancelLabel]="'common.actions.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmSuspend()"
+      />
+    }
+  </section>
+</main>

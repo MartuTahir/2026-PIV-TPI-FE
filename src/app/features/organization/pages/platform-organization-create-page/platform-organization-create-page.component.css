@@ -1,0 +1,110 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-6);
+  width: min(100%, 52rem);
+  margin: 0 auto;
+  padding: var(--space-6);
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.page-header > div {
+  display: grid;
+  gap: var(--space-3);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--fs-h1);
+}
+
+.page-header p {
+  color: var(--tpi-text-secondary);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.brand-editor,
+.domain-editor {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.brand-editor h2,
+.domain-editor h2 {
+  margin: 0;
+  font-size: var(--fs-h2);
+}
+
+.domain-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.domain-unrestricted {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.invitation-details {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+}
+
+.invitation-details > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.invitation-details dt {
+  color: var(--tpi-text-secondary);
+}
+
+.invitation-details dd {
+  margin: 0;
+}
+
+@media (width <= 40rem) {
+  .page {
+    padding: var(--space-4);
+  }
+
+  .page-header {
+    flex-direction: column;
+  }
+
+  .form-actions {
+    justify-content: stretch;
+  }
+
+  .domain-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

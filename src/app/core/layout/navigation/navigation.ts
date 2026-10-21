@@ -123,6 +123,42 @@ function backofficeGroupItems(can: (capability: Capability) => boolean): NavItem
     }));
 }
 
+/** Platform destinations filtered by the capabilities granted to the platform account. */
+export function platformNavigation(can: (capability: Capability) => boolean): RoleNavigation {
+  const items: readonly { item: NavItem; capability: Capability }[] = [
+    {
+      item: {
+        path: '/platform',
+        labelKey: 'organization.platform.navigation.organizations',
+        icon: 'home',
+        excludes: ['/platform/accounts', '/platform/permissions', '/platform/access-denied'],
+      },
+      capability: 'readPlatformOrganizations',
+    },
+    {
+      item: {
+        path: '/platform/accounts',
+        labelKey: 'organization.platform.navigation.accounts',
+        icon: 'users',
+      },
+      capability: 'readPlatformAccounts',
+    },
+    {
+      item: {
+        path: '/platform/permissions',
+        labelKey: 'organization.platform.navigation.permissions',
+        icon: 'sliders',
+      },
+      capability: 'readPlatformAccess',
+    },
+  ];
+
+  return {
+    primary: items.filter(({ capability }) => can(capability)).map(({ item }) => item),
+    secondary: [],
+  };
+}
+
 /** Everything the Backoffice offers, for a role that may open it all. */
 const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
 

@@ -35,7 +35,12 @@ import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import { injectCurrentUrl, navigationForRole, primaryRole } from '../navigation/navigation';
+import {
+  injectCurrentUrl,
+  navigationForRole,
+  platformNavigation,
+  primaryRole,
+} from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -392,7 +397,9 @@ export class MainLayoutComponent {
 
   /** The session gets its regular destinations and every Backoffice group its permissions allow. */
   protected readonly navigation = computed(() => {
-    if (this.isPlatform()) return { primary: [], secondary: [] };
+    if (this.isPlatform()) {
+      return platformNavigation(capability => this.permissions.can(capability));
+    }
     const role = primaryRole(this.tokenStore.roles());
     return navigationForRole(role, capability => this.permissions.can(capability));
   });

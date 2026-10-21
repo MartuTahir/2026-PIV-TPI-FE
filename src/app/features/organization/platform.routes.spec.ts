@@ -1,0 +1,37 @@
+import '@angular/compiler';
+
+import { describe, expect, it } from 'vitest';
+
+import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
+import { PLATFORM_ROUTES } from './platform.routes';
+
+describe('platform feature routes', () => {
+  const root = PLATFORM_ROUTES.find(route => route.path === '');
+  const rootChildren = root?.children ?? [];
+  const shell = rootChildren.find(
+    route => route.path === '' && route.component === MainLayoutComponent,
+  );
+  const pages = shell?.children ?? [];
+
+  it('keeps the access-denied route and platform sign-in outside the authenticated layout', () => {
+    expect(root?.canActivate).toBeDefined();
+    expect(rootChildren.find(route => route.path === 'access-denied')?.canActivate).toBeDefined();
+    expect(rootChildren.some(route => route.path === '' && route.loadChildren)).toBe(true);
+  });
+
+  it('mounts the organization directory, creation, detail, account access, and permissions screens', () => {
+    expect(shell?.canActivate).toBeDefined();
+    expect(pages.map(route => route.path)).toEqual([
+      'organizations/new',
+      'organizations/:organizationId',
+      'accounts/:accountId/access',
+      'accounts',
+      'permissions',
+      '',
+    ]);
+    expect(pages.find(route => route.path === 'accounts/:accountId/access')?.data?.['scope']).toBe(
+      'platform',
+    );
+    expect(pages.find(route => route.path === 'permissions')?.data?.['scope']).toBe('platform');
+  });
+});
