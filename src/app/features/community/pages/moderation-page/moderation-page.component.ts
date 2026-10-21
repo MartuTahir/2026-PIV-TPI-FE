@@ -136,7 +136,8 @@ import {
             (valueChange)="onSearchChange($event)"
             (keydown.enter)="onSearchSubmit(searchInput())"
           />
-          <p class="moderation-search-feedback" role="status">{{ searchFeedback() }}</p>
+          <!-- Only for screen readers: the search state is announced, never shown under the field. -->
+          <p class="moderation-search-feedback tpi-sr-only" role="status">{{ searchFeedback() }}</p>
         </div>
 
         <generic-tabs

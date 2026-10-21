@@ -31,13 +31,6 @@
   width: min(100%, 30rem);
 }
 
-.moderation-search-feedback {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  text-align: center;
-}
-
 .moderation-panel {
   display: block;
 }

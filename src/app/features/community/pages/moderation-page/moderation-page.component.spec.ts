@@ -532,6 +532,18 @@ describe('ModerationPageComponent', () => {
     );
   });
 
+  it('announces the search only to screen readers, never as text under the field', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
+    fixture.detectChanges();
+
+    search('duplicado');
+
+    const feedback = host.querySelector('.moderation-search-feedback');
+    expect(feedback?.getAttribute('role')).toBe('status');
+    expect(feedback?.classList.contains('tpi-sr-only')).toBe(true);
+  });
+
   it('searches a short term when the moderator presses Enter', () => {
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
