@@ -1,0 +1,69 @@
+<generic-confirm-modal
+  [(open)]="open"
+  [title]="'theoryBankUi.impact.title' | t"
+  [confirmLabel]="'theoryBankUi.impact.confirm' | t"
+  [cancelLabel]="'theoryBankUi.impact.cancel' | t"
+  destructive
+  (confirmed)="confirmed.emit()"
+  (cancelled)="cancelled.emit()"
+>
+  <generic-callout tone="warning" [live]="false" [title]="'theoryBankUi.impact.attention' | t">
+    <p class="impact-warning">{{ warning() }}</p>
+  </generic-callout>
+
+  @if (impact().requeuedAnswers > 0) {
+    <p class="impact-queue">
+      {{ count('requeued', impact().requeuedAnswers) }}
+    </p>
+  }
+
+  @if (showQuestions()) {
+    <section class="impact-contents" aria-labelledby="impact-questions-title">
+      <h3 id="impact-questions-title" class="impact-contents-title">
+        {{ 'theoryBankUi.impact.questionsTitle' | t }}
+      </h3>
+      <ul class="impact-contents-list">
+        @for (question of impact().questions; track $index) {
+          <li class="impact-content impact-question">
+            <span class="impact-content-name">{{ question.label }}</span>
+            <span class="impact-content-count">
+              {{ count('submissions', question.submissions) }}
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (impact().contents.length > 0) {
+    <section class="impact-contents" aria-labelledby="impact-contents-title">
+      <h3 id="impact-contents-title" class="impact-contents-title">
+        {{ 'theoryBankUi.impact.contentsTitle' | t }}
+      </h3>
+      <ul class="impact-contents-list">
+        @for (content of impact().contents; track content.contentId; let index = $index) {
+          <li class="impact-content">
+            <span class="impact-content-name">{{ contentLabel(content, index) }}</span>
+            <span class="impact-content-count">
+              @if (perQuestion()) {
+                {{ count('recalculations', content.submissions) }}
+              } @else {
+                {{ count('submissions', content.submissions) }}
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <generic-textarea
+    class="impact-reason"
+    [label]="'theoryBankUi.impact.reasonLabel' | t"
+    [hint]="'theoryBankUi.impact.reasonHint' | t"
+    [maxLength]="maxReasonLength"
+    [showCount]="true"
+    [rows]="2"
+    [(value)]="reason"
+  />
+</generic-confirm-modal>

@@ -3,12 +3,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
+
+import { take } from 'rxjs';
 
 import { ArcadeTone, GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -320,18 +321,10 @@ export class ReportCardComponent {
     });
   });
 
-  constructor() {
-    effect(() => {
-      const cid = this.effectiveCourseId();
-      const rid = this.report().reportId;
-      if (cid && rid && !this.detailedContent() && !this.isLoadingDetail()) {
-        this.fetchIncidentDetail(cid, rid);
-      }
-    });
-  }
-
   /**
    * Fetches full incident message and surrounding context from backend.
+   * Must only be called on explicit user action (toggleContext or modal open)
+   * to avoid N+1 audit rows per rendered card (BR-02).
    */
   fetchIncidentDetail(courseId: string, incidentId: string): void {
     this.isLoadingDetail.set(true);
@@ -349,7 +342,7 @@ export class ReportCardComponent {
         for (const m of detail.previousContext ?? []) {
           ctx.push({
             position: pos++,
-            senderName: m.authorRole || 'Estudiante',
+            senderName: this.roleLabel(m.authorRole),
             text: m.content,
             authorId: m.authorId,
           });
@@ -357,7 +350,7 @@ export class ReportCardComponent {
         for (const m of detail.nextContext ?? []) {
           ctx.push({
             position: ++pos,
-            senderName: m.authorRole || 'Estudiante',
+            senderName: this.roleLabel(m.authorRole),
             text: m.content,
             authorId: m.authorId,
           });
@@ -392,11 +385,69 @@ export class ReportCardComponent {
     };
   }
 
-  /** Handler for resolve button. */
+  /**
+   * Handler for resolve button.
+   * If the incident detail has not been fetched yet, loads it first (to populate
+   * reportedContent in the modal) and emits only after the response arrives.
+   * This is the only moment in BR-02 auditing that is legitimate: the professor
+   * explicitly intends to review and resolve the incident.
+   */
   onResolve(): void {
-    const item = this.buildEnrichedReport();
-    this.resolve.emit(item);
-    this.accept.emit(item);
+    const cid = this.effectiveCourseId();
+    const rid = this.report().reportId;
+
+    if (!this.detailedContent() && !this.isLoadingDetail() && cid && rid) {
+      this.isLoadingDetail.set(true);
+      this.reportsService
+        .getIncidentDetail(cid, rid)
+        .pipe(take(1))
+        .subscribe({
+          next: detail => {
+            this.isLoadingDetail.set(false);
+            if (detail.originMessage?.content) {
+              this.detailedContent.set(detail.originMessage.content);
+            }
+            if (detail.originMessage?.authorId) {
+              this.originAuthorId.set(detail.originMessage.authorId);
+            }
+            if (!this.detailedContext()) {
+              const ctx: ReportContextMessage[] = [];
+              let pos = -(detail.previousContext?.length ?? 0);
+              for (const m of detail.previousContext ?? []) {
+                ctx.push({
+                  position: pos++,
+                  senderName: this.roleLabel(m.authorRole),
+                  text: m.content,
+                  authorId: m.authorId,
+                });
+              }
+              for (const m of detail.nextContext ?? []) {
+                ctx.push({
+                  position: ++pos,
+                  senderName: this.roleLabel(m.authorRole),
+                  text: m.content,
+                  authorId: m.authorId,
+                });
+              }
+              this.detailedContext.set(ctx);
+            }
+            const enriched = this.buildEnrichedReport();
+            this.resolve.emit(enriched);
+            this.accept.emit(enriched);
+          },
+          error: () => {
+            this.isLoadingDetail.set(false);
+            // Emit with best-available data rather than blocking the professor.
+            const enriched = this.buildEnrichedReport();
+            this.resolve.emit(enriched);
+            this.accept.emit(enriched);
+          },
+        });
+    } else {
+      const item = this.buildEnrichedReport();
+      this.resolve.emit(item);
+      this.accept.emit(item);
+    }
   }
 
   /** Handler for legacy accept button / test call. */
@@ -409,5 +460,18 @@ export class ReportCardComponent {
     const item = this.buildEnrichedReport();
     this.reject.emit(item);
     this.resolve.emit(item);
+  }
+
+  /**
+   * Maps a backend authorRole value to a translated display label.
+   * RetainedMessageView does not carry user names, so the role is used as
+   * a fallback label — translated to avoid raw enum strings in the UI.
+   */
+  private roleLabel(authorRole: string): string {
+    const normalized = (authorRole ?? '').toUpperCase();
+    if (normalized === 'PROFESSOR' || normalized === 'TEACHER') {
+      return this.i18n.t('chat.moderationQueue.roleProfessor');
+    }
+    return this.i18n.t('chat.moderationQueue.roleStudent');
   }
 }

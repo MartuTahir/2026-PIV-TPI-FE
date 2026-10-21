@@ -69,7 +69,7 @@
     } @else {
       <ul class="bell-list">
         @for (item of visibleNotifications(); track item.id) {
-          <li class="bell-entry">
+          <li class="bell-entry bell-list-item">
             <button
               genericButton
               variant="quiet"
@@ -90,6 +90,22 @@
                 *ngTemplateOutlet="itemText; context: { $implicit: item, clamped: true }"
               />
             </button>
+            @if (item.isActionable) {
+              <div class="bell-item-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="isActionDisabled(item)"
+                  (click)="onExecuteAction($event, item)"
+                >
+                  @if (executingActionId() === item.id) {
+                    <generic-spinner size="sm" />
+                  }
+                  {{ getActionLabel(item) }}
+                </generic-button>
+              </div>
+            }
             @if (peek()?.id === item.id) {
               <!-- Visual only: the button above already carries the full text for screen readers. -->
               <div class="bell-peek" [class.bell-peek-above]="peek()?.above" aria-hidden="true">
@@ -118,6 +134,10 @@
     <footer class="bell-footer">
       <generic-button variant="link" size="sm" type="button" (click)="openHistory()">
         {{ 'notifications.bell.seeAll' | t }}
+      </generic-button>
+      <generic-button variant="link" size="sm" type="button" (click)="openPreferences()">
+        <generic-icon name="sliders" [size]="14" />
+        {{ 'notifications.bell.preferences' | t }}
       </generic-button>
     </footer>
   </div>

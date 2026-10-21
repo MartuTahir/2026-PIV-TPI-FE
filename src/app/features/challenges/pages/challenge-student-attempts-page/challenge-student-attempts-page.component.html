@@ -1,9 +1,5 @@
 <section class="attempts-page" aria-labelledby="attempts-page-title">
   <div class="page-header">
-    <div class="header-nav">
-      <generic-back-link link="/challenges" [label]="'studentAttempts.backToCatalog' | t" />
-    </div>
-
     <div class="header-main">
       @if (isLoadingTitle()) {
         <generic-skeleton variant="title" class="title-skeleton" aria-hidden="true" />

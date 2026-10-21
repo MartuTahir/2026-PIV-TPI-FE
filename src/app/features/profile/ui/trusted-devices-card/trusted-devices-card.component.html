@@ -1,9 +1,7 @@
 <generic-card>
   <section class="stack" aria-labelledby="trusted-devices-title" [attr.aria-busy]="busy()">
     <div class="title-row">
-      <generic-title id="trusted-devices-title" [level]="2">
-        {{ 'profile.trustedDevices.title' | t }}
-      </generic-title>
+      <h2 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h2>
       <app-help-hint [topic]="help.trustedDevices" />
     </div>
 

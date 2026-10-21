@@ -67,6 +67,8 @@ const PROGRESS: BackendStudentProgress = {
   courseId: 'c-1',
   xpTotal: 120,
   currentLives: 2,
+  currentStreak: 3,
+  maxStreak: 5,
   nodes: [
     { nodeId: 'n-1', status: 'completed' },
     { nodeId: 'n-2', status: 'enabled' },
@@ -977,6 +979,8 @@ describe('HttpRoadmapAdapter', () => {
       courseCohortId: 'c-1',
       xpTotal: 120,
       currentLives: 2,
+      currentStreak: 3,
+      maxStreak: 5,
       nodes: [
         { nodeId: 'n-1', status: 'completed' },
         { nodeId: 'n-2', status: 'enabled' },

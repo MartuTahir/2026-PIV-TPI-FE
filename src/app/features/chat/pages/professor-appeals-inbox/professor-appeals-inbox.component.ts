@@ -285,7 +285,7 @@ interface OpenVerdict {
                     <app-report-card
                       [report]="item"
                       [courseId]="activeCourseId()"
-                      (resolve)="onOpenResolveReportModal(item)"
+                      (resolve)="onOpenResolveReportModal($event)"
                       (accept)="onAcceptReport(item)"
                       (reject)="onRejectReport(item)"
                     />

@@ -8,6 +8,7 @@ import {
   MOCK_PROFESSOR,
   PROFESSOR_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { UsersSort } from '../../data-access/users-sort';
 import { ProfessorsTableComponent } from './professors-table.component';
 
 const CHEAP_PROFESSOR: UserConsumption = {
@@ -80,8 +81,8 @@ describe('ProfessorsTableComponent', () => {
     expect(host().querySelector('[title]')).toBeNull();
   });
 
-  it('columns_serverPagedTable_keepServiceOrderAndOfferNoSortableHeader', async () => {
-    // GIVEN: the service order, highest cost first
+  it('columns_everyDataColumn_hasASortArrowButNotTheAction', async () => {
+    // GIVEN: the order the page hands, highest cost first
     await setUp([[PROFESSOR_UUID, 'Luis Gómez']]);
 
     // WHEN
@@ -90,8 +91,32 @@ describe('ProfessorsTableComponent', () => {
     // THEN
     expect(firstColumn()[0]).toContain('Luis Gómez');
     expect(firstColumn()[1]).toContain('Profesor sin nombre');
-    expect(component.columns().some(column => column.sortable)).toBe(false);
-    expect(host().querySelector('th button')).toBeNull();
+    const sortable = component.columns().map(column => [column.key, !!column.sortable]);
+    expect(sortable).toEqual([
+      ['professor', true],
+      ['course', true],
+      ['cost', true],
+      ['calls', true],
+      ['tokens', true],
+      ['detail', false],
+    ]);
+  });
+
+  it('sortChange_adminClicksTheCostHeader_reportsTheConsumedColumnAscending', async () => {
+    // GIVEN
+    await setUp([[PROFESSOR_UUID, 'Luis Gómez']]);
+    fixture.detectChanges();
+    const sorts: UsersSort[] = [];
+    component.sortChange.subscribe(sort => sorts.push(sort));
+    const cost = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(button =>
+      button.textContent?.includes('Costo'),
+    )!;
+
+    // WHEN
+    cost.click();
+
+    // THEN: the page sorts every professor row with it, the cheapest first
+    expect(sorts).toEqual([{ key: 'consumed', direction: 'asc' }]);
   });
 
   it('onDetailClick_detailButtonOfARow_emitsThatProfessorId', async () => {

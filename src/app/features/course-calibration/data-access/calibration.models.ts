@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { Tone } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../core/models/problem-details.model';
+import { weightTotal } from './rubric-weights';
 
 /**
  * Wire types of the teacher calibration endpoints of llm-service (`/api/llm/courses/{id}/...`).
@@ -35,6 +36,10 @@ export const MIN_CASES = 3;
 export const MAX_CASES = 5;
 
 export type VersionState = 'DRAFT' | 'PUBLISHED' | 'SUPERSEDED';
+
+/** Anchor levels of a dimension, low to high. */
+export const LEVELS = ['low', 'medium', 'high'] as const;
+export type Level = (typeof LEVELS)[number];
 
 export interface RubricAnchor {
   behavior: string | null;
@@ -481,8 +486,9 @@ export function isFinalRun(state: RunState): boolean {
 }
 
 /**
- * Weight check of a course rubric: five weights, each above 0, adding up to exactly 100.
- * The missing or extra amount is reported so the teacher redistributes it; never autocompleted.
+ * Weight check of a course rubric: five whole weights from 1 to 100 adding up to exactly 100
+ * (see `rubric-weights.ts`). The missing or extra amount is reported so the teacher redistributes
+ * it; never autocompleted.
  *
  * @param dimensions the rubric being edited
  * @returns the total, how far from 100 it is, and whether it can be published
@@ -492,14 +498,8 @@ export function weightBalance(dimensions: readonly Pick<RubricDimension, 'weight
   missing: number;
   valid: boolean;
 } {
-  const weights = dimensions.map(dimension => dimension.weight ?? 0);
-  const total = Math.round(weights.reduce((sum, weight) => sum + weight, 0) * 100) / 100;
-  return {
-    total,
-    missing: Math.round((100 - total) * 100) / 100,
-    valid:
-      weights.length === DIMENSIONS.length && weights.every(weight => weight > 0) && total === 100,
-  };
+  const balance = weightTotal(dimensions);
+  return { ...balance, valid: dimensions.length === DIMENSIONS.length && balance.valid };
 }
 
 /**

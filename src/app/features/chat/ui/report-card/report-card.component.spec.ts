@@ -165,4 +165,36 @@ describe('ReportCardComponent', () => {
 
     expect(emittedReport?.reportId).toBe(mockReport.reportId);
   });
+
+  it('does not fetch incident detail on initialization (avoids N+1 and BR-02 audit rows)', async () => {
+    await createComponent();
+    fixture.componentRef.setInput('courseId', 'course-123');
+    fixture.detectChanges();
+
+    expect(reportsServiceMock.getIncidentDetail).not.toHaveBeenCalled();
+  });
+
+  it('fetches incident detail lazily when onResolve is called with courseId', async () => {
+    await createComponent();
+    fixture.componentRef.setInput('courseId', 'course-123');
+    reportsServiceMock.getIncidentDetail.mockReturnValue(
+      of({
+        originMessage: {
+          content: 'Mensaje real recuperado del backend',
+          authorId: 'author-uuid-1',
+          authorRole: 'PROFESSOR',
+        },
+      }),
+    );
+
+    let emittedReport: ProfessorReportQueueItem | undefined;
+    component.resolve.subscribe(r => {
+      emittedReport = r;
+    });
+
+    component.onResolve();
+
+    expect(reportsServiceMock.getIncidentDetail).toHaveBeenCalledWith('course-123', 'rep-1');
+    expect(emittedReport?.reportedContent).toBe('Mensaje real recuperado del backend');
+  });
 });

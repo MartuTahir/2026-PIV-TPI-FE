@@ -239,6 +239,10 @@ export interface BackendNodeProgressView {
    * before the front knows them.
    */
   blockReason?: string | null;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string | null;
+  /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
+  hidden?: boolean | null;
 }
 
 /** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */
@@ -247,6 +251,14 @@ export interface BackendStudentProgress {
   courseId: string;
   xpTotal: number;
   currentLives: number;
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
+   * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking
+   * `undefined` to the screen.
+   */
+  currentStreak?: number;
+  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). Optional, see above. */
+  maxStreak?: number;
   nodes: BackendNodeProgressView[];
 }
 

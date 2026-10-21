@@ -1,0 +1,225 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericSelect } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
+
+describe('TheoryQuestionAnswerComponent student interactions', () => {
+  let fixture: ComponentFixture<TheoryQuestionAnswerComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
+  const render = (
+    type: string,
+    payload: unknown,
+    response?: unknown,
+    disabled = false,
+  ): TheoryQuestionAnswerComponent => {
+    fixture = TestBed.createComponent(TheoryQuestionAnswerComponent);
+    const inputs = { index: 1, statement: 'Question', type, payload, points: 10, disabled };
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    if (response !== undefined) fixture.componentRef.setInput('response', response);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  };
+
+  const change = (selector: string, value: unknown, index = 0): void => {
+    const controls = fixture.debugElement.queryAll(By.css(selector));
+    expect(controls.length).toBeGreaterThan(index);
+    controls[index].triggerEventHandler('valueChange', value);
+    fixture.detectChanges();
+  };
+
+  it('stores a true/false selection as a boolean rather than its label', () => {
+    const component = render('TRUE_FALSE', {});
+    change('generic-radio-group', 'false');
+    expect(component.response()).toEqual({ value: false });
+    change('generic-radio-group', 'true');
+    expect(component.response()).toEqual({ value: true });
+  });
+
+  it('ignores a true/false event after the attempt is locked', () => {
+    const component = render('TRUE_FALSE', {}, { value: false }, true);
+    change('generic-radio-group', 'true');
+    expect(component.response()).toEqual({ value: false });
+  });
+
+  it('does not erase a true/false answer when the group emits undefined', () => {
+    const component = render('TRUE_FALSE', {}, { value: true });
+    change('generic-radio-group', undefined);
+    expect(component.response()).toEqual({ value: true });
+  });
+
+  it('stores a selected single-choice option as its numeric index', () => {
+    const component = render('MULTIPLE_CHOICE', { options: ['First', 'Second'] });
+    change('generic-multiple-choice', '1');
+    expect(component.response()).toEqual({ selectedIndex: 1 });
+    change('generic-multiple-choice', null);
+    expect(component.response()).toBeUndefined();
+  });
+
+  it('stores the text of a short answer through its rendered input', () => {
+    const component = render('SHORT_ANSWER', {});
+    change('generic-input', '  JVM  ');
+    expect(component.response()).toEqual({ answer: '  JVM  ' });
+  });
+
+  it.each(['', '  ', 'not-a-number', 'Infinity'])(
+    'clears a numeric answer for invalid input %s',
+    raw => {
+      const component = render('NUMERIC', {}, { value: 12 });
+      change('generic-input', raw);
+      expect(component.response()).toBeUndefined();
+    },
+  );
+
+  it('accepts a decimal comma and zero in a numeric answer', () => {
+    const component = render('NUMERIC', {});
+    change('generic-input', '-12,5');
+    expect(component.response()).toEqual({ value: -12.5 });
+    change('generic-input', '0');
+    expect(component.response()).toEqual({ value: 0 });
+  });
+
+  it('answers a calculated multiple choice through the same option-index contract', () => {
+    const component = render('CALCULATED_MULTIPLE_CHOICE', { values: { x: 2 }, options: [4, 6] });
+    change('generic-multiple-choice', '0');
+    expect(component.response()).toEqual({ selectedIndex: 0 });
+  });
+
+  it('moves an ordering answer through the rendered down and up buttons', () => {
+    const component = render('ORDERING', { items: ['First', 'Second', 'Third'] });
+    fixture.debugElement
+      .queryAll(By.css('.ordering-row generic-button'))[1]
+      .triggerEventHandler('click');
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ order: ['Second', 'First', 'Third'] });
+    fixture.debugElement
+      .queryAll(By.css('.ordering-row generic-button'))[2]
+      .triggerEventHandler('click');
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ order: ['First', 'Second', 'Third'] });
+  });
+
+  it('restores a complete saved ordering into the displayed rows', () => {
+    render('ORDERING', { items: ['First', 'Second'] }, { order: ['Second', 'First'] });
+    const rows = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-row > span:first-child'),
+    );
+    expect(rows.map(row => row.textContent?.trim())).toEqual(['Second', 'First']);
+  });
+
+  it('uses the original order when the saved answer has the wrong number of items', () => {
+    render('ORDERING', { items: ['First', 'Second'] }, { order: ['Second'] });
+    const rows = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-row > span:first-child'),
+    );
+    expect(rows.map(row => row.textContent?.trim())).toEqual(['First', 'Second']);
+  });
+
+  it('offers no reordering actions after submission', () => {
+    const component = render(
+      'ORDERING',
+      { items: ['First', 'Second'] },
+      { order: ['Second', 'First'] },
+      true,
+    );
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-actions'),
+    ).toHaveLength(0);
+    expect(component.response()).toEqual({ order: ['Second', 'First'] });
+  });
+
+  it.each(['MATCHING', 'RANDOM_MATCHING'])('saves independent pairs for %s', type => {
+    const component = render(type, { left: ['TCP', 'UDP'], right: ['Reliable', 'Datagrams'] });
+    change('generic-select', 'Reliable', 0);
+    change('generic-select', 'Datagrams', 1);
+    expect(component.response()).toEqual({
+      pairs: [
+        { left: 'TCP', right: 'Reliable' },
+        { left: 'UDP', right: 'Datagrams' },
+      ],
+    });
+    change('generic-select', '', 0);
+    expect(component.response()).toEqual({ pairs: [{ left: 'UDP', right: 'Datagrams' }] });
+  });
+
+  it('restores a saved matching pair into its own selector', () => {
+    render(
+      'MATCHING',
+      { left: ['TCP', 'UDP'], right: ['Reliable', 'Datagrams'] },
+      { pairs: [{ left: 'UDP', right: 'Datagrams' }] },
+    );
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+    expect((selects[0].componentInstance as GenericSelect).value()).toBe('');
+    expect((selects[1].componentInstance as GenericSelect).value()).toBe('Datagrams');
+  });
+
+  it('answers one missing-word gap without marking the remaining gaps answered', () => {
+    const component = render('MISSING_WORD', {
+      text: '___ then ___',
+      gaps: [{ options: ['A', 'B'] }, { options: ['C', 'D'] }],
+    });
+    change('generic-select', '1', 1);
+    expect(component.response()).toEqual({ selectedIndexes: [-1, 1] });
+    change('generic-select', '0', 0);
+    expect(component.response()).toEqual({ selectedIndexes: [0, 1] });
+  });
+
+  it('restores selected gap indexes and allows clearing one while preserving another', () => {
+    const component = render(
+      'MISSING_WORD',
+      { text: '___ then ___', gaps: [{ options: ['A', 'B'] }, { options: ['C', 'D'] }] },
+      { selectedIndexes: [0, 1] },
+    );
+    const controls = fixture.debugElement.queryAll(By.directive(GenericSelect));
+    expect((controls[0].componentInstance as GenericSelect).value()).toBe('0');
+    expect((controls[1].componentInstance as GenericSelect).value()).toBe('1');
+    change('generic-select', '', 0);
+    expect(component.response()).toEqual({ selectedIndexes: [-1, 1] });
+  });
+
+  it('leaves an unanswered missing-word gap unselected instead of selecting option zero', () => {
+    render(
+      'MISSING_WORD',
+      { text: '___', gaps: [{ options: ['A', 'B'] }] },
+      { selectedIndexes: [-1] },
+    );
+    const control = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(control.value()).toBe('');
+  });
+
+  it('handles a missing-word payload without gap descriptions', () => {
+    render('MISSING_WORD', { text: 'Text without gaps' });
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-select')).toHaveLength(
+      0,
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Text without gaps');
+  });
+
+  it('does not offer a response control for a type this front cannot answer', () => {
+    const component = render('FUTURE_QUESTION_TYPE', {});
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-input')).toBeNull();
+    expect(component.response()).toBeUndefined();
+  });
+
+  it('does not change a CLOZE answer when a locked control emits an event', () => {
+    const saved = { blanks: [{ index: 0, response: { answer: 'JVM' } }] };
+    const component = render(
+      'CLOZE',
+      { text: '___', blanks: [{ type: 'SHORT_ANSWER' }] },
+      saved,
+      true,
+    );
+    change('generic-input', 'CLR');
+    expect(component.response()).toEqual(saved);
+  });
+});

@@ -78,6 +78,22 @@ describe('EvidenceTelemetryChartsComponent', () => {
     expect(datum.tooltip).toContain('100');
   });
 
+  it('retains compact named group disclosures and exact event actions', () => {
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    expect(root().querySelectorAll('.overview-group generic-disclosure').length).toBe(
+      fixture.componentInstance.groups().length,
+    );
+    expect(root().querySelector('.overview-group')?.textContent).toContain(
+      fixture.componentInstance.groups()[0].name,
+    );
+    expect(root().querySelector('.composition-compact')).not.toBeNull();
+    const selected = vi.fn();
+    fixture.componentInstance.recordsSelected.subscribe(selected);
+    root().querySelector<HTMLButtonElement>('.overview-event-mix button')!.click();
+    expect(selected).toHaveBeenCalledWith(fixture.componentInstance.chartData()[0].selection);
+  });
+
   it('switches between a plain doughnut and a static descending bar ranking', () => {
     const component = fixture.componentInstance;
     const pie = component.compositionOptions();

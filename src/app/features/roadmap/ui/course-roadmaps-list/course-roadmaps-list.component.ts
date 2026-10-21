@@ -1,0 +1,92 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericTable,
+  GenericTableCell,
+  type GenericTableColumn,
+  type GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+
+/** Layout of the list: the same roadmaps and actions as a table or as cards. */
+export type RoadmapsViewMode = 'cards' | 'list';
+
+/**
+ * Roadmaps of a course with their actions (HU-57, T-57.3), as a `generic-table` or as cards.
+ * Presentational: it only emits what the teacher asked for. Each row renders only the actions
+ * that apply to it (the primary roadmap is neither made primary nor archived), and a read-only
+ * course renders none but "Open map". New row actions (clone, groups) go in `rowActions`.
+ */
+@Component({
+  selector: 'app-course-roadmaps-list',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCard,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
+  templateUrl: './course-roadmaps-list.component.html',
+  styleUrl: './course-roadmaps-list.component.css',
+})
+export class CourseRoadmapsListComponent {
+  private readonly i18n = inject(I18nPort);
+
+  readonly roadmaps = input.required<readonly CourseRoadmap[]>();
+  /** Course of the roadmaps, for the "Open map" links. */
+  readonly courseId = input.required<string>();
+  readonly viewMode = input<RoadmapsViewMode>('list');
+  /** Course archived in Courses: nothing can change, the map can still be opened. */
+  readonly readOnly = input(false);
+
+  readonly edit = output<CourseRoadmap>();
+  readonly makePrimary = output<CourseRoadmap>();
+  readonly archive = output<CourseRoadmap>();
+  /** Clone it into another course; allowed even when this course is archived. */
+  readonly clone = output<CourseRoadmap>();
+
+  readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'name', header: this.i18n.t('courseRoadmaps.columns.name') },
+    { key: 'primary', header: this.i18n.t('courseRoadmaps.columns.primary') },
+    { key: 'progressScope', header: this.i18n.t('courseRoadmaps.columns.xp') },
+    { key: 'actions', header: this.i18n.t('courseRoadmaps.columns.actions'), align: 'right' },
+  ]);
+
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.roadmaps().map(roadmap => ({
+      roadmapId: roadmap.roadmapId,
+      name: roadmap.name,
+      primary: roadmap.isPrimary,
+      progressScope: roadmap.progressScope,
+      actions: '',
+    })),
+  );
+
+  private readonly byId = computed(
+    () => new Map(this.roadmaps().map(roadmap => [roadmap.roadmapId, roadmap])),
+  );
+
+  /** Roadmap of a table row (the table only carries plain values). */
+  roadmapOf(row: GenericTableRow): CourseRoadmap | undefined {
+    return this.byId().get(String(row['roadmapId']));
+  }
+
+  /** Teacher map of one roadmap of the course (`?roadmap=<id>`). */
+  mapLink(): string[] {
+    return ['/roadmap', 'teacher', 'course', this.courseId(), 'map'];
+  }
+}
