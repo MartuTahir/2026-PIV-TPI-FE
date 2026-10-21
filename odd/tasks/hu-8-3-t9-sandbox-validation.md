@@ -213,3 +213,15 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   "Validar" only covers local errors, dead i18n keys, stale T13 S5) are left as follow-ups. (d) 10 specs in `ranking`
   and `roadmap` also fail on a clean `develop`; `.atl/skill-registry.md` (local, untracked) fails Prettier in
   `lint:all`. (e) No push and no PR (user's decision).
+- L15 (21/10/2026, user): "No, pushear con --no-verify precisamente es lo que rompe develop [...] Revisa si ya
+  actualizaron develop resolviendo eso." The pre-push failed only on `check-back-links` (`<generic-back-link>` in the
+  admin ingestion monitor, from `ae7879cf4` on develop). PR #955 removed it; a comment there asked to keep that side
+  when resolving its develop conflicts. Once #955 merged, `origin/develop` merged cleanly (1694be056) and the push to
+  `feature/hu-8-3-t9-sandbox-validation` passed the full pre-push (16128 tests). Pending (d) and (e) are closed: the
+  ranking/roadmap specs pass on develop and `.atl/` was removed.
+- L16 (21/10/2026, user): "tu /goal es poder hacer la PR a develop y dar por cerrada la HU 8.3". T12 checklist:
+  `ui:review:pr` flagged UI-004 (the `::ng-deep` that gives the add-test dropdown its primary look, since
+  `GenericDropdown` has no trigger variant) and UI-035 (three primary add buttons, each in an exclusive `@if` branch).
+  Both are now justified with `ui-review:` comments; the old comment cited a `ui-kit#847` that does not exist (#847 is
+  a front issue). `/impeccable audit` on auto-grading: detector clean, no P0/P1; scores go in the PR. Still manual:
+  the visual check in arcade/sober and light/dark.
