@@ -16440,6 +16440,30 @@
     }
   },
   "community": {
+    "moderators": {
+      "assign": {
+        "title": "Asignar moderador",
+        "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
+        "closeLabel": "Cerrar el panel de asignar moderador",
+        "requiredText": "Completá los campos marcados como obligatorios.",
+        "studentLabel": "Estudiante (obligatorio)",
+        "studentHint": "Solo aparecen los estudiantes que todavía no son moderadores activos.",
+        "studentPlaceholder": "Elegí un estudiante",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonHint": "Por qué asignás a este estudiante. Hasta 1000 caracteres.",
+        "reasonPlaceholder": "Por ejemplo: participa mucho y ayuda en los foros",
+        "expiresAtLabel": "Vence el (opcional)",
+        "expiresAtHint": "Dejalo vacío si no tiene fecha de fin. Tiene que ser a futuro.",
+        "submit": "Asignar moderador",
+        "submitting": "Asignando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "studentRequired": "Elegí un estudiante.",
+          "reasonTooLong": "El motivo puede tener como máximo 1000 caracteres.",
+          "expiresAtPast": "El vencimiento tiene que ser una fecha y hora futuras."
+        }
+      }
+    },
     "title": "Comunidad",
     "backToCohort": "Volver a la cohorte",
     "askQuestion": "Preguntar",
