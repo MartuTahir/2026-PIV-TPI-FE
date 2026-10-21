@@ -41,7 +41,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
     labelKey: 'admin.backoffice.groups.accounts',
     icon: 'users',
     sections: [
-      { id: 'users', labelKey: `${NAV}.users`, route: '/admin/users', capability: 'manageUsers' },
+      { id: 'users', labelKey: `${NAV}.users`, route: '/admin/users', capability: 'readUsers' },
       {
         id: 'whitelist',
         labelKey: `${NAV}.whitelist`,

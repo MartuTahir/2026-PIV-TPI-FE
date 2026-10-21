@@ -43,7 +43,9 @@ import {
   Verify2faRequest,
 } from '../models/auth.model';
 import { ApiError } from '../models/problem-details.model';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { TokenStoreService } from '../services/token-store.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { isPlatformNamespace } from './auth-navigation.util';
 
 interface CurrentUser {
@@ -68,6 +70,8 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router, { optional: true });
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly userCapabilities = inject(UserCapabilitiesService);
+  private readonly organizationStorage = inject(OrganizationScopedStorageService);
   private readonly appearanceService = inject(AppearanceService);
 
   /** Compatibility signals consumed by monolith features pending migration. */
@@ -205,6 +209,8 @@ export class AuthService {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
     }
+    this.organizationStorage.clearCurrentAccount();
+    this.userCapabilities.clearSession();
     this.tokenStore.clear(options);
     this.currentUser.set(null);
     clearDevGatewayIdentity();
@@ -375,6 +381,7 @@ export class AuthService {
 
   private storeCurrentUser(me: MeResponse): void {
     this.tokenStore.setFromMe(me);
+    this.userCapabilities.sessionEstablished();
     publishDevGatewayIdentity(me.id, [me.role]);
     const legacyRole =
       me.role === 'PROFESSOR'

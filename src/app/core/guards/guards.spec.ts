@@ -1,7 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
+import { Observable, of } from 'rxjs';
 import { Role } from '../models/auth.model';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../services/user-capabilities.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { authGuard, guestGuard } from '../auth/auth.guard';
 import { gatesGuard } from './gates.guard';
@@ -18,23 +23,47 @@ interface GatesState {
 }
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
-function stubStore(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}) {
+function stubStore(
+  authenticated: boolean,
+  roles: Role[] = [],
+  gates: GatesState = {},
+): Pick<
+  TokenStoreService,
+  | 'isAuthenticated'
+  | 'roles'
+  | 'isAdmin'
+  | 'hasAnyRole'
+  | 'accountStatus'
+  | 'mustChangePassword'
+  | 'onboardingPending'
+  | 'termsReacceptanceRequired'
+> {
+  const authenticatedSignal = signal(authenticated);
+  const rolesSignal = signal(roles);
   return {
-    isAuthenticated: () => authenticated,
-    roles: () => roles,
-    isAdmin: () => roles.includes('ADMIN'),
+    isAuthenticated: authenticatedSignal.asReadonly(),
+    roles: rolesSignal.asReadonly(),
+    isAdmin: signal(roles.includes('ADMIN')).asReadonly(),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
-    accountStatus: () => gates.accountStatus ?? 'ACTIVE',
-    mustChangePassword: () => gates.mustChangePassword ?? false,
-    onboardingPending: () => gates.onboardingPending ?? false,
-    termsReacceptanceRequired: () => gates.termsReacceptanceRequired ?? false,
+    accountStatus: signal(gates.accountStatus ?? 'ACTIVE').asReadonly(),
+    mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
+    onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
+    termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
   };
 }
 
-function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}) {
+function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}): Router {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state: (): CapabilityLoadState => 'error',
+          ensureLoaded: (): Observable<CapabilityLoadState> => of('error'),
+          has: (_permission: string): boolean => false,
+        },
+      },
       { provide: TokenStoreService, useValue: stubStore(authenticated, roles, gates) },
     ],
   });

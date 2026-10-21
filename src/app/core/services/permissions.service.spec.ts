@@ -1,18 +1,37 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { ALL_CAPABILITIES, Capability, PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
+import { CapabilityLoadState, UserCapabilitiesService } from './user-capabilities.service';
 
 /**
  * Uses the REAL TokenStoreService rather than a stub: hasAnyRole() is the
  * single place role arithmetic happens, so a stub that reimplements it would
  * leave the actual method untested and a bug in it would pass this suite.
  */
-function permissionsFor(role: Role): PermissionsService {
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
-  TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+function permissionsFor(
+  role: Role,
+  state: CapabilityLoadState = 'error',
+  grantedPermissions: readonly string[] = [],
+  organizationId: string | null = 'org-tup',
+): PermissionsService {
+  const grants = new Set(grantedPermissions);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state: signal(state),
+          has: (permission: string): boolean => grants.has(permission),
+        },
+      },
+    ],
+  });
+  TestBed.inject(TokenStoreService).setFromMe({ ...meWithRole(role), organizationId });
   return TestBed.inject(PermissionsService);
 }
 
@@ -47,17 +66,35 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
   ],
   GESTOR: [
+    'readUsers',
     'manageUsers',
+    'openBackoffice',
+    'createStaffInvitations',
+    'inviteUsers',
     'manageWhitelist',
+    'resolveWhitelistRequests',
+    'manageUserRoles',
+    'editUsers',
     'editCourseCatalog',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'readOrganizationPacks',
+    'manageOrganizationPacks',
+    'readOrganizationAccess',
+    'manageOrganizationAccess',
+    'readOrganizationEmailDomains',
+    'manageOrganizationEmailDomains',
   ],
   ADMIN: [
+    'readUsers',
     'manageUsers',
+    'openBackoffice',
+    'createStaffInvitations',
     'createUsers',
+    'inviteUsers',
     'manageWhitelist',
+    'resolveWhitelistRequests',
     'editGlobalConfig',
     'manageTerms',
     'editCourseCatalog',
@@ -66,6 +103,14 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'followSourcesFreshness',
+    'editUsers',
+    'manageUserRoles',
+    'readOrganizationPacks',
+    'manageOrganizationPacks',
+    'readOrganizationAccess',
+    'manageOrganizationAccess',
+    'readOrganizationEmailDomains',
+    'manageOrganizationEmailDomains',
   ],
 };
 
@@ -102,5 +147,206 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('never offers ADMIN to a GESTOR', () => {
     expect(permissionsFor('GESTOR').assignableRoles()).not.toContain('ADMIN');
+  });
+
+  it('keeps user management limited to ADMIN/GESTOR even when another role has read permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('manageUsers')).toBe(
+      false,
+    );
+  });
+
+  it('grants user management to a GESTOR with the write permission', () => {
+    expect(permissionsFor('GESTOR', 'ready', ['users.users.write']).can('manageUsers')).toBe(true);
+  });
+
+  it('grants the read-only staff directory to any role with the catalogue permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('readUsers')).toBe(true);
+  });
+
+  it('denies the staff directory when a ready snapshot has no read permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('readUsers')).toBe(false);
+  });
+
+  it('denies user management when a ready snapshot contains read but not write permission', () => {
+    expect(permissionsFor('ADMIN', 'ready', ['users.users.read']).can('manageUsers')).toBe(false);
+  });
+
+  it('denies user management when the ready snapshot does not include write permission', () => {
+    expect(permissionsFor('ADMIN', 'ready').can('manageUsers')).toBe(false);
+  });
+
+  it('maps whitelist read permission to whitelist access', () => {
+    const readOnly = permissionsFor('STUDENT', 'ready', ['users.whitelist-requests.read']);
+
+    expect(readOnly.can('manageWhitelist')).toBe(true);
+    expect(readOnly.can('inviteUsers')).toBe(false);
+  });
+
+  it('maps whitelist write permission to inviting users', () => {
+    const invite = permissionsFor('STUDENT', 'ready', ['users.whitelist.write']);
+
+    expect(invite.can('inviteUsers')).toBe(true);
+    expect(invite.can('manageWhitelist')).toBe(false);
+  });
+
+  it('maps staff invitation permission to the create user affordance', () => {
+    const allowed = permissionsFor('PROFESSOR', 'ready', ['users.staff-invitations.write']);
+    expect(allowed.can('createStaffInvitations')).toBe(true);
+  });
+
+  it('hides the staff invitation affordance when its permission is absent', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('createStaffInvitations')).toBe(false);
+  });
+
+  it('maps request resolution to its own capability', () => {
+    const resolver = permissionsFor('STUDENT', 'ready', ['users.whitelist-requests.resolve']);
+
+    expect(resolver.can('resolveWhitelistRequests')).toBe(true);
+    expect(resolver.can('manageWhitelist')).toBe(false);
+  });
+
+  it('does not grant role changes from the Users write permission', () => {
+    const deactivateOnly = permissionsFor('GESTOR', 'ready', ['users.users.write']);
+
+    expect(deactivateOnly.canChangeUserRole({ role: 'PROFESSOR' })).toBe(false);
+  });
+
+  it('does not grant account deactivation from the role write permission', () => {
+    const roleOnly = permissionsFor('GESTOR', 'ready', ['users.roles.write']);
+
+    expect(roleOnly.canChangeUserRole({ role: 'PROFESSOR' })).toBe(true);
+    expect(roleOnly.canDeactivateUser({ role: 'PROFESSOR' })).toBe(false);
+    expect(roleOnly.canChangeUserRole({ role: 'ADMIN' })).toBe(false);
+  });
+
+  it('does not let a GESTOR deactivate an ADMIN with the Users write permission', () => {
+    const deactivateOnly = permissionsFor('GESTOR', 'ready', ['users.users.write']);
+
+    expect(deactivateOnly.canDeactivateUser({ role: 'ADMIN' })).toBe(false);
+  });
+
+  it('does not offer the ADMIN role to a GESTOR with roles.write', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['users.roles.write']).assignableRoles(),
+    ).not.toContain('ADMIN');
+  });
+
+  it('falls back to the old role table when capabilities could not be loaded', () => {
+    expect(permissionsFor('ADMIN', 'error').can('manageUsers')).toBe(true);
+  });
+
+  it('does not give an organization ADMIN the platform organization permission', () => {
+    expect(permissionsFor('ADMIN', 'error').can('managePlatformOrganizations')).toBe(false);
+  });
+
+  it('gives a platform account nothing from the role while capabilities are not loaded', () => {
+    expect(permissionsFor('ADMIN', 'error', [], null).can('managePlatformOrganizations')).toBe(
+      false,
+    );
+  });
+
+  it('does not use a platform permission for an organization account', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.organization.write']).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(false);
+  });
+
+  it('lets organization write grant platform organization management', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.organization.write'], null).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(true);
+  });
+
+  it('lets organization read grant platform organization directory access', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.organization.read'], null).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(true);
+  });
+
+  it('lets the lifecycle permission grant platform organization access', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.organization.suspend'], null).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(true);
+  });
+
+  it('denies platform organization management when the capability is absent', () => {
+    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformOrganizations')).toBe(
+      false,
+    );
+  });
+
+  it('keeps platform read access independent from create and lifecycle permissions', () => {
+    const readOnly = permissionsFor('STUDENT', 'ready', ['platform.organization.read'], null);
+    expect(readOnly.can('readPlatformOrganizations')).toBe(true);
+    expect(readOnly.can('createPlatformOrganization')).toBe(false);
+    expect(readOnly.can('suspendPlatformOrganization')).toBe(false);
+  });
+
+  it('keeps platform create access independent from read and lifecycle permissions', () => {
+    const writer = permissionsFor('STUDENT', 'ready', ['platform.organization.write'], null);
+    expect(writer.can('readPlatformOrganizations')).toBe(false);
+    expect(writer.can('createPlatformOrganization')).toBe(true);
+    expect(writer.can('suspendPlatformOrganization')).toBe(false);
+  });
+
+  it('keeps platform lifecycle access independent from read and create permissions', () => {
+    const lifecycle = permissionsFor('STUDENT', 'ready', ['platform.organization.suspend'], null);
+    expect(lifecycle.can('readPlatformOrganizations')).toBe(false);
+    expect(lifecycle.can('createPlatformOrganization')).toBe(false);
+    expect(lifecycle.can('suspendPlatformOrganization')).toBe(true);
+  });
+
+  it('maps organization pack and account access capabilities independently', () => {
+    const packs = permissionsFor('STUDENT', 'ready', ['users.pack.read']);
+
+    expect(packs.can('readOrganizationPacks')).toBe(true);
+    expect(packs.can('manageOrganizationPacks')).toBe(false);
+  });
+
+  it('maps organization account access capabilities independently', () => {
+    const access = permissionsFor('STUDENT', 'ready', ['users.access.write']);
+
+    expect(access.can('readOrganizationAccess')).toBe(false);
+    expect(access.can('manageOrganizationAccess')).toBe(true);
+  });
+
+  it('maps platform pack administration to its dedicated permission', () => {
+    const platform = permissionsFor('STUDENT', 'ready', ['platform.pack.write'], null);
+    expect(platform.can('managePlatformPacks')).toBe(true);
+  });
+
+  it('does not map organization pack write to platform pack administration', () => {
+    const organization = permissionsFor('STUDENT', 'ready', ['users.pack.write']);
+    expect(organization.can('managePlatformPacks')).toBe(false);
+  });
+
+  it('keeps platform account and permission administration scoped to platform capabilities', () => {
+    const platform = permissionsFor(
+      'STUDENT',
+      'ready',
+      ['platform.account.read', 'platform.access.write'],
+      null,
+    );
+
+    expect(platform.can('readPlatformAccounts')).toBe(true);
+    expect(platform.can('managePlatformAccounts')).toBe(false);
+    expect(platform.can('readPlatformAccess')).toBe(false);
+    expect(platform.can('managePlatformAccess')).toBe(true);
+  });
+
+  it('does not expose platform capabilities from an organization context', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
+        'readPlatformAccounts',
+      ),
+    ).toBe(false);
   });
 });

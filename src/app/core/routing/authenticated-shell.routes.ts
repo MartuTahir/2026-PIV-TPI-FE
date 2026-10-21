@@ -106,7 +106,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin',
-          canMatch: [permissionGuard('manageUsers')],
+          canMatch: [permissionGuard('openBackoffice')],
           loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
         },
         {

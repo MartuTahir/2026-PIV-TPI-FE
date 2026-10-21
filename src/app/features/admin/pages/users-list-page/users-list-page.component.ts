@@ -88,14 +88,12 @@ const STATUS_META: Record<string, StatusMeta> = {
 };
 
 const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
-
-/** Constant arrays: a new one per change detection pass would re-render the dropdown every time. */
+const ROLE_ITEM: GenericMenuItem = { id: 'role', label: 'Cambiar rol' };
+const DEACTIVATE_ITEM: GenericMenuItem = { id: 'delete', label: 'Eliminar', danger: true };
 const VIEW_MENU: GenericMenuItem[] = [PROFILE_ITEM];
-const EDIT_MENU: GenericMenuItem[] = [
-  PROFILE_ITEM,
-  { id: 'role', label: 'Cambiar rol' },
-  { id: 'delete', label: 'Eliminar', danger: true },
-];
+const ROLE_MENU: GenericMenuItem[] = [PROFILE_ITEM, ROLE_ITEM];
+const DEACTIVATE_MENU: GenericMenuItem[] = [PROFILE_ITEM, DEACTIVATE_ITEM];
+const EDIT_MENU: GenericMenuItem[] = [PROFILE_ITEM, ROLE_ITEM, DEACTIVATE_ITEM];
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -313,9 +311,14 @@ export class UsersListPageComponent {
     return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
   }
 
-  /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
+  /** Each account action appears only when the current permission allows that specific change. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
-    return this.perms.canEditUser(user) ? EDIT_MENU : VIEW_MENU;
+    const canChangeRole = this.perms.canChangeUserRole(user);
+    const canDeactivate = this.perms.canDeactivateUser(user);
+    if (canChangeRole && canDeactivate) return EDIT_MENU;
+    if (canChangeRole) return ROLE_MENU;
+    if (canDeactivate) return DEACTIVATE_MENU;
+    return VIEW_MENU;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
@@ -364,9 +367,11 @@ export class UsersListPageComponent {
     if (item.id === 'profile') {
       void this.router.navigate(['/profile/public', user.id]);
     } else if (item.id === 'role') {
+      if (!this.perms.canChangeUserRole(user)) return;
       this.creating.set(false);
       this.roleUser.set(user);
     } else if (item.id === 'delete') {
+      if (!this.perms.canDeactivateUser(user)) return;
       this.deleteTarget.set({
         id: user.id,
         email: user.email,

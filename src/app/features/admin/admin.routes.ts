@@ -275,6 +275,7 @@ export const ADMIN_ROUTES: Routes = [
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
         path: 'users',
+        canMatch: [permissionGuard('readUsers')],
         loadComponent: () =>
           import('./pages/users-list-page/users-list-page.component').then(
             m => m.UsersListPageComponent,
@@ -290,6 +291,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'users/:id/role',
+        canMatch: [permissionGuard('manageUserRoles')],
         loadComponent: () =>
           import('./pages/user-role-page/user-role-page.component').then(
             m => m.UserRolePageComponent,
@@ -297,6 +299,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'whitelist',
+        canMatch: [permissionGuard('manageWhitelist')],
         loadComponent: () =>
           import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
             m => m.WhitelistAdminPageComponent,

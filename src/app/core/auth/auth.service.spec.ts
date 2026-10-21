@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { API } from '../config/api.config';
 import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { AuthService } from './auth.service';
 
 const APPEARANCE_KEY = 'generic-ui-appearance';
@@ -28,7 +30,21 @@ describe('AuthService role appearance', () => {
     localStorage.clear();
     document.documentElement.removeAttribute('data-appearance');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -58,7 +74,21 @@ describe('AuthService role appearance', () => {
     loadUser('ADMIN');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
 
@@ -84,7 +114,21 @@ describe('AuthService profile photo', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);

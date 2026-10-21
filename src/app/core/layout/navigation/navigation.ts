@@ -4,6 +4,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { Role } from '../../models/auth.model';
+import { stripOrganizationRoutePrefix } from '../../organization/organization-route.util';
 import type { Capability } from '../../services/permissions.service';
 import { GROUPS, HOME_SECTION, SECTIONS } from './backoffice-catalog';
 
@@ -46,7 +47,7 @@ const isUnder = (url: string, base: string): boolean => url === base || url.star
 
 /** Whether `url` is the item's route or one of its subpages, and not a sibling's route. */
 export function isNavItemActive(item: NavItem, url: string): boolean {
-  const path = url.split(/[?#]/)[0];
+  const path = stripOrganizationRoutePrefix(url);
   const owned = isUnder(path, item.path) || !!item.match?.some(base => isUnder(path, base));
   return owned && !item.excludes?.some(base => isUnder(path, base));
 }
@@ -96,16 +97,6 @@ const marketplace: NavItem = {
  * @param can whether the session holds a capability; groups left without sections are left out.
  */
 export function backofficeNavigation(can: (capability: Capability) => boolean): RoleNavigation {
-  const permitted = GROUPS.map(group => ({
-    group,
-    sections: group.sections.filter(section => !section.capability || can(section.capability)),
-  })).filter(({ sections }) => sections.length > 0);
-  const groupItems = permitted.map(({ group, sections }): NavItem => ({
-    path: sections[0].route,
-    labelKey: group.labelKey,
-    icon: group.icon,
-    match: sections.map(section => section.match ?? section.route),
-  }));
   const overview: NavItem = {
     path: HOME_SECTION.route,
     labelKey: HOME_SECTION.labelKey,
@@ -114,7 +105,22 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...groupItems], secondary: [courses] };
+  return { primary: [overview, ...backofficeGroupItems(can)], secondary: [courses] };
+}
+
+/** One rail item per Backoffice group that has at least one permitted screen. */
+function backofficeGroupItems(can: (capability: Capability) => boolean): NavItem[] {
+  return GROUPS.map(group => ({
+    group,
+    sections: group.sections.filter(section => !section.capability || can(section.capability)),
+  }))
+    .filter(({ sections }) => sections.length > 0)
+    .map(({ group, sections }): NavItem => ({
+      path: sections[0].route,
+      labelKey: group.labelKey,
+      icon: group.icon,
+      match: sections.map(section => section.match ?? section.route),
+    }));
 }
 
 /** Everything the Backoffice offers, for a role that may open it all. */
@@ -147,6 +153,17 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
   GESTOR: ADMIN_NAVIGATION,
   ADMIN: ADMIN_NAVIGATION,
 };
+
+/** Keeps existing role navigation and adds any Backoffice groups granted to another role. */
+export function navigationForRole(
+  role: Role,
+  can: (capability: Capability) => boolean,
+): RoleNavigation {
+  if (role === 'ADMIN' || role === 'GESTOR') return backofficeNavigation(can);
+  const granted = can('openBackoffice') ? backofficeGroupItems(can) : [];
+  const base = NAVIGATION_BY_ROLE[role];
+  return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;
+}
 
 /** Precedence used when a session carries more than one role. */
 const ROLE_PRECEDENCE: readonly Role[] = ['ADMIN', 'GESTOR', 'PROFESSOR', 'STUDENT'];

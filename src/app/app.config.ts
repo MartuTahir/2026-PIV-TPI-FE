@@ -21,6 +21,7 @@ import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { authOrganizationInterceptor } from './core/interceptors/auth-organization.interceptor';
 import { organizationScopeInterceptor } from './core/interceptors/organization-scope.interceptor';
+import { capabilitiesRefreshInterceptor } from './core/interceptors/capabilities-refresh.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
@@ -43,6 +44,7 @@ export const appConfig: ApplicationConfig = {
         authInterceptor,
         authOrganizationInterceptor,
         organizationScopeInterceptor,
+        capabilitiesRefreshInterceptor,
         caseConverterInterceptor,
       ]),
     ),

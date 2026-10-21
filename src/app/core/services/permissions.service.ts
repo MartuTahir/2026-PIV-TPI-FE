@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+
 import { Role } from '../models/auth.model';
+import { UserCapabilitiesService } from './user-capabilities.service';
 import { TokenStoreService } from './token-store.service';
 
 /**
@@ -20,9 +22,19 @@ const RULES = {
   authorChallenges: ['PROFESSOR'],
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Read-only staff directory access can also be granted by the Users permission catalogue. */
+  readUsers: ['ADMIN', 'GESTOR'],
   manageUsers: ['ADMIN', 'GESTOR'],
+  /**
+   * Entering `/admin` at all. The admin roles always do; anyone else does when a permission grants
+   * them at least one Backoffice screen (see BACKOFFICE_ENTRY_PERMISSIONS), whatever their role.
+   */
+  openBackoffice: ['ADMIN', 'GESTOR'],
+  createStaffInvitations: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
+  inviteUsers: ['ADMIN', 'GESTOR'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
+  resolveWhitelistRequests: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
   /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
   manageTerms: ['ADMIN'],
@@ -70,9 +82,83 @@ const RULES = {
    * backend serves it to ADMIN only (`hasRole('ADMIN')`): any other role would collect a 403.
    */
   followSourcesFreshness: ['ADMIN'],
+  editUsers: ['ADMIN', 'GESTOR'],
+  manageUserRoles: ['ADMIN', 'GESTOR'],
+  managePlatformOrganizations: ['ADMIN'],
+  readPlatformOrganizations: ['ADMIN'],
+  createPlatformOrganization: ['ADMIN'],
+  suspendPlatformOrganization: ['ADMIN'],
+  readOrganizationPacks: ['ADMIN', 'GESTOR'],
+  manageOrganizationPacks: ['ADMIN', 'GESTOR'],
+  readOrganizationAccess: ['ADMIN', 'GESTOR'],
+  manageOrganizationAccess: ['ADMIN', 'GESTOR'],
+  readOrganizationEmailDomains: ['ADMIN', 'GESTOR'],
+  manageOrganizationEmailDomains: ['ADMIN', 'GESTOR'],
+  readPlatformAccounts: ['ADMIN'],
+  managePlatformAccounts: ['ADMIN'],
+  readPlatformAccess: ['ADMIN'],
+  managePlatformAccess: ['ADMIN'],
+  managePlatformPacks: ['ADMIN'],
+  managePlatformOrganizationDomains: ['ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
+
+const PLATFORM_CAPABILITIES: readonly Capability[] = [
+  'managePlatformOrganizations',
+  'readPlatformOrganizations',
+  'createPlatformOrganization',
+  'suspendPlatformOrganization',
+  'readPlatformAccounts',
+  'managePlatformAccounts',
+  'readPlatformAccess',
+  'managePlatformAccess',
+  'managePlatformPacks',
+  'managePlatformOrganizationDomains',
+];
+
+/** Permission codes delivered by Users; unmigrated feature capabilities keep their role fallback. */
+const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
+  readUsers: ['users.users.read'],
+  manageUsers: ['users.users.write'],
+  createStaffInvitations: ['users.staff-invitations.write'],
+  createUsers: ['users.users.create'],
+  inviteUsers: ['users.whitelist.write'],
+  manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
+  resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
+  editUsers: ['users.users.write'],
+  manageUserRoles: ['users.roles.write'],
+  managePlatformOrganizations: [
+    'platform.organization.read',
+    'platform.organization.write',
+    'platform.organization.suspend',
+  ],
+  readPlatformOrganizations: ['platform.organization.read'],
+  createPlatformOrganization: ['platform.organization.write'],
+  suspendPlatformOrganization: ['platform.organization.suspend'],
+  readOrganizationPacks: ['users.pack.read'],
+  manageOrganizationPacks: ['users.pack.write'],
+  readOrganizationAccess: ['users.access.read'],
+  manageOrganizationAccess: ['users.access.write'],
+  readOrganizationEmailDomains: ['users.organization.read'],
+  manageOrganizationEmailDomains: ['users.organization.write'],
+  readPlatformAccounts: ['platform.account.read'],
+  managePlatformAccounts: ['platform.account.write'],
+  readPlatformAccess: ['platform.access.read'],
+  managePlatformAccess: ['platform.access.write'],
+  managePlatformPacks: ['platform.pack.write'],
+  managePlatformOrganizationDomains: ['platform.organization.write'],
+};
+
+/** Permissions that each open a Backoffice screen; holding any one of them opens `/admin`. */
+const BACKOFFICE_ENTRY_PERMISSIONS: readonly string[] = [
+  'users.users.read',
+  'users.whitelist.read',
+  'users.whitelist-requests.read',
+  'users.organization.read',
+  'users.pack.read',
+  'users.access.read',
+];
 
 /** Derived, never hand-written: a new rule is covered by the specs for free. */
 export const ALL_CAPABILITIES = Object.keys(RULES) as Capability[];
@@ -82,9 +168,26 @@ const ASSIGNABLE_ROLES: Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 @Injectable({ providedIn: 'root' })
 export class PermissionsService {
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly capabilities = inject(UserCapabilitiesService);
 
-  /** Reads the roles signal, so calling this from a template stays reactive. */
+  /** Uses the Users response for migrated permissions and the role table during the transition. */
   can(capability: Capability): boolean {
+    const permissions = PERMISSION_CODES[capability];
+    const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
+    if (isPlatformCapability && this.tokenStore.organizationId() !== null) return false;
+    if (capability === 'openBackoffice') {
+      return (
+        this.tokenStore.hasAnyRole(RULES.openBackoffice) ||
+        BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission))
+      );
+    }
+    if (capability === 'manageUsers' && !this.tokenStore.hasAnyRole(RULES.manageUsers))
+      return false;
+    if (permissions && this.capabilities.state() === 'ready') {
+      return permissions.some(permission => this.capabilities.has(permission));
+    }
+    // Platform accounts carry no usable role: without the permission snapshot they get nothing.
+    if (isPlatformCapability) return false;
     return this.tokenStore.hasAnyRole(RULES[capability]);
   }
 
@@ -93,11 +196,39 @@ export class PermissionsService {
    * everyone EXCEPT an ADMIN, and only another ADMIN touches an ADMIN.
    */
   canEditUser(target: { role: Role }): boolean {
+    return this.canChangeUserRole(target) || this.canDeactivateUser(target);
+  }
+
+  /** Applies both the capability and the existing anti-escalation boundary for role changes. */
+  canChangeUserRole(target: { role: Role }): boolean {
+    if (this.capabilities.state() === 'ready') {
+      return (
+        this.capabilities.has('users.roles.write') &&
+        (target.role !== 'ADMIN' || this.tokenStore.isAdmin())
+      );
+    }
+    return this.tokenStore.isAdmin() || target.role !== 'ADMIN';
+  }
+
+  /** The Users write permission cannot grant a GESTOR access to an ADMIN account. */
+  canDeactivateUser(target: { role: Role }): boolean {
+    if (this.capabilities.state() === 'ready') {
+      return (
+        this.capabilities.has('users.users.write') &&
+        (target.role !== 'ADMIN' || this.tokenStore.isAdmin())
+      );
+    }
     return this.tokenStore.isAdmin() || target.role !== 'ADMIN';
   }
 
   /** Same rule, applied to the options offered rather than to a row. */
   assignableRoles(): Role[] {
+    if (this.capabilities.state() === 'ready') {
+      if (!this.capabilities.has('users.roles.write')) return [];
+      return this.tokenStore.isAdmin()
+        ? [...ASSIGNABLE_ROLES]
+        : ASSIGNABLE_ROLES.filter(role => role !== 'ADMIN');
+    }
     return this.tokenStore.isAdmin()
       ? [...ASSIGNABLE_ROLES]
       : ASSIGNABLE_ROLES.filter(r => r !== 'ADMIN');

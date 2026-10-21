@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { API } from '../config/api.config';
 import { caseConverterInterceptor } from '../interceptors/case-converter.interceptor';
 import { isLoginChallenge, MeResponse } from '../models/auth.model';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService (users-service wire contract)', () => {
@@ -19,6 +21,17 @@ describe('AuthService (users-service wire contract)', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: Router, useValue: router },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],

@@ -4,6 +4,7 @@ import {
   backofficeNavigation,
   isNavItemActive,
   NAVIGATION_BY_ROLE,
+  navigationForRole,
   NavItem,
   primaryRole,
 } from './navigation';
@@ -59,11 +60,21 @@ describe('shell navigation', () => {
 
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {
     const gestor = backofficeNavigation(capability =>
-      ['manageUsers', 'manageWhitelist'].includes(capability),
+      ['readUsers', 'manageWhitelist'].includes(capability),
     );
 
     expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users']);
     expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual(['/admin']);
+  });
+
+  it('adds granted Backoffice destinations to a role navigation by permission', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'readUsers',
+    );
+
+    expect(professor.primary).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary);
+    expect(professor.secondary.map(item => item.path)).toContain('/admin/users');
   });
 
   it('keeps every route of a role reachable only once', () => {
@@ -86,6 +97,7 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(courses, '/courses')).toBe(true);
     expect(isNavItemActive(courses, '/courses/12/edit?tab=1#top')).toBe(true);
     expect(isNavItemActive(courses, '/courses-archive')).toBe(false);
+    expect(isNavItemActive(courses, '/o/tup/courses/12/edit?tab=1#top')).toBe(true);
   });
 
   it('lights a group on any of its sections, not only on the one it leads to', () => {
