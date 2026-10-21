@@ -3590,7 +3590,7 @@
       "cancelling": "Cancelling…",
       "confirmTitle": "Cancel purchase?",
       "confirmBody": "Are you sure you want to cancel this in-progress purchase? If you cancel it, no coins will be deducted.",
-      "confirmButton": "Yes, cancel",
+      "confirmButton": "Yes, cancel purchase",
       "keepOrder": "Keep purchase"
     },
     "orderStatus": {
@@ -4272,8 +4272,8 @@
         "activating": "Activating the offer…",
         "expiredHint": "Publish a new offer to sell it again.",
         "confirmBody": "«{{ name }}» will stop showing in your students' storefront and cannot be bought. Nothing is deleted: you can activate it again whenever you want, with the same configuration.",
-        "cancel": "Cancel",
-        "confirm": "Yes, deactivate"
+        "cancel": "Keep active",
+        "confirm": "Deactivate offer"
       },
       "templatePicker": {
         "aria": "Item type"

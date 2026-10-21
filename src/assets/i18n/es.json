@@ -3590,7 +3590,7 @@
       "cancelling": "Cancelando…",
       "confirmTitle": "¿Cancelar compra?",
       "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
-      "confirmButton": "Sí, cancelar",
+      "confirmButton": "Sí, cancelar compra",
       "keepOrder": "Seguir con la compra"
     },
     "orderStatus": {
@@ -4272,8 +4272,8 @@
         "activating": "Activando la oferta…",
         "expiredHint": "Publicá una oferta nueva para volver a venderla.",
         "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
-        "cancel": "Cancelar",
-        "confirm": "Sí, desactivar"
+        "cancel": "Mantener activa",
+        "confirm": "Desactivar oferta"
       },
       "templatePicker": {
         "aria": "Tipo de ítem"
