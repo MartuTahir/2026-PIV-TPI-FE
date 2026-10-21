@@ -147,7 +147,15 @@ describe('TeacherPanelPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeI18n(spanishSubset('admin.courseCatalog', 'admin.teacherPanel', 'common')),
+        provideFakeI18n(
+          spanishSubset(
+            'admin.courseCatalog',
+            'admin.teacherPanel.page',
+            'admin.teacherPanel.summary',
+            'admin.teacherPanel.courseForm',
+            'common',
+          ),
+        ),
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -2770,7 +2778,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindSending()).toBe(false);
       expect(comp.remindModalOpen()).toBe(false);
       expect(comp.remindIdempotencyKey()).toBe('');
-      expect(toastSpy).toHaveBeenCalledWith('Recordatorio enviado.');
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
     });
 
     it('confirmRemindNotice_whenFailed_reusesIdempotencyKeyAndShowsError', async () => {
@@ -2793,7 +2801,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindSending()).toBe(false);
       expect(comp.remindModalOpen()).toBe(true);
       expect(comp.remindIdempotencyKey()).toBe(initialKey);
-      expect(toastErrorSpy).toHaveBeenCalledWith('No pudimos enviar el recordatorio.');
+      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
 
       // WHEN - retry within the same modal session
       comp.confirmRemindNotice('Error test');

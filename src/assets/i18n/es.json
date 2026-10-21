@@ -7562,6 +7562,13 @@
       },
       "courseForm": {
         "course": "Curso"
+      },
+      "summary": {
+        "label": "Resumen del curso",
+        "students": "Alumnos",
+        "approvalRate": "Tasa de aprobación",
+        "worsened": "Empeoraron",
+        "improved": "Mejoraron"
       }
     },
     "rubricTemplates": {
