@@ -141,7 +141,7 @@ const deepKeys = (value, rename) =>
 // keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
 // so this middleware must not rename them in either direction.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-drafts|calibration-verification-policy)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);

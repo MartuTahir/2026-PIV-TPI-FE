@@ -1,10 +1,19 @@
 <section class="settings-page" aria-labelledby="h-system-settings">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
   <header class="page-head">
-    <generic-title id="h-system-settings" [level]="2">
-      {{ 'admin.settings.title' | t }}
-    </generic-title>
-    <app-help-hint [topic]="help.overview" />
+    <div class="head-title-wrap">
+      <generic-title id="h-system-settings" [level]="2">
+        {{ 'admin.settings.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.overview" />
+    </div>
+    @if (!isReadOnly()) {
+      <div class="head-actions">
+        <generic-button variant="primary" (click)="openCreateDrawer()">
+          + {{ 'admin.backoffice.parameters.create.button' | t }}
+        </generic-button>
+      </div>
+    }
   </header>
 
   @if (isLoaded()) {
@@ -95,4 +104,13 @@
       <p class="leave-pending">{{ pendingSummary() }}</p>
     </generic-confirm-modal>
   }
+
+  <app-parameter-create-drawer
+    [open]="isCreateDrawerOpen()"
+    defaultClassification="SYSTEM"
+    [submitting]="isCreatingParameter()"
+    [requestError]="createParameterError()"
+    (created)="onCreateParameter($event)"
+    (cancelled)="closeCreateDrawer()"
+  />
 </section>

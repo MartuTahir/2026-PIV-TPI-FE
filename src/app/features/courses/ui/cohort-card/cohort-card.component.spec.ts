@@ -385,12 +385,84 @@ describe('CohortCardComponent', () => {
 
       const rowCard = compiled.querySelector('.cohort-card.cohort-card-row');
       expect(rowCard).toBeTruthy();
-      expect(compiled.querySelector('.row-main')).toBeTruthy();
-      const rowActions = Array.from(compiled.querySelectorAll('.row-action generic-button')).map(
-        b => b.textContent?.trim(),
-      );
+      expect(compiled.querySelector('.row-head .course-name')).toBeTruthy();
+      const rowActions = Array.from(
+        compiled.querySelectorAll('.row-head .row-action generic-button'),
+      ).map(b => b.textContent?.trim());
       expect(rowActions).toContain('Ver curso');
       expect(rowActions).toContain('Modo Aventura');
+    });
+
+    describe('teaching team in the row', () => {
+      const team = [
+        { name: 'Ana', email: 'ana@utn.edu.ar' },
+        { name: 'Beto', email: 'beto@utn.edu.ar' },
+        { name: 'Carla', email: 'carla@utn.edu.ar' },
+      ];
+
+      function renderRow(email: string | undefined): void {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          settings: { professors: team },
+        });
+        fixture.componentRef.setInput('currentUser', email ? { email } : null);
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+      }
+
+      function chipNames(): string[] {
+        return Array.from(compiled.querySelectorAll('.row-team-group .prof-chip')).map(
+          chip => chip.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        );
+      }
+
+      function toggle(): HTMLButtonElement | null {
+        return compiled.querySelector<HTMLButtonElement>('.row-team-group generic-button button');
+      }
+
+      it('shows only the signed-in teacher and offers the rest behind "show more"', () => {
+        renderRow('beto@utn.edu.ar');
+
+        expect(chipNames().length).toBe(1);
+        expect(chipNames()[0]).toContain('Beto');
+        expect(toggle()?.textContent).toContain('Ver más');
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+      });
+
+      it('expands to the whole team and collapses again', () => {
+        renderRow('beto@utn.edu.ar');
+
+        toggle()?.click();
+        fixture.detectChanges();
+        expect(chipNames().length).toBe(3);
+        expect(toggle()?.textContent).toContain('Ver menos');
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+
+        toggle()?.click();
+        fixture.detectChanges();
+        expect(chipNames().length).toBe(1);
+      });
+
+      it('falls back to the first teacher when the signed-in user is not in the team', () => {
+        renderRow(undefined);
+
+        expect(chipNames().length).toBe(1);
+        expect(chipNames()[0]).toContain('Ana');
+        expect(toggle()?.textContent).toContain('Ver más');
+      });
+
+      it('keeps the invitation code and the actions on the same line as the name', () => {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          invitationCode: 'PIV-2026',
+        });
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+
+        const head = compiled.querySelector('.row-head');
+        expect(head?.querySelector('app-invitation-code-chip')?.textContent).toContain('PIV-2026');
+        expect(head?.querySelector('.row-action')).toBeTruthy();
+      });
     });
   });
 });

@@ -1,10 +1,15 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { GlobalParameter } from './global-parameter.model';
+import {
+  ParameterDefinitionRequest,
+  ParameterDefinitionResponse,
+} from './parameter-definition-creation.models';
 
 /** Endpoint of the parameters registry owned by the Backoffice (HU01). */
 export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
@@ -50,6 +55,20 @@ export class ParametersService {
     return this.httpService.resource<GlobalParameter[]>(
       () => ({ url: PARAMETERS_ENDPOINT, context: skipCaseConversion() }),
       { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
+    );
+  }
+
+  /**
+   * Registers a new dynamic parameter definition in the Backoffice registry (HU18, S3-03/S3-07).
+   *
+   * @param payload Request payload declaring key, name, microservice, type, data type and rules.
+   * @returns Observable emitting the created definition response.
+   */
+  createParameter(payload: ParameterDefinitionRequest): Observable<ParameterDefinitionResponse> {
+    return this.httpService.post<ParameterDefinitionRequest, ParameterDefinitionResponse>(
+      PARAMETERS_ENDPOINT,
+      payload,
+      { context: skipCaseConversion() },
     );
   }
 }

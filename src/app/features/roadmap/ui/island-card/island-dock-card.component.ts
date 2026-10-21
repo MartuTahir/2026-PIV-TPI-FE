@@ -19,7 +19,6 @@ import type { Section } from '../../domain/world-gen/world-types';
         <div class="island-info">
           <div class="island-head">
             <h2 class="island-title">{{ section().title }}</h2>
-            <generic-badge tone="neutral" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
               <generic-badge tone="success" size="sm">
                 {{ 'islandCard.complete' | t }}
@@ -203,7 +202,6 @@ export class IslandDockCardComponent {
     () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
   );
   readonly emoji = input.required<string>();
-  readonly biomeLabel = input.required<string>();
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);

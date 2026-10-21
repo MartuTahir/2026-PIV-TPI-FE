@@ -85,6 +85,28 @@ describe('CsvImportSummaryComponent', () => {
     expect(stats[3]).toContain('2');
   });
 
+  it('explains the metrics and the skipped rows next to each heading, not inside it', () => {
+    renderWith(mixedResult);
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    ).map(button => button.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Ayuda: Métricas', 'Ayuda: Filas omitidas']);
+    expect(host.querySelector('h3 app-help-hint')).toBeNull();
+  });
+
+  it('only explains the metrics when no row was skipped', () => {
+    renderWith(cleanResult);
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'app-help-hint button[aria-haspopup]',
+      ),
+    ).map(button => button.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Ayuda: Métricas']);
+  });
+
   it('lists every rejected row with its row number and cause', () => {
     renderWith(mixedResult);
 

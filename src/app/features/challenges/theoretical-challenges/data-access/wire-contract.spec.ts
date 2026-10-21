@@ -146,6 +146,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       presentation_mode: 'CLASSIC',
       navigation: 'FREE',
       level_kind: 'WALKWAY',
+      shuffle_questions: false,
     });
     req.flush({
       content_id: 'c-1',
@@ -247,17 +248,22 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('creates a bank question in snake_case and reads ItemResponseDto as camelCase', () => {
     let item: TheoryItem | undefined;
     TestBed.inject(TheoryBankService)
-      .createItem({
-        statement: '¿2 + 2?',
-        type: 'MULTIPLE_CHOICE',
-        payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
-        criterion: { correctIndex: 1 },
-      })
+      .createItem(
+        {
+          statement: '¿2 + 2?',
+          type: 'MULTIPLE_CHOICE',
+          payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
+          criterion: { correctIndex: 1 },
+        },
+        'course-1',
+      )
       .subscribe(created => (item = created));
 
     const req = controller.expectOne(
       r => r.method === 'POST' && r.url === '/api/theoretical-challenge/items',
     );
+    // HU111: the question is created in the bank of the course it is loaded from.
+    expect(req.request.params.get('cohortId')).toBe('course-1');
     // The canonical field is `type`; the payload and criterion are stored and graded in snake_case.
     expect(req.request.body).toEqual({
       statement: '¿2 + 2?',
@@ -337,14 +343,17 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
   it('marks the bank form field the validator names in snake_case', () => {
     let error: unknown;
     TestBed.inject(TheoryBankService)
-      .createItem({
-        statement: '¿2 + 2?',
-        type: 'MULTIPLE_CHOICE',
-        payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
-      })
+      .createItem(
+        {
+          statement: '¿2 + 2?',
+          type: 'MULTIPLE_CHOICE',
+          payload: { options: ['3', '4'], optionIds: ['o-1', 'o-2'] },
+        },
+        'course-1',
+      )
       .subscribe({ error: (e: unknown) => (error = e) });
 
-    controller.expectOne('/api/theoretical-challenge/items').flush(
+    controller.expectOne('/api/theoretical-challenge/items?cohortId=course-1').flush(
       {
         status: 400,
         error: 'Bad Request',
@@ -489,6 +498,23 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(teacher?.presentationMode).toBe('ARCADE');
     expect(teacher?.navigation).toBe('FORWARD_ONLY');
     expect(teacher?.levelKind).toBe('TOWER');
+  });
+
+  it('reads shuffle_questions of the teacher view (HU100)', async () => {
+    const teacherView = TestBed.inject(TeacherContentViewService);
+    teacherView.view('c-1');
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/contents/c-1/teacher-view').flush({
+      content_id: 'c-1',
+      grade_scale: 100,
+      quiz_mode: 'STANDARD',
+      shuffle_questions: true,
+      questions: [],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(teacherView.content.value()?.shuffleQuestions).toBe(true);
   });
 
   it('reads the 409 of FORWARD_ONLY by its field and key (HU74)', () => {

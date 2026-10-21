@@ -797,6 +797,122 @@ describe('ChallengeContentPageComponent', () => {
     );
   });
 
+  describe('removing a file', () => {
+    const MAIN = 'src/main/java/ar/edu/utn/Main.java';
+    const CASE = 'src/test/java/ar/edu/utn/visible/case-1.java';
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    beforeEach(() => {
+      seedReady([
+        { path: MAIN, content: 'class Main {}' },
+        { path: CASE, content: '{}' },
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('asks first, naming the file, and keeps it until the removal is confirmed', () => {
+      fixture.componentInstance.requestRemoval(CASE);
+      fixture.detectChanges();
+
+      const dialog = host().querySelector('generic-confirm-modal');
+      expect(dialog?.textContent).toContain('¿Eliminar el archivo case-1.java?');
+      expect(dialog?.textContent).toContain(CASE);
+      expect(fixture.componentInstance.draft().map(file => file.path)).toContain(CASE);
+
+      fixture.componentInstance.confirmRemoval();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingRemoval()).toBeNull();
+      expect(fixture.componentInstance.draft().map(file => file.path)).toEqual([MAIN]);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files.map(file => file.path)).toEqual([
+        MAIN,
+      ]);
+    });
+
+    it('keeps the file when the removal is cancelled', () => {
+      fixture.componentInstance.requestRemoval(CASE);
+      fixture.componentInstance.cancelRemoval();
+      fixture.detectChanges();
+
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+      expect(fixture.componentInstance.draft().map(file => file.path)).toContain(CASE);
+    });
+
+    it('does not ask about a file that is not in the draft', () => {
+      fixture.componentInstance.requestRemoval('missing.java');
+
+      expect(fixture.componentInstance.pendingRemoval()).toBeNull();
+    });
+  });
+
+  describe('leaving with unsaved work', () => {
+    beforeEach(async () => {
+      seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+      fixture.detectChanges();
+      // The Motor hand-off redirects through the router; let it settle before the guard is asked.
+      await fixture.whenStable();
+    });
+
+    it('lets the navigation go when only the files changed, because they keep a local draft', () => {
+      fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'edited');
+
+      expect(fixture.componentInstance.canLeave('/challenges')).toBe(true);
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+    });
+
+    it('holds the navigation back with an edited statement and resumes it once confirmed', () => {
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+      fixture.componentInstance.onStatementChange('Consigna editada');
+
+      expect(fixture.componentInstance.canLeave('/challenges')).toBe(false);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.leaveScope()).toBe('statement');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal')?.textContent,
+      ).toContain('La consigna tiene cambios sin guardar.');
+
+      fixture.componentInstance.confirmLeave();
+
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(navigateByUrl.mock.calls[0]?.[0]).toBe('/challenges');
+    });
+
+    it('stays on the page with the statement intact when the student cancels', () => {
+      fixture.componentInstance.onStatementChange('Consigna editada');
+      fixture.componentInstance.canLeave('/challenges');
+
+      fixture.componentInstance.cancelLeave();
+
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(fixture.componentInstance.statement()).toBe('Consigna editada');
+    });
+
+    it('holds the navigation back while a save is in flight', () => {
+      fixture.componentInstance.savingContent.set(true);
+
+      expect(fixture.componentInstance.canLeave('/challenges')).toBe(false);
+      expect(fixture.componentInstance.leaveScope()).toBe('saving');
+    });
+
+    it('returns after a successful save without asking, even before the statement reloads', () => {
+      useContext();
+      const page = fixture.componentInstance;
+      const guardAnswers: boolean[] = [];
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockImplementation(url => {
+        guardAnswers.push(page.canLeave(String(url)));
+        return Promise.resolve(true);
+      });
+      page.onStatementChange('Consigna editada');
+
+      page.saveAndReturnToCatalog();
+
+      expect(guardAnswers).toEqual([true]);
+      expect(page.pendingLeave()).toBeNull();
+    });
+  });
+
   it('shows a friendly message naming the missing pieces when the content is incomplete', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(

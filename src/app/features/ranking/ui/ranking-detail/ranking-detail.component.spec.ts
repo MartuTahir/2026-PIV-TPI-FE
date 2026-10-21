@@ -354,4 +354,35 @@ describe('RankingDetailComponent', () => {
       'Abrí el ranking desde uno de tus cursos',
     );
   });
+
+  describe('in SCORE mode (T-45.11)', () => {
+    it('shows average score stat card when score is available', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: 92.5 });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Promedio de notas');
+      expect(text).toContain('92.5');
+    });
+
+    it('shows "Sin nota" placeholder when avgScore is null', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: null });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Promedio de notas');
+      expect(text).toContain('Sin nota');
+    });
+
+    it('displays score gap in SCORE mode', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('gap', { kind: 'behind', position: 1, score: 3.5 });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('3.5 puntos de nota');
+    });
+  });
 });

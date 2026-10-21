@@ -107,10 +107,18 @@ h1 {
   outline-offset: 3px;
 }
 
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
+/* Same list as the offers grid view: one row per line. */
+.goals-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals-list > li {
+  min-width: 0;
 }
 
 .toolbar-row {
@@ -121,14 +129,13 @@ h1 {
   gap: var(--space-3);
 }
 
+/* Stays at the end of the toolbar even when the tabs wrap. */
+.view-toggle {
+  margin-left: auto;
+}
+
 .pagination-wrapper {
   display: flex;
   justify-content: center;
   margin-top: var(--space-4);
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }

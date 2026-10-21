@@ -343,6 +343,62 @@ describe('RoadmapStore', () => {
     });
   });
 
+  describe('saveUnitRules() (unit rules with a minimum XP, HU-58)', () => {
+    it('sends a rule with XP as a tree, shows it after the reload and reports it', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const rule: RuleGroup = { op: 'AND', operands: [{ elementId: first.id }], minXp: 500 };
+      const tree = vi.spyOn(port, 'updateSectionRuleTree');
+      const flat = vi.spyOn(port, 'updateSectionRules');
+      const onOk = vi.fn();
+
+      store.saveUnitRules(second.id, { mode: 'AND', prerequisiteIds: [first.id], rule }, onOk);
+
+      expect(tree).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, rule);
+      expect(flat).not.toHaveBeenCalled();
+      expect(onOk).toHaveBeenCalledOnce();
+      expect(store.sectionById(second.id)?.rule).toEqual(rule);
+    });
+
+    it('sends a rule without XP in the flat shape, as always', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const tree = vi.spyOn(port, 'updateSectionRuleTree');
+      const flat = vi.spyOn(port, 'updateSectionRules');
+
+      store.saveUnitRules(second.id, { mode: 'OR', prerequisiteIds: [first.id] });
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'OR', [first.id]);
+      expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('calls onError and keeps the unit as it was when the rule is rejected', () => {
+      store.open(COURSE_SEED_ID);
+      const [first, second] = store.sections();
+      const onError = vi.fn();
+      const onOk = vi.fn();
+
+      store.updateSectionRuleTree(
+        second.id,
+        { op: 'AND', operands: [{ elementId: first.id }], minXp: -5 },
+        onOk,
+        onError,
+      );
+
+      expect(onError).toHaveBeenCalledOnce();
+      expect(onOk).not.toHaveBeenCalled();
+      expect(store.sectionById(second.id)?.rule).toBeUndefined();
+    });
+
+    it('does nothing without an open course', () => {
+      const tree = vi.spyOn(port, 'updateSectionRuleTree');
+
+      store.updateSectionRuleTree('s-1', { op: 'AND', operands: [], minXp: 1 });
+
+      expect(tree).not.toHaveBeenCalled();
+    });
+  });
+
   describe('unitOfCourseSection() (HU-36)', () => {
     it('finds the unit named after a Courses section, ignoring case and spaces', () => {
       store.open(COURSE_SEED_ID);

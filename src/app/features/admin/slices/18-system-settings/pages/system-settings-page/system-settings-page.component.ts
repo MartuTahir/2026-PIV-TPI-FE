@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
@@ -28,8 +29,12 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
 import {
@@ -130,6 +135,7 @@ function gitLinkErrorKey(error: unknown): string {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
   ],
@@ -145,6 +151,74 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly form = viewChild(SystemSettingsFormComponent);
+  private readonly permissions = inject(PermissionsService);
+  private readonly parametersService = inject(ParametersService);
+
+  /** Parameter creation drawer controls */
+  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  protected readonly isCreateDrawerOpen = signal(false);
+  protected readonly isCreatingParameter = signal(false);
+  protected readonly createParameterError = signal<string | null>(null);
+
+  protected openCreateDrawer(): void {
+    if (this.isReadOnly()) {
+      return;
+    }
+    this.createParameterError.set(null);
+    this.isCreateDrawerOpen.set(true);
+  }
+
+  protected closeCreateDrawer(): void {
+    if (this.isCreatingParameter()) {
+      return;
+    }
+    this.isCreateDrawerOpen.set(false);
+    this.createParameterError.set(null);
+  }
+
+  protected onCreateParameter(payload: ParameterDefinitionRequest): void {
+    if (this.isReadOnly()) {
+      this.createParameterError.set(this.i18n.t('admin.backoffice.parameters.create.forbidden'));
+      return;
+    }
+    if (this.isCreatingParameter()) {
+      return;
+    }
+    this.isCreatingParameter.set(true);
+    this.createParameterError.set(null);
+
+    this.parametersService
+      .createParameter(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isCreatingParameter.set(false);
+          this.isCreateDrawerOpen.set(false);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.create.successToast', {
+              key: payload.param_key,
+            }),
+          );
+        },
+        error: (err: unknown) => {
+          this.isCreatingParameter.set(false);
+          let msg = this.i18n.t('admin.backoffice.parameters.create.errorFallback');
+          if (err instanceof HttpErrorResponse) {
+            if (err.status === 403) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
+            } else if (err.status === 409) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
+            } else {
+              const body = err.error as { message?: unknown } | null;
+              if (typeof body?.message === 'string' && body.message) {
+                msg = body.message;
+              }
+            }
+          }
+          this.createParameterError.set(msg);
+        },
+      });
+  }
 
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = [

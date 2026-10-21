@@ -38,7 +38,7 @@ describe('LlmProviderCardComponent', () => {
     expect(text(host)).toContain('gsk_••••a91F');
     expect(text(host)).toContain('Rotada el 02/10/2026');
     expect(text(host)).toContain('Tutor · Principal');
-    expect(text(host)).toContain('Moderador · Principal');
+    expect(text(host)).toContain('Clasificador del tutor · Principal');
     expect(text(host)).toContain('Activo');
   });
 

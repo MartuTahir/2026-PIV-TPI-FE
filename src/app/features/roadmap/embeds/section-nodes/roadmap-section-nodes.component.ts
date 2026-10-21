@@ -68,7 +68,12 @@ import type {
   RuleNode,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  describeRuleTree,
+  isNestedRule,
+  isRuleGroup,
+} from '../../domain/rule-tree';
 import {
   nodeRuleCandidates,
   prerequisitesOf,
@@ -101,6 +106,7 @@ import {
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
+  describeUnitRule,
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
@@ -273,6 +279,9 @@ export class RoadmapSectionNodesComponent {
 
   /** Biome of a unit that never chose one, as the worlds draw it. */
   protected readonly defaultBiome: Biome = 'Forest';
+
+  /** Name of each node type, written under the node's name in its row. */
+  protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
 
   /** Every biome the roadmap draws, with its name. */
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
@@ -1433,13 +1442,26 @@ export class RoadmapSectionNodesComponent {
     this.i18n.lang();
     const unit = this.unit();
     if (!unit) return '';
+    if (unit.rule && isNestedRule(unit.rule)) {
+      const unitNames = new Map(this.store.sections().map(section => [section.id, section.name]));
+      return describeRuleTree(
+        unit.rule,
+        id => unitNames.get(id) ?? id,
+        (key, params) => this.i18n.t(key, params),
+        'unit',
+      );
+    }
     const required = new Set(unit.prerequisiteSectionIds ?? []);
     const names = this.store
       .sections()
       .filter(section => required.has(section.id))
       .map(section => section.name);
-    const rule = describeRule(names, unit.prerequisiteMode ?? 'AND', 'unit');
-    return this.i18n.t(rule.key, rule.params);
+    return describeUnitRule(
+      names,
+      unit.prerequisiteMode ?? 'AND',
+      unit.rule?.minXp,
+      (key, params) => this.i18n.t(key, params),
+    );
   });
 
   /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
@@ -1455,9 +1477,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Saves the rules of the unit; on error the editor stays open with the choice. */
   onUnitRulesSave(sectionId: string, choice: RulesChoice): void {
-    this.store.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, () =>
-      this.unitRulesOpen.set(false),
-    );
+    this.store.saveUnitRules(sectionId, choice, () => this.unitRulesOpen.set(false));
   }
 
   /** Saves the dialog; it only closes once the store confirms, so an error keeps what was typed. */

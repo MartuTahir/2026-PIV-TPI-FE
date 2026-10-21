@@ -209,6 +209,15 @@
     [busy]="busy()"
     (confirmed)="publish()"
   />
+
+  @if (courseId(); as id) {
+    <app-golden-set-runs-panel
+      [courseId]="id"
+      [goldenSetVersionId]="versionId()"
+      [published]="state() === 'PUBLISHED'"
+      [canWrite]="canCreateNext()"
+    />
+  }
 </section>
 
 @if (importOpen() && courseId(); as id) {

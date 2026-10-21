@@ -18,7 +18,7 @@
     "dev:auto-grading": "ng serve --port 4200 --proxy-config proxy.conf.auto-grading.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:all": "ng lint && stylelint \"src/**/*.{css,scss}\" && prettier --check . && node scripts/check-overlay-focus-coverage.mjs && npm run check:tokens && npm run check:ui-kit",
+    "lint:all": "ng lint && stylelint --cache --cache-strategy content --cache-location node_modules/.cache/stylelint/.stylelintcache \"src/**/*.{css,scss}\" && prettier --check --cache --cache-location node_modules/.cache/prettier/.prettiercache . && node scripts/check-overlay-focus-coverage.mjs && npm run check:tokens && npm run check:ui-kit",
     "check:tokens": "node scripts/harness/check-tokens.mjs",
     "check:tokens:update": "node scripts/harness/check-tokens.mjs --update",
     "check:ui-kit": "node scripts/harness/check-ui-kit-usage.mjs",
@@ -57,7 +57,8 @@
     "three": "0.186.0",
     "tinymce": "^8.9.2",
     "tslib": "^2.3.0",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zrender": "6.1.0"
   },
   "devDependencies": {
     "@angular/build": "^22.0.0",

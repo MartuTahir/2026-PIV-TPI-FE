@@ -28,7 +28,9 @@ import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
 import { mentionSegments } from '../../data-access/chat-mentions.logic';
 import { ReplyQuote } from '../../data-access/chat-reply.logic';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -56,6 +58,8 @@ export interface CourseChannelMessage {
   /** Neutral text from moderation. Absent uses the shared blocked notice. */
   readonly displayMessage?: string;
   readonly appealPending?: boolean;
+  /** The teacher kept the block after the review. */
+  readonly appealRemoved?: boolean;
   /** Names of the people the message mentions, marked in the text (HU3/16). */
   readonly mentions?: readonly string[];
   /** The message a mention notification opened the room on. */
@@ -83,6 +87,7 @@ export interface CourseChannelMessage {
     GenericIcon,
     GenericPopover,
     InstitutionalMessageBadgeComponent,
+    ResolvedPersonNameComponent,
     VisionColorPipe,
     UserMiniProfileComponent,
   ],
@@ -102,11 +107,15 @@ export interface CourseChannelMessage {
     >
       <div class="message__meta">
         @if (miniProfileUserId(); as userId) {
-          <app-user-mini-profile [userId]="userId" [name]="heading()">
-            <span class="message__name">{{ heading() }}</span>
+          <app-user-mini-profile [userId]="userId" [name]="heading() || userId">
+            @if (heading(); as name) {
+              <span class="message__name">{{ name }}</span>
+            } @else {
+              <app-resolved-person-name [userId]="userId" />
+            }
           </app-user-mini-profile>
-        } @else {
-          <span class="message__name">{{ heading() }}</span>
+        } @else if (heading(); as name) {
+          <span class="message__name">{{ name }}</span>
         }
         @if (roleLabelKey(); as key) {
           <span class="message__sr-only">{{ key | t }}</span>
@@ -121,15 +130,18 @@ export interface CourseChannelMessage {
         }
       </div>
       @if (isBlocked()) {
-        <p class="message__text">{{ 'chat.channel.blockedNotice' | t }}</p>
-        @if (canAppeal()) {
-          @if (message().appealPending) {
-            <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
-          } @else {
-            <generic-button variant="danger" size="sm" type="button" (click)="appeal.emit()">
-              {{ 'chat.channel.actionAppeal' | t }}
-            </generic-button>
-          }
+        <p class="message__text">
+          {{
+            (message().appealRemoved ? 'chat.appeal.removedLabel' : 'chat.channel.blockedNotice')
+              | t
+          }}
+        </p>
+        @if (message().appealPending) {
+          <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
+        } @else if (canAppeal() && !message().appealRemoved) {
+          <generic-button variant="danger" size="sm" type="button" (click)="appeal.emit()">
+            {{ 'chat.channel.actionAppeal' | t }}
+          </generic-button>
         }
       } @else {
         @if (message().replyTo; as quote) {
@@ -171,8 +183,6 @@ export interface CourseChannelMessage {
             <span aria-hidden="true">🕒</span>
             {{ 'chat.channel.statusPendingReview' | t }}
           </span>
-        } @else if (message().appealPending) {
-          <span class="message__status">{{ 'chat.appeal.pendingLabel' | t }}</span>
         }
       }
       @if (hasMenu()) {
@@ -214,6 +224,10 @@ export interface CourseChannelMessage {
   styles: `
     :host {
       display: flex;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     :host:has(.message--me) {
@@ -223,8 +237,9 @@ export interface CourseChannelMessage {
     .message {
       position: relative;
       display: grid;
+      box-sizing: border-box;
       gap: 0.35rem;
-      max-width: min(36rem, 85%);
+      max-width: min(36rem, 100%);
       padding: 0.8rem 1rem;
       border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
@@ -517,6 +532,7 @@ export class ChannelMessageItemComponent {
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       !this.message().appealPending &&
+      !this.message().appealRemoved &&
       SERVER_MESSAGE_ID.test(this.message().id),
   );
 
@@ -576,8 +592,8 @@ export class ChannelMessageItemComponent {
 
   readonly heading = computed(() => {
     const name = this.message().authorName?.trim();
-    if (name) return name;
+    if (name && !isPlaceholderPersonName(name)) return name;
     if (this.message().from === 'me') return 'Vos';
-    return 'Participante';
+    return '';
   });
 }

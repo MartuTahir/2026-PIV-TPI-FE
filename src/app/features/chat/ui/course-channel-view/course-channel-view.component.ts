@@ -159,6 +159,9 @@ let nextMentionListId = 0;
           />
         }
 
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
+
         <form
           #composer
           class="channel__composer"
@@ -203,6 +206,7 @@ let nextMentionListId = 0;
       flex: 1 1 auto;
       flex-direction: column;
       width: 100%;
+      min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
     }
@@ -245,7 +249,9 @@ let nextMentionListId = 0;
       flex: 1 1 auto;
       align-content: start;
       gap: 0.75rem;
+      min-width: 0;
       min-height: 16rem;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -295,6 +301,7 @@ let nextMentionListId = 0;
 
     :host(.conversation-compact) .channel__feed {
       flex: 1 1 0;
+      min-width: 0;
       min-height: 0;
       padding: var(--space-1);
       border: 0;
