@@ -14151,6 +14151,8 @@
       "needed": "Para crear otro roadmap, activá «Permitir varios roadmaps»."
     },
     "actions": {
+      "clone": "Clonar",
+      "cloneOf": "Clonar {{ name }}",
       "create": "Nuevo roadmap",
       "createFirst": "Crear el primer roadmap",
       "openMap": "Abrir mapa",
@@ -14213,12 +14215,39 @@
       "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
     },
     "feedback": {
+      "cloned": "Se clonó el roadmap como «{{ name }}».",
       "multipleOn": "Ahora el curso admite varios roadmaps.",
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
       "primary": "«{{ name }}» es ahora el roadmap principal.",
       "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+    },
+    "clone": {
+      "title": "Clonar «{{ name }}»",
+      "lead": "Copia la estructura y las reglas del roadmap. La copia arranca sin el progreso de los alumnos.",
+      "target": "Curso destino",
+      "targetPlaceholder": "Elegí un curso",
+      "targetRequired": "Elegí el curso destino.",
+      "thisCourse": "{{ name }} (este curso)",
+      "name": "Nombre de la copia",
+      "copyName": "{{ name }} (copia)",
+      "submit": "Clonar roadmap",
+      "submitting": "Clonando…",
+      "loadingCourses": "Cargando tus cursos…",
+      "coursesError": "No pudimos cargar tus cursos. Probá de nuevo.",
+      "noCourses": "No tenés cursos activos donde clonar el roadmap.",
+      "done": "Se creó «{{ name }}».",
+      "unlinkedIntro": "Estas unidades y nodos quedaron sin vincular a Courses, porque el curso destino no los tiene. Volvé a vincularlos desde el mapa del roadmap nuevo:",
+      "unlinked": {
+        "SECTION": "Unidad",
+        "NODE": "Nodo"
+      },
+      "errors": {
+        "multipleNotAllowed": "El curso destino ya tiene un roadmap y no admite varios. Activá «Permitir varios roadmaps» en ese curso y probá de nuevo.",
+        "courseArchived": "El curso destino está archivado: no se puede clonar ahí.",
+        "notOwner": "Para clonar tenés que ser el profesor a cargo de los dos cursos."
+      }
     },
     "errors": {
       "multipleNotAllowed": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
