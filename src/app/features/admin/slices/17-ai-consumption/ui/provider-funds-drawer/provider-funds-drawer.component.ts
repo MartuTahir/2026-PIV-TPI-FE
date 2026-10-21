@@ -155,52 +155,7 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
       }
     </generic-drawer>
   `,
-  styles: `
-    .current-summary {
-      padding: 0.75rem;
-      margin-bottom: 1rem;
-      background: var(--tpi-surface-alt);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.375rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    .summary-line {
-      margin: 0;
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .funds-form {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      padding: 0.5rem 0;
-    }
-
-    .form-field {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .retry-hint {
-      margin-top: 0.25rem;
-      font-size: 0.875rem;
-    }
-
-    .callout-actions {
-      margin-top: 0.5rem;
-    }
-
-    .drawer-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.5rem;
-      width: 100%;
-    }
-  `,
+  styleUrl: './provider-funds-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProviderFundsDrawerComponent {

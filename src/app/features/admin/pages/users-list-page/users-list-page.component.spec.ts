@@ -111,6 +111,18 @@ describe('UsersListPageComponent', () => {
     expect(host().textContent).toContain('25 usuarios');
   });
 
+  it('hides the pager when exactly 10 users fit in one page', async () => {
+    await load(buildUsers(10));
+    expect(rows().length).toBe(10);
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('shows the pager once there are 11 users', async () => {
+    await load(buildUsers(11));
+    expect(rows().length).toBe(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('filters by role', async () => {
     await load(buildUsers(25));
     fixture.componentRef.setInput('role', 'ADMIN');

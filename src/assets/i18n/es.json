@@ -424,14 +424,48 @@
       "disclosure": "Ver el código que entregaste",
       "title": "Código no disponible",
       "loading": "Cargando el código entregado",
-      "file": "Archivo",
       "readOnly": "Solo lectura: es el código guardado con la entrega.",
-      "empty": "La entrega no tiene archivos para mostrar.",
       "noSubmission": "Este intento no tiene una entrega guardada.",
       "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
       "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
       "notAvailable": "El código de esta entrega no está disponible.",
-      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles."
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles.",
+      "view": {
+        "label": "Vista del código",
+        "files": "Archivos",
+        "changes": "Cambios"
+      },
+      "summary": "{{ count }} archivos cambiados",
+      "filter": {
+        "label": "Filtrar archivos",
+        "placeholder": "Filtrar archivos…",
+        "clear": "Borrar el filtro",
+        "none": "Ningún archivo coincide con el filtro."
+      },
+      "tree": {
+        "label": "Archivos de la entrega"
+      },
+      "noChanges": "La entrega no tiene cambios respecto de la plantilla inicial.",
+      "truncated": "No se muestran todos los archivos cambiados: la entrega es demasiado grande.",
+      "diffUnavailable": "El diff de este archivo no se puede mostrar.",
+      "loadingChanges": "Cargando los cambios de la entrega",
+      "collapseFile": "Contraer {{ path }}",
+      "expandFile": "Expandir {{ path }}",
+      "viewed": "Visto",
+      "renamedFrom": "Renombrado desde {{ path }}",
+      "status": {
+        "ADDED": "Nuevo",
+        "MODIFIED": "Modificado",
+        "REMOVED": "Eliminado",
+        "RENAMED": "Renombrado"
+      },
+      "row": {
+        "added": "línea agregada",
+        "removed": "línea eliminada"
+      },
+      "binary": "BIN",
+      "showMore": "Mostrar más líneas",
+      "loadingLines": "Cargando las líneas…"
     }
   },
   "challengeForm": {
@@ -3711,15 +3745,9 @@
       "processing": "Procesando la compra, esperá un momento.",
       "purchaseSuccessTitle": "¡Compra exitosa!",
       "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
-      "done": "Listo",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "Esta recompensa no tiene una descripción adicional.",
-      "effect": "Efecto",
-      "noEffect": "Sin detalle adicional.",
-      "available": "Disponibles",
-      "unlimited": "Sin límite",
-      "of": "de",
       "yourBalance": "Tu saldo",
       "minus": "menos",
       "youHaveLeft": "Te quedan",
@@ -3903,8 +3931,8 @@
       "icon": {
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: {{ name }})",
-        "modalTitle": "Elegí el ícono",
-        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelTitle": "Elegí el ícono",
+        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
         "variants": {
           "classic": "Clásico",
           "ruby": "Rubí",
@@ -4197,6 +4225,7 @@
           "enter": "Entrar al mercado",
           "see": "Ver mercado",
           "ofCourse": "de {{ name }}",
+          "reserved": "reservadas",
           "coinOne": "moneda",
           "coinMany": "monedas"
         }
@@ -4391,6 +4420,7 @@
           "coins": "monedas",
           "charges": "cargas",
           "chargesCount": "{{ count }} cargas",
+          "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Cierra el {{ date }}"
@@ -4565,7 +4595,7 @@
           "targetAmountPlaceholder": "Ej. 500",
           "contributionMode": "Modalidad de aporte",
           "modeFree": "Aporte libre",
-          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que desesen.",
+          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que deseen.",
           "modeFixed": "Cuota fija",
           "modeFixedDesc": "Todos los alumnos que participen deben aportar la misma cantidad exacta.",
           "fixedAmount": "Monto fijo por alumno",
@@ -4618,7 +4648,10 @@
           "next": "Página siguiente",
           "page": "Página",
           "range": "Mostrando {{ from }}–{{ to }} de {{ total }} metas"
-        }
+        },
+        "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
@@ -4741,8 +4774,11 @@
         "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
         "progressLabel": "Progreso de la meta",
         "contributors": "{{ count }} aportantes",
+        "contributorsOne": "{{ count }} aportante",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre",
         "table": {
           "title": "Meta",
           "status": "Estado",
@@ -4828,7 +4864,8 @@
             "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
             "fixedPaid": "Ya pagaste tu cuota.",
             "maxReached": "Llegaste al tope de aporte por alumno.",
-            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta.",
+            "insufficientBalance": "No tenés monedas suficientes para aportar a esta meta. Tenés {{ available }} disponibles."
           },
           "confirm": {
             "title": "Confirmar aporte",
@@ -4915,6 +4952,7 @@
       "submitting": "Enviando dictamen…",
       "errorTitle": "No se pudo enviar el dictamen",
       "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
+      "errorTimeout": "El servidor tardó demasiado en responder. Actualizá la lista para ver si el dictamen se guardó.",
       "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
       "discardTitle": "¿Descartar la fundamentación?",
       "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",
@@ -5754,6 +5792,27 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "triggers": {
+      "statusDialog": {
+        "titleDeactivate": "¿Pausar el disparador?",
+        "titleActivate": "¿Activar el disparador?",
+        "close": "Cerrar diálogo de cambio de estado",
+        "triggerLabel": "Disparador:",
+        "transitionLabel": "Transición de estado:",
+        "blockedTitle": "Operación no permitida",
+        "blockedBody": "Este disparador es obligatorio por política del sistema y no puede desactivarse.",
+        "reasonLabel": "Motivo del cambio de estado (Auditoría)",
+        "reasonPlaceholder": "Describa el motivo por el cual se activa o desactiva este disparador...",
+        "reasonRequired": "El motivo del cambio de estado es obligatorio para auditoría.",
+        "cancel": "Cancelar",
+        "blockedAction": "Acción deshabilitada: disparador obligatorio del sistema",
+        "confirmDeactivateAria": "Confirmar desactivación del disparador",
+        "confirmActivateAria": "Confirmar activación del disparador",
+        "processing": "Procesando...",
+        "confirmDeactivate": "Confirmar desactivación",
+        "confirmActivate": "Confirmar activación"
+      }
+    },
     "alerts": {
       "thresholdsCaption": "Umbrales de alerta configurados"
     },
@@ -6788,6 +6847,8 @@
         "events": {
           "parameterChanged": "Cambio de parámetro",
           "parameterConfirmed": "Parámetro confirmado",
+          "parameterDefinitionCreated": "Alta de parámetro",
+          "systemSettingChanged": "Cambio de configuración del sistema",
           "adminAssigned": "Alta de administrador",
           "adminRevoked": "Baja de administrador",
           "accessApproved": "Acceso aprobado",
@@ -6829,7 +6890,27 @@
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
           "copied": "Copiado",
-          "unnamedPerson": "Usuario sin nombre"
+          "unnamedPerson": "Usuario sin nombre",
+          "viewChange": "Ver cambio",
+          "viewChangeOf": "Ver cambio de {{ name }}",
+          "createdFields": "Campos del nuevo registro: {{ count }}",
+          "changedFields": "Campos que cambiaron: {{ count }}",
+          "removedFields": "Campos quitados: {{ count }}",
+          "createdValue": "Nuevo: {{ value }}",
+          "removedValue": "Quitado: {{ value }}"
+        },
+        "diff": {
+          "caption": "Comparación antes y después",
+          "captionOf": "Comparación antes y después de {{ name }}",
+          "field": "Campo",
+          "before": "Antes",
+          "after": "Después",
+          "changed": "Cambió",
+          "newRecord": "— (nuevo registro)",
+          "removed": "— (quitado)",
+          "noDetail": "Esta entrada no trae el detalle del cambio.",
+          "reason": "Motivo:",
+          "close": "Cerrar"
         },
         "filters": {
           "label": "Filtros de la auditoría",
@@ -8245,6 +8326,7 @@
       "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página.",
       "creatingAccount": "Creando cuenta",
       "createAccount": "Crear mi cuenta",
+      "emailNotWhitelisted": "Tu email no pertenece a un dominio habilitado. Podés registrarte con un email de: {{ domains }}.",
       "submitFailed": "No pudimos completar el registro. Probá de nuevo."
     },
     "verify": {

@@ -1,0 +1,226 @@
+<div class="toolbar">
+  <generic-segmented
+    size="sm"
+    [label]="'practicalReview.code.view.label' | t"
+    [options]="viewOptions()"
+    [value]="view()"
+    (valueChange)="setView($event)"
+  />
+  @if (view() === 'changes' && state() === 'ready' && totals().count > 0) {
+    <p class="summary">
+      <span>{{ 'practicalReview.code.summary' | t: { count: totals().count } }}</span>
+      <span class="stat-add">+{{ totals().additions }}</span>
+      <span class="stat-del">-{{ totals().deletions }}</span>
+      <span class="squares" aria-hidden="true">
+        @for (square of squares(); track $index) {
+          <span [class]="'square square-' + square"></span>
+        }
+      </span>
+    </p>
+  }
+</div>
+
+<p class="status">{{ 'practicalReview.code.readOnly' | t }}</p>
+
+@switch (state()) {
+  @case ('loading') {
+    <p class="status" role="status">{{ loadingKey() | t }}</p>
+  }
+  @case ('ready') {
+    @if (view() === 'changes' && diff()?.truncated) {
+      <generic-callout tone="warning" class="truncated">
+        {{ 'practicalReview.code.truncated' | t }}
+      </generic-callout>
+    }
+    <div class="layout">
+      <aside class="side">
+        <generic-search-field
+          size="sm"
+          [label]="'practicalReview.code.filter.label' | t"
+          [placeholder]="'practicalReview.code.filter.placeholder' | t"
+          [clearLabel]="'practicalReview.code.filter.clear' | t"
+          [value]="filter()"
+          (valueChange)="filter.set($event)"
+        />
+        @if (treeRows().length === 0) {
+          <p class="status">
+            {{
+              (hasFiles() ? 'practicalReview.code.filter.none' : 'practicalReview.code.noChanges')
+                | t
+            }}
+          </p>
+        }
+        <nav class="tree" [attr.aria-label]="'practicalReview.code.tree.label' | t">
+          <ul class="tree-list">
+            @for (row of treeRows(); track $index) {
+              @if (row.kind === 'folder') {
+                <li class="tree-folder" [style.--depth]="row.depth">
+                  <span class="tree-name">{{ row.name }}</span>
+                </li>
+              } @else {
+                <li
+                  class="tree-file"
+                  [class.is-active]="row.path === activeFile()"
+                  [attr.aria-current]="row.path === activeFile() ? 'true' : null"
+                  [style.--depth]="row.depth"
+                >
+                  <generic-button variant="quiet" size="sm" block (click)="jump(row.path)">
+                    <span class="tree-item">
+                      @if (row.status; as status) {
+                        <span
+                          class="status-icon status-{{ status.toLowerCase() }}"
+                          aria-hidden="true"
+                        >
+                          <generic-icon [name]="iconOf(status)" [size]="12" />
+                        </span>
+                        <span class="visually-hidden">{{ statusKeyOf(status) | t }}</span>
+                      }
+                      <span class="tree-name">{{ row.name }}</span>
+                    </span>
+                  </generic-button>
+                </li>
+              }
+            }
+          </ul>
+        </nav>
+      </aside>
+
+      <div class="pane">
+        @for (entry of rendered(); track entry.box.path; let index = $index) {
+          <article class="box" [attr.data-file]="entry.box.path" [attr.data-view]="view()">
+            <header class="box-head">
+              @if (view() === 'changes') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  [ariaLabel]="
+                    (isFolded(entry.box.path)
+                      ? 'practicalReview.code.expandFile'
+                      : 'practicalReview.code.collapseFile'
+                    ) | t: { path: entry.box.path }
+                  "
+                  [ariaExpanded]="!isFolded(entry.box.path)"
+                  [ariaControls]="bodyId(index)"
+                  (click)="toggleFolded(entry.box.path)"
+                >
+                  <span
+                    class="chevron"
+                    [class.is-folded]="isFolded(entry.box.path)"
+                    aria-hidden="true"
+                  >
+                    <generic-icon name="chevron" [size]="14" />
+                  </span>
+                </generic-button>
+              }
+              <span class="box-path" [attr.title]="entry.box.path">{{ entry.box.path }}</span>
+              @if (entry.box.previousPath) {
+                <span class="renamed">
+                  {{ 'practicalReview.code.renamedFrom' | t: { path: entry.box.previousPath } }}
+                </span>
+              }
+              @if (view() === 'changes') {
+                @if (entry.box.binary) {
+                  <span class="binary">{{ 'practicalReview.code.binary' | t }}</span>
+                } @else {
+                  @if (entry.box.additions) {
+                    <span class="stat-add">+{{ entry.box.additions }}</span>
+                  }
+                  @if (entry.box.deletions) {
+                    <span class="stat-del">-{{ entry.box.deletions }}</span>
+                  }
+                }
+                @if (entry.box.status; as status) {
+                  <generic-badge size="sm" [tone]="toneOf(status)">
+                    {{ statusKeyOf(status) | t }}
+                  </generic-badge>
+                }
+                <generic-checkbox
+                  class="viewed"
+                  [label]="'practicalReview.code.viewed' | t"
+                  [checked]="isFolded(entry.box.path)"
+                  (checkedChange)="setFolded(entry.box.path, $event)"
+                />
+              }
+            </header>
+
+            @if (!isFolded(entry.box.path)) {
+              <div class="box-body" [id]="bodyId(index)">
+                @for (item of entry.items; track $index) {
+                  @switch (item.kind) {
+                    @case ('hunk') {
+                      <div class="hunk">{{ item.text }}</div>
+                    }
+                    @case ('row') {
+                      <div
+                        class="row"
+                        [class.row-add]="item.row.kind === 'add'"
+                        [class.row-del]="item.row.kind === 'del'"
+                        [attr.data-file]="entry.box.path"
+                        [attr.data-old-line]="item.row.oldLine"
+                        [attr.data-new-line]="item.row.newLine"
+                      >
+                        @if (view() === 'changes') {
+                          <span class="ln">{{ item.row.oldLine }}</span>
+                        }
+                        <span class="ln">{{ item.row.newLine }}</span>
+                        <span class="sign" aria-hidden="true">{{ signOf(item.row.kind) }}</span>
+                        <span class="code">
+                          @for (span of item.spans; track $index) {
+                            <span [class]="'tok tok-' + span.kind">{{ span.text }}</span>
+                          }
+                        </span>
+                        @if (item.row.kind === 'add') {
+                          <span class="visually-hidden">
+                            {{ 'practicalReview.code.row.added' | t }}
+                          </span>
+                        } @else if (item.row.kind === 'del') {
+                          <span class="visually-hidden">
+                            {{ 'practicalReview.code.row.removed' | t }}
+                          </span>
+                        }
+                      </div>
+                    }
+                    @case ('expander') {
+                      <div class="expander" [attr.aria-busy]="item.loading">
+                        <generic-button
+                          variant="quiet"
+                          size="sm"
+                          block
+                          [disabled]="item.loading"
+                          (click)="expand(item.gap)"
+                        >
+                          {{
+                            (item.loading
+                              ? 'practicalReview.code.loadingLines'
+                              : 'practicalReview.code.showMore'
+                            ) | t
+                          }}
+                        </generic-button>
+                      </div>
+                    }
+                    @case ('notice') {
+                      <p class="notice">{{ 'practicalReview.code.diffUnavailable' | t }}</p>
+                    }
+                  }
+                }
+              </div>
+            }
+          </article>
+        }
+      </div>
+    </div>
+  }
+  @default {
+    <generic-empty-state
+      [title]="'practicalReview.code.title' | t"
+      [description]="messageKey() | t"
+    >
+      @if (state() === 'failed') {
+        <generic-button action variant="primary" (click)="retry()">
+          {{ 'practicalReview.retry' | t }}
+        </generic-button>
+      }
+    </generic-empty-state>
+  }
+}

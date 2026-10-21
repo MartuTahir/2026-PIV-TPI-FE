@@ -1,5 +1,6 @@
 import { formatDate } from '@angular/common';
 
+import { formatInstant } from '../../../../../core/format';
 import { CsvColumn } from '../../07-admin-dashboard-shell/services/export.service';
 
 import { AuditEntry } from './admin-audit.models';
@@ -82,10 +83,19 @@ export type AuditExportRow = Record<string, unknown> & {
   source: string;
   /** Full correlation id (W3C traceparent); the table only shows its start. */
   trace: string;
+  /** Value before the change, as stored (JSON in the cell); null for a creation. */
+  before: unknown;
+  /** Value after the change, as stored. */
+  after: unknown;
   detail: Record<string, unknown> | null;
 };
 
-/** Columns of the audit CSV, with the headers the ADMIN reads. */
+/**
+ * Columns of the audit CSV, with the headers the ADMIN reads. "Recurso" holds the stable key
+ * (`entityKey`, e.g. `PAR-12`): the file is for filtering and joining, and a key does not change
+ * when the parameter is renamed. The table on screen shows the current name (`summaryLabel`)
+ * followed by that same key, so a row of the file can be found on screen.
+ */
 export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'occurredAt', header: 'Fecha' },
   { key: 'actor', header: 'Actor' },
@@ -95,16 +105,30 @@ export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'resource', header: 'Recurso' },
   { key: 'source', header: 'Origen' },
   { key: 'trace', header: 'Traza' },
+  { key: 'before', header: 'Antes' },
+  { key: 'after', header: 'Después' },
   { key: 'detail', header: 'Detalle' },
 ];
 
+/** A cell a spreadsheet would run as a formula (`=`, `+`, `-`, `@`, tab or carriage return). */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
+/** A plain number, which a spreadsheet reads as a number even with a leading sign. */
+const PLAIN_NUMBER = /^[+-]?\d+([.,]\d+)?$/;
+
 /**
- * Audited resource of an entry. The payload has no fixed shape, so the known
- * keys are tried in order: `resource`, `paramKey` (a parameter change), then `targetKey`.
+ * Audited resource of an entry: its `entityKey` (BE #215), never a UUID. An entry without one
+ * comes from an older backend, whose payload has no fixed shape, so the known keys are tried in
+ * order. The payload arrives with its keys as stored (S3-17): `resource`, `param_key` (a
+ * parameter change), then `target_key`; the camelCase forms are still read for older rows.
  */
 export function resourceOf(entry: AuditEntry): string {
+  const entityKey = entry.entityKey?.trim();
+  if (entityKey) {
+    return entityKey;
+  }
   const payload = entry.payload ?? {};
-  for (const key of ['resource', 'paramKey', 'targetKey']) {
+  for (const key of ['resource', 'param_key', 'paramKey', 'target_key', 'targetKey']) {
     const value = payload[key];
     if (typeof value === 'string' && value.trim() !== '') {
       return value;
@@ -114,13 +138,28 @@ export function resourceOf(entry: AuditEntry): string {
 }
 
 /**
- * Formats an audit timestamp in local time, or returns the raw value when it
- * cannot be parsed (formatDate throws on it).
+ * Key of the entity (`PAR-13`) when the entry is titled by its name, so the ADMIN can match it
+ * against the "Recurso" filter and the CSV, which use the key; empty when the title is the key.
+ */
+export function resourceKeyOf(entry: AuditEntry): string {
+  const name = entry.summaryLabel?.trim() ?? '';
+  const key = entry.entityKey?.trim() ?? '';
+  return name !== '' && key !== '' && key !== name ? key : '';
+}
+
+/**
+ * Formats an audit timestamp with {@link AUDIT_TIMESTAMP_FORMAT}, or returns the raw value when it
+ * cannot be parsed. With a time zone (SYS-02) it shows the same hour as the table; without one, the
+ * browser's.
  *
  * @param value ISO-8601 timestamp of the entry
  * @param locale locale of the app
+ * @param timeZone IANA zone of SYS-02, e.g. `America/Argentina/Cordoba`
  */
-export function formatAuditTimestamp(value: string, locale: string): string {
+export function formatAuditTimestamp(value: string, locale: string, timeZone?: string): string {
+  if (timeZone) {
+    return formatInstant(value, AUDIT_TIMESTAMP_FORMAT, locale, timeZone);
+  }
   try {
     return formatDate(value, AUDIT_TIMESTAMP_FORMAT, locale);
   } catch {
@@ -129,12 +168,27 @@ export function formatAuditTimestamp(value: string, locale: string): string {
 }
 
 /**
+ * A text cell a spreadsheet would read as a formula, made literal with a leading `'` (OWASP CSV
+ * injection). Texts typed by an ADMIN (a reason, a text parameter) reach the file as they are.
+ * Numbers and anything else pass untouched.
+ *
+ * @param value cell value
+ */
+export function csvSafe(value: unknown): unknown {
+  if (typeof value !== 'string' || !FORMULA_START.test(value) || PLAIN_NUMBER.test(value)) {
+    return value;
+  }
+  return `'${value}`;
+}
+
+/**
  * Flattens one entry into the CSV row: the same values as the table, with the
- * full correlation id and the whole payload as detail.
+ * full correlation id and the whole payload as detail. Text cells go through {@link csvSafe}.
  *
  * @param entry audit record
  * @param locale locale of the app, for the timestamp
  * @param naming names read so far and the unnamed text; without it an account id reads as unnamed
+ * @param timeZone zone of SYS-02, so the file shows the hour the table shows
  */
 export function toAuditExportRow(
   entry: AuditEntry,
@@ -143,17 +197,20 @@ export function toAuditExportRow(
     names: new Map(),
     unnamed: UNNAMED_PERSON,
   },
+  timeZone?: string,
 ): AuditExportRow {
   const person = { unnamed: naming.unnamed, resolving: false };
   return {
-    occurredAt: formatAuditTimestamp(entry.occurredAt, locale),
-    actor: personLabel(entry.actorId, naming.names, person),
+    occurredAt: formatAuditTimestamp(entry.occurredAt, locale, timeZone),
+    actor: csvSafe(personLabel(entry.actorId, naming.names, person)) as string,
     actorId: entry.actorId ?? MISSING_VALUE,
-    role: entry.role ?? MISSING_VALUE,
-    action: entry.eventType,
-    resource: personLabel(resourceOf(entry), naming.names, person),
-    source: entry.source ?? MISSING_VALUE,
+    role: csvSafe(entry.role ?? MISSING_VALUE) as string,
+    action: csvSafe(entry.eventType) as string,
+    resource: csvSafe(personLabel(resourceOf(entry), naming.names, person)) as string,
+    source: csvSafe(entry.source ?? MISSING_VALUE) as string,
     trace: fullTrace(entry),
+    before: csvSafe(entry.oldValue ?? null),
+    after: csvSafe(entry.newValue ?? null),
     detail: entry.payload ?? null,
   };
 }

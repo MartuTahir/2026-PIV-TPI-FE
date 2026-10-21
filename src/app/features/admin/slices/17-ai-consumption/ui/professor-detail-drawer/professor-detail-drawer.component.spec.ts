@@ -62,7 +62,7 @@ describe('ProfessorDetailDrawerComponent', () => {
   afterEach(() => fixture?.destroy());
 
   describe('states of the request', () => {
-    it('render_rowsLoading_showsSpinnerAndNoDetail', async () => {
+    it('render_rowsLoading_showsSkeletonAndNoDetail', async () => {
       // GIVEN
       await setUp({ loading: true, detail: null });
 
@@ -70,7 +70,7 @@ describe('ProfessorDetailDrawerComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(document.querySelector('[role="status"] generic-spinner')).not.toBeNull();
+      expect(document.querySelector('[role="status"] generic-skeleton')).not.toBeNull();
       expect(text()).not.toContain('Totales');
       expect(text()).not.toContain('Sin consumo para mostrar');
     });

@@ -126,7 +126,7 @@ export class InvitationPageComponent {
       error: (error: unknown) => {
         this.status.set('error');
         this.errorMessage.set(
-          invitationErrorMessage(error, this.i18n.t('invitation.page.peekFailed')),
+          invitationErrorMessage(error, this.i18n.t('invitation.page.peekFailed'), this.i18n),
         );
       },
     });

@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { Observable, Subject, TimeoutError, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -15,6 +15,7 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf } from '../../../../testing/dom.testing';
@@ -242,7 +243,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       element().querySelector<HTMLButtonElement>('app-shop-offer-card button')!.click();
       fixture.detectChanges();
       expect(component.selectedOffer()?.id).toBe(OFFER.id);
-      expect(component.isDetailOpen()).toBe(true);
+      expect(component.isConfirmOpen()).toBe(true);
     });
 
     it('shows at most six offers in the showcase, with no pager and no store controls', () => {
@@ -280,6 +281,21 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       expect(cards().length).toBe(4);
       expect(element().querySelector('generic-pagination')).toBeNull();
+    });
+
+    it('links each showcase offer to its detail page as well', () => {
+      mockValue.set(manyOffers(2));
+      fixture.componentRef.setInput('showcase', true);
+      fixture.detectChanges();
+
+      expect(
+        Array.from(cards()).map(card =>
+          card.querySelector('.tpi-offer-name a')?.getAttribute('href'),
+        ),
+      ).toEqual([
+        '/marketplace/course/COURSE_PROG4_2026/offers/1',
+        '/marketplace/course/COURSE_PROG4_2026/offers/2',
+      ]);
     });
 
     it('shows the course in the heading under the market', () => {
@@ -576,6 +592,23 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         card.querySelector('button[aria-label]')?.getAttribute('aria-label'),
       );
       expect(labels).toEqual(['Comprar Escudo protector', 'Comprar Vida épica']);
+    });
+
+    it('links every offer to its detail page, named after the offer', () => {
+      mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Vida épica', itemType: 'LIFE' }]);
+      fixture.detectChanges();
+
+      const links = Array.from(cards()).map(card => card.querySelector('.tpi-offer-name a'));
+      expect(links.map(link => link?.getAttribute('href'))).toEqual([
+        '/marketplace/course/COURSE_PROG4_2026/offers/1',
+        '/marketplace/course/COURSE_PROG4_2026/offers/2',
+      ]);
+      // The visible offer name is the link's accessible name.
+      expect(links.map(link => link?.textContent?.trim())).toEqual([
+        'Escudo protector',
+        'Vida épica',
+      ]);
+      expect(links.some(link => link?.hasAttribute('aria-label'))).toBe(false);
     });
 
     it('offers a disabled "Agotada" for a sold-out offer', () => {
@@ -947,7 +980,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
   });
 
-  it('closes the offer detail when the course changes', () => {
+  it('closes the purchase confirmation when the course changes', () => {
     mockValue.set([OFFER]);
     fixture.detectChanges();
 
@@ -1139,6 +1172,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   let orders: OrdersServiceStub;
   let logger: LoggerServiceStub;
   let generatedKeys: number;
+  let toasts: Record<'success' | 'warning' | 'error', MockInstance<ToastService['success']>>;
 
   beforeEach(async () => {
     orders = new OrdersServiceStub();
@@ -1169,6 +1203,13 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         },
       })
       .compileComponents();
+
+    const toastService = TestBed.inject(ToastService);
+    toasts = {
+      success: vi.spyOn(toastService, 'success'),
+      warning: vi.spyOn(toastService, 'warning'),
+      error: vi.spyOn(toastService, 'error'),
+    };
 
     fixture = TestBed.createComponent(CatalogPageComponent);
     fixture.componentRef.setInput('courseId', 'course-1');
@@ -1223,7 +1264,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     });
   }
 
-  it('opens the detail modal with the purchase confirmation when the card "Comprar" is clicked', () => {
+  it('opens the purchase confirmation when the card "Comprar" is clicked', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.textContent).toContain('Escudo Rúnico');
@@ -1295,25 +1336,22 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
         createdAt: '2026-10-06',
       });
       fixture.detectChanges();
-      expect(component.purchaseState().status).toBe('completed');
+      expect(component.purchaseState().status).toBe('idle');
       expect(component.purchaseViewFor(fixture.componentInstance.offers()[0]).processing).toBe(
         false,
       );
-      // The dialog stays open on its result step instead of closing by itself.
-      expect(component.isDetailOpen()).toBe(true);
-      expect(component.selectedPurchase()?.view.outcome?.kind).toBe(
-        status === 'CONFIRMED'
-          ? 'success'
-          : status === 'SETTLED_UNCREDITED'
-            ? 'warning'
-            : 'failure',
-      );
+      // The confirmation closed when the order was accepted; the result never reopens it.
+      expect(dialog()).toBeNull();
       // Every final status refreshes the shared balances the shop and the header both read:
       // a rejected or expired order releases the coins it had reserved.
       expect(reloadAccount).toHaveBeenCalledTimes(1);
       fixture.detectChanges();
       expect(reloadAccount).toHaveBeenCalledTimes(1);
     }
+    // Only a success is toasted; every other ending stays in the tracking bar.
+    expect(toasts.success).toHaveBeenCalledTimes(1);
+    expect(toasts.warning).not.toHaveBeenCalled();
+    expect(toasts.error).not.toHaveBeenCalled();
   });
 
   function finishOrder(status: OrderStatus): void {
@@ -1327,61 +1365,162 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     fixture.detectChanges();
   }
 
-  it('turns the dialog into "¡Compra exitosa!" with the happy mascot once the order is confirmed', () => {
-    clickCardPurchase('Escudo Rúnico');
-    confirm();
-    finishOrder('CONFIRMED');
+  function trackingBar(): HTMLElement | null {
+    return host.querySelector<HTMLElement>('.order-tracking-bar');
+  }
 
-    expect(dialog()?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
-    expect(dialog()?.querySelector('generic-status-icon')?.className).toContain('tone-success');
-    expect(dialog()?.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood')).toBe(
-      'happy',
+  function statusRegion(): HTMLElement | null {
+    return host.querySelector<HTMLElement>(
+      '.order-tracking-bar app-order-status [aria-live="polite"]',
     );
-    expect(dialog()?.textContent).toContain('Escudo Rúnico ya está en tu inventario.');
-    expect(confirmButton()).toBeNull();
-  });
+  }
 
-  it('does not render the inline order tracking visual when order is confirmed, keeping only the modal', () => {
+  it('closes the confirmation once the order is accepted and toasts "¡Compra exitosa!" when it is confirmed', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
+
+    expect(dialog()).toBeNull();
+    expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+
     finishOrder('CONFIRMED');
 
-    expect(dialog()).not.toBeNull();
-    expect(dialog()?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
-    expect(host.querySelector('.order-status-visual')).toBeNull();
+    expect(dialog()).toBeNull();
+    expect(toasts.success).toHaveBeenCalledTimes(1);
+    expect(toasts.success).toHaveBeenCalledWith(
+      '¡Compra exitosa!',
+      'Escudo Rúnico ya está en tu inventario.',
+    );
+    expect(toasts.warning).not.toHaveBeenCalled();
+    expect(toasts.error).not.toHaveBeenCalled();
   });
 
-  it('shows a rejected order inside the same dialog with the worried mascot', () => {
+  it('shows the order in the tracking bar while it runs, and empties the bar once confirmed', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    expect(trackingBar()?.classList).not.toContain('tpi-sr-only');
+    expect(statusRegion()?.textContent).toContain('Compra en proceso');
+    expect(trackingBar()?.querySelector('app-cancel-order')).not.toBeNull();
+
+    finishOrder('CONFIRMED');
+
+    expect(statusRegion()?.textContent?.trim()).toBe('');
+    expect(trackingBar()?.querySelector('app-cancel-order')).toBeNull();
+    expect(trackingBar()?.classList).toContain('tpi-sr-only');
+  });
+
+  it('keeps the status live region in place before the order exists, so every change is announced', () => {
+    const region = statusRegion();
+    expect(region).not.toBeNull();
+    expect(region?.textContent?.trim()).toBe('');
+    expect(trackingBar()?.classList).toContain('tpi-sr-only');
+
+    clickCardPurchase('Escudo Rúnico');
+    expect(statusRegion()).toBe(region);
+
+    confirm();
+    expect(statusRegion()).toBe(region);
+    expect(region?.textContent).toContain('Compra en proceso');
+
+    finishOrder('REJECTED_INSUFFICIENT_FUNDS');
+    expect(statusRegion()).toBe(region);
+    expect(region?.textContent).toContain('La compra fue rechazada');
+  });
+
+  it('leaves a rejected order to the tracking bar, with no toast and no dialog', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
     finishOrder('REJECTED_INSUFFICIENT_FUNDS');
 
-    expect(dialog()?.querySelector('h2')?.textContent).toContain('La compra fue rechazada');
-    expect(dialog()?.querySelector('generic-status-icon')?.className).toContain('tone-danger');
-    expect(dialog()?.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood')).toBe(
-      'oops',
+    expect(dialog()).toBeNull();
+    expect(toasts.error).not.toHaveBeenCalled();
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(toasts.warning).not.toHaveBeenCalled();
+    expect(trackingBar()?.classList).not.toContain('tpi-sr-only');
+    expect(statusRegion()?.textContent).toContain('La compra fue rechazada');
+    expect(statusRegion()?.textContent).toContain(
+      'No pudimos completar la compra. No se te cobró nada.',
+    );
+    // A final status still refreshes the balances: the reserved coins were released.
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a cancellation by the student in the tracking bar without an error toast', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+
+    fixture.componentInstance.onCancelOrder('order-1');
+    fixture.detectChanges();
+
+    expect(trackingStub.event()?.status).toBe('CANCELLED');
+    expect(toasts.error).not.toHaveBeenCalled();
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(toasts.warning).not.toHaveBeenCalled();
+    expect(statusRegion()?.textContent).toContain('Cancelaste la compra');
+  });
+
+  it('gives the focus back to the card "Comprar" once the confirmation closes on accept', () => {
+    const buy = card('Escudo Rúnico').querySelector<HTMLButtonElement>(
+      'button[aria-label="Comprar Escudo Rúnico"]',
+    );
+    buy?.focus();
+    expect(document.activeElement).toBe(buy);
+    buy?.click();
+    fixture.detectChanges();
+
+    confirm();
+
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(buy);
+  });
+
+  it('resets the tracked order and its bar when the course changes while the order runs', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    expect(fixture.componentInstance.purchaseState().status).toBe('accepted');
+    expect(statusRegion()?.textContent).toContain('Compra en proceso');
+
+    fixture.componentRef.setInput('courseId', 'course-2');
+    fixture.detectChanges();
+
+    expect(trackingStub.reset).toHaveBeenCalled();
+    expect(fixture.componentInstance.purchaseState().status).toBe('idle');
+    expect(statusRegion()?.textContent?.trim()).toBe('');
+    expect(trackingBar()?.querySelector('app-cancel-order')).toBeNull();
+    expect(trackingBar()?.classList).toContain('tpi-sr-only');
+  });
+
+  it('warns in the tracking bar, not by toast, when the coins were charged but the item was not credited', () => {
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    finishOrder('SETTLED_UNCREDITED');
+
+    expect(dialog()).toBeNull();
+    expect(toasts.warning).not.toHaveBeenCalled();
+    expect(toasts.error).not.toHaveBeenCalled();
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(trackingBar()?.classList).not.toContain('tpi-sr-only');
+    expect(statusRegion()?.textContent).toContain('No pudimos entregarte el ítem');
+    expect(statusRegion()?.textContent).toContain(
+      'Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.',
     );
   });
 
-  it('closes the result step with "Listo" and starts over when the offer is opened again', () => {
+  it('starts over with a fresh confirmation when the offer is opened again after its order ends', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
     finishOrder('CONFIRMED');
-
-    const done = Array.from(dialog()?.querySelectorAll('button') ?? []).find(button =>
-      button.textContent?.includes('Listo'),
-    );
-    done?.click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.isDetailOpen()).toBe(false);
-    expect(dialog()).toBeNull();
 
     clickCardPurchase('Escudo Rúnico');
 
     expect(fixture.componentInstance.purchaseState().status).toBe('idle');
     expect(dialog()?.querySelector('h2')?.textContent).toContain('Confirmar compra');
     expect(confirmButton()?.disabled).toBe(false);
+    expect(
+      Array.from(dialog()?.querySelectorAll('button') ?? []).some(button =>
+        button.textContent?.includes('Listo'),
+      ),
+    ).toBe(false);
   });
 
   it('buys with Enter while the dialog is open, and never while it is closed', () => {
@@ -1438,12 +1577,33 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(trackingStub.event()?.orderId).toBe('new-order');
   });
 
-  it('keeps the purchase processing after the order is accepted (202)', () => {
+  it('closes the confirmation when the order is accepted (202) and keeps it processing while it runs', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
+    expect(dialog()).toBeNull();
+    expect(fixture.componentInstance.purchaseState().status).toBe('accepted');
+
+    clickCardPurchase('Escudo Rúnico');
+
     expect(confirmButton()?.disabled).toBe(true);
     expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('leaves the confirmation of another offer open when the running order is accepted', () => {
+    const pendingShield = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingShield);
+    clickCardPurchase('Escudo Rúnico');
+    confirm();
+    cancelButton()?.click();
+    fixture.detectChanges();
+    clickCardPurchase('Vida Extra');
+
+    pendingShield.next(ACCEPTED_ORDER);
+    fixture.detectChanges();
+
+    expect(dialog()?.textContent).toContain('Vida Extra');
+    expect(confirmButton()?.disabled).toBe(true);
   });
 
   it('re-enables the confirmation, shows the reason and logs it when the request fails', () => {

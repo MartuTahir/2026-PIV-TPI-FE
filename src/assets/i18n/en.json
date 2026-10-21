@@ -424,14 +424,48 @@
       "disclosure": "View the code you submitted",
       "title": "Code not available",
       "loading": "Loading the submitted code",
-      "file": "File",
       "readOnly": "Read-only: this is the code saved with the submission.",
-      "empty": "The submission has no files to show.",
       "noSubmission": "This attempt has no saved submission.",
       "tooLarge": "The submission is too large to show here.",
       "serviceDown": "The code reader is not available right now. Try again in a few moments.",
       "notAvailable": "The code of this submission is not available.",
-      "failed": "We could not load the code. The score and the feedback are still available."
+      "failed": "We could not load the code. The score and the feedback are still available.",
+      "view": {
+        "label": "Code view",
+        "files": "Files",
+        "changes": "Changes"
+      },
+      "summary": "{{ count }} changed files",
+      "filter": {
+        "label": "Filter files",
+        "placeholder": "Filter files…",
+        "clear": "Clear the filter",
+        "none": "No file matches the filter."
+      },
+      "tree": {
+        "label": "Files of the submission"
+      },
+      "noChanges": "The submission has no changes from the starting template.",
+      "truncated": "Not every changed file is shown: the submission is too large.",
+      "diffUnavailable": "The diff of this file cannot be shown.",
+      "loadingChanges": "Loading the changes of the submission",
+      "collapseFile": "Collapse {{ path }}",
+      "expandFile": "Expand {{ path }}",
+      "viewed": "Viewed",
+      "renamedFrom": "Renamed from {{ path }}",
+      "status": {
+        "ADDED": "Added",
+        "MODIFIED": "Modified",
+        "REMOVED": "Removed",
+        "RENAMED": "Renamed"
+      },
+      "row": {
+        "added": "added line",
+        "removed": "removed line"
+      },
+      "binary": "BIN",
+      "showMore": "Show more lines",
+      "loadingLines": "Loading lines…"
     }
   },
   "challengeForm": {
@@ -3711,15 +3745,9 @@
       "processing": "Processing the purchase, please wait a moment.",
       "purchaseSuccessTitle": "Purchase successful!",
       "purchaseSuccessDetail": "{{ name }} is now in your inventory.",
-      "done": "Done",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "This reward has no additional description.",
-      "effect": "Effect",
-      "noEffect": "No additional detail.",
-      "available": "Available",
-      "unlimited": "Unlimited",
-      "of": "of",
       "yourBalance": "Your balance",
       "minus": "minus",
       "youHaveLeft": "Remaining",
@@ -3903,8 +3931,8 @@
       "icon": {
         "label": "Icon",
         "changeAria": "Change icon (current: {{ name }})",
-        "modalTitle": "Choose the icon",
-        "modalSub": "Local icon preview; it is not saved or shown in the shop yet.",
+        "panelTitle": "Choose the icon",
+        "panelNote": "Local icon preview; it is not saved or shown in the shop yet.",
         "variants": {
           "classic": "Classic",
           "ruby": "Ruby",
@@ -4197,6 +4225,7 @@
           "enter": "Enter the market",
           "see": "See the market",
           "ofCourse": "of {{ name }}",
+          "reserved": "reserved",
           "coinOne": "coin",
           "coinMany": "coins"
         }
@@ -4391,6 +4420,7 @@
           "coins": "coins",
           "charges": "charges",
           "chargesCount": "{{ count }} charges",
+          "chargesCountOne": "{{ count }} charge",
           "attempts": "{{ count }} attempts",
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Closes on {{ date }}"
@@ -4618,7 +4648,10 @@
           "next": "Next page",
           "page": "Page",
           "range": "Showing {{ from }}–{{ to }} of {{ total }} goals"
-        }
+        },
+        "closedAt": "Closed on {{ date }}",
+        "cancelledEarly": "Cancelled before the deadline",
+        "endedEarly": "Ended before the deadline"
       },
       "validation": {
         "titleRequired": "Title is required.",
@@ -4741,8 +4774,11 @@
         "progressValue": "{{ confirmed }} of {{ target }} coins ({{ percent }}%)",
         "progressLabel": "Goal progress",
         "contributors": "{{ count }} contributors",
+        "contributorsOne": "{{ count }} contributor",
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
+        "cancelledEarly": "Cancelled before the deadline",
+        "endedEarly": "Ended before the deadline",
         "table": {
           "title": "Goal",
           "status": "Status",
@@ -4828,7 +4864,8 @@
             "inFlight": "You have a contribution in progress. Once it is confirmed you can contribute again.",
             "fixedPaid": "You already paid your quota.",
             "maxReached": "You reached the per-student contribution cap.",
-            "goalCommitted": "Contributions in progress already cover the goal amount."
+            "goalCommitted": "Contributions in progress already cover the goal amount.",
+            "insufficientBalance": "You don't have enough coins to contribute to this goal. You have {{ available }} available."
           },
           "confirm": {
             "title": "Confirm contribution",
@@ -4915,6 +4952,7 @@
       "submitting": "Sending verdict…",
       "errorTitle": "The verdict could not be sent",
       "errorAlreadyResolved": "This appeal was already resolved. Refresh the list to see the result.",
+      "errorTimeout": "The server took too long to answer. Refresh the list to see whether the verdict was saved.",
       "errorGeneric": "The verdict could not be sent. Try again in a few seconds.",
       "discardTitle": "Discard the rationale?",
       "discardMessage": "You already wrote a rationale for another appeal. Opening this one discards what you wrote.",
@@ -5754,6 +5792,27 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "triggers": {
+      "statusDialog": {
+        "titleDeactivate": "Pause the trigger?",
+        "titleActivate": "Activate the trigger?",
+        "close": "Close status change dialog",
+        "triggerLabel": "Trigger:",
+        "transitionLabel": "Status change:",
+        "blockedTitle": "Operation not allowed",
+        "blockedBody": "This trigger is required by system policy and cannot be deactivated.",
+        "reasonLabel": "Reason for the status change (Audit)",
+        "reasonPlaceholder": "Describe why this trigger is being activated or deactivated...",
+        "reasonRequired": "The reason for the status change is required for auditing.",
+        "cancel": "Cancel",
+        "blockedAction": "Action disabled: trigger required by the system",
+        "confirmDeactivateAria": "Confirm trigger deactivation",
+        "confirmActivateAria": "Confirm trigger activation",
+        "processing": "Processing...",
+        "confirmDeactivate": "Confirm deactivation",
+        "confirmActivate": "Confirm activation"
+      }
+    },
     "alerts": {
       "thresholdsCaption": "Configured alert thresholds"
     },
@@ -6788,6 +6847,8 @@
         "events": {
           "parameterChanged": "Parameter change",
           "parameterConfirmed": "Parameter confirmed",
+          "parameterDefinitionCreated": "Parameter created",
+          "systemSettingChanged": "System setting changed",
           "adminAssigned": "Administrator added",
           "adminRevoked": "Administrator removed",
           "accessApproved": "Access approved",
@@ -6829,7 +6890,27 @@
           "copyTrace": "Copy trace",
           "copyTraceOf": "Copy trace {{ id }}",
           "copied": "Copied",
-          "unnamedPerson": "Unnamed user"
+          "unnamedPerson": "Unnamed user",
+          "viewChange": "View change",
+          "viewChangeOf": "View change of {{ name }}",
+          "createdFields": "Fields of the new record: {{ count }}",
+          "changedFields": "Fields that changed: {{ count }}",
+          "removedFields": "Removed fields: {{ count }}",
+          "createdValue": "New: {{ value }}",
+          "removedValue": "Removed: {{ value }}"
+        },
+        "diff": {
+          "caption": "Before and after comparison",
+          "captionOf": "Before and after comparison of {{ name }}",
+          "field": "Field",
+          "before": "Before",
+          "after": "After",
+          "changed": "Changed",
+          "newRecord": "— (new record)",
+          "removed": "— (removed)",
+          "noDetail": "This entry does not carry the detail of the change.",
+          "reason": "Reason:",
+          "close": "Close"
         },
         "filters": {
           "label": "Audit filters",
@@ -8245,6 +8326,7 @@
       "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
       "creatingAccount": "Creating account",
       "createAccount": "Create my account",
+      "emailNotWhitelisted": "Your email is not from an allowed domain. You can register with an email from: {{ domains }}.",
       "submitFailed": "We couldn't complete the registration. Please try again."
     },
     "verify": {

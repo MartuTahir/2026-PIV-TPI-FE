@@ -29,6 +29,11 @@ class MockChatStompService {
     this.sentMessages.push({ destination, payload });
   }
 
+  /** Whether somebody is still listening to the destination. */
+  isListening(destination: string): boolean {
+    return this.streams.get(destination)?.observed ?? false;
+  }
+
   emitToDestination<T>(destination: string, data: T): void {
     if (!this.streams.has(destination)) {
       this.streams.set(destination, new Subject<unknown>());
@@ -59,6 +64,53 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
 
       expect(service.currentChannelId()).toBe('channel-101');
       expect(stompMock.connect).toHaveBeenCalled();
+    });
+  });
+
+  describe('Leaving the channel', () => {
+    it('stops listening to the channel and to the feedback queue, and forgets the channel', () => {
+      service.initializeChannel('channel-101');
+      expect(stompMock.isListening('/topic/channels/channel-101')).toBe(true);
+      expect(stompMock.isListening(CHAT_FEEDBACK_DESTINATION)).toBe(true);
+
+      service.leaveChannel('channel-101');
+
+      expect(stompMock.isListening('/topic/channels/channel-101')).toBe(false);
+      expect(stompMock.isListening(CHAT_FEEDBACK_DESTINATION)).toBe(false);
+      expect(service.currentChannelId()).toBeNull();
+    });
+
+    it('does nothing when the channel it is asked to leave is not the current one', () => {
+      service.initializeChannel('channel-101');
+
+      service.leaveChannel('channel-202');
+
+      expect(stompMock.isListening('/topic/channels/channel-101')).toBe(true);
+      expect(service.currentChannelId()).toBe('channel-101');
+    });
+
+    it('does nothing when no channel is open', () => {
+      expect(() => service.leaveChannel('channel-101')).not.toThrow();
+      expect(service.currentChannelId()).toBeNull();
+    });
+
+    it('drops the messages of the channel it left', () => {
+      service.initializeChannel('channel-101');
+      service.sendMessage('user-99', 'Hola');
+
+      service.leaveChannel('channel-101');
+
+      expect(service.messages()).toEqual([]);
+    });
+
+    it('listens again when the same channel is opened after leaving it', () => {
+      service.initializeChannel('channel-101');
+      service.leaveChannel('channel-101');
+
+      service.initializeChannel('channel-101');
+
+      expect(service.currentChannelId()).toBe('channel-101');
+      expect(stompMock.isListening('/topic/channels/channel-101')).toBe(true);
     });
   });
 
