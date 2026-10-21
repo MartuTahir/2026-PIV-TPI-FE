@@ -14,10 +14,22 @@ describe('InvitationCodeChipComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The navigator's own clipboard before any stub, so each test leaves it as it found it. */
+  const ownClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+
   function stubClipboard(writeText: (text: string) => Promise<void>): void {
     // defineProperty and not assignment: another spec may leave clipboard read-only.
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   }
+
+  afterEach(() => {
+    if (ownClipboard) {
+      Object.defineProperty(navigator, 'clipboard', ownClipboard);
+    } else {
+      // Drops the stub, so the prototype's clipboard shows through again.
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
