@@ -923,7 +923,15 @@ describe('RoadmapStore', () => {
       const getProgress = vi
         .spyOn(port, 'getProgress')
         .mockImplementation((studentId, courseCohortId) =>
-          of({ studentId, courseCohortId, xpTotal: 900, currentLives: 3, nodes: [] }),
+          of({
+            studentId,
+            courseCohortId,
+            xpTotal: 900,
+            currentLives: 3,
+            currentStreak: 0,
+            maxStreak: 0,
+            nodes: [],
+          }),
         );
       vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
       TestBed.inject(AuthService).currentUser.set({

@@ -855,6 +855,14 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
 });
 
 describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)', () => {
+  // The row opener (`tbody .who-open`) only exists in the compact list view, so pick 'list'.
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   /**
    * The page (a smart component) owns the streak read; the presentational detail only renders it,
    * and only on the student's own row. Mounts the page with a spied `getProgress` and the given
