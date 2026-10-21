@@ -16824,6 +16824,15 @@
         "FAILED": "Falló",
         "ERROR": "Con error",
         "SKIPPED": "Omitido"
+      },
+      "publish": {
+        "action": "Publicar corrección",
+        "publishing": "Publicando…",
+        "published": "Corrección publicada",
+        "blocked": "Para publicar, la prueba con la solución modelo tiene que dar 100/100 con la configuración actual.",
+        "successTitle": "La corrección quedó publicada",
+        "failedTitle": "No se pudo publicar la corrección",
+        "failedBody": "Los cambios siguen como borrador. Probá de nuevo en unos instantes."
       }
     },
     "testTree": {

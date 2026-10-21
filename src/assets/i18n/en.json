@@ -16824,6 +16824,15 @@
         "FAILED": "Failed",
         "ERROR": "Errored",
         "SKIPPED": "Skipped"
+      },
+      "publish": {
+        "action": "Publish correction",
+        "publishing": "Publishing…",
+        "published": "Correction published",
+        "blocked": "To publish, the dry-run against the model solution must score 100/100 with the current configuration.",
+        "successTitle": "The correction was published",
+        "failedTitle": "The correction could not be published",
+        "failedBody": "Your changes are still a draft. Try again in a moment."
       }
     },
     "testTree": {
