@@ -1043,8 +1043,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         }
         // The files can be read before this state is known (both reads run in parallel): a
         // repository that turns out not to be ready makes what was seeded a snapshot too.
-        if (this.seededFor === id && this.provisioning.status() !== 'READY') {
+        if (
+          this.seededFor === id &&
+          this.provisioning.status() !== 'READY' &&
+          this.seededSource() !== 'SNAPSHOT'
+        ) {
           this.seededSource.set('SNAPSHOT');
+          // The origin travels with the stored draft: it is what lets a reload after the
+          // repository is ready re-base the edits instead of discarding them as outdated.
+          this.persistDraft();
         }
       });
     });

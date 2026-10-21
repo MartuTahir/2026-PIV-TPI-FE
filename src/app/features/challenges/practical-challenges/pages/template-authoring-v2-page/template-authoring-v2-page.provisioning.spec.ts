@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -676,6 +677,55 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.detectChanges();
 
       expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-bases edits instead of discarding them when the detail reports PROVISIONING after the files', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+      // The files arrive first, without the header, and the detail answers later.
+      const delayedDetail = signal<unknown>(undefined);
+      api.challenge.hasValue = (): boolean => delayedDetail() !== undefined;
+      api.challenge.value = (): unknown => delayedDetail();
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => snapshot;
+      api.templateSource = (): TemplateSource => 'REPOSITORY';
+      api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+      expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
+
+      delayedDetail.set({ ...detail, provisioningStatus: 'PROVISIONING' });
+      fixture.detectChanges();
+
+      // The stored draft carries the new origin right away, not only after READY.
+      const stored = readAuthoringDraft(storage, 'challenge-1');
+      expect(stored?.originalSource).toBe('SNAPSHOT');
+      expect(stored?.files.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+
+      // The professor closes the tab before READY and comes back to a ready repository whose
+      // baseline differs: a fresh page instance with no in-memory state.
+      fixture.destroy();
+      toast.info.mockClear();
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => detail;
+      api.templateFiles.value = (): unknown => repositoryWithUtilChange;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      const draft = fixture.componentInstance.draftFiles();
+      expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+      expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
+      const toasts = toast.info.mock.calls.map(call => String(call[0]));
+      expect(toasts.some(text => text.includes('Descartamos'))).toBe(false);
+      expect(toasts.some(text => text.includes('conservamos tus ediciones'))).toBe(true);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files.find(f => f.path === MAIN)).toEqual({
+        path: MAIN,
+        content: 'class Main { int a; }',
+      });
     });
 
     it('never reads the repository again for a challenge that was ready when it was read', () => {
