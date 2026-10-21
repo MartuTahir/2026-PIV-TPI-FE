@@ -226,3 +226,57 @@ describe('AuthService.me', () => {
     expect(httpMock.expectOne(API.me).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
+
+describe('AuthService.restoreSessionOnBoot', () => {
+  const HINT_KEY = 'fu-signed-in';
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('does not ask the server when this browser never signed in', () => {
+    let completed = false;
+    auth.restoreSessionOnBoot().subscribe({ complete: () => (completed = true) });
+
+    httpMock.expectNone(API.me);
+    httpMock.expectNone(API.refresh);
+    expect(completed).toBe(true);
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('asks the server for the session when this browser signed in before', () => {
+    localStorage.setItem(HINT_KEY, '1');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('remembers the sign-in once the session is restored', () => {
+    localStorage.setItem(HINT_KEY, '1');
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+
+    expect(localStorage.getItem(HINT_KEY)).toBe('1');
+  });
+
+  it('keeps restoreSession() asking the server even without the hint (cookies set by a link)', () => {
+    auth.restoreSession().subscribe({ error: () => undefined });
+
+    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+});

@@ -4,6 +4,12 @@ import { MeResponse, Role, SessionClaims } from '../models/auth.model';
 
 const BROADCAST_CHANNEL_NAME = 'fu-auth';
 const SESSION_CLEARED = 'session-cleared';
+/**
+ * Browser-local marker that this browser signed in and has not signed out since. It is not a
+ * credential and carries no data (the cookies stay HttpOnly): it only lets the app boot skip the
+ * `/me` + refresh round-trips, which answer 401 by design, when there is nothing to restore.
+ */
+const SIGNED_IN_HINT_KEY = 'fu-signed-in';
 
 function claimsFromMe(me: MeResponse): SessionClaims {
   return {
@@ -20,7 +26,8 @@ function claimsFromMe(me: MeResponse): SessionClaims {
 }
 
 /**
- * In-memory session state — never persisted. Tokens travel in HttpOnly
+ * In-memory session state — never persisted (the only thing kept in the browser is the
+ * SIGNED_IN_HINT_KEY boolean, which is not a credential). Tokens travel in HttpOnly
  * cookies (fu_at/fu_rt): the browser attaches them on every request and JS
  * can't read, write or delete them. There's nothing to store here and no JWT
  * to decode.
@@ -91,6 +98,20 @@ export class TokenStoreService {
   setFromMe(me: MeResponse): void {
     this._claims.set(claimsFromMe(me));
     this._authenticated.set(true);
+    this.writeSignedInHint(true);
+  }
+
+  /**
+   * Whether this browser signed in before and has not signed out since. When false, the app boot
+   * has no session to restore and doesn't ask the server (see AuthService.restoreSessionOnBoot).
+   */
+  hasSignedInHint(): boolean {
+    try {
+      return localStorage.getItem(SIGNED_IN_HINT_KEY) === '1';
+    } catch {
+      // Storage blocked: ask the server, as before the hint existed.
+      return true;
+    }
   }
 
   /**
@@ -104,6 +125,7 @@ export class TokenStoreService {
    */
   markSessionEstablished(): void {
     this._authenticated.set(true);
+    this.writeSignedInHint(true);
   }
 
   /** Partial merge with no network call — optimistic shortcut after finishing onboarding. */
@@ -125,6 +147,7 @@ export class TokenStoreService {
   clear(options: { broadcast?: boolean } = {}): void {
     this._claims.set(null);
     this._authenticated.set(false);
+    this.writeSignedInHint(false);
     if (options.broadcast ?? true) {
       this.channel?.postMessage(SESSION_CLEARED);
     }
@@ -135,8 +158,18 @@ export class TokenStoreService {
   private clearRemote(): void {
     this._claims.set(null);
     this._authenticated.set(false);
+    this.writeSignedInHint(false);
     if (!this.router.url.startsWith('/login')) {
       void this.router.navigate(['/login'], { queryParams: { reason: 'session-closed' } });
+    }
+  }
+
+  private writeSignedInHint(signedIn: boolean): void {
+    try {
+      if (signedIn) localStorage.setItem(SIGNED_IN_HINT_KEY, '1');
+      else localStorage.removeItem(SIGNED_IN_HINT_KEY);
+    } catch {
+      /* storage blocked: the boot falls back to asking the server */
     }
   }
 }

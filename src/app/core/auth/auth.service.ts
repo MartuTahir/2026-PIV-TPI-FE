@@ -198,6 +198,16 @@ export class AuthService {
     clearDevGatewayIdentity();
   }
 
+  /**
+   * App boot: restores the session only when this browser signed in before. Without that there is
+   * nothing to restore, and asking would just produce two 401s (`/me`, refresh) in every cold load.
+   * Flows that receive cookies the server just set (magic links, invitations) call
+   * restoreSession() directly instead.
+   */
+  restoreSessionOnBoot(): Observable<void> {
+    return this.tokenStore.hasSignedInHint() ? this.restoreSession() : of(undefined);
+  }
+
   /** Restores the cookie-backed session without failing application startup. */
   restoreSession(): Observable<void> {
     const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
