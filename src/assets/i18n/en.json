@@ -466,6 +466,28 @@
       "binary": "BIN",
       "showMore": "Show more lines",
       "loadingLines": "Loading lines…"
+    },
+    "teacher": {
+      "back": "Back to tracking",
+      "openDelivery": "View the delivery",
+      "tabs": {
+        "summary": {
+          "title": "Summary",
+          "description": "Check the grade and result of this attempt. The feedback, the teacher marks and the delivered code are in the tabs that follow."
+        },
+        "review": {
+          "title": "Submission review",
+          "description": "The technical correction, the AI-use assessment and the teacher marks are shown separately: they are not the same thing."
+        },
+        "delivery": {
+          "title": "Delivery",
+          "description": "Files delivered by the student, their changes from the template and the execution data of the saved delivery."
+        },
+        "telemetry": {
+          "title": "Telemetry",
+          "description": "Activity recorded during the attempt, shown with the same evidence panel used in the tracking."
+        }
+      }
     }
   },
   "challengeForm": {
@@ -1364,10 +1386,6 @@
         }
       }
     },
-    "entry": {
-      "viewEvidence": "View evidence",
-      "viewEvidenceFor": "View evidence for {{ label }}"
-    },
     "loading": "Loading evidence",
     "retry": "Try again",
     "states": {
@@ -1967,7 +1985,9 @@
       "abandoned": "Abandoned",
       "failed": "Closed without result",
       "unknown": "Unrecognized status"
-    }
+    },
+    "viewDelivery": "View delivery",
+    "viewDeliveryFor": "View delivery of {{ label }}"
   },
   "challengeLibrary": {
     "title": "Challenge library",
