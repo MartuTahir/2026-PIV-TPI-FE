@@ -16918,6 +16918,7 @@
       "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
     },
     "limitsEdit": {
+      "title": "Profile and limits",
       "cancel": "Cancel",
       "save": "Save",
       "dirty": "You have unsaved changes",

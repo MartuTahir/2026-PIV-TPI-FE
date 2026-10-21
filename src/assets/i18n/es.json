@@ -16918,6 +16918,7 @@
       "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar."
     },
     "limitsEdit": {
+      "title": "Perfil y límites",
       "cancel": "Cancelar",
       "save": "Guardar",
       "dirty": "Tenés cambios sin guardar",
