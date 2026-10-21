@@ -307,12 +307,13 @@ export class TeacherPanelPageComponent {
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
 
   readonly rows = computed(() => {
+    this.i18n.lang();
     const students = this.searched();
     const visible = filterByTrend(
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
     );
-    return toStudentRows(visible, this.identities());
+    return toStudentRows(visible, this.identities(), this.i18n);
   });
 
   /** Student whose detail is open; asking for another course closes it. */
@@ -335,6 +336,8 @@ export class TeacherPanelPageComponent {
 
   /** Idempotency key generated for inline notices and kept across retries. */
   readonly inlineNoticeIdempotencyKey = signal('');
+  private inlineNoticePayload: { courseId: string; studentId: string; reason: string } | null =
+    null;
 
   /** Timestamp emitted when an inline notice is successfully confirmed, resetting the inline form. */
   readonly inlineNoticeSent = signal(0);
@@ -498,9 +501,10 @@ export class TeacherPanelPageComponent {
 
   /** The student of the open detail, built from the whole panel so a filter does not close it. */
   readonly selectedRow = computed(() => {
+    this.i18n.lang();
     const id = this.selectedStudentId();
     const student = this.panel()?.students.find(candidate => candidate.studentId === id);
-    return student ? toStudentRows([student], this.identities())[0] : null;
+    return student ? toStudentRows([student], this.identities(), this.i18n)[0] : null;
   });
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
@@ -625,17 +629,32 @@ export class TeacherPanelPageComponent {
       return;
     }
     this.remindSending.set(true);
+
+    const currentPayload = {
+      courseId: currentCourse,
+      studentId: event.student.studentId,
+      reason: event.reason,
+    };
+    const isSamePayload =
+      this.inlineNoticePayload !== null &&
+      this.inlineNoticePayload.courseId === currentPayload.courseId &&
+      this.inlineNoticePayload.studentId === currentPayload.studentId &&
+      this.inlineNoticePayload.reason === currentPayload.reason;
+
     let idempotencyKey = this.inlineNoticeIdempotencyKey();
-    if (!idempotencyKey) {
+    if (!idempotencyKey || !isSamePayload) {
       idempotencyKey = crypto.randomUUID();
       this.inlineNoticeIdempotencyKey.set(idempotencyKey);
+      this.inlineNoticePayload = currentPayload;
     }
+
     this.teacherPanel
       .sendManualNotice(currentCourse, event.student.studentId, event.reason, idempotencyKey)
       .subscribe({
         next: () => {
           this.remindSending.set(false);
           this.inlineNoticeIdempotencyKey.set('');
+          this.inlineNoticePayload = null;
           this.inlineNoticeSent.set(Date.now());
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
         },

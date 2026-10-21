@@ -119,6 +119,12 @@ export interface StudentActivitySummary {
   attempts: number;
   passed: number;
   failed: number;
+  /** Challenges passed by the student (distinct from passed attempts). */
+  challenges_passed?: number | null;
+  challengesPassed?: number | null;
+  /** Challenges failed by the student. */
+  challenges_failed?: number | null;
+  challengesFailed?: number | null;
   livesExhausted: number;
   riskLevel: RiskLevel | null;
   riskFactors: string | null;

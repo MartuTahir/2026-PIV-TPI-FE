@@ -7246,6 +7246,19 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "actions": {
+        "passedSingle": "Aprobó 1 desafío",
+        "passedPlural": "Aprobó {{ count }} desafíos",
+        "passedDetail": "Suma XP y recompensas en el curso.",
+        "failedSingle": "Registró 1 intento fallido",
+        "failedPlural": "Registró {{ count }} intentos fallidos",
+        "failedDetail": "Intentos pendientes de superación.",
+        "livesExhausted": "Agotó vidas en la plataforma",
+        "livesExhaustedDetailSingle": "Se quedó sin vidas 1 vez.",
+        "livesExhaustedDetailPlural": "Se quedó sin vidas {{ count }} veces.",
+        "lastActivity": "Última actividad en el curso",
+        "lastActivityDetail": "Registro del alumno {{ name }}."
+      },
       "tableCaption": "Alumnos del curso",
       "challengesPassedRatio": "{{ passed }} de {{ total }} aprobados",
       "notice": {

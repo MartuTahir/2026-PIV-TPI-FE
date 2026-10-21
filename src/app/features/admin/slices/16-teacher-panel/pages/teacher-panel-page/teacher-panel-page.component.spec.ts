@@ -693,7 +693,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('Identificador');
     expect(text).toContain('4 aprobados');
     expect(text).toContain('6 fallidos');
-    expect(text).toContain('Se quedó sin vidas 3 veces.');
+    expect(text).toContain('admin.teacherPanel.actions.livesExhaustedDetailPlural');
     expect(text).toContain('Más de 10 días sin actividad');
   });
 
@@ -2929,6 +2929,39 @@ describe('TeacherPanelPageComponent', () => {
         replayed: false,
       });
       expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeIdempotencyKey()).toBe('');
+    });
+
+    it('onInlineSendNotice_regeneratesIdempotencyKeyWhenPayloadChangesAfterFailure', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN - First attempt fails with reason A
+      comp.onInlineSendNotice({ student: testStudent, reason: 'First reason' });
+      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      const key1 = req1.request.headers.get('Idempotency-Key');
+      expect(key1).toBeTruthy();
+      req1.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
+
+      // WHEN - Retry with changed reason B (different payload)
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Modified reason' });
+      const req2 = http.expectOne('/api/backoffice/reports/notices');
+      const key2 = req2.request.headers.get('Idempotency-Key');
+
+      // THEN - Generates a new idempotency key
+      expect(key2).toBeTruthy();
+      expect(key2).not.toBe(key1);
+      req2.flush({
+        noticeId: 'notice-diff-123',
+        eventId: 'evt-diff-123',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
       expect(comp.inlineNoticeIdempotencyKey()).toBe('');
     });
 

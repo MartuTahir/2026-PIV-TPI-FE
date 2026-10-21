@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
+import { FakeI18nPort } from '../../../../../core/i18n/i18n-testing';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 
@@ -33,6 +34,7 @@ import {
   STUDENT_TABLE_COLUMNS,
   toRiskFilter,
   toStudentRows,
+  buildStudentActions,
   toTableRows,
   toTrendFilter,
   trendFilterItems,
@@ -1216,5 +1218,92 @@ describe('isAccessDenied', () => {
     // GIVEN / WHEN / THEN
     expect(isAccessDenied(new Error('boom'))).toBe(false);
     expect(isAccessDenied(undefined)).toBe(false);
+  });
+});
+
+describe('buildStudentActions', () => {
+  it('buildStudentActions_whenChallengesPassedDiffersFromPassedAttempts_usesChallengesPassed', () => {
+    // GIVEN: 8 passed attempts, but only 3 challenges passed
+    const summary = student({
+      attempts: 12,
+      passed: 8,
+      failed: 4,
+      challenges_passed: 3,
+    });
+
+    // WHEN
+    const actions = buildStudentActions(summary, 'Test Student');
+
+    // THEN
+    const passAction = actions.find(a => a.id === 'act-pass-stu-1');
+    expect(passAction?.action).toBe('Aprobó 3 desafíos');
+    expect(passAction?.detail).toBe('Suma XP y recompensas en el curso.');
+  });
+
+  it('buildStudentActions_whenChallengesPassedOmitted_fallsBackToPassedAttempts', () => {
+    // GIVEN: challenges_passed omitted, passed is 2
+    const summary = student({
+      attempts: 5,
+      passed: 2,
+      failed: 3,
+      challenges_passed: undefined,
+    });
+
+    // WHEN
+    const actions = buildStudentActions(summary, 'Test Student');
+
+    // THEN
+    const passAction = actions.find(a => a.id === 'act-pass-stu-1');
+    expect(passAction?.action).toBe('Aprobó 2 desafíos');
+  });
+
+  it('buildStudentActions_withI18nInEnglish_localizesAllStrings', () => {
+    // GIVEN
+    const summary = student({
+      studentId: 'stu-en',
+      attempts: 10,
+      passed: 7,
+      challenges_passed: 4,
+      failed: 3,
+      livesExhausted: 2,
+      lastActivityAt: '2026-10-01T10:00:00-03:00',
+    });
+
+    const fakeEnI18n = new FakeI18nPort({
+      'admin.teacherPanel.actions.passedSingle': 'Passed 1 challenge',
+      'admin.teacherPanel.actions.passedPlural': 'Passed {{ count }} challenges',
+      'admin.teacherPanel.actions.passedDetail': 'Earns XP and rewards in the course.',
+      'admin.teacherPanel.actions.failedSingle': 'Logged 1 failed attempt',
+      'admin.teacherPanel.actions.failedPlural': 'Logged {{ count }} failed attempts',
+      'admin.teacherPanel.actions.failedDetail': 'Attempts pending completion.',
+      'admin.teacherPanel.actions.livesExhausted': 'Exhausted lives on the platform',
+      'admin.teacherPanel.actions.livesExhaustedDetailSingle': 'Ran out of lives 1 time.',
+      'admin.teacherPanel.actions.livesExhaustedDetailPlural':
+        'Ran out of lives {{ count }} times.',
+      'admin.teacherPanel.actions.lastActivity': 'Last activity in the course',
+      'admin.teacherPanel.actions.lastActivityDetail': 'Record for student {{ name }}.',
+    });
+
+    // WHEN
+    const actions = buildStudentActions(summary, 'John Doe', fakeEnI18n);
+
+    // THEN
+    expect(actions).toHaveLength(4);
+
+    const passAction = actions.find(a => a.id === 'act-pass-stu-en');
+    expect(passAction?.action).toBe('Passed 4 challenges');
+    expect(passAction?.detail).toBe('Earns XP and rewards in the course.');
+
+    const failAction = actions.find(a => a.id === 'act-fail-stu-en');
+    expect(failAction?.action).toBe('Logged 3 failed attempts');
+    expect(failAction?.detail).toBe('Attempts pending completion.');
+
+    const livesAction = actions.find(a => a.id === 'act-lives-stu-en');
+    expect(livesAction?.action).toBe('Exhausted lives on the platform');
+    expect(livesAction?.detail).toBe('Ran out of lives 2 times.');
+
+    const sessionAction = actions.find(a => a.id === 'act-session-stu-en');
+    expect(sessionAction?.action).toBe('Last activity in the course');
+    expect(sessionAction?.detail).toBe('Record for student John Doe.');
   });
 });

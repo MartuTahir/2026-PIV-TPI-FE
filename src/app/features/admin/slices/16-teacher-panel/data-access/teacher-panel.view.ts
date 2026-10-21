@@ -1,6 +1,8 @@
 import { formatDate } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../../../core/i18n';
+
 import {
   ArcadeTone,
   GenericMenuItem,
@@ -245,50 +247,93 @@ export interface StudentRowView {
 export function buildStudentActions(
   student: StudentActivitySummary,
   studentName: string,
+  i18n?: I18nPort,
 ): StudentActionItem[] {
   const actions: StudentActionItem[] = [];
 
-  if (student.passed > 0) {
+  const challengesPassed = student.challenges_passed ?? student.challengesPassed ?? student.passed;
+
+  if (challengesPassed > 0) {
+    const actionText = i18n
+      ? challengesPassed === 1
+        ? i18n.t('admin.teacherPanel.actions.passedSingle')
+        : i18n.t('admin.teacherPanel.actions.passedPlural', { count: challengesPassed })
+      : `Aprobó ${challengesPassed === 1 ? '1 desafío' : `${challengesPassed} desafíos`}`;
+
+    const detailText = i18n
+      ? i18n.t('admin.teacherPanel.actions.passedDetail')
+      : 'Suma XP y recompensas en el curso.';
+
     actions.push({
       id: `act-pass-${student.studentId}`,
-      action: `Aprobó ${student.passed === 1 ? '1 desafío' : `${student.passed} desafíos`}`,
+      action: actionText,
       category: 'challenge',
       badgeTone: 'success',
       timestamp: null,
-      detail: 'Suma XP y recompensas en el curso.',
+      detail: detailText,
     });
   }
 
   if (student.failed > 0) {
+    const actionText = i18n
+      ? student.failed === 1
+        ? i18n.t('admin.teacherPanel.actions.failedSingle')
+        : i18n.t('admin.teacherPanel.actions.failedPlural', { count: student.failed })
+      : `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`;
+
+    const detailText = i18n
+      ? i18n.t('admin.teacherPanel.actions.failedDetail')
+      : 'Intentos pendientes de superación.';
+
     actions.push({
       id: `act-fail-${student.studentId}`,
-      action: `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`,
+      action: actionText,
       category: 'challenge',
       badgeTone: 'danger',
       timestamp: null,
-      detail: 'Intentos pendientes de superación.',
+      detail: detailText,
     });
   }
 
   if (student.livesExhausted > 0) {
+    const actionText = i18n
+      ? i18n.t('admin.teacherPanel.actions.livesExhausted')
+      : 'Agotó vidas en la plataforma';
+
+    const detailText = i18n
+      ? student.livesExhausted === 1
+        ? i18n.t('admin.teacherPanel.actions.livesExhaustedDetailSingle')
+        : i18n.t('admin.teacherPanel.actions.livesExhaustedDetailPlural', {
+            count: student.livesExhausted,
+          })
+      : `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`;
+
     actions.push({
       id: `act-lives-${student.studentId}`,
-      action: 'Agotó vidas en la plataforma',
+      action: actionText,
       category: 'gamification',
       badgeTone: 'gold',
       timestamp: null,
-      detail: `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`,
+      detail: detailText,
     });
   }
 
   if (student.lastActivityAt) {
+    const actionText = i18n
+      ? i18n.t('admin.teacherPanel.actions.lastActivity')
+      : 'Última actividad en el curso';
+
+    const detailText = i18n
+      ? i18n.t('admin.teacherPanel.actions.lastActivityDetail', { name: studentName })
+      : `Registro del alumno ${studentName}.`;
+
     actions.push({
       id: `act-session-${student.studentId}`,
-      action: 'Última actividad en el curso',
+      action: actionText,
       category: 'session',
       badgeTone: 'neutral',
       timestamp: activityText(student.lastActivityAt),
-      detail: `Registro del alumno ${studentName}.`,
+      detail: detailText,
     });
   }
 
@@ -307,6 +352,7 @@ export function buildStudentChallenges(
 export function toStudentRows(
   students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
+  i18n?: I18nPort,
 ): StudentRowView[] {
   return students.map(student => {
     const identity = identities.get(student.studentId);
@@ -330,7 +376,7 @@ export function toStudentRows(
     }
 
     const coins = student.coins ?? null;
-    const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name);
+    const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name, i18n);
     const challengeHistory = buildStudentChallenges(student);
     return {
       studentId: student.studentId,
