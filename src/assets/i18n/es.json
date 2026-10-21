@@ -7400,8 +7400,8 @@
         "title": "Vinculá un proveedor",
         "body": "Vinculá al menos un proveedor para continuar.",
         "highlights": {
-          "providers": "Podés vincular GitHub o Bitbucket.",
-          "oneIsEnough": "Con uno alcanza para ingresar; el otro podés vincularlo más tarde desde tu perfil.",
+          "providers": "Podés vincular GitHub, Bitbucket o GitLab.",
+          "oneIsEnough": "Con uno alcanza para ingresar; los otros podés vincularlos más tarde desde tu perfil.",
           "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
         }
       }

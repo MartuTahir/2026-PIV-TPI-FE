@@ -7400,8 +7400,8 @@
         "title": "Link a provider",
         "body": "Link at least one provider to continue.",
         "highlights": {
-          "providers": "You can link GitHub or Bitbucket.",
-          "oneIsEnough": "One is enough to enter; you can link the other later from your profile.",
+          "providers": "You can link GitHub, Bitbucket or GitLab.",
+          "oneIsEnough": "One is enough to enter; you can link the others later from your profile.",
           "invitationEmail": "The provider email must match the invitation email."
         }
       }

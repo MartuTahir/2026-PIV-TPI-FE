@@ -22,6 +22,12 @@ const SESSION_ENDED = new Set<string>([
   'not-authenticated',
 ]);
 
+const PROVIDER_LABELS: Record<GitLinkProvider, string> = {
+  GITHUB: 'GitHub',
+  BITBUCKET: 'Bitbucket',
+  GITLAB: 'GitLab',
+};
+
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
@@ -55,7 +61,7 @@ export class GitLinkCallbackPageComponent {
     const code = this.params.get('code') ?? '';
     const state = this.params.get('state') ?? '';
     this.provider = this.resolveProvider(state);
-    this.providerLabel = this.provider === 'BITBUCKET' ? 'Bitbucket' : 'GitHub';
+    this.providerLabel = PROVIDER_LABELS[this.provider];
     if (providerError) {
       this.fail('Cancelaste la autorización. Podés volver a intentar.');
     } else if (!code || !state) {
@@ -74,7 +80,7 @@ export class GitLinkCallbackPageComponent {
     const stored = this.gitLinks.takeProvider();
     const marker = state.lastIndexOf('.');
     const suffix = marker >= 0 ? state.slice(marker + 1) : '';
-    if (suffix === 'BITBUCKET' || suffix === 'GITHUB') return suffix;
+    if (suffix === 'BITBUCKET' || suffix === 'GITHUB' || suffix === 'GITLAB') return suffix;
     return stored;
   }
 
