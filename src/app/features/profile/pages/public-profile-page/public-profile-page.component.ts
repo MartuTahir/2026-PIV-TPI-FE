@@ -94,7 +94,6 @@ function formatDateTime(value: string | null | undefined): string | null {
 })
 export class PublicProfilePageComponent {
   private readonly router = inject(Router);
-  private readonly i18n = inject(I18nPort);
   private readonly profileService = inject(ProfileService);
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly auth = inject(AuthService);
