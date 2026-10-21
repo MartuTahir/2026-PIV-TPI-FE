@@ -163,6 +163,8 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     courseCohortId: 'c',
     xpTotal: 0,
     currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
     nodes,
   });
 

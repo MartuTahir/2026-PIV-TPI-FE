@@ -1,14 +1,15 @@
 import { Routes } from '@angular/router';
 
-import { BadgesDataPort } from '../roadmap/data-access/badges/badges-data.port';
-import { HttpBadgesAdapter } from '../roadmap/data-access/badges-http/http-badges.adapter';
+import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { RankingPageComponent } from './pages/ranking-page/ranking-page.component';
-import { RANKING_PROVIDERS } from './ranking.providers';
 
 export const RANKING_ROUTES: Routes = [
   {
     path: '',
-    providers: [...RANKING_PROVIDERS, { provide: BadgesDataPort, useClass: HttpBadgesAdapter }],
+    // `/ranking` is a sibling of `/roadmap`, so it does not inherit the roadmap route injector.
+    // It spreads the shared data providers instead of redeclaring the adapters, so a change in
+    // roadmap.providers.ts reaches ranking too (T-73.3).
+    providers: ROADMAP_DATA_PROVIDERS,
     children: [
       { path: '', component: RankingPageComponent },
       { path: ':courseId', component: RankingPageComponent },

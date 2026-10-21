@@ -28,6 +28,7 @@ export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
   styles: `
     :host {
       display: block;
+      width: 100%;
       max-width: 28rem;
     }
   `,

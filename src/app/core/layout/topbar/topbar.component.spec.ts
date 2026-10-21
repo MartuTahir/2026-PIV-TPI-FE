@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VisionService } from '../../a11y/vision.service';
+import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
@@ -30,6 +31,7 @@ describe('TopbarComponent', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: ChatUnreadPollingService, useValue: polling },
+        provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideFakeI18n({ 'navbar.roles.PROFESSOR': 'Profesor' }),

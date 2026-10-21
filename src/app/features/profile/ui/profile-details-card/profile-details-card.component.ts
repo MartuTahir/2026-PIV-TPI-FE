@@ -30,22 +30,21 @@ import {
   ProfileDetails,
   ProfileNetwork,
   SOCIAL_LINK_MAX_LENGTH,
-  SocialNetwork,
   UpdateProfileDetailsRequest,
   WORKPLACE_MAX_LENGTH,
   assignLinkSlots,
   buildProfileDetailsUpdate,
   containsHtml,
-  describeSocialLink,
   normalizeText,
   socialLinkError,
 } from '../../data-access/profile-details.models';
+import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
 import {
   countryOptions,
   timeZoneLabel,
   timeZoneOptions,
 } from '../../data-access/profile-details.options';
-import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
+import { SocialNetworkIconComponent } from '../../../../shared/ui/social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
 function textOrNull(value: string | null): string | null {
