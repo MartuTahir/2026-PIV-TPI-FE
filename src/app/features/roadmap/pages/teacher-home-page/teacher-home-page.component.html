@@ -10,7 +10,8 @@
   @switch (loadState()) {
     @case ('loading') {
       <div class="state-container" [attr.aria-label]="'teacherHome.loading' | t" aria-busy="true">
-        <generic-spinner [label]="'teacherHome.loading' | t" />
+        <generic-skeleton variant="card" />
+        <generic-skeleton variant="card" />
       </div>
     }
     @case ('error') {
@@ -85,7 +86,11 @@
           <generic-empty-state
             [title]="'teacherHome.emptyTitle' | t"
             [description]="'teacherHome.emptyBody' | t"
-          />
+          >
+            <a genericButton action variant="primary" size="sm" routerLink="/courses">
+              {{ 'teacherHome.emptyAction' | t }}
+            </a>
+          </generic-empty-state>
         }
       </div>
     }

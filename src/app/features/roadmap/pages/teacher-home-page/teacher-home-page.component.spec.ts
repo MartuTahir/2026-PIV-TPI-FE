@@ -2,7 +2,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, RouterLink } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TeacherHomePageComponent } from './teacher-home-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -143,5 +143,30 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
 
     expect(fixture.componentInstance.courses()).toEqual([]);
     expect(text(fixture)).toContain('Aún no tenés asignaturas');
+  });
+
+  it('offers a way out of the empty state: go to the courses', async () => {
+    const fixture = await create([]);
+
+    expect(text(fixture)).toContain('Ir a mis cursos');
+    expect(links(fixture)).toContain('/courses');
+  });
+
+  it('shows skeleton cards, announced as busy, while the courses load', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TeacherHomePageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: CoursesService, useValue: { getMyCohorts: (): typeof NEVER => NEVER } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TeacherHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(root.querySelector('generic-spinner')).toBeNull();
   });
 });

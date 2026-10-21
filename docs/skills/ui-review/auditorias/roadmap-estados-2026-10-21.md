@@ -1,0 +1,41 @@
+# Roadmap: estados de carga, vacío y error por ruta — 2026-10-21
+
+US #9174, tarea #11531. Checklist aplicado: [`CHECKLIST-ESTADOS.md`](../CHECKLIST-ESTADOS.md). Base: `develop` en `5f259`. Complementa la [auditoría de todos los módulos](./estados-2026-10-21.md): acá se baja al detalle de las 7 rutas principales de Roadmap, se corrigen los huecos propios y se dejan anotados los de otros grupos (tarea #9194).
+
+## Matriz de rutas
+
+Cada celda dice qué ve el usuario hoy y dónde está. «Corregido» marca lo que cambia esta tarea.
+
+| Ruta                                                                | Pantalla             | Carga                                                                                                       | Vacío                                                                                     | Error                                                                                                                                     | Reintento                                                                       |
+| ------------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `/roadmap/teacher`                                                  | `teacher-home-page`  | **Corregido:** dos `GenericSkeleton` con `aria-busy` (`.html:12-14`). Antes, spinner de página              | **Corregido:** `GenericEmptyState` con la acción «Ir a mis cursos» (`.html:86-93`)        | `GenericCallout danger` con título y cuerpo i18n (`.html:18-21`)                                                                          | Botón «Reintentar» que vuelve a pedir los cursos (`load()`)                     |
+| `/roadmap/teacher/course/:id`                                       | `course-editor-page` | Skeleton del título mientras llega el nombre (`.html:6-10`). Cada pestaña maneja su carga                   | Lo resuelven las pestañas hijas (`map`, `roadmaps`)                                       | Si falla el nombre del curso no hay spinner infinito: cae a texto vacío (`course-name.ts`, `catchError`). Ver «Observaciones»             | Lo ofrecen las pestañas hijas                                                   |
+| `/roadmap/teacher/course/:id/map`                                   | `course-map-page`    | Spinner con texto accesible (`.html:670-674`). Es una escena de mapa: un skeleton no representaría su forma | «No encontrado» con enlace a la lista de cursos (`.html:682`)                             | `GenericEmptyState` con título propio (`.html:675-680`)                                                                                   | Botón «Reintentar» que llama a `store.reload()`                                 |
+| `/roadmap/play/:id`                                                 | `worlds-page`        | Spinner con texto accesible (`worlds-page.component.ts:203`)                                                | «No encontrado» con acción y mensaje si el navegador no soporta 3D (`.ts:149`, `.ts:190`) | `GenericEmptyState` con título propio (`.ts:196`)                                                                                         | «Reintentar» (`store.reload()`); probado en `worlds-page.component.spec.ts:332` |
+| `/roadmap/play/:id/:sectionId` y `/roadmap/student/play/:sectionId` | `hex-world-page`     | Superposición con spinner grande y porcentaje (`.html:555`): es una escena 3D                               | Inventario vacío resuelto en su HUD (spec `:2526`)                                        | **Corregido:** callout con título y texto en español (`loadFailedHint`). Antes mostraba el `message` crudo del cargador (`.html:561-565`) | «Reintentar» (`reload()`)                                                       |
+| `/roadmap/student/inventory`                                        | `my-inventory-page`  | **Corregido:** `GenericSkeleton` con `aria-busy` (`.html:9-13`). Antes, spinner de página                   | El HUD pinta el vacío (spec `:191`)                                                       | `GenericCallout` con texto por tipo de error, 403 con su propio mensaje (`.html:14-22`)                                                   | «Reintentar» solo si es recuperable: no en 403 (specs `:146`, `:154`, `:174`)   |
+| `/roadmap/student/avatar`                                           | `avatar-editor-page` | Sin estado de carga propio: aloja el panel del avatar                                                       | No aplica                                                                                 | **Sin aviso si falla el guardado.** Ver hallazgo para otro grupo                                                                          | No hay                                                                          |
+
+## Qué se corrigió en esta tarea
+
+1. **`teacher-home-page`:** la carga usa skeletons con `aria-busy` y el vacío ofrece «Ir a mis cursos» (E-02, E-05, E-07). Tests: `teacher-home-page.component.spec.ts` (acción del vacío y skeleton durante la carga).
+2. **`my-inventory-page`:** la carga usa skeletons con `aria-busy` en lugar de un spinner de página (E-02, E-05). Test actualizado en `my-inventory-page.component.spec.ts`.
+3. **`hex-world-page`:** el error de carga del mundo 3D ya no muestra el texto técnico del cargador (E-14). Se muestra un mensaje en español con la indicación de revisar la conexión, junto al «Reintentar» que ya existía, y el detalle va al logger. Test nuevo en `hex-world-page.component.spec.ts`.
+
+## Observaciones de Roadmap, sin corregir
+
+- **`course-editor-page`:** si falla la lectura del nombre del curso, el título queda vacío en lugar de un texto de reemplazo. No rompe nada (no hay spinner infinito), pero deja un encabezado vacío. Sugerencia: mostrar un nombre genérico.
+- **`course-map-page`:** sus estados de carga, error y «no encontrado» están bien resueltos en el código, pero el spec no los cubre. Conviene sumar tests.
+
+## Hallazgos de otros grupos (para #9194)
+
+| Pantalla                        | Archivo                                                     | Ítem | Qué se ve hoy                                                                                                                       | Qué cambiar                                                                 |
+| ------------------------------- | ----------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `/roadmap/student/avatar`       | `features/harbor/data-access/avatar-modular.service.ts:264` | E-11 | Si falla el guardado del avatar, `.subscribe({ error: () => undefined })` lo descarta: el usuario cree que se guardó y no hay aviso | Mostrar un aviso de error con la opción de reintentar y conservar el cambio |
+| Cualquier pantalla con llamadas | `core/interceptors/auth.interceptor.ts:208-212`             | E-14 | Cada request fallida muestra un toast con el `detail` del back, repetido y sin deduplicar (ver la auditoría de todos los módulos)   | Mensaje propio en español para errores no conocidos y deduplicar los toasts |
+
+## Qué no se verificó
+
+- Los estados se confirmaron leyendo el código y con tests de componente, no provocándolos en la app con las DevTools. En particular, el mundo 3D real no se probó con un fallo del cargador: el test usa un `World3dService` que rechaza la promesa de `init`.
+- No se revisó lo visual (E-04, E-05 en pantalla real) ni las escenas de juego, que quedan fuera según `rules.md`.
+- `badges-catalog-page`, `course-roadmaps-page` y `group-progress-page` son rutas de Roadmap que no estaban en la lista de la tarea. Los hallazgos de la auditoría general sobre ellas siguen abiertos.

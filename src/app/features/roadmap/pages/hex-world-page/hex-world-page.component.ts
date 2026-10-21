@@ -69,6 +69,7 @@ import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -174,6 +175,7 @@ const CAMERA_KEYS: Record<string, View> = {
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
@@ -935,8 +937,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.loading.set(false);
         this.worldReady.set(true);
       })
-      .catch(e => {
-        this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
+      .catch((e: unknown) => {
+        this.logger.error('Failed to load the 3D world', e);
+        this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
       });
   }

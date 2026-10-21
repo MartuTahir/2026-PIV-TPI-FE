@@ -126,11 +126,12 @@ describe('MyInventoryPageComponent', () => {
     expect(text(fixture)).toContain('MI INVENTARIO');
   });
 
-  it('shows a spinner while the port has not answered yet', () => {
+  it('shows skeletons, announced as busy, while the port has not answered yet', () => {
     // A port that never emits leaves the view undefined.
     port.inventory = new Observable<InventoryView>(() => undefined);
     const fixture = render();
-    expect(sel(fixture, 'generic-spinner')).not.toBeNull();
+    expect(sel(fixture, '[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(sel(fixture, 'generic-spinner')).toBeNull();
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 
