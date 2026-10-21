@@ -20,6 +20,7 @@ import {
   GenericEmptyState,
   GenericSkeleton,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -55,9 +56,9 @@ const SCORE_FORMAT = '1.0-2';
  * calibration of the evaluator candidate and sees the runs and their
  * per-dimension errors. llm-service (T07) runs the calibration.
  */
+// ui-review: chronological calibration run log (comparison table only, no card view toggle; full shell width per standards.md §1 and §2).
 @Component({
   selector: 'app-golden-set-runs-page',
-  standalone: true,
   imports: [
     GenericButton,
     GenericCallout,
@@ -94,7 +95,11 @@ export class GoldenSetRunsPageComponent {
     { key: 'verdict', header: this.column('state') },
     { key: 'mae', header: this.column('mae') },
     { key: 'date', header: this.column('date') },
-    { key: 'actions', header: '' },
+  ]);
+
+  /** Per-row action of the runs table. */
+  readonly rowActions = computed<GenericTableAction[]>(() => [
+    { id: 'detail', label: this.i18n.t('admin.calibration.runs.showDetail') },
   ]);
 
   /** Normalized run rows for the table. */

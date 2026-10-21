@@ -90,6 +90,35 @@ function startButton(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTM
 }
 
 describe('GoldenSetRunsPageComponent', () => {
+  it('names the page with its only level 1 heading and labels the runs section with a visually hidden level 2 heading', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const title = host(fixture).querySelector('header generic-title [role="heading"]');
+    const runsHeading = host(fixture).querySelector('h2#h-runs.tpi-sr-only');
+
+    // THEN
+    expect(title?.textContent).toContain('Corridas de calibración');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(host(fixture).querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(runsHeading?.textContent).toContain('Corridas');
+  });
+
+  it('opens the detail of a run from its table row action', () => {
+    // GIVEN
+    const { fixture, getRunMock } = setup();
+    const detailButton = Array.from(
+      host(fixture).querySelectorAll<HTMLButtonElement>('.runs-table tbody tr button'),
+    ).find(button => button.textContent?.includes('Ver detalle'));
+
+    // WHEN
+    detailButton!.click();
+
+    // THEN
+    expect(getRunMock).toHaveBeenCalledWith('run-1');
+  });
+
   it('renders one row per run', () => {
     const { fixture } = setup();
 

@@ -26,7 +26,6 @@ const VERDICT_LABEL: Record<string, string> = {
  */
 @Component({
   selector: 'app-calibration-verdict-badge',
-  standalone: true,
   imports: [GenericBadge],
   template: `
     <generic-badge [tone]="tone()">{{ label() }}</generic-badge>
