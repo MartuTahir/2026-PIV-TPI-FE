@@ -371,6 +371,9 @@ export class BadgesCatalogPageComponent {
   /** Opens the confirmation for a badge of the course (only TEACHER badges show the action). */
   protected askRemove(badge: BadgeCatalog): void {
     this.removeErrorKey.set(null);
+    // The modal can be closed with Escape or the X without emitting `cancelled`, which would
+    // leave the badge set and the next request for the same badge would not reopen the modal.
+    this.removing.set(null);
     this.removing.set(badge);
   }
 

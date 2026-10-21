@@ -36,6 +36,7 @@ interface BadgesCatalogInternals {
   formValid: Signal<boolean>;
   icon: (i: BadgeCatalog) => unknown;
   removing: Signal<BadgeCatalog | null>;
+  confirmOpen: WritableSignal<boolean>;
   deleting: Signal<boolean>;
   removeErrorKey: Signal<string | null>;
   askRemove: (badge: BadgeCatalog) => void;
@@ -725,6 +726,26 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(comp.removing()).toBeNull();
       expect(badgesDataMock.remove).not.toHaveBeenCalled();
+    });
+
+    it('reopens the confirmation for the same badge after the modal was closed without a cancel', async () => {
+      const comp = await open([TEACHER_BADGE]);
+
+      comp.askRemove(TEACHER_BADGE);
+      harness.detectChanges();
+      expect(comp.confirmOpen()).toBe(true);
+
+      // The modal closed with Escape or the X: no `cancelled` came out, so the badge is still set.
+      comp.confirmOpen.set(false);
+      harness.detectChanges();
+      expect(comp.removing()).toEqual(TEACHER_BADGE);
+
+      // Asking again for the same badge has to open the modal again.
+      comp.askRemove(TEACHER_BADGE);
+      harness.detectChanges();
+
+      expect(comp.confirmOpen()).toBe(true);
+      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
     });
 
     it('removes the badge after confirming and reloads the catalog without it', async () => {
