@@ -93,9 +93,14 @@
               <app-validation-errors [errors]="executionErrors().memoryMb" />
             </div>
           </div>
-          <generic-button variant="secondary" (click)="drawerOpen.set(true)">
-            {{ 'autoGrading.configure' | t }}
-          </generic-button>
+          <div class="auto-grading-summary-actions">
+            <generic-button variant="secondary" (click)="yamlDrawerOpen.set(true)">
+              {{ 'autoGrading.yamlPanel.open' | t }}
+            </generic-button>
+            <generic-button variant="secondary" (click)="drawerOpen.set(true)">
+              {{ 'autoGrading.configure' | t }}
+            </generic-button>
+          </div>
         </section>
 
         <generic-drawer
@@ -126,6 +131,26 @@
             </generic-button>
           </div>
         </generic-drawer>
+
+        <generic-drawer
+          [open]="yamlDrawerOpen()"
+          side="right"
+          size="xl"
+          [title]="'autoGrading.yamlPanel.title' | t"
+          [subtitle]="'autoGrading.yamlPanel.subtitle' | t"
+          (closed)="yamlDrawerOpen.set(false)"
+        >
+          <app-grading-yaml-panel
+            [compiledYaml]="store.compiledYaml()"
+            [publishedYaml]="publishedGradingYaml()"
+          />
+          <div footer>
+            <generic-button variant="secondary" (click)="yamlDrawerOpen.set(false)">
+              {{ 'autoGrading.done' | t }}
+            </generic-button>
+          </div>
+        </generic-drawer>
+
         @if (javaTestSelectors()) {
           <app-test-cards-section [testFiles]="testFiles()" />
           <app-dry-run-section [testFiles]="testFiles()" />

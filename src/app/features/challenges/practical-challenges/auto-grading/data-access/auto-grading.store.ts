@@ -26,6 +26,7 @@ import { countCardErrors } from './cards/card-validation';
 import { withTestCards } from './cards/cards.store-slice';
 import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { withDryRun } from './dry-run/dry-run.store-slice';
+import { compileGradingYaml } from './compile/compile-grading-yaml';
 import { readGradingExecution } from './grading-yaml.util';
 import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
 import { withGradingValidation } from './validation/grading-validation.store-slice';
@@ -437,6 +438,21 @@ export const AutoGradingStore = signalStore(
       challengeId: store._challengeId,
     }),
   ),
+  withComputed(store => ({
+    /**
+     * YAML of the working copy, as it would be sent to the Sandbox: the selected profile, its
+     * limits and the test cards. Compiled from the same form the screen edits, so it always
+     * matches what publishing (HU-9.3-T5) would send.
+     */
+    compiledYaml: computed((): string =>
+      compileGradingYaml({
+        profileId: store.selectedProfileId() ?? '',
+        timeoutSec: store.timeoutSec(),
+        memoryMb: store.memoryMb(),
+        cards: store.cards(),
+      }),
+    ),
+  })),
   withMethods(store => ({
     setLanguage(code: string): void {
       store._language.set(code);
