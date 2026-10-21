@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import { GenericBadge } from '@2026-p4-fe/ui';
+
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { MissingRule } from '../../data-access/roadmap/roadmap.models';
 import {
@@ -13,14 +15,14 @@ import { formatRule } from '../../domain/rule-tree';
 
 /**
  * What the student lacks to unlock a node (HU-59 CA4, T-59.3): the node's rule in words with what is
- * already done marked («Requiere: ✓ A y (B o C)»), then what is left and the XP missing. Done nodes
- * carry a check and a hidden «done» text, pending ones a hidden «pending» text, so nothing depends
+ * already done marked, then what is left and the XP missing. Done nodes are a green badge, pending
+ * ones a yellow one, and both carry a hidden «done» / «pending» text, so nothing depends
  * on color. A node the student cannot see by name reads as a neutral «another node», never its id.
  */
 @Component({
   selector: 'app-missing-rule',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TPipe],
+  imports: [GenericBadge, TPipe],
   styles: `
     :host {
       display: flex;
@@ -29,8 +31,8 @@ import { formatRule } from '../../domain/rule-tree';
       font-size: var(--fs-micro);
       color: var(--text-primary);
     }
-    .rule-done {
-      font-weight: 600;
+    .rule-line {
+      line-height: 2;
     }
     .visually-hidden {
       position: absolute;
@@ -45,7 +47,7 @@ import { formatRule } from '../../domain/rule-tree';
     }
   `,
   template: `
-    <span>
+    <span class="rule-line">
       {{ 'missingRule.requires' | t }}
       @for (piece of segments(); track $index) {
         @switch (piece.kind) {
@@ -53,23 +55,23 @@ import { formatRule } from '../../domain/rule-tree';
             <span>{{ piece.text }}</span>
           }
           @case ('done') {
-            <span class="rule-done" aria-hidden="true">✓</span>
-            <span class="visually-hidden">{{ 'missingRule.groupDone' | t }}</span>
+            <generic-badge tone="success" size="sm">
+              {{ 'missingRule.groupDone' | t }}
+            </generic-badge>
           }
           @case ('element') {
             @if (piece.met === true) {
-              <span class="rule-done">
-                <span aria-hidden="true">{{ '✓ ' }}</span>
-                <span>{{ piece.name }}</span>
+              <generic-badge tone="success" size="sm">
+                {{ piece.name }}
                 <span class="visually-hidden">{{ ' (' + ('missingRule.done' | t) + ')' }}</span>
-              </span>
+              </generic-badge>
             } @else if (piece.met === false) {
-              <span>
-                <span>{{ piece.name }}</span>
+              <generic-badge tone="gold" size="sm">
+                {{ piece.name }}
                 <span class="visually-hidden">{{ ' (' + ('missingRule.pending' | t) + ')' }}</span>
-              </span>
+              </generic-badge>
             } @else {
-              <span>{{ piece.name }}</span>
+              <generic-badge tone="neutral" size="sm">{{ piece.name }}</generic-badge>
             }
           }
         }
@@ -79,7 +81,11 @@ import { formatRule } from '../../domain/rule-tree';
       <span>{{ 'missingRule.missing' | t: { rule: left } }}</span>
     }
     @if (missingXp() > 0) {
-      <span>{{ 'missingRule.missingXp' | t: { xp: missingXp() } }}</span>
+      <span>
+        <generic-badge tone="gold" size="sm">
+          {{ 'missingRule.missingXp' | t: { xp: missingXp() } }}
+        </generic-badge>
+      </span>
     }
   `,
 })

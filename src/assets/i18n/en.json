@@ -14450,7 +14450,7 @@
     "requires": "Requires:",
     "done": "done",
     "pending": "pending",
-    "groupDone": "(group done)",
+    "groupDone": "group done",
     "missing": "You still need: {{ rule }}",
     "missingXp": "You need {{ xp }} more XP",
     "anotherNode": "another node"

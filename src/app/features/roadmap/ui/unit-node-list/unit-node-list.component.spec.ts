@@ -319,17 +319,23 @@ describe('UnitNodeListComponent', () => {
       const el = render([done, open, waiting({ rule, missing })]);
 
       expect(lines(el)).toEqual([
-        'Requiere: ✓ Variables (cumplido) y (Condicionales (pendiente) o otro nodo (pendiente))',
+        'Requiere: Variables (cumplido) y ( Condicionales (pendiente) o otro nodo (pendiente))',
         'Te falta: Condicionales o otro nodo',
       ]);
     });
 
-    it('marks the done node with a check and a text, not only a style', () => {
+    it('shows the done node in green and the pending ones in yellow, each with a text', () => {
       const el = render([done, open, waiting({ rule, missing })]);
 
-      const mark = el.querySelector('app-missing-rule .rule-done');
-      expect(mark?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('✓');
-      expect(mark?.querySelector('.visually-hidden')?.textContent?.trim()).toBe('(cumplido)');
+      const badges = Array.from(el.querySelectorAll('app-missing-rule generic-badge'));
+      const toneOf = (name: string): string | undefined =>
+        badges
+          .find(badge => badge.textContent?.includes(name))
+          ?.querySelector('.tpi-badge')
+          ?.className.match(/tpi-badge-\w+/)?.[0];
+      expect(toneOf('Variables')).toBe('tpi-badge-success');
+      expect(toneOf('Condicionales')).toBe('tpi-badge-gold');
+      expect(el.querySelectorAll('app-missing-rule .visually-hidden')).toHaveLength(3);
     });
 
     it('says how much XP is missing, alone or together with the nodes', () => {
@@ -344,7 +350,7 @@ describe('UnitNodeListComponent', () => {
       const el = render([done, waiting({ rule: xpRule, missing: onlyXp })]);
 
       expect(lines(el)).toEqual([
-        'Requiere: ✓ Variables (cumplido), al menos 500 XP',
+        'Requiere: Variables (cumplido), al menos 500 XP',
         'Te faltan 180 XP',
       ]);
     });
