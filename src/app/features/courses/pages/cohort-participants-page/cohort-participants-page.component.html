@@ -173,7 +173,7 @@
         <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
       </div>
     } @else if (hasError()) {
-      <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
+      <generic-empty-state role="alert" [title]="errorTitle()" [description]="errorMessage()" />
     } @else {
       <app-cohort-participants-table
         [participants]="paginatedParticipants()"
@@ -244,7 +244,9 @@
               (valueChange)="onWithdrawReasonChange($event)"
             />
             @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-              <span class="reason-error-msg">{{ 'courses.participants.reasonRequired' | t }}</span>
+              <span role="alert" class="reason-error-msg">
+                {{ 'courses.participants.reasonRequired' | t }}
+              </span>
             }
           </div>
         </div>

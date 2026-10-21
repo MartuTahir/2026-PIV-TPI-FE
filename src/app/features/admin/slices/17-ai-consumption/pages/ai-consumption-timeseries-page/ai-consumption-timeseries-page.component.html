@@ -102,6 +102,7 @@
             @if (hasPages()) {
               <div class="pagination">
                 <generic-pagination
+                  appAnnouncePagination
                   [page]="page()"
                   (pageChange)="goToPage($event)"
                   [pageSize]="periodsPerPage"

@@ -51,7 +51,9 @@ import type { GroupComparisonRow } from '../../data-access/group-progress/group-
           <ng-template genericTableCell="progress" let-row>
             @let item = summaryOf(row);
             @if (item.error) {
-              <span class="error-msg">{{ 'groupProgress.comparison.rowError' | t }}</span>
+              <span role="alert" class="error-msg">
+                {{ 'groupProgress.comparison.rowError' | t }}
+              </span>
             } @else {
               <generic-progress
                 size="sm"

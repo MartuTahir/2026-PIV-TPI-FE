@@ -18,6 +18,7 @@
     <generic-skeleton variant="card" />
   } @else if (pack.error() && !pack.value()) {
     <generic-empty-state
+      role="alert"
       [title]="'courses.calibration.errors.loadTitle' | t"
       [description]="'courses.calibration.packs.loadError' | t"
     >

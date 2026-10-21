@@ -179,6 +179,7 @@
     <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
   } @else if (loadError()) {
     <generic-empty-state
+      role="alert"
       [title]="'badges.catalog.loadErrorTitle' | t"
       [description]="'badges.catalog.loadErrorDescription' | t"
     >

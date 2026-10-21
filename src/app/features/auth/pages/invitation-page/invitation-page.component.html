@@ -47,7 +47,7 @@
     @case ('error') {
       <div class="notice">
         <div class="notice-icon">⚠️</div>
-        <p class="notice-error">{{ errorMessage() }}</p>
+        <p role="alert" class="notice-error">{{ errorMessage() }}</p>
       </div>
       <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
         {{ 'invitation.page.goToLogin' | t }}

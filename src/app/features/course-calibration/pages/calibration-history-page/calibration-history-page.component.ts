@@ -47,6 +47,7 @@ import {
   IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
 import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Runs per page of the history. */
 export const HISTORY_PAGE_SIZE = 20;
@@ -71,6 +72,7 @@ const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—'
 @Component({
   selector: 'app-calibration-history-page',
   imports: [
+    AnnouncePaginationDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,

@@ -22,6 +22,7 @@ import {
   toCohortRosterPaginatedResponse,
 } from '../../../courses/data-access/roster.models';
 import { pickPageSize } from '../../data-access/page-size-menu';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -37,6 +38,7 @@ const PAGE_SIZES = [10, 25, 50];
   selector: 'app-profile-students-panel',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericCard,
     GenericEmptyState,
     GenericPagination,
@@ -58,6 +60,7 @@ const PAGE_SIZES = [10, 25, 50];
           <generic-spinner size="sm" [label]="'profile.students.loading' | t" />
         } @else if (cohortsFailed()) {
           <generic-empty-state
+            role="alert"
             [title]="'profile.students.errorTitle' | t"
             [description]="'profile.students.errorDescription' | t"
           />
@@ -100,6 +103,7 @@ const PAGE_SIZES = [10, 25, 50];
             <generic-spinner size="sm" [label]="'profile.students.loadingRoster' | t" />
           } @else if (rosterFailed()) {
             <generic-empty-state
+              role="alert"
               [title]="'profile.students.errorTitle' | t"
               [description]="'profile.students.errorDescription' | t"
             />
@@ -138,6 +142,7 @@ const PAGE_SIZES = [10, 25, 50];
             }
 
             <generic-pagination
+              appAnnouncePagination
               [total]="total()"
               [page]="page()"
               (pageChange)="page.set($event)"

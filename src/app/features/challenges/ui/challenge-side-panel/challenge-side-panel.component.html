@@ -209,6 +209,7 @@
                 <generic-spinner size="sm" [label]="'teacherCatalog.tracking.loading' | t" />
               } @else if (trackingFailed()) {
                 <generic-empty-state
+                  role="alert"
                   [title]="'teacherCatalog.tracking.failed' | t"
                   [description]="'teacherCatalog.tracking.failedHint' | t"
                 >

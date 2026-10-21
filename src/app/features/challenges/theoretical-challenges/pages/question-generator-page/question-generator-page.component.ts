@@ -130,6 +130,7 @@ export const followedStatusMessage = (
         </div>
       } @else if (cohorts.error()) {
         <generic-empty-state
+          role="alert"
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
@@ -175,6 +176,7 @@ export const followedStatusMessage = (
             </div>
           } @else if (material.error()) {
             <generic-empty-state
+              role="alert"
               [title]="'theoretical.generator.materialError' | t"
               [description]="materialErrorMessage()"
             >
@@ -301,6 +303,7 @@ export const followedStatusMessage = (
             </div>
           } @else if (requests.error()) {
             <generic-empty-state
+              role="alert"
               [title]="'theoretical.generator.historyError' | t"
               [description]="'theoretical.generator.historyRetry' | t"
             >

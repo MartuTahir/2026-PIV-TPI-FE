@@ -51,6 +51,7 @@
       </div>
     } @else if (resource.error()) {
       <generic-empty-state
+        role="alert"
         [title]="'myAttempts.errorTitle' | t"
         [description]="'myAttempts.errorBody' | t"
       >
@@ -187,6 +188,7 @@
   @if (!resource.isLoading() && !resource.error() && !outOfRange() && total() > 0) {
     <div class="pagination">
       <generic-pagination
+        appAnnouncePagination
         class="pager"
         [page]="query().page"
         (pageChange)="setPage($event)"

@@ -12,6 +12,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { TermsService } from '../../data-access/terms.service';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 10;
 
@@ -20,6 +21,7 @@ const PAGE_SIZE = 10;
   selector: 'app-my-terms-history',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     DatePipe,
     GenericBadge,
     GenericCallout,

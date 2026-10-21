@@ -75,6 +75,7 @@
     </generic-confirm-modal>
   } @else if (hasLoadError()) {
     <generic-empty-state
+      role="alert"
       [title]="'admin.settings.load.errorTitle' | t"
       [description]="'admin.settings.load.errorDescription' | t"
     >

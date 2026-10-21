@@ -82,7 +82,11 @@ import {
           <span>{{ 'courses.parameters.loading' | t }}</span>
         </div>
       } @else if (error()) {
-        <generic-empty-state [title]="'courses.parameters.errorTitle' | t" [description]="error()!">
+        <generic-empty-state
+          role="alert"
+          [title]="'courses.parameters.errorTitle' | t"
+          [description]="error()!"
+        >
           <generic-button action variant="secondary" size="sm" (click)="retryRequested.emit()">
             {{ 'courses.parameters.retry' | t }}
           </generic-button>

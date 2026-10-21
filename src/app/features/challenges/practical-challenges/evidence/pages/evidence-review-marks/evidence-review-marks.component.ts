@@ -264,7 +264,7 @@ import {
       @if (loading()) {
         <generic-spinner size="sm" [label]="'evidencePanel.review.marks.loading' | t" />
       } @else if (loadFailed()) {
-        <generic-empty-state [title]="'evidencePanel.review.marks.error' | t" />
+        <generic-empty-state role="alert" [title]="'evidencePanel.review.marks.error' | t" />
         <generic-button variant="secondary" (click)="reload()">
           {{ 'common.actions.retry' | t }}
         </generic-button>

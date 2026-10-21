@@ -32,6 +32,7 @@ import { CatalogSummaryService } from '../../data-access/catalog-summary.service
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
@@ -61,6 +62,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   selector: 'app-catalog-manage-list-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
@@ -125,6 +127,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
             </div>
           } @else if (error()) {
             <generic-empty-state
+              role="alert"
               [title]="'marketplace.misc.list.loadFailedTitle' | t: { noun: noun() }"
               [description]="'marketplace.misc.list.loadFailedDescription' | t"
             >
@@ -189,6 +192,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
 
             @if (totalPages() > 1) {
               <generic-pagination
+                appAnnouncePagination
                 class="pagination"
                 [noun]="noun()"
                 [summaryText]="

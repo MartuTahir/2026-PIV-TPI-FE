@@ -122,6 +122,7 @@
       </div>
     } @else if (myCourses.error()) {
       <generic-empty-state
+        role="alert"
         [title]="'ranking.picker.errorTitle' | t"
         [description]="'ranking.picker.errorBody' | t"
       >
@@ -1089,6 +1090,7 @@
 
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           [(page)]="page"
           [total]="filteredLines().length"
           [pageSize]="pageSize"

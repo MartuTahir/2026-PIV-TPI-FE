@@ -96,6 +96,7 @@ interface PollKey {
       <generic-skeleton variant="card" />
     } @else if (detail.error() || !detail.value()) {
       <generic-empty-state
+        role="alert"
         [title]="'courses.attendance.qr.loadErrorTitle' | t"
         [description]="'courses.attendance.qr.loadErrorBody' | t"
       >

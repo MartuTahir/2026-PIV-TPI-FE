@@ -60,6 +60,7 @@
     </div>
   } @else if (templates.error()) {
     <generic-empty-state
+      role="alert"
       [title]="'admin.rubricTemplates.loadError' | t"
       [description]="'admin.rubricTemplates.loadErrorBody' | t"
     >
@@ -100,6 +101,7 @@
     @if (total() > pageSize()) {
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           [(page)]="page"
           [pageSize]="pageSize()"
           [pageSizeOptions]="[]"

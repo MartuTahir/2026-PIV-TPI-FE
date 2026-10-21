@@ -185,7 +185,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 @if (groupsLoading()) {
                   <p class="field-help">{{ 'courses.restrictionEditor.loadingGroups' | t }}</p>
                 } @else if (groupsError()) {
-                  <p class="field-error">{{ groupsError() }}</p>
+                  <p role="alert" class="field-error">{{ groupsError() }}</p>
                 } @else if (availableGroups().length === 0) {
                   <p class="field-help">{{ 'courses.restrictionEditor.noGroups' | t }}</p>
                 } @else {
@@ -203,7 +203,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 @if (sectionsLoading()) {
                   <p class="field-help">{{ 'courses.restrictionEditor.loadingSections' | t }}</p>
                 } @else if (sectionsError()) {
-                  <p class="field-error">{{ sectionsError() }}</p>
+                  <p role="alert" class="field-error">{{ sectionsError() }}</p>
                 } @else if (availableSections().length === 0) {
                   <p class="field-help">{{ 'courses.restrictionEditor.noSections' | t }}</p>
                 } @else {

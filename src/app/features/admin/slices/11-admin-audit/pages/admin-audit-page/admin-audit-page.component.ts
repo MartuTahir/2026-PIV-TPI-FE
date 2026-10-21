@@ -41,6 +41,7 @@ import { AuditErrorView, describeAuditError } from '../../data-access/audit-erro
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
@@ -64,6 +65,7 @@ export function auditExportFileName(today: Date = new Date()): string {
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericSkeleton,
     GenericCallout,
     GenericButton,

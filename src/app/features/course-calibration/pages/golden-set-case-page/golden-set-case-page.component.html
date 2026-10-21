@@ -18,6 +18,7 @@
     </div>
   } @else if (detail.error() && !detail.value()) {
     <generic-empty-state
+      role="alert"
       [title]="'courses.calibration.caseEditor.loadError' | t"
       [description]="'courses.calibration.caseEditor.loadErrorBody' | t"
     >

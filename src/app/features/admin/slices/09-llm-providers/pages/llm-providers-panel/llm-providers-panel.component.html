@@ -57,6 +57,7 @@
     </div>
   } @else if (cards.error()) {
     <generic-empty-state
+      role="alert"
       [title]="'admin.llm.providers.loadError' | t"
       [description]="'admin.llm.common.retryHint' | t"
     >
@@ -87,6 +88,7 @@
     @if (total() > pageSize()) {
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           [(page)]="page"
           [pageSize]="pageSize()"
           [pageSizeOptions]="[]"

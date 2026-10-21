@@ -156,7 +156,7 @@ function cohortYear(startDate: string): number {
                 </div>
 
                 @if (originCohortIdError()) {
-                  <span class="error-msg">{{ originCohortIdError() }}</span>
+                  <span role="alert" class="error-msg">{{ originCohortIdError() }}</span>
                 }
 
                 @if (isOriginDropdownOpen()) {
@@ -396,7 +396,7 @@ function cohortYear(startDate: string): number {
                 </div>
 
                 @if (courseBaseIdError()) {
-                  <span class="error-msg">{{ courseBaseIdError() }}</span>
+                  <span role="alert" class="error-msg">{{ courseBaseIdError() }}</span>
                 }
 
                 @if (isCourseDropdownOpen()) {
@@ -509,7 +509,9 @@ function cohortYear(startDate: string): number {
                     [(checked)]="aiEnabled"
                   />
                   @if (!canEnableAi()) {
-                    <span class="error-msg">{{ 'courses.cohortForm.aiBlocked' | t }}</span>
+                    <span role="alert" class="error-msg">
+                      {{ 'courses.cohortForm.aiBlocked' | t }}
+                    </span>
                   }
                 </div>
 
@@ -662,7 +664,7 @@ function cohortYear(startDate: string): number {
                     (input)="onStartDateInput($event)"
                   />
                   @if (startDateError()) {
-                    <span class="error-msg">{{ startDateError() }}</span>
+                    <span role="alert" class="error-msg">{{ startDateError() }}</span>
                   }
                 </div>
 
@@ -681,7 +683,7 @@ function cohortYear(startDate: string): number {
                     (input)="onEndDateInput($event)"
                   />
                   @if (endDateError()) {
-                    <span class="error-msg">{{ endDateError() }}</span>
+                    <span role="alert" class="error-msg">{{ endDateError() }}</span>
                   }
                 </div>
               </div>
@@ -764,7 +766,7 @@ function cohortYear(startDate: string): number {
                       (input)="onStartDateInput($event)"
                     />
                     @if (startDateError()) {
-                      <span class="error-msg">{{ startDateError() }}</span>
+                      <span role="alert" class="error-msg">{{ startDateError() }}</span>
                     }
                   </div>
                   <div class="field-box">
@@ -782,7 +784,7 @@ function cohortYear(startDate: string): number {
                       (input)="onEndDateInput($event)"
                     />
                     @if (endDateError()) {
-                      <span class="error-msg">{{ endDateError() }}</span>
+                      <span role="alert" class="error-msg">{{ endDateError() }}</span>
                     }
                   </div>
                 </div>
@@ -852,7 +854,7 @@ function cohortYear(startDate: string): number {
                   (input)="onDeadlineInput($event)"
                 />
                 @if (enrollmentDeadlineError()) {
-                  <span class="error-msg">{{ enrollmentDeadlineError() }}</span>
+                  <span role="alert" class="error-msg">{{ enrollmentDeadlineError() }}</span>
                 }
               </div>
             </div>
@@ -874,7 +876,7 @@ function cohortYear(startDate: string): number {
                 (input)="onMaxStudentsInput($event)"
               />
               @if (maxStudentsError()) {
-                <span class="error-msg">{{ maxStudentsError() }}</span>
+                <span role="alert" class="error-msg">{{ maxStudentsError() }}</span>
               }
             </div>
 

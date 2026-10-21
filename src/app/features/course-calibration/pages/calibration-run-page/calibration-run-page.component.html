@@ -17,6 +17,7 @@
     </div>
   } @else if (run.error() && !current()) {
     <generic-empty-state
+      role="alert"
       [title]="'courses.calibration.runDetail.loadError' | t"
       [description]="'courses.calibration.runDetail.loadErrorBody' | t"
     >

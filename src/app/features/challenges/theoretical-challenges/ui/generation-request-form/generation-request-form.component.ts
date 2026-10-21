@@ -118,7 +118,7 @@ const sumOf = (split: object): number =>
           }
         </ul>
         @if (errors().documents) {
-          <p id="documents-error" class="field-error">{{ errors().documents }}</p>
+          <p role="alert" id="documents-error" class="field-error">{{ errors().documents }}</p>
         }
       </fieldset>
 
@@ -158,7 +158,7 @@ const sumOf = (split: object): number =>
           {{ 'theoretical.generator.form.sum' | t: { total: typeSum() } }}
         </p>
         @if (errors().typePercent) {
-          <p id="type-error" class="field-error">{{ errors().typePercent }}</p>
+          <p role="alert" id="type-error" class="field-error">{{ errors().typePercent }}</p>
         }
       </fieldset>
 
@@ -184,7 +184,9 @@ const sumOf = (split: object): number =>
           {{ 'theoretical.generator.form.sum' | t: { total: difficultySum() } }}
         </p>
         @if (errors().difficultyPercent) {
-          <p id="difficulty-error" class="field-error">{{ errors().difficultyPercent }}</p>
+          <p role="alert" id="difficulty-error" class="field-error">
+            {{ errors().difficultyPercent }}
+          </p>
         }
       </fieldset>
 
