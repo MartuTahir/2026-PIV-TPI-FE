@@ -241,7 +241,7 @@ export interface StudentRowView {
  * @param identities users directory indexed by account id; empty when it could not be read
  */
 
-/** Generates a chronological list of actions for the student (Taiga #11597). */
+/** Generates activity summary items for the student from aggregated metrics (Taiga #11597). */
 export function buildStudentActions(
   student: StudentActivitySummary,
   studentName: string,

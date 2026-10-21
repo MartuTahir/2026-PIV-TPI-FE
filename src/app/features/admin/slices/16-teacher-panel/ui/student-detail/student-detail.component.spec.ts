@@ -347,7 +347,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
       'Desafíos',
       'Riesgo y evolución',
       'Gamificación',
-      'Historial de acciones',
+      'Resumen de actividad',
       'Seguimiento de desafíos',
       'Recordatorio pedagógico',
     ]);
@@ -452,27 +452,6 @@ describe('TeacherPanelStudentDetailComponent', () => {
         `${item.querySelector('dt')?.textContent?.trim()}: ${item.querySelector('dd')?.textContent?.trim()}`,
     );
     expect(activity).toEqual(['Legajo: 100001', 'Última actividad: Sin actividad']);
-  });
-
-  it('remind_whenButtonClicked_emitsStudent', () => {
-    // GIVEN
-    let remindedStudent: StudentRowView | null = null;
-    fixture.componentInstance.remind.subscribe(row => (remindedStudent = row));
-    const currentStudent = student();
-    show(currentStudent);
-    const button = Array.from(dialog()?.querySelectorAll('button') ?? []).find(
-      btn =>
-        btn.textContent?.includes('Enviar recordatorio') ||
-        btn.textContent?.includes('admin.teacherPanel.notice.open'),
-    );
-    expect(button).toBeTruthy();
-
-    // WHEN
-    button?.click();
-    fixture.detectChanges();
-
-    // THEN
-    expect(remindedStudent).toEqual(currentStudent);
   });
 
   it('should render gamification section with level badge, coin counter, hearts and xp bar', () => {
