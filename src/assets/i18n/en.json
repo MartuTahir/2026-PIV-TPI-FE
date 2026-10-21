@@ -16509,7 +16509,8 @@
         "assignButton": "Assign moderator",
         "loading": "Loading the moderators of the cohort",
         "loadError": {
-          "title": "We could not load the moderators"
+          "title": "We could not load the moderators",
+          "description": "We could not load the moderators. Try again in a moment."
         },
         "retry": "Try again",
         "denied": {

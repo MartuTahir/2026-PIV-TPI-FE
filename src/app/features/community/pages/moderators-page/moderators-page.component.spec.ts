@@ -204,13 +204,15 @@ describe('ModeratorsPageComponent', () => {
     expect(table().loading()).toBe(true);
   });
 
-  it('shows the load error with a retry that loads again', () => {
+  it('shows the load error with this screen copy, a retry, and no empty table', () => {
     loadError.set('community.errors.load.server');
     render();
 
-    expect(host.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
-      'community.errors.load.server',
-    );
+    const callout = host.querySelector('generic-callout[tone="danger"]')?.textContent ?? '';
+    expect(callout).toContain('community.moderators.page.loadError.description');
+    expect(callout).not.toContain('community.errors.load.server');
+    expect(host.querySelector('app-community-moderators-history-table')).toBeNull();
+    expect(host.querySelector('generic-empty-state')).toBeNull();
     host.querySelector<HTMLButtonElement>('generic-callout button')?.click();
     expect(store.load).toHaveBeenCalledTimes(2);
   });
@@ -303,6 +305,19 @@ describe('ModeratorsPageComponent', () => {
       expect(store.revoke).toHaveBeenCalledWith('s-1', 'left the course');
       expect(confirm().open()).toBe(false);
       expect(toast.success).toHaveBeenCalledWith('community.moderators.page.toast.revoked');
+    });
+
+    it('returns the focus to the assign trigger after a successful revoke', async () => {
+      render();
+      request();
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      confirm().confirmed.emit('left the course');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(assignButton());
     });
 
     it('leaves the dialog open and silent when the revocation fails', async () => {

@@ -16509,7 +16509,8 @@
         "assignButton": "Asignar moderador",
         "loading": "Cargando los moderadores de la cohorte",
         "loadError": {
-          "title": "No pudimos cargar los moderadores"
+          "title": "No pudimos cargar los moderadores",
+          "description": "No pudimos cargar los moderadores. Probá de nuevo en unos instantes."
         },
         "retry": "Reintentar",
         "denied": {

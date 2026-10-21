@@ -1,7 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   DestroyRef,
+  ElementRef,
+  Injector,
+  viewChild,
   computed,
   effect,
   inject,
@@ -73,6 +77,7 @@ interface RevokeTarget {
           <button
             genericButton
             data-assign
+            #assignTrigger
             type="button"
             variant="primary"
             (click)="assignOpen.set(true)"
@@ -111,25 +116,25 @@ interface RevokeTarget {
         </generic-callout>
       } @else {
         <div class="moderators-content" [attr.aria-busy]="store.loading()">
-          @if (loadErrorMessage()) {
+          @if (store.loadError()) {
             <generic-callout
               tone="danger"
               [title]="'community.moderators.page.loadError.title' | t"
               [live]="true"
             >
-              <p class="message">{{ loadErrorMessage() }}</p>
+              <p class="message">{{ 'community.moderators.page.loadError.description' | t }}</p>
               <button genericButton type="button" variant="secondary" (click)="store.load()">
                 {{ 'community.moderators.page.retry' | t }}
               </button>
             </generic-callout>
+          } @else {
+            <app-community-moderators-history-table
+              [rows]="store.rows()"
+              [loading]="store.loading()"
+              [canRevoke]="store.canAssign()"
+              (revokeRequested)="requestRevoke($event)"
+            />
           }
-
-          <app-community-moderators-history-table
-            [rows]="store.rows()"
-            [loading]="store.loading()"
-            [canRevoke]="store.canAssign()"
-            (revokeRequested)="requestRevoke($event)"
-          />
         </div>
 
         <app-community-moderator-assign-drawer
@@ -163,6 +168,8 @@ export class ModeratorsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
   private readonly community = inject(CommunityStore);
+  private readonly injector = inject(Injector);
+  private readonly assignTrigger = viewChild<ElementRef<HTMLElement>>('assignTrigger');
 
   protected readonly help = COMMUNITY_HELP_TOPICS;
 
@@ -189,13 +196,6 @@ export class ModeratorsPageComponent {
   protected readonly allowed = computed(
     () => !this.waiting() && !this.permissionsFailed() && this.store.canAssign(),
   );
-
-  protected readonly loadErrorMessage = computed(() => {
-    const key = this.store.loadError();
-    if (!key) return '';
-    this.i18n.lang();
-    return this.i18n.t(key);
-  });
 
   constructor() {
     // Loads once the permission and the cohort are known; never without the permission.
@@ -228,6 +228,10 @@ export class ModeratorsPageComponent {
     if (!target) return;
     if (!(await this.store.revoke(target.studentUserId, reason))) return;
     this.revokeOpen.set(false);
+    // The row's ⋮ is gone after the refresh, so the dialog has nowhere to return the focus.
+    afterNextRender(() => this.assignTrigger()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
     this.notify('community.moderators.page.toast.revoked');
   }
 
