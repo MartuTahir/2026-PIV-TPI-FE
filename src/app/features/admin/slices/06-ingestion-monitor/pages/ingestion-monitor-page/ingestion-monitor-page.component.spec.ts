@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
@@ -105,6 +105,7 @@ describe('IngestionMonitorPageComponent', () => {
       providers: [
         { provide: IngestionMonitorService, useValue: serviceStub },
         provideSpanishI18n(),
+        provideRouter([]),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
@@ -448,22 +449,16 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('.view-updated')).toBeNull();
   });
 
-  it('detailView_rendersGenericBackLink_andClickingItClosesDetail', async () => {
-    // GIVEN
+  it('detailView_rendersTheBackLink_toTheSourcesOverview', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
     openSource();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    const backLink = element().querySelector('generic-back-link');
-    expect(backLink).not.toBeNull();
-    expect(backLink?.textContent).toContain('Temas');
-
-    // WHEN
-    backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    fixture.detectChanges();
 
     // THEN
-    expect(navigate).toHaveBeenCalledWith(['/admin/ingestion']);
+    const backLink = element().querySelector<HTMLAnchorElement>('app-back-link a');
+    expect(backLink).not.toBeNull();
+    expect(backLink?.textContent).toContain('Temas');
+    expect(backLink?.getAttribute('href')).toBe('/admin/ingestion');
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {

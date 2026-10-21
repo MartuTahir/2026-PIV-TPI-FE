@@ -13,14 +13,9 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import {
-  GenericBackLink,
-  GenericButton,
-  GenericCallout,
-  GenericSkeleton,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -54,7 +49,7 @@ function readFine(resource: {
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
@@ -89,12 +84,7 @@ function readFine(resource: {
       @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <generic-back-link
-            class="back-to-sources"
-            href="#"
-            [label]="'admin.backoffice.ingestion.topics' | t"
-            (click)="$event.preventDefault(); closeSource()"
-          />
+          <app-back-link to="/admin/ingestion" [label]="'admin.backoffice.ingestion.topics' | t" />
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
@@ -343,13 +333,6 @@ export class IngestionMonitorPageComponent {
    */
   openSource(sourceTeam: string): void {
     void this.router.navigate(['/admin/ingestion', sourceTeam]);
-  }
-
-  /**
-   * Closes the active source view and returns to the overview topics list.
-   */
-  closeSource(): void {
-    void this.router.navigate(['/admin/ingestion']);
   }
 
   /**
