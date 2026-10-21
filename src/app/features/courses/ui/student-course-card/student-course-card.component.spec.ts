@@ -1,11 +1,9 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
@@ -29,11 +27,7 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: ExternalGroupsService, useValue: quietGroups() },
-      ],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(StudentCourseCardComponent);
@@ -150,8 +144,8 @@ describe('StudentCourseCardComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')?.classList).toContain('status-archived');
-    expect(element().querySelector('.prof-name')?.textContent?.trim()).toBe('beto@utn.edu.ar');
-    expect(element().querySelector('.prof-avatar')?.textContent?.trim()).toBe('B');
+    expect(element().querySelector('.team-summary')?.textContent?.trim()).toBe('beto@utn.edu.ar');
+    expect(element().querySelector('.avatar-stack .avatar')?.textContent?.trim()).toBe('B');
   });
 
   describe('card mode and click behaviors', () => {
@@ -217,14 +211,13 @@ describe('StudentCourseCardComponent', () => {
           });
         });
 
-        it('does not emit opened or openRoadmap when clicking the ranking link or external groups panel', () => {
+        it('does not emit opened or openRoadmap when clicking the ranking link', () => {
           const opened: string[] = [];
           const roadmap: string[] = [];
           fixture.componentInstance.opened.subscribe(id => opened.push(id));
           fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
           element().querySelector<HTMLElement>('a[href="/ranking/cohort-1"]')!.click();
-          element().querySelector<HTMLElement>('app-external-groups-panel')!.click();
 
           expect(opened).toEqual([]);
           expect(roadmap).toEqual([]);
@@ -271,7 +264,7 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).toContain('Nivel 3');
     expect(element().textContent).toContain('120/300 XP');
 
-    // Professors team: condensed in the square card, full chips in the row (no raw table)
+    // Professors team: condensed the same way in the square card and in the row (no raw table)
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('.team-summary')?.textContent).toBe(
       'Prof. Casamayor, Prof. Almada',
@@ -281,10 +274,10 @@ describe('StudentCourseCardComponent', () => {
     );
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
-    expect(element().textContent).toContain('Equipo docente');
-    expect(element().textContent).toContain('Prof. Casamayor');
-    expect(element().textContent).toContain('(Titular)');
-    expect(element().textContent).toContain('Prof. Almada');
+    expect(element().querySelector('.row-card .team-summary')?.textContent).toBe(
+      'Prof. Casamayor, Prof. Almada',
+    );
+    expect(element().querySelector('app-course-team-chips')).toBeNull();
     fixture.componentRef.setInput('view', 'cards');
     fixture.detectChanges();
 
@@ -293,26 +286,22 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).toContain('#Spring Boot');
   });
 
-  it('renders external groups panel in both grid and list views', () => {
-    // Grid view
-    expect(element().querySelector('app-external-groups-panel.grid-groups')).not.toBeNull();
+  it('keeps the first view light: the external groups live in the General tab, not on the card', () => {
+    expect(element().querySelector('app-external-groups-panel')).toBeNull();
 
-    // List view
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
-    expect(element().querySelector('app-external-groups-panel.row-groups')).not.toBeNull();
+    expect(element().querySelector('app-external-groups-panel')).toBeNull();
+  });
+
+  it('lays the list view out as a row, without the minimum height of the square card', () => {
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    const row = element().querySelector<HTMLElement>('.row-card');
+    expect(row).not.toBeNull();
+    expect(row?.querySelector('.row-main')).not.toBeNull();
+    expect(row?.querySelector('.row-action')).not.toBeNull();
+    expect(row?.querySelector('.tile-head, .tile-foot')).toBeNull();
   });
 });
-
-function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
-  const value = signal(undefined);
-  return {
-    watch: () =>
-      ({
-        value,
-        isLoading: (): boolean => false,
-        error: (): undefined => undefined,
-        reload: (): undefined => undefined,
-      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
-  };
-}

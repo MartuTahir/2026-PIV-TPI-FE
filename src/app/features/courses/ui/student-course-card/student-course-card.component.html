@@ -43,7 +43,7 @@
       }
 
       @if (teamMembers().length > 0) {
-        <app-course-team-chips [members]="teamMembers()" />
+        <app-course-team-avatars [members]="teamMembers()" />
       }
 
       @if (course().tags && course().tags!.length > 0) {
@@ -90,8 +90,6 @@
         {{ 'courses.card.ranking' | t }}
       </a>
     </div>
-
-    <app-external-groups-panel class="row-groups" [courseId]="course().id" [canConfigure]="false" />
   </article>
 } @else {
   <article
@@ -117,7 +115,7 @@
       </div>
 
       <div class="status-badge-container">
-        <generic-badge [tone]="course().active ? 'green' : 'neutral'" appearance="solid" size="sm">
+        <generic-badge [tone]="course().active ? 'success' : 'neutral'" size="sm">
           <span class="badge-content">
             <generic-icon [name]="course().active ? 'check' : 'folder'" [size]="14" />
             <span class="badge-text">
@@ -160,12 +158,6 @@
         <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
       }
     </div>
-
-    <app-external-groups-panel
-      class="grid-groups"
-      [courseId]="course().id"
-      [canConfigure]="false"
-    />
 
     <footer class="tile-foot grid-foot">
       @if (opensAdventure()) {

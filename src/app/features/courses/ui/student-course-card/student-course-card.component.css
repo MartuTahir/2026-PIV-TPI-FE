@@ -146,14 +146,6 @@
   color: var(--tpi-text);
 }
 
-.row-groups {
-  grid-column: 1 / -1;
-}
-
-.grid-groups {
-  display: block;
-}
-
 /* Two even rows: Adventure Mode + ranking, then Enter + Chat; the right column shares one width. */
 .tile-foot {
   display: grid;
@@ -182,10 +174,6 @@
   stroke-linejoin: round;
 }
 
-app-course-team-chips {
-  margin-top: 0.15rem;
-}
-
 /* Row / List layout */
 .period-text {
   display: inline-flex;
@@ -202,11 +190,15 @@ app-course-team-chips {
   flex-wrap: wrap;
 }
 
+/* A row is as tall as its content: it does not inherit the minimum height of the square card. */
 .row-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 1.25rem;
+  height: auto;
+  min-height: 0;
+  padding: 0.85rem 1.25rem;
   border-top-width: 4px;
 }
 

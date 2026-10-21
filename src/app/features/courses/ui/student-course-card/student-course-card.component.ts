@@ -11,11 +11,9 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { StudentCourse, professorLabel } from '../../data-access/student-courses.models';
 import { CourseTagsComponent } from '../course-tags/course-tags.component';
 import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
-import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 import { StudentCourseHudComponent } from '../student-course-hud/student-course-hud.component';
 
 /**
@@ -25,8 +23,10 @@ import { StudentCourseHudComponent } from '../student-course-hud/student-course-
  * - Course title, description, modality, and period
  * - Gamification stats HUD (lives, coins, XP and level)
  * - Teaching staff team displayed naturally without tables
- * - Action buttons to enter / continue the course and open its chat
- * - Telegram and Discord join links when that cohort has a group
+ * - Action buttons to enter the course (simple or Adventure Mode) and open its ranking
+ *
+ * It is the first view of a course, so it only carries what helps to pick one: the Telegram and
+ * Discord groups live in the General tab of the course, not on every card.
  *
  * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
  * look (studs and hard shadow only in arcade), the same square layout serves both
@@ -41,10 +41,8 @@ import { StudentCourseHudComponent } from '../student-course-hud/student-course-
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
-    ExternalGroupsPanelComponent,
     CourseTagsComponent,
     CourseTeamAvatarsComponent,
-    CourseTeamChipsComponent,
     StudentCourseHudComponent,
     TPipe,
     VisionColorPipe,
@@ -68,11 +66,7 @@ export class StudentCourseCardComponent {
   /** The whole card opens the chosen mode, except clicks on its own controls. */
   protected onCardClick(event: MouseEvent): void {
     const target = event.target as Element | null;
-    if (
-      target?.closest(
-        'a, button, generic-button, input, select, textarea, [role="dialog"], app-external-groups-panel',
-      )
-    ) {
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
       return;
     }
     const id = this.course().id;
