@@ -73,6 +73,10 @@ export class SectionResourcesContainerComponent {
   private readonly attempts = inject(ChallengeAttemptService);
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
+  /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
+  isChallengeLocked(nodeId: string): boolean {
+    return this.attempts.isLocked(nodeId);
+  }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
@@ -100,7 +104,6 @@ export class SectionResourcesContainerComponent {
       courseId: this.courseCohortId(),
       nodeId: node.id,
       challengeId: node.challengeId,
-      challengeName: node.name,
       nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
       sectionId: unit.id,
       livesPolicy: node.livesPolicy,

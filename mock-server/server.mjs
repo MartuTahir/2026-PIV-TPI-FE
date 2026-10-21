@@ -41,11 +41,15 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
+import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
-const PORT = 8001;
+// MOCK_SERVER_PORT (launch preview) or MOCK_AUTH_PORT (authoring preview) let a second mock run
+// beside the default one; see mock-port.mjs. 8001 when neither is set.
+const PORT = resolveMockPort();
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;
@@ -731,6 +735,10 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+// Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
+if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
+  registerPracticalAuthoringMock(app, { requireSession });
+}
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

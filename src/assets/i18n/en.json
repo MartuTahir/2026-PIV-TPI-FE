@@ -1935,17 +1935,6 @@
       "unknown": "Unrecognized status"
     }
   },
-  "repoCreating": {
-    "forChallenge": "Preparing your attempt at «{{ name }}»…",
-    "slow": "Taking longer than usual, please keep this screen open…",
-    "spinnerLabel": "Creating the repository",
-    "phrases": {
-      "preparing": "Hernán is preparing your repository…",
-      "compiling": "Compiling wisdom…",
-      "pouring": "Pouring the template…",
-      "almostThere": "Almost there…"
-    }
-  },
   "challengeLibrary": {
     "title": "Challenge library",
     "catalog": "Challenge catalog",
@@ -14541,6 +14530,39 @@
     "emptyTitle": "You have no subjects yet",
     "emptyBody": "Once you are assigned courses in Courses, they will show up here."
   },
+  "attemptPreparing": {
+    "statusTitle": "We're preparing your attempt",
+    "statusBody": "This takes a few seconds. Stay on this page: as soon as it is ready we show you the command that opens the app.",
+    "commandTitle": "Your command to open the app",
+    "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
+    "commandLoading": "Waiting for the command",
+    "failedTitle": "We couldn't open the attempt",
+    "retry": "Try again",
+    "opening": "Opening the challenge…",
+    "toCourses": "Go to my courses",
+    "openedLateTitle": "Your attempt is open",
+    "openedLateBody": "It was created while you were leaving the previous screen. Open it whenever you want to continue with the challenge.",
+    "openedLateAction": "Open the attempt",
+    "openedLateDismiss": "Dismiss notice",
+    "failures": {
+      "exhausted": "You have no attempts left for this challenge.",
+      "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
+      "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
+      "generic": "We couldn't open the attempt. Try again in a few seconds."
+    }
+  },
+  "workspaceStatus": {
+    "chip": {
+      "PROVISIONING": "Repository: preparing",
+      "READY": "Repository: ready",
+      "FAILED": "Repository: error"
+    },
+    "failedTitle": "We couldn't prepare your repository",
+    "failedBody": "Your attempt was not used up. You can start again from the challenge and nothing is lost.",
+    "failedAction": "Start a new attempt",
+    "failedRecheck": "Check again",
+    "failedChecking": "Checking…"
+  },
   "attemptGate": {
     "sessionRequired": "Sign in to start the challenge.",
     "prerequisite_pending": "You still need to complete a previous node",
@@ -15199,6 +15221,33 @@
       "title": "Split the system applies (adds up to 100%)",
       "allZero": "Raise at least one weight above 0 to be able to save."
     }
+  },
+  "challengeProvisioning": {
+    "creatingTitle": "Creating the GitHub repository…",
+    "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",
+    "ready": "The repository is ready. You can save now.",
+    "failedTitle": "We could not create the repository",
+    "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
+    "failedBodyFinal": "Your changes are still kept in this browser. This creation cannot be retried from here: contact support.",
+    "failedAnnouncement": "We could not create the repository. Your changes are still kept in this browser. Retry the creation to be able to save.",
+    "errorCode": "Error code: {{ code }}",
+    "retry": "Retry",
+    "retrying": "Retrying…",
+    "retryFailed": "We could not retry the creation. Try again in a few seconds.",
+    "saveBlockedProvisioning": "You can save once the repository has been created.",
+    "saveBlockedFailed": "Retry the repository creation to be able to save.",
+    "saveBlockedVerifying": "We are verifying the repository content. You will be able to save in a few seconds.",
+    "saveRefused": "The repository is still being created. Your changes are still kept in this browser.",
+    "verifyingTitle": "Verifying the repository content…",
+    "verifyFailedTitle": "We could not verify the repository",
+    "verifyFailedBody": "We could not compare your template with the newly created repository. Retry to be able to save.",
+    "baselineUpdated": "The repository had changes compared with the initial template. We updated the base and kept your edits.",
+    "baselineUpdatedTitle": "We updated the repository baseline",
+    "conflictTitle": "Review these files",
+    "conflictBody": "The repository and your draft changed these files differently. We kept your version. If you prefer the repository one, choose it below.",
+    "conflictFiles": "Files in conflict",
+    "keepMine": "Keep my changes",
+    "useRepository": "Use the repository version"
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
