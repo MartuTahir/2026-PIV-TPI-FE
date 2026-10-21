@@ -7,6 +7,7 @@ import { Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -1251,6 +1252,84 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const queryParams = navExtras?.queryParams as Record<string, unknown> | undefined;
     expect(queryParams?.['origin']).toBe('course');
     expect(typeof queryParams?.['nodeUnitId']).toBe('string');
+  });
+
+  it('passes sectionId in queryParams when courseSectionId is provided', () => {
+    const fixture = mount('Sección nueva');
+    fixture.componentRef.setInput('courseSectionId', 'sec-123');
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.createChallenge();
+
+    const navExtras = navigate.mock.calls[0]?.[1];
+    const queryParams = navExtras?.queryParams as Record<string, unknown> | undefined;
+    expect(queryParams?.['sectionId']).toBe('sec-123');
+  });
+
+  it('prevents duplicate unit creation on double click on «Crear desafío»', () => {
+    const fixture = mount('Sección sin sincronizar');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSectionSpy = vi.spyOn(store(), 'addSection');
+
+    fixture.componentInstance.createChallenge();
+    fixture.componentInstance.createChallenge();
+
+    expect(addSectionSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows error toast and does not navigate when creating challenge with empty title', () => {
+    const fixture = mount('   ');
+    const toast = TestBed.inject(ToastService);
+    const toastSpy = vi.spyOn(toast, 'show');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSectionSpy = vi.spyOn(store(), 'addSection');
+
+    fixture.componentInstance.createChallenge();
+
+    expect(toastSpy).toHaveBeenCalledWith('error', expect.any(String), undefined, 3000);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(addSectionSpy).not.toHaveBeenCalled();
+  });
+
+  it('resets ensuring flag and does not navigate when unit creation fails in createChallenge', () => {
+    const fixture = mount('Sección que falla');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSectionSpy = vi
+      .spyOn(store(), 'addSection')
+      .mockImplementation((_dto, _pos, _onOk, onError) => {
+        onError?.(new Error('Network error'));
+      });
+
+    fixture.componentInstance.createChallenge();
+
+    expect(navigate).not.toHaveBeenCalled();
+
+    addSectionSpy.mockClear();
+    fixture.componentInstance.createChallenge();
+    expect(addSectionSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns false when addContent is called with empty section title', () => {
+    const fixture = mount('');
+    const fallback = vi.fn();
+
+    const result = fixture.componentInstance.addContent(fallback);
+
+    expect(result).toBe(false);
+  });
+
+  it('triggers fallback callback when addSection fails in addContent', () => {
+    const fixture = mount('Sección con error en addSection');
+    const fallback = vi.fn();
+    vi.spyOn(store(), 'addSection').mockImplementation((_dto, _pos, _onOk, onError) => {
+      onError?.(new Error('Add failed'));
+    });
+
+    const result = fixture.componentInstance.addContent(fallback);
+
+    expect(result).toBe(true);
+    expect(fallback).toHaveBeenCalledTimes(1);
   });
 
   /**

@@ -9692,7 +9692,6 @@
     "contentActions": {
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
-      "challenge": "Desafío",
       "createChallenge": "Crear desafío",
       "addChallenge": "Agregar desafío",
       "subsection": "Subsección"
@@ -14016,8 +14015,6 @@
         "PRACTICAL": "Práctico"
       }
     },
-    "createChallenge": "Crear un desafío nuevo",
-    "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "defaultHeading": "Editar",
