@@ -171,9 +171,11 @@ export function withGradingValidation(deps: GradingValidationDeps) {
           const errors = validation.errors.filter(error => targetKey(error.target) !== key);
           const cleared = validation.errors.length - errors.length;
           if (cleared > 0) {
-            patchState(store, {
-              validation: { ...validation, errors, errorCount: validation.errorCount - cleared },
-            });
+            const errorCount = validation.errorCount - cleared;
+            // With nothing left to fix the text is no longer known to be invalid: do not keep
+            // blocking the save until the next answer.
+            const status = errorCount <= 0 ? 'idle' : validation.status;
+            patchState(store, { validation: { ...validation, status, errors, errorCount } });
           }
         },
 

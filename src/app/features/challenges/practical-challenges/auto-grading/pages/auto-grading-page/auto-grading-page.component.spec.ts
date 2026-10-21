@@ -735,9 +735,23 @@ suites: []
       expect(emitted).toEqual([]);
     });
 
-    it('neverEmitsBeforeAProfileIsSelected', () => {
+    it('patchesTheSuitesOfAnExistingFileEvenWithoutAProfile', () => {
       open();
       selectedProfileIdSignal.set(null);
+
+      cardsSignal.set([LOADED_CARD]);
+      fixture.detectChanges();
+
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0]).toContain('id: base-tests');
+    });
+
+    it('neverCompilesANewFileBeforeAProfileIsSelected', () => {
+      open();
+      fixture.componentRef.setInput('gradingYaml', null);
+      selectedProfileIdSignal.set(null);
+      fixture.detectChanges();
+      emitted.length = 0;
 
       cardsSignal.set([LOADED_CARD]);
       fixture.detectChanges();

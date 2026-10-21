@@ -9,14 +9,9 @@ import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { GradingProfilesWire } from './auto-grading.models';
+import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
 import { FORM_CANONICAL_V1_YAML } from './compile/form-canonical-v1.golden';
-import {
-  AutoGradingStore,
-  SANDBOX_API_PATH,
-  gradingProfilesEndpoint,
-  validOptions,
-} from './auto-grading.store';
+import { AutoGradingStore, gradingProfilesEndpoint, validOptions } from './auto-grading.store';
 
 class FakeHttpGenericService {
   lastEndpoint?: string;
