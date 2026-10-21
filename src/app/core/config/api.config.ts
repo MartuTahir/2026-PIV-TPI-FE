@@ -102,6 +102,62 @@ export const API = {
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
+  myOrganizationEmailDomains: `${API_BASE}/api/users/me/organization/allowed-email-domains`,
+  myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,
+  platformOrganizations: `${API_BASE}/api/users/platform/organizations`,
+  platformOrganization: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}`,
+  platformOrganizationEmailDomains: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
+  platformOrganizationBranding: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
+  suspendPlatformOrganization: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/suspend`,
+  reactivatePlatformOrganization: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/reactivate`,
+  platformAccounts: `${API_BASE}/api/users/platform/accounts`,
+  platformAccount: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}`,
+  suspendPlatformAccount: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/suspend`,
+  reactivatePlatformAccount: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/reactivate`,
+  platformAccountAccess: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/access`,
+  platformAccountEffectivePermissions: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/effective-permissions`,
+  platformAccountPack: (id: string, packId: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/packs/${encodeURIComponent(packId)}`,
+  platformAccountPermission: (id: string, code: string) =>
+    `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
+  organizationPermissionCatalogue: `${API_BASE}/api/users/permissions/catalogue`,
+  platformPermissionCatalogue: `${API_BASE}/api/users/platform/permissions/catalogue`,
+  organizationPacks: `${API_BASE}/api/users/packs`,
+  organizationPack: (id: string) => `${API_BASE}/api/users/packs/${encodeURIComponent(id)}`,
+  copyOrganizationPack: (id: string) =>
+    `${API_BASE}/api/users/packs/${encodeURIComponent(id)}/copy`,
+  organizationPackPermissions: (id: string) =>
+    `${API_BASE}/api/users/packs/${encodeURIComponent(id)}/permissions`,
+  organizationPackDefault: (id: string) =>
+    `${API_BASE}/api/users/packs/${encodeURIComponent(id)}/default`,
+  organizationPermissionRole: (role: string) =>
+    `${API_BASE}/api/users/permissions/roles/${encodeURIComponent(role)}`,
+  platformPacks: `${API_BASE}/api/users/platform/packs`,
+  platformPack: (id: string) => `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}`,
+  platformPackPermissions: (id: string) =>
+    `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}/permissions`,
+  platformPackDefault: (id: string) =>
+    `${API_BASE}/api/users/platform/packs/${encodeURIComponent(id)}/default`,
+  platformPermissionRole: (role: string) =>
+    `${API_BASE}/api/users/platform/permissions/roles/${encodeURIComponent(role)}`,
+  organizationAccountAccess: (id: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}`,
+  organizationAccountEffectivePermissions: (id: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}/effective-permissions`,
+  organizationAccountPack: (id: string, packId: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}/packs/${encodeURIComponent(packId)}`,
+  organizationAccountPermission: (id: string, code: string) =>
+    `${API_BASE}/api/users/access/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,
   userRole: (id: string) => `${API_BASE}/api/users/${id}/role`,
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
