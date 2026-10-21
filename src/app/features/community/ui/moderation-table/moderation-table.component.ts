@@ -23,11 +23,11 @@ import {
   type Tone,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { ReportItem, ReportStatus } from '../../data-access/community.models';
 import {
   canRestoreContent,
-  formatCommunityDate,
   kindLabelKey,
   reasonLabelKey,
   reasonTone,
@@ -46,6 +46,16 @@ export interface ModerationRowEvent {
 
 /** Value of one cell of `GenericTable`. */
 type RowValue = string | number | boolean | null;
+
+/** Every tone of the kit palette, so a badge keeps the tone the view helpers chose. */
+const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
+  'primary',
+  'secondary',
+  'gold',
+  'success',
+  'danger',
+  'neutral',
+]);
 
 /**
  * Moderation tray: one row per report, with the excerpt of the reported content, the
@@ -177,6 +187,8 @@ type RowValue = string | number | boolean | null;
 })
 export class ModerationTableComponent {
   private readonly i18n = inject(I18nPort);
+  // Dates follow the pattern, zone and locale the admin configures (SYS-02..04).
+  private readonly format = inject(RegionalFormatService);
 
   /** Reports of the current page, in the order the backend answered them. */
   readonly items = input.required<readonly ReportItem[]>();
@@ -211,7 +223,7 @@ export class ModerationTableComponent {
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
-    const locale = this.i18n.locale();
+    this.i18n.lang();
     const notAvailable = this.i18n.t('community.moderation.table.notAvailable');
     return this.items().map(item => {
       const reporterName = item.reporterDisplayName?.trim() ?? '';
@@ -232,7 +244,7 @@ export class ModerationTableComponent {
         targetAuthorAvatar: item.targetAuthorAvatarUrl,
         reviewer: reviewerName || notAvailable,
         hasReviewer: reviewerName.length > 0 || item.reviewedByUserId !== null,
-        date: formatCommunityDate(item.createdAt, locale),
+        date: this.format.dateTime(item.createdAt),
         status: item.status,
         statusLabel: this.i18n.t(statusLabelKey(item.status)),
         statusTone: statusTone(item.status),
@@ -240,7 +252,7 @@ export class ModerationTableComponent {
         hasDescription: (item.description ?? '').trim().length > 0,
         resolutionNotes: item.resolutionNotes ?? '',
         hasResolutionNotes: (item.resolutionNotes ?? '').trim().length > 0,
-        reviewedAt: formatCommunityDate(item.reviewedAt, locale),
+        reviewedAt: this.format.dateTime(item.reviewedAt),
         hasReviewedAt: (item.reviewedAt ?? '').length > 0,
       };
     });
@@ -276,7 +288,7 @@ export class ModerationTableComponent {
 
   /** Palette tone of a badge, read back from the row it was written into. */
   protected toneOf(value: RowValue): Tone {
-    return value === 'gold' || value === 'secondary' || value === 'danger' ? value : 'neutral';
+    return typeof value === 'string' && BADGE_TONES.has(value) ? (value as Tone) : 'neutral';
   }
 
   /** Menu of one row: only the actions the report status and the reader allow. */

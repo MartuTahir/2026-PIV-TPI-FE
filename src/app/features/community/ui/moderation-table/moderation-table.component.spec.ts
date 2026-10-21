@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ReportItem, ReportStatus } from '../../data-access/community.models';
 import { ModerationTableComponent, type ModerationRowEvent } from './moderation-table.component';
@@ -45,7 +46,7 @@ describe('ModerationTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ModerationTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ModerationTableComponent);
@@ -132,6 +133,39 @@ describe('ModerationTableComponent', () => {
     expect(host.textContent).toContain('texto reportado');
     expect(host.textContent).toContain('Pregunta');
     expect(host.textContent).toContain('Ofensivo');
+  });
+
+  it('paints the status badge with the tone of each status, green for resolved', () => {
+    show(
+      [
+        report({ id: 'report-1', status: 'RESOLVED', targetExcerpt: 'resuelto' }),
+        report({ id: 'report-2', status: 'PENDING', targetExcerpt: 'pendiente' }),
+        report({ id: 'report-3', status: 'DISMISSED', targetExcerpt: 'desestimado' }),
+      ],
+      'RESOLVED',
+    );
+
+    // Single expand: each toggle opens its own detail and closes the previous one.
+    const classes = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('tbody tr .row-toggle'),
+    ).map(toggle => {
+      toggle.click();
+      fixture.detectChanges();
+      return host.querySelector('.tpi-table-detail-row .detail-facts .tpi-badge')?.className ?? '';
+    });
+
+    expect(classes.length).toBe(3);
+    expect(classes[0]).toContain('tpi-badge-success');
+    expect(classes[1]).toContain('tpi-badge-gold');
+    expect(classes[2]).not.toContain('tpi-badge-success');
+    expect(classes[2]).not.toContain('tpi-badge-gold');
+  });
+
+  it('dates each report with the pattern and zone the admin configured', () => {
+    show([report({ createdAt: '2026-10-19T14:05:00Z' })]);
+
+    // Default settings: dd/MM/yyyy HH:mm in Córdoba (UTC-3).
+    expect(host.textContent).toContain('19/10/2026 11:05');
   });
 
   it('falls back to the honest placeholder when the wire carries no excerpt', () => {

@@ -133,7 +133,7 @@ export interface ReportPageQuery {
   /**
    * Free-text term the backend matches against the content, its author, the reporter, the
    * reviewer, the reason and the decision notes. Omitted while the moderator types fewer
-   * than three characters.
+   * than two characters, unless they confirm the shorter term with Enter.
    */
   readonly search?: string;
 }

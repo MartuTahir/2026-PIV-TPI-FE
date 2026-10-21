@@ -1,9 +1,5 @@
-import { registerLocaleData } from '@angular/common';
-import localeEsAr from '@angular/common/locales/es-AR';
-
 import {
   canRestoreContent,
-  formatCommunityDate,
   kindLabelKey,
   reasonLabelKey,
   reasonTone,
@@ -11,10 +7,6 @@ import {
   statusTone,
 } from './community.view';
 import type { ReportReason, ReportStatus, ReportTargetType } from './community.models';
-
-// `formatCommunityDate` delegates to `formatDate`, which needs the locale data the app
-// registers in `provideI18n()`; outside a TestBed the spec registers it itself.
-registerLocaleData(localeEsAr, 'es-AR');
 
 describe('community.view', () => {
   describe('reasonTone', () => {
@@ -72,19 +64,6 @@ describe('community.view', () => {
       expect(canRestoreContent('RESOLVED')).toBe(true);
       expect(canRestoreContent('PENDING')).toBe(false);
       expect(canRestoreContent('DISMISSED')).toBe(false);
-    });
-  });
-
-  describe('formatCommunityDate', () => {
-    it('formats the instant with the locale of the active language', () => {
-      expect(formatCommunityDate('2026-10-19T14:05:00Z', 'es-AR')).toMatch(
-        /\d{2}\/\d{2} \d{2}:\d{2}/,
-      );
-    });
-
-    it('shows nothing when the backend did not send a timestamp', () => {
-      expect(formatCommunityDate(null, 'es-AR')).toBe('');
-      expect(formatCommunityDate('', 'es-AR')).toBe('');
     });
   });
 });

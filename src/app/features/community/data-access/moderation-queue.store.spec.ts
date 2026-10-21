@@ -12,19 +12,27 @@ interface FakeResource<T> {
   readonly value: Signal<T | undefined>;
   readonly isLoading: WritableSignal<boolean>;
   readonly error: WritableSignal<unknown>;
+  hasValue(): boolean;
   reload: ReturnType<typeof vi.fn>;
   set(value: T | undefined): void;
 }
 
-/** Stand-in of `HttpResourceRef`: the store only reads these four members. */
+/**
+ * Stand-in of `HttpResourceRef`: the store only reads these members. Like the real one,
+ * `value()` throws while the resource is in error, so a careless read fails the spec.
+ */
 function fakeResource<T>(initial?: T): FakeResource<T> {
   const value = signal<T | undefined>(initial);
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
   return {
-    value: value.asReadonly(),
+    value: computed(() => {
+      if (error() !== undefined) throw new Error('ResourceValueError: the resource failed');
+      return value();
+    }),
     isLoading,
     error,
+    hasValue: () => error() === undefined && value() !== undefined,
     reload: vi.fn(),
     set: next => value.set(next),
   };
@@ -172,6 +180,48 @@ describe('ModerationQueueStore', () => {
     expect(store.permissionsError()).toBe('community.errorState');
   });
 
+  it('answers an empty page instead of throwing while the list failed', () => {
+    const store = load();
+    communityStore.setCohortId('cohort-1');
+    communityStore.setMe(me());
+    pageResource.set(page([report('report-1')], 1));
+    pageResource.error.set(new Error('503'));
+
+    expect(store.reports()).toEqual([]);
+    expect(store.total()).toBe(0);
+  });
+
+  describe('page past the end', () => {
+    it('moves back to the last page that still has reports', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(2);
+
+      // The last report of page 3 was resolved: 20 remain, which fill pages 1 and 2.
+      pageResource.set(page([], 20));
+      TestBed.tick();
+
+      expect(store.page()).toBe(1);
+      expect(pageQuery()?.page).toBe(1);
+    });
+
+    it('stays put on an empty tab and on a page that has reports', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(2);
+
+      pageResource.set(page([], 0));
+      TestBed.tick();
+      expect(store.page()).toBe(2);
+
+      pageResource.set(page([report('report-1')], 21));
+      TestBed.tick();
+      expect(store.page()).toBe(2);
+    });
+  });
+
   it('exposes the display name of the community', () => {
     const store = load();
     communityStore.setCohortId('cohort-1');
@@ -252,21 +302,6 @@ describe('ModerationQueueStore', () => {
       store.selectPage(2);
 
       expect(pageQuery()?.page).toBe(2);
-    });
-  });
-
-  describe('selectPageSize', () => {
-    it('returns to the first page, because the offset of the old size points elsewhere', () => {
-      const store = load();
-      communityStore.setCohortId('cohort-1');
-      communityStore.setMe(me());
-      store.selectPage(3);
-
-      store.selectPageSize(25);
-
-      expect(store.pageSize()).toBe(25);
-      expect(store.page()).toBe(0);
-      expect(pageQuery()?.size).toBe(25);
     });
   });
 

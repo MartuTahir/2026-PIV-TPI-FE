@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
@@ -55,17 +55,37 @@ export class ModerationQueueStore {
   /** Translation key of the failed cohort load, or `null` while it is fine. */
   readonly permissionsError = this.communityStore.error;
 
-  /** Reports of the current page, newest first. */
-  readonly reports = computed<readonly ReportItem[]>(() => this.pageQuery.value()?.items ?? []);
+  // value() throws while a resource is in error, so it is only read once hasValue() says so:
+  // a failed page must reach the page's error callout, not break the table and the pager.
 
-  /** Reports of the cohort in the current status. */
-  readonly total = computed(() => this.pageQuery.value()?.total ?? 0);
+  /** Reports of the current page, newest first; empty while the page failed. */
+  readonly reports = computed<readonly ReportItem[]>(() =>
+    this.pageQuery.hasValue() ? (this.pageQuery.value()?.items ?? []) : [],
+  );
+
+  /** Reports of the cohort in the current status; zero while the page failed. */
+  readonly total = computed(() =>
+    this.pageQuery.hasValue() ? (this.pageQuery.value()?.total ?? 0) : 0,
+  );
 
   /** Whether the current page is still loading. */
   readonly isLoading = this.pageQuery.isLoading;
 
   /** Failure of the page query, or `undefined` while it is fine. */
   readonly pageError = this.pageQuery.error;
+
+  constructor() {
+    // A decision can take the last report of the last page away: the re-read then answers
+    // an empty page while reports remain, and the tray would say "no reports" with the pager
+    // gone. The tray moves back to the last page that still has reports.
+    effect(() => {
+      if (!this.pageQuery.hasValue()) return;
+      const answered = this.pageQuery.value();
+      if (!answered || answered.items.length > 0 || answered.total === 0) return;
+      const lastPage = Math.max(0, Math.ceil(answered.total / this.pageSize()) - 1);
+      if (untracked(this.page) > lastPage) this.page.set(lastPage);
+    });
+  }
 
   /**
    * Switches the tab and returns to the first page: the tray never keeps an offset that
@@ -83,7 +103,7 @@ export class ModerationQueueStore {
    * Searches the tray and returns to the first page: an offset of the previous results
    * would point at a different report.
    *
-   * @param term Term to search for. The page sends it empty until it reaches three
+   * @param term Term to search for. The page sends it empty until it reaches two
    *     characters, or the term confirmed with Enter whatever its length.
    */
   setSearch(term: string): void {
@@ -94,23 +114,12 @@ export class ModerationQueueStore {
   }
 
   /**
-   * Moves to another page of the current status.
+   * Moves to another page of the current status; the pager calls it.
    *
    * @param page Zero-based page index.
    */
   selectPage(page: number): void {
     this.page.set(Math.max(0, page));
-  }
-
-  /**
-   * Changes how many reports the tray asks for and goes back to the first page: an
-   * offset of the old page size would point at a different report.
-   *
-   * @param pageSize Reports per page.
-   */
-  selectPageSize(pageSize: number): void {
-    this.pageSize.set(pageSize);
-    this.page.set(0);
   }
 
   /** Re-reads the tray: the moderator list and the reports. */

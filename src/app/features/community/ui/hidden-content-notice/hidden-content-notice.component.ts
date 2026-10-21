@@ -1,31 +1,39 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   inject,
   input,
+  model,
   output,
-  signal,
 } from '@angular/core';
 
 import { GenericBadge, GenericButtonStyle } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
 import type { ReportReason, ReportTargetType } from '../../data-access/community.models';
-import { describeCommunityFailure } from '../../data-access/community.errors';
-import { CommunityService } from '../../data-access/community.service';
-import { formatCommunityDate, reasonLabelKey, reasonTone } from '../../data-access/community.view';
+import { reasonLabelKey, reasonTone } from '../../data-access/community.view';
 import { ModerationDecisionModalComponent } from '../moderation-decision-modal/moderation-decision-modal.component';
+
+/** Restore a moderator confirmed on a hidden piece of content, for the host to run. */
+export interface HiddenContentRestoreRequest {
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly reportId: string | null;
+  /** Reason the moderator wrote, already trimmed by the decision dialog. */
+  readonly reason: string;
+}
 
 /**
  * Notice the thread shows in place of a piece of content that moderation hid. It carries
  * the reason, who hid it, and — for moderators and professors — the action that puts the
  * content back, which goes through the same reasoning as hiding it.
  *
- * The host only has to render it where the content would have been and say whether the
- * reader may restore.
+ * Presentational: it only asks for the restore. The host (the thread page) runs the
+ * request, shows the toast, and feeds back `submitting` and `errorKey` (clearing it when
+ * `restoreOpen` turns true again); it closes the dialog by setting `restoreOpen` to false
+ * once the backend answered.
  */
 @Component({
   selector: 'app-community-hidden-content-notice',
@@ -59,18 +67,15 @@ import { ModerationDecisionModalComponent } from '../moderation-decision-modal/m
       [quoted]="quoted()"
       [submitting]="submitting()"
       [errorKey]="errorKey()"
-      (confirmed)="restore($event)"
+      (confirmed)="requestRestore($event)"
     />
   `,
   styleUrl: './hidden-content-notice.component.css',
 })
 export class HiddenContentNoticeComponent {
-  private readonly community = inject(CommunityService);
-  private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-
-  /** Cohort the hidden content belongs to. */
-  readonly cohortId = input.required<string>();
+  // Dates follow the pattern, zone and locale the admin configures (SYS-02..04).
+  private readonly format = inject(RegionalFormatService);
 
   /** Kind of the hidden content. */
   readonly targetType = input.required<ReportTargetType>();
@@ -102,15 +107,17 @@ export class HiddenContentNoticeComponent {
   /** Whether the reader may put the content back. */
   readonly canRestore = input(false);
 
-  /** Emitted once the backend restored the content. */
-  readonly restored = output<void>();
+  /** Whether the host is running the restore; the dialog locks its actions meanwhile. */
+  readonly submitting = input(false);
 
-  protected readonly restoreOpen = signal(false);
-  protected readonly submitting = signal(false);
-  protected readonly errorKey = signal<string | null>(null);
+  /** Translation key of the failed restore, shown inside the dialog; `null` while fine. */
+  readonly errorKey = input<string | null>(null);
 
-  /** Toast left behind by a restore, dismissed when the host screen goes away. */
-  private toastId: string | null = null;
+  /** Whether the restore dialog is open; the host closes it once the restore succeeded. */
+  readonly restoreOpen = model(false);
+
+  /** Emitted when the moderator confirmed the restore with a reason. */
+  readonly restoreRequested = output<HiddenContentRestoreRequest>();
 
   protected readonly tone = computed(() => {
     const reason = this.reason();
@@ -133,46 +140,25 @@ export class HiddenContentNoticeComponent {
   /** Who hid the content and when, with the parts the host could not provide left out. */
   protected readonly byline = computed(() => {
     const name = this.moderatorName();
-    const date = formatCommunityDate(this.hiddenAt(), this.i18n.locale());
+    const date = this.format.dateTime(this.hiddenAt());
     if (name && date) return this.message('community.hidden.by', { name, date });
     if (name) return this.message('community.hidden.byName', { name });
     if (date) return this.message('community.hidden.byDate', { date });
     return '';
   });
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      if (this.toastId) this.toast.dismiss(this.toastId);
-    });
-  }
-
   protected askRestore(): void {
-    this.errorKey.set(null);
     this.restoreOpen.set(true);
   }
 
-  /** Puts the content back and closes the report as dismissed. */
-  protected restore(reason: string): void {
-    this.submitting.set(true);
-    this.errorKey.set(null);
-    this.community
-      .moderate(this.targetType(), this.targetId(), {
-        action: 'RESTORE',
-        reason,
-        reportId: this.reportId(),
-      })
-      .subscribe({
-        next: () => {
-          this.submitting.set(false);
-          this.restoreOpen.set(false);
-          this.toastId = this.toast.success(this.i18n.t('community.toast.restored'));
-          this.restored.emit();
-        },
-        error: (error: unknown) => {
-          this.submitting.set(false);
-          this.errorKey.set(describeCommunityFailure(error, 'restore'));
-        },
-      });
+  /** Hands the confirmed restore to the host, which runs it. */
+  protected requestRestore(reason: string): void {
+    this.restoreRequested.emit({
+      targetType: this.targetType(),
+      targetId: this.targetId(),
+      reportId: this.reportId(),
+      reason,
+    });
   }
 
   /** Translates with the active language as the reactivity anchor of the computed. */

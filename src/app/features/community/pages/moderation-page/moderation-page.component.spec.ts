@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal, type Signal } from '@angular/core';
+import { computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
@@ -87,21 +88,29 @@ interface FakeResource<T> {
   readonly value: Signal<T | undefined>;
   readonly isLoading: Signal<boolean>;
   readonly error: Signal<unknown>;
+  hasValue: () => boolean;
   reload: ReturnType<typeof vi.fn>;
   set: (next: T | undefined) => void;
   fail: (next: unknown) => void;
   setLoading: (next: boolean) => void;
 }
 
-/** Resource stand-in: the page and its store only read these members. */
+/**
+ * Resource stand-in: the page and its store only read these members. Like the real one,
+ * `value()` throws while the resource is in error, so a careless read breaks the render.
+ */
 function fakeResource<T>(): FakeResource<T> {
   const value = signal<T | undefined>(undefined);
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
   return {
-    value: value.asReadonly(),
+    value: computed(() => {
+      if (error() !== undefined) throw new Error('ResourceValueError: the resource failed');
+      return value();
+    }),
     isLoading: isLoading.asReadonly(),
     error: error.asReadonly(),
+    hasValue: (): boolean => error() === undefined && value() !== undefined,
     reload: vi.fn(),
     set: (next: T | undefined): void => value.set(next),
     fail: (next: unknown): void => error.set(next),
@@ -135,6 +144,7 @@ describe('ModerationPageComponent', () => {
       imports: [ModerationPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         provideRouter([]),
         {
           provide: CommunityService,
@@ -307,8 +317,24 @@ describe('ModerationPageComponent', () => {
     ).toEqual(['Ver hilo']);
   });
 
+  it('keeps rendering, with the error callout, when a page that was on screen fails', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 24 });
+    fixture.detectChanges();
+
+    pageResource.fail(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+
+    expect(callout('danger')?.textContent).toContain('Reintentar');
+    expect(host.querySelector('app-community-moderation-table')?.textContent).not.toContain(
+      'texto reportado',
+    );
+    expect(host.querySelector('generic-pagination')).toBeNull();
+  });
+
   it('explains a failed list and offers to try again', () => {
     grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
     pageResource.fail(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();
 
@@ -533,6 +559,21 @@ describe('ModerationPageComponent', () => {
 
     search('xy');
     expect(pageQuery()?.search).toBe('xy');
+  });
+
+  it('forgets a short term confirmed with Enter once the field is typed again', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
+    fixture.detectChanges();
+
+    search('a');
+    submit();
+    expect(pageQuery()?.search).toBe('a');
+
+    search('');
+    search('a');
+
+    expect(pageQuery()?.search).toBeUndefined();
   });
 
   it('waits for the moderator to stop typing before it searches', () => {

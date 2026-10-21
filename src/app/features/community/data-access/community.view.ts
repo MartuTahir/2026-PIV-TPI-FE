@@ -1,18 +1,9 @@
-import { formatDate } from '@angular/common';
-
 import type { Tone } from '@2026-p4-fe/ui';
 
 import type { ReportReason, ReportStatus, ReportTargetType } from './community.models';
 
 /** Decision a moderation modal confirms. */
 export type ModerationDecision = 'hide' | 'dismiss' | 'restore';
-
-/**
- * Locales the feature formats dates in: the active UI language. Dates are searched in
- * these too, because a moderator looking for "19/10" of "10:05" types the date they saw
- * on the row, not the ISO instant the wire carries.
- */
-export const COMMUNITY_DATE_LOCALES: readonly string[] = ['es-AR', 'en-US'];
 
 /**
  * Palette tone of the badge that labels a reason. Each reason keeps a distinct word
@@ -92,16 +83,4 @@ export function statusLabelKey(status: ReportStatus): string {
  */
 export function canRestoreContent(status: ReportStatus): boolean {
   return status === 'RESOLVED';
-}
-
-/**
- * Short date and time shown in the tray and in the hidden-content notice.
- *
- * @param value ISO-8601 instant, or `null` when the backend did not send one.
- * @param locale Locale of the active language, e.g. `es-AR`.
- * @returns Formatted value, or an empty string when there is nothing to show.
- */
-export function formatCommunityDate(value: string | null, locale: string): string {
-  if (!value) return '';
-  return formatDate(value, 'dd/MM HH:mm', locale);
 }

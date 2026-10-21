@@ -194,7 +194,9 @@ import {
             [previousLabel]="'community.moderation.pagination.previous' | t"
             [nextLabel]="'community.moderation.pagination.next' | t"
             [pageLabel]="'community.moderation.pagination.page' | t"
-            [(page)]="store.page"
+            [pageSize]="store.pageSize()"
+            [page]="store.page()"
+            (pageChange)="store.selectPage($event)"
           />
         }
       }
@@ -301,8 +303,9 @@ export class ModerationPageComponent {
   protected readonly searchInput = signal('');
 
   /**
-   * Term confirmed with Enter, kept beside the typed one: a two-letter term searches only
-   * once the moderator asks for it, and typing on afterwards goes back to the automatic rule.
+   * Term confirmed with Enter, kept beside the typed one: a one-letter term searches only
+   * once the moderator asks for it. Any keystroke drops it, so typing on afterwards (even
+   * the same letter again) goes back to the automatic rule.
    */
   private readonly submittedSearch = signal('');
 
@@ -362,6 +365,7 @@ export class ModerationPageComponent {
    */
   protected onSearchChange(value: string): void {
     this.searchInput.set(value);
+    this.submittedSearch.set('');
     this.cancelScheduledSearch();
     this.searchPending.set(true);
     this.searchTimer = setTimeout(() => {

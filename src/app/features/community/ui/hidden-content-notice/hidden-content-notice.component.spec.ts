@@ -1,32 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { of, throwError } from 'rxjs';
-
-import { vi } from 'vitest';
-
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
-import { ToastService } from '../../../../core/services/toast.service';
-import { CommunityService } from '../../data-access/community.service';
-import { HiddenContentNoticeComponent } from './hidden-content-notice.component';
-
-/** Problem the backend answers, as the shared error model carries it. */
-function problem(slug: string, status: number): ApiError {
-  const body: ProblemDetails = {
-    type: `https://tpi/errors/${slug}`,
-    title: slug,
-    status,
-    detail: slug,
-    instance: '/api/community',
-    requestId: 'req-1',
-  };
-  return new ApiError(body, slug as never);
-}
+import {
+  HiddenContentNoticeComponent,
+  type HiddenContentRestoreRequest,
+} from './hidden-content-notice.component';
 
 describe('HiddenContentNoticeComponent', () => {
   let fixture: ComponentFixture<HiddenContentNoticeComponent>;
   let host: HTMLElement;
-  let moderate: ReturnType<typeof vi.fn>;
+  let requested: HiddenContentRestoreRequest[];
 
   const show = (): void => fixture.detectChanges();
 
@@ -63,17 +47,17 @@ describe('HiddenContentNoticeComponent', () => {
   };
 
   beforeEach(async () => {
-    moderate = vi.fn(() => of({}));
-
+    // Presentational: no service is provided, so a stray request would fail to inject.
     await TestBed.configureTestingModule({
       imports: [HiddenContentNoticeComponent],
-      providers: [provideSpanishI18n(), { provide: CommunityService, useValue: { moderate } }],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HiddenContentNoticeComponent);
-    fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.componentRef.setInput('targetType', 'ANSWER');
     fixture.componentRef.setInput('targetId', 'answer-4');
+    requested = [];
+    fixture.componentInstance.restoreRequested.subscribe(request => requested.push(request));
     show();
     host = fixture.nativeElement as HTMLElement;
   });
@@ -98,40 +82,41 @@ describe('HiddenContentNoticeComponent', () => {
     );
   });
 
-  it('says who hid the content and when, with the parts it knows', () => {
+  it('says who hid the content and when, in the format the admin configured', () => {
     fixture.componentRef.setInput('moderatorName', 'Marta');
     show();
     expect(host.querySelector('.hidden-byline')?.textContent).toContain('Oculto por Marta');
 
     fixture.componentRef.setInput('hiddenAt', '2026-10-19T14:05:00Z');
     show();
-    expect(host.querySelector('.hidden-byline')?.textContent).toContain('Oculto por Marta · ');
+    expect(host.querySelector('.hidden-byline')?.textContent).toContain(
+      'Oculto por Marta · 19/10/2026 11:05',
+    );
   });
 
-  it('offers no restore to a reader who is not a moderator, and nothing is sent', () => {
+  it('offers no restore to a reader who is not a moderator, and asks for nothing', () => {
     expect(host.querySelector('section')).not.toBeNull();
     expect(
       Array.from(host.querySelectorAll('button')).some(
         candidate => candidate.textContent?.trim() === 'Restaurar',
       ),
     ).toBe(false);
-    expect(moderate).not.toHaveBeenCalled();
+    expect(requested).toEqual([]);
   });
 
-  it('lets a moderator restore, and only after writing a reason', () => {
+  it('lets a moderator open the restore dialog, and only after writing a reason', () => {
     fixture.componentRef.setInput('canRestore', true);
     show();
 
     restoreButton().click();
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.restoreOpen()).toBe(true);
     expect(reasonField()).not.toBeNull();
-    expect(moderate).not.toHaveBeenCalled();
+    expect(requested).toEqual([]);
   });
 
-  it('restores the content with the reason it was given and reports it upstream', () => {
-    let restored = 0;
-    fixture.componentInstance.restored.subscribe(() => restored++);
+  it('asks the host to restore the content with the reason it was given', () => {
     fixture.componentRef.setInput('canRestore', true);
     fixture.componentRef.setInput('reportId', 'report-7');
     show();
@@ -141,52 +126,43 @@ describe('HiddenContentNoticeComponent', () => {
     typeReason('  ya no incumple  ');
     confirmRestore();
 
-    expect(moderate).toHaveBeenCalledWith('ANSWER', 'answer-4', {
-      action: 'RESTORE',
-      reason: 'ya no incumple',
-      reportId: 'report-7',
-    });
-    expect(
-      TestBed.inject(ToastService)
-        .toasts()
-        .some(t => t.message.includes('Contenido restaurado')),
-    ).toBe(true);
-    expect(restored).toBe(1);
+    expect(requested).toEqual([
+      {
+        targetType: 'ANSWER',
+        targetId: 'answer-4',
+        reportId: 'report-7',
+        reason: 'ya no incumple',
+      },
+    ]);
   });
 
-  it('shows the failure the backend answered and keeps the dialog open', () => {
-    moderate.mockReturnValue(throwError(() => problem('conflict', 409)));
+  it('shows the failure the host reports and keeps the dialog open', () => {
     fixture.componentRef.setInput('canRestore', true);
     show();
-
     restoreButton().click();
     fixture.detectChanges();
-    typeReason('algo');
-    confirmRestore();
 
+    fixture.componentRef.setInput('errorKey', 'community.errors.restore.conflict');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.restoreOpen()).toBe(true);
     expect(
       host.querySelector('app-community-moderation-decision-modal generic-callout[tone="danger"]')
         ?.textContent,
     ).toContain('Otro moderador ya cambió este contenido');
   });
 
-  it('clears a previous failure when the moderator asks to restore again', () => {
-    moderate.mockReturnValue(throwError(() => problem('conflict', 409)));
+  it('closes the dialog when the host sets it closed after the restore', () => {
     fixture.componentRef.setInput('canRestore', true);
     show();
-
     restoreButton().click();
     fixture.detectChanges();
-    typeReason('algo');
-    confirmRestore();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    restoreButton().click();
+    fixture.componentRef.setInput('restoreOpen', false);
     fixture.detectChanges();
 
     expect(
-      host.querySelector('app-community-moderation-decision-modal generic-callout[tone="danger"]'),
+      host.querySelector('app-community-moderation-decision-modal generic-textarea textarea'),
     ).toBeNull();
   });
 });
