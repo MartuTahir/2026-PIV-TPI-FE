@@ -1023,7 +1023,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionCreateError.set(
@@ -1091,7 +1091,7 @@ export class CohortGeneralPageComponent {
               { title: section.title },
             ),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionActionError.set(
@@ -1125,7 +1125,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.deletedStatus', { title: section.title }),
           );
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionDeleteError.set(
@@ -1161,7 +1161,7 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
-          this.sectionsResource.reload();
+          this.reloadSections();
         },
         error: (error: HttpErrorResponse) => {
           this.reorderError.set(
@@ -1169,5 +1169,10 @@ export class CohortGeneralPageComponent {
           );
         },
       });
+  }
+
+  private reloadSections(): void {
+    this.sectionsResource.reload();
+    this.roadmapStore.syncSections({ quiet: true });
   }
 }

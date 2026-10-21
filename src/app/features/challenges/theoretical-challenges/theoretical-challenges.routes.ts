@@ -24,7 +24,7 @@ export const localRoleGuard =
  * when `GENERATOR_ENABLED`, until they work in production. Their pages and services stay
  * in the code, so they are only left out of the routes, not deleted.
  */
-const GENERATOR_ROUTES: Routes = [
+export const GENERATOR_ROUTES: Routes = [
   // The generator hangs from the bank and the draft review from the generator: the group names the
   // generator in the top bar and sends its crumb to the generator screen.
   {

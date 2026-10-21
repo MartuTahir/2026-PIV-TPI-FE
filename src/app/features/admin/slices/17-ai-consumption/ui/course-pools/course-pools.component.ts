@@ -150,72 +150,7 @@ export const POOLS_PAGE_SIZE = 10;
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    /* Title on the left, the view switch on the right; the switch wraps under it when narrow. */
-    .pools-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-block-end: 0.75rem;
-    }
-    .pools-title {
-      margin: 0;
-      font-size: var(--fs-ui);
-      font-weight: 600;
-    }
-    .pools-pager {
-      display: block;
-      margin-block-start: 0.75rem;
-    }
-    .pools-empty {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .pools-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-      gap: 0.75rem;
-    }
-    .pool-card {
-      display: grid;
-      gap: 0.5rem;
-    }
-    .pool-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-    .pool-course {
-      margin: 0;
-      font-size: var(--fs-ui);
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    .pool-values {
-      display: grid;
-      gap: 0.25rem;
-      margin: 0;
-    }
-    .pool-values div {
-      display: flex;
-      justify-content: space-between;
-      gap: 0.5rem;
-      font-size: var(--fs-ui);
-    }
-    .pool-values dt {
-      color: var(--tpi-text-secondary);
-    }
-    .pool-values dd {
-      margin: 0;
-      font-variant-numeric: tabular-nums;
-    }
-  `,
+  styleUrl: './course-pools.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CoursePoolsComponent {

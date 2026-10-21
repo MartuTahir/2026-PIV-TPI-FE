@@ -4,10 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, map, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
@@ -247,12 +248,50 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.body.isConnected).toBe(true);
   });
 
-  it('does nothing on «Desafío» while the section is not a unit of the roadmap', () => {
+  /**
+   * Holds the Courses sync in flight until `settle`, which brings the unit named `unitName` the way
+   * the sync would (or none).
+   */
+  function holdSync(): {
+    sync: MockInstance<RoadmapStore['syncSections']>;
+    settle: (unitName?: string) => void;
+  } {
+    const state = (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })
+      ._sectionSync;
+    const sync = vi
+      .spyOn(store(), 'syncSections')
+      .mockImplementation(() => state.set({ status: 'syncing' }));
+    const settle = (unitName?: string): void => {
+      if (unitName) store().addSection({ name: unitName, biome: 'Forest', xpThreshold: 0 });
+      state.set({ status: 'idle' });
+    };
+    return { sync, settle };
+  }
+
+  it('opens the challenge dialog on «Agregar desafío» once the sync brings the unit', () => {
     const fixture = mount('Sección nueva que todavía no se sincronizó');
+    const { sync, settle } = holdSync();
 
     fixture.componentInstance.addChallenge();
-
+    expect(sync).toHaveBeenCalledWith({ quiet: true });
     expect(fixture.componentInstance.editing()).toBeNull();
+
+    settle('Sección nueva que todavía no se sincronizó');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      heading: 'roadmapNodes.newChallengeHeading',
+    });
+  });
+
+  it('leaves «Actividad o recurso» to the page while the section is not a unit, creating none', () => {
+    const fixture = mount('Otra sección no sincronizada');
+    const addSection = vi.spyOn(store(), 'addSection');
+
+    expect(fixture.componentInstance.addContent()).toBe(false);
+    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(addSection).not.toHaveBeenCalled();
   });
 
   it('changes only the biome of the unit, keeping the name and XP threshold of Courses', () => {
@@ -1203,32 +1242,98 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     }
   });
 
-  it('opens the challenge creation filled with the node editor choices', () => {
+  it('opens the challenge creation of the unit, with the way back to the section', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    component.addChallenge();
-    component.onCreateChallenge(section.id, {
-      title: 'Bucles',
-      description: 'Practicar for',
-      nodeType: 'practical-challenge',
-      difficulty: 'ADVANCED',
-    });
+    component.createChallenge();
 
     expect(component.editing()).toBeNull();
     expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
     const queryParams = navigate.mock.calls[0]?.[1]?.queryParams;
-    // The modality is chosen in the creation form, not fixed by the node editor.
-    expect(queryParams).not.toHaveProperty('type');
     expect(queryParams).toMatchObject({
-      nodeChallengeType: 'PRACTICAL',
-      title: 'Bucles',
-      description: 'Practicar for',
-      difficulty: 'ADVANCED',
       origin: 'course',
+      courseCohortId: store().courseCohortId(),
       nodeUnitId: section.id,
+      returnUrl: router.url,
     });
+    // The creation form chooses everything else: no title, description nor modality travel.
+    expect(queryParams).not.toHaveProperty('title');
+    expect(queryParams).not.toHaveProperty('nodeChallengeType');
+  });
+
+  it('passes sectionId in queryParams when courseSectionId is provided', () => {
+    const { fixture } = unitWhere(() => true);
+    fixture.componentRef.setInput('courseSectionId', 'sec-123');
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.createChallenge();
+
+    const queryParams = navigate.mock.calls[0]?.[1]?.queryParams as
+      Record<string, unknown> | undefined;
+    expect(queryParams?.['sectionId']).toBe('sec-123');
+  });
+
+  it('waits for the sync once for repeated clicks, then leaves for creation with the synced unit', () => {
+    const fixture = mount('Sección sincronizándose');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSection = vi.spyOn(store(), 'addSection');
+    const { sync, settle } = holdSync();
+
+    fixture.componentInstance.createChallenge();
+    fixture.componentInstance.createChallenge();
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+
+    settle('Sección sincronizándose');
+    addSection.mockClear();
+    fixture.detectChanges();
+
+    // Units come only from the sync: the component never creates one.
+    expect(addSection).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    const unitId = fixture.componentInstance.unit()?.id;
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({ nodeUnitId: unitId });
+  });
+
+  it('says the section is not a unit, and creates none, when the sync does not bring it', () => {
+    const fixture = mount('Subsección que no es unidad');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSection = vi.spyOn(store(), 'addSection');
+    const { settle } = holdSync();
+    const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+    fixture.componentInstance.createChallenge();
+    settle();
+    fixture.detectChanges();
+
+    expect(addSection).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(errorToast).toHaveBeenCalledWith(spanishI18n().t('roadmapNodes.unitMissing'));
+
+    // The flag is released: a later click asks again.
+    fixture.componentInstance.createChallenge();
+    expect(store().syncSections).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows why the sync failed instead of saying the section is not a unit', () => {
+    const fixture = mount('Sección con sync caída');
+    holdSync();
+    const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+    fixture.componentInstance.addChallenge();
+    (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })._sectionSync.set({
+      status: 'error',
+      message: 'Courses no responde',
+      retryable: true,
+    });
+    fixture.detectChanges();
+
+    expect(errorToast).toHaveBeenCalledWith('Courses no responde');
+    expect(fixture.componentInstance.editing()).toBeNull();
   });
 
   /**
@@ -1292,31 +1397,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       section.id,
       expect.objectContaining({ challengeId: 'motor-new-1', available: false }),
     );
-  });
-
-  it('reopens the node editor as it was when the challenge creation is cancelled', () => {
-    const section = store().sections()[0];
-    TestBed.inject(Location).replaceState('/courses/x', '', {
-      reopenNodeEditor: {
-        nodeUnitId: section.id,
-        title: 'Bucles',
-        description: 'Practicar for',
-        type: 'PRACTICAL',
-      },
-    });
-
-    const fixture = mount(section.name);
-
-    expect(fixture.componentInstance.editing()).toEqual(
-      expect.objectContaining({
-        isNew: true,
-        sectionId: section.id,
-        title: 'Bucles',
-        description: 'Practicar for',
-        nodeType: 'practical-challenge',
-      }),
-    );
-    expect(TestBed.inject(Location).getState()).not.toHaveProperty('reopenNodeEditor');
   });
 
   it("offers only the teacher's own published challenges in the node editor", () => {

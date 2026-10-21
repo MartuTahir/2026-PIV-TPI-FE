@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import {
   injectCurrentUrl,
@@ -9,6 +10,7 @@ import {
   NavItem,
   RoleNavigation,
 } from '../navigation/navigation';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 
 /**
  * Full-height icon rail of the shell (desktop): brand, the role's main destinations and,
@@ -18,11 +20,16 @@ import {
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, TPipe],
+  imports: [NgTemplateOutlet, OrganizationBrandComponent, RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
-      <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+      @if (logoEnabled) {
+        <app-organization-brand class="brand" [homePath]="homePath()" />
+      } @else {
+        <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
+        <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+      }
 
       <ul class="group" role="list">
         @for (item of navigation().primary; track item.path) {
@@ -76,4 +83,7 @@ export class SidebarComponent {
 
   /** The brand links to the role's first destination (its home). */
   protected readonly homePath = computed(() => this.navigation().primary[0]?.path ?? '/dashboard');
+
+  /** The organization logo replaces the text brand only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 }
