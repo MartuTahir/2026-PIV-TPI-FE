@@ -71,6 +71,7 @@ import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Available items shown at once; the pager below the list shows the rest. */
 export const POOL_PAGE_SIZE = 20;
@@ -108,6 +109,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
 @Component({
   selector: 'app-economy-inventory',
   imports: [
+    AnnouncePaginationDirective,
     TPipe,
     CdkDrag,
     CdkDropList,

@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
@@ -9,7 +8,6 @@ import {
   inject,
   input,
   output,
-  signal,
   untracked,
   viewChild,
   viewChildren,
@@ -17,10 +15,15 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import { GenericButton, GenericCallout, GenericCard, GenericSwitch } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericSelect,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import {
   CITY_MAX_LENGTH,
   PROFILE_NETWORKS,
@@ -35,9 +38,13 @@ import {
   normalizeText,
   socialLinkError,
 } from '../../data-access/profile-details.models';
-import { localTimeIn } from '../../../../core/utils/profile-place.util';
 import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
-import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
+import {
+  countryLabel,
+  countryOptions,
+  timeZoneLabel,
+  timeZoneOptions,
+} from '../../data-access/profile-details.options';
 import { SocialNetworkIconComponent } from '../../../../shared/ui/social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
@@ -45,14 +52,14 @@ function textOrNull(value: string | null): string | null {
   return value !== null && value.trim() !== '' ? value : null;
 }
 
+/** Form fields drawn with the kit's select. */
+type KitSelectField = 'country' | 'timeZone';
+
 interface SocialRow {
   network: SocialNetwork;
   visible: string;
   href: string | null;
 }
-
-/** How often the clock below ticks: the local time it feeds never needs finer. */
-const CLOCK_INTERVAL_MS = 60_000;
 
 /**
  * Presentational card for the caller's extended profile: a read view and an
@@ -67,6 +74,7 @@ const CLOCK_INTERVAL_MS = 60_000;
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericSelect,
     GenericSwitch,
     TPipe,
     SocialNetworkIconComponent,
@@ -78,7 +86,6 @@ const CLOCK_INTERVAL_MS = 60_000;
 export class ProfileDetailsCardComponent {
   private readonly fb = inject(FormBuilder);
   private readonly i18n = inject(I18nPort);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
@@ -89,13 +96,30 @@ export class ProfileDetailsCardComponent {
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
-  private readonly countrySelect = viewChild<ElementRef<HTMLSelectElement>>('countrySelect');
+  // The kit's select: focus goes to the control that opens its listbox.
+  private readonly countrySelect = viewChild<string, ElementRef<HTMLElement>>('countrySelect', {
+    read: ElementRef,
+  });
   private readonly cityInput = viewChild<ElementRef<HTMLInputElement>>('cityInput');
   private readonly workplaceInput = viewChild<ElementRef<HTMLInputElement>>('workplaceInput');
   private readonly linkInputs = viewChildren<ElementRef<HTMLInputElement>>('linkInput');
 
-  protected readonly countries = countryOptions();
-  protected readonly timeZones = computed(() => timeZoneOptions(this.details().timeZone));
+  /**
+   * The date every GMT offset on the card is read at, so the list and the read view agree. It is
+   * taken again whenever the details change or the editor opens, so a tab left open across a
+   * daylight saving change shows the right offset the next time the card is used.
+   */
+  private readonly offsetDate = computed(() => {
+    this.details();
+    this.editing();
+    return new Date();
+  });
+
+  /** The select's list, named in the language of the page; only built while the editor is open. */
+  protected readonly countries = computed(() => countryOptions(this.i18n.locale()));
+  protected readonly timeZones = computed(() =>
+    timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate()),
+  );
 
   protected readonly form = this.fb.nonNullable.group({
     country: '',
@@ -113,11 +137,6 @@ export class ProfileDetailsCardComponent {
     initialValue: this.form.getRawValue(),
   });
 
-  private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
-
-  /** Ticks every minute so "now" and "2 minutes ago" stay right while the card sits open. */
-  private readonly clock = signal(Date.now());
-
   protected readonly linkSlots = PROFILE_NETWORKS.map(network => ({
     id: `profile-${network}`,
     control: network,
@@ -128,34 +147,32 @@ export class ProfileDetailsCardComponent {
   /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
     const details = this.details();
-    const country = this.countries.find(option => option.value === details.country);
     return [
       {
         key: 'country',
         label: 'profile.details.country',
-        value: country?.label ?? details.country,
-        extra: null,
+        // Named on its own: the read view does not need the whole list, only this country.
+        value: details.country ? countryLabel(details.country, this.i18n.locale()) : null,
         wide: false,
       },
       {
         key: 'city',
         label: 'profile.details.city',
         value: textOrNull(details.city),
-        extra: null,
         wide: false,
       },
       {
         key: 'timeZone',
         label: 'profile.details.timeZone',
-        value: details.timeZone?.replace(/_/g, ' ') ?? null,
-        extra: localTimeIn(details.timeZone, this.locale(), this.clock()),
+        value: details.timeZone
+          ? timeZoneLabel(details.timeZone, this.i18n, this.offsetDate())
+          : null,
         wide: false,
       },
       {
         key: 'workplace',
         label: 'profile.details.workplace',
         value: textOrNull(details.workplace),
-        extra: null,
         wide: false,
       },
       {
@@ -164,7 +181,6 @@ export class ProfileDetailsCardComponent {
         value: this.i18n.t(
           details.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no',
         ),
-        extra: null,
         wide: true,
       },
     ];
@@ -191,12 +207,48 @@ export class ProfileDetailsCardComponent {
     // return it to the form (after render, once the fields are enabled again).
     afterRenderEffect(() => {
       if (this.editing() && !this.saving() && this.errorMessage()) {
-        this.countrySelect()?.nativeElement.focus();
+        // The kit's trigger carries role="combobox" (pinned by a spec); a <button> is the fallback
+        // so focus still returns to the form if the kit ever drops the role.
+        this.countrySelect()
+          ?.nativeElement.querySelector<HTMLElement>('[role="combobox"], button')
+          ?.focus();
       }
     });
+  }
 
-    const clockId = setInterval(() => this.clock.set(Date.now()), CLOCK_INTERVAL_MS);
-    this.destroyRef.onDestroy(() => clearInterval(clockId));
+  /**
+   * What a kit select shows: the form's value, read through its signal so a reset reaches it.
+   * The kit's select is not a form control, so each one is wired by hand to its form field
+   * with this and {@link setSelect}.
+   */
+  protected selectValue(name: KitSelectField): string {
+    return this.formValue()[name] ?? '';
+  }
+
+  /**
+   * The kit's select only emits `valueChange`: copy it into the form field as the user's edit.
+   * A value the field already holds is not an edit, so it leaves the field pristine.
+   */
+  protected setSelect(name: KitSelectField, value: string): void {
+    const control = this.form.controls[name];
+    if (control.value !== value) {
+      control.setValue(value);
+      control.markAsDirty();
+    }
+    control.markAsTouched();
+  }
+
+  /**
+   * Marks the field touched when focus leaves the select: not when it moves inside it (from the
+   * trigger to its listbox), and not when the window itself loses focus (alt-tab), which also
+   * fires `focusout` with no related target while the focus is still on the select. Choosing an
+   * option marks it touched through {@link setSelect}.
+   */
+  protected touchSelectOnLeave(name: KitSelectField, event: FocusEvent): void {
+    const select = event.currentTarget as HTMLElement;
+    const windowLostFocus = !document.hasFocus();
+    if (windowLostFocus || select.contains(event.relatedTarget as Node | null)) return;
+    this.form.controls[name].markAsTouched();
   }
 
   protected cityError(): string {

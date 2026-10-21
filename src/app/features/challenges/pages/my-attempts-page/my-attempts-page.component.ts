@@ -47,6 +47,7 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 
@@ -54,6 +55,7 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 @Component({
   selector: 'app-my-attempts-page',
   imports: [
+    AnnouncePaginationDirective,
     RouterLink,
     TPipe,
     GenericBadge,

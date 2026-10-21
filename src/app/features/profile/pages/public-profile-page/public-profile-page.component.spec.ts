@@ -1,10 +1,11 @@
+import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
@@ -73,6 +74,7 @@ describe('PublicProfilePageComponent', () => {
     adminUsers: AdminUser[] = [],
     viewerRole = 'ADMIN',
     mini: MiniProfile | null = miniOf(profile),
+    i18n: Provider = provideSpanishI18n(),
   ): void {
     profileRequests = 0;
     adminListings = 0;
@@ -118,7 +120,7 @@ describe('PublicProfilePageComponent', () => {
             hasAnyRole: (allowed: readonly string[]): boolean => allowed.includes(viewerRole),
           },
         },
-        provideSpanishI18n(),
+        i18n,
       ],
     });
 
@@ -151,6 +153,42 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Ana');
   });
 
+  it('shows the details in the language of the page, labels and values together', () => {
+    setUp(adminViewOfProfile, [], 'ADMIN', miniOf(adminViewOfProfile), provideEnglishI18n());
+
+    const text = compiled.textContent ?? '';
+    expect(text).toContain('Time zone');
+    expect(text).toContain('GMT-03:00 · Argentina');
+    expect(text).toContain('Email visible to the course');
+    expect(text).not.toContain('Zona horaria');
+    expect(text).not.toContain('Email visible para el curso');
+  });
+
+  it('names the country in the language of the page, not only the labels around it', () => {
+    // Brazil reads differently in the two languages, so a stale Spanish name would show.
+    const brazilian = { ...adminViewOfProfile, country: 'BR' };
+
+    setUp(brazilian, [], 'ADMIN', miniOf(brazilian), provideEnglishI18n());
+    expect(compiled.textContent).toContain('Brazil');
+    expect(compiled.textContent).not.toContain('Brasil');
+  });
+
+  it('shows a country code that is not an ISO one as it is, like the profile card', () => {
+    const legacy = { ...adminViewOfProfile, country: 'zz' };
+
+    setUp(legacy, [], 'ADMIN', miniOf(legacy));
+
+    expect(compiled.textContent).toContain('zz');
+  });
+
+  it('names the country in Spanish when the page is in Spanish', () => {
+    const brazilian = { ...adminViewOfProfile, country: 'BR' };
+
+    setUp(brazilian, [], 'ADMIN', miniOf(brazilian));
+    expect(compiled.textContent).toContain('Brasil');
+    expect(compiled.textContent).not.toContain('Brazil');
+  });
+
   it('adds email, legajo and accountStatus for an ADMIN caller', () => {
     setUp(adminViewOfProfile);
 
@@ -168,7 +206,7 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Datos del perfil');
     expect(compiled.textContent).toContain('Argentina');
     expect(compiled.textContent).toContain('Córdoba');
-    expect(compiled.textContent).toContain('America/Argentina/Cordoba');
+    expect(compiled.textContent).toContain('GMT-03:00 · Argentina');
     expect(compiled.textContent).toContain('Actividad de la cuenta');
   });
 

@@ -17,11 +17,16 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericInput,
   GenericModal,
+  GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -90,10 +95,13 @@ interface InvitationRow {
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericInput,
     GenericModal,
+    GenericPagination,
+    GenericSearchField,
     GenericSelect,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
     TPipe,
     OverlayFocusDirective,
   ],
@@ -218,6 +226,39 @@ export class CohortInvitationsPageComponent {
     }));
   });
 
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`cohort.invitations.columns.${key}`);
+    return [
+      { key: 'studentNumber', header: header('studentNumber') },
+      { key: 'name', header: header('name') },
+      { key: 'email', header: header('email') },
+      { key: 'sent', header: header('sent') },
+      { key: 'status', header: header('status') },
+      { key: 'kind', header: header('kind') },
+      { key: 'reason', header: header('reason') },
+      { key: 'attempts', header: header('attempts'), align: 'right' },
+      { key: 'actions', header: header('actions'), align: 'right' },
+    ];
+  });
+
+  /** Flat rows for the table with presentation strings, status tone and resend permission. */
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.rows().map(row => ({
+      id: row.entry.id,
+      studentNumber: row.studentNumber,
+      name: row.name,
+      email: row.email,
+      sent: row.sentLabel,
+      status: row.statusLabel,
+      tone: row.statusTone,
+      kind: row.kindLabel,
+      reason: row.reason,
+      attempts: row.attempts,
+      canResend: row.canResend,
+    })),
+  );
+
   readonly isLoadingActions = signal(false);
   readonly isExporting = signal(false);
   readonly confirmSendOpen = signal(false);
@@ -252,12 +293,9 @@ export class CohortInvitationsPageComponent {
     this.page.set(0);
   }
 
-  prevPage(): void {
-    if (this.page() > 0) this.page.update(page => page - 1);
-  }
-
-  nextPage(): void {
-    if (this.page() < this.totalPages() - 1) this.page.update(page => page + 1);
+  /** Strictly typed tone of the status badge from the flat row property. */
+  toneOfRow(row: GenericTableRow): ArcadeTone {
+    return (row['tone'] as ArcadeTone) ?? INVITATION_STATUS_TONES.NOT_INVITED;
   }
 
   reload(): void {
@@ -308,14 +346,17 @@ export class CohortInvitationsPageComponent {
   }
 
   /** Replaces the link of one entry. */
-  resend(row: InvitationRow): void {
+  resend(row: GenericTableRow): void {
     const cohortId = this.effectiveCohortId();
-    if (!cohortId || !this.canWrite() || !row.canResend || this.isLoadingActions()) return;
+    const entryId = typeof row['id'] === 'string' ? row['id'] : String(row['id'] ?? '');
+    const email = typeof row['email'] === 'string' ? row['email'] : String(row['email'] ?? '');
+    const canResend = Boolean(row['canResend']);
+    if (!cohortId || !this.canWrite() || !canResend || this.isLoadingActions()) return;
 
     this.actionMessage.set(null);
     this.isLoadingActions.set(true);
     this.service
-      .resendInvitations(cohortId, [row.entry.id])
+      .resendInvitations(cohortId, [entryId])
       .pipe(finalize(() => this.isLoadingActions.set(false)))
       .subscribe({
         next: response => {
@@ -323,7 +364,7 @@ export class CohortInvitationsPageComponent {
             this.actionMessage.set({
               tone: 'green',
               title: this.i18n.t('cohort.invitations.actions.resendSuccessTitle'),
-              text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email: row.email }),
+              text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email }),
             });
           } else {
             const reason =

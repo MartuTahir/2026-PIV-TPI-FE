@@ -532,6 +532,15 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
+    it('names the sort select for screen readers without duplicating it on the container', () => {
+      const sortContainer = compiled.querySelector('.toolbar-sort');
+      const sortSelect = compiled.querySelector('.toolbar-sort select');
+
+      expect(sortContainer?.getAttribute('role')).toBeNull();
+      expect(sortContainer?.getAttribute('aria-label')).toBeNull();
+      expect(sortSelect?.getAttribute('aria-label')).toBe('Ordenar cursos');
+    });
+
     it('filters visible cohorts when searching', () => {
       expect(component.visibleCohorts().length).toBe(2);
 

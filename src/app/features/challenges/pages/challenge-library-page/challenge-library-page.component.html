@@ -153,6 +153,7 @@
       @if (response.totalElements > 0 && response.content.length > 0) {
         <div class="pagination">
           <generic-pagination
+            appAnnouncePagination
             [page]="response.page"
             (pageChange)="changePage($event)"
             [pageSize]="response.size"

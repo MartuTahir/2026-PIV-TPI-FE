@@ -18,6 +18,7 @@
       <generic-skeleton variant="card" />
     } @else if (list.error() && !list.value()) {
       <generic-empty-state
+        role="status"
         [title]="'courses.calibration.errors.loadTitle' | t"
         [description]="'courses.calibration.presets.loadError' | t"
       >
@@ -114,6 +115,7 @@
         }
       </ul>
       <generic-pagination
+        appAnnouncePagination
         [page]="page()"
         [pageSize]="pageSize"
         [pageSizeOptions]="[]"

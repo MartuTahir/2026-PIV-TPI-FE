@@ -17,6 +17,7 @@
       <generic-skeleton variant="text" [lines]="4" />
     } @else if (catalog.error() && !catalog.value()) {
       <generic-empty-state
+        role="status"
         [title]="'courses.calibration.errors.loadTitle' | t"
         [description]="'courses.calibration.skillCatalog.loadError' | t"
       >

@@ -17,6 +17,7 @@ import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
+import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { ProfilePageComponent } from './profile-page.component';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { GenericSwitch } from '@2026-p4-fe/ui';
@@ -258,6 +259,33 @@ describe('ProfilePageComponent logout confirmation', () => {
     expect(page.me()?.bannerUrl).toBeNull();
     expect(page.bannerError()).toBeNull();
     expect(profileMe).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for confirmation before removing the banner', () => {
+    const identity = fixture.debugElement.query(By.directive(ProfileIdentityComponent))
+      .componentInstance as ProfileIdentityComponent;
+    identity.bannerRemove.emit();
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(deleteBanner).not.toHaveBeenCalled();
+
+    Array.from(host.querySelectorAll('[role="alertdialog"] button'))
+      .find(button => button.textContent?.trim() === 'Quitar banner')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(deleteBanner).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for confirmation before removing the profile photo', () => {
+    const identity = fixture.debugElement.query(By.directive(ProfileIdentityComponent))
+      .componentInstance as ProfileIdentityComponent;
+    identity.photoRemove.emit();
+    fixture.detectChanges();
+
+    const dialog = host.querySelector('[role="alertdialog"]');
+    expect(dialog?.textContent).toContain('¿Quitar tu foto de perfil?');
   });
 
   it('asks for confirmation and keeps the session when cancelled', () => {

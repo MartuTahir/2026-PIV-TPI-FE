@@ -90,12 +90,6 @@
   "src/app/features/chat/pages/admin-support-page/admin-support-page.component.ts": {
     "button": 1
   },
-  "src/app/features/chat/pages/professor-appeals-inbox/professor-appeals-inbox.component.ts": {
-    "input": 1
-  },
-  "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.html": {
-    "table": 1
-  },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.html": {
     "button": 1,
     "input": 3
@@ -125,7 +119,6 @@
     "input": 1
   },
   "src/app/features/profile/ui/profile-details-card/profile-details-card.component.html": {
-    "select": 2,
     "input": 3
   },
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
