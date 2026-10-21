@@ -177,3 +177,30 @@ export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE = 10;
+
+/** One moderator assignment of a cohort, active or in the history. */
+export interface CohortModerator {
+  readonly id: string;
+  readonly studentUserId: string;
+  readonly assignedByUserId: string;
+  readonly assignedAt: string;
+  /** End of the assignment, or `null` when it does not expire. */
+  readonly expiresAt: string | null;
+  readonly revokedAt: string | null;
+  readonly revokedByUserId: string | null;
+  readonly reason: string | null;
+  readonly revocationReason: string | null;
+  readonly active: boolean;
+}
+
+/** Body of `POST /cohorts/{cohortId}/moderators`. */
+export interface AssignModeratorRequest {
+  readonly studentUserId: string;
+  readonly reason?: string;
+  readonly expiresAt?: string;
+}
+
+/** Body of `DELETE /cohorts/{cohortId}/moderators/{studentUserId}`. */
+export interface RevokeModeratorRequest {
+  readonly revocationReason: string;
+}

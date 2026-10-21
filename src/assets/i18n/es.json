@@ -17034,6 +17034,94 @@
     }
   },
   "community": {
+    "moderators": {
+      "status": {
+        "active": "Activo",
+        "revoked": "Revocado",
+        "expired": "Vencido"
+      },
+      "table": {
+        "caption": "Historial de moderadores de la cohorte",
+        "student": "Estudiante",
+        "assignedBy": "Asignado por",
+        "assignedAt": "Asignado el",
+        "expiresAt": "Vence el",
+        "status": "Estado",
+        "reason": "Motivo",
+        "actions": "Acciones",
+        "actionsFor": "Acciones para {{ name }}",
+        "revoke": "Revocar",
+        "unknownStudent": "Estudiante sin nombre disponible",
+        "noExpiry": "Sin vencimiento",
+        "revocationReasonLabel": "Motivo de la revocación:",
+        "revokedByLabel": "Revocado por",
+        "loading": "Cargando historial de moderadores",
+        "emptyTitle": "Todavía no hay moderadores",
+        "emptyDescription": "Cuando asignes a un estudiante como moderador, va a aparecer acá con su historial.",
+        "noun": "asignaciones"
+      },
+      "assign": {
+        "title": "Asignar moderador",
+        "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
+        "closeLabel": "Cerrar el panel de asignar moderador",
+        "requiredText": "Completá los campos marcados como obligatorios.",
+        "studentLabel": "Estudiante (obligatorio)",
+        "studentHint": "Solo aparecen los estudiantes que todavía no son moderadores activos.",
+        "studentPlaceholder": "Elegí un estudiante",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonHint": "Por qué asignás a este estudiante. Hasta 1000 caracteres.",
+        "reasonPlaceholder": "Por ejemplo: participa mucho y ayuda en los foros",
+        "expiresAtLabel": "Vence el (opcional)",
+        "expiresAtHint": "Dejalo vacío si no tiene fecha de fin. Tiene que ser a futuro.",
+        "submit": "Asignar moderador",
+        "submitting": "Asignando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "studentRequired": "Elegí un estudiante.",
+          "reasonTooLong": "El motivo puede tener como máximo 1000 caracteres.",
+          "expiresAtPast": "El vencimiento tiene que ser una fecha y hora futuras."
+        }
+      },
+      "revoke": {
+        "title": "Revocar a {{ name }}",
+        "message": "Va a dejar de ser moderador de esta cohorte. Esta acción queda registrada en el historial.",
+        "unknownStudent": "este estudiante",
+        "requiredText": "El motivo es obligatorio.",
+        "reasonLabel": "Motivo de la revocación (obligatorio)",
+        "reasonHint": "Queda guardado en el historial de moderadores.",
+        "reasonPlaceholder": "Por ejemplo: no cumplió con las normas de convivencia",
+        "confirm": "Revocar",
+        "confirming": "Revocando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "reasonRequired": "Escribí el motivo de la revocación."
+        }
+      },
+      "page": {
+        "title": "Moderadores",
+        "subtitle": "Asigná estudiantes como moderadores de la cohorte y revisá el historial de designaciones.",
+        "assignButton": "Asignar moderador",
+        "loading": "Cargando los moderadores de la cohorte",
+        "loadError": {
+          "title": "No pudimos cargar los moderadores",
+          "description": "No pudimos cargar los moderadores. Probá de nuevo en unos instantes."
+        },
+        "retry": "Reintentar",
+        "denied": {
+          "title": "No tenés permisos para gestionar moderadores",
+          "description": "Solo el equipo docente de la cohorte puede asignar y revocar moderadores."
+        },
+        "permissionsError": {
+          "title": "No pudimos cargar tus permisos en esta cohorte",
+          "description": "Sin tus permisos no podemos saber si podés gestionar moderadores. Reintentá en unos segundos."
+        },
+        "toast": {
+          "assigned": "Moderador asignado.",
+          "revoked": "Designación revocada."
+        },
+        "entryLink": "Gestionar moderadores"
+      }
+    },
     "markdown": {
       "opensInNewTab": "(se abre en una pestaña nueva)"
     },
@@ -17071,6 +17159,12 @@
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
         "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "step1": "Un moderador es un alumno de la cohorte al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
+        "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
+        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial."
       }
     },
     "moderation": {
@@ -17290,13 +17384,45 @@
       },
       "field": {
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "reportId": "Ese reporte no corresponde a este contenido. Actualizá la bandeja y probá de nuevo.",
         "action": "La acción elegida no es válida. Actualizá la bandeja y probá de nuevo.",
         "status": "El estado elegido no es válido. Actualizá la bandeja y probá de nuevo.",
         "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
         "page": "La página pedida no existe. Volvé a la primera página.",
-        "search": "La búsqueda no es válida. Probá con otras palabras."
+        "search": "La búsqueda no es válida. Probá con otras palabras.",
+        "student": "Solo se puede asignar a estudiantes de esta cohorte. Elegí a otra persona de la lista.",
+        "expiresAt": "El vencimiento tiene que ser una fecha futura. Elegí otra fecha u hora.",
+        "revocationReason": "Escribí el motivo de la revocación para poder continuar."
+      },
+      "assign": {
+        "offline": "No pudimos asignar al moderador: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de asignar al moderador. Iniciá sesión otra vez para seguir.",
+        "forbidden": "Ya no tenés permiso para asignar moderadores en esta cohorte. Volvé a la bandeja o consultá con el equipo docente.",
+        "notFound": "No encontramos a ese estudiante en esta cohorte. Actualizá la página y elegí a otra persona.",
+        "conflict": "Ese estudiante ya es moderador activo. Si querés cambiarlo, revocá primero su designación actual.",
+        "readOnly": "La comunidad está archivada: no se pueden asignar moderadores.",
+        "invalid": "No pudimos asignar al moderador con esos datos. Revisá el estudiante, el motivo y el vencimiento, y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a asignar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y no se asignó a nadie. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y no se asignó a nadie. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede asignar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió asignar al moderador. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "revoke": {
+        "offline": "No pudimos revocar la designación: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de revocar la designación. Iniciá sesión otra vez para seguir.",
+        "forbidden": "Ya no tenés permiso para revocar moderadores en esta cohorte. Volvé a la bandeja o consultá con el equipo docente.",
+        "notFound": "Esa designación ya no está activa, así que no hay nada para revocar. Cerrá este aviso y actualizá la página.",
+        "conflict": "Otra persona ya cambió esta designación. Actualizá la página para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se pueden revocar moderadores.",
+        "invalid": "No pudimos revocar la designación con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a revocar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y la designación sigue activa. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y la designación sigue activa. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede revocar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió revocar la designación. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
       }
     }
   },
