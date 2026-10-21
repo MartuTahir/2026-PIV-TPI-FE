@@ -5491,7 +5491,50 @@
   },
   "admin": {
     "alerts": {
-      "thresholdsCaption": "Umbrales de alerta configurados"
+      "thresholdsCaption": "Umbrales de alerta configurados",
+      "list": {
+        "emptyTitle": "No hay alertas registradas",
+        "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
+        "searchLabel": "Buscar alertas",
+        "searchPlaceholder": "Indicador, curso o detalle…",
+        "status": {
+          "label": "Estado",
+          "all": "Todas",
+          "activeMany": "Activas",
+          "inactiveMany": "Inactivas",
+          "active": "Activa",
+          "inactive": "Inactiva"
+        },
+        "view": {
+          "label": "Vista de las alertas",
+          "cards": "Tarjetas",
+          "list": "Tabla"
+        },
+        "filteredTitle": "Sin resultados",
+        "filteredDescription": "Ninguna alerta coincide con la búsqueda y los filtros elegidos.",
+        "clearFilters": "Limpiar filtros",
+        "range": "Mostrando {{ from }}–{{ to }} de {{ total }} alertas",
+        "noun": "alertas",
+        "global": "Global",
+        "unnamedCourse": "Curso sin nombre",
+        "metric": "Valor registrado al dispararse:",
+        "duration": "Duración configurada:",
+        "minutes": "{{ count }} min",
+        "triggeredAt": "Disparada: {{ date }}",
+        "inactiveSince": "Inactiva desde: {{ date }}",
+        "notified": "Notificación enviada el {{ date }} a las {{ time }}",
+        "notify": "Notificar Alumnos",
+        "globalNoNotify": "Las alertas globales no se notifican a alumnos.",
+        "caption": "Alertas de monitoreo",
+        "columns": {
+          "indicator": "Indicador",
+          "course": "Curso",
+          "status": "Estado",
+          "value": "Valor al dispararse",
+          "triggeredAt": "Disparada",
+          "notification": "Notificación"
+        }
+      }
     },
     "reportBuilder": {
       "rowsNoun": "filas",

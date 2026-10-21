@@ -5491,7 +5491,50 @@
   },
   "admin": {
     "alerts": {
-      "thresholdsCaption": "Configured alert thresholds"
+      "thresholdsCaption": "Configured alert thresholds",
+      "list": {
+        "emptyTitle": "No alerts recorded",
+        "emptyDescription": "No threshold breaches were detected in the monitored indicators.",
+        "searchLabel": "Search alerts",
+        "searchPlaceholder": "Indicator, course or detail…",
+        "status": {
+          "label": "Status",
+          "all": "All",
+          "activeMany": "Active",
+          "inactiveMany": "Inactive",
+          "active": "Active",
+          "inactive": "Inactive"
+        },
+        "view": {
+          "label": "Alerts view",
+          "cards": "Cards",
+          "list": "Table"
+        },
+        "filteredTitle": "No results",
+        "filteredDescription": "No alert matches the search and the chosen filters.",
+        "clearFilters": "Clear filters",
+        "range": "Showing {{ from }}–{{ to }} of {{ total }} alerts",
+        "noun": "alerts",
+        "global": "Global",
+        "unnamedCourse": "Unnamed course",
+        "metric": "Value recorded when triggered:",
+        "duration": "Configured duration:",
+        "minutes": "{{ count }} min",
+        "triggeredAt": "Triggered: {{ date }}",
+        "inactiveSince": "Inactive since: {{ date }}",
+        "notified": "Notice sent on {{ date }} at {{ time }}",
+        "notify": "Notify students",
+        "globalNoNotify": "Global alerts are not notified to students.",
+        "caption": "Monitoring alerts",
+        "columns": {
+          "indicator": "Indicator",
+          "course": "Course",
+          "status": "Status",
+          "value": "Value when triggered",
+          "triggeredAt": "Triggered",
+          "notification": "Notice"
+        }
+      }
     },
     "reportBuilder": {
       "rowsNoun": "rows",
