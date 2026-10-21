@@ -279,6 +279,15 @@ export class CourseChannelPageComponent {
       }
     });
 
+    // The channel state lives as long as the app: without this, the server keeps counting the
+    // person as reading the room after the view is gone, and sends them no notice.
+    this.destroyRef.onDestroy(() => {
+      const id = untracked(() => this.channelId());
+      if (id) {
+        this.channelState.leaveChannel(id);
+      }
+    });
+
     effect(() => {
       const id = this.channelId();
       const viewerId = this.authorId();

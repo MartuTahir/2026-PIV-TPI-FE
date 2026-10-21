@@ -109,17 +109,13 @@ export function describeHealth(stats: SourceIngestionStats): SourceHealthBadge {
         class="trigger"
         (click)="trigger.focus()"
       >
-        <generic-badge [tone]="health().tone" size="sm">{{ health().label }}</generic-badge>
+        <generic-badge [tone]="health().tone" appearance="soft" size="sm">
+          {{ health().label }}
+        </generic-badge>
       </button>
     </generic-tooltip>
   `,
-  styles: [
-    `
-      :host {
-        display: inline-block;
-      }
-    `,
-  ],
+  styleUrl: './source-health-badge.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SourceHealthBadgeComponent {

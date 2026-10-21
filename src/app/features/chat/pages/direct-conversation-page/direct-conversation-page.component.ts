@@ -212,6 +212,15 @@ export class DirectConversationPageComponent {
       }
     });
 
+    // The channel state lives as long as the app: without this, the server keeps counting the
+    // person as reading the conversation after the view is gone, and sends them no notice.
+    this.destroyRef.onDestroy(() => {
+      const id = untracked(() => this.roomId());
+      if (id) {
+        this.channelState.leaveChannel(id);
+      }
+    });
+
     effect(() => {
       const peerId = this.peerId();
       untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerId ? [peerId] : []));

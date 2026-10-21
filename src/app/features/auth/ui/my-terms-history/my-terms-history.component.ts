@@ -11,9 +11,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
-
-const PAGE_SIZE = 10;
 
 /** The caller's own ACCEPTED/REVOKED terms acceptance log, oldest first (DEC-T13/T14). */
 @Component({
@@ -36,7 +35,10 @@ const PAGE_SIZE = 10;
 export class MyTermsHistoryComponent {
   private readonly termsService = inject(TermsService);
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = PAGE_SIZE.list;
   protected readonly page = signal(0);
-  protected readonly historyResource = this.termsService.myHistoryResource(this.page, PAGE_SIZE);
+  protected readonly historyResource = this.termsService.myHistoryResource(
+    this.page,
+    this.pageSize,
+  );
 }

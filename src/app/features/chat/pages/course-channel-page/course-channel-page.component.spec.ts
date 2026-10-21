@@ -113,6 +113,7 @@ class MockChatChannelStateService {
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);
   initializeChannel = vi.fn();
+  leaveChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
   startReply = vi.fn();
@@ -206,6 +207,14 @@ describe('CourseChannelPageComponent', () => {
 
   it('initializes the shared channel state with the resolved channel id', () => {
     expect(channelState.initializeChannel).toHaveBeenCalledWith('channel-1');
+  });
+
+  it('leaves the channel when the view goes away, so the server stops counting it as open', () => {
+    expect(channelState.leaveChannel).not.toHaveBeenCalled();
+
+    fixture.destroy();
+
+    expect(channelState.leaveChannel).toHaveBeenCalledWith('channel-1');
   });
 
   it('opens the sala grupal from the GROUP conversation when the channel request fails', () => {

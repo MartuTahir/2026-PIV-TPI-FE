@@ -36,9 +36,9 @@ interface DomainShareItem extends GenericTableRow {
   imports: [GenericChart, GenericTable, GenericTableCell, TPipe],
   template: `
     <section class="share-chart-section" aria-labelledby="share-chart-heading">
-      <h3 id="share-chart-heading" class="sr-only">
+      <h2 id="share-chart-heading" class="tpi-sr-only">
         {{ 'admin.aiConsumption.domainsRanking.shareChart' | t }}
-      </h3>
+      </h2>
 
       @if (hasCost()) {
         <div class="chart-layout">
@@ -82,62 +82,7 @@ interface DomainShareItem extends GenericTableRow {
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      margin-bottom: 1.5rem;
-    }
-    .share-chart-section {
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-      padding: 1.25rem;
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-    .chart-layout {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1.5rem;
-      align-items: center;
-    }
-    @media (min-width: 48rem) {
-      .chart-layout {
-        grid-template-columns: minmax(240px, 320px) 1fr;
-      }
-    }
-    .chart-container {
-      display: flex;
-      justify-content: center;
-    }
-    .table-container {
-      min-width: 0;
-    }
-    .num-cell {
-      display: block;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .share-pct {
-      font-weight: 600;
-    }
-    .empty-notice {
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-style: italic;
-      text-align: center;
-      margin: 0;
-    }
-  `,
+  styleUrl: './domain-cost-share-chart.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainCostShareChartComponent {

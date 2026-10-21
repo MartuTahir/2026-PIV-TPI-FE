@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem } from '../../data-access/appeals.models';
@@ -353,6 +354,30 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
     });
 
     expect(component.openVerdict()).toBeNull();
+    expect(appealsService.reloadCallCount).toBe(1);
+  });
+
+  it('closes the form, reads the queue again and warns when the appeal was already resolved', async () => {
+    await createComponent(true);
+    const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+    component.onAcceptAppeal(sampleAppeal);
+
+    component.onAppealAlreadyResolved();
+
+    expect(component.openVerdict()).toBeNull();
+    expect(appealsService.reloadCallCount).toBe(1);
+    expect(warning).toHaveBeenCalledWith(
+      'Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.',
+    );
+  });
+
+  it('reads the queue again but keeps the form open when the request got no answer', async () => {
+    await createComponent(true);
+    component.onAcceptAppeal(sampleAppeal);
+
+    component.onAppealNoAnswer();
+
+    expect(component.openVerdict()?.appeal.appealId).toBe('app-1');
     expect(appealsService.reloadCallCount).toBe(1);
   });
 
