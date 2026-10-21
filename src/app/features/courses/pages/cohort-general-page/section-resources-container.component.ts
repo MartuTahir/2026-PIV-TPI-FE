@@ -179,8 +179,8 @@ export class SectionResourcesContainerComponent {
    * «Añadir contenido → Actividad o recurso»: opens the node dialog on a new reading. False when
    * the section is not a roadmap unit yet, so the card falls back to the resources page.
    */
-  addContent(fallback?: () => void): boolean {
-    return this.nodes()?.addContent(fallback) ?? false;
+  addContent(): boolean {
+    return this.nodes()?.addContent() ?? false;
   }
 
   /**

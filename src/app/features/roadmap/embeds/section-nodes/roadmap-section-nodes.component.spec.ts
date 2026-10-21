@@ -1312,24 +1312,67 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
   it('returns false when addContent is called with empty section title', () => {
     const fixture = mount('');
-    const fallback = vi.fn();
 
-    const result = fixture.componentInstance.addContent(fallback);
+    const result = fixture.componentInstance.addContent();
 
     expect(result).toBe(false);
   });
 
-  it('triggers fallback callback when addSection fails in addContent', () => {
-    const fixture = mount('Sección con error en addSection');
-    const fallback = vi.fn();
-    vi.spyOn(store(), 'addSection').mockImplementation((_dto, _pos, _onOk, onError) => {
-      onError?.(new Error('Add failed'));
-    });
+  it('waits for in-flight section sync during ensureUnit and uses synced unit without creating a duplicate', () => {
+    const fixture = mount('Sección sincronizándose');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSectionSpy = vi.spyOn(store(), 'addSection');
+    const syncState = (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })
+      ._sectionSync;
 
-    const result = fixture.componentInstance.addContent(fallback);
+    syncState.set({ status: 'syncing' });
 
-    expect(result).toBe(true);
-    expect(fallback).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.createChallenge();
+
+    expect(addSectionSpy).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Sync brings the unit
+    store().addSection(
+      { name: 'Sección sincronizándose', biome: 'Forest', xpThreshold: 0 },
+      '__end',
+      () => undefined,
+    );
+    addSectionSpy.mockClear();
+
+    // Sync completes
+    syncState.set({ status: 'idle' });
+    fixture.detectChanges();
+
+    expect(addSectionSpy).not.toHaveBeenCalled();
+    const navExtras = navigate.mock.calls[0]?.[1];
+    const queryParams = navExtras?.queryParams as Record<string, unknown> | undefined;
+    expect(queryParams?.['origin']).toBe('course');
+  });
+
+  it('waits for in-flight section sync during ensureUnit and creates on-the-fly if sync finishes without the unit', () => {
+    const fixture = mount('Sección ausente tras sync');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSectionSpy = vi.spyOn(store(), 'addSection');
+    const syncState = (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })
+      ._sectionSync;
+
+    syncState.set({ status: 'syncing' });
+
+    fixture.componentInstance.createChallenge();
+
+    expect(addSectionSpy).not.toHaveBeenCalled();
+
+    // Sync finishes without this unit
+    syncState.set({ status: 'idle' });
+    fixture.detectChanges();
+
+    expect(addSectionSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Sección ausente tras sync' }),
+      '__end',
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
   /**

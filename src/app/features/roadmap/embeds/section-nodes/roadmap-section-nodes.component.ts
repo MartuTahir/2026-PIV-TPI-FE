@@ -20,6 +20,8 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { filter, take } from 'rxjs';
 import { Router } from '@angular/router';
 
 import {
@@ -1103,14 +1105,15 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Flag preventing concurrent/duplicate unit creations on rapid clicks. */
-  private ensuringUnit = false;
+  private readonly ensuringUnit = signal(false);
 
   /**
    * Ensures the section has a corresponding unit in the roadmap, creating it on the fly if needed
    * (e.g. for hidden sections or newly created sections that have not been synced yet).
+   * If a synchronization from Courses is currently in progress, waits for it before creating.
    */
   private ensureUnit(onReady: (unit: Section) => void, onError?: () => void): void {
-    if (this.ensuringUnit) return;
+    if (this.ensuringUnit()) return;
 
     const existing = this.unit();
     if (existing) {
@@ -1126,16 +1129,44 @@ export class RoadmapSectionNodesComponent {
       return;
     }
 
-    this.ensuringUnit = true;
+    this.ensuringUnit.set(true);
+
+    if (this.store.sectionSync().status === 'syncing') {
+      toObservable(this.store.sectionSync, { injector: this.injector })
+        .pipe(
+          filter(s => s.status !== 'syncing'),
+          take(1),
+        )
+        .subscribe(() => {
+          this.ensuringUnit.set(false);
+          const afterSync = this.unit();
+          if (afterSync) {
+            onReady(afterSync);
+          } else {
+            this.createUnitOnTheFly(title, onReady, onError);
+          }
+        });
+      return;
+    }
+
+    this.createUnitOnTheFly(title, onReady, onError);
+  }
+
+  private createUnitOnTheFly(
+    title: string,
+    onReady: (unit: Section) => void,
+    onError?: () => void,
+  ): void {
+    this.ensuringUnit.set(true);
     this.store.addSection(
       { name: title, biome: this.defaultBiome, xpThreshold: 0 },
       '__end',
       created => {
-        this.ensuringUnit = false;
+        this.ensuringUnit.set(false);
         onReady(created);
       },
       () => {
-        this.ensuringUnit = false;
+        this.ensuringUnit.set(false);
         onError?.();
       },
     );
@@ -1146,8 +1177,13 @@ export class RoadmapSectionNodesComponent {
    * new node of the unit (a theoretical challenge to start with). Ensures the section unit exists in the roadmap.
    */
   addChallenge(): void {
-    this.ensureUnit(unit => {
+    const unit = this.unit();
+    if (unit) {
       this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
+      return;
+    }
+    this.ensureUnit(created => {
+      this.newNode(created.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
     });
   }
 
@@ -1159,12 +1195,6 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (unit) {
       this.navigateToChallengeCreation(unit.id);
-      return;
-    }
-    const title = this.sectionTitle().trim();
-    const cohortId = this.store.courseCohortId();
-    if (!title || !cohortId) {
-      this.toast.show('error', this.i18n.t('roadmapStore.sectionAddFailed'), undefined, 3000);
       return;
     }
     this.ensureUnit(created => this.navigateToChallengeCreation(created.id));
@@ -1185,9 +1215,9 @@ export class RoadmapSectionNodesComponent {
 
   /**
    * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
-   * the unit. Ensures the section unit exists in the roadmap. If ensuring fails, falls back to the page's resources flow.
+   * the unit. Ensures the section unit exists in the roadmap. If outside the roadmap, falls back to the page's resources flow.
    */
-  addContent(fallback?: () => void): boolean {
+  addContent(): boolean {
     const unit = this.unit();
     if (unit) {
       this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
@@ -1198,14 +1228,9 @@ export class RoadmapSectionNodesComponent {
     if (!title || !cohortId) {
       return false;
     }
-    this.ensureUnit(
-      created => {
-        this.newNode(created.id, 'theory', 'roadmapNodes.newContentHeading');
-      },
-      () => {
-        fallback?.();
-      },
-    );
+    this.ensureUnit(created => {
+      this.newNode(created.id, 'theory', 'roadmapNodes.newContentHeading');
+    });
     return true;
   }
 

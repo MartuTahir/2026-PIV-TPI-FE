@@ -635,6 +635,7 @@ export class RoadmapStore {
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
+      this.feedback.error(this.i18n.t('roadmapStore.sectionAddFailed'));
       onError(new Error('Missing courseCohortId'));
       return;
     }

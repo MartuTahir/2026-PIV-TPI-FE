@@ -1210,6 +1210,18 @@ describe('ChallengeCreatePageComponent', () => {
       });
     });
 
+    it('returns directly to the returnUrl without reopenNodeEditor state when cancelled without draft fields', async () => {
+      await openWithContext({
+        origin: 'course',
+        nodeUnitId: 'unit-7',
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      component.requestCancel();
+
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+    });
+
     it('follows a new requested modality when the reused create page gets a new context', async () => {
       const route = await openWithContext({});
       component.type.set('THEORETICAL');

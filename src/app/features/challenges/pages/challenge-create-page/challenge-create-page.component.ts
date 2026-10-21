@@ -1035,19 +1035,23 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private leaveAuthoring(): Promise<boolean> {
     const { returnUrl, nodeUnitId } = this.authoringContext();
     if (returnUrl && nodeUnitId) {
-      // Opened from a roadmap node editor: it reopens as it was when the author left it.
+      // Opened from a roadmap node editor: only reopens if an explicit draft was passed.
       const params = this.activatedRoute?.snapshot.queryParamMap;
       const nodeType = params?.get('nodeChallengeType');
-      const draft: NodeEditorDraft = {
-        nodeUnitId,
-        title: params?.get('title') ?? '',
-        description: params?.get('description') ?? '',
-        type:
-          nodeType === 'PRACTICAL' || nodeType === 'THEORETICAL' ? nodeType : this.initialType(),
-      };
-      return this.router.navigateByUrl(returnUrl, {
-        state: { [NODE_EDITOR_DRAFT_STATE_KEY]: draft },
-      });
+      const title = params?.get('title');
+      const description = params?.get('description');
+      if (nodeType || title || description) {
+        const draft: NodeEditorDraft = {
+          nodeUnitId,
+          title: title ?? '',
+          description: description ?? '',
+          type:
+            nodeType === 'PRACTICAL' || nodeType === 'THEORETICAL' ? nodeType : this.initialType(),
+        };
+        return this.router.navigateByUrl(returnUrl, {
+          state: { [NODE_EDITOR_DRAFT_STATE_KEY]: draft },
+        });
+      }
     }
     return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
   }
