@@ -2,9 +2,11 @@
   <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
   <header class="head">
-    <a genericButton variant="ghost" size="sm" [routerLink]="backUrl()" [queryParams]="backQuery()">
-      {{ 'practicalReview.back' | t }}
-    </a>
+    <app-back-link
+      [to]="backUrl()"
+      [queryParams]="backQuery()"
+      [label]="'practicalReview.back' | t"
+    />
     <div class="title-row">
       <generic-title #heading [level]="1" tabindex="-1">
         {{ 'practicalReview.title' | t }}

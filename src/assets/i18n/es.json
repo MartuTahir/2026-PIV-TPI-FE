@@ -2140,6 +2140,8 @@
     "more": "Más",
     "secondaryNav": "Más secciones",
     "home": "TUP, ir al inicio",
+    "breadcrumb": "Miga de pan",
+    "breadcrumbHome": "Inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
       "themeLightShort": "Tema claro",
@@ -3831,7 +3833,6 @@
       "readOnlySubtitle": "Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.",
       "closedSubtitle": "Estás viendo la vitrina de una cursada terminada, en solo lectura.",
       "heading": "Catálogo",
-      "backToShowcases": "Vitrinas",
       "publish": "Publicar oferta",
       "loadingOffers": "Cargando ofertas...",
       "loadFailedTitle": "No pudimos cargar el catálogo",
@@ -4130,6 +4131,12 @@
       "noun": "compras",
       "buyAgain": "Volver a comprar"
     },
+    "unsavedLeave": {
+      "title": "Tenés cambios sin guardar",
+      "message": "Tenés cambios sin guardar. ¿Salir igual?",
+      "confirm": "Salir igual",
+      "stay": "Seguir editando"
+    },
     "goals": {
       "progress": {
         "label": "Progreso de la meta"
@@ -4145,8 +4152,6 @@
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
         "subtitle": "Objetivos grupales donde los alumnos colaboran juntando monedas.",
-        "backToCatalog": "Volver a la gestión de la vitrina",
-        "backToGoals": "Volver a metas",
         "create": "Nueva meta",
         "createFirst": "Crear la primera meta",
         "loading": "Cargando metas...",
@@ -4160,10 +4165,10 @@
         "retry": "Reintentar",
         "viewToggle": {
           "group": "Vista de metas colectivas",
-          "cards": "Tarjetas",
-          "cardsTitle": "Mostrar metas en cuadrícula de tarjetas",
-          "list": "Lista",
-          "listTitle": "Mostrar metas en tabla compacta"
+          "cards": "Cards",
+          "cardsTitle": "Ver como cards",
+          "list": "Grilla",
+          "listTitle": "Ver como grilla"
         },
         "units": {
           "coins": "monedas",
@@ -4173,15 +4178,9 @@
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Cierra el {{ date }}"
         },
-        "table": {
-          "title": "Meta",
-          "status": "Estado",
-          "progress": "Progreso",
+        "facts": {
           "contributors": "Aportantes",
-          "closesAt": "Cierre",
-          "actions": "Acciones",
-          "benefit": "Beneficio",
-          "mode": "Modalidad"
+          "closesAt": "Cierre"
         },
         "createTitle": "Nueva meta colectiva",
         "createSubtitle": "Configurá una meta para {{ name }}.",
@@ -4195,6 +4194,7 @@
         "notFoundDescription": "La meta #{{ id }} no existe o no pertenece a este curso.",
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
+        "contributorsCountOne": "{{ count }} aportante",
         "closesAt": "Cierra el {{ date }}",
         "deadline": {
           "closingSoon": "Cierra pronto",
@@ -4461,8 +4461,32 @@
       "student": {
         "title": "Metas del curso",
         "subtitle": "Juntá monedas con tu curso para desbloquear un beneficio. Cada alumno decide si aporta y cuánto.",
-        "backToHub": "Volver al mercado del curso",
-        "backToGoals": "Volver a las metas",
+        "filters": {
+          "label": "Filtros",
+          "statusLabel": "Estado",
+          "status": {
+            "inProgress": "Abierta",
+            "finished": "Terminadas",
+            "all": "Todas"
+          },
+          "benefitLabel": "Beneficio",
+          "all": "Todas",
+          "modeLabel": "Aporte",
+          "clear": "Limpiar filtros",
+          "searchLabel": "Buscar metas",
+          "searchPlaceholder": "Buscá por nombre",
+          "clearSearch": "Borrar búsqueda",
+          "results": "{{ n }} metas",
+          "resultsOne": "1 meta",
+          "sortTrigger": "Ordenar: {{ sort }}",
+          "sort": {
+            "closesAt": "Fecha de cierre",
+            "progress": "Más avanzadas",
+            "name": "Nombre"
+          },
+          "noResultsTitle": "Ninguna meta coincide",
+          "noResultsDescription": "Probá con otra búsqueda o limpiá los filtros."
+        },
         "loading": "Cargando las metas...",
         "loadingDetail": "Cargando la meta...",
         "loadFailedTitle": "No pudimos cargar las metas",
@@ -4471,15 +4495,13 @@
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",
         "notFoundDescription": "Puede que la hayan borrado o que sea de otro curso.",
-        "tabs": {
-          "inProgress": "Abiertas",
-          "finished": "Terminadas"
-        },
         "empty": {
           "inProgressTitle": "No hay metas abiertas",
           "inProgressDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá.",
           "finishedTitle": "Todavía no hay metas terminadas",
-          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas."
+          "finishedDescription": "Acá vas a ver las metas cumplidas, las que no llegaron al monto y las canceladas.",
+          "allTitle": "No hay metas todavía",
+          "allDescription": "Cuando tu profesor publique una meta, vas a poder aportar desde acá."
         },
         "status": {
           "OPEN": "Abierta",
@@ -4516,7 +4538,8 @@
           "myContribution": "Tu aporte: {{ amount }} monedas",
           "myContributionPending": "Tu aporte: {{ amount }} monedas ({{ pending }} en proceso)",
           "viewDetail": "Ver meta",
-          "viewDetailFor": "Ver la meta {{ title }}"
+          "viewDetailFor": "Ver la meta {{ title }}",
+          "moreTags": "Más etiquetas"
         },
         "detail": {
           "benefitTitle": "Beneficio",
@@ -5090,7 +5113,6 @@
         "failed": "El banco no pudo guardarla. Volvé a importar para reintentar.",
         "unsupported": "Tipo de pregunta no soportado por el banco."
       },
-      "back": "Volver a tus pedidos",
       "title": "Revisar preguntas generadas",
       "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden importar a tu banco.",
       "loading": "Cargando el borrador…",
@@ -5212,7 +5234,6 @@
         "type": "tipo",
         "difficulty": "dificultad"
       },
-      "back": "Volver al banco de preguntas",
       "title": "Generar preguntas con IA",
       "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
       "cohortsLoading": "Cargando tus cursos…",
@@ -5699,7 +5720,6 @@
       "invitationSentTitle": "Invitación enviada",
       "cancel": "Cancelar",
       "closeLabel": "Cerrar alta de usuario",
-      "backToUsers": "Volver a usuarios",
       "fields": {
         "email": "Email",
         "emailPlaceholder": "nombre@frc.utn.edu.ar"
@@ -6238,6 +6258,7 @@
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
+        "iaGovernance": "Alertas de IA",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
@@ -6258,6 +6279,7 @@
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
+        "goldenSetGovernance": "Gobierno de la calibración",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
@@ -7483,7 +7505,6 @@
     "open": "Resumen de ventas",
     "title": "Resumen de ventas",
     "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "back": "Volver a la gestión",
     "loading": "Cargando resumen de ventas...",
     "period": {
       "legend": "Período",
@@ -7571,7 +7592,19 @@
       "retry": "Reintentar",
       "emptyTitle": "Todavía no estás en ningún curso",
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
-      "choose": "Elegí un curso para ver su ranking."
+      "choose": "Elegí un curso para ver su ranking.",
+      "viewRanking": "Ver ranking",
+      "studentsCount": "{{ count }} estudiantes",
+      "searchLabel": "Buscar cursos",
+      "searchPlaceholder": "Filtrar por nombre o comisión...",
+      "sortLabel": "Ordenar por",
+      "showArchived": "Mostrar cursos archivados",
+      "emptySearchTitle": "Sin coincidencias",
+      "emptySearchBody": "No encontramos cursos con ese criterio.",
+      "clearSearch": "Limpiar búsqueda",
+      "sortYearDesc": "Año más reciente",
+      "sortName": "Nombre (A-Z)",
+      "noYear": "Otros"
     },
     "page": {
       "title": "Ranking",
@@ -7672,7 +7705,60 @@
       "group": {
         "label": "Comisión",
         "all": "Todo el curso"
-      }
+      },
+      "view": {
+        "label": "Modo de vista",
+        "cards": "Tarjetas",
+        "list": "Tabla"
+      },
+      "filter": {
+        "searchPlaceholder": "Buscar estudiante o legajo...",
+        "searchLabel": "Buscar estudiante",
+        "standingLabel": "Estado",
+        "standingAll": "Todos los estados",
+        "standingPromo": "Promocionados",
+        "standingRegular": "Regulares",
+        "standingRisk": "En riesgo"
+      },
+      "emptyFiltered": {
+        "title": "No se encontraron estudiantes",
+        "description": "Probá cambiando el término de búsqueda o el filtro de estado.",
+        "clear": "Limpiar filtros"
+      },
+      "topThree": {
+        "title": "Podio de honor",
+        "first": "1.º puesto · Oro",
+        "second": "2.º puesto · Plata",
+        "third": "3.º puesto · Bronce"
+      },
+      "card": {
+        "xp": "{{ xp }} XP",
+        "level": "Nivel {{ level }}",
+        "badges": "{{ count }} insignias",
+        "mandatory": "{{ pct }}% obligatorios",
+        "livesLost": "{{ count }} vidas perdidas",
+        "fileNumber": "Legajo {{ fileNumber }}",
+        "openDetail": "Ver detalle",
+        "medalGold": "Medalla de oro",
+        "medalSilver": "Medalla de plata",
+        "medalBronze": "Medalla de bronce"
+      },
+      "promoRequirement": "Requisito de promoción: Estar en P90, 100% de obligatorios aprobados y 0 vidas perdidas.",
+      "personalProgress": "Tu avance obligatorio: {{ pct }}% completado",
+      "scopeNearby": "Mi entorno cercano",
+      "howPromoSummaryBlock": "La promoción premia la consistencia académica: requiere ubicarse en el decil superior de XP (P90), aprobar todas las actividades obligatorias y no haber perdido vidas.",
+      "metricTooltip": {
+        "xp": "Puntos de experiencia acumulados por completar actividades y desafíos.",
+        "mandatory": "Porcentaje de actividades obligatorias del curso completadas.",
+        "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
+        "badges": "Insignias especiales obtenidas en el curso.",
+        "level": "Nivel alcanzado según la experiencia acumulada."
+      },
+      "scopeFull": "Ranking completo",
+      "zoneBadgePromo": "{{ count }} estudiantes destacados",
+      "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
+      "zoneBadgeRegular": "{{ count }} estudiantes",
+      "promoSummary": "Requisitos para acceder a la condición de promoción."
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -7722,6 +7808,14 @@
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"
+      }
+    },
+    "help": {
+      "promo": {
+        "title": "Requisitos de promoción",
+        "step1": "Ubicarse en el decil superior de XP del curso (zona P90).",
+        "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
+        "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }
     }
   },
@@ -8729,7 +8823,10 @@
       "searchLabel": "Buscar materia",
       "searchPlaceholder": "Buscar materia...",
       "emptyTitle": "Sin materias",
-      "emptyDescription": "No se encontraron materias con el criterio ingresado."
+      "emptyDescription": "No se encontraron materias con el criterio ingresado.",
+      "cardMode": {
+        "label": "Abrir cursos en Modo Aventura"
+      }
     },
     "studentCard": {
       "currentCohort": "Estás acá",
@@ -8987,7 +9084,6 @@
       "setCodeError": "No se pudo guardar el código de invitación."
     },
     "header": {
-      "backAria": "Volver al listado de Mis Cursos",
       "assignAria": "Asignar profesores a este curso",
       "assign": "Asignar profesores",
       "vitrinaAria": "Gestionar vitrina de recompensas del curso",
@@ -9006,6 +9102,8 @@
       "studentStatsAria": "Tus estadísticas en esta asignatura",
       "inventoryTitle": "Mochila e inventario del curso",
       "inventoryLink": "Ver inventario y equipamiento del curso",
+      "myBadges": "Mis insignias",
+      "myBadgesTitle": "Ver insignias obtenidas",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",
@@ -9461,8 +9559,7 @@
       "manageMarketplace": "Gestionar vitrina",
       "courseLinksAria": "Enlaces y canales del curso",
       "courseLinksTitle": "Enlaces y canales",
-      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "myBadges": "🏅 Mis insignias"
+      "dragHint": "Arrastrá una unidad para cambiar su orden en el curso."
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",
@@ -9521,7 +9618,6 @@
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
-      "back": "← Volver a General",
       "roadmapAria": "Abrir esta sección en el Roadmap 3D",
       "roadmap": "Ver en Roadmap 3D",
       "loadingAria": "Cargando sección",
@@ -10939,7 +11035,6 @@
     "aiSettings": {
       "title": "IA del curso",
       "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
-      "back": "Volver a la configuración",
       "loading": "Cargando el curso…"
     },
     "grades": {
@@ -11278,7 +11373,6 @@
       },
       "caseEditor": {
         "addMessage": "Agregar mensaje",
-        "back": "Volver al Golden Set",
         "content": "Mensaje {{ position }}",
         "context": "Contexto del desafío",
         "contextEmpty": "Sin contexto",
@@ -11460,7 +11554,6 @@
       },
       "title": "Calibración del evaluador",
       "intro": "Antes de que la IA corrija en este curso, el evaluador se compara con notas que pusieron docentes. Se necesita una rúbrica publicada y un Golden Set publicado; después se calibra y se activa.",
-      "back": "Volver a la configuración del curso",
       "readOnly": "Tenés acceso de solo lectura: podés ver la calibración, pero no cambiarla.",
       "loading": "Cargando la calibración del curso",
       "retry": "Reintentar",
@@ -11470,6 +11563,9 @@
       "creating": "Creando…",
       "settingsLink": "Calibración del evaluador",
       "goFromEvaluator": "Ir a la calibración del curso",
+      "aiStatusLink": "Estado de calibración de IA",
+      "aiAlertsLink": "Alertas de IA",
+      "aiLinksAria": "Gobierno de IA del curso",
       "tabs": {
         "calibration": "Calibración",
         "rubric": "Rúbrica",
@@ -11935,7 +12031,6 @@
         "link": "Packs de rúbrica",
         "title": "Packs de rúbrica",
         "intro": "Un pack es una rúbrica con dimensiones propias en lugar de las cinco institucionales. Se publica junto con un Golden Set que puntúe cada dimensión.",
-        "back": "Volver a los packs",
         "createTitle": "Nuevo pack",
         "create": "Crear pack",
         "listTitle": "Packs del curso",
@@ -12065,6 +12160,9 @@
       "name": "Nombre del grupo",
       "saving": "Guardando...",
       "save": "Guardar cambios"
+    },
+    "tabs": {
+      "ARCHIVED": "Archivados"
     }
   },
   "attemptLaunch": {
@@ -13384,7 +13482,15 @@
     },
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
-    "pageHeading": "Unidad del roadmap"
+    "pageHeading": "Unidad del roadmap",
+    "cameraModes": {
+      "third": "3ª Persona",
+      "first": "1ª Persona",
+      "free": "Libre"
+    },
+    "cameraLabel": "Cámara",
+    "castleBackWorlds": "Volver al Archipiélago",
+    "castleBackCourses": "Volver a Mis Cursos"
   },
   "roadmapLabels": {
     "biome": {
@@ -13441,7 +13547,9 @@
       "unknown": "No disponible por ahora",
       "unit_prerequisite_pending": "Te falta completar una unidad anterior",
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
-      "challenge_unavailable": "El desafío de este nodo ya no está disponible"
+      "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+      "date_restricted": "Se habilita el {{ date }}",
+      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}"
     },
     "material": {
       "FILE": "Archivo",
@@ -13605,8 +13713,12 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "courseOverviewSub": "Estructura del curso y grafo curricular",
+    "collapsedUnitPill": "＋{{ n }} nodos (Plegada)",
     "expandAll": "Expandir todo",
     "collapseAll": "Colapsar todo",
+    "cancelConnect": "Cancelar el modo conexión",
+    "closePanel": "Cerrar el panel",
     "mapOf": "Mapa de {{ name }}",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
@@ -13637,7 +13749,48 @@
     "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
     "legendUnits": "Unidad → nodo (contención)",
     "legendPrereq": "Prerequisito entre nodos",
-    "legendNode": "Nodo"
+    "legendNode": "Nodo",
+    "edgeTypes": {
+      "REQUIRES": "Requiere",
+      "RECOMMENDS": "Recomienda",
+      "BELONGS_TO": "Pertenece a",
+      "PART_OF": "Parte de",
+      "RELATED_TO": "Relacionado con"
+    },
+    "hiddenEdge": "(oculta)",
+    "minimap": "Minimapa",
+    "fit": "Encuadrar",
+    "connect": "Unir",
+    "connecting": "Modo Unir: seleccioná el nodo destino (Enter para confirmar, Esc para cancelar)",
+    "connected": "Relación creada con éxito",
+    "cannotConnect": "No se pueden conectar estos nodos",
+    "cycleError": "No se puede crear la relación: formaría un ciclo",
+    "deleteEdge": "Eliminar relación",
+    "edgeDetails": "Detalle de la relación",
+    "edgeSource": "Origen",
+    "edgeTarget": "Destino",
+    "edgeType": "Tipo de relación",
+    "edgeLabel": "Etiqueta",
+    "shortcuts": "Atajos de teclado",
+    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom",
+    "viewPath": "Camino de aprendizaje",
+    "viewGraph": "Grafo de autor",
+    "nextStepTitle": "Tu próximo paso",
+    "continueButton": "Continuar",
+    "startActivity": "Iniciar actividad",
+    "statusLocked": "Bloqueado",
+    "statusAvailable": "Disponible",
+    "statusInProgress": "En curso",
+    "statusCompleted": "Completado",
+    "requiresPrefix": "Requiere:",
+    "emptyUnitNotice": "Sin nodos todavía",
+    "emptyUnitStudent": "Aún no empezaste esta unidad · Empezar",
+    "shortcutsButton": "Atajos de teclado",
+    "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
+    "legendMandatory": "Obligatoria",
+    "legendRecommended": "Recomendada",
+    "nodesBadgeLabel": "{{ n }} nodos",
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -13870,7 +14023,7 @@
     "unavailable": "No disponible",
     "challengeUnavailable": "Desafío dado de baja: elegí otro",
     "available": "Disponible",
-    "mandatory": "Obligatoria",
+    "mandatory": "Obligatorio",
     "optional": "Opcional",
     "material": "Material: {{ label }}",
     "xp": "{{ label }} · {{ xp }} XP",
@@ -14464,7 +14617,6 @@
       "status": "Página {{ page }} de {{ total }}"
     },
     "editor": {
-      "backToBank": "Volver al banco de preguntas",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
       "version": "v{{ number }} de {{ total }}",
@@ -14681,8 +14833,7 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "generate": "Generar con IA",
-    "corrections": "Corrección pendiente",
-    "back": "Catálogo de desafíos"
+    "corrections": "Corrección pendiente"
   },
   "desktopOnly": {
     "title": "Requiere una computadora",
@@ -15696,7 +15847,6 @@
     "noun": "intentos",
     "loadingAttempts": "Cargando intentos de los alumnos...",
     "filterResultsAnnouncement": "{{ count }} intentos encontrados",
-    "backToCatalog": "Volver al catálogo",
     "courseLabel": "Curso",
     "challengeIdLabel": "ID del desafío",
     "filtersLabel": "Filtros y búsqueda de intentos",
@@ -15912,6 +16062,21 @@
       "noun": "alertas"
     }
   },
+  "breadcrumb": {
+    "profile": "Perfil",
+    "attendanceQr": "Código QR",
+    "attendanceHistory": "Historial",
+    "manage": "Gestión",
+    "offer": "Oferta",
+    "goal": "Meta",
+    "courseBuilder": "Constructor del curso",
+    "badge": "Insignia",
+    "whitelistRequest": "Solicitar lista blanca",
+    "survey": "Responder encuesta",
+    "iaAlerts": "Alertas de IA",
+    "iaCalibration": "Calibración del curso",
+    "notificationTriggers": "Disparadores de notificaciones"
+  },
   "surveys": {
     "header": {
       "institution": "Universidad Tecnológica Nacional",
@@ -16003,5 +16168,9 @@
       "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
       "retry": "Reintentar verificación"
     }
+  },
+  "npcDialogue": {
+    "talkWith": "Charla con {{ name }}",
+    "close": "Esc ✕"
   }
 }

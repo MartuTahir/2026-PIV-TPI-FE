@@ -11,15 +11,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericIcon,
   GenericPageLoading,
   GenericText,
 } from '@2026-p4-fe/ui';
@@ -53,6 +50,7 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * The teacher evidence panel container (DSH-001, DSH-007). It resolves the panel
@@ -65,13 +63,11 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
   providers: [EvidenceTimelineSnapshot],
   host: { '[attr.data-shell-panel]': "selectedItem() ? 'right' : null" },
   imports: [
+    BackLinkComponent,
     GenericButton,
-    GenericButtonStyle,
-    RouterLink,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericIcon,
     GenericPageLoading,
     GenericText,
     TPipe,
@@ -81,17 +77,11 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
   ],
   template: `
     @if (cohortId() && studentId() && challengeId()) {
-      <a
-        genericButton
-        variant="ghost"
-        size="sm"
-        class="evidence-back"
-        [routerLink]="['/courses', cohortId(), 'grades']"
+      <app-back-link
+        [to]="['/courses', cohortId(), 'grades']"
         [queryParams]="{ studentId: studentId(), challengeId: challengeId() }"
-      >
-        <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
-        <span>{{ 'courses.grades.breakdown.backToStudent' | t }}</span>
-      </a>
+        [label]="'courses.grades.breakdown.backToStudent' | t"
+      />
     }
     <generic-page-loading
       [title]="'evidencePanel.loading' | t"
@@ -215,13 +205,6 @@ import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
       flex-direction: column;
       gap: var(--page-gap);
       width: 100%;
-    }
-    .evidence-back {
-      gap: var(--space-2);
-      margin-block-end: var(--space-5);
-      max-width: 100%;
-      white-space: normal;
-      text-align: start;
     }
     .evidence-page__timeline {
       min-width: 0;

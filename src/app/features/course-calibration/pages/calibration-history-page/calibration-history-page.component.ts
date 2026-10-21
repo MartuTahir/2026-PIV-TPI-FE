@@ -11,7 +11,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -72,7 +71,6 @@ const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—'
 @Component({
   selector: 'app-calibration-history-page',
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -116,9 +114,6 @@ export class CalibrationHistoryPageComponent {
     return courseId ? { courseId, page: this.page(), size: this.pageSize } : undefined;
   });
 
-  readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=calibration`,
-  );
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);
   /** How many pages the whole history has: the state filter only sees the one on screen. */

@@ -17,8 +17,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -113,7 +111,6 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     TPipe,
     ChallengeMarketplaceCardComponent,
     ChallengeMarketplacePreviewComponent,
-    GenericBreadcrumb,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -216,13 +213,6 @@ export class ChallengeMarketplacePageComponent {
     return [
       { value: 'ALL', label: this.i18n.t('challengeMarketplace.allDifficulties') },
       ...MARKETPLACE_DIFFICULTIES.map(value => ({ value, label: this.difficultyLabel(value) })),
-    ];
-  });
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('challengeMarketplace.catalog') },
-      { id: 'marketplace', label: this.i18n.t('challengeMarketplace.breadcrumb') },
     ];
   });
   readonly errorKey = computed(() =>
@@ -512,12 +502,6 @@ export class ChallengeMarketplacePageComponent {
     }
     return 'challengeMarketplace.copy.generic';
   });
-
-  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'catalog') {
-      void this.router.navigate(['/challenges']);
-    }
-  }
 
   /** Opens the read-only preview for the selected marketplace item. */
   openPreview(challenge: MarketplaceChallenge): void {

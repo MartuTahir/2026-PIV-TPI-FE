@@ -14,7 +14,6 @@ import { Router } from '@angular/router';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -50,6 +49,7 @@ import {
   RUBRIC_TEMPLATES_PATH,
   TEMPLATE_NAME_MAX,
 } from '../rubric-templates-page/rubric-templates-page.component';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Editor of an institutional rubric template (`/admin/llm/golden-set/rubric-templates/:id`).
@@ -63,7 +63,7 @@ import {
 @Component({
   selector: 'app-rubric-template-editor-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
