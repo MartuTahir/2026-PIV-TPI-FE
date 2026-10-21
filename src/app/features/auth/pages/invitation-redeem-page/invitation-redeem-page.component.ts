@@ -152,7 +152,7 @@ export class InvitationRedeemPageComponent implements OnInit {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, this.i18n.t('invitation.redeem.submitFailed')),
+          invitationErrorMessage(error, this.i18n.t('invitation.redeem.submitFailed'), this.i18n),
         );
       },
     });

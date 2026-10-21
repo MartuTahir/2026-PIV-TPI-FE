@@ -8305,6 +8305,7 @@
       "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página.",
       "creatingAccount": "Creando cuenta",
       "createAccount": "Crear mi cuenta",
+      "emailNotWhitelisted": "Tu email no pertenece a un dominio habilitado. Podés registrarte con un email de: {{ domains }}.",
       "submitFailed": "No pudimos completar el registro. Probá de nuevo."
     },
     "verify": {
