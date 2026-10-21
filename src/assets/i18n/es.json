@@ -16923,6 +16923,9 @@
     }
   },
   "community": {
+    "markdown": {
+      "opensInNewTab": "(se abre en una pestaña nueva)"
+    },
     "title": "Comunidad",
     "backToCohort": "Volver a la cohorte",
     "askQuestion": "Preguntar",
