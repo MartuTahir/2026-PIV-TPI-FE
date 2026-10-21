@@ -38,11 +38,9 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
-import { registerAutoGradingPreviewMock } from './auto-grading-preview-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
-import { registerSandboxDryRunMock } from './sandbox-dry-run-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
@@ -737,14 +735,6 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
-// --- Sandbox dry-run (HU-9.2-T8): try the grading config on the model solution --------
-registerSandboxDryRunMock(app, { requireSession });
-// Authoring page that hosts the dry-run: only with AUTO_GRADING_PREVIEW_MOCK=1. Its routes live under
-// /api/practical-challenge/ like PRACTICAL_LAUNCH_MOCK's, so do not set both flags together.
-if (process.env.AUTO_GRADING_PREVIEW_MOCK === '1') {
-  registerAutoGradingPreviewMock(app, { requireSession });
-}
-
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });

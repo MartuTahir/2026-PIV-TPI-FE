@@ -179,3 +179,4 @@ sentConfigHash, result, error, startedAt }`; methods `start()`, `resume()`, `res
   - "Pruebas: 0" in the preview is not a mock bug: `applyGradingYaml` reads only the profile and the
     limits; suites → cards is HU-8.3-T13. The preview doc now says to add a card by hand.
   - GREEN: `auto-grading` plus `dictionaries.spec`, 26 files, 312 tests. `check:fast` OK.
+- L-keep-local (21/10/2026, user decision): the local preview setup (`preview` configuration in `angular.json`, `environment.preview.ts`, the `dryRunFixture` flag, the fictional dry-run target and the mocks under `mock-server/`) is NOT part of develop. The L7 steps above describe a setup that lives only in the local working copy. `DRY_RUN_TARGET` now defaults to the resolver that knows no challenge, so the button stays disabled with its reason until G05 defines the data.
