@@ -7,6 +7,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   CohortCommunity,
   CohortMe,
+  CreateForumRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
@@ -15,6 +16,7 @@ import {
   ReportPageQuery,
   ReportTargetType,
   ResolveReportRequest,
+  UpdateForumRequest,
 } from './community.models';
 
 const COMMUNITY_BASE = '/community';
@@ -31,6 +33,12 @@ const TARGET_SEGMENT: Record<ReportTargetType, string> = {
  * auth interceptor must not raise its own toast on top of that message.
  */
 const INLINE_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+
+/**
+ * Forum mutations report their failure inline (field errors, read-only notice), so the global
+ * error toast of the auth interceptor would only duplicate it.
+ */
+const forumMutationContext = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * Service providing HTTP operations for the cohort community feature.
@@ -60,6 +68,29 @@ export class CommunityService {
    */
   getForums(cohortId: string): Observable<Forum[]> {
     return this.http.get<Forum[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/forums`);
+  }
+
+  /**
+   * Creates an official forum in the cohort community. The caller refetches the list afterwards
+   * because the server owns the ordering (display_order, title, id).
+   */
+  createForum(cohortId: string, request: CreateForumRequest): Observable<Forum> {
+    return this.http.post<Forum, CreateForumRequest>(
+      `${COMMUNITY_BASE}/cohorts/${cohortId}/forums`,
+      request,
+      { context: forumMutationContext() },
+    );
+  }
+
+  /**
+   * Partially updates a forum (title, description, display order) or archives / restores it.
+   */
+  updateForum(forumId: string, request: UpdateForumRequest): Observable<Forum> {
+    return this.http.patch<Forum, UpdateForumRequest>(
+      `${COMMUNITY_BASE}/forums/${forumId}`,
+      request,
+      { context: forumMutationContext() },
+    );
   }
 
   /**

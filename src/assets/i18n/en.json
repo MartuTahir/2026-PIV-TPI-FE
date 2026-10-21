@@ -89,7 +89,9 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
-      "community-read-only": "This community is archived and is in read-only mode."
+      "community-read-only": "This community is archived and is in read-only mode.",
+      "not-found": "We could not find what you were looking for.",
+      "bad-request": "We could not process the request. Check the data and try again."
     }
   },
   "core": {
@@ -17452,6 +17454,107 @@
         "server": "The server had a problem and the assignment is still active. Try again in a while.",
         "contract": "This version of the app cannot revoke moderators on the server. Reload the page; if it keeps happening, tell the team.",
         "unexpected": "Something unexpected stopped revoking the assignment. Reload the page and try again; if it keeps happening, tell the team."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Check the forum data and try again.",
+        "field": {
+          "title": "Check the title: it must be 1 to 150 characters long with some content.",
+          "description": "Check the description: it contains characters that cannot be saved.",
+          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+        },
+        "readOnly": "This community is archived and read-only: forums cannot be created or edited.",
+        "forbidden": "You do not have permission to create or edit forums in this cohort.",
+        "notFound": "We could not find the forum or the community. Reload the page and try again.",
+        "unavailable": "The community service is not available right now. Try again in a few minutes.",
+        "unknown": "We could not save the forum. Try again."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Title",
+            "hint": "Required. Up to {{ max }} characters."
+          },
+          "description": {
+            "label": "Description (optional)"
+          },
+          "displayOrder": {
+            "label": "Order",
+            "hint": "Shown from lowest to highest. Forums with the same number are sorted alphabetically."
+          }
+        },
+        "order": {
+          "decrease": "Lower the order number: the forum moves earlier",
+          "increase": "Raise the order number: the forum moves later"
+        },
+        "preview": {
+          "title": "How the selector will look",
+          "position": "Position {{ position }} of {{ total }}",
+          "thisForum": "This forum",
+          "archived": "Archived",
+          "untitled": "Untitled",
+          "moreBefore": "… {{ count }} more before",
+          "moreAfter": "… {{ count }} more after"
+        },
+        "summary": {
+          "title": "Review these fields to be able to save"
+        },
+        "actions": {
+          "cancel": "Cancel",
+          "create": "Create forum",
+          "creating": "Creating…",
+          "save": "Save changes",
+          "saving": "Saving…"
+        },
+        "errors": {
+          "title": {
+            "required": "Enter a title for the forum.",
+            "tooLong": "The title can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The title has a character that cannot be saved. Delete it and try again."
+          },
+          "description": {
+            "tooLong": "The description can have up to {{ max }} characters. Shorten it to continue.",
+            "invalidCharacter": "The description has a character that cannot be saved. Delete it and try again."
+          },
+          "displayOrder": {
+            "invalid": "Enter a whole number, 0 or higher. If you leave it empty, 0 is used."
+          }
+        }
+      },
+      "selector": {
+        "archivedTab": "{{ title }} (archived)"
+      },
+      "actions": {
+        "create": "New forum",
+        "menuLabel": "Actions for forum {{ title }}",
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore",
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+      },
+      "sectionLabel": "Community forums",
+      "archivedBadge": "Archived",
+      "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
+      "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
+      "toast": {
+        "created": "Forum \"{{ title }}\" created.",
+        "updated": "Forum \"{{ title }}\" updated.",
+        "archived": "Forum \"{{ title }}\" archived.",
+        "restored": "Forum \"{{ title }}\" restored."
+      },
+      "drawer": {
+        "createTitle": "New forum",
+        "createSubtitle": "Forums group the questions of the cohort.",
+        "editTitle": "Edit forum",
+        "editSubtitle": "Change the title, the description or the place it takes in the selector.",
+        "close": "Close without saving"
+      },
+      "archiveConfirm": {
+        "title": "Archive this forum?",
+        "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
+        "confirm": "Archive",
+        "cancel": "Cancel"
       }
     }
   },
