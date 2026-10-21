@@ -1,7 +1,8 @@
 <section class="admin-audit-page">
-  <header class="page-header">
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <header class="title-row">
     <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
-    <p class="page-description">{{ 'admin.backoffice.audit.page.description' | t }}</p>
+    <app-help-hint [topic]="help.overview" />
   </header>
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)">

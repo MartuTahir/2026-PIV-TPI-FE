@@ -57,6 +57,21 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     expect(page.textContent).toContain('Ajuste de la cátedra');
   });
 
+  it('withEntry_explainsBeforeAndAfterBesideItsHeadingNotInsideIt', () => {
+    // GIVEN / WHEN
+    const page = render(CHANGE);
+
+    // THEN: one help, named after its topic, and outside every heading
+    const triggers = Array.from(
+      page.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Antes y después',
+    ]);
+    expect(triggers[0].closest('h1, h2, h3, h4, [role="heading"]')).toBeNull();
+    expect(page.textContent).toContain('Antes y después');
+  });
+
   it('entryWithoutValues_saysItCarriesNoDetail', () => {
     // GIVEN an entry from a backend that predates the before/after (BE #215)
     const entry: AuditEntry = { ...CHANGE, oldValue: null, newValue: null, payload: null };
@@ -67,6 +82,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     // THEN
     expect(page.querySelector('app-audit-diff')).toBeNull();
     expect(page.textContent).toContain('Esta entrada no trae el detalle del cambio.');
+    expect(page.querySelector('app-help-hint')).toBeNull();
   });
 
   describe('trace', () => {
