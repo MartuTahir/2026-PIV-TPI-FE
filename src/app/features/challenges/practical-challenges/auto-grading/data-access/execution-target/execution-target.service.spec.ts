@@ -33,7 +33,7 @@ describe('ExecutionTargetService', () => {
   it('getAsksForTheAssignmentOfTheScopeWithTheQueryKeysOfTheSandbox', () => {
     service.get(SCOPE).subscribe();
 
-    const [url, options] = http.get.mock.calls[0];
+    const [url, options] = http.get.mock.calls[0] as [string, unknown];
     expect(url).toBe(`${SANDBOX_API_PATH}/grading/targets/assignment`);
     expect((options as { params: unknown }).params).toEqual({
       tests_repo: 'org/repo',
@@ -45,7 +45,7 @@ describe('ExecutionTargetService', () => {
   it('assignPutsTheScopeAndTheTargetId', () => {
     service.assign(SCOPE, 7).subscribe();
 
-    const [url, body, options] = http.put.mock.calls[0];
+    const [url, body, options] = http.put.mock.calls[0] as [string, unknown, unknown];
     expect(url).toBe(`${SANDBOX_API_PATH}/grading/targets/assignment`);
     expect(body).toEqual({ testsRepo: 'org/repo', testsPath: 'tests', targetId: 7 });
     expect(contextOf(options)?.get(SKIP_ERROR_TOAST)).toBe(true);
