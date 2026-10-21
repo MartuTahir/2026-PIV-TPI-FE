@@ -66,9 +66,11 @@
             <h5 id="heading-gamif-a">{{ 'admin.teacherPanel.comparator.gamification' | t }}</h5>
             @if (
               studentA()!.level !== null ||
-              studentA()!.lives !== null ||
+              (studentA()!.lives !== null && studentA()!.maxLives !== null) ||
               studentA()!.coins !== null ||
-              studentA()!.currentXp !== null
+              (studentA()!.currentXp !== null &&
+                studentA()!.levelXp !== null &&
+                studentA()!.level !== null)
             ) {
               <div class="gamif-metrics">
                 @if (studentA()!.level !== null) {
@@ -77,7 +79,7 @@
                 @if (studentA()!.coins !== null) {
                   <generic-coin-counter [count]="studentA()!.coins!" size="md" />
                 }
-                @if (studentA()!.lives !== null) {
+                @if (studentA()!.lives !== null && studentA()!.maxLives !== null) {
                   <div
                     class="hearts-row"
                     [attr.aria-label]="
@@ -187,9 +189,11 @@
             <h5 id="heading-gamif-b">{{ 'admin.teacherPanel.comparator.gamification' | t }}</h5>
             @if (
               studentB()!.level !== null ||
-              studentB()!.lives !== null ||
+              (studentB()!.lives !== null && studentB()!.maxLives !== null) ||
               studentB()!.coins !== null ||
-              studentB()!.currentXp !== null
+              (studentB()!.currentXp !== null &&
+                studentB()!.levelXp !== null &&
+                studentB()!.level !== null)
             ) {
               <div class="gamif-metrics">
                 @if (studentB()!.level !== null) {
@@ -198,7 +202,7 @@
                 @if (studentB()!.coins !== null) {
                   <generic-coin-counter [count]="studentB()!.coins!" size="md" />
                 }
-                @if (studentB()!.lives !== null) {
+                @if (studentB()!.lives !== null && studentB()!.maxLives !== null) {
                   <div
                     class="hearts-row"
                     [attr.aria-label]="

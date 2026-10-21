@@ -95,9 +95,9 @@
 
       @if (
         student.level !== null ||
-        student.lives !== null ||
+        (student.lives !== null && student.maxLives !== null) ||
         student.coins !== null ||
-        student.currentXp !== null
+        (student.currentXp !== null && student.levelXp !== null && student.level !== null)
       ) {
         <section class="block wide" aria-labelledby="detail-gamification">
           <h3 id="detail-gamification">
@@ -110,13 +110,13 @@
             @if (student.coins !== null) {
               <generic-coin-counter [count]="student.coins!" size="md" />
             }
-            @if (student.lives !== null) {
+            @if (student.lives !== null && student.maxLives !== null) {
               <div
                 class="lives-badge-container"
                 [attr.aria-label]="
                   student.lives +
                   ' de ' +
-                  (student.maxLives ?? 5) +
+                  student.maxLives +
                   ' ' +
                   ('admin.teacherPanel.detail.livesSuffix' | t)
                 "
@@ -132,7 +132,7 @@
                   }
                 </div>
                 <span class="muted">
-                  {{ student.lives }}/{{ student.maxLives ?? 5 }}
+                  {{ student.lives }}/{{ student.maxLives }}
                   {{ 'admin.teacherPanel.detail.livesSuffix' | t }}
                 </span>
               </div>

@@ -580,6 +580,43 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(dialog()?.querySelector('#detail-gamification')).toBeNull();
   });
 
+  it('gamification_whenLivesProvidedWithoutMaxLives_doesNotRenderLivesBadge', () => {
+    // GIVEN: lives is present, but maxLives is null (not provided by backend)
+    show(
+      student({
+        level: 2,
+        currentXp: null,
+        levelXp: null,
+        lives: 3,
+        maxLives: null,
+        livesHearts: [],
+        coins: null,
+      }),
+    );
+
+    // THEN: level badge renders, but lives badge does not assume a default of 5
+    expect(dialog()?.querySelector('#detail-gamification')).not.toBeNull();
+    expect(dialog()?.querySelector('.lives-badge-container')).toBeNull();
+  });
+
+  it('gamification_whenNonDefaultMaxLivesProvided_rendersExactPoolFromBackend', () => {
+    // GIVEN: PAR-12 configured with maxLives = 3
+    show(
+      student({
+        lives: 2,
+        maxLives: 3,
+        livesHearts: [{ filled: true }, { filled: true }, { filled: false }],
+      }),
+    );
+
+    // THEN
+    const badge = dialog()?.querySelector('.lives-badge-container');
+    expect(badge).not.toBeNull();
+    expect(badge?.getAttribute('aria-label')).toBe('2 de 3 vidas');
+    expect(badge?.textContent).toContain('2/3');
+    expect(badge?.querySelectorAll('.detail-heart').length).toBe(3);
+  });
+
   it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {
     // GIVEN
     show(student());

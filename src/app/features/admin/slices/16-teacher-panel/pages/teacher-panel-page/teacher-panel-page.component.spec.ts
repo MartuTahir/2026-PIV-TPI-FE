@@ -2861,7 +2861,14 @@ describe('TeacherPanelPageComponent', () => {
       await answer(
         panel({
           students: [
-            student({ studentId: 'green-01', riskLevel: 'GREEN', level: 2, coins: 50, lives: 4 }),
+            student({
+              studentId: 'green-01',
+              riskLevel: 'GREEN',
+              level: 2,
+              coins: 50,
+              lives: 4,
+              maxLives: 5,
+            }),
             student({
               studentId: 'red-0001',
               riskLevel: 'RED',
@@ -2870,8 +2877,16 @@ describe('TeacherPanelPageComponent', () => {
               level: 1,
               coins: 20,
               lives: 3,
+              maxLives: 5,
             }),
-            student({ studentId: 'yellow01', riskLevel: 'YELLOW', level: 3, coins: 80, lives: 5 }),
+            student({
+              studentId: 'yellow01',
+              riskLevel: 'YELLOW',
+              level: 3,
+              coins: 80,
+              lives: 5,
+              maxLives: 5,
+            }),
           ],
         }),
       );

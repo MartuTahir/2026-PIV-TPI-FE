@@ -375,14 +375,17 @@ describe('toStudentRows', () => {
     expect(row.challengeHistory).toEqual([]);
   });
 
-  it('toStudentRows_gamification_derivesLevelFromAuthoritativeCurve_whenOnlyXpProvided', () => {
-    // GIVEN: 1500 total XP corresponds to Level 3 on PAR-09 LEVEL_CURVE [0, 500, 1200, 2200, ...] (1500 - 1200 = 300 currentXp, 1000 levelXp)
-    const [row] = toStudentRows([student({ currentXp: 1500 })], identities());
+  it('toStudentRows_gamification_doesNotDeriveOrDefault_whenLevelOrMaxLivesOmitted', () => {
+    // GIVEN: currentXp provided without level/levelXp, and lives provided without maxLives
+    const [row] = toStudentRows([student({ currentXp: 1500, lives: 3 })], identities());
 
-    // THEN
-    expect(row.level).toBe(3);
-    expect(row.currentXp).toBe(300);
-    expect(row.levelXp).toBe(1000);
+    // THEN: no hardcoded curve derivation or default maxLives (PAR-09 and PAR-12 are configurable)
+    expect(row.level).toBeNull();
+    expect(row.currentXp).toBe(1500);
+    expect(row.levelXp).toBeNull();
+    expect(row.lives).toBe(3);
+    expect(row.maxLives).toBeNull();
+    expect(row.livesHearts).toEqual([]);
   });
 
   it('toStudentRows_gamification_preservesExplicitGamificationStats_whenProvided', () => {
@@ -1240,8 +1243,8 @@ describe('buildStudentActions', () => {
     expect(passAction?.detail).toBe('Suma XP y recompensas en el curso.');
   });
 
-  it('buildStudentActions_whenChallengesPassedOmitted_fallsBackToPassedAttempts', () => {
-    // GIVEN: challenges_passed omitted, passed is 2
+  it('buildStudentActions_whenChallengesPassedOmitted_doesNotInferChallengesFromAttempts', () => {
+    // GIVEN: only the number of approved attempts is available
     const summary = student({
       attempts: 5,
       passed: 2,
@@ -1253,8 +1256,7 @@ describe('buildStudentActions', () => {
     const actions = buildStudentActions(summary, 'Test Student');
 
     // THEN
-    const passAction = actions.find(a => a.id === 'act-pass-stu-1');
-    expect(passAction?.action).toBe('Aprobó 2 desafíos');
+    expect(actions.find(action => action.id === 'act-pass-stu-1')).toBeUndefined();
   });
 
   it('buildStudentActions_withI18nInEnglish_localizesAllStrings', () => {

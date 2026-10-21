@@ -154,37 +154,6 @@ export interface HeartLifeView {
   filled: boolean;
 }
 
-/** Base maximum lives per student (as defined in PAR-12). */
-export const DEFAULT_MAX_LIVES = 5;
-
-/** Experience required per level. */
-export const XP_PER_LEVEL = 500;
-
-/**
- * PAR-09 level curve: accumulated XP needed to reach each level (index 0 = level 1),
- * as published in the Backoffice contract (CONTRATO_T10_BACKOFFICE).
- */
-export const LEVEL_CURVE: readonly number[] = [
-  0, 500, 1200, 2200, 3500, 5200, 7300, 9800, 13000, 17000,
-];
-
-/** Level, XP inside it and XP it spans for an accumulated `totalXp`. */
-export function levelFromXp(totalXp: number): {
-  level: number;
-  currentXp: number;
-  levelXp: number;
-} {
-  const level = Math.max(LEVEL_CURVE.filter(required => totalXp >= required).length, 1);
-  const start = LEVEL_CURVE[level - 1];
-  const next = LEVEL_CURVE[level];
-  const currentXp = Math.max(totalXp - start, 0);
-  return {
-    level,
-    currentXp,
-    levelXp: next === undefined ? Math.max(currentXp, 1) : next - start,
-  };
-}
-
 /** Builds an array of filled and empty hearts matching lives and maxLives. */
 export function buildHeartLives(lives: number, maxLives: number): HeartLifeView[] {
   const total = Math.max(1, maxLives);
@@ -251,7 +220,7 @@ export function buildStudentActions(
 ): StudentActionItem[] {
   const actions: StudentActionItem[] = [];
 
-  const challengesPassed = student.challenges_passed ?? student.challengesPassed ?? student.passed;
+  const challengesPassed = student.challenges_passed ?? student.challengesPassed ?? 0;
 
   if (challengesPassed > 0) {
     const actionText = i18n
@@ -358,22 +327,15 @@ export function toStudentRows(
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
     const factorList = describeRiskFactors(student.riskFactors);
-    // Gamification fields: only use verified contract values or authoritatively derive from LEVEL_CURVE.
-    // Never fabricate arbitrary balances or fake step calculations when omitted by the backend.
+    // Gamification fields: only use verified contract values provided by the backend.
+    // Never fabricate arbitrary balances or fallback curves when omitted by the backend.
     const lives = student.lives ?? null;
-    const maxLives = student.maxLives ?? (lives !== null ? DEFAULT_MAX_LIVES : null);
+    const maxLives = student.maxLives ?? null;
     const livesHearts = lives !== null && maxLives !== null ? buildHeartLives(lives, maxLives) : [];
 
-    let level: number | null = student.level ?? null;
-    let currentXp: number | null = student.currentXp ?? null;
-    let levelXp: number | null = student.levelXp ?? null;
-
-    if (level === null && currentXp !== null) {
-      const derived = levelFromXp(currentXp);
-      level = derived.level;
-      currentXp = derived.currentXp;
-      levelXp = derived.levelXp;
-    }
+    const level: number | null = student.level ?? null;
+    const currentXp: number | null = student.currentXp ?? null;
+    const levelXp: number | null = student.levelXp ?? null;
 
     const coins = student.coins ?? null;
     const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name, i18n);
