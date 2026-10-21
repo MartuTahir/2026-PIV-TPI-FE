@@ -14240,7 +14240,7 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
-    "unitMissing": "This section is not a roadmap unit yet. Sync the units from the roadmap editor and try again.",
+    "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",

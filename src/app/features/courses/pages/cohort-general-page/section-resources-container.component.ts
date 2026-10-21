@@ -81,7 +81,7 @@ export class SectionResourcesContainerComponent {
   private readonly store = inject(RoadmapStore, { optional: true });
 
   /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  private readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>

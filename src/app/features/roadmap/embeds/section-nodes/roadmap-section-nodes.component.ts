@@ -1124,11 +1124,15 @@ export class RoadmapSectionNodesComponent {
         filter(s => s.status !== 'syncing'),
         take(1),
       )
-      .subscribe(() => {
+      .subscribe(sync => {
         this.ensuringUnit.set(false);
         const synced = this.unit();
         if (synced) onReady(synced);
-        else this.feedback.error(this.i18n.t('roadmapNodes.unitMissing'));
+        // A failed sync says why; a sync that went through just has no unit with this name.
+        else
+          this.feedback.error(
+            sync.status === 'error' ? sync.message : this.i18n.t('roadmapNodes.unitMissing'),
+          );
       });
   }
 

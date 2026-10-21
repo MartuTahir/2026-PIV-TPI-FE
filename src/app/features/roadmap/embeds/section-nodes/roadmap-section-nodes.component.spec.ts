@@ -1319,6 +1319,23 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(store().syncSections).toHaveBeenCalledTimes(2);
   });
 
+  it('shows why the sync failed instead of saying the section is not a unit', () => {
+    const fixture = mount('Sección con sync caída');
+    holdSync();
+    const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+    fixture.componentInstance.addChallenge();
+    (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })._sectionSync.set({
+      status: 'error',
+      message: 'Courses no responde',
+      retryable: true,
+    });
+    fixture.detectChanges();
+
+    expect(errorToast).toHaveBeenCalledWith('Courses no responde');
+    expect(fixture.componentInstance.editing()).toBeNull();
+  });
+
   /**
    * Leaves the id of a challenge authored from the first unit's editor in the history state, and
    * has the Motor answer it with that status.

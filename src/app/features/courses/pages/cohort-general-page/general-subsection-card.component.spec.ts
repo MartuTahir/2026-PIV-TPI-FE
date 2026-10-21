@@ -120,6 +120,13 @@ describe('GeneralSubsectionCardComponent', () => {
     ]);
   });
 
+  it('offers no challenge entry while no roadmap unit carries the subsection name', () => {
+    expect(fixture.componentInstance.contentActionItems(true, false).map(item => item.id)).toEqual([
+      'add-resource',
+      'add-subsection',
+    ]);
+  });
+
   it('creates a challenge or attaches an existing one from the subsection menu', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
