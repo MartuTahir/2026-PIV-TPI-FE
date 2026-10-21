@@ -1,0 +1,263 @@
+<div class="thread-page-container">
+  <!-- Back navigation without full page reload -->
+  <div class="navigation-bar">
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      [routerLink]="['/courses', cohortId(), 'community']"
+      [attr.aria-label]="'community.thread.back' | t"
+    >
+      <generic-icon name="arrow-left" [size]="16" />
+      <span>{{ 'community.thread.back' | t }}</span>
+    </a>
+  </div>
+
+  @if (isLoading()) {
+    <generic-card>
+      <generic-skeleton [lines]="5" />
+    </generic-card>
+  } @else if (error()) {
+    <generic-card>
+      <generic-empty-state
+        [title]="'community.errorState.title' | t"
+        [description]="'community.errorState.description' | t"
+      >
+        <button genericButton variant="primary" size="md" (click)="loadThread()">
+          {{ 'community.errorState.retry' | t }}
+        </button>
+      </generic-empty-state>
+    </generic-card>
+  } @else if (post(); as postData) {
+    <!-- Question Section (Reddit-style card) -->
+    <article class="thread-card question-card" [class.is-deleted]="postData.isDeleted">
+      <header class="card-header">
+        <div class="author-info">
+          <generic-avatar
+            size="md"
+            [name]="postData.author.displayName || postData.author.userId"
+            [src]="postData.author.avatarUrl || ''"
+          />
+          <div class="author-meta">
+            <span class="author-name">
+              {{ postData.author.displayName || postData.author.userId }}
+            </span>
+            <time class="meta-date" [attr.datetime]="postData.createdAt">
+              {{ postData.createdAt | date: 'short' }}
+            </time>
+          </div>
+        </div>
+        <div class="header-badges">
+          @if (postData.isFeatured) {
+            <generic-badge tone="gold" size="sm">
+              {{ 'community.thread.badgeFeatured' | t }}
+            </generic-badge>
+          }
+          @if (postData.isTeacherValidated) {
+            <generic-badge tone="primary" size="sm">
+              {{ 'community.thread.teacherValidatedBadge' | t }}
+            </generic-badge>
+          }
+          <generic-badge [tone]="statusBadgeTone(postData.status)" size="sm">
+            {{ 'community.thread.status.' + postData.status | t }}
+          </generic-badge>
+        </div>
+      </header>
+
+      <!-- Native h1 without pixel font for arcade mode compatibility -->
+      <h1 class="thread-title">{{ postData.title }}</h1>
+
+      <!-- Tags list -->
+      @if (postData.tags.length > 0) {
+        <div class="tags-row">
+          @for (tag of postData.tags; track tag.id) {
+            <generic-badge tone="neutral" size="sm">#{{ tag.name }}</generic-badge>
+          }
+        </div>
+      }
+
+      <!-- Question body content -->
+      <div class="thread-body">
+        @if (postData.isDeleted) {
+          <p class="deleted-notice">{{ 'community.thread.deletedPost' | t }}</p>
+        } @else {
+          <!-- TODO(HU-C2.2-T4): Reemplazar por componente/pipe de Markdown de Juan Cruz -->
+          <div class="markdown-content">{{ postData.contentMarkdown }}</div>
+        }
+      </div>
+
+      <!-- Action row: votes on bottom-left, comment counter -->
+      <footer class="card-footer">
+        <div class="actions-left">
+          <app-vote-buttons
+            [score]="postData.score"
+            [myVote]="postData.myVote"
+            targetType="post"
+            [targetId]="postData.id"
+            [disabled]="postData.status === 'LOCKED' || store.isReadOnly()"
+            (voteChange)="onPostVoteChanged($event)"
+          />
+          <span class="action-item comment-count">
+            <generic-icon name="chat" [size]="16" />
+            <span>{{ postData.answersCount }}</span>
+          </span>
+        </div>
+      </footer>
+    </article>
+
+    <!-- Visual divider separating question from answers list -->
+    <div class="thread-divider" role="separator"></div>
+
+    <!-- Answers Section -->
+    <section class="answers-section" aria-labelledby="answers-heading">
+      <div class="section-title-row">
+        <h2 id="answers-heading" class="section-heading">
+          {{ 'community.thread.answersCount' | t: { count: answers().length } }}
+        </h2>
+      </div>
+
+      @if (answers().length === 0) {
+        <generic-card>
+          <p class="no-answers-text">{{ 'community.thread.noAnswers' | t }}</p>
+        </generic-card>
+      } @else {
+        <div class="answers-list">
+          @for (answer of answers(); track answer.id) {
+            <article
+              class="thread-card answer-card"
+              [class.is-accepted]="answer.isAccepted"
+              [class.is-deleted]="answer.isDeleted"
+              [attr.id]="'answer-' + answer.id"
+            >
+              <header class="card-header">
+                <div class="author-info">
+                  <generic-avatar
+                    size="md"
+                    [name]="answer.author.displayName || answer.author.userId"
+                    [src]="answer.author.avatarUrl || ''"
+                  />
+                  <div class="author-meta">
+                    <span class="author-name">
+                      {{ answer.author.displayName || answer.author.userId }}
+                    </span>
+                    <time class="meta-date" [attr.datetime]="answer.createdAt">
+                      {{ answer.createdAt | date: 'short' }}
+                    </time>
+                  </div>
+                </div>
+
+                <div class="header-badges">
+                  @if (answer.isAccepted) {
+                    <generic-badge tone="success" size="sm">
+                      {{ 'community.thread.acceptedBadge' | t }}
+                    </generic-badge>
+                  }
+                  @if (answer.isTeacherValidated) {
+                    <generic-badge tone="primary" size="sm">
+                      {{ 'community.thread.teacherValidatedBadge' | t }}
+                    </generic-badge>
+                  }
+                </div>
+              </header>
+
+              <div class="thread-body">
+                @if (answer.isDeleted) {
+                  <p class="deleted-notice">{{ 'community.thread.deletedAnswer' | t }}</p>
+                } @else {
+                  <!-- TODO(HU-C2.2-T4): Reemplazar por componente/pipe de Markdown de Juan Cruz -->
+                  <div class="markdown-content">{{ answer.contentMarkdown }}</div>
+                }
+              </div>
+
+              <footer class="card-footer">
+                <div class="actions-left">
+                  <app-vote-buttons
+                    [score]="answer.score"
+                    [myVote]="answer.myVote"
+                    targetType="answer"
+                    [targetId]="answer.id"
+                    [disabled]="postData.status === 'LOCKED' || store.isReadOnly()"
+                    (voteChange)="onAnswerVoteChanged(answer.id, $event)"
+                  />
+                </div>
+
+                <div class="actions-right">
+                  @if (isAuthor() && postData.status !== 'LOCKED' && !store.isReadOnly()) {
+                    <button
+                      genericButton
+                      [variant]="answer.isAccepted ? 'secondary' : 'ghost'"
+                      size="sm"
+                      (click)="onToggleAccept(answer)"
+                    >
+                      <generic-icon name="check" [size]="16" />
+                      <span>
+                        {{
+                          (answer.isAccepted
+                            ? 'community.thread.unacceptSolution'
+                            : 'community.thread.acceptAsSolution'
+                          ) | t
+                        }}
+                      </span>
+                    </button>
+                  }
+                </div>
+              </footer>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Your Answer Section (Submission Form) -->
+    @if (postData.status === 'LOCKED') {
+      <div class="callout-wrapper">
+        <generic-callout tone="warning">
+          {{ 'community.thread.lockedNotice' | t }}
+        </generic-callout>
+      </div>
+    } @else if (store.isReadOnly()) {
+      <div class="callout-wrapper">
+        <generic-callout tone="info">
+          {{ 'community.thread.readOnlyNotice' | t }}
+        </generic-callout>
+      </div>
+    } @else if (canReply()) {
+      <section class="your-answer-section" aria-labelledby="your-answer-heading">
+        <h2 id="your-answer-heading" class="section-heading">
+          {{ 'community.thread.yourAnswerTitle' | t }}
+        </h2>
+
+        <generic-card>
+          <div class="answer-form">
+            <generic-textarea
+              [label]="'community.thread.yourAnswerTitle' | t"
+              [placeholder]="'community.thread.answerPlaceholder' | t"
+              [maxLength]="30000"
+              [showCount]="true"
+              [required]="true"
+              [disabled]="isSubmitting()"
+              [error]="answerError() ? (answerError() | t) : ''"
+              [(value)]="answerText"
+            />
+
+            <div class="form-actions">
+              <button
+                genericButton
+                variant="primary"
+                size="md"
+                (click)="onSubmitAnswer()"
+                [disabled]="isSubmitting()"
+              >
+                @if (isSubmitting()) {
+                  <span>{{ 'community.thread.submitting' | t }}</span>
+                } @else {
+                  <span>{{ 'community.thread.submitAnswer' | t }}</span>
+                }
+              </button>
+            </div>
+          </div>
+        </generic-card>
+      </section>
+    }
+  }
+</div>
