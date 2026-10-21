@@ -939,6 +939,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     window.location.reload();
   }
 
+  /** Switches to a specific camera view and saves preference. */
+  setCameraView(nextView: View): void {
+    this.setView(nextView);
+  }
+
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
     const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
@@ -973,11 +978,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (e.key === 'Escape') this.closeTalk();
       return;
     }
-    // Escape closes the topmost layer first: talk, then the inventory panel,
-    // then the shop. Guarded by state (not `return` unconditionally) so a
-    // closed layer falls through to the next one instead of swallowing the key.
+    // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
+    // layer and the HUD), then the inventory panel, contents, challenge, reading. Guarded by state
+    // (not `return` unconditionally) so a closed layer falls through to the next one instead of
+    // swallowing the key.
+    if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
+      return;
+    }
     if (e.key === 'Escape' && this.inventoryOpen()) {
       this.closeInventory();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.contentsOpen()) {
+      this.contentsOpen.set(false);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.challenge()) {
+      this.challenge.set(null);
       e.preventDefault();
       return;
     }
@@ -990,6 +1011,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Enter with the market ahead opens the shop interior, whatever HUD panel sits behind it
+    // (the contents panel stays open by default); the shop overlays it.
+    if (
+      e.key === 'Enter' &&
+      !onControl &&
+      !this.inShop() &&
+      this.nearMarket() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.enterShop();
       return;
     }
     // Same for the challenge panel: Esc leaves it, and so does Enter unless a control inside it
@@ -1018,11 +1053,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const hasModifier = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
       const camView = CAMERA_KEYS[e.code];
       if (camView && !this.inShop() && !this.reading() && !this.challenge() && !hasModifier) {
-        this.setView(camView);
+        this.setCameraView(camView);
       } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
         this.toggleEffects();
       } else if (
-        (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+        (e.key === 'e' || e.key === 'E') &&
         !this.inShop() &&
         this.nearMarket() &&
         !this.reading() &&
@@ -1030,9 +1065,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ) {
         e.preventDefault();
         this.enterShop();
-      } else if (e.key === 'Escape' && this.inShop()) {
-        e.preventDefault();
-        this.closeShop();
       }
     }
     // Last, so Enter keeps its world actions (Market) and only leaves the unit's node list when
@@ -1385,6 +1417,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         courseId: this.aid(),
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
+        challengeName: activity.name,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,

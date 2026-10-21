@@ -80,13 +80,16 @@
 
 .hud-inventory-item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: center;
+  gap: 0.4rem;
 }
 
 .hud-inventory-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   padding: 0.4rem 0.75rem;
   font-size: var(--fs-small);

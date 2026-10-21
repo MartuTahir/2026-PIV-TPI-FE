@@ -17,6 +17,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
   GenericText,
@@ -25,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
   StudentCourse,
@@ -51,6 +53,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
+    GenericSwitch,
     GenericTabs,
     GenericText,
     GenericTitle,
@@ -95,13 +98,20 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           />
         </div>
       </div>
-      <generic-segmented
-        size="sm"
-        [label]="'courses.list.view.group' | t"
-        [options]="viewOptions()"
-        [value]="view()"
-        (valueChange)="onViewChange($event)"
-      />
+      <div class="toolbar-actions">
+        <generic-switch
+          [label]="'courses.student.cardMode.label' | t"
+          [checked]="opensAdventure()"
+          (checkedChange)="onOpensAdventureChange($event)"
+        />
+        <generic-segmented
+          size="sm"
+          [label]="'courses.list.view.group' | t"
+          [options]="viewOptions()"
+          [value]="view()"
+          (valueChange)="onViewChange($event)"
+        />
+      </div>
     </div>
 
     @if (visible().length === 0) {
@@ -116,6 +126,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [course]="course"
             [view]="view()"
             [enterLabel]="enterLabel()"
+            [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
             (openRoadmap)="openRoadmap.emit($event)"
@@ -129,6 +140,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [course]="course"
             [view]="view()"
             [enterLabel]="enterLabel()"
+            [opensAdventure]="opensAdventure()"
             (opened)="opened.emit($event)"
             (chatOpened)="chatOpened.emit($event)"
             (openRoadmap)="openRoadmap.emit($event)"
@@ -186,6 +198,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       flex: 0 1 15rem;
     }
 
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+    }
+
     /* The cards are square: auto-fill keeps empty tracks, so few courses never stretch them. */
     .courses-grid {
       display: grid;
@@ -216,6 +235,12 @@ export class StudentCoursesComponent {
   readonly sort = signal<StudentCourseSort>('recent');
   readonly search = signal('');
   readonly view = signal<ViewMode>('cards');
+  readonly opensAdventure = signal(loadOpensAdventure());
+
+  onOpensAdventureChange(value: boolean): void {
+    this.opensAdventure.set(value);
+    saveOpensAdventure(value);
+  }
 
   readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();

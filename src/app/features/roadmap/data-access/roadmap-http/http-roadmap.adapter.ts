@@ -492,6 +492,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             livesPolicy: mergedLivesPolicy,
             iconKey: dto.iconKey ?? current.iconKey,
             difficulty: dto.difficulty ?? current.difficulty,
+            resourceUrl: dto.resourceUrl,
+            resourceType: dto.resourceType,
           }),
         );
       }),

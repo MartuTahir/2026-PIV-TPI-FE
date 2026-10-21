@@ -239,6 +239,10 @@ export interface BackendNodeProgressView {
    * before the front knows them.
    */
   blockReason?: string | null;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string | null;
+  /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
+  hidden?: boolean | null;
 }
 
 /** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */
