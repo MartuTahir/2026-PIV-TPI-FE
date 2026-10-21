@@ -32,7 +32,11 @@ import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
-import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
+import {
+  CatalogPageComponent,
+  PURCHASE_SUCCESS_AUTO_CLOSE_MS,
+  catalogErrorMessage,
+} from './catalog-page.component';
 
 const trackingStub = {
   event: signal<OrderStatusEvent | null>(null),
@@ -1459,16 +1463,21 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       expect(component.purchaseViewFor(fixture.componentInstance.offers()[0]).processing).toBe(
         false,
       );
-      // The confirmation closed when the order was accepted; the result never reopens it.
-      expect(dialog()).toBeNull();
+      // The confirmation closed when the order was accepted; only a success reopens it, on its
+      // success step. Every other ending stays in the tracking bar.
+      if (status === 'CONFIRMED') {
+        expect(dialog()?.textContent).toContain('¡Compra exitosa!');
+      } else {
+        expect(dialog()).toBeNull();
+      }
       // Every final status refreshes the shared balances the shop and the header both read:
       // a rejected or expired order releases the coins it had reserved.
       expect(reloadAccount).toHaveBeenCalledTimes(1);
       fixture.detectChanges();
       expect(reloadAccount).toHaveBeenCalledTimes(1);
     }
-    // Only a success is toasted; every other ending stays in the tracking bar.
-    expect(toasts.success).toHaveBeenCalledTimes(1);
+    // No ending is toasted: a success has its own step in the confirmation.
+    expect(toasts.success).not.toHaveBeenCalled();
     expect(toasts.warning).not.toHaveBeenCalled();
     expect(toasts.error).not.toHaveBeenCalled();
   });
@@ -1494,24 +1503,92 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     );
   }
 
-  it('closes the confirmation once the order is accepted and toasts "¡Compra exitosa!" when it is confirmed', () => {
-    clickCardPurchase('Escudo Rúnico');
-    confirm();
+  it('closes the confirmation once the order is accepted and shows "¡Compra exitosa!" in it when it is confirmed', () => {
+    vi.useFakeTimers();
+    try {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
 
-    expect(dialog()).toBeNull();
-    expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
 
-    finishOrder('CONFIRMED');
+      finishOrder('CONFIRMED');
 
-    expect(dialog()).toBeNull();
-    expect(toasts.success).toHaveBeenCalledTimes(1);
-    expect(toasts.success).toHaveBeenCalledWith(
-      '¡Compra exitosa!',
-      'Escudo Rúnico ya está en tu inventario.',
-    );
-    expect(toasts.warning).not.toHaveBeenCalled();
-    expect(toasts.error).not.toHaveBeenCalled();
+      expect(dialog()?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
+      expect(dialog()?.querySelector('[role="status"]')?.textContent).toContain(
+        'Escudo Rúnico ya está en tu inventario.',
+      );
+      // No footer: the step has no "Listo" action, it closes by itself.
+      expect(dialog()?.querySelector('footer button')).toBeNull();
+      expect(
+        Array.from(document.querySelectorAll('button, a')).some(action =>
+          action.textContent?.includes('Listo'),
+        ),
+      ).toBe(false);
+      expect(toasts.success).not.toHaveBeenCalled();
+      expect(toasts.warning).not.toHaveBeenCalled();
+      expect(toasts.error).not.toHaveBeenCalled();
 
+      // Without animations (reduced motion, test env) the fallback timer closes it.
+      vi.advanceTimersByTime(PURCHASE_SUCCESS_AUTO_CLOSE_MS - 1);
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closes the success step as soon as its check animation ends, and the fallback then does nothing', () => {
+    vi.useFakeTimers();
+    try {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
+      finishOrder('CONFIRMED');
+
+      dialog()
+        ?.querySelector('.result svg.check')
+        ?.dispatchEvent(new Event('animationend', { bubbles: true }));
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+
+      // Opening another offer before the fallback would have fired is not closed by it.
+      clickCardPurchase('Escudo Rúnico');
+      vi.advanceTimersByTime(PURCHASE_SUCCESS_AUTO_CLOSE_MS);
+      fixture.detectChanges();
+      expect(dialog()?.querySelector('h2')?.textContent).toContain('Confirmar compra');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets the student close the success step early, and then does not reopen it', () => {
+    vi.useFakeTimers();
+    try {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
+      finishOrder('CONFIRMED');
+
+      dialog()?.querySelector<HTMLButtonElement>('header button')?.click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+
+      // Opening another offer before the timer would have fired is not closed by it.
+      clickCardPurchase('Escudo Rúnico');
+      vi.advanceTimersByTime(PURCHASE_SUCCESS_AUTO_CLOSE_MS);
+      fixture.detectChanges();
+      expect(dialog()?.querySelector('h2')?.textContent).toContain('Confirmar compra');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the order in the tracking bar while it runs, and empties the bar once confirmed', () => {

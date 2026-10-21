@@ -14,6 +14,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -41,7 +42,6 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { ToastService } from '../../../../core/services/toast.service';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
@@ -97,8 +97,8 @@ export type PurchaseState =
   | {
       readonly status: 'accepted';
       readonly offerId: number;
-      /** Names the item in the success toast. */
-      readonly offerName: string;
+      /** The bought offer, which the success step of the confirmation shows. */
+      readonly offer: MarketplaceOffer;
       readonly order: CreateOrderResponse;
     };
 
@@ -113,6 +113,11 @@ const ALL_TYPES = 'ALL';
 /** Offers in the showcase (no pager), and per page of the shop before its area is measured. */
 const PAGE_SIZE = 6;
 const NO_PAGE_SIZE_CHOICES: number[] = [];
+/**
+ * Fallback for the success step of the purchase confirmation: it normally closes when its check
+ * animation ends (~1.7s), but without motion (reduced motion, hidden tab) it closes after this.
+ */
+export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
 /**
  * Smallest box an offer needs in each view; the shop fits as many as its results area holds.
@@ -192,7 +197,9 @@ function forShopCard(shop: ShopOffer): ShopOffer {
  * result count, the pager and the type counts all need every offer, not one
  * server page of a filtered request. Each offer's name leads to its detail page. Buying opens the
  * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
- * order and keeps any ending other than a success, which a toast announces. As the `showcase`
+ * order and keeps any ending other than a success. A success reopens the confirmation on its
+ * success step, which closes by itself when its check animation ends (with
+ * `PURCHASE_SUCCESS_AUTO_CLOSE_MS` as fallback). As the `showcase`
  * widget it previews up to six compact cards; the course header's Tienda tab opens the full
  * catalog.
  */
@@ -516,7 +523,10 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       [offer]="selectedOffer()"
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
+      [success]="purchaseSuccess()"
       [(open)]="isConfirmOpen"
+      (openChange)="onConfirmOpenChange($event)"
+      (successAnimationDone)="closePurchaseSuccess()"
     >
       @if (selectedPurchase(); as selected) {
         <div footer>
@@ -545,7 +555,6 @@ export class CatalogPageComponent {
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
   private readonly logger = inject(LoggerService);
-  private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
 
@@ -746,6 +755,9 @@ export class CatalogPageComponent {
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
   readonly isConfirmOpen = perCourseState(this.courseId, false);
+  /** Item of the confirmed purchase while the confirmation shows its success step, or `null`. */
+  readonly purchaseSuccess = perCourseState<{ readonly name: string } | null>(this.courseId, null);
+  private successTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Purchase flow, reset when the course changes. Its failures are shown inside the
    * offer modal, where the student confirmed, and are not routed to `actionError`:
@@ -763,14 +775,14 @@ export class CatalogPageComponent {
    */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
-    if (!offer || !this.isConfirmOpen()) {
+    if (!offer || !this.isConfirmOpen() || this.purchaseSuccess()) {
       return null;
     }
     this.i18n.lang();
     return { offer, view: this.purchaseViewFor(offer) };
   });
 
-  /** The tracking bar has an order to show; a confirmed one says nothing there (its toast does). */
+  /** The tracking bar has an order to show; a confirmed one says nothing there (its success step does). */
   protected readonly showsTrackedOrder = computed(() => {
     const event = this.tracking.event();
     return !!event && event.status !== 'CONFIRMED';
@@ -802,8 +814,10 @@ export class CatalogPageComponent {
       observer.observe(element);
       onCleanup(() => observer.disconnect());
     });
+    this.destroyRef.onDestroy(() => this.clearSuccessTimer());
     effect(() => {
       this.courseId();
+      this.clearSuccessTimer();
       this.activeRequest = null;
       this.tracking.reset();
       this.isCancellingOrder.set(false);
@@ -822,14 +836,11 @@ export class CatalogPageComponent {
         event.courseId === this.courseId() &&
         isFinalOrderStatus(event.status)
       ) {
-        // The confirmation closed when the order was accepted. Only a success is toasted; any
-        // other ending stays in the tracking bar, whose live region announces it.
+        // The confirmation closed when the order was accepted. A success reopens it on its
+        // success step; any other ending stays in the tracking bar, whose live region announces it.
         this.purchaseState.set({ status: 'idle' });
         if (event.status === 'CONFIRMED') {
-          this.toast.success(
-            this.i18n.t('marketplace.shop.purchaseSuccessTitle'),
-            this.i18n.t('marketplace.shop.purchaseSuccessDetail', { name: state.offerName }),
-          );
+          untracked(() => this.showPurchaseSuccess(state.offer));
         }
         this.catalog.reload();
         this.resourcesChanged.emit();
@@ -852,6 +863,7 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
+    this.endPurchaseSuccess();
     this.dismissFailedPurchase(offer);
     this.selectedOffer.set(offer);
     this.isConfirmOpen.set(true);
@@ -896,7 +908,7 @@ export class CatalogPageComponent {
           this.settlePurchase(offer.id, {
             status: 'accepted',
             offerId: offer.id,
-            offerName: offer.name,
+            offer,
             order,
           });
           // The confirmation is done once the order is accepted; the tracking bar follows it.
@@ -974,6 +986,50 @@ export class CatalogPageComponent {
           this.cancelNotice.set(cancelOrderErrorMessage(this.i18n, error));
         },
       });
+  }
+
+  /** Closing the confirmation (X, Esc or backdrop) also ends its success step. */
+  onConfirmOpenChange(open: boolean): void {
+    if (!open) {
+      this.endPurchaseSuccess();
+    }
+  }
+
+  /** The success step closes by itself once its check animation ends (or its fallback fires). */
+  closePurchaseSuccess(): void {
+    if (!this.purchaseSuccess()) {
+      return;
+    }
+    this.isConfirmOpen.set(false);
+    this.endPurchaseSuccess();
+  }
+
+  /**
+   * Turns the confirmation into its success step for `offer`, which closes by itself when its check
+   * animation ends or, as a fallback, after `PURCHASE_SUCCESS_AUTO_CLOSE_MS`; the student can close
+   * it earlier with the X or Esc.
+   */
+  private showPurchaseSuccess(offer: MarketplaceOffer): void {
+    this.clearSuccessTimer();
+    this.selectedOffer.set(offer);
+    this.purchaseSuccess.set({ name: offer.name });
+    this.isConfirmOpen.set(true);
+    this.successTimer = setTimeout(() => {
+      this.successTimer = null;
+      this.closePurchaseSuccess();
+    }, PURCHASE_SUCCESS_AUTO_CLOSE_MS);
+  }
+
+  private endPurchaseSuccess(): void {
+    this.clearSuccessTimer();
+    this.purchaseSuccess.set(null);
+  }
+
+  private clearSuccessTimer(): void {
+    if (this.successTimer !== null) {
+      clearTimeout(this.successTimer);
+      this.successTimer = null;
+    }
   }
 
   /**
