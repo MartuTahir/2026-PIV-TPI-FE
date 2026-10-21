@@ -6005,6 +6005,30 @@
         "noStudents": "This course has no enrolled students.",
         "pickCourseFirst": "Pick a course to see its students.",
         "unnamedStudent": "Unnamed student",
+        "list": {
+          "tab": "Manual alerts",
+          "caption": "Manual alerts sent",
+          "columns": {
+            "title": "Alert",
+            "course": "Course",
+            "recipients": "Recipients",
+            "notices": "Notices",
+            "sentAt": "Sent",
+            "author": "Author"
+          },
+          "recipients": {
+            "allCourse": "Whole course",
+            "selected": "Chosen students"
+          },
+          "noticesCount": "{{ count }} notices",
+          "unnamedCourse": "Unnamed course",
+          "unnamedAuthor": "Unnamed user",
+          "emptyTitle": "No manual alerts sent yet",
+          "emptyDescription": "A manual alert is a notice you write for the students of a course, with no threshold behind it.",
+          "noun": "alerts",
+          "loadErrorTitle": "The manual alerts could not be loaded",
+          "loadErrorBody": "Try again in a few seconds."
+        },
         "cancel": "Cancel",
         "send": "Send alert",
         "sending": "Sending…",

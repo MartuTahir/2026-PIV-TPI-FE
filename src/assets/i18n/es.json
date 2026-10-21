@@ -6005,6 +6005,30 @@
         "noStudents": "Este curso no tiene alumnos inscriptos.",
         "pickCourseFirst": "Elegí un curso para ver sus alumnos.",
         "unnamedStudent": "Alumno sin nombre",
+        "list": {
+          "tab": "Alertas manuales",
+          "caption": "Alertas manuales enviadas",
+          "columns": {
+            "title": "Alerta",
+            "course": "Curso",
+            "recipients": "Destinatarios",
+            "notices": "Avisos",
+            "sentAt": "Enviada",
+            "author": "Autor"
+          },
+          "recipients": {
+            "allCourse": "Todo el curso",
+            "selected": "Alumnos elegidos"
+          },
+          "noticesCount": "{{ count }} avisos",
+          "unnamedCourse": "Curso sin nombre",
+          "unnamedAuthor": "Usuario sin nombre",
+          "emptyTitle": "Todavía no se enviaron alertas manuales",
+          "emptyDescription": "Una alerta manual es un aviso que escribís para alumnos de un curso, sin umbral de por medio.",
+          "noun": "alertas",
+          "loadErrorTitle": "No se pudieron cargar las alertas manuales",
+          "loadErrorBody": "Probá de nuevo en unos segundos."
+        },
         "cancel": "Cancelar",
         "send": "Enviar alerta",
         "sending": "Enviando…",

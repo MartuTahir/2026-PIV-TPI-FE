@@ -30,6 +30,7 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
   CourseStudent,
+  ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
@@ -38,6 +39,7 @@ import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-not
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
+import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -58,6 +60,7 @@ import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-
     AlertThresholdModalComponent,
     AlertThresholdTableComponent,
     ManualAlertDrawerComponent,
+    ManualAlertsListComponent,
     TPipe,
   ],
   templateUrl: './alerts-page.component.html',
@@ -74,8 +77,8 @@ export class AlertsPageComponent {
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
 
-  /** Active tab: thresholds or alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
+  /** Active tab: thresholds, threshold alerts or manual alerts. */
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
@@ -84,6 +87,11 @@ export class AlertsPageComponent {
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'thresholds', label: 'Umbrales configurados', count: this.thresholds().length },
     { id: 'alerts', label: 'Alertas', count: this.activeAlertsCount() },
+    {
+      id: 'manual',
+      label: this.i18n.t('admin.alerts.manual.list.tab'),
+      count: this.manualAlerts().length,
+    },
   ]);
 
   /** Filter by alert status (null = all). */
@@ -92,12 +100,30 @@ export class AlertsPageComponent {
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
   readonly thresholdsResource = this.alertsService.thresholdsResource();
   readonly alertsResource = this.alertsService.alertsResource(this.statusFilter);
+  readonly manualAlertsResource = this.alertsService.manualAlertsResource();
 
   /** Thresholds list */
   readonly thresholds = computed<AlertThreshold[]>(() => this.thresholdsResource.value() ?? []);
 
   /** Alerts list */
   readonly alerts = computed<Alert[]>(() => this.alertsResource.value() ?? []);
+
+  /** Manual alerts already sent (#11865), newest first. */
+  readonly manualAlerts = computed<ManualAlert[]>(() => this.manualAlertsResource.value() ?? []);
+
+  /** Who wrote each manual alert, by user id: the list never shows the id. */
+  readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
+    const users = this.userLookup.users();
+    const names = new Map<string, string>();
+    for (const alert of this.manualAlerts()) {
+      const user = users.get(alert.createdBy);
+      const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : '';
+      if (name) {
+        names.set(alert.createdBy, name);
+      }
+    }
+    return names;
+  });
 
   /**
    * Whether the page has nothing to show yet. A read that runs again over data already on screen
@@ -107,7 +133,10 @@ export class AlertsPageComponent {
   readonly isLoading = computed(
     () =>
       (this.thresholdsResource.isLoading() && !this.thresholdsResource.hasValue()) ||
-      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()),
+      (this.alertsResource.isLoading() && !this.alertsResource.hasValue()) ||
+      (this.activeTab() === 'manual' &&
+        this.manualAlertsResource.isLoading() &&
+        !this.manualAlertsResource.hasValue()),
   );
 
   /** Mutation in progress */
@@ -169,6 +198,7 @@ export class AlertsPageComponent {
       const ids = [
         ...this.thresholds().map(threshold => threshold.courseId),
         ...this.alerts().map(alert => alert.courseId),
+        ...this.manualAlerts().map(alert => alert.courseId),
       ].filter((id): id is string => !!id);
       this.courses.request(ids);
     });
@@ -177,10 +207,15 @@ export class AlertsPageComponent {
       const students = this.courseStudentsResource.value()?.students ?? [];
       this.userLookup.request(students.map(student => student.studentId));
     });
+    // The manual alerts list names their authors.
+    effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
     pollEvery(() => this.reloadAll(), {
-      isBusy: () => this.thresholdsResource.isLoading() || this.alertsResource.isLoading(),
+      isBusy: () =>
+        this.thresholdsResource.isLoading() ||
+        this.alertsResource.isLoading() ||
+        this.manualAlertsResource.isLoading(),
     });
   }
 
@@ -190,7 +225,7 @@ export class AlertsPageComponent {
    * @param id id of the tab picked in the tab list.
    */
   selectTab(id: string): void {
-    if (id === 'thresholds' || id === 'alerts') {
+    if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
       this.activeTab.set(id);
     }
   }
@@ -338,6 +373,9 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set(
           this.i18n.t('admin.alerts.manual.sent', { count: alert.noticesCount }),
         );
+        // The new alert is listed in its own tab: show it there.
+        this.activeTab.set('manual');
+        this.manualAlertsResource.reload();
       },
       error: (err: unknown) => {
         this.isSendingManualAlert.set(false);
@@ -352,5 +390,6 @@ export class AlertsPageComponent {
   reloadAll(): void {
     this.thresholdsResource.reload();
     this.alertsResource.reload();
+    this.manualAlertsResource.reload();
   }
 }

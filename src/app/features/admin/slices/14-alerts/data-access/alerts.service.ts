@@ -128,6 +128,11 @@ export class AlertsService {
     });
   }
 
+  /** Every manual alert the admin can see, newest first (#11865). */
+  manualAlertsResource(): HttpResourceRef<ManualAlert[] | undefined> {
+    return this.http.resource<ManualAlert[]>(() => MANUAL_ALERTS_ENDPOINT);
+  }
+
   /**
    * Students of the chosen course, from its teacher panel; nothing is read while no course is set.
    *
