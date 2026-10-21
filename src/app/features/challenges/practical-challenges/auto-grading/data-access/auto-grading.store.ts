@@ -342,8 +342,14 @@ export const AutoGradingStore = signalStore(
     }),
   ),
   withComputed((store, i18n = inject(I18nPort, { optional: true })) => {
+    // The form edits nothing while the profiles are loading or failed (the page shows the loading
+    // or retry state instead), so only the YAML and the Sandbox can block saving then.
+    const formCannotEdit = computed(
+      () => store.suitesUnsupported() || store.profilesStatus() !== 'loaded',
+    );
+
     const canSaveGradingConfig = computed<boolean>(() => {
-      if (store.suitesUnsupported()) {
+      if (formCannotEdit()) {
         return !store.yamlInvalid() && store.validation().status !== 'invalid';
       }
       if (store.yamlInvalid() || store.selectedProfileId() === null) {
@@ -369,7 +375,7 @@ export const AutoGradingStore = signalStore(
     const saveDisabledReason = computed<string | null>(() => {
       i18n?.lang();
 
-      if (store.suitesUnsupported()) {
+      if (formCannotEdit()) {
         if (store.yamlInvalid()) {
           return i18n?.t('autoGrading.saveDisabled.yamlInvalid') ?? 'El archivo YAML no es válido.';
         }

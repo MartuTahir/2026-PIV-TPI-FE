@@ -896,10 +896,36 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
   });
 
   describe('canSaveGradingConfig and saveDisabledReason', () => {
-    it('is false with reason when no profile is selected', () => {
-      store.reset();
+    it('is false with reason when the profiles are loaded and none is selected', () => {
+      fakeHttp.setResponse(of({ profiles: [] }));
+      store.loadProfiles();
       expect(store.canSaveGradingConfig()).toBe(false);
       expect(store.saveDisabledReason()).toContain('perfil');
+    });
+
+    it('does not block saving while the profiles are loading', () => {
+      fakeHttp.setResponse(new Subject<unknown>().asObservable());
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loading');
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('does not block saving when the profiles cannot be loaded', () => {
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('error');
+      expect(store.selectedProfileId()).toBeNull();
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('still blocks an invalid yaml when the profiles cannot be loaded', () => {
+      store.applyGradingYaml('schemaVersion: [unclosed sequence');
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toContain('YAML');
     });
 
     it('is false with reason when yaml is invalid', () => {

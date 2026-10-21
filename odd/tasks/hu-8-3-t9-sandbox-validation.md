@@ -174,3 +174,10 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   conflicts, all kept both sides (develop's `setLanguage`/`languageCode` filter next to T9's `markAllTouched`, imports,
   store mocks in specs, and the `grading` and `breadcrumb` i18n blocks). Evidence: `tsc` app and spec clean;
   `ng test --include=practical-challenges/**/*.spec.ts` → 129 files, 1769 passed (1 expected fail).
+- L11 (21/10/2026): gentle-ai review in four slices (the whole branch exceeded the reviewer context budget). T13,
+  T9 U1+U2 and the mock cleanup approved and acknowledged; the #847 slice opened a correction for a corroborated
+  CRITICAL: with a grading file, Save stayed disabled for every file whenever the Sandbox profiles were loading or
+  failed (no profile selected). The native correction stopped with `corrupted_or_unverifiable_authority`, so the fix
+  went on HEAD. User (on blocking Save only for real local errors or a Sandbox `invalid`): "dale." Fix: while the
+  profiles are not `loaded` the form edits nothing, so only an invalid YAML or a Sandbox `invalid` blocks Save (same
+  rule as `suitesUnsupported`). RED: 2 new store specs failed; GREEN: 129 files, 1772 passed.
