@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { CRITERIA_WITH_VALUE, CRITERION_LABEL } from './badges.models';
 

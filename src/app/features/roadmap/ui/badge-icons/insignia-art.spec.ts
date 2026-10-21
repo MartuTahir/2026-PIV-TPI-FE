@@ -49,4 +49,11 @@ describe('insigniaColorOf', () => {
     expect(insigniaColorOf('nope')).toBeUndefined();
     expect(insigniaColorOf(undefined)).toBeUndefined();
   });
+
+  it('gives the streak badge its own color, not the default and not badge_marathon\u2019s (T-73.6)', () => {
+    // Both share the kit art 'bolt', so the color is the only thing telling them apart.
+    expect(insigniaArtOf('badge_streak_flame')).toBe(insigniaArtOf('badge_marathon'));
+    expect(insigniaColorOf('badge_streak_flame')).toBe('var(--accent-primary)');
+    expect(insigniaColorOf('badge_streak_flame')).not.toBe(insigniaColorOf('badge_marathon'));
+  });
 });

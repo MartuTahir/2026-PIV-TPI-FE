@@ -18,8 +18,10 @@ const ART: Record<string, InsigniaKind> = {
   badge_first_steps: 'flag',
   badge_explorer: 'flag',
   badge_marathon: 'bolt',
-  // TODO(ui-kit): the kit has no streak/flame art (InsigniaKind has only 8). Reusing 'bolt'
-  // until a streak kind is added to the kit, instead of growing the local badge-icons register.
+  // The catalog draws its own flame grid (badge-icons.ts); the kit only has 8 arts and none is a
+  // flame, so the showcase reuses 'bolt' until a streak kind is added to the kit. The badge keeps
+  // its own color (insigniaColorOf reads it from the pixel icon), so it never falls back to the
+  // default accent.
   badge_streak_flame: 'bolt',
   badge_pioneer: 'flag',
   badge_boss: 'crown',

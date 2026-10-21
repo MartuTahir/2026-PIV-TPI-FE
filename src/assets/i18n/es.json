@@ -2068,6 +2068,7 @@
       "criterion": "Criterio",
       "pickCriterion": "Elegir criterio…",
       "value": "Valor",
+      "valueStreakDays": "Días de racha (por ejemplo, 7).",
       "node": "Nodo",
       "pickNode": "Elegir nodo…",
       "creating": "creando…",
