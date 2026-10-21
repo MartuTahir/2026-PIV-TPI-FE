@@ -101,7 +101,7 @@ function hasBlankField(value: unknown): boolean {
       </header>
 
       <!-- Announces the result of a save or a restore to screen readers. -->
-      <p class="visually-hidden" role="status" aria-live="polite">{{ status() }}</p>
+      <p class="tpi-sr-only" role="status" aria-live="polite">{{ status() }}</p>
 
       @if (!canEdit()) {
         <generic-callout tone="info" [title]="'admin.courseParameters.readOnlyTitle' | t">
