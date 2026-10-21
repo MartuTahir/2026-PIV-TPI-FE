@@ -5,12 +5,12 @@ import { randomUUID } from 'node:crypto';
  * supporting normal active mode, archived/read-only mode, and 409 conflict scenario.
  *
  * Scenarios supported via cohortId or query parameters:
- * - Cohort ID containing 'archived' or 'readonly' (e.g. /courses/c-readonly/community) -> READ_ONLY mode.
+ * - Cohort ID containing 'archived' or 'readonly' (e.g. /courses/c-archived/community) -> READ_ONLY mode.
  * - Cohort ID containing '409' or ?scenario=409 -> answers HTTP 409 community-read-only.
  * - Query param ?readonly=true -> forces READ_ONLY mode.
  * - Default: ACTIVE community.
  */
-export function registerCommunityMock(app, { requireSession }) {
+export function registerCommunityMock(app) {
   const base = '/api/community';
 
   // State in-memory
@@ -44,7 +44,6 @@ export function registerCommunityMock(app, { requireSession }) {
 
   // GET /api/community/cohorts/:cohortId
   app.get(`${base}/cohorts/:cohortId`, (req, res) => {
-    if (requireSession && !requireSession(req, res)) return;
     const { cohortId } = req.params;
 
     if (is409Scenario(req, cohortId)) {
@@ -66,7 +65,6 @@ export function registerCommunityMock(app, { requireSession }) {
 
   // GET /api/community/cohorts/:cohortId/me
   app.get(`${base}/cohorts/:cohortId/me`, (req, res) => {
-    if (requireSession && !requireSession(req, res)) return;
     const { cohortId } = req.params;
 
     if (is409Scenario(req, cohortId)) {
@@ -94,7 +92,7 @@ export function registerCommunityMock(app, { requireSession }) {
         can_lock_posts: false,
         can_feature_posts: false,
         can_assign_moderators: false,
-        can_view_audit: false,
+        canViewAudit: false,
         can_create_forums: false,
       },
     });
@@ -102,7 +100,6 @@ export function registerCommunityMock(app, { requireSession }) {
 
   // GET /api/community/cohorts/:cohortId/forums
   app.get(`${base}/cohorts/:cohortId/forums`, (req, res) => {
-    if (requireSession && !requireSession(req, res)) return;
     const { cohortId } = req.params;
 
     if (is409Scenario(req, cohortId)) {
