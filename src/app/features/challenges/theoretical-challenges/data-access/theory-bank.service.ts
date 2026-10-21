@@ -132,17 +132,32 @@ export class TheoryBankService {
   );
 
   /**
+   * Whether a screen shows the summary of the bank. The service is shared (the quiz composer
+   * uses it too), so the counts are only asked for once the bank page turns them on.
+   */
+  private readonly summaryShown = signal(false);
+
+  /**
    * How many questions the bank has, whatever the search and the filters: the summary on top
    * of the bank. A page of one question is enough, the total comes with it.
    */
   readonly totalCount = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    bankPageRequest({ page: 0, size: 1, cohortId: this.course() }),
+    this.summaryShown()
+      ? bankPageRequest({ page: 0, size: 1, cohortId: this.course() })
+      : undefined,
   );
 
   /** How many questions of the bank have no category, for the summary of the bank. */
   readonly uncategorizedCount = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
-    bankPageRequest({ page: 0, size: 1, cohortId: this.course(), category: UNCATEGORIZED }),
+    this.summaryShown()
+      ? bankPageRequest({ page: 0, size: 1, cohortId: this.course(), category: UNCATEGORIZED })
+      : undefined,
   );
+
+  /** Starts asking for the counts of the summary of the bank. */
+  showSummary(): void {
+    this.summaryShown.set(true);
+  }
 
   /**
    * HU111: works on the bank of a course. Changing course starts again from the

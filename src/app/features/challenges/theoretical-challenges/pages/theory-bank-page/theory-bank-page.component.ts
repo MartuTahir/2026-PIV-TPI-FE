@@ -777,6 +777,7 @@ export class TheoryBankPageComponent implements OnInit {
   ngOnInit(): void {
     // Before the first reload, so it never lists the bank of the course seen before.
     this.service.useCourse(this.cohortId());
+    this.service.showSummary();
     const created = Number(this.created());
     if (created) {
       // A new question is the newest one: without filters it is the first row.

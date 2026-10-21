@@ -126,6 +126,7 @@ describe('TheoryBankPageComponent', () => {
   const serviceStub = {
     getItem,
     deleteItem,
+    showSummary: vi.fn(),
     totalCount: countResource(total),
     uncategorizedCount: countResource(uncategorizedTotal),
     selectedType,
