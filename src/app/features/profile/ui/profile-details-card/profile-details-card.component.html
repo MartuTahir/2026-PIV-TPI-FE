@@ -16,17 +16,18 @@
       <!-- Native controls: the kit's inputs don't link label, field and error (task #4196). -->
       <fieldset class="fields" [disabled]="saving()">
         <div class="pair-grid">
-          <div class="field">
-            <label class="label" for="profile-country">{{ 'profile.details.country' | t }}</label>
-            <div class="select-wrap">
-              <select #countrySelect id="profile-country" class="control" formControlName="country">
-                <option value="">{{ 'profile.details.countryPlaceholder' | t }}</option>
-                @for (option of countries; track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
+          <!-- The kit's select draws its own label, listbox and focus ring, like the rest of the app. -->
+          <generic-select
+            #countrySelect
+            class="kit-select"
+            variant="listbox"
+            [label]="'profile.details.country' | t"
+            [placeholder]="'profile.details.countryPlaceholder' | t"
+            [options]="countries"
+            [value]="countryValue()"
+            [disabled]="saving()"
+            (valueChange)="setCountry($event)"
+          />
 
           <div class="field">
             <label class="label" for="profile-city">{{ 'profile.details.city' | t }}</label>
@@ -44,19 +45,17 @@
             <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
           </div>
 
-          <div class="field">
-            <label class="label" for="profile-time-zone">
-              {{ 'profile.details.timeZone' | t }}
-            </label>
-            <div class="select-wrap">
-              <select id="profile-time-zone" class="control" formControlName="timeZone">
-                <option value="">{{ 'profile.details.timeZonePlaceholder' | t }}</option>
-                @for (option of timeZones(); track option.value) {
-                  <option [value]="option.value">{{ option.label }}</option>
-                }
-              </select>
-            </div>
-          </div>
+          <!-- The kit's select draws its own label, listbox and focus ring, like the rest of the app. -->
+          <generic-select
+            class="kit-select"
+            variant="listbox"
+            [label]="'profile.details.timeZone' | t"
+            [placeholder]="'profile.details.timeZonePlaceholder' | t"
+            [options]="timeZones()"
+            [value]="timeZoneValue()"
+            [disabled]="saving()"
+            (valueChange)="setTimeZone($event)"
+          />
 
           <div class="field">
             <label class="label" for="profile-workplace">
@@ -162,11 +161,6 @@
                 {{ 'profile.details.notSet' | t }}
               } @else {
                 {{ row.value }}
-              }
-              @if (row.extra) {
-                <span class="extra">
-                  · {{ 'profile.details.localTime' | t: { time: row.extra } }}
-                </span>
               }
             </dd>
           </div>

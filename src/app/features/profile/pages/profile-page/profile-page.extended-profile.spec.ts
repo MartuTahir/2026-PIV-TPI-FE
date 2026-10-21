@@ -329,8 +329,9 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      // Country and time zone, city, workplace, four links, and the switch.
-      const fields = Array.from(root.querySelectorAll('form select, form input'));
+      // Country and time zone (the kit's selects, which lock through their own trigger), city,
+      // workplace, four links, and the switch.
+      const fields = Array.from(root.querySelectorAll('form input, form generic-select button'));
       expect(fields.length).toBe(9);
       for (const field of fields) {
         expect(field.matches(':disabled')).toBe(true);

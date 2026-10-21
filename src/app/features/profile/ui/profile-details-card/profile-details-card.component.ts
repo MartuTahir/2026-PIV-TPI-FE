@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
@@ -9,7 +8,6 @@ import {
   inject,
   input,
   output,
-  signal,
   untracked,
   viewChild,
   viewChildren,
@@ -17,10 +15,15 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
-import { GenericButton, GenericCallout, GenericCard, GenericSwitch } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericSelect,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import {
   CITY_MAX_LENGTH,
   PROFILE_NETWORKS,
@@ -37,7 +40,11 @@ import {
   normalizeText,
   socialLinkError,
 } from '../../data-access/profile-details.models';
-import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
+import {
+  countryOptions,
+  timeZoneLabel,
+  timeZoneOptions,
+} from '../../data-access/profile-details.options';
 import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
@@ -50,23 +57,6 @@ interface SocialRow {
   visible: string;
   href: string | null;
 }
-
-/** Current time in an IANA zone, or `null` when the browser does not know the zone. */
-function localTime(timeZone: string | null, locale: string, now: number): string | null {
-  if (!timeZone) return null;
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone,
-    }).format(new Date(now));
-  } catch {
-    return null;
-  }
-}
-
-/** How often the clock below ticks: the local time it feeds never needs finer. */
-const CLOCK_INTERVAL_MS = 60_000;
 
 /**
  * Presentational card for the caller's extended profile: a read view and an
@@ -81,6 +71,7 @@ const CLOCK_INTERVAL_MS = 60_000;
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericSelect,
     GenericSwitch,
     TPipe,
     SocialNetworkIconComponent,
@@ -92,7 +83,6 @@ const CLOCK_INTERVAL_MS = 60_000;
 export class ProfileDetailsCardComponent {
   private readonly fb = inject(FormBuilder);
   private readonly i18n = inject(I18nPort);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
@@ -103,13 +93,18 @@ export class ProfileDetailsCardComponent {
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
-  private readonly countrySelect = viewChild<ElementRef<HTMLSelectElement>>('countrySelect');
+  // The kit's select: focus goes to the button that opens its listbox.
+  private readonly countrySelect = viewChild<string, ElementRef<HTMLElement>>('countrySelect', {
+    read: ElementRef,
+  });
   private readonly cityInput = viewChild<ElementRef<HTMLInputElement>>('cityInput');
   private readonly workplaceInput = viewChild<ElementRef<HTMLInputElement>>('workplaceInput');
   private readonly linkInputs = viewChildren<ElementRef<HTMLInputElement>>('linkInput');
 
   protected readonly countries = countryOptions();
-  protected readonly timeZones = computed(() => timeZoneOptions(this.details().timeZone));
+  protected readonly timeZones = computed(() =>
+    timeZoneOptions(this.details().timeZone, this.i18n),
+  );
 
   protected readonly form = this.fb.nonNullable.group({
     country: '',
@@ -127,11 +122,6 @@ export class ProfileDetailsCardComponent {
     initialValue: this.form.getRawValue(),
   });
 
-  private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
-
-  /** Ticks every minute so "now" and "2 minutes ago" stay right while the card sits open. */
-  private readonly clock = signal(Date.now());
-
   protected readonly linkSlots = PROFILE_NETWORKS.map(network => ({
     id: `profile-${network}`,
     control: network,
@@ -148,28 +138,24 @@ export class ProfileDetailsCardComponent {
         key: 'country',
         label: 'profile.details.country',
         value: country?.label ?? details.country,
-        extra: null,
         wide: false,
       },
       {
         key: 'city',
         label: 'profile.details.city',
         value: textOrNull(details.city),
-        extra: null,
         wide: false,
       },
       {
         key: 'timeZone',
         label: 'profile.details.timeZone',
-        value: details.timeZone?.replace(/_/g, ' ') ?? null,
-        extra: localTime(details.timeZone, this.locale(), this.clock()),
+        value: details.timeZone ? timeZoneLabel(details.timeZone, this.i18n) : null,
         wide: false,
       },
       {
         key: 'workplace',
         label: 'profile.details.workplace',
         value: textOrNull(details.workplace),
-        extra: null,
         wide: false,
       },
       {
@@ -178,7 +164,6 @@ export class ProfileDetailsCardComponent {
         value: this.i18n.t(
           details.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no',
         ),
-        extra: null,
         wide: true,
       },
     ];
@@ -205,12 +190,25 @@ export class ProfileDetailsCardComponent {
     // return it to the form (after render, once the fields are enabled again).
     afterRenderEffect(() => {
       if (this.editing() && !this.saving() && this.errorMessage()) {
-        this.countrySelect()?.nativeElement.focus();
+        this.countrySelect()?.nativeElement.querySelector('button')?.focus();
       }
     });
+  }
 
-    const clockId = setInterval(() => this.clock.set(Date.now()), CLOCK_INTERVAL_MS);
-    this.destroyRef.onDestroy(() => clearInterval(clockId));
+  /** The country the select shows; read from the form's signal so a reset reaches it. */
+  protected readonly countryValue = computed(() => this.formValue().country ?? '');
+
+  protected setCountry(code: string): void {
+    this.form.controls.country.setValue(code);
+    this.form.controls.country.markAsDirty();
+  }
+
+  /** The zone the select shows; read from the form's signal so a reset reaches it. */
+  protected readonly timeZoneValue = computed(() => this.formValue().timeZone ?? '');
+
+  protected setTimeZone(zone: string): void {
+    this.form.controls.timeZone.setValue(zone);
+    this.form.controls.timeZone.markAsDirty();
   }
 
   protected cityError(): string {

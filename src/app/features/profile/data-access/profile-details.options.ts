@@ -1,5 +1,7 @@
 import { GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../core/i18n';
+
 /** ISO-3166-1 alpha-2 codes; users-service validates against the same standard. */
 const COUNTRY_CODES = [
   'AD',
@@ -270,11 +272,70 @@ export function countryOptions(): GenericSelectOption[] {
 }
 
 /**
- * IANA time zone options from the browser's own list. A stored zone the
- * browser does not list (e.g. `UTC`) is kept as an option so it never shows blank.
+ * Time zones the profile offers: the ones the platform's cohorts live in, from west to east.
+ * users-service accepts any IANA id, so a zone saved before this list existed still shows.
  */
-export function timeZoneOptions(current: string | null): GenericSelectOption[] {
-  const zones = new Set<string>(Intl.supportedValuesOf('timeZone'));
-  if (current) zones.add(current);
-  return [...zones].sort().map(zone => ({ value: zone, label: zone.replace(/_/g, ' ') }));
+export const PROFILE_TIME_ZONES: readonly string[] = [
+  'America/Argentina/Cordoba',
+  'America/Montevideo',
+  'America/Sao_Paulo',
+  'America/Santiago',
+  'America/Asuncion',
+  'America/La_Paz',
+  'America/Lima',
+  'America/Bogota',
+  'America/Mexico_City',
+  'Europe/Madrid',
+];
+
+/** Translation key suffix of each offered zone, under `profile.details.timeZones`. */
+const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = {
+  'America/Argentina/Cordoba': 'argentina',
+  'America/Montevideo': 'uruguay',
+  'America/Sao_Paulo': 'brazil',
+  'America/Santiago': 'chile',
+  'America/Asuncion': 'paraguay',
+  'America/La_Paz': 'bolivia',
+  'America/Lima': 'peru',
+  'America/Bogota': 'colombia',
+  'America/Mexico_City': 'mexico',
+  'Europe/Madrid': 'spain',
+};
+
+/**
+ * Offset of a zone at an instant as `GMT-03:00`, the one in force then (a zone with daylight
+ * saving time changes during the year). `null` when the browser does not know the zone.
+ */
+export function gmtOffset(zone: string, at: Date = new Date()): string | null {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
+      .formatToParts(at)
+      .find(part => part.type === 'timeZoneName')?.value;
+    if (!name) return null;
+    return name === 'GMT' ? 'GMT+00:00' : name.replace('−', '-');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * How a zone reads: `GMT-03:00 · Argentina`. A zone that is not offered shows its own id instead
+ * of a name, so a value saved earlier never turns blank.
+ */
+export function timeZoneLabel(zone: string, i18n: I18nPort, at: Date = new Date()): string {
+  const key = TIME_ZONE_NAME_KEYS[zone];
+  const nameKey = key ? `profile.details.timeZones.${key}` : null;
+  const name = nameKey && i18n.has(nameKey) ? i18n.t(nameKey) : zone.replace(/_/g, ' ');
+  const offset = gmtOffset(zone, at);
+  return offset ? `${offset} · ${name}` : name;
+}
+
+/** The offered zones, plus the stored one when it is not among them. */
+export function timeZoneOptions(current: string | null, i18n: I18nPort): GenericSelectOption[] {
+  const zones =
+    current && !PROFILE_TIME_ZONES.includes(current)
+      ? [...PROFILE_TIME_ZONES, current]
+      : PROFILE_TIME_ZONES;
+  const now = new Date();
+  return zones.map(zone => ({ value: zone, label: timeZoneLabel(zone, i18n, now) }));
 }

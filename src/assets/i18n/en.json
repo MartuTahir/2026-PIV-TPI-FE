@@ -2742,6 +2742,18 @@
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
+      "timeZones": {
+        "argentina": "Argentina",
+        "uruguay": "Uruguay (Montevideo)",
+        "brazil": "Brazil (São Paulo)",
+        "chile": "Chile (Santiago)",
+        "paraguay": "Paraguay (Asunción)",
+        "bolivia": "Bolivia (La Paz)",
+        "peru": "Peru (Lima)",
+        "colombia": "Colombia (Bogotá)",
+        "mexico": "Mexico (Mexico City)",
+        "spain": "Spain (Madrid)"
+      },
       "workplace": "Workplace",
       "socials": "Social networks",
       "networks": {
@@ -2756,7 +2768,6 @@
         "instagram": "instagram.com/username",
         "website": "yoursite.com"
       },
-      "localTime": "it is now {{ time }}",
       "notSet": "Not specified",
       "opensInNewTab": "(opens in a new tab)",
       "emailVisible": "Show my email to course members",

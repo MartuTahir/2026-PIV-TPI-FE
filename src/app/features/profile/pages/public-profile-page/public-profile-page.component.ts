@@ -24,12 +24,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { countryOptions } from '../../data-access/profile-details.options';
+import { countryOptions, timeZoneLabel } from '../../data-access/profile-details.options';
 import { ProfileService } from '../../data-access/profile.service';
 
 interface IdentityFact {
@@ -95,6 +95,7 @@ function formatDateTime(value: string | null | undefined): string | null {
 })
 export class PublicProfilePageComponent {
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
   private readonly profileService = inject(ProfileService);
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly auth = inject(AuthService);
@@ -189,7 +190,7 @@ export class PublicProfilePageComponent {
     return [
       { label: 'País', value: country?.label ?? p.country ?? NOT_SET },
       { label: 'Ciudad', value: textOrNotSet(p.city) },
-      { label: 'Zona horaria', value: p.timeZone ? p.timeZone.replace(/_/g, ' ') : NOT_SET },
+      { label: 'Zona horaria', value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : NOT_SET },
       {
         label: 'Email visible para el curso',
         value: p.emailVisibleToCourse ? 'Sí' : 'No',

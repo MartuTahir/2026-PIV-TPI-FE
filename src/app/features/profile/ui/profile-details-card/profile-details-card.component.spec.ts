@@ -71,7 +71,9 @@ describe('ProfileDetailsCardComponent', () => {
       expect(text).toContain('Datos del perfil');
       expect(text).toContain('Argentina');
       expect(text).toContain('Córdoba');
-      expect(text).toContain('America/Argentina/Cordoba');
+      // The zone reads with its GMT offset and a name, not as the raw IANA id.
+      expect(text).toContain('GMT-03:00 · Argentina');
+      expect(text).not.toContain('America/Argentina/Cordoba');
       expect(text).toContain('Mercado Libre');
       expect(text).toContain('LinkedIn');
       expect(text).toContain('linkedin.com/in/ana-gomez');
@@ -117,10 +119,12 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.textContent).toContain('Sin especificar');
     });
 
-    it('shows the local time next to the time zone', () => {
+    it('shows the time zone alone, without the current time next to it', () => {
       const root = setUp(FILLED);
 
-      expect(root.textContent).toMatch(/ahora son las \d{1,2}:\d{2}/);
+      expect(root.textContent).toContain('GMT-03:00 · Argentina');
+      expect(root.textContent).not.toMatch(/ahora son las/);
+      expect(root.querySelector('.extra')).toBeNull();
     });
 
     it('asks to edit when the button is pressed', () => {
@@ -188,6 +192,69 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted).toEqual([{ city: 'Villa María', emailVisibleToCourse: false }]);
     });
 
+    /** The kit's select at that position: 0 is the country, 1 the time zone. */
+    function kitSelect(root: HTMLElement, index: number): HTMLElement {
+      const select = root.querySelectorAll<HTMLElement>('generic-select')[index];
+      if (!select) throw new Error(`No kit select at ${index}`);
+      return select;
+    }
+
+    /** Opens the listbox of a kit select and picks the option that contains the text. */
+    function pick(root: HTMLElement, index: number, text: string): void {
+      const select = kitSelect(root, index);
+      select.querySelector<HTMLElement>('button')?.click();
+      fixture.detectChanges();
+      const option = Array.from(select.querySelectorAll<HTMLElement>('[role="option"]')).find(
+        candidate => candidate.textContent?.includes(text),
+      );
+      if (!option) throw new Error(`No option with "${text}"`);
+      option.click();
+      fixture.detectChanges();
+    }
+
+    it('offers the short list of zones, each with its GMT offset', () => {
+      const root = setUp(FILLED, true);
+      const zone = kitSelect(root, 1);
+
+      zone.querySelector<HTMLElement>('button')?.click();
+      fixture.detectChanges();
+
+      const all = Array.from(zone.querySelectorAll('[role="option"]')).map(
+        option => option.textContent?.trim() ?? '',
+      );
+      // The first entry is the empty "Elegí una zona horaria" placeholder.
+      expect(all[0]).toBe('Elegí una zona horaria');
+      const labels = all.slice(1);
+      expect(labels.length).toBe(10);
+      expect(labels[0]).toMatch(/^GMT-03:00 · Argentina$/);
+      // Chile changes its offset with daylight saving time, so only the shape is fixed.
+      expect(labels.some(label => /^GMT-0[34]:00 · Chile \(Santiago\)$/.test(label))).toBe(true);
+      expect(labels.every(label => /^GMT[+-]\d{2}:\d{2} · /.test(label))).toBe(true);
+    });
+
+    it('saves the zone picked in the kit select', () => {
+      const root = setUp(FILLED, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+      pick(root, 1, 'Perú (Lima)');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      expect(emitted).toEqual([{ timeZone: 'America/Lima' }]);
+    });
+
+    it('shows the stored country in the kit select and saves the one picked', () => {
+      const root = setUp(FILLED, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+      expect(kitSelect(root, 0).querySelector('button')?.textContent).toContain('Argentina');
+      pick(root, 0, 'Uruguay');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      expect(emitted).toEqual([{ country: 'UY' }]);
+    });
+
     it('blocks the submit and explains when the address is not an allowed network', () => {
       const root = setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
@@ -249,13 +316,15 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('saving', true);
       fixture.detectChanges();
 
-      const selects = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>('select'),
+      // Country and time zone are the kit's selects: their own control is the one that locks.
+      const controls = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'generic-select button',
+        ),
       );
-      expect(selects.length).toBe(2);
-      for (const select of selects) {
-        // Locked through the parent <fieldset disabled>, so check the state, not the attribute.
-        expect(select.matches(':disabled')).toBe(true);
+      expect(controls.length).toBe(2);
+      for (const control of controls) {
+        expect(control.matches(':disabled')).toBe(true);
       }
     });
 
@@ -283,16 +352,18 @@ describe('ProfileDetailsCardComponent', () => {
 
       const labelOf = (id: string): string | undefined =>
         root.querySelector(`label[for="${id}"]`)?.textContent?.trim();
-      expect(labelOf('profile-country')).toBe('País');
       expect(labelOf('profile-city')).toBe('Ciudad');
-      expect(labelOf('profile-time-zone')).toBe('Zona horaria');
+      // Country and time zone are the kit's selects, which draw and link their own label.
+      const selectLabels = Array.from(root.querySelectorAll('generic-select label')).map(label =>
+        label.textContent?.trim(),
+      );
+      expect(selectLabels).toEqual(['País', 'Zona horaria']);
       expect(labelOf('profile-linkedin')).toBe('LinkedIn');
       expect(labelOf('profile-github')).toBe('GitHub');
       expect(labelOf('profile-instagram')).toBe('Instagram');
       expect(labelOf('profile-website')).toBe('Sitio web');
-      expect(root.querySelector('#profile-country')?.tagName).toBe('SELECT');
+      expect(root.querySelector('select')).toBeNull();
       expect(root.querySelector('#profile-city')?.tagName).toBe('INPUT');
-      expect(root.querySelector('#profile-time-zone')?.tagName).toBe('SELECT');
     });
 
     it('marks a valid city as valid, with no description pointing at an error', () => {
@@ -353,7 +424,8 @@ describe('ProfileDetailsCardComponent', () => {
       fixture.componentRef.setInput('errorMessage', 'No pudimos guardar los cambios.');
       fixture.detectChanges();
 
-      expect(document.activeElement).toBe(root.querySelector('#profile-country'));
+      // The country is the first field: focus lands on the button that opens its listbox.
+      expect(document.activeElement).toBe(root.querySelector('generic-select button'));
       root.remove();
     });
 

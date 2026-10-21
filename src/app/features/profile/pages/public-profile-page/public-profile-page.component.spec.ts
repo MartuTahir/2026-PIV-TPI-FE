@@ -149,7 +149,7 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Datos del perfil');
     expect(compiled.textContent).toContain('Argentina');
     expect(compiled.textContent).toContain('Córdoba');
-    expect(compiled.textContent).toContain('America/Argentina/Cordoba');
+    expect(compiled.textContent).toContain('GMT-03:00 · Argentina');
     expect(compiled.textContent).toContain('Actividad de la cuenta');
   });
 

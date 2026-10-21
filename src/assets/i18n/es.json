@@ -2742,6 +2742,18 @@
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "timeZones": {
+        "argentina": "Argentina",
+        "uruguay": "Uruguay (Montevideo)",
+        "brazil": "Brasil (São Paulo)",
+        "chile": "Chile (Santiago)",
+        "paraguay": "Paraguay (Asunción)",
+        "bolivia": "Bolivia (La Paz)",
+        "peru": "Perú (Lima)",
+        "colombia": "Colombia (Bogotá)",
+        "mexico": "México (Ciudad de México)",
+        "spain": "España (Madrid)"
+      },
       "workplace": "Lugar de trabajo",
       "socials": "Redes",
       "networks": {
@@ -2756,7 +2768,6 @@
         "instagram": "instagram.com/usuario",
         "website": "tusitio.com"
       },
-      "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
       "opensInNewTab": "(se abre en una pestaña nueva)",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
