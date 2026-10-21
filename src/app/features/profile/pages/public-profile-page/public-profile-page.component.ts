@@ -28,8 +28,9 @@ import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { countryName } from '../../../../core/utils/profile-place.util';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { countryOptions, timeZoneLabel } from '../../data-access/profile-details.options';
+import { timeZoneLabel } from '../../data-access/profile-details.options';
 import { ProfileService } from '../../data-access/profile.service';
 
 interface IdentityFact {
@@ -94,7 +95,6 @@ export class PublicProfilePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
-  private readonly countries = countryOptions();
 
   readonly id = input.required<string>();
 
@@ -174,9 +174,10 @@ export class PublicProfilePageComponent {
     const notSet = t('profile.details.notSet');
     const textOrNotSet = (value: string | null | undefined): string =>
       value !== null && value !== undefined && value.trim() !== '' ? value : notSet;
-    const country = this.countries.find(option => option.value === p.country);
+    // Named in the language of the page each time, so a language switch reaches it too.
+    const country = p.country ? countryName(p.country, this.i18n.locale()) : notSet;
     return [
-      { label: t('profile.details.country'), value: country?.label ?? p.country ?? notSet },
+      { label: t('profile.details.country'), value: country },
       { label: t('profile.details.city'), value: textOrNotSet(p.city) },
       {
         label: t('profile.details.timeZone'),

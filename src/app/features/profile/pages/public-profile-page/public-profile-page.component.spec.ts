@@ -164,6 +164,23 @@ describe('PublicProfilePageComponent', () => {
     expect(text).not.toContain('Email visible para el curso');
   });
 
+  it('names the country in the language of the page, not only the labels around it', () => {
+    // Brazil reads differently in the two languages, so a stale Spanish name would show.
+    const brazilian = { ...adminViewOfProfile, country: 'BR' };
+
+    setUp(brazilian, [], 'ADMIN', miniOf(brazilian), provideEnglishI18n());
+    expect(compiled.textContent).toContain('Brazil');
+    expect(compiled.textContent).not.toContain('Brasil');
+  });
+
+  it('names the country in Spanish when the page is in Spanish', () => {
+    const brazilian = { ...adminViewOfProfile, country: 'BR' };
+
+    setUp(brazilian, [], 'ADMIN', miniOf(brazilian));
+    expect(compiled.textContent).toContain('Brasil');
+    expect(compiled.textContent).not.toContain('Brazil');
+  });
+
   it('adds email, legajo and accountStatus for an ADMIN caller', () => {
     setUp(adminViewOfProfile);
 

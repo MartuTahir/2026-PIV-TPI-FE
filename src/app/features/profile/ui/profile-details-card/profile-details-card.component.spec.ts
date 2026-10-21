@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
   UpdateProfileDetailsRequest,
@@ -256,6 +256,58 @@ describe('ProfileDetailsCardComponent', () => {
       expect(form.controls.country.dirty).toBe(false);
     });
 
+    it('leaves the field pristine when the select re-emits the value it already holds', () => {
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      // Argentina is the stored zone: picking it again is not an edit.
+      pick(root, 1, 'Argentina');
+
+      expect(form.controls.timeZone.dirty).toBe(false);
+      expect(form.controls.timeZone.value).toBe('America/Argentina/Cordoba');
+    });
+
+    it('marks the field touched when focus leaves the select, not when it moves inside it', () => {
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+      const select = kitSelect(root, 1);
+      const trigger = select.querySelector('button') as HTMLElement;
+
+      // From the trigger to something inside the same select (its listbox): still in it.
+      select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: trigger, bubbles: true }));
+      expect(form.controls.timeZone.touched).toBe(false);
+
+      // To nothing, or to another field: it left.
+      select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null, bubbles: true }));
+      expect(form.controls.timeZone.touched).toBe(true);
+      expect(form.controls.country.touched).toBe(false);
+    });
+
+    it('names the countries in the language of the page, in the list and in the read view', () => {
+      TestBed.configureTestingModule({
+        imports: [ProfileDetailsCardComponent],
+        providers: [provideEnglishI18n()],
+      });
+      fixture = TestBed.createComponent(ProfileDetailsCardComponent);
+      fixture.componentRef.setInput('details', { ...FILLED, country: 'BR' });
+      fixture.componentRef.setInput('editing', false);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('Brazil');
+      expect(root.textContent).not.toContain('Brasil');
+
+      fixture.componentRef.setInput('editing', true);
+      fixture.detectChanges();
+      const country = kitSelect(root, 0);
+      country.querySelector<HTMLElement>('button')?.click();
+      fixture.detectChanges();
+      const names = Array.from(country.querySelectorAll('[role="option"]')).map(option =>
+        option.textContent?.trim(),
+      );
+      expect(names).toContain('Brazil');
+      expect(names).not.toContain('Brasil');
+    });
+
     it('shows the stored country in the kit select and saves the one picked', () => {
       const root = setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
@@ -471,8 +523,8 @@ describe('ProfileDetailsCardComponent', () => {
 /** The slice of the protected form these tests drive. */
 interface FormShape {
   controls: {
-    country: { dirty: boolean; touched: boolean };
-    timeZone: { dirty: boolean; touched: boolean };
+    country: { value: string; dirty: boolean; touched: boolean };
+    timeZone: { value: string; dirty: boolean; touched: boolean };
     city: { value: string; setValue(value: string): void };
     emailVisibleToCourse: { value: boolean; setValue(value: boolean): void };
   };

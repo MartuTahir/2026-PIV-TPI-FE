@@ -95,7 +95,7 @@ export class ProfileDetailsCardComponent {
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
-  // The kit's select: focus goes to the button that opens its listbox.
+  // The kit's select: focus goes to the control that opens its listbox.
   private readonly countrySelect = viewChild<string, ElementRef<HTMLElement>>('countrySelect', {
     read: ElementRef,
   });
@@ -106,7 +106,8 @@ export class ProfileDetailsCardComponent {
   /** One reference date for every offset on the card, so the list and the read view agree. */
   private readonly offsetDate = new Date();
 
-  protected readonly countries = countryOptions();
+  /** Named in the language of the page, so a language switch reaches the list and the read view. */
+  protected readonly countries = computed(() => countryOptions(this.i18n.locale()));
   protected readonly timeZones = computed(() =>
     timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate),
   );
@@ -137,7 +138,7 @@ export class ProfileDetailsCardComponent {
   /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
     const details = this.details();
-    const country = this.countries.find(option => option.value === details.country);
+    const country = this.countries().find(option => option.value === details.country);
     return [
       {
         key: 'country',
@@ -197,7 +198,10 @@ export class ProfileDetailsCardComponent {
     // return it to the form (after render, once the fields are enabled again).
     afterRenderEffect(() => {
       if (this.editing() && !this.saving() && this.errorMessage()) {
-        this.countrySelect()?.nativeElement.querySelector('button')?.focus();
+        // By role, not by tag: the kit may draw its trigger as something other than a <button>.
+        this.countrySelect()
+          ?.nativeElement.querySelector<HTMLElement>('[role="combobox"]')
+          ?.focus();
       }
     });
   }
@@ -211,12 +215,28 @@ export class ProfileDetailsCardComponent {
     return this.formValue()[name] ?? '';
   }
 
-  /** The kit's select only emits `valueChange`: copy it into the form field as the user's edit. */
+  /**
+   * The kit's select only emits `valueChange`: copy it into the form field as the user's edit.
+   * A value the field already holds is not an edit, so it leaves the field pristine.
+   */
   protected setSelect(name: KitSelectField, value: string): void {
     const control = this.form.controls[name];
-    control.setValue(value);
-    control.markAsDirty();
+    if (control.value !== value) {
+      control.setValue(value);
+      control.markAsDirty();
+    }
     control.markAsTouched();
+  }
+
+  /**
+   * Marks the field touched when focus leaves the select, not when it moves inside it (from the
+   * trigger to its listbox), which would count as touched before anything was chosen.
+   */
+  protected touchSelectOnLeave(name: KitSelectField, event: FocusEvent): void {
+    const select = event.currentTarget as HTMLElement;
+    if (!select.contains(event.relatedTarget as Node | null)) {
+      this.form.controls[name].markAsTouched();
+    }
   }
 
   protected cityError(): string {

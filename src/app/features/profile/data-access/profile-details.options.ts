@@ -256,10 +256,10 @@ const COUNTRY_CODES = [
   'ZW',
 ];
 
-/** Country options sorted by Spanish name. */
-export function countryOptions(): GenericSelectOption[] {
-  return COUNTRY_CODES.map(code => ({ value: code, label: countryName(code) })).sort((a, b) =>
-    a.label.localeCompare(b.label, 'es'),
+/** Country options named and sorted in the given locale (Spanish by default). */
+export function countryOptions(locale = 'es-AR'): GenericSelectOption[] {
+  return COUNTRY_CODES.map(code => ({ value: code, label: countryName(code, locale) })).sort(
+    (a, b) => a.label.localeCompare(b.label, locale),
   );
 }
 

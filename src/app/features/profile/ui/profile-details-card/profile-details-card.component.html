@@ -26,11 +26,11 @@
             variant="listbox"
             [label]="'profile.details.country' | t"
             [placeholder]="'profile.details.countryPlaceholder' | t"
-            [options]="countries"
+            [options]="countries()"
             [value]="selectValue('country')"
             [disabled]="saving()"
             (valueChange)="setSelect('country', $event)"
-            (focusout)="form.controls.country.markAsTouched()"
+            (focusout)="touchSelectOnLeave('country', $event)"
           />
 
           <div class="field">
@@ -58,7 +58,7 @@
             [value]="selectValue('timeZone')"
             [disabled]="saving()"
             (valueChange)="setSelect('timeZone', $event)"
-            (focusout)="form.controls.timeZone.markAsTouched()"
+            (focusout)="touchSelectOnLeave('timeZone', $event)"
           />
 
           <div class="field">
