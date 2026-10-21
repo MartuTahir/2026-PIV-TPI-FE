@@ -521,22 +521,17 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const fakeAnchor = {
-      href: '',
-      download: '',
-      target: '',
-      rel: '',
-      click: vi.fn(),
-    };
-    const createElementSpy = vi
-      .spyOn(document, 'createElement')
-      .mockReturnValue(fakeAnchor as unknown as HTMLElement);
+    const downloadSpy = vi
+      .spyOn(component, 'triggerBrowserDownload')
+      .mockImplementation(() => undefined);
 
     component.onDownloadAttachment(mockPost.attachments[0]);
 
     expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-1');
-    expect(fakeAnchor.click).toHaveBeenCalled();
-    createElementSpy.mockRestore();
+    expect(downloadSpy).toHaveBeenCalledWith(
+      'https://garage.example.com/file?signed=true',
+      'manual.pdf',
+    );
   });
 
   it('shows error toast when attachment download fails', async () => {

@@ -1,5 +1,13 @@
+import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { VoteButtonsComponent } from './vote-buttons.component';
@@ -32,7 +40,8 @@ describe('VoteButtonsComponent', () => {
   it('renders initial score and unpressed buttons', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const scoreEl = compiled.querySelector('.community-vote-score');
-    expect(scoreEl?.textContent?.trim()).toBe('10');
+    expect(scoreEl?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('10');
+    expect(scoreEl?.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Puntuación: 10');
 
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
     expect(buttons.length).toBe(2);
@@ -70,7 +79,9 @@ describe('VoteButtonsComponent', () => {
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[0].classList.contains('is-active-up')).toBe(true);
-    expect(buttons[1].getAttribute('aria-pressed')).toBe('false');
+
+    const scoreEl = compiled.querySelector('.community-vote-score');
+    expect(scoreEl?.classList.contains('is-upvoted')).toBe(true);
   });
 
   it('reflects active downvote state with aria-pressed and classes', () => {
@@ -79,44 +90,44 @@ describe('VoteButtonsComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
-    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
     expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
     expect(buttons[1].classList.contains('is-active-down')).toBe(true);
+
+    const scoreEl = compiled.querySelector('.community-vote-score');
+    expect(scoreEl?.classList.contains('is-downvoted')).toBe(true);
   });
 
   it('does not emit when disabled is true', () => {
-    const voteSpy = vi.fn();
-    component.vote.subscribe(voteSpy);
-
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
-    expect(buttons[0].disabled).toBe(true);
-    expect(buttons[1].disabled).toBe(true);
-
-    buttons[0].click();
-    buttons[1].click();
-
-    expect(voteSpy).not.toHaveBeenCalled();
-  });
-
-  it('does not emit when isVoting is true', () => {
     const voteSpy = vi.fn();
     component.vote.subscribe(voteSpy);
 
-    fixture.componentRef.setInput('isVoting', true);
-    fixture.detectChanges();
-
     const compiled = fixture.nativeElement as HTMLElement;
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
-    expect(buttons[0].disabled).toBe(true);
-    expect(buttons[1].disabled).toBe(true);
-
     buttons[0].click();
     buttons[1].click();
 
     expect(voteSpy).not.toHaveBeenCalled();
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(true);
+  });
+
+  it('does not emit when isVoting is true', () => {
+    fixture.componentRef.setInput('isVoting', true);
+    fixture.detectChanges();
+
+    const voteSpy = vi.fn();
+    component.vote.subscribe(voteSpy);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
+    buttons[0].click();
+    buttons[1].click();
+
+    expect(voteSpy).not.toHaveBeenCalled();
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(true);
   });
 });

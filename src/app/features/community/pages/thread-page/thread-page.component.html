@@ -22,7 +22,7 @@
     </div>
   } @else if (hasError() || !post()) {
     <div class="thread-error-container">
-      <generic-callout tone="danger" role="alert" [headline]="'community.errorState.title' | t">
+      <generic-callout tone="danger" role="alert" [title]="'community.errorState.title' | t">
         <p>{{ 'community.errorState.description' | t }}</p>
         <div class="retry-action">
           <button genericButton variant="secondary" size="sm" type="button" (click)="loadThread()">
@@ -55,7 +55,7 @@
         <div class="thread-meta-row">
           <div class="author-info">
             <generic-avatar
-              [name]="p.author.displayName"
+              [name]="p.author.displayName ?? ''"
               [src]="p.author.avatarUrl ?? undefined"
               size="sm"
             />
@@ -64,7 +64,7 @@
 
           <span class="meta-dot" aria-hidden="true">·</span>
 
-          <generic-tooltip [text]="p.createdAt | date: 'medium'">
+          <generic-tooltip [text]="(p.createdAt | date: 'medium') ?? ''">
             <time [attr.datetime]="p.createdAt" class="post-time">
               {{ p.createdAt | relativeTime }}
             </time>
@@ -178,7 +178,7 @@
                   <header class="answer-header">
                     <div class="author-info">
                       <generic-avatar
-                        [name]="answer.author.displayName"
+                        [name]="answer.author.displayName ?? ''"
                         [src]="answer.author.avatarUrl ?? undefined"
                         size="sm"
                       />
@@ -187,7 +187,7 @@
 
                     <span class="meta-dot" aria-hidden="true">·</span>
 
-                    <generic-tooltip [text]="answer.createdAt | date: 'medium'">
+                    <generic-tooltip [text]="(answer.createdAt | date: 'medium') ?? ''">
                       <time [attr.datetime]="answer.createdAt" class="post-time">
                         {{ answer.createdAt | relativeTime }}
                       </time>
