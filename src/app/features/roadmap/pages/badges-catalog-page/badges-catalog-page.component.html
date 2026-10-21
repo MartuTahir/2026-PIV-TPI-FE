@@ -176,11 +176,7 @@
   }
 
   @if (removeErrorKey(); as key) {
-    <generic-callout
-      id="badge-remove-error"
-      tone="danger"
-      [title]="removeErrorTitle() | t"
-    >
+    <generic-callout id="badge-remove-error" tone="danger" [title]="removeErrorTitle() | t">
       <p>{{ key | t }}</p>
     </generic-callout>
   }
