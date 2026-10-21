@@ -3,7 +3,11 @@ import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
+import type {
+  MissingRule,
+  NodeBlockReason,
+  RuleGroup,
+} from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL } from '../labels';
 import { UnitNodeListComponent } from './unit-node-list.component';
@@ -282,5 +286,98 @@ describe('UnitNodeListComponent', () => {
     };
     const el = render([examLocked]);
     expect(el.textContent).toContain('Se habilita el 24/10/2026 a las 14:30');
+  });
+
+  describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
+    const done: UnitNodeEntry = { ...read, id: 'a', title: 'Variables' };
+    const open: UnitNodeEntry = { ...pending, id: 'b', title: 'Condicionales' };
+    /** A y (B o C), with A done and C a locked node (its name stays hidden). */
+    const rule: RuleGroup = {
+      op: 'AND',
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+      ],
+    };
+    const missing: MissingRule = {
+      op: 'AND',
+      missingXp: 0,
+      missingElements: [],
+      missingGroups: [{ op: 'OR', missingXp: 0, missingElements: ['b', 'c'], missingGroups: [] }],
+    };
+    const waiting = (extra: Partial<UnitNodeEntry>): UnitNodeEntry => ({
+      ...locked('c', 'prerequisite_pending'),
+      ...extra,
+    });
+
+    const lines = (el: HTMLElement): string[] =>
+      Array.from(el.querySelectorAll('app-missing-rule > span')).map(line =>
+        (line.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('writes the rule with what is done marked and what is left, without naming a hidden node', () => {
+      const el = render([done, open, waiting({ rule, missing })]);
+
+      expect(lines(el)).toEqual([
+        'Requiere: ✓ Variables (cumplido) y (Condicionales (pendiente) o otro nodo (pendiente))',
+        'Te falta: Condicionales o otro nodo',
+      ]);
+    });
+
+    it('marks the done node with a check and a text, not only a style', () => {
+      const el = render([done, open, waiting({ rule, missing })]);
+
+      const mark = el.querySelector('app-missing-rule .rule-done');
+      expect(mark?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('✓');
+      expect(mark?.querySelector('.visually-hidden')?.textContent?.trim()).toBe('(cumplido)');
+    });
+
+    it('says how much XP is missing, alone or together with the nodes', () => {
+      const xpRule: RuleGroup = { op: 'AND', operands: [{ elementId: 'a' }], minXp: 500 };
+      const onlyXp: MissingRule = {
+        op: 'AND',
+        missingXp: 180,
+        missingElements: [],
+        missingGroups: [],
+      };
+
+      const el = render([done, waiting({ rule: xpRule, missing: onlyXp })]);
+
+      expect(lines(el)).toEqual([
+        'Requiere: ✓ Variables (cumplido), al menos 500 XP',
+        'Te faltan 180 XP',
+      ]);
+    });
+
+    it('keeps the generic reason alone with an older backend that sends no missing part', () => {
+      const el = render([done, waiting({ rule })]);
+
+      expect(el.querySelector('app-missing-rule')).toBeNull();
+      expect(el.textContent).toContain(reasonText('prerequisite_pending'));
+    });
+
+    it('falls back to the generic reason when the missing part does not match the rule', () => {
+      const stale: MissingRule = {
+        op: 'OR',
+        missingXp: 0,
+        missingElements: ['z'],
+        missingGroups: [],
+      };
+
+      const el = render([done, waiting({ rule, missing: stale })]);
+
+      expect(el.querySelector('app-missing-rule')).toBeNull();
+    });
+
+    it('does not explain a node locked for another reason, or a visible one', () => {
+      const el = render([
+        done,
+        { ...locked('c', 'no_lives'), rule, missing },
+        { ...open, rule, missing },
+      ]);
+
+      expect(el.querySelector('app-missing-rule')).toBeNull();
+      expect(el.textContent).toContain(reasonText('no_lives'));
+    });
   });
 });

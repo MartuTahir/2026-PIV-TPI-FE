@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import type {
   Activity,
+  MissingRule,
   NodeDetail,
   NodeStatus,
   Progress,
   Roadmap,
+  RuleGroup,
   Section,
 } from './roadmap.models';
 import {
@@ -172,6 +174,42 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     const entries = unitNodeEntriesOf(section, progress([]), []);
 
     expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+  });
+
+  describe('what is left of the rule of a locked node (T-59.3)', () => {
+    const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 'c-1' }, { elementId: 'q-1' }] };
+    const withRule: Section = {
+      ...section,
+      activities: section.activities.map(a => (a.id === 'p-1' ? { ...a, rule } : a)),
+    };
+    const missing: MissingRule = {
+      op: 'AND',
+      missingXp: 0,
+      missingElements: ['q-1'],
+      missingGroups: [],
+    };
+    const locked = (extra: Partial<Progress['nodes'][number]>): Progress =>
+      progress([
+        { nodeId: 'p-1', status: 'locked', blockReason: 'prerequisite_pending', ...extra },
+      ]);
+
+    it('carries the whole rule and what is missing, never a title', () => {
+      const entry = unitNodeEntriesOf(withRule, locked({ missing }), [])[2];
+
+      expect(entry).toMatchObject({ status: 'locked', rule, missing });
+      expect(entry.title).toBeUndefined();
+    });
+
+    it('stays as before when the backend sends no missing part or the node has no rule', () => {
+      expect('missing' in unitNodeEntriesOf(withRule, locked({}), [])[2]).toBe(false);
+      expect('rule' in unitNodeEntriesOf(section, locked({ missing }), [])[2]).toBe(false);
+    });
+
+    it('does not bring them to a node that is not locked', () => {
+      const open = progress([{ nodeId: 'p-1', status: 'enabled', missing }]);
+
+      expect('missing' in unitNodeEntriesOf(withRule, open, [])[2]).toBe(false);
+    });
   });
 
   it('keeps the reason of a locked node and never its title', () => {
