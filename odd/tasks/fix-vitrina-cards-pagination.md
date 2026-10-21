@@ -106,6 +106,15 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
   size `md`); GREEN 52/52 on the card and page specs; `check:fast` OK. Previous commit: T3
   `e7e5e15fb`.
 
+- Review (native, slice `develop..d51a2d09b`, medium, `slice_budget_reached`): consent granted,
+  one reliability lens, approved and acknowledged (lineage `review-503a34aaa8d6f257`). Advisory,
+  non-blocking follow-ups: `R3-clamp-stale-on-rename` (WARNING: the title box keeps a fixed
+  2-line height, so a renamed cohort may not fire the `ResizeObserver` and the tooltip gating can
+  go stale), `R3-clamp-spec-one-direction` and `R3-stretched-link-tooltip-unverified`
+  (SUGGESTION). Parent spot check: card and page specs 52/52.
+- Taiga: US #8541 tasks #12116, #12117; US #8543 tasks #12115, #12118 (Ready for test) and
+  #12119 verify + PR (In progress).
+
 ## Next step
 
 Visual check in the running app (`npm run dev`): row alignment with 1- and 2-line titles, the
