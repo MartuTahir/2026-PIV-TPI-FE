@@ -3,8 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RouterLink, provideRouter } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericProgress, GenericTooltip } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
+
+import { FakeResizeObserver } from '../../../../core/testing/fake-resize-observer';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CohortCatalogSummaryState } from '../../data-access/catalog-summary.models';
@@ -42,6 +44,8 @@ describe('VitrinaCardComponent', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 4, 1));
+    FakeResizeObserver.latest = undefined;
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
     await TestBed.configureTestingModule({
       imports: [VitrinaCardComponent],
       providers: [provideSpanishI18n(), provideRouter([])],
@@ -49,7 +53,10 @@ describe('VitrinaCardComponent', () => {
     fixture = TestBed.createComponent(VitrinaCardComponent);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('links the name to the cohort catalog and shows an Activa badge', () => {
     const el = render(cohort());
@@ -59,6 +66,38 @@ describe('VitrinaCardComponent', () => {
     expect(
       fixture.debugElement.query(By.directive(GenericBadge)).injector.get(GenericBadge).tone(),
     ).toBe('success');
+  });
+
+  it('offers the full name in a tooltip only once the title is clamped', () => {
+    const el = render(cohort({ courseBaseName: 'Programación IV con un nombre muy largo' }));
+    const tooltip = fixture.debugElement
+      .query(By.directive(GenericTooltip))
+      .injector.get(GenericTooltip);
+    const link = el.querySelector<HTMLElement>('.vit-name a')!;
+
+    expect(link.closest('generic-tooltip')).not.toBeNull();
+    expect(tooltip.text()).toBe('Programación IV con un nombre muy largo');
+    expect(tooltip.disabled()).toBe(true);
+
+    Object.defineProperty(link, 'scrollHeight', { configurable: true, value: 63 });
+    Object.defineProperty(link, 'clientHeight', { configurable: true, value: 42 });
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+
+    expect(tooltip.disabled()).toBe(false);
+  });
+
+  it('keeps the blocks in the same order on every card', () => {
+    const el = render(cohort(), {
+      courseId: 'c-1',
+      activeOffers: 2,
+      inactiveOffers: 0,
+      lastUpdatedAt: null,
+    });
+
+    expect(
+      Array.from(el.querySelector('.vit-card')!.children).map(child => child.className),
+    ).toEqual(['vit-head', 'vit-stock', 'vit-period', 'vit-progress', 'vit-cta']);
   });
 
   it('shows the period with an en dash and the professor role', () => {
@@ -125,9 +164,9 @@ describe('VitrinaCardComponent', () => {
     expect(buttonVariant()).toBe('secondary');
   });
 
-  it('shows a dash when the summary is unavailable and nothing while it loads', () => {
+  it('shows a dash when the summary is unavailable and keeps an empty block while it loads', () => {
     expect(render(cohort(), null).querySelector('.vit-stock')?.textContent).toContain('—');
-    expect(render(cohort(), undefined).querySelector('.vit-stock')).toBeNull();
+    expect(render(cohort(), undefined).querySelector('.vit-stock')?.textContent?.trim()).toBe('');
   });
 
   describe('course progress', () => {

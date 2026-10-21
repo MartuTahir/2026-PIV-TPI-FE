@@ -1,7 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericIcon,
+  GenericProgress,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -31,7 +47,15 @@ interface CourseProgress {
 @Component({
   selector: 'app-vitrina-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericIcon, GenericProgress, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericProgress,
+    GenericTooltip,
+    TPipe,
+  ],
   template: `
     <article
       class="vit-card tpi-card tpi-studs"
@@ -40,7 +64,12 @@ interface CourseProgress {
     >
       <div class="vit-head">
         <h2 class="vit-name" [id]="titleId()">
-          <a [routerLink]="['/marketplace/manage', cohort().id]">{{ displayName() }}</a>
+          <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
+          <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
+            <a #titleLink [routerLink]="['/marketplace/manage', cohort().id]">
+              {{ displayName() }}
+            </a>
+          </generic-tooltip>
         </h2>
         <div class="vit-tags">
           <generic-badge
@@ -61,14 +90,9 @@ interface CourseProgress {
         </div>
       </div>
 
-      <p class="vit-period">
-        <generic-icon name="calendar" [size]="16" />
-        <span>{{ period() }}</span>
-        <span class="vit-role">{{ roleLabel() }}</span>
-      </p>
-
-      @if (summary() !== undefined) {
-        <div class="vit-stock">
+      <!-- Always rendered, empty while the summary loads, so the blocks below never move. -->
+      <div class="vit-stock">
+        @if (summary() !== undefined) {
           <generic-icon class="vit-stock-icon" name="bag" [size]="16" />
           @if (summary(); as figures) {
             @if (hasOffers()) {
@@ -103,8 +127,14 @@ interface CourseProgress {
               {{ 'marketplace.misc.vitrina.summaryUnavailable' | t }}
             </span>
           }
-        </div>
-      }
+        }
+      </div>
+
+      <p class="vit-period">
+        <generic-icon name="calendar" [size]="16" />
+        <span>{{ period() }}</span>
+        <span class="vit-role">{{ roleLabel() }}</span>
+      </p>
 
       @if (progress(); as p) {
         <div
@@ -167,6 +197,11 @@ export class VitrinaCardComponent {
   readonly summary = input<CohortCatalogSummaryState>(undefined);
 
   readonly view = input<'cards' | 'list'>('cards');
+
+  private readonly titleLink = viewChild.required<ElementRef<HTMLElement>>('titleLink');
+
+  /** Whether the two-line clamp cuts the name, measured after every resize of the title. */
+  readonly isClamped = signal(false);
 
   readonly titleId = computed(() => `vitrina-title-${this.cohort().id}`);
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
@@ -231,4 +266,19 @@ export class VitrinaCardComponent {
       ? finished
       : { percent: timeline.percent, text: timeline.label };
   });
+
+  constructor() {
+    effect(onCleanup => {
+      const link = this.titleLink().nativeElement;
+      if (typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      // Heights are rounded on their own, so at a fractional zoom an exact fit can read 1px over.
+      const observer = new ResizeObserver(() =>
+        this.isClamped.set(link.scrollHeight - link.clientHeight > 1),
+      );
+      observer.observe(link);
+      onCleanup(() => observer.disconnect());
+    });
+  }
 }

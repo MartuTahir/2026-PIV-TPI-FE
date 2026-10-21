@@ -454,11 +454,11 @@ describe('CatalogManageListPageComponent', () => {
       expect(idsArg()).toEqual(['c-1', 'c-2']);
     });
 
-    it('hides the summary while it loads', () => {
+    it('keeps the summary block empty while it loads', () => {
       summaryLoading.set(true);
       fixture.detectChanges();
 
-      expect(element().querySelector('.vit-stock')).toBeNull();
+      expect(summaryText(0).trim()).toBe('');
     });
 
     it('shows each card its own figures, and a dash for a cohort left out', () => {

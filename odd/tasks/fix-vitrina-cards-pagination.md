@@ -36,7 +36,7 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
 
 - [x] T1 — Pager laid out horizontally: give `generic-pagination` the full row width.
       Route: inline (one CSS line).
-- [ ] T2 — Card alignment (priority 1): title clamped to 2 lines with a fixed 2-line
+- [x] T2 — Card alignment (priority 1): title clamped to 2 lines with a fixed 2-line
       height and the full name as tooltip; status badge pinned top-right; blocks with a
       stable height; CTA anchored bottom-right.
       Route: delegated writer (template + CSS + spec).
@@ -69,6 +69,16 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
   (`1fr auto 1fr`) centers the controls. `check:fast` OK. No runnable RED: jsdom has no
   layout or container queries, so the browser check is pending.
 
+- T2 (route: delegated writer): `.vit-head` is a `minmax(0, 1fr) auto` grid so the badges keep
+  the top-right track; the title link is clamped to 2 lines (`line-clamp`) with a 2-line
+  `min-height`, wrapped in `GenericTooltip` with the full name, enabled only when a
+  `ResizeObserver` measures the clamp cutting it. Block order is now head → offers → period →
+  progress → CTA; the offers block always renders (empty while loading) with two fixed grid rows;
+  the CTA keeps `margin-top: auto`, right-aligned. Choice: no subgrid (conditional blocks and the
+  list-view grid areas make it brittle); stable min-heights instead. Checks: RED observed (3 new
+  or changed specs failed), GREEN 49/49 on the card and page specs; `check:fast` OK. Clamp and
+  heights have no runnable RED in jsdom (no layout). Previous commit: T1 `9c7221d46`.
+
 ## Next step
 
-T2.
+T3.
