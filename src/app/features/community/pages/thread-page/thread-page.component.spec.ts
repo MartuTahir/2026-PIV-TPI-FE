@@ -517,17 +517,6 @@ describe('ThreadPageComponent', () => {
     expect(component.isLoadingMore()).toBe(false);
   });
 
-  it('shows info toast when reporting post or answer', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    component.onReportPost();
-    expect(toastService.info).toHaveBeenCalledWith('Reporte enviado para moderación.');
-
-    component.onReportAnswer(mockPost.answers[0]);
-    expect(toastService.info).toHaveBeenCalledWith('Reporte enviado para moderación.');
-  });
-
   it('handles attachment download request and creates download link', async () => {
     fixture.detectChanges();
     await fixture.whenStable();

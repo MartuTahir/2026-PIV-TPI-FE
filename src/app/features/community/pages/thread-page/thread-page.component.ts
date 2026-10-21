@@ -23,6 +23,7 @@ import {
   GenericSkeleton,
   GenericSpinner,
   GenericTextarea,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -66,6 +67,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     GenericSkeleton,
     GenericSpinner,
     GenericTextarea,
+    GenericTooltip,
     HelpHintComponent,
     PostAttachmentsComponent,
     RelativeTimePipe,
@@ -302,20 +304,6 @@ export class ThreadPageComponent implements OnInit {
           this.toastService.error(this.resolveAcceptError(err));
         },
       });
-  }
-
-  /**
-   * Reports the main post to moderation.
-   */
-  onReportPost(): void {
-    this.toastService.info(this.i18n.t('community.thread.reportSent'));
-  }
-
-  /**
-   * Reports an answer to moderation.
-   */
-  onReportAnswer(_answer: ThreadAnswer): void {
-    this.toastService.info(this.i18n.t('community.thread.reportSent'));
   }
 
   /**

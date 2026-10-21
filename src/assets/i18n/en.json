@@ -16902,7 +16902,8 @@
       "report": "Report",
       "reportSent": "Report sent for moderation.",
       "loadMore": "Load more answers",
-      "loadingMore": "Loading more answers..."
+      "loadingMore": "Loading more answers...",
+      "tagsAria": "Post tags"
     },
     "votes": {
       "upvote": "Upvote",

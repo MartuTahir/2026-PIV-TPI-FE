@@ -16902,7 +16902,8 @@
       "report": "Reportar",
       "reportSent": "Reporte enviado para moderación.",
       "loadMore": "Cargar más respuestas",
-      "loadingMore": "Cargando más respuestas..."
+      "loadingMore": "Cargando más respuestas...",
+      "tagsAria": "Etiquetas de la publicación"
     },
     "votes": {
       "upvote": "Votar a favor",

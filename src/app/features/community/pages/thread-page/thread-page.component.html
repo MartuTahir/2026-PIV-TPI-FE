@@ -25,14 +25,14 @@
       <generic-callout tone="danger" role="alert" [headline]="'community.errorState.title' | t">
         <p>{{ 'community.errorState.description' | t }}</p>
         <div class="retry-action">
-          <button genericButton variant="outline" size="sm" type="button" (click)="loadThread()">
-            <generic-icon name="refresh" [size]="16" />
+          <button genericButton variant="secondary" size="sm" type="button" (click)="loadThread()">
             <span>{{ 'community.errorState.retry' | t }}</span>
           </button>
         </div>
       </generic-callout>
     </div>
   } @else {
+    <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
     @let p = post()!;
 
     <article class="thread-main-card">
@@ -64,13 +64,11 @@
 
           <span class="meta-dot" aria-hidden="true">·</span>
 
-          <time
-            [attr.datetime]="p.createdAt"
-            [title]="p.createdAt | date: 'medium'"
-            class="post-time"
-          >
-            {{ p.createdAt | relativeTime }}
-          </time>
+          <generic-tooltip [text]="p.createdAt | date: 'medium'">
+            <time [attr.datetime]="p.createdAt" class="post-time">
+              {{ p.createdAt | relativeTime }}
+            </time>
+          </generic-tooltip>
         </div>
       </header>
 
@@ -80,7 +78,7 @@
         </div>
 
         @if (p.tags && p.tags.length > 0) {
-          <div class="tags-row" aria-label="Etiquetas">
+          <div class="tags-row" [attr.aria-label]="'community.thread.tagsAria' | t">
             @for (tag of p.tags; track tag.id) {
               <generic-badge tone="neutral" size="sm">#{{ tag.name }}</generic-badge>
             }
@@ -114,7 +112,7 @@
             class="stat-item"
             [attr.aria-label]="'community.thread.answersCount' | t: { count: p.totalAnswers }"
           >
-            <generic-icon name="comment" [size]="16" aria-hidden="true" />
+            <generic-icon name="chat" [size]="16" aria-hidden="true" />
             <span class="tpi-sr-only">{{ 'community.thread.answersTitle' | t }}:</span>
             <span>{{ p.totalAnswers }}</span>
           </div>
@@ -124,26 +122,12 @@
             <span>{{ p.viewsCount }}</span>
           </div>
         </div>
-
-        <div class="actions-right">
-          <button
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="onReportPost()"
-            [attr.aria-label]="'community.thread.report' | t"
-          >
-            <generic-icon name="alert-triangle" [size]="16" />
-            <span>{{ 'community.thread.report' | t }}</span>
-          </button>
-        </div>
       </footer>
     </article>
 
     @if (p.status === 'LOCKED') {
       <div class="thread-notice">
-        <generic-callout tone="gold" role="status">
+        <generic-callout tone="warning" role="status">
           {{ 'community.thread.lockedNotice' | t }}
         </generic-callout>
       </div>
@@ -151,7 +135,7 @@
 
     @if (store.isReadOnly() && p.status !== 'LOCKED') {
       <div class="thread-notice">
-        <generic-callout tone="neutral" role="status">
+        <generic-callout tone="info" role="status">
           {{ 'community.thread.readOnlyNotice' | t }}
         </generic-callout>
       </div>
@@ -203,13 +187,11 @@
 
                     <span class="meta-dot" aria-hidden="true">·</span>
 
-                    <time
-                      [attr.datetime]="answer.createdAt"
-                      [title]="answer.createdAt | date: 'medium'"
-                      class="post-time"
-                    >
-                      {{ answer.createdAt | relativeTime }}
-                    </time>
+                    <generic-tooltip [text]="answer.createdAt | date: 'medium'">
+                      <time [attr.datetime]="answer.createdAt" class="post-time">
+                        {{ answer.createdAt | relativeTime }}
+                      </time>
+                    </generic-tooltip>
 
                     <div class="answer-badges">
                       @if (answer.isAccepted) {
@@ -220,7 +202,7 @@
                       }
                       @if (answer.isTeacherValidated) {
                         <generic-badge tone="primary" size="sm">
-                          <generic-icon name="award" [size]="12" />
+                          <generic-icon name="medal" [size]="12" />
                           <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
                         </generic-badge>
                       }
@@ -231,30 +213,21 @@
                     {{ answer.contentMarkdown }}
                   </div>
 
-                  <footer class="answer-actions-bar">
-                    <button
-                      genericButton
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      (click)="onReportAnswer(answer)"
-                      [attr.aria-label]="'community.thread.report' | t"
-                    >
-                      <generic-icon name="alert-triangle" [size]="14" />
-                      <span>{{ 'community.thread.report' | t }}</span>
-                    </button>
-
-                    @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
+                  @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
+                    <footer class="answer-actions-bar">
                       <div class="actions-right">
                         <button
                           genericButton
-                          [variant]="answer.isAccepted ? 'outline' : 'primary'"
+                          [variant]="answer.isAccepted ? 'secondary' : 'primary'"
                           size="sm"
                           type="button"
                           [disabled]="isAcceptingAnswer()"
                           (click)="onToggleAccept(answer)"
                         >
-                          <generic-icon [name]="answer.isAccepted ? 'x' : 'check'" [size]="14" />
+                          <generic-icon
+                            [name]="answer.isAccepted ? 'close' : 'check'"
+                            [size]="14"
+                          />
                           <span>
                             {{
                               answer.isAccepted
@@ -264,8 +237,8 @@
                           </span>
                         </button>
                       </div>
-                    }
-                  </footer>
+                    </footer>
+                  }
                 </div>
               </div>
             </article>
@@ -276,7 +249,7 @@
           <div class="load-more-container">
             <button
               genericButton
-              variant="outline"
+              variant="secondary"
               size="md"
               type="button"
               [disabled]="isLoadingMore()"
@@ -305,6 +278,7 @@
 
         <div class="answer-form">
           <generic-textarea
+            [label]="'community.thread.yourAnswerTitle' | t"
             [placeholder]="'community.thread.answerPlaceholder' | t"
             [value]="answerText()"
             [disabled]="isSubmitting()"

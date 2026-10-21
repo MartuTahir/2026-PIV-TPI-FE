@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { Injector, runInInjectionContext } from '@angular/core';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { I18nPort } from '../../../core/i18n';
@@ -10,7 +10,7 @@ describe('RelativeTimePipe', () => {
 
   beforeEach(() => {
     const fakeI18n: Partial<I18nPort> = {
-      currentLang: () => 'es',
+      lang: signal('es' as const),
       t: (key: string) => key,
     };
     const injector = Injector.create({

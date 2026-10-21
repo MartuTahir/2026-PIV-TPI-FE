@@ -18,7 +18,7 @@ export class RelativeTimePipe implements PipeTransform {
     const date = new Date(value);
     if (isNaN(date.getTime())) return '';
 
-    return formatRelativeTime(date, new Date(), this.i18n.currentLang());
+    return formatRelativeTime(date, new Date(), this.i18n.lang());
   }
 }
 
