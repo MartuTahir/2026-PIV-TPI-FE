@@ -6018,9 +6018,7 @@
         "description": "What the AI spent in the chosen month, how much is left of the monthly ceiling and the balance of the providers.",
         "filters": {
           "label": "Summary filters",
-          "month": "Month",
-          "includeNonAi": "Include courses without AI",
-          "includeNonAiHint": "Also adds the usage of the courses that do not use AI."
+          "month": "Month"
         },
         "month": {
           "measured": "Data of {{ month }}",
@@ -6051,11 +6049,12 @@
           "hint": "Sum of the providers with usage, based on the declared funded total.",
           "funded": "Funded",
           "consumed": "Consumed",
-          "remaining": "Remaining"
+          "remaining": "Remaining",
+          "noFunds": "No funds provided"
         },
         "empty": {
           "title": "No usage in this month",
-          "description": "There were no AI calls in the chosen month. Try another month or include the courses without AI."
+          "description": "There were no AI calls in the chosen month. Try another month."
         }
       },
       "timeseries": {
