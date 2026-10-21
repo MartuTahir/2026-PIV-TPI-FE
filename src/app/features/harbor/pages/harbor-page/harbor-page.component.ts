@@ -13,7 +13,6 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericSegmented,
@@ -25,6 +24,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortFacade } from '../../../courses/data-access/cohort.facade';
@@ -66,7 +66,7 @@ function readInitialMoment(): AtmosphereMode {
   standalone: true,
   imports: [
     TPipe,
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericSegmented,
@@ -85,9 +85,9 @@ function readInitialMoment(): AtmosphereMode {
             {{ 'courses.harbor.subtitle' | t }}
           </generic-text>
         </div>
-        <generic-back-link
+        <app-back-link
           class="harbor-back-btn"
-          [link]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
+          [to]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
           [label]="
             (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t
           "
@@ -106,7 +106,7 @@ function readInitialMoment(): AtmosphereMode {
         @if (loading3d()) {
           <div class="harbor-overlay" aria-live="polite">
             <generic-spinner size="lg" [label]="'courses.harbor.loading' | t" />
-            <span class="harbor-overlay-label">
+            <span class="harbor-overlay-label" aria-hidden="true">
               {{ 'courses.harbor.loading' | t }}
             </span>
           </div>

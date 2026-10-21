@@ -197,7 +197,7 @@ describe('HarborPageComponent', () => {
 
   it('links back to the course detail', async () => {
     await setup();
-    expect(root.querySelector('generic-back-link')?.textContent).toContain('Volver al curso');
+    expect(root.querySelector('app-back-link')?.textContent).toContain('Volver al curso');
 
     const routerLink = fixture.debugElement
       .query(By.directive(RouterLink))
