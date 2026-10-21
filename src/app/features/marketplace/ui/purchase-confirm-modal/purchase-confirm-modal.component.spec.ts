@@ -3,8 +3,7 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { PurchaseOutcome } from '../../data-access/purchase-outcome';
-import { OfferDetailModalComponent } from './offer-detail-modal.component';
+import { PurchaseConfirmModalComponent } from './purchase-confirm-modal.component';
 
 const OFFER: MarketplaceOffer = {
   id: 7,
@@ -21,17 +20,16 @@ const OFFER: MarketplaceOffer = {
 
 @Component({
   standalone: true,
-  imports: [OfferDetailModalComponent],
+  imports: [PurchaseConfirmModalComponent],
   template: `
-    <app-offer-detail-modal
+    <app-purchase-confirm-modal
       [offer]="offer()"
       [balance]="balance()"
-      [outcome]="outcome()"
       [failed]="failed()"
       [(open)]="isOpen"
     >
       <button footer type="button" class="projected-action">Acción</button>
-    </app-offer-detail-modal>
+    </app-purchase-confirm-modal>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -39,11 +37,10 @@ class ModalHostComponent {
   readonly offer = signal<MarketplaceOffer>(OFFER);
   readonly balance = signal<number | null | undefined>(1240);
   readonly isOpen = signal(false);
-  readonly outcome = signal<PurchaseOutcome | null>(null);
   readonly failed = signal(false);
 }
 
-describe('OfferDetailModalComponent', () => {
+describe('PurchaseConfirmModalComponent', () => {
   let fixture: ComponentFixture<ModalHostComponent>;
   let host: HTMLElement;
 
@@ -68,12 +65,10 @@ describe('OfferDetailModalComponent', () => {
     expect(host.querySelector('.projected-action')).toBeNull();
   });
 
-  it('renders the offer details when open', () => {
+  it('renders the offer it confirms when open', () => {
     open();
 
-    const dialog = host.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain('Escudo Rúnico');
-    expect(dialog?.textContent).toContain('Absorbe 2 golpes');
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Escudo Rúnico');
   });
 
   function setOffer(patch: Partial<MarketplaceOffer>): void {
@@ -124,26 +119,26 @@ describe('OfferDetailModalComponent', () => {
     expect(host.querySelector('.item generic-badge')?.textContent).toContain('Vida extra');
   });
 
-  it('shows the effect and the limited availability', () => {
-    open();
-
-    expect(fact('Efecto')).toBe('Absorbe 2 golpes');
-    expect(fact('Disponibles')).toBe('3');
+  it('leaves the effect and the stock to the card and the detail page', () => {
     setOffer({ totalStock: 10 });
-    expect(fact('Disponibles')).toBe('3 de 10');
-  });
 
-  it('shows "Sin límite" when the stock is unlimited', () => {
+    const dialog = host.querySelector('[role="dialog"]');
+    const terms = Array.from(host.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
+    expect(terms).not.toContain('Efecto');
+    expect(terms).not.toContain('Disponibles');
+    const text = dialog?.textContent?.replace(/\s+/g, ' ');
+    expect(text).not.toContain('Absorbe 2 golpes');
+    expect(text).not.toContain('3 de 10');
+
     setOffer({ limitedStock: false, availableStock: null });
-
-    expect(fact('Disponibles')).toBe('Sin límite');
+    expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Sin límite');
   });
 
-  it('does not show a validity row', () => {
+  it('omits the validity row without a publication expiry', () => {
     open();
 
-    const terms = Array.from(host.querySelectorAll('dt')).map(dt => dt.textContent?.trim());
-    expect(terms).not.toContain('Vigencia');
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(host.querySelector('.facts')).toBeNull();
   });
 
   it('shows a validity row when publicationExpiresAt is present', () => {
@@ -226,53 +221,6 @@ describe('OfferDetailModalComponent', () => {
     fixture.componentInstance.failed.set(true);
     open();
 
-    expect(mood()).toBe('oops');
-  });
-
-  it('turns into the success step: title, check, happy mascot and no price breakdown', () => {
-    fixture.componentInstance.outcome.set({
-      kind: 'success',
-      title: '¡Compra exitosa!',
-      detail: 'Escudo Rúnico ya está en tu inventario.',
-    });
-    open();
-
-    const dialog = host.querySelector('[role="dialog"]');
-    expect(dialog?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
-    expect(dialog?.querySelector('generic-status-icon')?.className).toContain('tone-success');
-    expect(dialog?.querySelector('.result')?.textContent).toContain('ya está en tu inventario');
-    expect(mood()).toBe('happy');
-    expect(dialog?.querySelector('.facts')).toBeNull();
-    expect(dialog?.querySelector('.balance')).toBeNull();
-  });
-
-  it('announces the result through a live region that exists before it', () => {
-    open();
-    const region = host.querySelector('[aria-live="polite"]');
-    expect(region?.textContent?.trim()).toBe('');
-
-    fixture.componentInstance.outcome.set({
-      kind: 'failure',
-      title: 'La compra fue rechazada',
-      detail: 'No te alcanzan las monedas. No se te cobró nada.',
-    });
-    fixture.detectChanges();
-
-    expect(host.querySelector('[aria-live="polite"]')).toBe(region);
-    expect(region?.textContent).toContain('La compra fue rechazada');
-    expect(host.querySelector('generic-status-icon')?.className).toContain('tone-danger');
-    expect(mood()).toBe('oops');
-  });
-
-  it('shows an uncredited charge as a warning', () => {
-    fixture.componentInstance.outcome.set({
-      kind: 'warning',
-      title: 'No pudimos entregarte el ítem',
-      detail: 'Contactá a un docente.',
-    });
-    open();
-
-    expect(host.querySelector('generic-status-icon')?.className).toContain('tone-warning');
     expect(mood()).toBe('oops');
   });
 });

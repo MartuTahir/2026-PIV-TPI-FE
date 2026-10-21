@@ -70,25 +70,7 @@ const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
       </ng-template>
     </generic-table>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .user-name {
-      font-weight: 600;
-    }
-    .user-name.unnamed {
-      color: var(--tpi-text-secondary);
-      font-weight: 400;
-    }
-    .amount {
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .no-applicable {
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './users-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UsersTableComponent {

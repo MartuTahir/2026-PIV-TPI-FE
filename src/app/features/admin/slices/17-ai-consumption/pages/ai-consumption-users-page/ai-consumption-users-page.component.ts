@@ -88,7 +88,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   template: `
     <!-- Title and description read as one block: the page gap is for the sections below. -->
     <header class="page-head">
-      <generic-title [level]="2">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
+      <generic-title [level]="1">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
       <p class="lede">{{ 'admin.aiConsumption.users.subtitle' | t }}</p>
     </header>
 

@@ -171,6 +171,82 @@ describe('GoalContributionFormComponent', () => {
     expect(fixture.componentInstance.raw()).toBe('');
   });
 
+  describe('available balance (Task-11814)', () => {
+    const setAvailable = (available: number | null | undefined): void => {
+      fixture.componentRef.setInput('available', available);
+      fixture.detectChanges();
+    };
+    const fixedQuota = {
+      contributionMode: 'FIXED',
+      fixedAmount: 50,
+      minContribution: null,
+    } as const;
+
+    it('shows the balance as the cap when it is lower than the goal rule', () => {
+      setGoal({ maxPerStudent: 150 }, { remainingAllowance: 150 });
+      setAvailable(94);
+      expect(field()?.getAttribute('max')).toBe('94');
+      expect(native().textContent).toContain('Podés aportar entre 20 y 94 monedas.');
+      expect(native().textContent).not.toContain('150 monedas');
+    });
+
+    it('lowers what the student types to the balance and says so', () => {
+      setGoal({ maxPerStudent: 150 }, { remainingAllowance: 150 });
+      setAvailable(94);
+      type('200');
+      expect(field()?.value).toBe('94');
+      expect(native().textContent).toContain('Lo ajustamos a 94 monedas');
+      expect(submitButton()?.textContent).toContain('Aportar 94 monedas');
+    });
+
+    it('clears the adjustment notice when the balance changes', () => {
+      setAvailable(94);
+      type('200');
+      expect(native().textContent).toContain('Lo ajustamos a 94 monedas');
+      setAvailable(60);
+      expect(native().textContent).not.toContain('Lo ajustamos');
+    });
+
+    it('behaves as before while the balance is unknown', () => {
+      for (const unknown of [undefined, null]) {
+        setAvailable(unknown);
+        expect(field()?.getAttribute('max')).toBe('200');
+        expect(native().textContent).toContain('Podés aportar entre 20 y 200 monedas.');
+      }
+    });
+
+    it('replaces the field with the blocking message when there are no coins', () => {
+      setAvailable(0);
+      expect(field()).toBeNull();
+      expect(submitButton()).toBeNull();
+      expect(native().textContent).toContain(
+        'No tenés monedas suficientes para aportar a esta meta. Tenés 0 disponibles.',
+      );
+    });
+
+    it('blocks when the balance does not reach the first-contribution minimum', () => {
+      setAvailable(15);
+      expect(field()).toBeNull();
+      expect(native().textContent).toContain('Tenés 15 disponibles.');
+    });
+
+    it('blocks a fixed quota the balance cannot cover, with no button', () => {
+      setGoal(fixedQuota, { remainingAllowance: 50 });
+      setAvailable(30);
+      expect(submitButton()).toBeNull();
+      expect(native().textContent).not.toContain('Tu aporte es de');
+      expect(native().textContent).toContain('Tenés 30 disponibles.');
+    });
+
+    it('keeps the button when the balance covers the fixed quota', () => {
+      setGoal(fixedQuota, { remainingAllowance: 50 });
+      setAvailable(50);
+      expect(submitButton()).not.toBeNull();
+      submit();
+      expect(requested).toHaveBeenCalledWith(50);
+    });
+  });
+
   describe('clamp (Taiga #9570)', () => {
     it('clamps to what the goal is missing when there is no per-student cap', () => {
       setGoal({ maxPerStudent: null, confirmedAmount: 700 }, { remainingAllowance: 300 });

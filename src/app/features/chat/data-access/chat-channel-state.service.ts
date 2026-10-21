@@ -128,6 +128,28 @@ export class ChatChannelStateService {
   }
 
   /**
+   * Stops listening to a channel when the person is no longer looking at it.
+   *
+   * Listening is what the server reads as "this person has the chat open": it does not announce
+   * the messages of that channel to them and counts them as already read. The service lives as
+   * long as the app, so a conversation that closed without leaving would keep both going.
+   * Leaving a channel that is not the current one does nothing, so a view that is torn down after
+   * the next one opened cannot cut it off.
+   *
+   * @param channelId Channel the view was showing.
+   */
+  leaveChannel(channelId: string): void {
+    if (this.currentChannelId() !== channelId) {
+      return;
+    }
+    this.teardownSubscriptions();
+    this.currentChannelId.set(null);
+    this.messages.set([]);
+    this.latestBlockedFeedback.set(null);
+    this.replyToId.set(null);
+  }
+
+  /**
    * Makes the next send an answer to a message. Only a delivered message the server has stored can be
    * answered: the backend refuses a parent it does not know.
    *

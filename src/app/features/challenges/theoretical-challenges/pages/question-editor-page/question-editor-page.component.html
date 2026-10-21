@@ -134,3 +134,14 @@
     />
   }
 </section>
+
+<!-- HU51 (CI-66): confirm an edit that recalculates grades before saving it. -->
+@if (impact(); as summary) {
+  <app-recalculation-confirm
+    [(open)]="isConfirmOpen"
+    [impact]="summary"
+    [(reason)]="reason"
+    (confirmed)="confirmRecalculation()"
+    (cancelled)="cancelRecalculation()"
+  />
+}

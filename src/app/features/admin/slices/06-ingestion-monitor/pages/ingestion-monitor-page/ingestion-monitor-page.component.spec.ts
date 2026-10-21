@@ -176,7 +176,9 @@ describe('IngestionMonitorPageComponent', () => {
       'Fecha de Registro',
     );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
+    expect(element().querySelector('.view-head generic-title')?.textContent?.trim()).toBe(
+      'Desafíos',
+    );
     // The "Ingestión" crumb of the top bar is the way back.
     expect(element().textContent).not.toContain('← Temas');
 
@@ -436,6 +438,35 @@ describe('IngestionMonitorPageComponent', () => {
     const description = element().querySelector('.page-description')?.textContent?.trim();
     expect(title).toBe('Monitor de datos');
     expect(description).toContain('Monitoreo en tiempo real');
+  });
+
+  it('render_anyView_namesThePageWithOneLevelOneTitleAndSectionsInLevelTwo', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const levels = (): string[] =>
+      Array.from(element().querySelectorAll('[role="heading"]')).map(
+        heading => heading.getAttribute('aria-level') ?? '',
+      );
+
+    // THEN: the overview
+    expect(levels()[0]).toBe('1');
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
+
+    // WHEN: the detail of a source
+    openSource();
+
+    // THEN
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
   });
 
   it('bothViews_loaded_doNotRenderUpdatedText', async () => {

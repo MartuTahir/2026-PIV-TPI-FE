@@ -17,14 +17,7 @@ import { TPipe } from '../../../../../../core/i18n';
       <p>{{ 'admin.aiConsumption.estimated.body' | t }}</p>
     </generic-callout>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    p {
-      margin: 0;
-    }
-  `,
+  styleUrl: './estimated-amounts-note.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EstimatedAmountsNoteComponent {}
