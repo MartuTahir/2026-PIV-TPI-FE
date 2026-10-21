@@ -66,6 +66,7 @@ import type {
   PrerequisiteMode,
   RuleGroup,
   RuleNode,
+  Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import {
@@ -1102,13 +1103,32 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
+   * Ensures the section has a corresponding unit in the roadmap, creating it on the fly if needed
+   * (e.g. for hidden sections or newly created sections that have not been synced yet).
+   */
+  private ensureUnit(onReady: (unit: Section) => void): void {
+    const existing = this.unit();
+    if (existing) {
+      onReady(existing);
+      return;
+    }
+    const title = this.sectionTitle().trim();
+    if (!title) return;
+    this.store.addSection(
+      { name: title, biome: this.defaultBiome, xpThreshold: 0 },
+      '__end',
+      created => onReady(created),
+    );
+  }
+
+  /**
    * «Añadir contenido → Desafío» of the section: the node dialog, with everything it offers, for a
-   * new node of the unit (a theoretical challenge to start with). Nothing to do until the section
-   * is a unit of the roadmap.
+   * new node of the unit (a theoretical challenge to start with). Ensures the section unit exists in the roadmap.
    */
   addChallenge(): void {
-    const unit = this.unit();
-    if (unit) this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
+    this.ensureUnit(unit => {
+      this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading');
+    });
   }
 
   /**
@@ -1117,12 +1137,26 @@ export class RoadmapSectionNodesComponent {
    */
   createChallenge(): void {
     const unit = this.unit();
-    if (!unit) return;
+    if (unit) {
+      this.navigateToChallengeCreation(unit.id);
+      return;
+    }
+    const title = this.sectionTitle().trim();
+    if (title && this.store.courseCohortId()) {
+      this.ensureUnit(created => this.navigateToChallengeCreation(created.id));
+    } else {
+      this.navigateToChallengeCreation();
+    }
+  }
+
+  private navigateToChallengeCreation(nodeUnitId?: string): void {
+    const cohortId = this.store.courseCohortId();
     void this.router.navigate(['/challenges', 'new'], {
       queryParams: {
         origin: 'course',
-        courseCohortId: this.store.courseCohortId(),
-        nodeUnitId: unit.id,
+        ...(cohortId ? { courseCohortId: cohortId } : {}),
+        ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
+        ...(nodeUnitId ? { nodeUnitId } : {}),
         returnUrl: this.router.url,
       },
     });
@@ -1130,13 +1164,12 @@ export class RoadmapSectionNodesComponent {
 
   /**
    * «Añadir contenido → Actividad o recurso» of the section: the node dialog for a new reading of
-   * the unit. False until the section is a unit of the roadmap, so the page can do what it did
-   * before (its resources page).
+   * the unit. Ensures the section unit exists in the roadmap.
    */
   addContent(): boolean {
-    const unit = this.unit();
-    if (!unit) return false;
-    this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    this.ensureUnit(unit => {
+      this.newNode(unit.id, 'theory', 'roadmapNodes.newContentHeading');
+    });
     return true;
   }
 

@@ -247,12 +247,27 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.body.isConnected).toBe(true);
   });
 
-  it('does nothing on «Desafío» while the section is not a unit of the roadmap', () => {
+  it('creates the unit and opens the challenge dialog on «Desafío» when the section is not yet a unit of the roadmap', () => {
     const fixture = mount('Sección nueva que todavía no se sincronizó');
 
     fixture.componentInstance.addChallenge();
 
-    expect(fixture.componentInstance.editing()).toBeNull();
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      heading: 'roadmapNodes.newChallengeHeading',
+    });
+  });
+
+  it('creates the unit and opens the reading dialog on «Actividad o recurso» when the section is not yet a unit of the roadmap', () => {
+    const fixture = mount('Otra sección no sincronizada');
+
+    const result = fixture.componentInstance.addContent();
+
+    expect(result).toBe(true);
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      heading: 'roadmapNodes.newContentHeading',
+    });
   });
 
   it('changes only the biome of the unit, keeping the name and XP threshold of Courses', () => {
@@ -1225,13 +1240,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(queryParams).not.toHaveProperty('nodeChallengeType');
   });
 
-  it('does not leave for the challenge creation while the section is not a roadmap unit', () => {
+  it('creates the unit and leaves for challenge creation when the section is not a roadmap unit yet', () => {
     const fixture = mount('Sección que no está en el roadmap');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     fixture.componentInstance.createChallenge();
 
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
+    const navExtras = navigate.mock.calls[0]?.[1];
+    const queryParams = navExtras?.queryParams as Record<string, unknown> | undefined;
+    expect(queryParams?.['origin']).toBe('course');
+    expect(typeof queryParams?.['nodeUnitId']).toBe('string');
   });
 
   /**
