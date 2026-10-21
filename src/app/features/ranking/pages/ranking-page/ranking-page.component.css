@@ -602,6 +602,13 @@
   justify-content: flex-end;
 }
 
+/* The XP of the podium and of a card take the focus to show their help (the kit tooltip). */
+.podium-xp-pill:focus-visible,
+.row-xp:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .row-xp-val {
   font-size: var(--fs-ui);
   font-weight: 700;

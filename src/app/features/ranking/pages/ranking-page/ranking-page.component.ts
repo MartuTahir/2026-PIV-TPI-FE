@@ -41,6 +41,7 @@ import {
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
+  GenericTooltip,
   GenericViewToggle,
   type ViewMode,
 } from '@2026-p4-fe/ui';
@@ -334,6 +335,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    GenericTooltip,
     GenericViewToggle,
     CourseSwitcherComponent,
     HelpHintComponent,

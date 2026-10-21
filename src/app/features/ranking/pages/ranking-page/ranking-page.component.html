@@ -433,10 +433,16 @@
                           <span class="podium-xp-unit">{{ 'ranking.page.col.score' | t }}</span>
                         </div>
                       } @else {
-                        <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                          <strong class="podium-xp-num">{{ step.lead.xp }}</strong>
-                          <span class="podium-xp-unit">XP</span>
-                        </div>
+                        <generic-tooltip #xpTip [text]="'ranking.page.metricTooltip.xp' | t">
+                          <div
+                            class="podium-xp-pill"
+                            tabindex="0"
+                            [attr.aria-describedby]="xpTip.visible() ? xpTip.tooltipId : null"
+                          >
+                            <strong class="podium-xp-num">{{ step.lead.xp }}</strong>
+                            <span class="podium-xp-unit">{{ 'ranking.page.col.xp' | t }}</span>
+                          </div>
+                        </generic-tooltip>
                       }
                     </div>
                     <div class="podium-user-section">
@@ -647,10 +653,16 @@
                           <span class="row-xp-label">{{ 'ranking.page.col.score' | t }}</span>
                         </div>
                       } @else {
-                        <div class="row-xp" [title]="'ranking.page.metricTooltip.xp' | t">
-                          <strong class="row-xp-val">{{ row.line.xp }}</strong>
-                          <span class="row-xp-label">XP</span>
-                        </div>
+                        <generic-tooltip #rowXpTip [text]="'ranking.page.metricTooltip.xp' | t">
+                          <div
+                            class="row-xp"
+                            tabindex="0"
+                            [attr.aria-describedby]="rowXpTip.visible() ? rowXpTip.tooltipId : null"
+                          >
+                            <strong class="row-xp-val">{{ row.line.xp }}</strong>
+                            <span class="row-xp-label">{{ 'ranking.page.col.xp' | t }}</span>
+                          </div>
+                        </generic-tooltip>
                       }
                     </div>
 
