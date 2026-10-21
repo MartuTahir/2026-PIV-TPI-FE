@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
@@ -425,17 +426,31 @@ describe('CohortInvitationsPageComponent', () => {
     const pagination = host.querySelector('generic-pagination');
     expect(pagination).not.toBeNull();
 
-    component.page.set(1);
+    const paginationDebug = fixture.debugElement.query(By.css('generic-pagination'));
+    expect(paginationDebug).not.toBeNull();
+
+    paginationDebug.triggerEventHandler('pageChange', 1);
     fixture.detectChanges();
+
     expect(component.page()).toBe(1);
+    expect(service.requestFns.page?.()).toBe(1);
   });
 
   it('renders generic-search-field with showLabel and custom clearLabel', () => {
-    const { fixture, host } = setup();
+    const { fixture } = setup();
     service.rosterValue.set(roster());
     fixture.detectChanges();
 
-    const searchField = host.querySelector('generic-search-field');
-    expect(searchField).not.toBeNull();
+    const searchFieldDebug = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(searchFieldDebug).not.toBeNull();
+
+    const searchFieldInstance = searchFieldDebug.componentInstance as {
+      showLabel(): boolean;
+      clearLabel(): string;
+      label(): string;
+    };
+    expect(searchFieldInstance.showLabel()).toBe(true);
+    expect(searchFieldInstance.clearLabel()).toBe('Limpiar búsqueda');
+    expect(searchFieldInstance.label()).toBe('Buscar');
   });
 });

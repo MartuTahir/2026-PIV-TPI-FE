@@ -145,7 +145,7 @@
         rowKey="id"
       >
         <ng-template genericTableCell="status" let-row>
-          <generic-badge [tone]="$any(row['tone'])" appearance="solid" size="sm">
+          <generic-badge [tone]="toneOfRow(row)" appearance="solid" size="sm">
             {{ row['status'] }}
           </generic-badge>
         </ng-template>

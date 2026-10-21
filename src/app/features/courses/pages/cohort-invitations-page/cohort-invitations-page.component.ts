@@ -293,6 +293,11 @@ export class CohortInvitationsPageComponent {
     this.page.set(0);
   }
 
+  /** Strictly typed tone of the status badge from the flat row property. */
+  toneOfRow(row: GenericTableRow): ArcadeTone {
+    return (row['tone'] as ArcadeTone) ?? INVITATION_STATUS_TONES.NOT_INVITED;
+  }
+
   reload(): void {
     this.rosterResource.reload();
     this.summaryResource.reload();
