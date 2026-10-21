@@ -2283,6 +2283,7 @@
       "criterion": "Criterion",
       "pickCriterion": "Pick a criterion…",
       "value": "Value",
+      "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
       "creating": "creating…",
@@ -2323,7 +2324,8 @@
       "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
       "OPTIONAL_NODE_COMPLETED": "Optional node completed",
       "SECTION_IN_ONE_DAY": "Section completed in one day",
-      "FIRST_ON_NODE": "First to complete a node"
+      "FIRST_ON_NODE": "First to complete a node",
+      "MAX_STREAK": "Max streak reached"
     }
   },
   "navbar": {
@@ -3405,7 +3407,7 @@
       "incompleteBadge": "Incomplete",
       "incomplete": "Complete questions {{positions}} before saving.",
       "problems": "Question fields still required",
-      "saveError": "Question {{position}} could not be saved to your bank: {{reason}}",
+      "saveError": "Question {{ position }} could not be saved to your bank: {{ reason }}",
       "reviewFields": "review the marked fields."
     },
     "leave": {
@@ -3588,7 +3590,7 @@
       "cancelling": "Cancelling…",
       "confirmTitle": "Cancel purchase?",
       "confirmBody": "Are you sure you want to cancel this in-progress purchase? If you cancel it, no coins will be deducted.",
-      "confirmButton": "Yes, cancel",
+      "confirmButton": "Yes, cancel purchase",
       "keepOrder": "Keep purchase"
     },
     "orderStatus": {
@@ -3709,15 +3711,9 @@
       "processing": "Processing the purchase, please wait a moment.",
       "purchaseSuccessTitle": "Purchase successful!",
       "purchaseSuccessDetail": "{{ name }} is now in your inventory.",
-      "done": "Done",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "This reward has no additional description.",
-      "effect": "Effect",
-      "noEffect": "No additional detail.",
-      "available": "Available",
-      "unlimited": "Unlimited",
-      "of": "of",
       "yourBalance": "Your balance",
       "minus": "minus",
       "youHaveLeft": "Remaining",
@@ -3901,8 +3897,8 @@
       "icon": {
         "label": "Icon",
         "changeAria": "Change icon (current: {{ name }})",
-        "modalTitle": "Choose the icon",
-        "modalSub": "Local icon preview; it is not saved or shown in the shop yet.",
+        "panelTitle": "Choose the icon",
+        "panelNote": "Local icon preview; it is not saved or shown in the shop yet.",
         "variants": {
           "classic": "Classic",
           "ruby": "Ruby",
@@ -4195,6 +4191,7 @@
           "enter": "Enter the market",
           "see": "See the market",
           "ofCourse": "of {{ name }}",
+          "reserved": "reserved",
           "coinOne": "coin",
           "coinMany": "coins"
         }
@@ -4270,8 +4267,8 @@
         "activating": "Activating the offer…",
         "expiredHint": "Publish a new offer to sell it again.",
         "confirmBody": "«{{ name }}» will stop showing in your students' storefront and cannot be bought. Nothing is deleted: you can activate it again whenever you want, with the same configuration.",
-        "cancel": "Cancel",
-        "confirm": "Yes, deactivate"
+        "cancel": "Keep active",
+        "confirm": "Deactivate offer"
       },
       "templatePicker": {
         "aria": "Item type"
@@ -4389,6 +4386,7 @@
           "coins": "coins",
           "charges": "charges",
           "chargesCount": "{{ count }} charges",
+          "chargesCountOne": "{{ count }} charge",
           "attempts": "{{ count }} attempts",
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Closes on {{ date }}"
@@ -4616,7 +4614,10 @@
           "next": "Next page",
           "page": "Page",
           "range": "Showing {{ from }}–{{ to }} of {{ total }} goals"
-        }
+        },
+        "closedAt": "Closed on {{ date }}",
+        "cancelledEarly": "Cancelled before the deadline",
+        "endedEarly": "Ended before the deadline"
       },
       "validation": {
         "titleRequired": "Title is required.",
@@ -4739,8 +4740,11 @@
         "progressValue": "{{ confirmed }} of {{ target }} coins ({{ percent }}%)",
         "progressLabel": "Goal progress",
         "contributors": "{{ count }} contributors",
+        "contributorsOne": "{{ count }} contributor",
         "closesAt": "Closes on {{ date }}",
         "closedAt": "Closed on {{ date }}",
+        "cancelledEarly": "Cancelled before the deadline",
+        "endedEarly": "Ended before the deadline",
         "table": {
           "title": "Goal",
           "status": "Status",
@@ -4826,7 +4830,8 @@
             "inFlight": "You have a contribution in progress. Once it is confirmed you can contribute again.",
             "fixedPaid": "You already paid your quota.",
             "maxReached": "You reached the per-student contribution cap.",
-            "goalCommitted": "Contributions in progress already cover the goal amount."
+            "goalCommitted": "Contributions in progress already cover the goal amount.",
+            "insufficientBalance": "You don't have enough coins to contribute to this goal. You have {{ available }} available."
           },
           "confirm": {
             "title": "Confirm contribution",
@@ -4913,6 +4918,7 @@
       "submitting": "Sending verdict…",
       "errorTitle": "The verdict could not be sent",
       "errorAlreadyResolved": "This appeal was already resolved. Refresh the list to see the result.",
+      "errorTimeout": "The server took too long to answer. Refresh the list to see whether the verdict was saved.",
       "errorGeneric": "The verdict could not be sent. Try again in a few seconds.",
       "discardTitle": "Discard the rationale?",
       "discardMessage": "You already wrote a rationale for another appeal. Opening this one discards what you wrote.",
@@ -6434,7 +6440,67 @@
     },
     "backoffice": {
       "ingestion": {
-        "eventsCaption": "Latest ingestion events of the topic"
+        "eventsCaption": "Latest ingestion events of the topic",
+        "noEventsTitle": "No ingestion events",
+        "noEventsDescription": "No events have been recorded for this selection yet.",
+        "statusLabel": "Status",
+        "statusProcessed": "Processed",
+        "statusDuplicate": "Duplicates",
+        "statusError": "With error",
+        "clearFilters": "Clear filters",
+        "noFilterResultsTitle": "No results for selected filters",
+        "noFilterResultsDescription": "Try changing or clearing the applied status filters.",
+        "colEvent": "Event",
+        "colStatus": "Status",
+        "colRegisteredDate": "Registration Date",
+        "noSourcesTitle": "No ingestion sources",
+        "noSourcesDescription": "The backend reported no event sources.",
+        "summaryCaption": "Ingestion sources summary",
+        "colTopic": "Topic",
+        "colLastEvent": "Last event",
+        "colLastHour": "Last hour",
+        "colProcessed": "Processed",
+        "colDuplicates": "Duplicates",
+        "colErrors": "Errors",
+        "colErrorRatio": "Error ratio",
+        "viewEvents": "View events",
+        "viewEventsOf": "View events of {{ name }}",
+        "thresholdNote": "Delayed: more than {{ minutes }} min without receiving events.",
+        "inLastHour": "in the last hour",
+        "errorsHistorical": "of errors (historical)",
+        "withError": "with error",
+        "unprocessedEvents": "Events that could not be processed",
+        "statusHealthy": "Healthy",
+        "statusDegraded": "Degraded",
+        "statusStale": "Inactive",
+        "ageMinutes": "{{ minutes }} min ago",
+        "ageHours": "{{ hours }} h ago",
+        "ageHoursMinutes": "{{ hours }} h {{ minutes }} min ago",
+        "ageDays": "{{ days }} d ago",
+        "ageNone": "—",
+        "summaryAllGood": "All up to date",
+        "summaryLate": "{{ late }} of {{ total }} delayed",
+        "summaryDegraded": "{{ degraded }} of {{ total }} with errors",
+        "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
+        "delayedSingular": "delayed",
+        "delayedPlural": "delayed",
+        "viewCards": "View as cards",
+        "viewList": "View as table",
+        "viewEventsOfWithStatus": "View events of {{ name }}, status {{ status }}",
+        "pageTitle": "Data monitor",
+        "pageDescription": "Real-time monitoring of event freshness and ingestion across different topics and services.",
+        "topics": "Topics",
+        "topicsDescription": "Event producer sources and services monitored by the administrator.",
+        "notUpdatedTitle": "Not updated",
+        "freshnessFailed": "Could not update freshness; displaying the latest received data.",
+        "eventsFailed": "Could not update events; displaying the latest received.",
+        "loadEventsError": "Could not load ingestion events.",
+        "loadingEvents": "Loading ingestion events...",
+        "loadingFreshness": "Loading topic freshness...",
+        "freshnessLoadError": "Could not load topic freshness.",
+        "error": "Error",
+        "retry": "Retry",
+        "updatedAtMinute": "Updated {{ time }} · updates every minute"
       },
       "title": "Backoffice",
       "nav": {
@@ -7246,7 +7312,34 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "actions": {
+        "passedSingle": "Passed 1 challenge",
+        "passedPlural": "Passed {{ count }} challenges",
+        "passedDetail": "Earns XP and rewards in the course.",
+        "failedSingle": "Logged 1 failed attempt",
+        "failedPlural": "Logged {{ count }} failed attempts",
+        "failedDetail": "Attempts pending completion.",
+        "livesExhausted": "Exhausted lives on the platform",
+        "livesExhaustedDetailSingle": "Ran out of lives 1 time.",
+        "livesExhaustedDetailPlural": "Ran out of lives {{ count }} times.",
+        "lastActivity": "Last activity in the course",
+        "lastActivityDetail": "Record for student {{ name }}."
+      },
       "tableCaption": "Students of the course",
+      "attemptsPassedRatio": "{{ passed }} of {{ total }} attempts passed",
+      "passedSingle": "1 passed",
+      "passedPlural": "{{ count }} passed",
+      "failedSingle": "1 failed",
+      "failedPlural": "{{ count }} failed",
+      "livesExhaustedSingle": "1 time",
+      "livesExhaustedPlural": "{{ count }} times",
+      "columns": {
+        "legajo": "File ID",
+        "student": "Student",
+        "challenges": "Attempts",
+        "status": "Academic status",
+        "gamification": "Gamification"
+      },
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",
@@ -7260,6 +7353,55 @@
         "failed": "Could not send the reminder.",
         "close": "Close reminder",
         "cancel": "Cancel"
+      },
+      "gamificationNotAvailable": "Data not available",
+      "comparator": {
+        "title": "Student Comparator",
+        "subtitle": "Compare academic performance, gamification level and history between two students",
+        "closeLabel": "Close comparator",
+        "selectAriaLabel": "Selection of students to compare",
+        "firstStudent": "First student",
+        "secondStudent": "Second student",
+        "swapStudents": "Swap students",
+        "studentAData": "First student data",
+        "studentBData": "Second student data",
+        "legajoPrefix": "File ID: ",
+        "gamification": "Gamification",
+        "academicPerformance": "Academic Performance",
+        "recentActions": "Activity summary",
+        "noRecentActions": "No recent actions.",
+        "attempts": "attempts",
+        "livesExhaustedPrefix": "Exhausted lives: ",
+        "emptyPrompt": "Select two students in the controls above to see the detailed comparison."
+      },
+      "detail": {
+        "closeLabel": "Close student detail",
+        "studentSection": "Student",
+        "legajo": "File ID",
+        "lastActivity": "Last activity",
+        "noAccount": "This student account was not found in the directory. Identifier:",
+        "challengesSection": "Challenges",
+        "totalAttempts": "total attempts",
+        "livesExhaustedPrefix": "Ran out of lives ",
+        "riskSection": "Risk and evolution",
+        "movedTo": "moved to",
+        "comparedPrefix": "Compared to previous measurement. Calculated on ",
+        "noRiskFactors": "No registered reasons.",
+        "gamificationSection": "Gamification",
+        "livesSuffix": "lives",
+        "actionsHistorySection": "Activity summary",
+        "noActions": "No recent actions recorded.",
+        "challengesTrackingSection": "Challenge tracking",
+        "noChallengeHistory": "No challenges recorded for this student.",
+        "attemptsPrefix": "Attempts: ",
+        "lastAttemptPrefix": "Last: ",
+        "noticeSection": "Pedagogical reminder",
+        "composeNotice": "Compose reminder",
+        "noticeHelp": "Send a pedagogical notice or direct reminder to the student without leaving this panel.",
+        "noticeReasonLabel": "Reminder reason",
+        "cancel": "Cancel",
+        "confirmSend": "Confirm and send",
+        "sending": "Sending..."
       }
     },
     "rubricTemplates": {
@@ -7467,6 +7609,14 @@
         "trustedDevices": "Trusted devices"
       },
       "fields": {
+        "organizationLogo": {
+          "label": "Organization logo",
+          "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
+          "upload": "Upload logo",
+          "change": "Change logo",
+          "remove": "Remove logo",
+          "previewAlt": "Current organization logo"
+        },
         "institutionalDomain": {
           "label": "Institutional domains",
           "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -7492,6 +7642,13 @@
         "dateTimeFormat": {
           "label": "Date and time format",
           "hint": "How dates are shown in reports, audit and dashboards."
+        },
+        "timeCycle": {
+          "label": "Time format",
+          "hint": "Choose whether time is shown in 24-hour or 12-hour format with AM/PM. It does not apply to a format that shows only the date.",
+          "format24": "24-hour format (e.g. 14:30)",
+          "format12": "12-hour format (e.g. 02:30 PM)",
+          "none": "No time: the chosen format shows only the date"
         },
         "minDays": {
           "label": "Minimum",
@@ -7572,6 +7729,10 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "logoFormat": "The file must be SVG, PNG or WebP.",
+        "logoTooLarge": "The file is larger than the 512 KB limit.",
+        "logoEmpty": "The file is empty.",
+        "logoReadFailed": "The file could not be read. Try again.",
         "domainRequired": "You must configure at least one institutional domain.",
         "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
         "domainAlreadyAdded": "That domain is already in the list.",
@@ -7611,8 +7772,8 @@
         },
         "organization": {
           "title": "Organization",
-          "step1": "Sets the default institutional email domain for the platform.",
-          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
+          "step1": "The logo identifies the organization in the sidebar and the top bar; SVG, PNG or WebP files up to 512 KB are accepted.",
+          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu)."
         },
         "region": {
           "title": "Language and region",
@@ -7996,6 +8157,9 @@
       "openMine": "See my detail",
       "close": "Close detail",
       "nextPosition": "Next position",
+      "streak": "Streak",
+      "streakLoading": "Loading streak…",
+      "streakUnavailable": "Streak unavailable",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
         "behindScore": "{{ score }} grade points behind position {{ position }}",
@@ -9702,7 +9866,8 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
-      "challenge": "Challenge",
+      "createChallenge": "Create challenge",
+      "addChallenge": "Add challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
@@ -14027,8 +14192,6 @@
         "PRACTICAL": "Practical"
       }
     },
-    "createChallenge": "Create a new challenge",
-    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",
@@ -14151,6 +14314,8 @@
       "needed": "To create another roadmap, turn on “Allow several roadmaps”."
     },
     "actions": {
+      "clone": "Clone",
+      "cloneOf": "Clone {{ name }}",
       "create": "New roadmap",
       "createFirst": "Create the first roadmap",
       "openMap": "Open map",
@@ -14213,12 +14378,39 @@
       "ROADMAP": "XP builds up separately, only for this roadmap."
     },
     "feedback": {
+      "cloned": "The roadmap was cloned as \"{{ name }}\".",
       "multipleOn": "The course now allows several roadmaps.",
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
       "primary": "“{{ name }}” is now the primary roadmap.",
       "archived": "“{{ name }}” was archived. Students keep their progress."
+    },
+    "clone": {
+      "title": "Clone \"{{ name }}\"",
+      "lead": "Copies the structure and rules of the roadmap. The copy starts without the students' progress.",
+      "target": "Target course",
+      "targetPlaceholder": "Choose a course",
+      "targetRequired": "Choose the target course.",
+      "thisCourse": "{{ name }} (this course)",
+      "name": "Name of the copy",
+      "copyName": "{{ name }} (copy)",
+      "submit": "Clone roadmap",
+      "submitting": "Cloning…",
+      "loadingCourses": "Loading your courses…",
+      "coursesError": "We could not load your courses. Try again.",
+      "noCourses": "You have no active courses to clone the roadmap into.",
+      "done": "\"{{ name }}\" was created.",
+      "unlinkedIntro": "These units and nodes were left unlinked from Courses, because the target course does not have them. Link them again from the map of the new roadmap:",
+      "unlinked": {
+        "SECTION": "Unit",
+        "NODE": "Node"
+      },
+      "errors": {
+        "multipleNotAllowed": "The target course already has a roadmap and does not allow several. Turn on \"Allow several roadmaps\" in that course and try again.",
+        "courseArchived": "The target course is archived: you cannot clone into it.",
+        "notOwner": "To clone you must be the teacher in charge of both courses."
+      }
     },
     "errors": {
       "multipleNotAllowed": "This course does not allow several roadmaps. Turn on “Allow several roadmaps” and try again.",
@@ -14254,6 +14446,7 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
@@ -14519,6 +14712,8 @@
   },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
+    "streakBest": "Best streak: {{ n }} days",
+    "streakLost": "No streak yet",
     "lives": "{{ filled }} of {{ max }} lives",
     "desktopTitle": "This section requires a computer",
     "desktopNote": "The editor and the map do not work on small screens."
@@ -14761,7 +14956,12 @@
         },
         "edit": {
           "option_id_reused": "An option changed both its text and whether it is correct: it is now another option. Create a new question",
-          "teacher_review_in_immediate_content": "The question is in an immediate-grading content and cannot switch to teacher grading"
+          "teacher_review_in_immediate_content": "The question is in an immediate-grading content and cannot switch to teacher grading",
+          "course_archived": "The question belongs to an archived course: it can no longer be edited",
+          "recalculation_confirmation_required": "This change recalculates grades and has to be confirmed. Save again to see which submissions it affects"
+        },
+        "reason": {
+          "too_long": "The reason for the change is too long: up to 500 characters"
         },
         "category": {
           "name": {
@@ -14783,6 +14983,10 @@
           "single_correct": "The question is in a wizard quiz: it must have a single correct option, with no partial score",
           "penalty_not_allowed": "The question is in a wizard quiz: a wrong answer cannot subtract points",
           "attempts_in_progress": "Some students already answered this question in a wizard quiz they have not finished yet: how it is graded cannot be changed until they finish. You can fix the texts, or recompose the challenge to use the fixed question"
+        },
+        "course_cohort": {
+          "not_member": "You are not a teacher with edit permission in the course of this challenge",
+          "mismatch": "This challenge is already published in another course"
         }
       }
     },
@@ -14888,6 +15092,28 @@
       "loadFailed": "The question could not be loaded",
       "updated": "Question updated successfully. New version created: v{{ number }}.",
       "discardFailed": "The question could not be retired"
+    },
+    "impact": {
+      "title": "Confirm the recalculation",
+      "attention": "Some grades may go down",
+      "warning": "This recalculates {{ count }} submissions; some grades may go down.",
+      "warningOne": "This recalculates 1 submission; some grades may go down.",
+      "requeued": "{{ count }} answers go back to your grading queue.",
+      "requeuedOne": "1 answer goes back to your grading queue.",
+      "contentsTitle": "Affected contents",
+      "content": "Content {{ number }} · course {{ course }}",
+      "contentWithoutCourse": "Content {{ number }} · course not identified",
+      "submissions": "{{ count }} submissions",
+      "submissionsOne": "1 submission",
+      "reasonLabel": "Reason for the change (optional)",
+      "reasonHint": "It is recorded with the recalculation.",
+      "confirm": "Recalculate and save",
+      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may go down.",
+      "questionsTitle": "Questions that recalculate",
+      "question": "Question {{ number }}: {{ statement }}",
+      "recalculations": "{{ count }} recalculations",
+      "recalculationsOne": "1 recalculation",
+      "cancel": "Cancel"
     },
     "categories": {
       "manage": "Categories",
@@ -16283,6 +16509,232 @@
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
         "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      }
+    },
+    "moderation": {
+      "title": "Moderation",
+      "subtitle": "Community reports",
+      "subtitleNamed": "Community reports · {{ cohort }}",
+      "loading": "Loading the reports of the cohort",
+      "readOnlyDescription": "The community is archived: you can read the reports, but you cannot resolve them.",
+      "tabs": {
+        "pending": "Pending",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "column": {
+        "content": "Content",
+        "reason": "Reason",
+        "reporter": "Reported by",
+        "date": "Date",
+        "actions": "Actions"
+      },
+      "kind": {
+        "post": "Question",
+        "answer": "Answer",
+        "comment": "Comment"
+      },
+      "reason": {
+        "spam": "Spam",
+        "offensive": "Offensive",
+        "duplicate": "Duplicate",
+        "inappropriate": "Inappropriate",
+        "other": "Other"
+      },
+      "status": {
+        "pending": "Pending",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "actions": {
+        "menu": "Report actions",
+        "viewThread": "View thread",
+        "hide": "Hide",
+        "dismiss": "Dismiss",
+        "restore": "Restore"
+      },
+      "table": {
+        "noContent": "The content is no longer available",
+        "notAvailable": "—",
+        "caption": "Reports in status {{ status }}"
+      },
+      "detail": {
+        "reportDescription": "Report description",
+        "noDescription": "No description",
+        "state": "Status",
+        "targetAuthor": "Content author",
+        "decision": "Decision reason",
+        "noDecision": "No decision has been recorded yet.",
+        "reviewedBy": "Reviewed by",
+        "reviewedAt": "Reviewed on",
+        "lastModified": "Last modified"
+      },
+      "empty": {
+        "pending": {
+          "title": "No pending reports",
+          "description": "When someone reports content, you will see it here."
+        },
+        "resolved": {
+          "title": "No resolved reports",
+          "description": "The reports you resolve will be listed here."
+        },
+        "dismissed": {
+          "title": "No dismissed reports",
+          "description": "The reports you dismiss will be listed here."
+        }
+      },
+      "pagination": {
+        "noun": "reports",
+        "showing": "Showing",
+        "of": "of",
+        "pageSize": "Per page",
+        "nav": "Report pagination",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "denied": {
+        "title": "You cannot moderate this cohort",
+        "description": "The report tray is available to professors and moderators of the cohort."
+      },
+      "load": {
+        "title": "We could not load the reports",
+        "retry": "Try again"
+      },
+      "search": {
+        "label": "Search reports",
+        "placeholder": "Content, reason, user or date…",
+        "searching": "Searching…",
+        "results": "Reports found: {{ count }}.",
+        "clear": "Clear search",
+        "noResultsTitle": "The search found no reports",
+        "noResultsDescription": "No report in this tab matches “{{ term }}”. Try another word or clear the search."
+      },
+      "permissionsError": {
+        "title": "We could not load your permissions in this cohort",
+        "description": "Without them we cannot tell whether you can moderate. Check your connection and retry.",
+        "retry": "Retry"
+      },
+      "entry": {
+        "label": "Moderation"
+      },
+      "contentState": {
+        "label": "Content status",
+        "hidden": "Hidden",
+        "visible": "Visible",
+        "restored": "Restored",
+        "gone": "No longer exists"
+      }
+    },
+    "decision": {
+      "title": {
+        "hide": "Hide content",
+        "restore": "Restore content",
+        "dismiss": "Dismiss report"
+      },
+      "subtitle": "By {{ author }} · reported by {{ reporter }}",
+      "subtitleAuthorOnly": "By {{ author }}",
+      "subtitleReporterOnly": "Reported by {{ reporter }}",
+      "body": {
+        "restore": "The content becomes visible to the whole cohort again.",
+        "dismiss": "The content stays visible and the report is closed as dismissed."
+      },
+      "reasonLabel": "Reason for the decision",
+      "reasonHint": "It is logged in the history and the author sees it.",
+      "reasonPlaceholder": {
+        "hide": "Explain why you hide this content…",
+        "restore": "Explain why you restore this content…",
+        "dismiss": "Explain why you dismiss this report…"
+      },
+      "reasonRequired": "The reason is required",
+      "confirm": {
+        "hide": "Hide content",
+        "restore": "Restore content",
+        "dismiss": "Dismiss report"
+      },
+      "cancel": "Cancel"
+    },
+    "hidden": {
+      "badge": "Hidden",
+      "reason": "Content hidden by moderation",
+      "reasonWithText": "Content hidden by moderation · reason: “{{ reason }}”",
+      "by": "Hidden by {{ name }} · {{ date }}",
+      "byName": "Hidden by {{ name }}",
+      "byDate": "Hidden on {{ date }}",
+      "restore": "Restore"
+    },
+    "toast": {
+      "hidden": "Content hidden. The author can see the reason.",
+      "dismissed": "Report dismissed.",
+      "restored": "Content restored."
+    },
+    "errors": {
+      "readOnly": "The community is archived",
+      "hide": {
+        "offline": "We could not hide the content: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before hiding the content. Sign in again to keep moderating.",
+        "forbidden": "You can no longer moderate this cohort; your moderator assignment may have expired.",
+        "notFound": "That content no longer exists, so there is nothing to hide. Refresh the tray.",
+        "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
+        "readOnly": "The community is archived: content cannot be hidden.",
+        "invalid": "We could not hide the content with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and hide it again.",
+        "unavailable": "The community service is not available right now and the content is still visible. Try again in a few minutes.",
+        "server": "The server had a problem and the content is still visible. Try again in a while.",
+        "contract": "This version of the app cannot hide content on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "dismiss": {
+        "offline": "We could not dismiss the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before dismissing the report. Sign in again to keep moderating.",
+        "forbidden": "You can no longer resolve reports of this cohort; your moderator assignment may have expired.",
+        "notFound": "That report no longer exists. Refresh the tray.",
+        "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
+        "readOnly": "The community is archived: reports cannot be resolved.",
+        "invalid": "We could not dismiss the report with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and dismiss it again.",
+        "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
+        "server": "The server had a problem and the report is still pending. Try again in a while.",
+        "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "restore": {
+        "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before restoring the content. Sign in again to keep moderating.",
+        "forbidden": "You can no longer restore content in this cohort; your moderator assignment may have expired.",
+        "notFound": "That content no longer exists, so it cannot be restored.",
+        "conflict": "Another moderator already changed this content. Refresh to see the outcome.",
+        "readOnly": "The community is archived: content cannot be restored.",
+        "invalid": "We could not restore the content with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and restore it again.",
+        "unavailable": "The community service is not available right now and the content is still hidden. Try again in a few minutes.",
+        "server": "The server had a problem and the content is still hidden. Try again in a while.",
+        "contract": "This version of the app cannot restore content on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped restoring the content. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "load": {
+        "offline": "We could not load the reports: there is no connection to the server. Check your internet and retry.",
+        "session": "Your session ended. Sign in again to see the tray.",
+        "forbidden": "You are not allowed to see the reports of this cohort.",
+        "notFound": "This cohort has no community yet, so there are no reports to show.",
+        "conflict": "The tray changed while it was loading. Retry to see the current version.",
+        "readOnly": "The community is archived. Retry to see its reports; they cannot be resolved.",
+        "invalid": "The search or the requested page is not valid. Clear the search and retry.",
+        "tooMany": "You asked for the tray many times in a row. Wait a few seconds and retry.",
+        "unavailable": "The community service is not available right now. Retry in a few minutes.",
+        "server": "The server had a problem reading the reports. Retry in a while.",
+        "contract": "This version of the app cannot read the tray from the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
+      },
+      "field": {
+        "moderationReason": "Write the reason for the decision (up to 500 characters).",
+        "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
+        "reportId": "That report does not belong to this content. Refresh the tray and try again.",
+        "action": "The chosen action is not valid. Refresh the tray and try again.",
+        "status": "The chosen status is not valid. Refresh the tray and try again.",
+        "target": "We could not identify the content. Reload the page and try again.",
+        "page": "The requested page does not exist. Go back to the first page.",
+        "search": "The search is not valid. Try other words."
       }
     }
   },

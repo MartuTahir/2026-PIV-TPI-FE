@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,9 +50,44 @@ describe('ShopOfferCardComponent', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
       imports: [ShopOfferCardComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents(),
   );
+
+  describe('detail link', () => {
+    const DETAIL = ['/marketplace/course', 'COURSE_PROG4_2026', 'offers', 1];
+
+    function detailLink(root: HTMLElement): HTMLAnchorElement | null {
+      return root.querySelector<HTMLAnchorElement>('.tpi-offer-name a');
+    }
+
+    it('links the offer name to its detail page, named by the offer name itself', () => {
+      const root = render({ compact: true, detailLink: DETAIL });
+      const link = detailLink(root);
+
+      expect(link?.getAttribute('href')).toBe('/marketplace/course/COURSE_PROG4_2026/offers/1');
+      expect(link?.textContent?.trim()).toBe('Escudo protector');
+      // No aria-label: the heading and the link keep the visible offer name as their name.
+      expect(link?.hasAttribute('aria-label')).toBe(false);
+      expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe('Escudo protector');
+      expect(link?.classList).toContain('tpi-linkbtn');
+    });
+
+    it('keeps the link in the list view and on an offer that cannot be bought', () => {
+      const root = render({ view: 'list', soldOut: true, detailLink: DETAIL });
+
+      expect(detailLink(root)?.getAttribute('href')).toBe(
+        '/marketplace/course/COURSE_PROG4_2026/offers/1',
+      );
+    });
+
+    it('shows the name as plain text when there is no detail page to go to', () => {
+      const root = render({ compact: true });
+
+      expect(detailLink(root)).toBeNull();
+      expect(root.querySelector('.tpi-offer-name')?.textContent?.trim()).toBe('Escudo protector');
+    });
+  });
 
   describe('buy button', () => {
     it('is enabled and named after the offer when the coins reach', () => {
