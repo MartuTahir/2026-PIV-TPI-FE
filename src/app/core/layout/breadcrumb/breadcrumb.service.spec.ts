@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -58,6 +59,30 @@ describe('BreadcrumbService', () => {
     await router.navigateByUrl('/other');
 
     expect(service.items()).toEqual([]);
+  });
+
+  it('translates a route title again when the language changes', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'other',
+            component: PageStub,
+            title: (): string => inject(I18nPort).t('navbar.items.courses'),
+          },
+        ]),
+        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/other');
+    expect(service.items().map(item => item.label)).toEqual(['Cursos']);
+
+    const i18n = TestBed.inject(I18nPort);
+    vi.spyOn(i18n, 't').mockReturnValue('Courses');
+    await i18n.setLang('en');
+
+    expect(service.items().map(item => item.label)).toEqual(['Courses']);
   });
 
   it('appends the crumbs a page binds after the route ones', async () => {

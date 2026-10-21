@@ -1,6 +1,14 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  Injector,
+  computed,
+  inject,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, NavigationEnd, ResolveFn, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
@@ -37,6 +45,7 @@ export interface PageCrumb {
 export class BreadcrumbService {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
 
@@ -105,7 +114,28 @@ export class BreadcrumbService {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
     const target = node.routeConfig?.data?.['breadcrumbPath'] as string | undefined;
-    const own = node.title ? [{ label: node.title, path: target ?? `/${path}` }] : [];
+    const title = this.titleOf(node);
+    const own = title ? [{ label: title, path: target ?? `/${path}` }] : [];
     return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
+  }
+
+  /**
+   * The route's title in the current language: a title function is run again, because the one the
+   * router resolved at navigation time keeps the language it had then.
+   */
+  private titleOf(node: ActivatedRouteSnapshot): string | undefined {
+    const title = node.routeConfig?.title;
+    // A `Resolve` class is left to the router's own resolution.
+    if (typeof title !== 'function' || 'resolve' in ((title.prototype as object | undefined) ?? {}))
+      return node.title;
+    const resolve = title as ResolveFn<string>;
+    try {
+      const value = runInInjectionContext(this.injector, () =>
+        resolve(node, this.router.routerState.snapshot),
+      );
+      return typeof value === 'string' ? value : node.title;
+    } catch {
+      return node.title;
+    }
   }
 }
