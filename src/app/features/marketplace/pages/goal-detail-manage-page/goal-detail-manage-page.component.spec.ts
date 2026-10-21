@@ -658,4 +658,85 @@ describe('GoalDetailManagePageComponent', () => {
       expect(document.activeElement).toBe(heading);
     });
   });
+
+  describe('goal texts (Task-11815)', () => {
+    /** `sampleGoal` closes on 2026-11-20 at 12:00 UTC. */
+    const BEFORE_CLOSING = new Date(Date.UTC(2026, 10, 15, 12, 0, 0));
+    const AFTER_CLOSING = new Date(Date.UTC(2026, 10, 25, 12, 0, 0));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(BEFORE_CLOSING);
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    function root(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    async function showGoal(goal: Partial<GoalProfessorView> = {}): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, ...goal });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    }
+
+    it.each([
+      [1, '1 carga'],
+      [2, '2 cargas'],
+    ])('words %i charge(s) of the reward item in singular or plural', async (charges, expected) => {
+      await showGoal({
+        rewardItem: { ...sampleGoal.rewardItem!, configuration: { charges } },
+      });
+
+      expect(root().querySelector('.reward-meta')?.textContent?.trim()).toBe(expected);
+    });
+
+    it.each([
+      [1, '1 aportante'],
+      [2, '2 aportantes'],
+    ])('words %i contributor(s) in singular or plural', async (count, expected) => {
+      await showGoal({ contributorsCount: count });
+
+      const meta = root().querySelector('.financial-meta')?.textContent ?? '';
+      expect(meta).toContain(expected);
+      expect(meta).not.toContain('1 aportantes');
+    });
+
+    it('rounds the percent down like tpi-market and the student view (20 of 300 is 6%)', async () => {
+      await showGoal({ confirmedAmount: 20, targetAmount: 300, progressPercent: 6 });
+
+      expect(root().querySelector('.percent')?.textContent?.trim()).toBe('6%');
+      expect(root().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('6');
+    });
+
+    it('says the closing date for an OPEN goal', async () => {
+      await showGoal();
+
+      expect(root().querySelector('.closes-at')?.textContent).toContain('Cierra el');
+    });
+
+    it.each([
+      ['CANCELLED', 'Se canceló antes del cierre'],
+      ['FUNDED', 'Terminó antes del cierre'],
+    ] as const)(
+      'does not invent a closing date for a %s goal that ends early',
+      async (status, expected) => {
+        await showGoal({ status, remainingSeconds: 0 });
+
+        const closes = root().querySelector('.closes-at')?.textContent;
+        expect(closes).toContain(expected);
+        expect(closes).not.toContain('Cierra el');
+        expect(closes).not.toContain('Cerró el');
+      },
+    );
+
+    it('says the goal closed on its date once that date has passed', async () => {
+      vi.setSystemTime(AFTER_CLOSING);
+      await showGoal({ status: 'CANCELLED', remainingSeconds: 0 });
+
+      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+    });
+  });
 });
