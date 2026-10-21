@@ -127,12 +127,13 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
   it('creates, edits, and deletes platform packs with the shared editor and confirmation', () => {
     expect(root().textContent).toContain('Crear pack');
     clickByText(root(), 'generic-button', 'Crear pack');
+    expect(root().querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
     fixture.componentInstance.packKey.set('platform-observer-new');
     fixture.componentInstance.packNameInput.set('Nuevo observador');
     fixture.componentInstance.packDescriptionInput.set('Solo consulta');
     fixture.componentInstance.selectedPermissionCodes.set(['platform.account.read']);
     fixture.detectChanges();
-    clickByText(root(), 'generic-modal generic-button', 'Crear pack');
+    clickByText(root(), 'generic-drawer generic-button', 'Crear pack');
 
     expect(createPack).toHaveBeenCalledWith('platform', {
       key: 'platform-observer-new',
@@ -140,11 +141,13 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
       description: 'Solo consulta',
       permissions: ['platform.account.read'],
     });
+    expect(root().querySelector('generic-drawer [role="dialog"]')).toBeNull();
 
     clickByText(root(), 'generic-button', 'Editar pack');
+    expect(root().querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
     fixture.componentInstance.packNameInput.set('Observador actualizado');
     fixture.detectChanges();
-    clickByText(root(), 'generic-modal generic-button', 'Guardar cambios');
+    clickByText(root(), 'generic-drawer generic-button', 'Guardar cambios');
 
     expect(updatePlatformPack).toHaveBeenCalledWith('platform-pack', {
       key: 'platform-observer',
@@ -155,10 +158,14 @@ describe('PermissionsAdminPageComponent platform pack management', () => {
     expect(updatePackPermissions).toHaveBeenCalledWith('platform', 'platform-pack', [
       'platform.account.read',
     ]);
+    expect(root().querySelector('generic-drawer [role="dialog"]')).toBeNull();
 
     clickByText(root(), 'generic-button', 'Borrar pack');
-    expect(root().textContent).toContain('Esta acción no se puede deshacer');
-    clickByText(root(), 'generic-modal generic-button', 'Borrar pack');
+    const dialog = root().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain('Esta acción no se puede deshacer');
+    clickByText(root(), 'generic-confirm-modal button', 'Borrar pack');
     expect(deletePack).toHaveBeenCalledWith('platform', 'platform-pack');
+    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
   });
 });

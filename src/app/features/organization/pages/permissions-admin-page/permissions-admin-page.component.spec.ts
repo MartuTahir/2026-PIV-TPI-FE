@@ -176,8 +176,12 @@ describe('PermissionsAdminPageComponent', () => {
     );
   });
 
-  it('creates a scoped pack from the create modal', () => {
+  it('creates a scoped pack from the create drawer', () => {
     clickByText(root(), 'generic-button', 'Crear pack');
+    expect(root().querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
+    expect(root().querySelector('generic-drawer')?.textContent).toContain(
+      'Crear pack de la organización',
+    );
     fixture.componentInstance.packKey.set('course-observer-new');
     fixture.componentInstance.packNameInput.set('Nuevo observador');
     fixture.componentInstance.packDescriptionInput.set('Solo consulta');
@@ -186,7 +190,7 @@ describe('PermissionsAdminPageComponent', () => {
       'platform.account.read',
     ]);
     fixture.detectChanges();
-    clickByText(root(), 'generic-modal generic-button', 'Crear pack');
+    clickByText(root(), 'generic-drawer generic-button', 'Crear pack');
 
     expect(createPack).toHaveBeenCalledWith('organization', {
       key: 'course-observer-new',
@@ -195,6 +199,7 @@ describe('PermissionsAdminPageComponent', () => {
       permissions: ['users.courses.read'],
     });
     expect(root().textContent).toContain('Se creó el pack de permisos.');
+    expect(root().querySelector('generic-drawer [role="dialog"]')).toBeNull();
   });
 
   it('edits only permissions supported by the organization pack endpoint', () => {

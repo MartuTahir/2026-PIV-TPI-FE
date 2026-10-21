@@ -113,10 +113,13 @@ describe('OrganizationDomainsPageComponent', () => {
     expect(root().textContent).toContain('Otras organizaciones permiten también frc.utn.edu.ar: 3');
 
     clickByText(root(), 'generic-button', 'Guardar cambios');
-    expect(root().querySelector('generic-modal')).not.toBeNull();
+    const dialog = root().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain('2 cuentas activas usan emails que quedarían fuera');
+    expect(dialog?.textContent).toContain('Confirmar y guardar');
     expect(updateDomains).not.toHaveBeenCalled();
 
-    clickByText(root(), 'generic-modal generic-button', 'Confirmar');
+    clickByText(root(), 'generic-confirm-modal button', 'Confirmar y guardar');
     expect(updateDomains).toHaveBeenCalledWith(['frc.utn.edu.ar']);
     expect(resource.reload).toHaveBeenCalledOnce();
   });

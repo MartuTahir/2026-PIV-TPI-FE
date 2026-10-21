@@ -106,7 +106,9 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   }
 
   function confirmSuspension(): void {
-    root().querySelector<HTMLButtonElement>('button[variant="danger"]')?.click();
+    Array.from(root().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.trim() === 'Suspender organización')
+      ?.click();
     fixture.detectChanges();
   }
 
@@ -149,7 +151,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
 
   it('requires an explicit confirmation before suspending and refreshes after success', () => {
     clickAction('Suspender organización');
-    expect(root().querySelector('generic-modal')).not.toBeNull();
+    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).not.toBeNull();
     expect(suspend).not.toHaveBeenCalled();
 
     confirmSuspension();
@@ -157,25 +159,33 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(suspend).toHaveBeenCalledWith('org-1');
     expect(resource.reload).toHaveBeenCalledOnce();
     expect(root().textContent).toContain('La organización quedó suspendida');
-    expect(root().querySelector('generic-modal')).toBeNull();
+    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
   });
 
-  it('puts the suspension warning in the dialog body, with the actions in the footer', () => {
+  it('shows the suspension warning and both actions in the confirmation dialog', () => {
     clickAction('Suspender organización');
 
-    const modal = root().querySelector('generic-modal')!;
-    expect(modal.getAttribute('subtitle')).toBeNull();
-    expect(modal.querySelector('.dialog-text')).not.toBeNull();
-    expect(modal.querySelector('[footer].modal-actions')).not.toBeNull();
+    const dialog = root().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain(
+      'Se van a revocar las sesiones de esta organización y sus integrantes no podrán ingresar hasta que la reactives.',
+    );
+    expect(dialog?.textContent).toContain('Cancelar');
+    expect(dialog?.textContent).toContain('Suspender organización');
+    expect(dialog?.querySelectorAll('button')).toHaveLength(2);
   });
 
   it('lets the person cancel the suspension confirmation without sending a request', () => {
     clickAction('Suspender organización');
-    root().querySelector<HTMLButtonElement>('button[cdkFocusInitial]')?.click();
+    const dialog = root().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Cancelar')
+      ?.click();
     fixture.detectChanges();
 
     expect(suspend).not.toHaveBeenCalled();
-    expect(root().querySelector('generic-modal')).toBeNull();
+    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
   });
 
   it('shows a permission error when suspension returns 403', () => {
@@ -199,7 +209,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     confirmSuspension();
 
     expect(root().textContent).toContain('Tu cuenta no tiene el permiso necesario.');
-    expect(root().querySelector('generic-modal')).toBeNull();
+    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
   });
 
   it('reactivates a suspended organization and announces that members must sign in again', () => {
