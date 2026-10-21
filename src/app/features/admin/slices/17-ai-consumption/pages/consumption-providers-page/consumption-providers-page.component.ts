@@ -283,7 +283,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                 <article class="card-content">
                   <header class="card-header">
                     <div class="card-identity">
-                      <h3 class="card-title">{{ item.displayName }}</h3>
+                      <h2 class="card-title">{{ item.displayName }}</h2>
                       @if (item.displayName.toLowerCase() !== item.providerKey.toLowerCase()) {
                         <span class="provider-key">{{ item.providerKey }}</span>
                       }
