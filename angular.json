@@ -82,6 +82,17 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "preview": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.preview.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -95,6 +106,10 @@
             "development": {
               "buildTarget": "app:build:development",
               "proxyConfig": "proxy.conf.json"
+            },
+            "preview": {
+              "buildTarget": "app:build:preview",
+              "proxyConfig": "proxy.conf.practical-mock.cjs"
             }
           },
           "defaultConfiguration": "development"
