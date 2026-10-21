@@ -7565,6 +7565,10 @@
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
+        "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {
@@ -7615,7 +7619,6 @@
       },
       "noScore": "Sin nota",
       "order": {
-        "label": "Orden",
         "activeXp": "Orden: XP",
         "activeScore": "Orden: Notas"
       },
@@ -7659,9 +7662,6 @@
         "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
         "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
-      },
-      "course": {
-        "label": "Curso"
       },
       "group": {
         "label": "Comisión",

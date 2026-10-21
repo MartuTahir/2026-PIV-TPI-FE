@@ -38,6 +38,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericSwitch,
   GenericTitle,
   GenericViewToggle,
@@ -50,6 +51,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import {
   cohortDisplayName,
   readCohortSettings,
@@ -292,9 +294,11 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
+    GenericSubtitle,
     GenericSwitch,
     GenericTitle,
     GenericViewToggle,
+    CourseSwitcherComponent,
     HelpHintComponent,
     OverlayFocusDirective,
     RankingDetailComponent,
@@ -458,13 +462,6 @@ export class RankingPageComponent {
     const id = this.courseId();
     if (!id) return null;
     return this.choices().find(c => c.id === id)?.name ?? null;
-  });
-
-  /** Name of the commission currently selected; null when 'All course' or not found. */
-  protected readonly groupName = computed(() => {
-    const groupId = this.selectedGroup();
-    if (!groupId) return null;
-    return this.groupOptions().find(g => g.id === groupId)?.name ?? null;
   });
 
   constructor() {
@@ -669,6 +666,12 @@ export class RankingPageComponent {
       ...this.groupOptions().map(g => ({ value: g.id, label: g.name })),
     ];
   });
+
+  /** Another course of the picker: its ranking, from the whole course (its groups are its own). */
+  protected onCourseChange(courseId: string): void {
+    if (courseId === this.courseId()) return;
+    void this.router.navigate(['/ranking', courseId]);
+  }
 
   protected onGroupChange(value: string): void {
     void this.router.navigate([], {

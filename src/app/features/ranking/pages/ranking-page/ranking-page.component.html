@@ -1,48 +1,34 @@
 <section class="ranking-page">
-  <header class="page-head">
-    <div class="page-title-group">
+  <!-- Like the wallet: the course picker on the row of the title, a short description below. -->
+  <header class="page-header">
+    <div class="head-row">
       <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
-      @if (courseName()) {
-        <span class="head-separator" aria-hidden="true">/</span>
-      }
-      @if (courseId()) {
-        <div class="head-meta">
-          @if (courseName()) {
-            <span class="course-chip">
-              <span class="visually-hidden">{{ 'ranking.page.course.label' | t }}:</span>
-              {{ courseName() }}
-            </span>
-            @if (groupName()) {
-              <span class="group-chip">
-                <span class="visually-hidden">{{ 'ranking.page.group.label' | t }}:</span>
-                {{ groupName() }}
-              </span>
-            }
+      <div class="head-actions">
+        @if (courseId(); as id) {
+          @if (courseName(); as name) {
+            <app-course-switcher
+              [courses]="choices()"
+              [courseId]="id"
+              [currentName]="name"
+              (courseChange)="onCourseChange($event)"
+            />
           }
-          <span class="order-chip">
-            <span class="visually-hidden">{{ 'ranking.page.order.label' | t }}:</span>
-            {{
-              (currentOrder() === 'SCORE'
-                ? 'ranking.page.order.activeScore'
-                : 'ranking.page.order.activeXp'
-              ) | t
-            }}
-          </span>
-        </div>
-      }
-    </div>
-    @if (staff() && roadmapId()) {
-      <div class="head-controls">
-        <app-ranking-order-selector
-          [currentOrder]="currentOrder()"
-          [saving]="isOrderSaving()"
-          [error]="orderError()"
-          (orderSelected)="onOrderSelected($event)"
-          (retry)="onOrderRetry()"
-          (cancelled)="onOrderCancel()"
-        />
+        }
+        @if (staff() && roadmapId()) {
+          <app-ranking-order-selector
+            [currentOrder]="currentOrder()"
+            [saving]="isOrderSaving()"
+            [error]="orderError()"
+            (orderSelected)="onOrderSelected($event)"
+            (retry)="onOrderRetry()"
+            (cancelled)="onOrderCancel()"
+          />
+        }
       </div>
-    }
+    </div>
+    <generic-subtitle class="subtitle">
+      {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}
+    </generic-subtitle>
   </header>
 
   <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on
@@ -366,8 +352,17 @@
             <app-help-hint [topic]="helpTopics.promo" />
           </div>
         </div>
-        <!-- How a tie is broken; the zones and the promotion rules are in the help hint. -->
+        <!-- What orders the ranking and how a tie is broken; the zones and the promotion rules are
+             in the help hint. -->
         <p class="promo-overview-summary">
+          <generic-badge class="order-badge" tone="neutral" size="sm">
+            {{
+              (currentOrder() === 'SCORE'
+                ? 'ranking.page.order.activeScore'
+                : 'ranking.page.order.activeXp'
+              ) | t
+            }}
+          </generic-badge>
           @if (currentOrder() === 'SCORE') {
             {{ 'ranking.tiebreak.legendScore' | t }}
           } @else {

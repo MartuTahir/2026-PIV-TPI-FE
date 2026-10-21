@@ -1230,22 +1230,26 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     return { el: fixture.nativeElement as HTMLElement };
   }
 
-  it('shows course name beside title when courseId matches a course in myCourses', async () => {
+  it('shows the course picker beside the title when courseId matches a course in myCourses', async () => {
     const { el } = await setupHeaderTest({ courseId: 'c-1' });
-    expect(el.querySelector('.course-chip')?.textContent).toContain('Programación IV');
-    expect(el.querySelector('.group-chip')).toBeNull();
+    expect(el.querySelector('.page-header app-course-switcher')?.textContent).toContain(
+      'Programación IV',
+    );
+    // The subtitle describes the ranking; the order lives in the promotion card.
+    expect(el.querySelector('.page-header .subtitle')?.textContent).not.toContain('Orden');
   });
 
-  it('shows both course name and group name when group query param is present', async () => {
+  it('keeps the course picker with a group, whose name is in the group filter', async () => {
     const { el } = await setupHeaderTest({ courseId: 'c-1', groupId: 'g-1' });
-    expect(el.querySelector('.course-chip')?.textContent).toContain('Programación IV');
-    expect(el.querySelector('.group-chip')?.textContent).toContain('Comisión 1K1');
+    expect(el.querySelector('.page-header app-course-switcher')?.textContent).toContain(
+      'Programación IV',
+    );
+    expect(el.querySelector('.page-header .subtitle')?.textContent).not.toContain('Comisión 1K1');
   });
 
   it('does not show course name when course is not in myCourses', async () => {
     const { el } = await setupHeaderTest({ courseId: 'c-unknown' });
-    expect(el.querySelector('.course-chip')).toBeNull();
-    expect(el.querySelector('.head-separator')).toBeNull();
+    expect(el.querySelector('app-course-switcher')).toBeNull();
   });
 
   it('does not redirect when courseId is provided, even if only one course exists', async () => {
@@ -1294,20 +1298,22 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       localStorage.removeItem('tpi.view.ranking.list');
     });
 
-    it('shows XP mode by default in order chip, column header, and cells', () => {
+    it('shows XP mode by default in the promotion card, column header, and cells', () => {
       const el = create({
         ...staffOf(2),
         rankingOrder: 'XP',
         roadmapId: 'rm-1',
       });
 
-      expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: XP');
+      expect(el.querySelector('.promo-overview-card .order-badge')?.textContent).toContain(
+        'Orden: XP',
+      );
       const ths = headerLabels(el);
       expect(ths).toContain('XP');
       expect(ths).not.toContain('Nota');
     });
 
-    it('shows SCORE mode in order chip, column header, and row score cells', () => {
+    it('shows SCORE mode in the promotion card, column header, and row score cells', () => {
       const staffView: StaffRankingView = {
         role: 'TEACHER',
         rankingOrder: 'SCORE',
@@ -1322,7 +1328,9 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
 
       const el = create(staffView);
 
-      expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: Notas');
+      expect(el.querySelector('.promo-overview-card .order-badge')?.textContent).toContain(
+        'Orden: Notas',
+      );
       const ths = headerLabels(el);
       expect(ths).toContain('Nota');
       expect(ths).not.toContain('XP');

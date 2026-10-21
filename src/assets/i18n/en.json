@@ -7565,6 +7565,10 @@
     },
     "page": {
       "title": "Ranking",
+      "subtitle": {
+        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "staff": "The places of the course, with the promotion and risk zones of each student."
+      },
       "loading": "Loading the ranking...",
       "error": {
         "forbidden": {
@@ -7615,7 +7619,6 @@
       },
       "noScore": "No grade",
       "order": {
-        "label": "Order",
         "activeXp": "Order: XP",
         "activeScore": "Order: Grades"
       },
@@ -7659,9 +7662,6 @@
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
         "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
-      },
-      "course": {
-        "label": "Course"
       },
       "group": {
         "label": "Group",
