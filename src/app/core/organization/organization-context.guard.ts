@@ -29,7 +29,11 @@ export const organizationContextGuard: CanActivateFn = (route, state) => {
   const context = inject(OrganizationContextService);
   const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
-  const slug = route.paramMap.get('slug');
+  const slug =
+    route.paramMap.get('slug') ??
+    route.pathFromRoot
+      .map(ancestor => ancestor.paramMap.get('slug'))
+      .find((value): value is string => value !== null);
   if (!slug) return router.createUrlTree(['/organization-not-found']);
 
   if (tailPath(state.url) === 'organization-not-found') {

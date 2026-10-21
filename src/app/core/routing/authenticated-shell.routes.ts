@@ -1,0 +1,120 @@
+import { Route } from '@angular/router';
+
+import { authGuard } from '../auth/auth.guard';
+import { gatesGuard } from '../guards/gates.guard';
+import { permissionGuard } from '../guards/permission.guard';
+import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
+import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
+
+/** Shared authenticated feature tree for the legacy and organization URL namespaces. */
+export const AUTHENTICATED_SHELL_ROUTE: Route = {
+  path: '',
+  component: MainLayoutComponent,
+  canActivate: [authGuard],
+  children: [
+    {
+      path: 'onboarding',
+      canActivate: [onboardingGuard],
+      loadChildren: () =>
+        import('../../features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
+    },
+    {
+      // Legacy alias of `onboarding/github/callback`, kept because the GitHub
+      // OAuth App and GITHUB_REDIRECT_URI (tpi-compose) still point here.
+      // Same component, not a redirect: `code` and `state` are single-use.
+      // Delete once both are switched, planned with the next OAuth key rotation.
+      path: 'vinculacion/callback',
+      loadComponent: () =>
+        import('../../features/onboarding/pages/git-link-callback-page/git-link-callback-page.component').then(
+          m => m.GitLinkCallbackPageComponent,
+        ),
+    },
+    // Account-ready check. Onboarding and the GitHub return stay outside:
+    // they are the screens this guard sends people to while setup is unfinished.
+    {
+      path: '',
+      canActivate: [gatesGuard],
+      children: [
+        {
+          path: 'profile',
+          loadChildren: () =>
+            import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
+        },
+        {
+          path: 'courses',
+          loadChildren: () =>
+            import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
+        },
+        {
+          path: 'challenges',
+          loadChildren: () =>
+            import('../../features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
+        },
+        {
+          path: 'attempts',
+          loadChildren: () =>
+            import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
+        },
+        {
+          path: 'ai-tutor',
+          loadChildren: () =>
+            import('../../features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
+        },
+        {
+          path: 'accounting',
+          loadChildren: () =>
+            import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
+        },
+        {
+          path: 'marketplace',
+          loadChildren: () =>
+            import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
+        },
+        {
+          path: 'roadmap',
+          loadChildren: () =>
+            import('../../features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
+        },
+        {
+          path: 'ranking',
+          loadChildren: () =>
+            import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+        },
+        {
+          path: 'chat',
+          loadChildren: () => import('../../features/chat/chat.routes').then(m => m.CHAT_ROUTES),
+        },
+        {
+          path: 'notifications',
+          loadChildren: () =>
+            import('../../features/notifications/notifications.routes').then(
+              m => m.NOTIFICATIONS_ROUTES,
+            ),
+        },
+        {
+          path: 'surveys',
+          loadChildren: () =>
+            import('../../features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
+        },
+        {
+          path: 'admin/ia-governance',
+          canMatch: [permissionGuard('viewIaGovernanceAlerts')],
+          loadChildren: () =>
+            import('../../features/ia-governance/ia-governance.routes').then(
+              m => m.IA_GOVERNANCE_ROUTES,
+            ),
+        },
+        {
+          path: 'admin',
+          canMatch: [permissionGuard('manageUsers')],
+          loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
+        },
+        {
+          path: 'dashboard',
+          loadChildren: () =>
+            import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+        },
+      ],
+    },
+  ],
+};

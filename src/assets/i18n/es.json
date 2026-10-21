@@ -16121,5 +16121,19 @@
   "npcDialogue": {
     "talkWith": "Charla con {{ name }}",
     "close": "Esc ✕"
+  },
+  "organization": {
+    "notFound": {
+      "heading": "Organización no encontrada",
+      "description": "No encontramos la organización solicitada. Revisá el enlace o pedí uno nuevo a tu institución."
+    },
+    "unavailable": {
+      "heading": "No pudimos cargar la organización",
+      "description": "Hubo un problema temporal. Reintentá en unos instantes."
+    },
+    "platform": {
+      "pendingTitle": "Acceso a plataforma",
+      "pendingDescription": "La consola de administración estará disponible en una próxima etapa."
+    }
   }
 }

@@ -16121,5 +16121,19 @@
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
     "close": "Esc ✕"
+  },
+  "organization": {
+    "notFound": {
+      "heading": "Organization not found",
+      "description": "We could not find the organization you requested. Check the link or ask your institution for a new one."
+    },
+    "unavailable": {
+      "heading": "We could not load the organization",
+      "description": "Something went wrong temporarily. Try again in a moment."
+    },
+    "platform": {
+      "pendingTitle": "Platform access",
+      "pendingDescription": "The administration console will be available in a later stage."
+    }
   }
 }

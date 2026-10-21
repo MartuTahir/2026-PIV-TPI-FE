@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authGuard, guestGuard } from '../../core/auth/auth.guard';
+import { organizationBrandResolver } from '../../core/organization/organization-context.guard';
 
 /**
  * Routes for the Auth feature — the single place where auth screens are
@@ -154,6 +155,71 @@ export const AUTH_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/accept-terms-page/accept-terms-page.component').then(
         m => m.AcceptTermsPageComponent,
+      ),
+  },
+];
+
+/** Login and recovery routes for platform accounts without an organization. */
+export const PLATFORM_AUTH_ROUTES: Routes = [
+  {
+    path: 'login',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./pages/login-page/login-page.component').then(m => m.LoginPageComponent),
+      },
+    ],
+  },
+  {
+    path: 'verify-code',
+    resolve: { organization: organizationBrandResolver },
+    loadComponent: () => import('./ui/auth-stage/auth-stage').then(m => m.AuthStage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./pages/verify-2fa-page/verify-2fa-page.component').then(
+            m => m.Verify2faPageComponent,
+          ),
+      },
+    ],
+  },
+  {
+    path: 'forgot-password',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('./pages/forgot-password-page/forgot-password-page.component').then(
+        m => m.ForgotPasswordPageComponent,
+      ),
+  },
+  {
+    path: 'reset',
+    loadComponent: () =>
+      import('./pages/reset-password-page/reset-password-page.component').then(
+        m => m.ResetPasswordPageComponent,
+      ),
+  },
+  {
+    path: 'account-pending',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/account-pending-page/account-pending-page.component').then(
+        m => m.AccountPendingPageComponent,
+      ),
+  },
+  {
+    path: 'change-password',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/change-password-page/change-password-page.component').then(
+        m => m.ChangePasswordPageComponent,
       ),
   },
 ];
