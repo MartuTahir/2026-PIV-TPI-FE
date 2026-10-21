@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDataList,
   GenericDisclosure,
@@ -40,13 +41,25 @@ interface Notice {
   readonly titleKey: string;
   readonly bodyKey?: string;
   readonly params?: I18nParams;
-  /** Text the Sandbox sent, shown as it is. */
-  readonly detail?: string;
   /** Whether the notice offers to continue with the same dry-run. */
   readonly resumeKey?: string;
 }
 
 let nextPanelId = 0;
+
+/**
+ * Part of the request a validation error names. The Sandbox sends the field with its wire name
+ * (`grading_config`, `source.sha`) and an English detail, so neither is shown as it is.
+ * @param field field of the first problem error, when there is one
+ * @returns the dictionary suffix that explains it
+ */
+function validationTarget(field: string | undefined): 'gradingConfig' | 'target' | 'generic' {
+  const name = (field ?? '').replace(/_/g, '').toLowerCase();
+  if (name.startsWith('gradingconfig')) {
+    return 'gradingConfig';
+  }
+  return name.startsWith('source') || name.startsWith('tests') ? 'target' : 'generic';
+}
 
 /**
  * Presentational "3. Probar y publicar" panel (HU-9.2-T8): the dry-run button with the reason it
@@ -58,6 +71,7 @@ let nextPanelId = 0;
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDataList,
     GenericDisclosure,
@@ -73,8 +87,11 @@ let nextPanelId = 0;
 export class DryRunPanelComponent {
   private readonly i18n = inject(I18nPort);
 
+  private readonly panelId = nextPanelId++;
   /** Id of the section title, unique per instance. */
-  readonly titleId = `dry-run-panel-${nextPanelId++}-title`;
+  readonly titleId = `dry-run-panel-${this.panelId}-title`;
+  /** Id of the disabled reason, which describes the button. */
+  readonly reasonId = `dry-run-panel-${this.panelId}-reason`;
 
   readonly phase = input<DryRunPhase>('idle');
   readonly disabledReason = input<DryRunDisabledReason | null>(null);
@@ -134,6 +151,16 @@ export class DryRunPanelComponent {
   readonly showStale = computed(() => this.stale() && this.phase() === 'done');
 
   /**
+   * Asks to run and moves the focus to the status, since the button is disabled while the run is
+   * in flight and a disabled element cannot keep the focus.
+   * @param status live region with the status of the run
+   */
+  startRun(status: HTMLElement): void {
+    this.run.emit();
+    status.focus();
+  }
+
+  /**
    * Summary line of a suite: points, tests and status, in text.
    * @param suite suite to describe
    * @returns the translated summary
@@ -172,14 +199,13 @@ export class DryRunPanelComponent {
   }
 
   /**
-   * Text of a notice, with the detail the Sandbox sent when there is one.
+   * Text of a notice.
    * @param notice notice to describe
-   * @returns the translated body followed by the detail
+   * @returns the translated body, or an empty text when the notice has none
    */
   noticeBody(notice: Notice): string {
     this.i18n.lang();
-    const body = notice.bodyKey ? this.i18n.t(notice.bodyKey, notice.params) : '';
-    return [body, notice.detail].filter(Boolean).join(' ');
+    return notice.bodyKey ? this.i18n.t(notice.bodyKey, notice.params) : '';
   }
 
   private finishedLine(result: DryRunResult | null): StatusLine | null {
@@ -216,13 +242,12 @@ export class DryRunPanelComponent {
   }
 
   private errorNotice(error: DryRunError): Notice {
-    const detail = [error.field, error.detail].filter(Boolean).join(': ');
     switch (error.kind) {
       case 'validation':
         return {
           tone: 'danger',
           titleKey: 'autoGrading.dryRun.error.validation',
-          ...(detail && { detail }),
+          bodyKey: `autoGrading.dryRun.error.validationBody.${validationTarget(error.field)}`,
         };
       case 'permission':
         return { tone: 'danger', titleKey: 'autoGrading.dryRun.error.permission' };

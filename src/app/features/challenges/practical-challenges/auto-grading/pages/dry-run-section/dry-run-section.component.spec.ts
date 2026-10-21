@@ -96,7 +96,7 @@ describe('DryRunSectionComponent', () => {
   });
 
   const startButton = (): HTMLButtonElement =>
-    host.querySelector<HTMLButtonElement>('[data-testid="dry-run-start"] button')!;
+    host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-start"]')!;
 
   it('startsTheDryRunFromTheButton', () => {
     fixture.detectChanges();

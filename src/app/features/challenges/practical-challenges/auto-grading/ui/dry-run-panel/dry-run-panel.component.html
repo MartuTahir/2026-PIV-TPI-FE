@@ -4,21 +4,28 @@
   </generic-title>
 
   <div class="dry-run-panel-actions">
-    <generic-button
+    <!-- Native button: the kit's generic-button does not forward aria-describedby. -->
+    <button
+      genericButton
+      type="button"
       data-testid="dry-run-start"
       variant="secondary"
       [disabled]="disabledReason() !== null"
-      (click)="run.emit()"
+      [attr.aria-describedby]="reasonKey() ? reasonId : null"
+      (click)="startRun(status)"
     >
       {{ (inFlight() ? 'autoGrading.dryRun.starting' : 'autoGrading.dryRun.start') | t }}
-    </generic-button>
+    </button>
     @if (reasonKey(); as key) {
-      <generic-text size="sm" data-testid="dry-run-reason">{{ key | t }}</generic-text>
+      <generic-text size="sm" data-testid="dry-run-reason" [id]="reasonId">
+        {{ key | t }}
+      </generic-text>
     }
   </div>
 
-  <!-- The only live region: its text changes with the phase, not with every poll. -->
-  <div class="dry-run-panel-status" aria-live="polite" aria-atomic="true">
+  <!-- The only live region: its text changes with the phase, not with every poll. It takes the
+       focus on start, because the clicked button becomes disabled and would drop it. -->
+  <div #status class="dry-run-panel-status" tabindex="-1" aria-live="polite" aria-atomic="true">
     @if (statusLine(); as line) {
       <p class="dry-run-panel-status-line" data-testid="dry-run-status">
         <generic-status-icon [tone]="line.tone" [size]="16" />

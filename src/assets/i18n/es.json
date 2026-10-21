@@ -15239,7 +15239,7 @@
         "yamlInvalid": "Corregí el archivo grading.yml para probar.",
         "noCards": "Agregá al menos una prueba para probar.",
         "cardErrors": "Corregí los errores de las pruebas para probar.",
-        "noTarget": "Falta la solución modelo del desafío"
+        "noTarget": "Falta la solución modelo del desafío."
       },
       "status": {
         "submitting": "Enviando la prueba…",
@@ -15260,6 +15260,11 @@
       },
       "error": {
         "validation": "El Sandbox no aceptó la configuración",
+        "validationBody": {
+          "gradingConfig": "Revisá el archivo grading.yml y volvé a probar.",
+          "target": "Revisá la solución modelo del desafío y volvé a probar.",
+          "generic": "Revisá la configuración y volvé a probar."
+        },
         "permission": "No tenés permiso para probar la corrección",
         "rateLimited": "Hiciste demasiadas pruebas seguidas",
         "rateLimitedBody": "Esperá un momento y volvé a intentar.",

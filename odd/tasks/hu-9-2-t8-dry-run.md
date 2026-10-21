@@ -156,3 +156,15 @@ sentConfigHash, result, error, startedAt }`; methods `start()`, `resume()`, `res
     same environment: `cohort-settings-page` 40/40 (`ctx.rulesResource.error is not a function`) and
     `student-course-card` 1/14. The other 5 files of L4 failed only in the full run, which had
     overlapped with a second run; alone on this branch they pass (10 files, 452 tests).
+- L6 (20/10/2026, Impeccable audit of the panel, code only: nothing rendered). Three P2 fixed, each
+  RED then GREEN:
+  - Focus was lost on start: the clicked button becomes `disabled` and drops the focus to `<body>`
+    (WCAG 2.4.3). Fix: the live region takes `tabindex="-1"` and the focus on start.
+  - The disabled reason was visible but not tied to the button. `generic-button` does not forward
+    `aria-describedby`, so the button is now a native `<button genericButton>` with
+    `aria-describedby` pointing to the reason.
+  - A `400`/`422` showed the wire field and the English detail ("grading_config: Invalid request").
+    Fix: own text by the part the field names (`grading.yml`, the model solution, or generic); the
+    Sandbox field and detail are no longer shown.
+  - P3 in passing: "noTarget" ends with a period like the other reasons.
+  - GREEN: panel 32/32; `auto-grading` plus `dictionaries.spec`, 25 files, 301 tests. `check:fast` OK.

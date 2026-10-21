@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
@@ -49,6 +49,8 @@ describe('DryRunPanelComponent', () => {
     });
     fixture = TestBed.createComponent(DryRunPanelComponent);
     host = fixture.nativeElement as HTMLElement;
+    // Focus only moves to an element that is in the document.
+    document.body.appendChild(host);
   });
 
   function render(inputs: {
@@ -68,7 +70,7 @@ describe('DryRunPanelComponent', () => {
 
   const text = (): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
   const startButton = (): HTMLButtonElement =>
-    host.querySelector<HTMLButtonElement>('[data-testid="dry-run-start"] button')!;
+    host.querySelector<HTMLButtonElement>('button[data-testid="dry-run-start"]')!;
   const liveRegions = (): Element[] => Array.from(host.querySelectorAll('[aria-live]'));
 
   it('rendersTheSectionTitleAsALevelTwoHeading', () => {
@@ -90,9 +92,33 @@ describe('DryRunPanelComponent', () => {
   it('isASecondaryActionBecausePublishIsTheOnlyPrimary', () => {
     render({ disabledReason: null });
 
-    const button = fixture.debugElement.query(By.directive(GenericButton))
-      .componentInstance as GenericButton;
+    const button = fixture.debugElement
+      .query(By.css('[data-testid="dry-run-start"]'))
+      .injector.get(GenericButtonStyle);
     expect(button.variant()).toBe('secondary');
+  });
+
+  it('linksTheDisabledReasonToTheButton', () => {
+    render({ disabledReason: 'noCards' });
+
+    const reason = host.querySelector('[data-testid="dry-run-reason"]');
+    expect(reason?.id).toBeTruthy();
+    expect(startButton().getAttribute('aria-describedby')).toBe(reason?.id);
+
+    render({ disabledReason: null });
+    expect(startButton().hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('movesTheFocusToTheStatusBecauseTheClickedButtonBecomesDisabled', () => {
+    render({ disabledReason: null });
+    startButton().focus();
+
+    startButton().click();
+    render({ phase: 'submitting', disabledReason: 'inFlight' });
+
+    const status = host.querySelector<HTMLElement>('[aria-live]');
+    expect(status?.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(status);
   });
 
   it.each<[DryRunDisabledReason, string]>([
@@ -100,7 +126,7 @@ describe('DryRunPanelComponent', () => {
     ['yamlInvalid', 'Corregí el archivo grading.yml'],
     ['noCards', 'Agregá al menos una prueba'],
     ['cardErrors', 'Corregí los errores de las pruebas'],
-    ['noTarget', 'Falta la solución modelo del desafío'],
+    ['noTarget', 'Falta la solución modelo del desafío.'],
   ])('disablesTheButtonAndShowsTheReasonAsText (%s)', (reason, expected) => {
     render({ disabledReason: reason });
 
@@ -219,7 +245,6 @@ describe('DryRunPanelComponent', () => {
   });
 
   it.each<[DryRunError, string]>([
-    [{ kind: 'validation', field: 'gradingConfig', detail: 'bad yaml' }, 'gradingConfig: bad yaml'],
     [{ kind: 'permission' }, 'No tenés permiso para probar la corrección'],
     [{ kind: 'rateLimited' }, 'demasiadas pruebas'],
     [{ kind: 'rateLimited', retryAfterSeconds: 42 }, '42 s'],
@@ -229,6 +254,28 @@ describe('DryRunPanelComponent', () => {
 
     expect(text()).toContain(expected);
     expect(host.querySelector('[data-testid="dry-run-resume"]')).toBeNull();
+  });
+
+  // The field and the detail come from the Sandbox in English and with wire names.
+  it.each<[DryRunError, string]>([
+    [
+      { kind: 'validation', field: 'grading_config', detail: 'Invalid request' },
+      'Revisá el archivo grading.yml',
+    ],
+    [
+      { kind: 'validation', field: 'source.sha', detail: 'must match' },
+      'Revisá la solución modelo del desafío',
+    ],
+    [{ kind: 'validation', detail: 'Invalid request' }, 'Revisá la configuración'],
+  ])('explainsAValidationErrorInItsOwnWords %j', (error, expected) => {
+    render({ phase: 'failed', error, canResume: false });
+
+    expect(text()).toContain('El Sandbox no aceptó la configuración');
+    expect(text()).toContain(expected);
+    expect(text()).not.toContain(error.detail!);
+    if (error.field) {
+      expect(text()).not.toContain(error.field);
+    }
   });
 
   it('hasASingleLiveRegionThatAnnouncesTheStatusText', () => {

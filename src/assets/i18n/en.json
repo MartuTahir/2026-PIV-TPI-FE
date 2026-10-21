@@ -15239,7 +15239,7 @@
         "yamlInvalid": "Fix the grading.yml file to try.",
         "noCards": "Add at least one test to try.",
         "cardErrors": "Fix the errors of the tests to try.",
-        "noTarget": "The challenge has no model solution yet"
+        "noTarget": "The challenge has no model solution yet."
       },
       "status": {
         "submitting": "Sending the run…",
@@ -15260,6 +15260,11 @@
       },
       "error": {
         "validation": "The Sandbox did not accept the configuration",
+        "validationBody": {
+          "gradingConfig": "Check the grading.yml file and try again.",
+          "target": "Check the model solution of the challenge and try again.",
+          "generic": "Check the configuration and try again."
+        },
         "permission": "You do not have permission to try the grading",
         "rateLimited": "You have run too many tests in a row",
         "rateLimitedBody": "Wait a moment and try again.",
