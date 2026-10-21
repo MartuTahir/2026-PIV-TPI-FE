@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Routes } from '@angular/router';
+import { I18nPort } from '../../core/i18n';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
@@ -21,6 +22,7 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { unsavedFormGuard } from './data-access/unsaved-form.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
@@ -61,7 +63,11 @@ export const MARKETPLACE_ROUTES: Routes = [
   },
   { path: 'course/:courseId', component: MarketDashboardPageComponent },
   { path: 'course/:courseId/catalog', component: CatalogPageComponent },
-  { path: 'course/:courseId/offers/:offerId', component: OfferDetailPageComponent },
+  {
+    path: 'course/:courseId/offers/:offerId',
+    title: () => inject(I18nPort).t('breadcrumb.offer'),
+    component: OfferDetailPageComponent,
+  },
   { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
   { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
   {
@@ -74,7 +80,11 @@ export const MARKETPLACE_ROUTES: Routes = [
     },
   },
   { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
-  { path: 'course/:courseId/goals/:goalId', component: GoalDetailStudentPageComponent },
+  {
+    path: 'course/:courseId/goals/:goalId',
+    title: () => inject(I18nPort).t('breadcrumb.goal'),
+    component: GoalDetailStudentPageComponent,
+  },
   {
     path: 'course/:courseId/chests',
     component: CourseMarketComingSoonPageComponent,
@@ -91,19 +101,69 @@ export const MARKETPLACE_ROUTES: Routes = [
   // lead to the course picker.
   { path: 'offers/:offerId', redirectTo: '', pathMatch: 'full' },
   { path: 'inventory', redirectTo: '', pathMatch: 'full' },
+  // The management screens hang from one another, so the top bar names each level: Gestión ›
+  // Catálogo › Metas colectivas › the screen. A level without `title` adds no crumb.
   {
     path: 'manage',
-    pathMatch: 'full',
-    canMatch: [permissionGuard('manageCourseCatalog')],
-    component: CatalogManageListPageComponent,
-    data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
+    title: () => inject(I18nPort).t('breadcrumb.manage'),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canMatch: [permissionGuard('manageCourseCatalog')],
+        component: CatalogManageListPageComponent,
+        data: { heading: DEFAULT_HEADING, subtitle: DEFAULT_SUBTITLE },
+      },
+      {
+        path: ':courseId',
+        title: () => inject(I18nPort).t('marketplace.manage.heading'),
+        children: [
+          { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
+          {
+            path: 'publish',
+            canDeactivate: [unsavedFormGuard],
+            title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+            component: PublishOfferPageComponent,
+          },
+          {
+            path: 'edit/:offerId',
+            canDeactivate: [unsavedFormGuard],
+            title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
+            component: EditOfferPageComponent,
+          },
+          {
+            path: 'sales',
+            title: () => inject(I18nPort).t('salesSummary.title'),
+            component: SalesSummaryPageComponent,
+          },
+          {
+            path: 'goals',
+            title: () => inject(I18nPort).t('marketplace.goals.manage.title'),
+            children: [
+              { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
+              {
+                path: 'publish',
+                canDeactivate: [unsavedFormGuard],
+                title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
+                component: PublishGoalPageComponent,
+              },
+              {
+                path: ':goalId',
+                title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
+                children: [
+                  { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
+                  {
+                    path: 'edit',
+                    canDeactivate: [unsavedFormGuard],
+                    title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
+                    component: EditGoalPageComponent,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
   },
-  { path: 'manage/:courseId', component: CatalogManagePageComponent },
-  { path: 'manage/:courseId/publish', component: PublishOfferPageComponent },
-  { path: 'manage/:courseId/edit/:offerId', component: EditOfferPageComponent },
-  { path: 'manage/:courseId/sales', component: SalesSummaryPageComponent },
-  { path: 'manage/:courseId/goals', component: CourseGoalsManagePageComponent },
-  { path: 'manage/:courseId/goals/publish', component: PublishGoalPageComponent },
-  { path: 'manage/:courseId/goals/:goalId', component: GoalDetailManagePageComponent },
-  { path: 'manage/:courseId/goals/:goalId/edit', component: EditGoalPageComponent },
 ];

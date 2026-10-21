@@ -12,7 +12,7 @@ import {
 
 /**
  * The student's panel of the course header: lives, coins and level/XP when the economy answered,
- * and always the link to the course backpack.
+ * and always the links to the course backpack and to the student's badges of the course.
  */
 @Component({
   selector: 'app-cohort-student-panel',
@@ -25,7 +25,7 @@ import {
 export class CohortStudentPanelComponent {
   /** `null` while the course economy has not answered. */
   readonly stats = input<StudentCourseStats | null>(null);
-  /** Course the backpack link opens the inventory of. */
+  /** Course the backpack and badges links open. */
   readonly courseId = input.required<string>();
 
   private readonly i18n = inject(I18nPort);

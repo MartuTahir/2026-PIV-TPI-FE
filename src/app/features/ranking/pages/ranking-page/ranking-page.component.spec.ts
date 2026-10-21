@@ -144,6 +144,16 @@ function internals(c: RankingPageComponent): {
 }
 
 describe('RankingPageComponent', () => {
+  // The page persists its view mode in localStorage; the legacy specs below assert the
+  // compact table, so every test starts with the 'list' preference already chosen
+  // (cards view has its own describe block below).
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   it('shows staff names, zone headers and the status of each row', () => {
     const rows = [row(1, { zone: 'p90' }), row(2), row(3, { zone: 'p10', mandatoryPassedPct: 50 })];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
@@ -369,7 +379,9 @@ describe('RankingPageComponent', () => {
 
     expect(el.querySelectorAll('tr.zone').length).toBe(0);
     expect(headers).not.toContain('Estado');
-    expect(el.textContent).not.toContain('Regulares');
+    // The standing filter still offers the states, but neither the columns nor the rows of the
+    // compact table carry any zone/state data (RF-RNK-09).
+    expect(el.querySelector('.table-wrap')?.textContent).not.toContain('Regulares');
     expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
@@ -685,9 +697,13 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
       course('c-2', 'Programación III'),
     ]);
 
+    // Each course is a card: its title and its "view ranking" CTA, linking to the course.
     const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
-    expect(links.map(a => a.textContent?.trim())).toEqual(['Programación IV', 'Programación III']);
-    expect(links[0].getAttribute('href')).toBe('/ranking/c-1');
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-1', '/ranking/c-2']);
+    const titles = [...el.querySelectorAll('.course-pick .course-card-title')].map(t =>
+      t.textContent?.trim(),
+    );
+    expect(titles).toEqual(['Programación IV', 'Programación III']);
     expect(getRanking).not.toHaveBeenCalled();
   });
 
@@ -706,6 +722,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 });
 
 describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
+  beforeEach(() => {
+    // The legacy table assertions need the compact list view.
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   function createWithDetail(
     view: StaffRankingView,
     maxLives: number | null = 5,
@@ -869,12 +893,12 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
   it('does not display the group selector when there are no available groups', () => {
     const { el } = createWithFilter({ groups: [] });
-    expect(el.querySelector('generic-select')).toBeNull();
+    expect(el.querySelector('generic-select.group-select')).toBeNull();
   });
 
   it('displays the group selector with "Todo el curso" selected by default when groups are available', () => {
     const { fixture, el } = createWithFilter({ groups: GROUPS });
-    const select = el.querySelector('generic-select');
+    const select = el.querySelector('generic-select.group-select');
     expect(select).not.toBeNull();
 
     const comp = internals(fixture.componentInstance);
@@ -934,19 +958,19 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     // 1. Initial response brings groups
     ranking$.next({ ...staffOf(10), availableGroups: GROUPS });
     fixture.detectChanges();
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
 
     // 2. Retry triggers loading state
     internals(fixture.componentInstance).retry();
     fixture.detectChanges();
     expect(internals(fixture.componentInstance).loading()).toBe(true);
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
 
     // 3. Error arrives
     ranking$.error(new RankingLoadError('unavailable'));
     fixture.detectChanges();
     expect(el.querySelector('generic-empty-state')).not.toBeNull();
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
   });
 });
 

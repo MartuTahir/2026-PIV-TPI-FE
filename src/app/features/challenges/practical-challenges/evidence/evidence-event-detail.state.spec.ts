@@ -291,6 +291,52 @@ describe('Event detail view model', () => {
     });
   });
 
+  it('maps EDITOR_COPY keeping the recorded counts and never a copied excerpt', () => {
+    expect(
+      toEventDetail('EDITOR_COPY', {
+        file: 'src/Main.java',
+        range: '1:1-1:20',
+        lines: 3,
+        characters: 84,
+        truncated: false,
+        textHash: 'sha256:abc',
+      }),
+    ).toEqual({
+      kind: 'editor-copy',
+      file: 'src/Main.java',
+      range: '1:1-1:20',
+      lines: 3,
+      characters: 84,
+      textHash: 'sha256:abc',
+    });
+  });
+
+  it('maps EDITOR_PASTE with the stored text and its size', () => {
+    expect(
+      toEventDetail('EDITOR_PASTE', {
+        file: 'src/Main.java',
+        range: '4:1',
+        applied: true,
+        originalBytes: 1024,
+        recordedBytes: 512,
+        truncated: true,
+        textHash: 'sha256:def',
+        content: 'int x = 1;',
+        origin: 'external',
+      }),
+    ).toEqual({
+      kind: 'editor-paste',
+      file: 'src/Main.java',
+      range: '4:1',
+      content: 'int x = 1;',
+      applied: true,
+      originalBytes: 1024,
+      recordedBytes: 512,
+      truncated: true,
+      textHash: 'sha256:def',
+    });
+  });
+
   it('renders a missing or wrongly-typed field as absent, never as a throw', () => {
     expect(toEventDetail('PTY_OUTPUT', { chunk: 42, truncated: 'yes' })).toEqual({
       kind: 'terminal-output',

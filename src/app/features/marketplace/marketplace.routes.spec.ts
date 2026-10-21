@@ -5,6 +5,7 @@ import { Router, provideRouter, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { describe, expect, it } from 'vitest';
 
+import { BreadcrumbService } from '../../core/layout/breadcrumb/breadcrumb.service';
 import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { CoursesService } from '../courses/data-access/courses.service';
@@ -30,6 +31,16 @@ function stubStore(roles: Role[]): TokenStoreStub {
     isAdmin: () => roles.includes('ADMIN'),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
   };
+}
+
+/** Config path of the screen on display, joined from the routes it hangs from. */
+function screenPath(router: Router): string {
+  const parts: string[] = [];
+  let node = router.routerState.snapshot.root.firstChild?.firstChild ?? null;
+  for (; node; node = node.firstChild) {
+    if (node.routeConfig?.path) parts.push(node.routeConfig.path);
+  }
+  return parts.join('/');
 }
 
 function setup(roles: Role[]): Router {
@@ -86,7 +97,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     await harness.navigateByUrl('/marketplace/manage');
 
     expect(router.url).toBe('/marketplace/manage');
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+    const matched = screenPath(router);
     expect(matched).toBe('manage');
   });
 
@@ -114,7 +125,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
       await harness.navigateByUrl('/marketplace/manage/c-1');
 
       expect(router.url).toBe('/marketplace/manage/c-1');
-      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      const matched = screenPath(router);
       expect(matched).toBe('manage/:courseId');
     },
   );
@@ -135,7 +146,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
       await harness.navigateByUrl('/marketplace/manage/c-1/publish');
 
       expect(router.url).toBe('/marketplace/manage/c-1/publish');
-      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      const matched = screenPath(router);
       expect(matched).toBe('manage/:courseId/publish');
     },
   );
@@ -148,7 +159,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
       await harness.navigateByUrl('/marketplace/manage/c-1/edit/o-1');
 
       expect(router.url).toBe('/marketplace/manage/c-1/edit/o-1');
-      const matched = router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path;
+      const matched = screenPath(router);
       expect(matched).toBe('manage/:courseId/edit/:offerId');
     },
   );
@@ -313,5 +324,39 @@ describe('personal course purchase history route', () => {
     expect(router.routerState.snapshot.root.firstChild?.firstChild?.paramMap.get('courseId')).toBe(
       'course-1',
     );
+  });
+});
+
+describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
+  async function trailAt(url: string): Promise<string[]> {
+    const router = setup(['PROFESSOR']);
+    const crumbs = TestBed.inject(BreadcrumbService);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    expect(router.url).toBe(url);
+    return crumbs.items().map(item => item.label);
+  }
+
+  it.each([
+    ['/marketplace/manage/c-1', ['Mercado', 'Gestión', 'Catálogo']],
+    ['/marketplace/manage/c-1/publish', ['Mercado', 'Gestión', 'Catálogo', 'Publicar oferta']],
+    ['/marketplace/manage/c-1/goals', ['Mercado', 'Gestión', 'Catálogo', 'Metas colectivas']],
+    [
+      '/marketplace/manage/c-1/goals/g-1',
+      ['Mercado', 'Gestión', 'Catálogo', 'Metas colectivas', 'Detalle de la meta'],
+    ],
+    [
+      '/marketplace/manage/c-1/goals/g-1/edit',
+      [
+        'Mercado',
+        'Gestión',
+        'Catálogo',
+        'Metas colectivas',
+        'Detalle de la meta',
+        'Editar meta colectiva',
+      ],
+    ],
+  ])('shows every level it hangs from at %s', async (url, expected) => {
+    expect(await trailAt(url)).toEqual(expected);
   });
 });

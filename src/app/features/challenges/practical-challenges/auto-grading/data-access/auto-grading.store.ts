@@ -1,5 +1,9 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 
+import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+
+import { languageDefinition } from '../../data-access/language-registry';
 import {
   patchState,
   signalStore,
@@ -9,10 +13,6 @@ import {
   withMethods,
   withProps,
 } from '@ngrx/signals';
-
-import { HttpGenericService } from '../../../../../core/http';
-import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
-
 import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
 import { withTestCards } from './cards/cards.store-slice';
 import { readGradingExecution } from './grading-yaml.util';
@@ -213,6 +213,7 @@ export const AutoGradingStore = signalStore(
   { providedIn: 'root' },
   withProps((_store, httpService = inject(HttpGenericService)) => {
     const _enabled = signal(false);
+    const _language = signal('JAVA');
     const _gradingYaml = signal<string | null>(null);
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
@@ -235,7 +236,11 @@ export const AutoGradingStore = signalStore(
       try {
         return {
           status: 'loaded',
-          profiles: parseProfiles(_profilesResource.value()),
+          profiles: parseProfiles(_profilesResource.value()).filter(
+            profile =>
+              _language() === 'JAVA' ||
+              profile.id === languageDefinition(_language()).gradingProfile,
+          ),
         };
       } catch {
         return { status: 'error' };
@@ -244,6 +249,7 @@ export const AutoGradingStore = signalStore(
 
     return {
       _enabled,
+      _language,
       _gradingYaml,
       _profilesResource,
       _resourceOutcome,
@@ -317,6 +323,9 @@ export const AutoGradingStore = signalStore(
   }),
   withFeature(store => withTestCards(store.selectedProfile)),
   withMethods(store => ({
+    setLanguage(code: string): void {
+      store._language.set(code);
+    },
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
         store._gradingYaml.set(yaml);

@@ -1,4 +1,5 @@
 <div class="rm-page">
+  <app-back-link [to]="courseLink()" [label]="'courseEditor.backToCourse' | t" />
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">
       🗺️
@@ -54,9 +55,6 @@
           {{ 'courseEditor.editInCourse' | t }}
         </a>
       }
-      <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
-        {{ 'courseEditor.backToCourse' | t }}
-      </a>
     </div>
   </div>
 

@@ -22,7 +22,6 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -62,7 +61,6 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   selector: 'app-catalog-manage-list-page',
   standalone: true,
   imports: [
-    EconomyBreadcrumbComponent,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
@@ -77,10 +75,6 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   ],
   template: `
     <section class="catalog-manage-page">
-      @if (pickerMode() === 'enter') {
-        <app-economy-breadcrumb [section]="{ label: marketLabel(), href: '/marketplace' }" />
-      }
-
       <header class="page-header">
         <div class="head-text">
           <h1>{{ headingText() }}</h1>
@@ -250,11 +244,6 @@ export class CatalogManageListPageComponent {
   readonly subtitleText = computed(() => {
     this.i18n.lang();
     return this.i18n.t(this.subtitle() ?? DEFAULT_SUBTITLE);
-  });
-
-  protected readonly marketLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.misc.list.market');
   });
 
   /**
