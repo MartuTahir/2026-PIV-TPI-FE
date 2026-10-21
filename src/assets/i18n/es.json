@@ -2745,7 +2745,6 @@
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
-      "dismiss": "Entendido",
       "errors": {
         "validation": "Revisá el email ingresado.",
         "accessDenied": "No tenés permisos para enviar esta solicitud.",
@@ -2865,9 +2864,7 @@
       "confirmOneTitle": "¿Cerrar esta sesión?",
       "confirmOne": "Se cerrará la sesión de {{ device }} y ese dispositivo tendrá que volver a iniciar sesión.",
       "confirmAllDescription": "Se cerrarán todas las sesiones excepto la que estás usando ahora.",
-      "closeDialog": "Cerrar diálogo",
       "cancel": "Cancelar",
-      "closing": "Cerrando…",
       "confirm": "Confirmar",
       "closedOneTitle": "Sesión cerrada",
       "closedAllTitle": "Sesiones cerradas",
