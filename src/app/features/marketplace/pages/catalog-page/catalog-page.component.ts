@@ -60,14 +60,12 @@ import {
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
-import { translateOrderStatus } from '../../data-access/order-status.text';
 import {
   isCancellableOrderStatus,
   isFinalOrderStatus,
   OrderStatus,
-  OrderStatusEvent,
 } from '../../data-access/order-status.models';
-import { describePurchaseOutcome, PurchaseOutcome } from '../../data-access/purchase-outcome';
+import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
@@ -75,7 +73,7 @@ import { toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { ShopOffer, toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { ShopOfferCardComponent } from '../../ui/shop-offer-card/shop-offer-card.component';
 import { CourseEnrollmentNoticeComponent } from '../../ui/course-enrollment-notice';
-import { OfferDetailModalComponent } from '../../ui/offer-detail-modal/offer-detail-modal.component';
+import { PurchaseConfirmModalComponent } from '../../ui/purchase-confirm-modal/purchase-confirm-modal.component';
 import { OfferPurchaseComponent } from '../../ui/offer-purchase/offer-purchase.component';
 import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
@@ -85,12 +83,11 @@ import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-pan
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
  * request (`processing`) until its order reaches a final status (`accepted` is
- * still running, see `purchase()`).
+ * still running, see `purchase()`); then it goes back to `idle`.
  */
 export type PurchaseState =
   | { readonly status: 'idle' }
   | { readonly status: 'processing'; readonly offerId: number }
-  | { readonly status: 'completed'; readonly offerId: number; readonly event: OrderStatusEvent }
   | {
       readonly status: 'failed';
       readonly offerId: number;
@@ -99,6 +96,8 @@ export type PurchaseState =
   | {
       readonly status: 'accepted';
       readonly offerId: number;
+      /** Names the item in the success toast. */
+      readonly offerName: string;
       readonly order: CreateOrderResponse;
     };
 
@@ -107,8 +106,6 @@ export interface PurchaseView {
   readonly processing: boolean;
   readonly disabled: boolean;
   readonly errorMessage: string | null;
-  /** How the finished order ended, while the dialog shows its result step. */
-  readonly outcome: PurchaseOutcome | null;
 }
 
 const ALL_TYPES = 'ALL';
@@ -165,16 +162,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
   return linkedSignal({ source: courseId, computation: () => initial });
 }
 
-/** Normalizes catalog text for case- and accent-insensitive matching. */
-export function normalizeCatalogSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/n\u0303/gi, match => (match.startsWith('N') ? '\u00D1' : '\u00F1'))
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLocaleLowerCase('es-AR');
-}
-
 /**
  * An offer of the shop for its card: the card says nothing about unlimited stock, so that text
  * goes empty and the card leaves the line out.
@@ -190,8 +177,11 @@ function forShopCard(shop: ShopOffer): ShopOffer {
  * search, sidebar filters and the view toggle, and the offers as compact cards or rows,
  * as many per page as the viewport fits. Filtering runs on the client over the whole catalog: the
  * result count, the pager and the type counts all need every offer, not one
- * server page of a filtered request. Buying opens the purchase modal. As the `showcase` widget it
- * previews up to six compact cards; the course header's Tienda tab opens the full catalog.
+ * server page of a filtered request. Each offer's name leads to its detail page. Buying opens the
+ * purchase confirmation, which closes once the order is accepted: the tracking bar follows the
+ * order and keeps any ending other than a success, which a toast announces. As the `showcase`
+ * widget it previews up to six compact cards; the course header's Tienda tab opens the full
+ * catalog.
  */
 @Component({
   selector: 'app-catalog-page',
@@ -215,7 +205,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
     GenericViewToggle,
     ShopOfferCardComponent,
     CourseEnrollmentNoticeComponent,
-    OfferDetailModalComponent,
+    PurchaseConfirmModalComponent,
     OfferPurchaseComponent,
     OrderStatusComponent,
     CancelOrderComponent,
@@ -235,22 +225,24 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         />
       }
 
-      @if (tracking.event(); as ev) {
-        @if (ev.status !== 'CONFIRMED' && !isDetailOpen()) {
-          <div class="order-tracking-bar">
-            <app-order-status [event]="ev" />
-            @if (isCancellableOrderStatus(ev.status) || cancelNotice()) {
-              <app-cancel-order
-                [orderId]="ev.orderId"
-                [cancellable]="isCancellableOrderStatus(ev.status)"
-                [cancelling]="isCancellingOrder()"
-                [notice]="cancelNotice()"
-                (cancelConfirmed)="onCancelOrder($event)"
-              />
-            }
-          </div>
+      <!-- Always mounted: the order status live region must exist before its text changes, so
+           "Compra en proceso" and any ending other than a success are announced. With nothing to
+           show, the bar leaves the layout but stays readable by assistive technology. -->
+      <div class="order-tracking-bar" [class.tpi-sr-only]="!showsTrackedOrder()">
+        <app-order-status [event]="tracking.event()" />
+        @if (tracking.event(); as ev) {
+          <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
+          @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
+            <app-cancel-order
+              [orderId]="ev.orderId"
+              [cancellable]="isCancellableOrderStatus(ev.status)"
+              [cancelling]="isCancellingOrder()"
+              [notice]="cancelNotice()"
+              (cancelConfirmed)="onCancelOrder($event)"
+            />
+          }
         }
-      }
+      </div>
       @if (tracking.interrupted()) {
         <div role="status" aria-live="polite">
           <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
@@ -431,6 +423,12 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                         [unavailable]="shopOffer.unavailable"
                         [lack]="shopOffer.lack"
                         [courseClosed]="courseClosed()"
+                        [detailLink]="[
+                          '/marketplace/course',
+                          shopOffer.offer.courseId,
+                          'offers',
+                          shopOffer.offer.id,
+                        ]"
                         (buy)="openPurchaseDialog(shopOffer.offer)"
                       />
                     }
@@ -466,12 +464,11 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       }
     </section>
 
-    <app-offer-detail-modal
+    <app-purchase-confirm-modal
       [offer]="selectedOffer()"
       [balance]="balance()"
-      [outcome]="selectedPurchase()?.view.outcome ?? null"
       [failed]="!!selectedPurchase()?.view.errorMessage"
-      [(open)]="isDetailOpen"
+      [(open)]="isConfirmOpen"
     >
       @if (selectedPurchase(); as selected) {
         <div footer>
@@ -480,14 +477,12 @@ function forShopCard(shop: ShopOffer): ShopOffer {
             [disabled]="selected.view.disabled"
             [errorMessage]="selected.view.errorMessage"
             [price]="selected.offer.coinPrice"
-            [outcome]="selected.view.outcome"
-            (cancelled)="isDetailOpen.set(false)"
-            (done)="isDetailOpen.set(false)"
+            (cancelled)="isConfirmOpen.set(false)"
             (purchase)="purchase(selected.offer)"
           />
         </div>
       }
-    </app-offer-detail-modal>
+    </app-purchase-confirm-modal>
 
     @if (!showcase()) {
       <app-dev-god-mode-panel [courseId]="courseId()" />
@@ -712,7 +707,7 @@ export class CatalogPageComponent {
   });
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
-  readonly isDetailOpen = perCourseState(this.courseId, false);
+  readonly isConfirmOpen = perCourseState(this.courseId, false);
   /**
    * Purchase flow, reset when the course changes. Its failures are shown inside the
    * offer modal, where the student confirmed, and are not routed to `actionError`:
@@ -730,11 +725,17 @@ export class CatalogPageComponent {
    */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
-    if (!offer || !this.isDetailOpen()) {
+    if (!offer || !this.isConfirmOpen()) {
       return null;
     }
     this.i18n.lang();
     return { offer, view: this.purchaseViewFor(offer) };
+  });
+
+  /** The tracking bar has an order to show; a confirmed one says nothing there (its toast does). */
+  protected readonly showsTrackedOrder = computed(() => {
+    const event = this.tracking.event();
+    return !!event && event.status !== 'CONFIRMED';
   });
 
   readonly isCancellingOrder = signal(false);
@@ -783,11 +784,14 @@ export class CatalogPageComponent {
         event.courseId === this.courseId() &&
         isFinalOrderStatus(event.status)
       ) {
-        // The dialog stays open and turns into its result step (success or why it failed).
-        this.purchaseState.set({ status: 'completed', offerId: state.offerId, event });
+        // The confirmation closed when the order was accepted. Only a success is toasted; any
+        // other ending stays in the tracking bar, whose live region announces it.
+        this.purchaseState.set({ status: 'idle' });
         if (event.status === 'CONFIRMED') {
-          const confirmation = translateOrderStatus(this.i18n, event);
-          if (confirmation) this.toast.success(confirmation.title, confirmation.detail);
+          this.toast.success(
+            this.i18n.t('marketplace.shop.purchaseSuccessTitle'),
+            this.i18n.t('marketplace.shop.purchaseSuccessDetail', { name: state.offerName }),
+          );
         }
         this.catalog.reload();
         this.resourcesChanged.emit();
@@ -810,9 +814,9 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
-    this.dismissFinishedPurchase(offer);
+    this.dismissFailedPurchase(offer);
     this.selectedOffer.set(offer);
-    this.isDetailOpen.set(true);
+    this.isConfirmOpen.set(true);
   }
 
   /** Derives the purchase confirmation of `offer` from the single purchase state. */
@@ -825,10 +829,6 @@ export class CatalogPageComponent {
       disabled:
         this.courseClosed() || !isMarketplaceOfferAvailable(offer) || (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
-      outcome:
-        state.status === 'completed' && isThisOffer
-          ? describePurchaseOutcome(this.i18n, state.event, offer.name)
-          : null,
     };
   }
 
@@ -855,7 +855,17 @@ export class CatalogPageComponent {
         next: order => {
           if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
           this.intents.release(offer.courseId, offer.id, idempotencyKey);
-          this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
+          this.settlePurchase(offer.id, {
+            status: 'accepted',
+            offerId: offer.id,
+            offerName: offer.name,
+            order,
+          });
+          // The confirmation is done once the order is accepted; the tracking bar follows it.
+          // A confirmation of another offer, opened meanwhile, stays open.
+          if (this.selectedOffer()?.id === offer.id) {
+            this.isConfirmOpen.set(false);
+          }
           this.tracking.start({
             orderId: String(order.orderId),
             courseId: offer.courseId,
@@ -931,12 +941,11 @@ export class CatalogPageComponent {
   /**
    * Side effect of opening an offer: a failed purchase of a DIFFERENT offer is
    * dismissed, so its message never follows the student around. Reopening the
-   * same offer keeps the failure visible next to its retry. A finished order is
-   * always dismissed: its result step was already shown, so the dialog starts over.
+   * same offer keeps the failure visible next to its retry.
    */
-  private dismissFinishedPurchase(offer: MarketplaceOffer): void {
+  private dismissFailedPurchase(offer: MarketplaceOffer): void {
     const state = this.purchaseState();
-    if (state.status === 'completed' || (state.status === 'failed' && state.offerId !== offer.id)) {
+    if (state.status === 'failed' && state.offerId !== offer.id) {
       this.purchaseState.set({ status: 'idle' });
     }
   }

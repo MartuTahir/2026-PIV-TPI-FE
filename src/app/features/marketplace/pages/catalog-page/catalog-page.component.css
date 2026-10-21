@@ -104,10 +104,6 @@
   flex-wrap: wrap;
 }
 
-.order-tracking-bar:empty {
-  display: none;
-}
-
 /* Pinned to the foot of the area: every market page puts its pager at the same height. */
 .shop:not(.is-showcase) generic-pagination {
   margin-top: auto;

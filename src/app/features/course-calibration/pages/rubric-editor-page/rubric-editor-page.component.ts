@@ -14,7 +14,6 @@ import { Router } from '@angular/router';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -51,6 +50,7 @@ import {
   parseNumber,
 } from '../../data-access/rubric-editing';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { RubricDimensionFieldsComponent } from '../../ui/rubric-dimension-fields/rubric-dimension-fields.component';
 
 /** A field that failed the publish check, addressed as `KEY.field` (`AUTONOMY.weight`). */
@@ -67,7 +67,7 @@ type FieldErrors = Readonly<Record<string, string>>;
 @Component({
   selector: 'app-rubric-editor-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -129,6 +129,9 @@ export class RubricEditorPageComponent {
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
   );
+
+  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
   /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
   readonly state = computed(() => this.rubric.value()?.state ?? null);
   readonly editable = computed(() => this.facade.canWrite() && this.state() === 'DRAFT');

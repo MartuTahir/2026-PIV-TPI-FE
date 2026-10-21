@@ -123,6 +123,7 @@
                       name="valor"
                       [min]="1"
                       [label]="'badges.catalog.value' | t"
+                      [hint]="valueHint()"
                       [value]="valueCriterion()?.toString() ?? ''"
                       (valueChange)="valueCriterion.set(toPositiveNumber($event))"
                     />

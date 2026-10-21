@@ -104,6 +104,54 @@ describe('GeneralSubsectionCardComponent', () => {
     expect(items.some(i => i.id === 'add-subsection')).toBe(false);
   });
 
+  it('offers both challenge entries and, when allowed, a child subsection', () => {
+    const component = fixture.componentInstance;
+
+    expect(component.contentActionItems(true).map(item => item.id)).toEqual([
+      'add-resource',
+      'create-challenge',
+      'add-challenge',
+      'add-subsection',
+    ]);
+    expect(component.contentActionItems(false)).toEqual([
+      { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'create-challenge', label: 'Crear desafío' },
+      { id: 'add-challenge', label: 'Agregar desafío' },
+    ]);
+  });
+
+  it('offers no challenge entry while no roadmap unit carries the subsection name', () => {
+    expect(fixture.componentInstance.contentActionItems(true, false).map(item => item.id)).toEqual([
+      'add-resource',
+      'add-subsection',
+    ]);
+  });
+
+  it('creates a challenge or attaches an existing one from the subsection menu', () => {
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+    const emitted: SectionCardAction[] = [];
+    fixture.componentInstance.action.subscribe(e => emitted.push(e));
+    const resources = {
+      addChallenge: vi.fn<() => void>(),
+      createChallenge: vi.fn<() => void>(),
+      addContent: vi.fn(() => false),
+    };
+    const pick = (item: GenericMenuItem): void =>
+      fixture.componentInstance.onContentAction(
+        SUBSECTION_L2,
+        item,
+        resources as unknown as Parameters<GeneralSubsectionCardComponent['onContentAction']>[2],
+      );
+
+    pick({ id: 'create-challenge', label: 'Crear desafío' });
+    pick({ id: 'add-challenge', label: 'Agregar desafío' });
+
+    expect(resources.createChallenge).toHaveBeenCalledTimes(1);
+    expect(resources.addChallenge).toHaveBeenCalledTimes(1);
+    expect(emitted).toEqual([]);
+  });
+
   it('recursively renders child subsections', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsectionsByParent', (parentId: string) =>

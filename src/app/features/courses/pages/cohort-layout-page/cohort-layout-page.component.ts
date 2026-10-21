@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -96,7 +97,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          (back)="goBack()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
           (manageInvitations)="goToInvitations(currentCohort.id)"
@@ -266,6 +266,12 @@ export class CohortLayoutPageComponent {
   readonly isNavSticky = signal(false);
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohort = this.cohort();
+      return cohort
+        ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
+        : [];
+    }, 'before');
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
       if (id) {

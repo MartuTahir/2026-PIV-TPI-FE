@@ -81,7 +81,12 @@
 }
 
 .history-pagination {
-  display: flex;
-  justify-content: center;
+  display: block;
+  width: 100%;
   padding-block: var(--space-4);
+}
+
+.history-pagination generic-pagination {
+  display: block;
+  width: 100%;
 }

@@ -18,7 +18,6 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { WhitelistableRole } from '../../data-access/admin-users.model';
 import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -39,7 +38,6 @@ const ROLE_ORDER: WhitelistableRole[] = ['ADMIN', 'GESTOR', 'PROFESSOR'];
     NgTemplateOutlet,
     ReactiveFormsModule,
     SidePanelComponent,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericCard,

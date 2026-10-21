@@ -42,6 +42,9 @@ export type FlagCode = KnownFlagCode | (string & {});
 /** The summary of an attempt (CON-502). */
 export interface EvidenceSummary {
   readonly attemptId: string;
+  /** Authorized attempt identity; never substitute navigation query parameters. */
+  readonly studentId?: string | null;
+  readonly courseCohortId?: string | null;
   readonly sessions: readonly EvidenceSession[];
   readonly chainVerdict: string;
   readonly gaps: readonly EvidenceGap[];
@@ -110,6 +113,26 @@ export interface TimelineItem {
   readonly payloadAvailable: boolean;
   readonly payloadErased: boolean;
   readonly flagCodes: readonly FlagCode[];
+  /** The bounded identity of the fact, when the type has one worth showing. */
+  readonly preview?: TimelinePreview | null;
+}
+
+/**
+ * The bounded identity of one fact: the subject it refers to and the few counts that
+ * tell two facts of the same type apart. It never carries the stored content, which
+ * stays in the authorized, lazy payload read.
+ */
+export interface TimelinePreview {
+  /** The file path, command, ref or platform the fact refers to. */
+  readonly subject: string | null;
+  /** A catalog code that qualifies the subject: a file op, a run kind, a version. */
+  readonly detail: string | null;
+  readonly addedLines: number | null;
+  readonly removedLines: number | null;
+  readonly lines: number | null;
+  readonly characters: number | null;
+  readonly bytes: number | null;
+  readonly applied: boolean | null;
 }
 
 /** A page of the timeline. */

@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -36,11 +36,11 @@ import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
@@ -54,7 +54,6 @@ const CLOCK_TICK_MS = 30_000;
   selector: 'app-goal-detail-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -76,14 +75,6 @@ const CLOCK_TICK_MS = 30_000;
     } @else {
       <section class="detail-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToGoals' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1 #pageHeading tabindex="-1">

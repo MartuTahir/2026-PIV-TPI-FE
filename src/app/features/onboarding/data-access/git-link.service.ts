@@ -16,7 +16,7 @@ export interface GitLinkNotice {
   message: string;
 }
 
-export type GitLinkProvider = 'GITHUB' | 'BITBUCKET';
+export type GitLinkProvider = 'GITHUB' | 'BITBUCKET' | 'GITLAB';
 
 export interface GitLinkStartResponse {
   authorizationUrl: string;
@@ -84,7 +84,7 @@ export class GitLinkService {
   takeProvider(): GitLinkProvider {
     const value = sessionStorage.getItem(PROVIDER_KEY);
     sessionStorage.removeItem(PROVIDER_KEY);
-    return value === 'BITBUCKET' ? 'BITBUCKET' : 'GITHUB';
+    return value === 'BITBUCKET' || value === 'GITLAB' ? value : 'GITHUB';
   }
 
   /** True while a return notice is waiting for the providers list. */

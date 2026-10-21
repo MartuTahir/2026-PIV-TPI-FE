@@ -440,13 +440,6 @@ const MENTOR_PROP_MODELS: Record<
     at: [0, 0, 0],
     turn: [0, 0, 0],
   },
-  parrot: {
-    file: `${PIRATE}/bird.glb`,
-    hand: false,
-    share: 0.2,
-    at: [-0.17, 0.74, 0],
-    turn: [0, 0, 0],
-  },
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
@@ -3424,9 +3417,9 @@ export class World3dService {
   }
 
   /**
-   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand and a
-   * parrot on the right shoulder). The pirate kit has another scale than the avatar's, so each
-   * prop is sized as a share of the guide's height, measured before the guide is scaled.
+   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand). The
+   * pirate kit has another scale than the avatar's, so each prop is sized as a share of the
+   * guide's height, measured before the guide is scaled.
    * @param g the guide, still unscaled
    * @param height the guide's height in its own units
    * @param props props of the biome
