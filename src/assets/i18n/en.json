@@ -16562,6 +16562,12 @@
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
         "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      },
+      "moderators": {
+        "title": "Moderators",
+        "step1": "A moderator is a student of the cohort to whom the teaching team gives permissions to help look after the community.",
+        "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
+        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history."
       }
     },
     "moderation": {

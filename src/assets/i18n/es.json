@@ -16562,6 +16562,12 @@
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
         "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      },
+      "moderators": {
+        "title": "Moderadores",
+        "step1": "Un moderador es un alumno de la cohorte al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
+        "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
+        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial."
       }
     },
     "moderation": {
