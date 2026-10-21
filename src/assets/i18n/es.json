@@ -5335,7 +5335,11 @@
         "unexpected": "Error inesperado.",
         "rejected": "El banco la rechazó: {{ message }}",
         "offline": "Sin conexión con el banco.",
-        "forbidden": "Tu usuario no puede cargar preguntas en el banco.",
+        "forbidden": "Para importar tenés que ser docente de este curso con permiso de escritura.",
+        "courseMismatch": "Esta pregunta se generó para otro curso, así que no se puede cargar en este banco.",
+        "categoryMissing": "Una de las categorías elegidas ya no existe. Elegilas de nuevo.",
+        "tooManyCategories": "Una pregunta puede estar en {{ max }} categorías como máximo.",
+        "coursesUnavailable": "No pudimos confirmar el curso porque el servicio de cursos no responde. Volvé a importar en unos minutos.",
         "failed": "El banco no pudo guardarla. Volvé a importar para reintentar.",
         "unsupported": "Tipo de pregunta no soportado por el banco."
       },
@@ -5407,6 +5411,12 @@
       "importProgress": "Importando {{ current }} de {{ total }}…",
       "createdCount": "{{ count }} creadas en tu banco.",
       "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
+      "outsideCourseCount": "{{ count }} se importaron antes de que el banco fuera por curso: no aparecen en el banco de este curso.",
+      "categoriesNotAppliedCount": "A {{ count }} de las que ya estaban importadas no les pudimos agregar las categorías elegidas. Agregáselas desde el banco.",
+      "goToBank": "Ver el banco del curso",
+      "categoriesTitle": "Categorías (opcional)",
+      "categoriesHint": "Las preguntas que importes quedan en las categorías que elijas. Si no elegís ninguna, quedan sin categoría.",
+      "categoriesLabel": "Categorías de las preguntas importadas",
       "importFailure": "Pregunta {{ position }}: {{ reason }}",
       "importing": "Importando…",
       "versionStatus": {
@@ -5429,9 +5439,11 @@
         "instructions": "Las indicaciones admiten hasta {{ max }} caracteres."
       },
       "failure": {
+        "adjust": "Usá \"Ajustar el pedido\" para corregirlo.",
         "insufficient": "El material elegido no alcanzó para todas las preguntas, o ya se usó en preguntas aprobadas. Probá con más documentos o más páginas.",
         "invalid": "El generador no pudo usar este pedido. Revisá el reparto y el material, y armá uno nuevo.",
         "exhausted": "El generador lo intentó varias veces y no pudo terminar. Probá de nuevo más tarde.",
+        "aiDisabled": "Este curso no usa IA, o no pudimos confirmar que la use, así que el generador no puede armar preguntas. Revisá la configuración de IA del curso.",
         "generic": "No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo."
       },
       "wait": {
@@ -5449,6 +5461,8 @@
         "forbidden": "No sos profesor de este curso, así que no podés generar preguntas para él.",
         "notFound": "El pedido no existe o no es tuyo.",
         "reused": "Este envío ya se usó con otros datos. Volvé a enviar el formulario.",
+        "aiDisabled": "Este curso no usa IA, o no pudimos confirmar que la use, así que el generador no puede armar preguntas. Revisá la configuración de IA del curso.",
+        "retryRejected": "Este pedido no se puede repetir tal cual: el material o las indicaciones ya no son válidos. Armá uno nuevo desde el formulario.",
         "budget": "El generador no tiene presupuesto disponible ahora. Probá más tarde.",
         "limit": "Llegaste al tope de pedidos de hoy en este curso.",
         "limitWait": "Llegaste al tope de pedidos de hoy en este curso. Podés volver a pedir en {{ wait }}.",
@@ -5466,6 +5480,16 @@
       "cohortsError": "No pudimos cargar tus cursos",
       "connectionHint": "Revisá tu conexión y probá de nuevo.",
       "retry": "Reintentar",
+      "adjustRequest": "Ajustar el pedido",
+      "adjust": {
+        "title": "Pedido cargado en el formulario",
+        "insufficient": "El material no alcanzó: sumá documentos o páginas, o pedí menos preguntas.",
+        "invalid": "Algo del pedido ya no es válido: revisá el material y las indicaciones.",
+        "removedDocumentOne": "Quitamos 1 documento que ya no está disponible.",
+        "removedDocuments": "Quitamos {{ count }} documentos que ya no están disponibles.",
+        "removedPages": "Quitamos el rango de páginas de \"{{ name }}\" porque el documento cambió."
+      },
+      "retryRequest": "Volver a pedir con los mismos datos",
       "cohortsEmpty": "No tenés cursos para generar preguntas",
       "cohortsHint": "El generador está disponible en los cursos donde sos profesor a cargo, no de solo lectura.",
       "course": "Curso",
@@ -5477,6 +5501,8 @@
       "materialHint": "Cuando el curso tenga documentos cargados, vas a poder elegirlos acá.",
       "submitError": "No se pudo enviar el pedido",
       "followedHeading": "Estado del pedido",
+      "followedError": "No pudimos consultar el estado del pedido",
+      "checkAgain": "Volver a consultar",
       "review": "Revisar preguntas",
       "history": "Tus pedidos",
       "historyLoading": "Cargando tus pedidos…",
@@ -5531,8 +5557,8 @@
       "types": {
         "MULTIPLE_CHOICE": "Opción múltiple",
         "TRUE_FALSE": "Verdadero o falso",
-        "SINGLE_WORD": "Una palabra",
-        "ESSAY": "Desarrollo"
+        "SHORT_ANSWER": "Respuesta corta",
+        "OPEN_ANSWER": "Respuesta abierta"
       },
       "difficulty": {
         "EASY": "Fácil",
@@ -7660,8 +7686,8 @@
         "title": "Vinculá un proveedor",
         "body": "Vinculá al menos un proveedor para continuar.",
         "highlights": {
-          "providers": "Podés vincular GitHub o Bitbucket.",
-          "oneIsEnough": "Con uno alcanza para ingresar; el otro podés vincularlo más tarde desde tu perfil.",
+          "providers": "Podés vincular GitHub, Bitbucket o GitLab.",
+          "oneIsEnough": "Con uno alcanza para ingresar; los otros podés vincularlos más tarde desde tu perfil.",
           "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
         }
       }

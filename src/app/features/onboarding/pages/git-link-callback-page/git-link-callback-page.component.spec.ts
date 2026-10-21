@@ -36,14 +36,19 @@ describe('GitLinkCallbackPageComponent', () => {
   let onboardingPending = false;
   let patchOnboardingClaims: ReturnType<typeof vi.fn>;
   let returnTo: 'onboarding' | 'profile' = 'profile';
+  let storedProvider = 'GITHUB';
 
   beforeEach(() => {
     patchOnboardingClaims = vi.fn();
+    storedProvider = 'GITHUB';
     returnTo = 'profile';
     onboardingPending = false;
   });
 
-  function create(state = 'abc.BITBUCKET'): ComponentFixture<GitLinkCallbackPageComponent> {
+  function create(
+    state = 'abc.BITBUCKET',
+    extra: Record<string, string> = {},
+  ): ComponentFixture<GitLinkCallbackPageComponent> {
     navigate = vi.fn().mockResolvedValue(true);
     rememberNotice = vi.fn();
     rememberReturn = vi.fn();
@@ -54,13 +59,15 @@ describe('GitLinkCallbackPageComponent', () => {
       providers: [
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap({ code: 'c', state }) } },
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ code: 'c', state, ...extra }) },
+          },
         },
         { provide: Router, useValue: { navigateByUrl: navigate } },
         {
           provide: GitLinkService,
           useValue: {
-            takeProvider: (): string => 'GITHUB',
+            takeProvider: (): string => storedProvider,
             takeReturn: (): 'onboarding' | 'profile' => returnTo,
             callback,
             rememberNotice,
@@ -184,6 +191,39 @@ describe('GitLinkCallbackPageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('names GitLab in the mismatch message', () => {
+    callback = vi.fn((): Observable<never> =>
+      throwError(() =>
+        apiError('github-email-mismatch', {
+          provider: 'GITLAB',
+          providerUsername: 'ada',
+          providerEmail: 'p***@gmail.com',
+          accountEmail: 'a***@frc.utn.edu.ar',
+        }),
+      ),
+    );
+    const fixture = create('abc.GITLAB');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('El GitLab @ada tiene el mail p***@gmail.com');
+    expect(host.textContent).toContain(
+      'Cambiá el mail principal verificado de tu GitLab (o usá otra cuenta de GitLab) y reintentá',
+    );
+    expect(buttonByText(host, 'Reintentar')).toBeDefined();
+    expect(rememberNotice).not.toHaveBeenCalled();
+  });
+
+  it('names Bitbucket in the generic mismatch message', () => {
+    callback = vi.fn((): Observable<never> => throwError(() => apiError('github-email-mismatch')));
+    const fixture = create('abc.BITBUCKET');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El mail de tu Bitbucket no coincide con el de tu cuenta',
+    );
+  });
+
   it('falls back to the generic mismatch message when the extensions are missing', () => {
     callback = vi.fn((): Observable<never> => throwError(() => apiError('github-email-mismatch')));
     const fixture = create('abc.GITHUB');
@@ -223,5 +263,106 @@ describe('GitLinkCallbackPageComponent', () => {
     expect(rememberReturn).toHaveBeenCalledWith('profile');
     expect(rememberProvider).toHaveBeenCalledWith('GITHUB');
     expect(redirect).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?x=2');
+  });
+
+  it('stores a success notice after linking GitLab from the profile', () => {
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITLAB', username: 'ada' }),
+    );
+    create('abc.GITLAB');
+
+    expect(callback).toHaveBeenCalledWith('GITLAB', { code: 'c', state: 'abc.GITLAB' });
+    expect(rememberNotice).toHaveBeenCalledWith({
+      kind: 'success',
+      message: 'Listo, vinculamos tu cuenta de GitLab.',
+    } satisfies GitLinkNotice);
+    expect(navigate).toHaveBeenCalledWith('/profile');
+  });
+
+  it('takes the GitLab provider from the state even if the tab remembered GitHub', () => {
+    storedProvider = 'GITHUB';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITLAB', username: 'ada' }),
+    );
+    create('abc.GITLAB');
+
+    expect(callback).toHaveBeenCalledWith('GITLAB', { code: 'c', state: 'abc.GITLAB' });
+  });
+
+  it('uses the remembered provider when the state has no known suffix', () => {
+    storedProvider = 'GITLAB';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITLAB', username: 'ada' }),
+    );
+    create('bare-state');
+
+    expect(callback).toHaveBeenCalledWith('GITLAB', { code: 'c', state: 'bare-state' });
+  });
+
+  it('ignores an unknown suffix and uses the remembered provider', () => {
+    storedProvider = 'BITBUCKET';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'BITBUCKET', username: 'ada' }),
+    );
+    create('abc.GITEA');
+
+    expect(callback).toHaveBeenCalledWith('BITBUCKET', { code: 'c', state: 'abc.GITEA' });
+  });
+
+  const gitlabErrors: readonly (readonly [ErrorTypeSlug, string])[] = [
+    ['provider-account-taken', 'Este GitLab ya está usado por otra cuenta.'],
+    ['provider-already-linked', 'Ya tenés una cuenta de GitLab vinculada a esta cuenta.'],
+    ['provider-not-supported', 'GitLab no está disponible ahora.'],
+    ['provider-unavailable', 'GitLab no respondió. Probá de nuevo en unos minutos.'],
+    ['provider-not-linked', 'No hay una cuenta de GitLab para desvincular.'],
+  ];
+
+  for (const [slug, message] of gitlabErrors) {
+    it(`names GitLab in the ${slug} error`, () => {
+      callback = vi.fn((): Observable<never> => throwError(() => apiError(slug)));
+      create('abc.GITLAB');
+
+      expect(rememberNotice).toHaveBeenCalledWith({
+        kind: 'error',
+        message,
+      } satisfies GitLinkNotice);
+      expect(navigate).toHaveBeenCalledWith('/profile');
+    });
+  }
+
+  it('goes home after an onboarding GitLab link', () => {
+    onboardingPending = false;
+    returnTo = 'onboarding';
+    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
+      of({ provider: 'GITLAB', username: 'ada' }),
+    );
+    create('abc.GITLAB');
+
+    expect(patchOnboardingClaims).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(rememberNotice).not.toHaveBeenCalled();
+  });
+
+  it('returns to onboarding with the GitLab error notice when the link failed there', () => {
+    returnTo = 'onboarding';
+    callback = vi.fn((): Observable<never> => throwError(() => apiError('provider-account-taken')));
+    create('abc.GITLAB');
+
+    expect(rememberNotice).toHaveBeenCalledWith({
+      kind: 'error',
+      message: 'Este GitLab ya está usado por otra cuenta.',
+    } satisfies GitLinkNotice);
+    expect(navigate).toHaveBeenCalledWith('/onboarding');
+  });
+
+  it('tells the person when they cancelled the authorization on GitLab', () => {
+    callback = vi.fn();
+    create('abc.GITLAB', { error: 'access_denied' });
+
+    expect(callback).not.toHaveBeenCalled();
+    expect(rememberNotice).toHaveBeenCalledWith({
+      kind: 'error',
+      message: 'Cancelaste la autorización. Podés volver a intentar.',
+    } satisfies GitLinkNotice);
   });
 });

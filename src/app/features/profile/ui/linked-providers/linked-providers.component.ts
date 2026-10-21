@@ -25,11 +25,12 @@ interface ProviderRow {
 const PROVIDERS: ProviderRow[] = [
   { id: 'GITHUB', label: 'GitHub' },
   { id: 'BITBUCKET', label: 'Bitbucket' },
+  { id: 'GITLAB', label: 'GitLab' },
 ];
 
 /**
- * GitHub and Bitbucket rows for the profile and the onboarding step.
- * Both providers are always shown, in that order (DEC-BB-10).
+ * GitHub, Bitbucket and GitLab rows for the profile and the onboarding step.
+ * All providers are always shown, in that order (DEC-BB-10).
  */
 @Component({
   selector: 'app-linked-providers',
