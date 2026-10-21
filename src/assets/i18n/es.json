@@ -1935,17 +1935,6 @@
       "unknown": "Estado no reconocido"
     }
   },
-  "repoCreating": {
-    "forChallenge": "Preparando tu intento de «{{ name }}»…",
-    "slow": "Está tardando más de lo normal, no cierres esta pantalla…",
-    "spinnerLabel": "Creando el repositorio",
-    "phrases": {
-      "preparing": "Hernán está preparando tu repositorio…",
-      "compiling": "Compilando sabiduría…",
-      "pouring": "Armando la plantilla…",
-      "almostThere": "Ya casi está…"
-    }
-  },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
     "catalog": "Catálogo de desafíos",
@@ -14539,6 +14528,39 @@
     "emptyTitle": "Aún no tenés asignaturas",
     "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
   },
+  "attemptPreparing": {
+    "statusTitle": "Estamos preparando tu intento",
+    "statusBody": "Esto tarda unos segundos. Quedate en esta página: apenas esté listo, te mostramos el comando para abrir la app.",
+    "commandTitle": "Tu comando para abrir la app",
+    "commandBody": "Cuando tu intento esté listo, acá aparece el comando para abrir la app de evaluación en tu computadora.",
+    "commandLoading": "Esperando el comando",
+    "failedTitle": "No pudimos abrir el intento",
+    "retry": "Reintentar",
+    "opening": "Abriendo el desafío…",
+    "toCourses": "Ir a mis cursos",
+    "openedLateTitle": "Tu intento se abrió",
+    "openedLateBody": "Se creó mientras salías de la pantalla anterior. Abrilo cuando quieras para seguir con el desafío.",
+    "openedLateAction": "Abrir el intento",
+    "openedLateDismiss": "Cerrar aviso",
+    "failures": {
+      "exhausted": "No te quedan intentos disponibles para este desafío.",
+      "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
+      "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
+      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos."
+    }
+  },
+  "workspaceStatus": {
+    "chip": {
+      "PROVISIONING": "Repositorio: preparando",
+      "READY": "Repositorio: listo",
+      "FAILED": "Repositorio: con error"
+    },
+    "failedTitle": "No pudimos preparar tu repositorio",
+    "failedBody": "Tu intento no se consumió. Podés empezar de nuevo desde el desafío y no perdés nada.",
+    "failedAction": "Empezar un intento nuevo",
+    "failedRecheck": "Volver a comprobar",
+    "failedChecking": "Comprobando…"
+  },
   "attemptGate": {
     "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
@@ -15197,6 +15219,33 @@
       "title": "Reparto que aplica el sistema (suma 100%)",
       "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
     }
+  },
+  "challengeProvisioning": {
+    "creatingTitle": "Creando el repositorio en GitHub…",
+    "creatingBody": "Ya podés editar la plantilla. Guardamos tus cambios en este navegador y vas a poder guardarlos en el repositorio apenas termine.",
+    "ready": "El repositorio está listo. Ya podés guardar.",
+    "failedTitle": "No pudimos crear el repositorio",
+    "failedBody": "Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
+    "failedBodyFinal": "Tus cambios siguen guardados en este navegador. Esta creación no se puede reintentar desde acá: consultá con soporte.",
+    "failedAnnouncement": "No pudimos crear el repositorio. Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
+    "errorCode": "Código de error: {{ code }}",
+    "retry": "Reintentar",
+    "retrying": "Reintentando…",
+    "retryFailed": "No pudimos reintentar la creación. Probá de nuevo en unos segundos.",
+    "saveBlockedProvisioning": "Podés guardar cuando termine de crearse el repositorio.",
+    "saveBlockedFailed": "Reintentá la creación del repositorio para poder guardar.",
+    "saveBlockedVerifying": "Estamos verificando el contenido del repositorio. Vas a poder guardar en unos segundos.",
+    "saveRefused": "El repositorio todavía se está creando. Tus cambios siguen guardados en este navegador.",
+    "verifyingTitle": "Verificando el contenido del repositorio…",
+    "verifyFailedTitle": "No pudimos verificar el repositorio",
+    "verifyFailedBody": "No pudimos comparar tu plantilla con el repositorio recién creado. Reintentá para poder guardar.",
+    "baselineUpdated": "El repositorio tenía cambios respecto de la plantilla inicial. Actualizamos la base y conservamos tus ediciones.",
+    "baselineUpdatedTitle": "Actualizamos la base del repositorio",
+    "conflictTitle": "Revisá estos archivos",
+    "conflictBody": "El repositorio y tu borrador modificaron estos archivos de forma distinta. Conservamos tu versión. Si preferís la del repositorio, elegila acá abajo.",
+    "conflictFiles": "Archivos en conflicto",
+    "keepMine": "Mantener mis cambios",
+    "useRepository": "Usar la versión del repositorio"
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",

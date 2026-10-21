@@ -176,6 +176,11 @@
     @if (hintVisible()) {
       <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
     }
+    @if (opening()) {
+      <p class="hex-hint ui-font" role="status" data-testid="challenge-opening">
+        {{ 'attemptPreparing.opening' | t }}
+      </p>
+    }
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
          one takes the character to it: a content to its chest (node detail and reading), a
@@ -488,6 +493,7 @@
               variant="primary"
               size="sm"
               class="hud-btn"
+              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}
