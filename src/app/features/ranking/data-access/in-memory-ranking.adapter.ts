@@ -101,7 +101,8 @@ export class InMemoryRankingAdapter extends RankingDataPort {
 
     const cutoffs = this.cutoffs(cohort)
       ? {
-          p90: anon.find(f => f.zone === 'p90') ?? anon[0],
+          // Like the backend: the last row inside P90 and the first inside P10.
+          p90: anon.filter(f => f.zone === 'p90').at(-1) ?? anon[0],
           p10: anon.find(f => f.zone === 'p10') ?? anon[anon.length - 1],
         }
       : null;

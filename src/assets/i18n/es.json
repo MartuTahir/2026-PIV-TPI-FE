@@ -7609,6 +7609,10 @@
       "meBarScore": "Avance hacia el próximo puesto",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "goToMe": "Ir a mi posición",
+      "zoneGap": {
+        "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
+        "level": "Estás a la par del corte de la zona de promoción: lo define el desempate"
+      },
       "noScore": "Sin nota",
       "order": {
         "label": "Orden",

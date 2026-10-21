@@ -48,26 +48,29 @@
   <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on
        screen while the ranking loads or fails, so the filters do not jump (T-45.9). -->
   @if (courseId()) {
+    <!-- Staff search by name or file number; a student sees the others anonymous (RF-RNK-03). -->
     <div
       class="ranking-toolbar"
-      role="search"
-      [attr.aria-label]="'ranking.page.filter.searchLabel' | t"
+      [attr.role]="staff() ? 'search' : null"
+      [attr.aria-label]="staff() ? ('ranking.page.filter.searchLabel' | t) : null"
     >
       <div class="toolbar-filters">
-        <generic-search-field
-          class="filter-search"
-          [label]="'ranking.page.filter.searchLabel' | t"
-          [placeholder]="'ranking.page.filter.searchPlaceholder' | t"
-          [value]="searchQuery()"
-          (valueChange)="onSearchChange($event)"
-        />
-        <generic-select
-          class="filter-select"
-          [label]="'ranking.page.filter.standingLabel' | t"
-          [options]="standingOptions()"
-          [value]="standingFilter()"
-          (valueChange)="onStandingChange($event)"
-        />
+        @if (staff()) {
+          <generic-search-field
+            class="filter-search"
+            [label]="'ranking.page.filter.searchLabel' | t"
+            [placeholder]="'ranking.page.filter.searchPlaceholder' | t"
+            [value]="searchQuery()"
+            (valueChange)="onSearchChange($event)"
+          />
+          <generic-select
+            class="filter-select"
+            [label]="'ranking.page.filter.standingLabel' | t"
+            [options]="standingOptions()"
+            [value]="standingFilter()"
+            (valueChange)="onStandingChange($event)"
+          />
+        }
         @if (groupOptions().length > 0) {
           <generic-select
             class="filter-select group-select"
@@ -363,6 +366,14 @@
             <app-help-hint [topic]="helpTopics.promo" />
           </div>
         </div>
+        <!-- How a tie is broken; the zones and the promotion rules are in the help hint. -->
+        <p class="promo-overview-summary">
+          @if (currentOrder() === 'SCORE') {
+            {{ 'ranking.tiebreak.legendScore' | t }}
+          } @else {
+            {{ 'ranking.tiebreak.legend' | t }}
+          }
+        </p>
         @if (me(); as m) {
           <div class="promo-personal-progress">
             <div class="promo-progress-label">
@@ -486,6 +497,11 @@
                 }
               </span>
             }
+            @if (meZoneGap(); as zoneGap) {
+              <span class="me-gap">{{ 'ranking.page.zoneGap.behind' | t: { xp: zoneGap } }}</span>
+            } @else if (meZoneGap() === 0) {
+              <span class="me-gap">{{ 'ranking.page.zoneGap.level' | t }}</span>
+            }
           </div>
           <generic-button variant="ghost" size="sm" (click)="goToMe()">
             {{ 'ranking.page.goToMe' | t }}
@@ -496,23 +512,6 @@
         </div>
       </generic-callout>
     }
-
-    <!-- How the zones and the promotion work (RF-RNK-05/06/09), for students and staff alike. -->
-    <generic-disclosure class="how-promo" [title]="'ranking.page.howPromo.summary' | t">
-      <p>{{ 'ranking.page.howPromo.intro' | t }}</p>
-      <ul>
-        <li>{{ 'ranking.page.howPromo.zone' | t }}</li>
-        <li>{{ 'ranking.page.howPromo.lives' | t }}</li>
-        <li>{{ 'ranking.page.howPromo.mandatory' | t }}</li>
-      </ul>
-      <p>{{ 'ranking.page.howPromo.risk' | t }}</p>
-      @if (currentOrder() === 'SCORE') {
-        <p>{{ 'ranking.tiebreak.legendScore' | t }}</p>
-      } @else {
-        <p>{{ 'ranking.tiebreak.legend' | t }}</p>
-      }
-      <p class="muted">{{ 'ranking.page.howPromo.min' | t }}</p>
-    </generic-disclosure>
 
     @if (!zonesActive()) {
       <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
@@ -871,21 +870,24 @@
                     <span class="sort-icon" aria-hidden="true">{{ sortIcon('pos') }}</span>
                   </button>
                 </th>
-                <th scope="col" [attr.aria-sort]="sortAria('name')">
-                  <button
-                    type="button"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    class="th-sort-btn"
-                    (click)="toggleSort('name')"
-                  >
-                    {{
-                      (staff() ? 'ranking.page.col.staffStudent' : 'ranking.page.col.student') | t
-                    }}
-                    <span class="sort-icon" aria-hidden="true">{{ sortIcon('name') }}</span>
-                  </button>
-                </th>
+                @if (staff()) {
+                  <th scope="col" [attr.aria-sort]="sortAria('name')">
+                    <button
+                      type="button"
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      class="th-sort-btn"
+                      (click)="toggleSort('name')"
+                    >
+                      {{ 'ranking.page.col.staffStudent' | t }}
+                      <span class="sort-icon" aria-hidden="true">{{ sortIcon('name') }}</span>
+                    </button>
+                  </th>
+                } @else {
+                  <!-- The others are anonymous for a student: their names do not sort. -->
+                  <th scope="col">{{ 'ranking.page.col.student' | t }}</th>
+                }
                 @if (staff()) {
                   <th scope="col" [attr.aria-sort]="sortAria('fileNumber')">
                     <button
@@ -1041,7 +1043,9 @@
                   <td class="num" [title]="'ranking.page.metricTooltip.xp' | t">
                     @if (currentOrder() === 'SCORE') {
                       {{
-                        row.line.avgScore !== null ? row.line.avgScore : ('ranking.page.noScore' | t)
+                        row.line.avgScore !== null
+                          ? row.line.avgScore
+                          : ('ranking.page.noScore' | t)
                       }}
                     } @else {
                       {{ row.line.xp }}

@@ -23,6 +23,7 @@ import type {
   StaffRankingView,
   StudentRankingView,
 } from '../../data-access/ranking.models';
+import { anonymousAlias } from '../../domain/anonymous-alias';
 import { RankingPageComponent } from './ranking-page.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
@@ -143,6 +144,13 @@ function internals(c: RankingPageComponent): {
   return c as unknown as ReturnType<typeof internals>;
 }
 
+/** Column labels of the table, without the icon that shows the sort state. */
+function headerLabels(el: HTMLElement): (string | undefined)[] {
+  return [...el.querySelectorAll('thead th')].map(th =>
+    th.textContent?.replace(/\s*[▲▼↕]\s*$/u, '').trim(),
+  );
+}
+
 describe('RankingPageComponent', () => {
   // The page persists its view mode in localStorage; the legacy specs below assert the
   // compact table, so every test starts with the 'list' preference already chosen
@@ -197,7 +205,7 @@ describe('RankingPageComponent', () => {
       cutoffs: null,
       totalEnrolled: 30,
     });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = headerLabels(el);
 
     expect(headers).toEqual([
       '#',
@@ -250,19 +258,113 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = headerLabels(el);
 
     expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
     expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
-    // The own-position card explains how the promotion is calculated, behind a disclosure.
-    const help = el.querySelector('generic-disclosure.how-promo details');
-    expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
-    expect(help?.textContent).toContain('No haber perdido ninguna vida');
-    expect(help?.querySelectorAll('li').length).toBe(3);
+    // The promotion is explained in its own card, with a help hint that opens the three conditions.
+    const promo = el.querySelector('.promo-overview-card');
+    expect(promo?.textContent).toContain('Requisitos para acceder a la condición de promoción');
+    expect(promo?.querySelector('app-help-hint')).not.toBeNull();
     // No stray status icon (the "?") beside the card: the tone already tells the zone.
     const icon = el.querySelector('generic-callout.me-callout generic-status-icon');
     expect(icon ? getComputedStyle(icon).display : 'none').toBe('none');
     expect(el.textContent).not.toContain('Percentil');
+  });
+
+  describe('student view: the others are anonymous (RF-RNK-03)', () => {
+    const anon = (i: number, over: Partial<RankingRow> = {}): RankingAnonRow => {
+      const { studentId, name, lastName, fileNumber, ...rest } = row(i, over);
+      void [studentId, name, lastName, fileNumber];
+      return { ...rest, pseudonym: `Estudiante #${String(i).padStart(2, '0')}` };
+    };
+
+    function student(view: Partial<StudentRankingView> & { me: RankingRow }): HTMLElement {
+      const full: StudentRankingView = {
+        role: 'STUDENT',
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [],
+        totalEnrolled: 30,
+        ...view,
+      };
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StudentRankingView> => of(full) },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('offers no search or state filter and does not sort by the anonymous names', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+
+      expect(el.querySelector('.ranking-toolbar generic-search-field')).toBeNull();
+      expect(el.querySelector('.ranking-toolbar .filter-select:not(.group-select)')).toBeNull();
+      expect(el.querySelector('.ranking-toolbar')?.getAttribute('role')).toBeNull();
+      const studentHeader = [...el.querySelectorAll('thead th')][1];
+      expect(studentHeader.textContent?.trim()).toBe('Estudiante');
+      expect(studentHeader.querySelector('button')).toBeNull();
+    });
+
+    it('names each anonymous row with a different programming name', () => {
+      const me = row(5);
+      const list = Array.from({ length: 10 }, (_, i) => (i === 4 ? me : anon(i + 1)));
+      const el = student({ me, list });
+      const aliases = list.filter(r => r !== me).map(r => anonymousAlias('c-1', r.position, 'es')!);
+
+      expect(el.textContent).not.toContain('Estudiante #');
+      for (const alias of aliases) expect(el.textContent).toContain(alias);
+      expect(new Set(aliases).size).toBe(aliases.length);
+    });
+
+    it('tells the XP missing to enter the promotion zone, or that the tiebreak decides', () => {
+      const cutoff = anon(3, { xpTotal: 900, zone: 'p90' });
+      const behind = row(6, { xpTotal: 750 });
+      let el = student({
+        me: behind,
+        list: [anon(1, { zone: 'p90' }), anon(2, { zone: 'p90' }), cutoff, behind],
+        cutoffs: { p90: cutoff, p10: anon(28, { zone: 'p10' }) },
+      });
+      expect(el.querySelector('.me-callout')?.textContent).toContain(
+        'Te faltan 150 XP para entrar a la zona de promoción',
+      );
+
+      TestBed.resetTestingModule();
+      const level = row(4, { xpTotal: 900 });
+      el = student({ me: level, list: [cutoff, level], cutoffs: { p90: cutoff, p10: cutoff } });
+      expect(el.querySelector('.me-callout')?.textContent).toContain('lo define el desempate');
+    });
+
+    it('says nothing about the zone to a student already inside it', () => {
+      const inside = row(1, { xpTotal: 990, zone: 'p90' });
+      const cutoff = anon(3, { xpTotal: 900, zone: 'p90' });
+      const el = student({
+        me: inside,
+        list: [inside, cutoff],
+        cutoffs: { p90: cutoff, p10: cutoff },
+      });
+      expect(el.textContent).not.toContain('para entrar a la zona de promoción');
+    });
+  });
+
+  it('keeps the search and the state filter for staff', () => {
+    const el = create(staffOf(3));
+
+    expect(el.querySelector('.ranking-toolbar generic-search-field')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar')?.getAttribute('role')).toBe('search');
+    expect([...el.querySelectorAll('thead th')][1].querySelector('button')).not.toBeNull();
   });
 
   it('shows under the name which criterion settled each XP tie (HU-25)', () => {
@@ -349,7 +451,9 @@ describe('RankingPageComponent', () => {
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr:not(.zone)'),
     ];
 
-    expect(bodyRows[0].textContent).toContain('Estudiante #01');
+    // The anonymous row carries a programming name instead of the backend's "Estudiante #01".
+    expect(bodyRows[0].textContent).toContain(anonymousAlias('c-1', 1, 'es')!);
+    expect(bodyRows[0].textContent).not.toContain('Estudiante #01');
     expect(bodyRows[0].querySelector('.tiebreak')?.textContent).toContain(
       'Desempate por ejercicios',
     );
@@ -360,12 +464,13 @@ describe('RankingPageComponent', () => {
     expect(bodyRows[2].querySelector('.tiebreak')).toBeNull();
   });
 
-  it('explains promotion and the tiebreak order to staff too, in the help disclosure', () => {
+  it('explains promotion and the tiebreak order to staff too, in the promotion card', () => {
     const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 30 });
-    const help = el.querySelector('generic-disclosure.how-promo details');
+    const card = el.querySelector('.promo-overview-card');
 
-    expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
-    expect(help?.textContent).toContain(
+    expect(card?.textContent).toContain('Requisitos para acceder a la condición de promoción');
+    expect(card?.querySelector('app-help-hint')).not.toBeNull();
+    expect(card?.textContent).toContain(
       'más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero',
     );
     // The old notes below the table repeated the help: they are gone.
@@ -375,7 +480,7 @@ describe('RankingPageComponent', () => {
   it('shows no zones, no state column and says why, with fewer than 10 enrolled', () => {
     const rows = [row(1), row(2), row(3)];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = headerLabels(el);
 
     expect(el.querySelectorAll('tr.zone').length).toBe(0);
     expect(headers).not.toContain('Estado');
@@ -697,13 +802,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
       course('c-2', 'Programación III'),
     ]);
 
-    // Each course is a card: its title and its "view ranking" CTA, linking to the course.
+    // Each course is a card: its title and its "view ranking" CTA, linking to the course. Same
+    // year (none here), so they come by name.
     const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
-    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-1', '/ranking/c-2']);
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
     const titles = [...el.querySelectorAll('.course-pick .course-card-title')].map(t =>
       t.textContent?.trim(),
     );
-    expect(titles).toEqual(['Programación IV', 'Programación III']);
+    expect(titles).toEqual(['Programación III', 'Programación IV']);
     expect(getRanking).not.toHaveBeenCalled();
   });
 
@@ -1089,6 +1195,14 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
   });
 
   describe('order mode: SCORE vs XP (T-45.11)', () => {
+    beforeEach(() => {
+      // The table (and its grade/XP column) is the list view; the default one is the cards.
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+    });
+    afterEach(() => {
+      localStorage.removeItem('tpi.view.ranking.list');
+    });
+
     it('shows XP mode by default in order chip, column header, and cells', () => {
       const el = create({
         ...staffOf(2),
@@ -1097,7 +1211,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       });
 
       expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: XP');
-      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      const ths = headerLabels(el);
       expect(ths).toContain('XP');
       expect(ths).not.toContain('Nota');
     });
@@ -1118,7 +1232,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       const el = create(staffView);
 
       expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: Notas');
-      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      const ths = headerLabels(el);
       expect(ths).toContain('Nota');
       expect(ths).not.toContain('XP');
 

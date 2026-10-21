@@ -7609,6 +7609,10 @@
       "meBarScore": "Progress to the next position",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "goToMe": "Go to my position",
+      "zoneGap": {
+        "behind": "{{ xp }} XP to go to enter the promotion zone",
+        "level": "You are level with the promotion zone cutoff: the tiebreak decides"
+      },
       "noScore": "No grade",
       "order": {
         "label": "Order",

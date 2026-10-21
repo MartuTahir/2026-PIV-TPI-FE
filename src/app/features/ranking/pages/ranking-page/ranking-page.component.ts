@@ -73,6 +73,7 @@ import type {
   RankingRow,
   TiebreakCriterion,
 } from '../../data-access/ranking.models';
+import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
   inRiskRegularity,
@@ -757,13 +758,18 @@ export class RankingPageComponent {
   protected readonly lines = computed<Line[]>(() => {
     const v = this.view();
     if (!v) return [];
+    const courseId = this.courseId() ?? '';
+    const lang = this.i18n.lang();
     const all =
       v.role === 'TEACHER'
         ? v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
-        : v.list.map(r =>
+        : v.list.map(r => {
             // The own row shows the translated "you" in the template, never a name.
-            'name' in r ? this.toLine(r, '', true) : this.toLine(r, r.pseudonym, false),
-          );
+            if ('name' in r) return this.toLine(r, '', true);
+            // The others get a programming name; the row carries it too, for the detail.
+            const pseudonym = anonymousAlias(courseId, r.position, lang) ?? r.pseudonym;
+            return this.toLine({ ...r, pseudonym }, pseudonym, false);
+          });
     // Group by zone so each header shows once; the sort is stable, so order holds inside a zone.
     return all.sort((a, b) => ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing));
   });
@@ -781,6 +787,18 @@ export class RankingPageComponent {
   protected readonly meGap = computed<PositionGap | null>(() => {
     const m = this.me();
     return m ? positionGap(m.row, this.allRows(), this.currentOrder()) : null;
+  });
+
+  /**
+   * XP the student needs to enter the promotion zone (P90), measured against the last row inside
+   * it. The zones go by XP whatever the ranking order. Null inside the zone, without zones or
+   * without an own row; 0 when level with the cutoff, where the tiebreak decides.
+   */
+  protected readonly meZoneGap = computed<number | null>(() => {
+    const v = this.view();
+    const m = this.me();
+    if (!v || v.role === 'TEACHER' || !m || !v.cutoffs || m.row.zone === 'p90') return null;
+    return Math.max(0, v.cutoffs.p90.xpTotal - m.xp);
   });
 
   /**
@@ -1007,7 +1025,8 @@ export class RankingPageComponent {
       this.clearFilters();
     }
     this.studentScope.set('full');
-    const idx = this.lines().findIndex(l => l.isMe);
+    // The page is counted on the rows as shown (zones and column order), not as they came.
+    const idx = this.filteredLines().findIndex(l => l.isMe);
     if (idx < 0) return;
     const scroll = (): void => {
       const el = document.querySelector('tr.me, .leaderboard-row.me, .ranking-card.me');
