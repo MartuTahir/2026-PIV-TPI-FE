@@ -29,24 +29,37 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericContentCard,
-  GenericDisclosure,
+  GenericCard,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
   GenericProgress,
+  GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
+  GenericSwitch,
   GenericTitle,
+  GenericViewToggle,
+  type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  cohortDisplayName,
+  readCohortSettings,
+} from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
+import {
+  readRankingPickerView,
+  readRankingView,
+  storeRankingPickerView,
+  storeRankingView,
+} from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
   RankingLoadError,
@@ -66,6 +79,7 @@ import {
   positionGap,
   type PositionGap,
 } from '../../domain/ranking.rules';
+import { RANKING_HELP_TOPICS } from '../../help-topics';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
@@ -113,6 +127,19 @@ interface DataNotice {
   params?: { date?: string; time: string };
 }
 
+export type RankingSortField =
+  | 'pos'
+  | 'name'
+  | 'fileNumber'
+  | 'level'
+  | 'xp'
+  | 'badges'
+  | 'mandatory'
+  | 'lostLives'
+  | 'standing';
+
+export type SortDirection = 'asc' | 'desc';
+
 interface Line {
   position: number;
   label: string;
@@ -134,6 +161,60 @@ interface Line {
   row: RankingRow | RankingAnonRow;
 }
 
+function compareLines(a: Line, b: Line, field: RankingSortField, dir: SortDirection): number {
+  let cmp = 0;
+  switch (field) {
+    case 'pos':
+      cmp = a.position - b.position;
+      break;
+    case 'name': {
+      const nameA = a.isMe ? '' : a.label;
+      const nameB = b.isMe ? '' : b.label;
+      cmp = nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+      break;
+    }
+    case 'fileNumber': {
+      if (!a.fileNumber && !b.fileNumber) cmp = 0;
+      else if (!a.fileNumber) return 1;
+      else if (!b.fileNumber) return -1;
+      else cmp = a.fileNumber.localeCompare(b.fileNumber, undefined, { numeric: true });
+      break;
+    }
+    case 'level': {
+      if (a.level === null && b.level === null) cmp = 0;
+      else if (a.level === null) return 1;
+      else if (b.level === null) return -1;
+      else cmp = a.level - b.level;
+      break;
+    }
+    case 'xp':
+      cmp = a.xp - b.xp;
+      break;
+    case 'badges':
+      cmp = a.badges - b.badges;
+      break;
+    case 'mandatory':
+      cmp = a.mandatoryPct - b.mandatoryPct;
+      break;
+    case 'lostLives': {
+      if (a.lostLives === null && b.lostLives === null) cmp = 0;
+      else if (a.lostLives === null) return 1;
+      else if (b.lostLives === null) return -1;
+      else cmp = a.lostLives - b.lostLives;
+      break;
+    }
+    case 'standing':
+      cmp = ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing);
+      break;
+  }
+
+  if (cmp === 0) {
+    return a.position - b.position;
+  }
+
+  return dir === 'asc' ? cmp : -cmp;
+}
+
 /** Dictionary key of the header drawn above each zone of the table. */
 const ZONE_LABEL: Record<Standing, string> = {
   promo: 'ranking.page.zone.promo',
@@ -150,6 +231,12 @@ const ME_TITLE: Record<Standing, string> = {
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
+export interface ZoneGroup {
+  standing: Standing | 'none';
+  zoneLabel: string;
+  rows: { line: Line; zone?: string }[];
+}
+
 /** Short text shown under the name of a row tied on XP (HU-25, CA4). */
 const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
   badges: 'ranking.tiebreak.badges',
@@ -161,7 +248,8 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
 
 function standingOf(row: RankingRow | RankingAnonRow): Standing {
   if (isCandidatePromotion(row)) return 'promo';
-  return inRiskRegularity(row) ? 'risk' : 'regular';
+  if (inRiskRegularity(row)) return 'risk';
+  return 'regular';
 }
 
 /**
@@ -178,15 +266,18 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericContentCard,
-    GenericDisclosure,
+    GenericCard,
     GenericDrawer,
     GenericEmptyState,
     GenericPagination,
     GenericProgress,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
+    GenericSwitch,
     GenericTitle,
+    GenericViewToggle,
+    HelpHintComponent,
     OverlayFocusDirective,
     RankingDetailComponent,
     RankingOrderSelectorComponent,
@@ -197,6 +288,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
+  protected readonly helpTopics = RANKING_HELP_TOPICS;
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -224,13 +316,124 @@ export class RankingPageComponent {
     () => MY_COURSES_URL,
   );
 
+  /** Whether current logged in user is a student. */
+  protected readonly isStudent = computed(
+    () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
+  );
+
+  /** Picker search query. */
+  protected readonly coursePickerSearch = signal('');
+
+  /** Picker sort mode ('yearDesc' | 'nameAsc'). */
+  protected readonly coursePickerSort = signal<'yearDesc' | 'nameAsc'>('yearDesc');
+
+  protected onCoursePickerSortChange(value: string): void {
+    if (value === 'yearDesc' || value === 'nameAsc') {
+      this.coursePickerSort.set(value);
+    }
+  }
+
+  /** Picker toggle to show/hide archived courses (only applies to teachers/staff). */
+  protected readonly coursePickerShowArchived = signal(false);
+
+  /** Picker view mode (cards vs list/rows), persisted in local storage. */
+  protected readonly coursePickerViewMode = signal<ViewMode>(readRankingPickerView());
+
+  protected setCoursePickerViewMode(mode: ViewMode): void {
+    this.coursePickerViewMode.set(mode);
+    storeRankingPickerView(mode);
+  }
+
+  /** Options for the course picker sort dropdown. */
+  protected readonly coursePickerSortOptions = computed<GenericSelectOption[]>(() => [
+    { value: 'yearDesc', label: this.i18n.t('ranking.picker.sortYearDesc') },
+    { value: 'nameAsc', label: this.i18n.t('ranking.picker.sortName') },
+  ]);
+
+  /** Raw courses available to pick from with parsed metadata. */
+  protected readonly rawChoices = computed(() => {
+    const raw = this.myCourses.value()?.content ?? [];
+    return raw.map(course => {
+      const settings = readCohortSettings(course.settings);
+      const name = cohortDisplayName(course);
+      const year = course.startDate ? new Date(course.startDate).getFullYear().toString() : '';
+      const commission = settings.classroom || '';
+      return {
+        id: course.id,
+        name,
+        status: course.status,
+        year,
+        commission,
+        startDate: course.startDate,
+      };
+    });
+  });
+
+  /** Filtered, sorted courses. */
+  protected readonly filteredChoices = computed(() => {
+    const isStudent = this.isStudent();
+    const showArchived = this.coursePickerShowArchived();
+    const query = this.coursePickerSearch().trim().toLowerCase();
+    const sort = this.coursePickerSort();
+
+    let list = this.rawChoices();
+
+    // 1. Filter by role/status
+    if (isStudent) {
+      list = list.filter(c => c.status === 'ACTIVE');
+    } else if (!showArchived) {
+      list = list.filter(c => c.status !== 'ARCHIVED');
+    }
+
+    // 2. Filter by search query
+    if (query) {
+      list = list.filter(
+        c =>
+          c.name.toLowerCase().includes(query) ||
+          c.commission.toLowerCase().includes(query) ||
+          c.year.includes(query),
+      );
+    }
+
+    // 3. Sort
+    return [...list].sort((a, b) => {
+      if (sort === 'nameAsc') {
+        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      }
+      // yearDesc
+      const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
+      const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
+      if (dateB !== dateA) return dateB - dateA;
+      return a.name.localeCompare(b.name);
+    });
+  });
+
+  /** Grouped choices by Year for display. */
+  protected readonly groupedChoices = computed(() => {
+    const list = this.filteredChoices();
+    const groupsMap = new Map<string, typeof list>();
+    for (const item of list) {
+      const g = item.year || this.i18n.t('ranking.picker.noYear') || 'Otros';
+      const arr = groupsMap.get(g) ?? [];
+      arr.push(item);
+      groupsMap.set(g, arr);
+    }
+    return Array.from(groupsMap.entries()).map(([year, items]) => ({
+      year,
+      items,
+    }));
+  });
+
   /** Courses to pick from, by the name the course shows everywhere else. */
-  protected readonly choices = computed(() =>
-    (this.myCourses.value()?.content ?? []).map(course => ({
+  protected readonly choices = computed(() => {
+    const isStudent = this.isStudent();
+    const raw = this.myCourses.value()?.content ?? [];
+    const list = isStudent ? raw.filter(c => c.status === 'ACTIVE') : raw;
+    return list.map(course => ({
       id: course.id,
       name: cohortDisplayName(course),
-    })),
-  );
+    }));
+  });
 
   /** Name of the course currently being viewed; null when not found in myCourses. */
   protected readonly courseName = computed(() => {
@@ -305,6 +508,66 @@ export class RankingPageComponent {
 
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
+
+  protected readonly viewMode = signal<ViewMode>(readRankingView());
+  protected readonly searchQuery = signal('');
+  protected readonly standingFilter = signal<'all' | Standing>('all');
+  protected readonly studentScope = signal<'nearby' | 'full'>('full');
+
+  protected readonly sortField = signal<RankingSortField>('pos');
+  protected readonly sortDirection = signal<SortDirection>('asc');
+
+  protected readonly isDefaultSort = computed(
+    () =>
+      this.viewMode() === 'cards' || (this.sortField() === 'pos' && this.sortDirection() === 'asc'),
+  );
+
+  protected toggleSort(field: RankingSortField): void {
+    if (this.sortField() === field) {
+      this.sortDirection.update(dir => (dir === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.sortField.set(field);
+      const defaultDesc: RankingSortField[] = ['xp', 'badges', 'level', 'mandatory'];
+      this.sortDirection.set(defaultDesc.includes(field) ? 'desc' : 'asc');
+    }
+    this.page.set(0);
+  }
+
+  protected sortAria(field: RankingSortField): 'ascending' | 'descending' | 'none' {
+    if (this.sortField() !== field) return 'none';
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected sortIcon(field: RankingSortField): string {
+    if (this.sortField() !== field) return '↕';
+    return this.sortDirection() === 'asc' ? '▲' : '▼';
+  }
+
+  protected setStudentScope(scope: 'nearby' | 'full'): void {
+    this.studentScope.set(scope);
+    this.page.set(0);
+  }
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    storeRankingView(mode);
+  }
+
+  protected onSearchChange(q: string): void {
+    this.searchQuery.set(q);
+    this.page.set(0);
+  }
+
+  protected onStandingChange(standing: string): void {
+    this.standingFilter.set(standing as 'all' | Standing);
+    this.page.set(0);
+  }
+
+  protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.standingFilter.set('all');
+    this.page.set(0);
+  }
 
   protected readonly page = signal(0);
   protected readonly pageSize = PAGE_SIZE;
@@ -545,17 +808,120 @@ export class RankingPageComponent {
   /** Dictionary key of the own-position card title; only read while `me()` is set. */
   protected readonly meTitle = computed(() => ME_TITLE[this.me()?.standing ?? 'regular']);
 
+  /** Filter options for student academic standing. */
+  protected readonly standingOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'all', label: this.i18n.t('ranking.page.filter.standingAll') },
+      { value: 'promo', label: this.i18n.t('ranking.page.filter.standingPromo') },
+      { value: 'regular', label: this.i18n.t('ranking.page.filter.standingRegular') },
+      { value: 'risk', label: this.i18n.t('ranking.page.filter.standingRisk') },
+    ];
+  });
+
+  protected readonly hasActiveFilters = computed(
+    () => this.searchQuery().trim().length > 0 || this.standingFilter() !== 'all',
+  );
+
+  /** Lines filtered by student search and standing status. */
+  protected readonly filteredLines = computed<Line[]>(() => {
+    let list = this.lines();
+    const standing = this.standingFilter();
+    if (standing !== 'all') {
+      list = list.filter(l => l.standing === standing);
+    }
+    const q = this.searchQuery().trim().toLowerCase();
+    if (q) {
+      list = list.filter(l => {
+        const matchLabel = l.label.toLowerCase().includes(q);
+        const matchFile = l.fileNumber?.toLowerCase().includes(q) ?? false;
+        const matchMe = l.isMe && this.i18n.t('ranking.page.you').toLowerCase().includes(q);
+        return matchLabel || matchFile || matchMe;
+      });
+    }
+    if (this.studentScope() === 'nearby' && !this.staff() && this.me()) {
+      const myPos = this.me()!.position;
+      list = list.filter(l => Math.abs(l.position - myPos) <= 2);
+    }
+
+    const field = this.sortField();
+    const dir = this.sortDirection();
+
+    // Cards view does not support custom column sorting; keeps natural ranking order
+    if (this.viewMode() === 'cards' || (field === 'pos' && dir === 'asc')) {
+      if (this.zonesActive()) {
+        return [...list].sort(
+          (a, b) =>
+            ZONE_ORDER.indexOf(a.standing) - ZONE_ORDER.indexOf(b.standing) ||
+            a.position - b.position,
+        );
+      }
+      return [...list].sort((a, b) => a.position - b.position);
+    }
+
+    return [...list].sort((a, b) => compareLines(a, b, field, dir));
+  });
+
+  /** Top 3 positions of the entire ranking (when viewing page 0 and no filters active). */
+  protected readonly topThree = computed<Line[]>(() => {
+    if (this.page() !== 0 || this.hasActiveFilters()) return [];
+    return this.filteredLines().slice(0, 3);
+  });
+
   /** Rows of the current page; `zone` is set on the first row of each run to draw its header. */
   protected readonly pageRows = computed(() => {
-    const all = this.lines();
+    const all = this.filteredLines();
     const start = this.page() * PAGE_SIZE;
-    const zones = this.zonesActive();
+    const zones = this.zonesActive() && !this.hasActiveFilters() && this.isDefaultSort();
     let prev: Standing | null = null;
     return all.slice(start, start + PAGE_SIZE).map(line => {
       const zone = zones && line.standing !== prev ? ZONE_LABEL[line.standing] : '';
       prev = line.standing;
       return { line, zone };
     });
+  });
+
+  /**
+   * Groups the current page's rows by standing/zone for clustered visual enclosures.
+   */
+  protected readonly pageZoneGroups = computed<ZoneGroup[]>(() => {
+    const rows = this.pageRows();
+    if (rows.length === 0) return [];
+
+    const zones = this.zonesActive() && !this.hasActiveFilters() && this.isDefaultSort();
+    if (!zones) {
+      return [{ standing: 'none', zoneLabel: '', rows }];
+    }
+
+    const groups: ZoneGroup[] = [];
+    let currentStanding: Standing | null = null;
+    let currentRows: { line: Line; zone?: string }[] = [];
+
+    for (const r of rows) {
+      if (r.line.standing !== currentStanding) {
+        if (currentRows.length > 0 && currentStanding) {
+          groups.push({
+            standing: currentStanding,
+            zoneLabel: ZONE_LABEL[currentStanding],
+            rows: currentRows,
+          });
+        }
+        currentStanding = r.line.standing;
+        currentRows = [r];
+      } else {
+        currentRows.push(r);
+      }
+    }
+
+    if (currentRows.length > 0 && currentStanding) {
+      groups.push({
+        standing: currentStanding,
+        zoneLabel: ZONE_LABEL[currentStanding],
+        rows: currentRows,
+      });
+    }
+
+    return groups;
   });
 
   /** Row whose detail is open in the side drawer; null when it is closed. */
@@ -632,10 +998,16 @@ export class RankingPageComponent {
   }
 
   protected goToMe(): void {
+    if (this.hasActiveFilters()) {
+      this.clearFilters();
+    }
+    this.studentScope.set('full');
     const idx = this.lines().findIndex(l => l.isMe);
     if (idx < 0) return;
-    const scroll = (): void =>
-      document.querySelector('tr.me')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const scroll = (): void => {
+      const el = document.querySelector('tr.me, .leaderboard-row.me, .ranking-card.me');
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
     const target = Math.floor(idx / PAGE_SIZE);
     if (this.page() === target) return scroll();
     this.page.set(target);
