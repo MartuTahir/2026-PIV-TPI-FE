@@ -17,6 +17,7 @@
     </generic-title>
 
     @if (hasPublishedVersion()) {
+      <!-- ui-review: @let declaration, not visible text -->
       @let summary = lineSummary();
       @if (summary.identical) {
         <generic-text size="sm" [muted]="true">
