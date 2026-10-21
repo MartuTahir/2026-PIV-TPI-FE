@@ -37,7 +37,8 @@
 }
 
 .course-chip,
-.group-chip {
+.group-chip,
+.order-chip {
   display: inline-flex;
   align-items: center;
   padding: var(--space-1) var(--space-3);
@@ -49,8 +50,16 @@
   color: var(--tpi-text);
 }
 
-.group-chip {
+.group-chip,
+.order-chip {
   color: var(--tpi-text-secondary);
+}
+
+.head-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .group-select {

@@ -205,14 +205,16 @@
   />
 </generic-drawer>
 
-<generic-modal
+<!-- The question editor slides in from the right, so the quiz it belongs to stays in sight. -->
+<generic-drawer
+  side="right"
   size="xl"
-  class="editor-modal"
-  [open]="editor() !== null"
+  class="editor-drawer"
+  [open]="editorOpen()"
   [title]="editorTitle()"
   [subtitle]="editorSubtitle()"
   [closeLabel]="'myQuiz.composer.closeEditor' | t"
-  (closed)="closeEditor()"
+  (closed)="requestCloseEditor()"
 >
   @if (editor(); as state) {
     <div class="editor-body">
@@ -270,7 +272,7 @@
   }
   @if (editor(); as state) {
     <div footer class="editor-actions">
-      <generic-button variant="quiet" (click)="closeEditor()">
+      <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
       <generic-button variant="primary" [disabled]="!editorReady()" (click)="confirmEditor()">
@@ -278,7 +280,20 @@
       </generic-button>
     </div>
   }
-</generic-modal>
+</generic-drawer>
+
+@if (editorDiscardPending()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'myQuiz.composer.discardEdit.title' | t"
+    [message]="'myQuiz.composer.discardEdit.message' | t"
+    [confirmLabel]="'myQuiz.composer.discardEdit.confirm' | t"
+    [cancelLabel]="'myQuiz.composer.discardEdit.stay' | t"
+    (confirmed)="discardEditor()"
+    (cancelled)="keepEditing()"
+  />
+}
 
 @if (pendingNavigation()) {
   <generic-confirm-modal

@@ -73,6 +73,15 @@
   padding-block: 0.25rem 0;
 }
 
+/* Heading on the left, the chart/table switch on the right; the switch wraps under it when narrow. */
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
 /* The focus lands on the heading of the chart after a page change: it must be seen, and clear the
    sticky top bar. */
 .block-heading {

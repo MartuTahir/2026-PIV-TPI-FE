@@ -66,9 +66,12 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
 
   // The description is built in fixed Spanish and stored as-is by the backend.
   // Future: have the backend store an i18n key instead, or stop sending it from the front.
+  // An edit brings the description the teacher wrote (T-30.1); an empty one gets the built one.
+  let description = dto.description?.trim() ?? '';
+  if (description === '') description = describeBadge(dto);
   return {
     name: dto.name.trim(),
-    description: describeBadge(dto),
+    description,
     type: dto.type,
     criterion,
     criterionValue: dto.valueCriterion ?? null,

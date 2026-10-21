@@ -90,6 +90,9 @@
             } @else {
               <span class="node-title">{{ node?.name }}</span>
             }
+            @if (node) {
+              <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
+            }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}

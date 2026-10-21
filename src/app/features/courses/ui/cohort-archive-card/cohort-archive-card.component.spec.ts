@@ -36,6 +36,17 @@ describe('CohortArchiveCardComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('explains what archiving means next to the card title, not inside it', () => {
+    render({});
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = [...host.querySelectorAll('.card-title app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Archivar curso']);
+    expect(host.querySelector('h3 app-help-hint')).toBeNull();
+  });
+
   it('lets a user with write access archive an active cohort', () => {
     render({});
 

@@ -9,6 +9,7 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
@@ -262,16 +263,111 @@ describe('KpiDashboardPageComponent', () => {
       expect(component.periodError()).toBeNull();
     });
 
-    it('flags period as invalid and blocks download when period is less than 7 days (SYS-05)', () => {
-      component.fromDate.set('2026-10-15');
-      component.toDate.set('2026-10-18'); // 3 days
+    it('defaults to the last 30 days with both ends included (S3-24)', () => {
+      // GIVEN today is 20 Oct 2026
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 20, 12, 0, 0));
+      try {
+        // WHEN a fresh page is created
+        const fresh = TestBed.createComponent(KpiDashboardPageComponent).componentInstance;
 
-      expect(component.periodDays()).toBe(3);
+        // THEN the period starts 29 days before today, as the backend resolves a missing start
+        expect(fresh.fromDate()).toBe('2026-09-21');
+        expect(fresh.toDate()).toBe('2026-10-20');
+        expect(fresh.periodDays()).toBe(30);
+        expect(fresh.isPeriodInvalid()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('accepts a period of exactly 7 days, both ends included (S3-24)', () => {
+      // GIVEN 12 to 18 Oct 2026, seven days with both ends included
+      component.fromDate.set('2026-10-12');
+      component.toDate.set('2026-10-18');
+
+      // WHEN / THEN
+      expect(component.periodDays()).toBe(7);
+      expect(component.isPeriodInvalid()).toBe(false);
+      expect(component.periodError()).toBeNull();
+    });
+
+    it('flags a period of 6 days as too short, with the message of the report builder', () => {
+      // GIVEN 13 to 18 Oct 2026, one day under the minimum
+      component.fromDate.set('2026-10-13');
+      component.toDate.set('2026-10-18');
+
+      // WHEN
+      const error = component.periodError();
+
+      // THEN the user reads how to fix it, not the name of a parameter
+      expect(component.periodDays()).toBe(6);
       expect(component.isPeriodInvalid()).toBe(true);
-      expect(component.periodError()).toBe('El período mínimo es de 7 días (SYS-05).');
+      expect(error).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+      expect(error).not.toContain('SYS-05');
+    });
 
+    it('flags a single day as too short', () => {
+      // GIVEN the same day twice
+      component.fromDate.set('2026-10-18');
+      component.toDate.set('2026-10-18');
+
+      // WHEN / THEN
+      expect(component.periodDays()).toBe(1);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+    });
+
+    it('flags a period of 4 days as too short and blocks the download', () => {
+      // GIVEN 15 to 18 Oct 2026, four days with both ends included
+      component.fromDate.set('2026-10-15');
+      component.toDate.set('2026-10-18');
+
+      // WHEN the user tries to download
       component.downloadCourseCsv({ courseId: 'C-101' });
+
+      // THEN
+      expect(component.periodDays()).toBe(4);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
       expect(downloadCourseKpisCsvMock).not.toHaveBeenCalled();
+    });
+
+    it('shows the minimum under the end date when the period is too short', () => {
+      // GIVEN a period of 6 days
+      component.fromDate.set('2026-10-13');
+      component.toDate.set('2026-10-18');
+
+      // WHEN the page renders
+      fixture.detectChanges();
+
+      // THEN
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
+    });
+
+    it('flags an inverted period, even by one day', () => {
+      // GIVEN an end before the start
+      component.fromDate.set('2026-10-18');
+      component.toDate.set('2026-10-12');
+
+      // WHEN
+      const farApart = component.periodError();
+      component.toDate.set('2026-10-17');
+      const byOneDay = component.periodError();
+
+      // THEN
+      expect(farApart).toBe('La fecha Desde no puede ser posterior a la fecha Hasta.');
+      expect(byOneDay).toBe('La fecha Desde no puede ser posterior a la fecha Hasta.');
+    });
+
+    it('asks for both dates when one of them is empty', () => {
+      // GIVEN no start date
+      component.fromDate.set('');
+
+      // WHEN / THEN
+      expect(component.periodError()).toBe('Debe ingresar las fechas Desde y Hasta.');
+      expect(component.isPeriodInvalid()).toBe(true);
     });
 
     it('downloads course KPI CSV and saves blob on success', () => {

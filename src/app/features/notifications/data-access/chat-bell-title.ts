@@ -1,4 +1,5 @@
-const CHAT_TITLE = /^chat:(direct|group):([0-9a-f-]{36})$/i;
+const CHAT_TITLE = /^chat:(direct|group|appeals):([0-9a-f-]{36})$/i;
+const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const LEGACY_CHAT_TITLE = /^Alumno:\s*(.+(?:te envió un mensaje|publicó en el canal grupal))$/i;
 
 /** Sender id encoded in a chat bell title, or null when the title is already a sentence. */
@@ -10,16 +11,35 @@ export function chatNotificationAuthorId(title: string): string | null {
  * Sentence shown in the bell for a chat alert.
  * A title that is already prose is left as the service stored it.
  */
-export function chatNotificationTitle(title: string, senderName: string | null): string {
+export function chatNotificationTitle(
+  title: string,
+  senderName: string | null,
+  notificationType?: string | null,
+): string {
   const match = CHAT_TITLE.exec(title.trim());
-  if (!match) {
-    return normalizeChatTitle(title);
+  const name = senderName && senderName.trim().length > 0 ? senderName.trim() : 'Alguien';
+  const place = match?.[1].toLowerCase();
+  // A verdict arrives as a `chat:direct:` title; only its type says it is not a new message.
+  if (notificationType?.trim().toUpperCase() === 'APPEAL_RESOLUTION') {
+    return `${name} resolvió tu revisión`;
   }
-  const name = senderName && senderName.trim().length > 0 ? senderName.trim() : 'Un usuario';
-  if (match[1].toLowerCase() === 'group') {
-    return `${name} publicó en el canal grupal`;
-  }
-  return `${name} te envió un mensaje`;
+  if (place === 'appeals') return `${name} pidió una revisión`;
+  if (place === 'group') return `${name} publicó en el canal grupal`;
+  if (place === 'direct') return `${name} te envió un mensaje`;
+  return normalizeChatTitle(title)
+    .replace(UUID_TEXT, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/** Drops raw payloads and ids from the text a person reads. */
+export function visibleNoticeBody(body: string | null | undefined): string {
+  const trimmed = body?.trim() ?? '';
+  if (!trimmed || trimmed.startsWith('{') || trimmed.startsWith('[')) return '';
+  return trimmed
+    .replace(UUID_TEXT, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 /** Removes the legacy hardcoded role prefix from already-rendered chat titles. */

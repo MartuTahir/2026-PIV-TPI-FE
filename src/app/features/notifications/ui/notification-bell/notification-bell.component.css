@@ -41,6 +41,11 @@
   list-style: none;
 }
 
+.bell-entry {
+  position: relative;
+}
+
+/* Every item reads as a card; unread ones add the primary tint below. */
 .bell-item {
   display: flex;
   align-items: flex-start;
@@ -51,7 +56,7 @@
   padding: 0.625rem 0.75rem;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: transparent;
+  background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -86,9 +91,11 @@
   max-width: 100%;
 }
 
+/* The kit .tpi-btn sets white-space: nowrap; without this the text runs out of the card. */
 .bell-item-text {
   display: grid;
   gap: 0.125rem;
+  white-space: normal;
 }
 
 .bell-item-title,
@@ -108,12 +115,60 @@
   overflow-wrap: anywhere;
 }
 
+/* Two lines at most, with an ellipsis; the full text shows in the card below. */
+.bell-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.bell-item-body.bell-clamp {
+  min-height: 2lh;
+}
+
 .bell-item-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+/* Full card of a clamped item, over the list while the pointer or the keyboard focus is on it.
+   It lets the pointer through, so hovering it keeps the item underneath hovered. */
+.bell-peek {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+}
+
+.bell-peek-above {
+  top: auto;
+  bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bell-peek {
+    animation: bell-peek-in 0.12s ease-out;
+  }
+}
+
+@keyframes bell-peek-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .bell-footer {

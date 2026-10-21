@@ -173,6 +173,32 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
     });
   });
 
+  describe('Scannable layout', () => {
+    it('marks an unread notification with a dot instead of a badge', () => {
+      fixture.componentRef.setInput('item', { ...normalItem, isRead: false });
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.unread-dot')).not.toBeNull();
+      expect(compiled.querySelector('.notification-card')?.classList).toContain('unread');
+      expect(compiled.textContent).not.toContain('Nueva');
+    });
+
+    it('shows no dot once it is read', () => {
+      fixture.componentRef.setInput('item', normalItem);
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.unread-dot')).toBeNull();
+    });
+
+    it('keeps the time in a secondary line and the detail link visible', () => {
+      fixture.componentRef.setInput('item', { ...normalItem, targetUrl: '/challenges' });
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.card-meta time')).not.toBeNull();
+      expect(compiled.querySelector('.card-footer')?.textContent).toContain('Ver detalle');
+    });
+  });
+
   describe('Category tag', () => {
     it('shows the category name when the page knows it', () => {
       fixture.componentRef.setInput('item', normalItem);

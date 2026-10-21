@@ -12,7 +12,7 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
+import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
@@ -533,6 +533,67 @@ describe('ComposeQuizPageComponent', () => {
       expect(createItem).not.toHaveBeenCalled();
     });
 
+    it('edits the question in a right drawer, not in a modal over the quiz', async () => {
+      await start();
+      page.bankOpen.set(false);
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      expect(element.querySelector('generic-drawer.editor-drawer [role="dialog"]')).not.toBeNull();
+      expect(element.querySelector('generic-modal')).toBeNull();
+    });
+
+    it('closes an untouched editor at once', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm();
+
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      expect(page.editor()).toBeNull();
+      expect(element.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('asks before dropping unsaved edits, and keeps them when the professor stays', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(false);
+      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        '¿Descartar los cambios de la pregunta?',
+      );
+
+      page.keepEditing();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(true);
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+    });
+
+    it('drops the edits once the professor confirms the discard', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('Borrador');
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      page.discardEditor();
+      fixture.detectChanges();
+
+      expect(page.editor()).toBeNull();
+      expect(page.editorDiscardPending()).toBe(false);
+      expect(page.selected()).toEqual([]);
+    });
+
     it('asks for the type of a new question before showing its fields', async () => {
       await start();
 
@@ -943,12 +1004,7 @@ describe('ComposeQuizPageComponent', () => {
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       const leaveTo = (url: string): unknown =>
         TestBed.runInInjectionContext(() =>
-          unsavedCompositionGuard(
-            page,
-            null as never,
-            null as never,
-            { url } as RouterStateSnapshot,
-          ),
+          unsavedChangesGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
         );
 
       expect(leaveTo('/dashboard')).toBe(true);

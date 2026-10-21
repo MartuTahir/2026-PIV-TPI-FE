@@ -169,6 +169,28 @@ export interface DomainsConsumption {
   items: DomainConsumption[];
 }
 
+/**
+ * The ranking with every domain of the closed list: the service only sends the domains with calls,
+ * so the missing ones are added in zero, after the ones that came and in the order of the list.
+ *
+ * @param items domains as the service sent them, sorted by cost.
+ * @returns the same items followed by the domains without usage.
+ */
+export function withAllDomains(items: readonly DomainConsumption[]): DomainConsumption[] {
+  const present = new Set(items.map(item => item.domain));
+  const missing = AI_DOMAINS.filter(domain => !present.has(domain)).map(domain => ({
+    domain,
+    calls: 0,
+    tokensIn: 0,
+    tokensOut: 0,
+    costUsd: '0.0000',
+    avgCostPerCallUsd: '0.0000',
+    errors: 0,
+    errorRatePct: '0.00',
+  }));
+  return [...items, ...missing];
+}
+
 /** Latency of the calls of a domain, in milliseconds. */
 export interface LatencyMs {
   p50: number;
@@ -261,14 +283,27 @@ export interface CoursePool {
 }
 
 /**
- * Pagination of the users screen. The 3.7.0 contract has not published its fields yet: check them
- * against the OpenAPI once it is merged.
+ * Pagination of the users screen, as llm-service answers it (`total_items`, not `total_elements`:
+ * reading the latter left the pager without a total).
  */
 export interface UsersPage {
   number: number;
   size: number;
-  totalElements: number;
+  totalItems: number;
+  /** The usual Spring shape, read only as a fallback when an environment still sends it. */
+  totalElements?: number;
   totalPages: number;
+}
+
+/**
+ * Rows across every page. Prefers `totalItems` (the contract) and falls back to `totalElements`, so
+ * an environment that sends the other shape still gets a total instead of `NaN`.
+ *
+ * @param page pagination of the answer.
+ * @returns the total, or 0 when neither field came.
+ */
+export function totalItemsOf(page: UsersPage): number {
+  return page.totalItems ?? page.totalElements ?? 0;
 }
 
 /** `GET /api/llm/admin/consumption/users` [3.7.0, not merged yet]. */

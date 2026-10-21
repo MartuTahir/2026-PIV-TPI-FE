@@ -60,7 +60,19 @@ describe('GoalCardComponent', () => {
     expect(native.textContent).toContain('Comprar proyector');
     expect(native.textContent).toContain('40%');
     expect(native.textContent).toContain('400');
-    expect(native.textContent).toContain('1000');
+    expect(native.textContent).toContain('1.000');
+  });
+
+  it('groups the thousands of the confirmed and target amounts (G11)', () => {
+    fixture.componentRef.setInput('goal', {
+      ...mockGoal,
+      confirmedAmount: 123456789,
+      targetAmount: 987654321,
+    });
+    fixture.detectChanges();
+
+    const progress = (fixture.nativeElement as HTMLElement).querySelector('.coins-progress');
+    expect(progress?.textContent?.replace(/\s+/g, ' ').trim()).toBe('123.456.789 / 987.654.321');
   });
 
   it('determines status tone correctly', () => {
@@ -124,6 +136,18 @@ describe('GoalCardComponent', () => {
     },
   );
 
+  function remainingText(): string | undefined {
+    const root = fixture.nativeElement as HTMLElement;
+    return root.querySelector('.deadline-remaining')?.textContent?.trim();
+  }
+
+  it('labels the contributors count with translated copy', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const contributors = root.querySelector('.contributors')?.textContent?.replace(/\s+/g, ' ');
+
+    expect(contributors?.trim()).toBe('Aportantes: 4');
+  });
+
   it('shows the closing date read as UTC, next to the time left on the given clock', () => {
     const expectedDate = new Date(Date.UTC(2026, 11, 1, 23, 59, 59)).toLocaleDateString('es-AR', {
       day: '2-digit',
@@ -135,7 +159,13 @@ describe('GoalCardComponent', () => {
     const native = fixture.nativeElement as HTMLElement;
 
     expect(native.textContent).toContain(expectedDate);
-    expect(native.textContent).toContain('días restantes');
+    expect(remainingText()).toBe('(quedan 30 días)');
+  });
+
+  it('says one day, not hours, between 24 and 48 hours before closing', () => {
+    render({}, new Date(Date.UTC(2026, 10, 30, 21, 59, 59)));
+
+    expect(remainingText()).toBe('(queda 1 día)');
   });
 
   describe('closing state of an OPEN goal (issue #11155)', () => {
@@ -145,16 +175,18 @@ describe('GoalCardComponent', () => {
     });
 
     it('flags a goal closing within 24 hours and keeps the countdown in hours', () => {
-      const native = render({}, new Date(Date.UTC(2026, 11, 1, 18, 0, 0)));
+      render({}, new Date(Date.UTC(2026, 11, 1, 18, 0, 0)));
 
       expect(badgeLabels()).toContain('Cierra pronto');
-      expect(native.textContent).toContain('5 horas restantes');
+      expect(remainingText()).toBe('(quedan 5 horas)');
     });
 
-    it('counts the last two hours in minutes', () => {
-      const native = render({}, new Date(Date.UTC(2026, 11, 1, 22, 44, 59)));
+    it('uses the singular for the last full hour and says less than an hour below it', () => {
+      render({}, new Date(Date.UTC(2026, 11, 1, 22, 44, 59)));
+      expect(remainingText()).toBe('(queda 1 hora)');
 
-      expect(native.textContent).toContain('75 minutos restantes');
+      render({}, new Date(Date.UTC(2026, 11, 1, 23, 30, 0)));
+      expect(remainingText()).toBe('(queda menos de 1 hora)');
     });
 
     it('flags an OPEN goal past its deadline as closing, without a countdown', () => {
@@ -162,7 +194,8 @@ describe('GoalCardComponent', () => {
 
       expect(badgeLabels()).toContain('Cierre en proceso');
       expect(badgeLabels()).not.toContain('Cierra pronto');
-      expect(native.querySelector('.deadline')?.textContent).not.toContain('restantes');
+      expect(native.querySelector('.deadline')?.textContent).not.toContain('queda');
+      expect(remainingText()).toBeUndefined();
     });
 
     it('moves to the next state when the clock ticks, without a new goal', () => {

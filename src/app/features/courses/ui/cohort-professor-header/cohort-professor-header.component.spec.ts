@@ -44,6 +44,15 @@ describe('CohortProfessorHeaderComponent', () => {
     );
   });
 
+  it('explains the course status next to the course name, not inside it', () => {
+    const labels = [...compiled().querySelectorAll('.titles-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Estado del curso']);
+    expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
+  });
+
   it('renders status badge and role badge', () => {
     expect(compiled().textContent).toContain('Activo');
     expect(compiled().textContent).toContain('Profesor');

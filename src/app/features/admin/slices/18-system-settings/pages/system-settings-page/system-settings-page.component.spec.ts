@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,8 +17,12 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
 import {
   GitLinkSettings,
@@ -33,6 +38,9 @@ describe('SystemSettingsPageComponent', () => {
     warning: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+  let parametersService: {
+    createParameter: ReturnType<typeof vi.fn>;
+  };
   let element: HTMLElement;
 
   /** The stored repository linking setting; `undefined` stands for a failed load. */
@@ -43,6 +51,9 @@ describe('SystemSettingsPageComponent', () => {
   beforeEach(() => {
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    parametersService = {
+      createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+    };
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
       updatedAt: '2026-10-19T10:00:00Z',
@@ -65,6 +76,8 @@ describe('SystemSettingsPageComponent', () => {
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
+        { provide: ParametersService, useValue: parametersService },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: GitLinkSettingsService,
           useValue: {
@@ -705,5 +718,133 @@ describe('SystemSettingsPageComponent', () => {
       'admin.settings.errors.network',
     );
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+
+  describe('parameter creation drawer integration', () => {
+    it('opens and closes the create parameter drawer from header action', () => {
+      // GIVEN
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      expect(createBtn).toBeDefined();
+
+      // WHEN
+      createBtn?.click();
+      fixture.detectChanges();
+
+      // THEN
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+      expect(drawerInstance.open()).toBe(true);
+
+      // WHEN: cancelled
+      drawerInstance.cancelled.emit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('submits parameter creation and displays success toast', () => {
+      // GIVEN
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.cache.timeout',
+        name: 'Cache Timeout',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3600,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(toast.success).toHaveBeenCalled();
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('handles 409 conflict error when creating parameter with duplicate key', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { message: 'Parameter definition already exists: sys.dup' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.dup',
+        name: 'Duplicate',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('Ya existe una definición');
+      expect(drawerInstance.open()).toBe(true);
+    });
+
+    it('handles 403 forbidden error when creating parameter without permissions', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { message: 'Forbidden' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.forbidden',
+        name: 'Forbidden',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.open()).toBe(true);
+    });
   });
 });

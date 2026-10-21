@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
   CLASSROOM_MAX_LENGTH,
@@ -40,6 +41,7 @@ import {
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
 
 /**
@@ -56,6 +58,7 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -190,8 +193,14 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         </div>
       </fieldset>
 
-      <fieldset class="group">
-        <legend>{{ 'courses.settingsForm.enrollment' | t }}</legend>
+      <fieldset class="group" aria-labelledby="cohort-settings-enrollment-legend">
+        <!-- The fieldset is named by the text only, so its name does not read the help button. -->
+        <legend class="legend-row">
+          <span id="cohort-settings-enrollment-legend">
+            {{ 'courses.settingsForm.enrollment' | t }}
+          </span>
+          <app-help-hint [topic]="help.enrollment" />
+        </legend>
 
         <div class="three-columns">
           <generic-input
@@ -221,8 +230,13 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         </p>
       </fieldset>
 
-      <fieldset class="group">
-        <legend>{{ 'cohort.settings.invitations.legend' | t }}</legend>
+      <fieldset class="group" aria-labelledby="cohort-settings-invitations-legend">
+        <legend class="legend-row">
+          <span id="cohort-settings-invitations-legend">
+            {{ 'cohort.settings.invitations.legend' | t }}
+          </span>
+          <app-help-hint [topic]="help.invitations" />
+        </legend>
 
         <div class="two-columns">
           <generic-input
@@ -313,6 +327,13 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       border-bottom: 1px solid var(--border-subtle);
     }
 
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
     .hint,
     .status {
       margin: -0.35rem 0 0;
@@ -389,6 +410,9 @@ export class CohortSettingsFormComponent {
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
   readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
+
+  /** Help of the enrollment and invitation fields, beside their legends. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
   readonly maxInvitationLinkTtlHours = MAX_INVITATION_LINK_TTL_HOURS;
   readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
