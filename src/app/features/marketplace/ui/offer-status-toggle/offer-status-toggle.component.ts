@@ -64,7 +64,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
         <span class="expired-hint">{{ 'marketplace.misc.statusToggle.expiredHint' | t }}</span>
       } @else {
         <generic-button
-          [variant]="active() ? 'ghost' : 'green'"
+          [variant]="active() ? 'ghost' : 'primary'"
           size="sm"
           [disabled]="isDisabled()"
           (click)="onActionClick()"
@@ -137,7 +137,7 @@ export class OfferStatusToggleComponent {
     );
   });
   protected readonly statusTone = computed(() =>
-    this.expired() ? 'gold' : this.active() ? 'green' : 'neutral',
+    this.expired() ? 'neutral' : this.active() ? 'success' : 'neutral',
   );
   protected readonly actionLabel = computed(() => {
     this.i18n.lang();

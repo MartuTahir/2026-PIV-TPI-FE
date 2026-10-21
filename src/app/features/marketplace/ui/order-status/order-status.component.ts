@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericSpinner, GenericStatusLabel } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 
@@ -21,23 +21,19 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
 @Component({
   selector: 'app-order-status',
   standalone: true,
-  imports: [GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon],
+  imports: [GenericBadge, GenericCallout, GenericSpinner, GenericStatusLabel],
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
         <!-- Visual only: the spinner and the callout carry their own live roles, which would
              duplicate the announcement of this region. -->
         @if (compact()) {
-          <div class="compact-status" aria-hidden="true">
-            <span [class]="'compact-label tone-' + v.calloutTone">
-              <generic-status-icon [tone]="v.calloutTone" [size]="20" />
-              {{ v.label }}
-            </span>
-            <!-- A confirmed purchase needs no explanation: only the ones that did not go through. -->
-            @if (v.calloutTone !== 'success') {
-              <p [title]="v.detail">{{ v.detail }}</p>
-            }
-          </div>
+          <generic-status-label
+            [tone]="v.calloutTone"
+            [label]="v.label"
+            [detail]="v.calloutTone !== 'success' ? v.detail : ''"
+            aria-hidden="true"
+          />
         } @else {
           <div class="order-status-visual" aria-hidden="true">
             <div class="order-status-header">

@@ -118,9 +118,13 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               {{ offer().typeLabel }}
             </generic-badge>
             @if (!shop()) {
-              <span class="tpi-offer-state" [class.tpi-on]="!offer().paused">
+              <generic-badge
+                size="sm"
+                appearance="outline"
+                [tone]="offer().state === 'ACTIVE' ? 'success' : 'neutral'"
+              >
                 {{ offer().statusLabel }}
-              </span>
+              </generic-badge>
             }
           </div>
           <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
