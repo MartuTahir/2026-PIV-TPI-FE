@@ -37,6 +37,7 @@ import { GoalProfessorView } from '../../data-access/course-goals-manage.models'
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
+import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
@@ -177,8 +178,10 @@ const CLOCK_TICK_MS = 30_000;
                     @if (g.rewardItem.configuration?.charges) {
                       <span class="reward-meta">
                         {{
-                          'marketplace.goals.manage.units.chargesCount'
-                            | t: { count: g.rewardItem.configuration.charges }
+                          (g.rewardItem.configuration.charges === 1
+                            ? 'marketplace.goals.manage.units.chargesCountOne'
+                            : 'marketplace.goals.manage.units.chargesCount'
+                          ) | t: { count: g.rewardItem.configuration.charges }
                         }}
                       </span>
                     } @else if (g.rewardItem.configuration?.multiplier) {
@@ -241,7 +244,10 @@ const CLOCK_TICK_MS = 30_000;
               <div class="financial-meta">
                 <span>
                   {{
-                    'marketplace.goals.manage.contributorsCount' | t: { count: g.contributorsCount }
+                    (g.contributorsCount === 1
+                      ? 'marketplace.goals.manage.contributorsCountOne'
+                      : 'marketplace.goals.manage.contributorsCount'
+                    ) | t: { count: g.contributorsCount }
                   }}
                 </span>
                 @if (g.contributionMode === 'FREE') {
@@ -274,7 +280,7 @@ const CLOCK_TICK_MS = 30_000;
 
             <div class="deadline-row">
               <span class="closes-at">
-                {{ 'marketplace.goals.manage.closesAt' | t: { date: formattedDeadline() } }}
+                {{ closingLabel() }}
               </span>
               @if (remainingLabel(); as remaining) {
                 <span class="remaining-time">{{ remaining }}</span>
@@ -440,10 +446,11 @@ export class GoalDetailManagePageComponent {
     );
   });
 
+  /** The backend's percentage (rounded down), so the student sees the same number. */
   readonly progressPercent = computed(() => {
     const g = this.goal();
     if (!g || g.targetAmount <= 0) return 0;
-    return Math.min(100, Math.round((g.confirmedAmount / g.targetAmount) * 100));
+    return Math.min(100, g.progressPercent);
   });
 
   readonly formattedDeadline = computed(() => {
@@ -468,6 +475,29 @@ export class GoalDetailManagePageComponent {
    * `remainingSeconds` is computed once and goes stale on screen.
    */
   readonly now = signal(new Date());
+
+  /**
+   * "Closes on" while the goal is not over. Once it is, the date only reads "Closed on" if it
+   * already passed: a goal cancelled or funded before it never closed on that day.
+   */
+  readonly closingLabel = computed(() => {
+    this.i18n.lang();
+    const g = this.goal();
+    if (!g) return '';
+    const date = this.formattedDeadline();
+    if (g.status === 'OPEN' || g.status === 'DRAFT') {
+      return this.i18n.t('marketplace.goals.manage.closesAt', { date });
+    }
+    const left = goalRemainingMs(g, this.now());
+    if (left !== undefined && left > 0) {
+      return this.i18n.t(
+        g.status === 'CANCELLED'
+          ? 'marketplace.goals.manage.cancelledEarly'
+          : 'marketplace.goals.manage.endedEarly',
+      );
+    }
+    return this.i18n.t('marketplace.goals.manage.closedAt', { date });
+  });
 
   /** Time left of an OPEN goal, with the same wording as its card in the list. */
   readonly remainingLabel = computed(() => {

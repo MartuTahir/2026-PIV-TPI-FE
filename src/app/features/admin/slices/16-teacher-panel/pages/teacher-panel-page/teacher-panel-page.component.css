@@ -21,16 +21,41 @@
   color: var(--tpi-text-secondary);
 }
 
+.course-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card, 0.5rem);
+  background: var(--tpi-surface);
+}
+
+.course-picker-control {
+  flex: 0 1 24rem;
+  min-width: 16rem;
+}
+
 .course-heading {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .course-detail {
   margin: 0;
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
+}
+
+.table-challenges-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 11rem;
 }
 
 .toolbar {
@@ -64,6 +89,28 @@
   margin: 0;
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
+}
+
+.table-gamification-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.table-lives {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.table-heart {
+  color: var(--tpi-danger);
+}
+
+.table-heart.empty {
+  color: var(--tpi-text-secondary);
+  opacity: 0.6;
 }
 
 .header-actions {

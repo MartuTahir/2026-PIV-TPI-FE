@@ -68,6 +68,7 @@
         [entries]="entries()"
         [names]="personNames()"
         [resolving]="userLookup.pending()"
+        (changeRequested)="showChange($event)"
       />
       <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
@@ -89,4 +90,12 @@
       }
     }
   }
+
+  <!-- Before/after of one change (S3-15): a drawer, so the history stays in sight -->
+  <app-audit-change-drawer
+    [entry]="openChange()"
+    [title]="openChangeTitle()"
+    [subtitle]="openChangeSubtitle()"
+    (closed)="closeChange()"
+  />
 </section>

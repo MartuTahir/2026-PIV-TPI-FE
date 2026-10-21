@@ -5,7 +5,7 @@
 .detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 /* The dialog is wide, so its blocks sit in two columns instead of one long scrolling column. */
@@ -22,7 +22,6 @@
 
 .block h3 {
   margin: 0 0 var(--space-2);
-  font-size: var(--fs-small);
   text-transform: uppercase;
   color: var(--accent-secondary);
 }
@@ -77,7 +76,6 @@ dd {
 
 .muted {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-ui);
 }
 
 .trend {
@@ -101,8 +99,178 @@ dd {
   padding-left: var(--space-4);
 }
 
+/* Read by screen readers, invisible on screen. */
+.gamification-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+
+.lives-badge-container {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.detail-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.detail-heart {
+  color: var(--tpi-danger);
+}
+
+.detail-heart.empty {
+  color: var(--tpi-text-secondary);
+  opacity: 0.6;
+}
+
+.detail-xp {
+  margin-top: var(--space-3);
+}
+
+.notice-section {
+  border-top: 1px solid var(--tpi-border);
+  padding-top: var(--space-4);
+}
+
+.notice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.notice-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--tpi-radius-md, 0.5rem);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+}
+
+.textarea-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.notice-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: var(--space-2);
+  border-radius: var(--tpi-radius-sm, 0.25rem);
+  border: 1px solid var(--tpi-border);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+}
+
+.textarea-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.char-counter {
+  color: var(--tpi-text-secondary);
+}
+
+.char-counter.danger {
+  color: var(--tpi-danger);
+  font-weight: 700;
+}
+
+.notice-inline-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
 .detail-actions {
   display: flex;
   justify-content: flex-end;
   margin-top: var(--space-4);
+}
+
+.action-timeline {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.action-item {
+  padding: var(--space-3);
+  border-radius: var(--tpi-radius-md, 0.5rem);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+}
+
+.action-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.action-time {
+  color: var(--tpi-text-secondary);
+}
+
+.action-detail {
+  margin: var(--space-1) 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+.challenge-tracking-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.challenge-tracking-card {
+  padding: var(--space-3);
+  border-radius: var(--tpi-radius-md, 0.5rem);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.challenge-tracking-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.challenge-title {
+  font-weight: 600;
+}
+
+.challenge-tracking-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.challenge-xp {
+  font-weight: 700;
+  color: var(--tpi-success);
 }

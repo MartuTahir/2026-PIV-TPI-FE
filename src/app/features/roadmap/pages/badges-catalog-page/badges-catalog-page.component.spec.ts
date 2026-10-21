@@ -13,6 +13,7 @@ import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapte
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
+import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import { BadgesCatalogPageComponent } from './badges-catalog-page.component';
 
 interface BadgesCatalogInternals {
@@ -25,6 +26,8 @@ interface BadgesCatalogInternals {
   iconSel: WritableSignal<string | null>;
   type: WritableSignal<BadgeType>;
   criterion: WritableSignal<BadgeCriterion | null>;
+  valueCriterion: WritableSignal<number | null>;
+  valueHint: Signal<string>;
   submit: (e: Event) => void;
   editing: Signal<BadgeCatalog | null>;
   description: WritableSignal<string>;
@@ -207,6 +210,28 @@ describe('BadgesCatalogPageComponent', () => {
     expect(icon).toEqual(BADGE_ICONS['badge_level_up']);
   });
 
+  it('draws the streak badge with its own flame icon, not the generic star (HU-73, T-73.6)', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    const comp = component as unknown as BadgesCatalogInternals;
+
+    const icon = comp.icon({
+      badgeId: 'b-streak',
+      code: 'badge_streak_flame',
+      name: 'Constancia',
+      description: 'Racha máxima alcanzada',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+      criterion: 'MAX_STREAK',
+      pendingIcon: false,
+    });
+
+    // Registered in BADGE_ICONS, so the catalog no longer falls back to generic_star (the evidence
+    // the test plan looks for).
+    expect(icon).toEqual(BADGE_ICONS['badge_streak_flame']);
+    expect(icon).not.toEqual(GENERIC_ICONS['generic_star']);
+  });
+
   it('re-fetches catalog when route :id parameter changes', async () => {
     await setup();
     await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
@@ -242,6 +267,35 @@ describe('BadgesCatalogPageComponent', () => {
     });
     expect(comp.saving()).toBe(false);
     expect(comp.showForm()).toBe(false);
+  });
+
+  it('creates a badge from the MAX_STREAK criterion, sending the streak days the teacher typed (T-73.6)', async () => {
+    await setup();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    harness.detectChanges();
+
+    const comp = component as unknown as BadgesCatalogInternals;
+    comp.showForm.set(true);
+    comp.name.set('Constancia');
+    comp.iconSel.set('GENERIC_LIGHTNING');
+    comp.type.set('CROSS_CUTTING');
+    comp.criterion.set('MAX_STREAK');
+    comp.valueCriterion.set(7);
+    harness.detectChanges();
+
+    // The "value" field states its unit (days): a bare 7 would be ambiguous.
+    expect(comp.valueHint()).toContain('Días');
+
+    comp.submit(new Event('submit'));
+
+    expect(badgesDataMock.create).toHaveBeenCalledWith(COURSE_ID, {
+      name: 'Constancia',
+      icon: 'GENERIC_LIGHTNING',
+      type: 'CROSS_CUTTING',
+      criterion: 'MAX_STREAK',
+      valueCriterion: 7,
+      nodeId: undefined,
+    });
   });
 
   it('displays role=alert error and keeps form open when create fails with conflict 409', async () => {

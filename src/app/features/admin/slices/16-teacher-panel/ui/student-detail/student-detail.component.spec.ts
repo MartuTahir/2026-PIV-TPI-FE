@@ -2,9 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCoinCounter,
+  GenericIcon,
+  GenericLevelBadge,
+  GenericProgress,
+  GenericXpBar,
+} from '@2026-p4-fe/ui';
 
-import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { TeacherPanelStudentDetailComponent } from './student-detail.component';
 
@@ -35,6 +42,37 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
   failedText: '6 fallidos',
   livesExhausted: 3,
   livesExhaustedText: '3 veces',
+  level: 3,
+  currentXp: 250,
+  levelXp: 500,
+  lives: 4,
+  maxLives: 5,
+  livesHearts: [
+    { filled: true },
+    { filled: true },
+    { filled: true },
+    { filled: true },
+    { filled: false },
+  ],
+  coins: 125,
+  actions: [
+    {
+      id: 'act-1',
+      action: 'Aprobó 4 desafíos',
+      category: 'challenge',
+      badgeTone: 'success',
+      timestamp: '01/10/2026 10:00',
+      detail: 'Suma XP y recompensas en el curso.',
+    },
+    {
+      id: 'act-2',
+      action: 'Registró 6 intentos fallidos',
+      category: 'challenge',
+      badgeTone: 'danger',
+      timestamp: '01/10/2026 10:00',
+      detail: 'Intentos pendientes de superación.',
+    },
+  ],
   ...overrides,
 });
 
@@ -45,7 +83,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelStudentDetailComponent],
-      providers: [provideFakeI18n(spanishSubset('admin.teacherPanel'))],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherPanelStudentDetailComponent);
     closedTimes = 0;
@@ -252,7 +290,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('should name the progress bar with how many challenges were passed', () => {
     show(student());
 
-    expect(progressBar()?.getAttribute('aria-label')).toBe('4 de 10 aprobados');
+    expect(progressBar()?.getAttribute('aria-label')).toBe('4 de 10 intentos aprobados');
   });
 
   it('should show an empty bar, not a broken one, for a student without attempts', () => {
@@ -270,7 +308,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     expect(progressBar()?.getAttribute('aria-valuenow')).toBe('0');
     expect(progressBar()?.getAttribute('aria-valuemax')).toBe('1');
-    expect(progressBar()?.getAttribute('aria-label')).toBe('0 de 0 aprobados');
+    expect(progressBar()?.getAttribute('aria-label')).toBe('0 de 0 intentos aprobados');
     expect(text()).toContain('0 intentos en total');
     expect(text()).toContain('Se quedó sin vidas 0 veces.');
   });
@@ -282,7 +320,14 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const names = sections.map(section =>
       section.querySelector(`h3#${section.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
     );
-    expect(names).toEqual(['Alumno', 'Desafíos', 'Riesgo y evolución']);
+    expect(names).toEqual([
+      'Alumno',
+      'Desafíos',
+      'Riesgo y evolución',
+      'Gamificación',
+      'Resumen de actividad',
+      'Recordatorio pedagógico',
+    ]);
   });
 
   it('should give the close button a name that says what it closes', () => {
@@ -302,7 +347,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
       node.textContent?.trim(),
     );
     expect(hidden).toEqual(['▼']);
-    expect(trend?.querySelector('generic-icon[name="arrow-right"], generic-icon')).not.toBeNull();
+    expect(trend?.querySelector('generic-icon')).not.toBeNull();
   });
 
   it('should read the passed and failed chips in words, without the check and the cross', () => {
@@ -384,24 +429,202 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(activity).toEqual(['Legajo: 100001', 'Última actividad: Sin actividad']);
   });
 
-  it('remind_whenButtonClicked_emitsStudent', () => {
+  it('should render gamification section with level badge, coin counter, hearts and xp bar', () => {
     // GIVEN
-    let remindedStudent: StudentRowView | null = null;
-    fixture.componentInstance.remind.subscribe(row => (remindedStudent = row));
-    const currentStudent = student();
-    show(currentStudent);
-    const button = Array.from(dialog()?.querySelectorAll('button') ?? []).find(
-      btn =>
-        btn.textContent?.includes('Enviar recordatorio') ||
-        btn.textContent?.includes('admin.teacherPanel.notice.open'),
+    show(
+      student({
+        level: 5,
+        currentXp: 300,
+        levelXp: 500,
+        lives: 3,
+        maxLives: 5,
+        livesHearts: [
+          { filled: true },
+          { filled: true },
+          { filled: true },
+          { filled: false },
+          { filled: false },
+        ],
+        coins: 200,
+      }),
     );
-    expect(button).toBeTruthy();
 
     // WHEN
-    button?.click();
+    const levelBadge = fixture.debugElement.query(By.directive(GenericLevelBadge));
+    const coinCounter = fixture.debugElement.query(By.directive(GenericCoinCounter));
+    const xpBar = fixture.debugElement.query(By.directive(GenericXpBar));
+    const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+
+    // THEN
+    expect(levelBadge).toBeTruthy();
+    expect((levelBadge.componentInstance as GenericLevelBadge).level()).toBe(5);
+
+    expect(coinCounter).toBeTruthy();
+    expect((coinCounter.componentInstance as GenericCoinCounter).count()).toBe(200);
+
+    expect(xpBar).toBeTruthy();
+    const xpInstance = xpBar.componentInstance as GenericXpBar;
+    expect(xpInstance.currentXp()).toBe(300);
+    expect(xpInstance.levelXp()).toBe(500);
+
+    const heartIcons = icons.filter(
+      icon =>
+        (icon.componentInstance as GenericIcon).name() === 'heart' ||
+        (icon.componentInstance as GenericIcon).name() === 'heart-empty',
+    );
+    expect(heartIcons.length).toBe(5);
+    const filledHearts = heartIcons.filter(
+      icon => (icon.componentInstance as GenericIcon).name() === 'heart',
+    );
+    expect(filledHearts.length).toBe(3);
+  });
+
+  it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {
+    // GIVEN
+    show(student());
+    expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
+
+    // WHEN
+    fixture.componentInstance.toggleNoticeForm();
     fixture.detectChanges();
 
     // THEN
-    expect(remindedStudent).toEqual(currentStudent);
+    const form = fixture.debugElement.query(By.css('.notice-inline-form'));
+    expect(form).not.toBeNull();
+    expect(fixture.componentInstance.showNoticeForm()).toBe(true);
+    expect(fixture.componentInstance.remainingChars()).toBe(500);
+  });
+
+  it('inlineNotice_whenReasonTyped_updatesValidityAndEmitsOnSubmit', () => {
+    // GIVEN
+    let emittedNotice: { student: StudentRowView; reason: string } | null = null;
+    let emittedRemind: StudentRowView | null = null;
+    fixture.componentInstance.sendNotice.subscribe(val => (emittedNotice = val));
+    fixture.componentInstance.remind.subscribe(val => (emittedRemind = val));
+    const currentStudent = student();
+    show(currentStudent);
+    fixture.componentInstance.toggleNoticeForm();
+    fixture.detectChanges();
+
+    // WHEN - initially empty, cannot submit
+    expect(fixture.componentInstance.canSendNotice()).toBe(false);
+    fixture.componentInstance.onReasonInput('   Por favor entrega el TP 1   ');
+
+    // THEN
+    expect(fixture.componentInstance.canSendNotice()).toBe(true);
+    expect(fixture.componentInstance.noticeReasonTrimmed()).toBe('Por favor entrega el TP 1');
+
+    // WHEN - submit
+    fixture.componentInstance.submitNotice();
+
+    // THEN
+    expect(emittedNotice).toEqual({
+      student: currentStudent,
+      reason: 'Por favor entrega el TP 1',
+    });
+    // Luciano review: submitting inline notice must NOT trigger remind event or open modal
+    expect(emittedRemind).toBeNull();
+    // Draft stays open until confirmed success
+    expect(fixture.componentInstance.showNoticeForm()).toBe(true);
+    expect(fixture.componentInstance.noticeReason()).toBe('   Por favor entrega el TP 1   ');
+
+    // WHEN - confirmed success
+    fixture.componentRef.setInput('noticeSent', Date.now());
+    fixture.detectChanges();
+
+    // THEN - form resets cleanly
+    expect(fixture.componentInstance.showNoticeForm()).toBe(false);
+    expect(fixture.componentInstance.noticeReason()).toBe('');
+  });
+
+  it('gamification_whenAllFieldsNull_doesNotRenderGamificationSection', () => {
+    // GIVEN
+    show(
+      student({
+        level: null,
+        currentXp: null,
+        levelXp: null,
+        lives: null,
+        maxLives: null,
+        livesHearts: [],
+        coins: null,
+      }),
+    );
+
+    // THEN
+    expect(dialog()?.querySelector('#detail-gamification')).toBeNull();
+  });
+
+  it('gamification_whenLivesProvidedWithoutMaxLives_doesNotRenderLivesBadge', () => {
+    // GIVEN: lives is present, but maxLives is null (not provided by backend)
+    show(
+      student({
+        level: 2,
+        currentXp: null,
+        levelXp: null,
+        lives: 3,
+        maxLives: null,
+        livesHearts: [],
+        coins: null,
+      }),
+    );
+
+    // THEN: level badge renders, but lives badge does not assume a default of 5
+    expect(dialog()?.querySelector('#detail-gamification')).not.toBeNull();
+    expect(dialog()?.querySelector('.lives-badge-container')).toBeNull();
+  });
+
+  it('gamification_whenNonDefaultMaxLivesProvided_rendersExactPoolFromBackend', () => {
+    // GIVEN: PAR-12 configured with maxLives = 3
+    show(
+      student({
+        lives: 2,
+        maxLives: 3,
+        livesHearts: [{ filled: true }, { filled: true }, { filled: false }],
+      }),
+    );
+
+    // THEN
+    const badge = dialog()?.querySelector('.lives-badge-container');
+    expect(badge).not.toBeNull();
+    expect(badge?.getAttribute('aria-label')).toBe('2 de 3 vidas');
+    expect(badge?.textContent).toContain('2/3');
+    expect(badge?.querySelectorAll('.detail-heart').length).toBe(3);
+  });
+
+  it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {
+    // GIVEN
+    show(student());
+    fixture.componentInstance.toggleNoticeForm();
+    fixture.componentInstance.onReasonInput('Mensaje descartado');
+
+    // WHEN
+    fixture.componentInstance.cancelNotice();
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.showNoticeForm()).toBe(false);
+    expect(fixture.componentInstance.noticeReason()).toBe('');
+    expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
+  });
+  it('actionHistory_whenStudentHasActions_rendersTimelineItems', () => {
+    // GIVEN
+    show(student());
+
+    // THEN
+    const actionItems = dialog()?.querySelectorAll('.action-item');
+    expect(actionItems?.length).toBe(2);
+    expect(text()).toContain('Aprobó 4 desafíos');
+    expect(text()).toContain('Suma XP y recompensas en el curso.');
+    expect(text()).toContain('Registró 6 intentos fallidos');
+  });
+
+  it('actionHistory_whenStudentHasNoActions_rendersEmptyMessage', () => {
+    // GIVEN
+    show(student({ actions: [] }));
+
+    // THEN
+    expect(dialog()?.querySelectorAll('.action-item').length).toBe(0);
+    expect(text()).toContain('Sin acciones recientes registradas.');
   });
 });

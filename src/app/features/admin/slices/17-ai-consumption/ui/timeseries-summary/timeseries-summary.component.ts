@@ -32,46 +32,7 @@ export interface TimeseriesSummaryItem {
       }
     </ul>
   `,
-  styles: `
-    /* Four figures: one row of four, two rows of two or one column, never three and a lone card.
-       The columns follow the width the summary gets, not the window (the shell keeps a sidebar). */
-    :host {
-      display: block;
-      container-type: inline-size;
-    }
-
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.75rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    @container (max-width: 44rem) {
-      .summary {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @container (max-width: 22rem) {
-      .summary {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-
-    /* Every card as tall as the tallest of its row, whatever the length of its hint: the host of
-       GenericStat is a block, so making it a grid lets the kit's card stretch to the row. */
-    .item {
-      display: grid;
-      min-width: 0;
-    }
-
-    .item > generic-stat {
-      display: grid;
-    }
-  `,
+  styleUrl: './timeseries-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesSummaryComponent {

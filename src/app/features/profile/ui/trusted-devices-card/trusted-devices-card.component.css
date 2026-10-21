@@ -16,6 +16,15 @@ generic-card {
   gap: var(--space-2);
 }
 
+/* Same heading as the other profile cards, so every title and its help sit in the same place. */
+h2 {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
 .stack {
   display: flex;
   flex-direction: column;

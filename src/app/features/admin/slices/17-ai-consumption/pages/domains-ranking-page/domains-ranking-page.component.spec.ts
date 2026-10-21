@@ -153,9 +153,9 @@ describe('DomainsRankingPageComponent', () => {
     expect(router.url).toContain('include_non_ai=true');
 
     const host = harness.routeNativeElement!;
-    const toInput = host.querySelector<HTMLInputElement>('#filter-to')!;
+    const toInput = host.querySelector<HTMLInputElement>('generic-input.filter-to input')!;
     toInput.value = '2026-10-15';
-    toInput.dispatchEvent(new Event('change'));
+    toInput.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();
     expect(router.url).toContain('to=2026-10-15');
   });
@@ -250,9 +250,9 @@ describe('DomainsRankingPageComponent', () => {
 
     const router = TestBed.inject(Router);
     const host = harness.routeNativeElement!;
-    const fromInput = host.querySelector<HTMLInputElement>('#filter-from')!;
+    const fromInput = host.querySelector<HTMLInputElement>('generic-input.filter-from input')!;
     fromInput.value = '2026-04-20';
-    fromInput.dispatchEvent(new Event('change'));
+    fromInput.dispatchEvent(new Event('input'));
     await harness.fixture.whenStable();
 
     expect(router.url).toContain('from=2026-04-20');
