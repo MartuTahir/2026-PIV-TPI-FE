@@ -14151,6 +14151,8 @@
       "needed": "To create another roadmap, turn on “Allow several roadmaps”."
     },
     "actions": {
+      "clone": "Clone",
+      "cloneOf": "Clone {{ name }}",
       "create": "New roadmap",
       "createFirst": "Create the first roadmap",
       "openMap": "Open map",
@@ -14213,12 +14215,39 @@
       "ROADMAP": "XP builds up separately, only for this roadmap."
     },
     "feedback": {
+      "cloned": "The roadmap was cloned as \"{{ name }}\".",
       "multipleOn": "The course now allows several roadmaps.",
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
       "primary": "“{{ name }}” is now the primary roadmap.",
       "archived": "“{{ name }}” was archived. Students keep their progress."
+    },
+    "clone": {
+      "title": "Clone \"{{ name }}\"",
+      "lead": "Copies the structure and rules of the roadmap. The copy starts without the students' progress.",
+      "target": "Target course",
+      "targetPlaceholder": "Choose a course",
+      "targetRequired": "Choose the target course.",
+      "thisCourse": "{{ name }} (this course)",
+      "name": "Name of the copy",
+      "copyName": "{{ name }} (copy)",
+      "submit": "Clone roadmap",
+      "submitting": "Cloning…",
+      "loadingCourses": "Loading your courses…",
+      "coursesError": "We could not load your courses. Try again.",
+      "noCourses": "You have no active courses to clone the roadmap into.",
+      "done": "\"{{ name }}\" was created.",
+      "unlinkedIntro": "These units and nodes were left unlinked from Courses, because the target course does not have them. Link them again from the map of the new roadmap:",
+      "unlinked": {
+        "SECTION": "Unit",
+        "NODE": "Node"
+      },
+      "errors": {
+        "multipleNotAllowed": "The target course already has a roadmap and does not allow several. Turn on \"Allow several roadmaps\" in that course and try again.",
+        "courseArchived": "The target course is archived: you cannot clone into it.",
+        "notOwner": "To clone you must be the teacher in charge of both courses."
+      }
     },
     "errors": {
       "multipleNotAllowed": "This course does not allow several roadmaps. Turn on “Allow several roadmaps” and try again.",
