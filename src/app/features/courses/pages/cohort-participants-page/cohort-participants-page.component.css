@@ -68,7 +68,7 @@
 .toolbar-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -93,11 +93,10 @@
   gap: 0.4rem;
 }
 
-.loading-state {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 3rem 0;
+.loading-skeleton {
+  display: grid;
+  gap: 0.75rem;
+  padding: var(--space-4) 0;
 }
 
 /* Segmented view tabs */

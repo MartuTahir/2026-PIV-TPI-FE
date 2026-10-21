@@ -58,9 +58,15 @@ const PAGE_SIZE = 10;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @let loadingHistory = history.isLoading() && !history.value();
+    <p class="tpi-sr-only" role="status">
+      {{ loadingHistory ? ('courses.attendance.loading' | t) : '' }}
+    </p>
     <section class="attendance" [attr.aria-busy]="history.isLoading()">
       @if (history.isLoading() && !history.value()) {
-        <generic-skeleton variant="card" />
+        <div class="loading">
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
       } @else if (history.error()) {
         <generic-empty-state
           role="alert"
@@ -189,6 +195,10 @@ const PAGE_SIZE = 10;
     </section>
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .attendance {
       display: flex;
       flex-direction: column;
