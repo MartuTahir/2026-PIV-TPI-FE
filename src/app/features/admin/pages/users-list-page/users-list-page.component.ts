@@ -32,6 +32,10 @@ import {
 import { API } from '../../../../core/config/api.config';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -90,10 +94,6 @@ const STATUS_META: Record<string, StatusMeta> = {
 const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
 const ROLE_ITEM: GenericMenuItem = { id: 'role', label: 'Cambiar rol' };
 const DEACTIVATE_ITEM: GenericMenuItem = { id: 'delete', label: 'Eliminar', danger: true };
-const VIEW_MENU: GenericMenuItem[] = [PROFILE_ITEM];
-const ROLE_MENU: GenericMenuItem[] = [PROFILE_ITEM, ROLE_ITEM];
-const DEACTIVATE_MENU: GenericMenuItem[] = [PROFILE_ITEM, DEACTIVATE_ITEM];
-const EDIT_MENU: GenericMenuItem[] = [PROFILE_ITEM, ROLE_ITEM, DEACTIVATE_ITEM];
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -313,12 +313,15 @@ export class UsersListPageComponent {
 
   /** Each account action appears only when the current permission allows that specific change. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [PROFILE_ITEM];
+    if (this.perms.can('readOrganizationAccess')) {
+      items.push({ id: 'access', label: this.i18n.t('organization.permissions.accountTitle') });
+    }
     const canChangeRole = this.perms.canChangeUserRole(user);
     const canDeactivate = this.perms.canDeactivateUser(user);
-    if (canChangeRole && canDeactivate) return EDIT_MENU;
-    if (canChangeRole) return ROLE_MENU;
-    if (canDeactivate) return DEACTIVATE_MENU;
-    return VIEW_MENU;
+    if (canChangeRole) items.push(ROLE_ITEM);
+    if (canDeactivate) items.push(DEACTIVATE_ITEM);
+    return items;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
@@ -365,7 +368,14 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigate(['/profile/public', user.id]);
+      void this.router.navigateByUrl(
+        this.scopedPath(`/profile/public/${encodeURIComponent(user.id)}`),
+      );
+    } else if (item.id === 'access') {
+      if (!this.perms.can('readOrganizationAccess')) return;
+      void this.router.navigateByUrl(
+        this.scopedPath(`/admin/users/${encodeURIComponent(user.id)}/access`),
+      );
     } else if (item.id === 'role') {
       if (!this.perms.canChangeUserRole(user)) return;
       this.creating.set(false);
@@ -406,6 +416,14 @@ export class UsersListPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  protected scopedPath(path: string): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), path);
+  }
+
+  protected profilePath(userId: string): string {
+    return this.scopedPath(`/profile/public/${encodeURIComponent(userId)}`);
   }
 
   /** Writes the typed query to the URL once, after the pause (or from the clear button). */

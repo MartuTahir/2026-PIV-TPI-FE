@@ -1,4 +1,7 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+
+import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
@@ -296,6 +299,35 @@ export const ADMIN_ROUTES: Routes = [
           import('./pages/user-role-page/user-role-page.component').then(
             m => m.UserRolePageComponent,
           ),
+      },
+      {
+        path: 'users/:id/access',
+        title: () => inject(I18nPort).t('organization.permissions.accountTitle'),
+        canMatch: [permissionGuard('readOrganizationAccess')],
+        loadComponent: () =>
+          import('../organization/pages/account-access-page/account-access-page.component').then(
+            m => m.AccountAccessPageComponent,
+          ),
+        data: { scope: 'organization' },
+      },
+      {
+        path: 'organization',
+        title: () => inject(I18nPort).t('organization.domains.title'),
+        canMatch: [permissionGuard('readOrganizationEmailDomains')],
+        loadComponent: () =>
+          import('../organization/pages/organization-domains-page/organization-domains-page.component').then(
+            m => m.OrganizationDomainsPageComponent,
+          ),
+      },
+      {
+        path: 'permissions',
+        title: () => inject(I18nPort).t('organization.permissions.title'),
+        canMatch: [permissionGuard('readOrganizationPacks')],
+        loadComponent: () =>
+          import('../organization/pages/permissions-admin-page/permissions-admin-page.component').then(
+            m => m.PermissionsAdminPageComponent,
+          ),
+        data: { scope: 'organization' },
       },
       {
         path: 'whitelist',

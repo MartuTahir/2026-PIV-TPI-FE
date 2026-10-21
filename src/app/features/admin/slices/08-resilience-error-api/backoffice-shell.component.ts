@@ -22,6 +22,11 @@ import {
 } from '../../../../core/layout/navigation/backoffice-catalog';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { snakeToCamel } from '../../../../core/utils/case-converter.util';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { BackofficeStatusService } from '../07-admin-dashboard-shell/data-access/backoffice-status.service';
@@ -127,6 +132,12 @@ export class BackofficeShellComponent {
     ),
     { initialValue: this.router.url },
   );
+  private readonly routePrefix = computed(() => organizationPathPrefix(this.url()));
+  private readonly featurePath = computed(() => stripOrganizationRoutePrefix(this.url()));
+
+  private scopeRoute(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
+  }
 
   /** The course the screen on display is about, when its path carries one; null otherwise. */
   private readonly courseOnScreen = computed(() => {
@@ -152,7 +163,7 @@ export class BackofficeShellComponent {
 
   /** The section whose route is the longest prefix of the current URL ("/admin" only matches itself). */
   protected readonly activeId = computed(() => {
-    const path = this.url().split(/[?#]/)[0];
+    const path = this.featurePath();
     const prefixOf = (section: BackofficeSection): string => section.match ?? section.route;
     const match = [...SECTIONS]
       .sort((a, b) => prefixOf(b).length - prefixOf(a).length)
@@ -196,7 +207,7 @@ export class BackofficeShellComponent {
       const count = this.countOf(section.id);
       return {
         id: section.route,
-        href: section.route,
+        href: this.scopeRoute(section.route),
         label: this.i18n.t(section.labelKey),
         ...(count > 0 ? { count } : {}),
       };
@@ -215,10 +226,10 @@ export class BackofficeShellComponent {
     if (!group || !section) {
       return [];
     }
-    const path = this.url().split(/[?#]/)[0];
+    const path = this.featurePath();
     const trail: GenericBreadcrumbItem[] = [
-      { id: group.sections[0].route, label: this.i18n.t(group.labelKey) },
-      { id: section.route, label: this.i18n.t(section.labelKey) },
+      { id: this.scopeRoute(group.sections[0].route), label: this.i18n.t(group.labelKey) },
+      { id: this.scopeRoute(section.route), label: this.i18n.t(section.labelKey) },
     ];
     for (const screen of SUB_SCREENS) {
       const param = matchScreen(path, screen.segments);
@@ -228,7 +239,7 @@ export class BackofficeShellComponent {
           : screen.paramIsCourse
             ? this.courses.label(param)
             : param;
-        trail.push({ id: path, label: this.i18n.t(screen.labelKey, { name }) });
+        trail.push({ id: this.scopeRoute(path), label: this.i18n.t(screen.labelKey, { name }) });
         break;
       }
     }
@@ -253,6 +264,6 @@ export class BackofficeShellComponent {
    * @param route route to navigate to.
    */
   protected goTo(route: string): void {
-    void this.router.navigateByUrl(route);
+    void this.router.navigateByUrl(this.scopeRoute(route));
   }
 }

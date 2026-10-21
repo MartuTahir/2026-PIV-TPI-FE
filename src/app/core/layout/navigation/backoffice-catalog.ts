@@ -48,6 +48,18 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/whitelist',
         capability: 'manageWhitelist',
       },
+      {
+        id: 'organization',
+        labelKey: `${NAV}.organization`,
+        route: '/admin/organization',
+        capability: 'readOrganizationEmailDomains',
+      },
+      {
+        id: 'permissions',
+        labelKey: `${NAV}.permissions`,
+        route: '/admin/permissions',
+        capability: 'readOrganizationPacks',
+      },
     ],
   },
   {
@@ -247,6 +259,11 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'users', ':id', 'role'],
     sectionId: 'users',
     labelKey: 'admin.backoffice.screens.userRole',
+  },
+  {
+    segments: ['admin', 'users', ':id', 'access'],
+    sectionId: 'users',
+    labelKey: 'organization.permissions.accountTitle',
   },
 ];
 
