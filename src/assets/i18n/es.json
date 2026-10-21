@@ -6018,9 +6018,7 @@
         "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
         "filters": {
           "label": "Filtros del resumen",
-          "month": "Mes",
-          "includeNonAi": "Incluir cursos sin IA",
-          "includeNonAiHint": "Suma también el consumo de los cursos que no usan IA."
+          "month": "Mes"
         },
         "month": {
           "measured": "Datos de {{ month }}",
@@ -6051,11 +6049,12 @@
           "hint": "Suma de los proveedores con uso, según el total aportado que se declaró.",
           "funded": "Aportado",
           "consumed": "Consumido",
-          "remaining": "Restante"
+          "remaining": "Restante",
+          "noFunds": "Sin fondos aportados"
         },
         "empty": {
           "title": "Sin consumo en este mes",
-          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
+          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes."
         }
       },
       "timeseries": {
@@ -7464,7 +7463,8 @@
         "region": "Idioma y región",
         "formats": "Formatos",
         "reports": "Período de los reportes",
-        "gitLink": "Vinculación de repositorios"
+        "gitLink": "Vinculación de repositorios",
+        "trustedDevices": "Dispositivos de confianza"
       },
       "fields": {
         "organizationLogo": {
@@ -7522,6 +7522,10 @@
         "gitLinkRequired": {
           "label": "Exigir vincular un proveedor de repositorios",
           "hint": "Si está apagado, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil."
+        },
+        "trustedDevices": {
+          "label": "Máximo de dispositivos por usuario",
+          "hint": "Cuántos dispositivos de confianza puede tener cada usuario, entre 0 y {{ max }}. Con 0 la función se desactiva."
         }
       },
       "languages": {
@@ -7559,7 +7563,10 @@
         "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})",
         "gitLink": "Vinculación de repositorios",
         "gitLinkRequired": "Obligatoria",
-        "gitLinkOptional": "Opcional"
+        "gitLinkOptional": "Opcional",
+        "trustedDevices": "Dispositivos de confianza",
+        "trustedDevicesValue": "Hasta {{ count }} por usuario",
+        "trustedDevicesOff": "Desactivados"
       },
       "actions": {
         "save": "Guardar cambios",
@@ -7592,6 +7599,8 @@
         "maxBelowDefault": "El máximo no puede ser menor que el período por defecto.",
         "minAboveMax": "El mínimo no puede ser mayor que el máximo.",
         "maxBelowMin": "El máximo no puede ser menor que el mínimo.",
+        "trustedDevices": "Ingresá un número entero de dispositivos entre 0 y {{ max }}.",
+        "trustedDevicesLoad": "No se pudo cargar el máximo de dispositivos de confianza. Los demás ajustes se pueden guardar igual.",
         "rejected": "El servidor no aceptó este valor. Elegí otro e intentá de nuevo.",
         "forbidden": "Solo un administrador puede cambiar la configuración.",
         "network": "No hay conexión con el servidor. Intentá de nuevo en unos segundos.",
@@ -13603,6 +13612,7 @@
     "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
+    "loadFailedHint": "Volvé a intentarlo en unos instantes.",
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
@@ -13950,6 +13960,8 @@
     "visitedCount": "{{ n }} visitados",
     "edit": "Editar",
     "delete": "Borrar",
+    "deleteConfirmTitle": "¿Borrar este nodo?",
+    "deleteConfirmMessage": "Vas a borrar «{{ name }}» del roadmap. Esta acción no se puede deshacer.",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
     "newNodeHere": "+ Nodo en esta unidad",
@@ -14543,7 +14555,8 @@
     "edit": "Editar roadmap",
     "badges": "Insignias",
     "emptyTitle": "Aún no tenés asignaturas",
-    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
+    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá.",
+    "emptyAction": "Ir a mis cursos"
   },
   "attemptPreparing": {
     "statusTitle": "Estamos preparando tu intento",
@@ -16241,7 +16254,16 @@
     "loading": "Cargando el perfil",
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "localTime": "ahora son las {{ time }}",
+    "socials": "Redes de {{ name }}",
+    "socialLink": "{{ network }} de {{ name }} (se abre en una pestaña nueva)",
+    "networks": {
+      "linkedin": "LinkedIn",
+      "github": "GitHub",
+      "instagram": "Instagram",
+      "website": "Sitio web"
+    }
   },
   "community": {
     "title": "Comunidad",

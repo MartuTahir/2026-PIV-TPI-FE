@@ -52,13 +52,17 @@ import {
   dirtyFields,
   formatDatePreview,
   formatNumberPreview,
+  parseTrustedDevices,
   rebaseDraft,
+  sameTrustedDevices,
   toDraft,
   validateInstitutionalDomains,
   validateReportLimits,
+  validateTrustedDevices,
   withCurrent,
   zoneOffset,
 } from '../../data-access/system-settings-form';
+import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
 import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
@@ -67,16 +71,24 @@ import {
   SettingFieldChange,
   SettingsPreview,
   SystemSettingsFormComponent,
+  TrustedDevicesField,
 } from '../../ui/system-settings-form/system-settings-form.component';
 
-/** Outcome of one PUT of a save: the change (null for repository linking) and, if it failed, why. */
+/**
+ * Outcome of one PUT of a save and, if it failed, why. `change` is the system setting saved
+ * (null for the two that live elsewhere); `target` says which kind of PUT it was.
+ */
 interface SaveResult {
   change: SettingChange | null;
+  target: 'setting' | 'gitLink' | 'trustedDevices';
   error: unknown;
 }
 
 /** Name of the repository linking switch, as the pending-changes summary lists it. */
 const GIT_LINK_LABEL_KEY = 'admin.settings.groups.gitLink';
+
+/** Name of the trusted devices maximum, as the pending-changes summary lists it. */
+const TRUSTED_DEVICES_LABEL_KEY = 'admin.settings.groups.trustedDevices';
 
 /** A change the admin confirms before it reaches every user: the setting, from and to. */
 export interface SensitiveChange {
@@ -147,6 +159,7 @@ function gitLinkErrorKey(error: unknown): string {
 export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly settingsService = inject(SystemSettingsService);
   private readonly gitLinkService = inject(GitLinkSettingsService);
+  private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
@@ -225,6 +238,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly skeletonGroups = [
     'organization',
     'gitLink',
+    'trustedDevices',
     'region',
     'formats',
     'reports',
@@ -279,6 +293,53 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       };
     }
     return this.gitLinkSettings.isLoading() ? { status: 'loading' } : { status: 'failed' };
+  });
+
+  /**
+   * The maximum of trusted devices lives in the parameters registry (PAR-27), apart from the
+   * system settings, but is drafted and saved with them. value() throws once its load failed, so
+   * every read goes through hasValue().
+   */
+  private readonly trustedDevicesSetting = this.trustedDevicesService.settingResource();
+
+  /** What the field shows, as text; null until the stored value arrives. A reload resets it. */
+  private readonly trustedDevicesDraft = linkedSignal<string | null>(() =>
+    this.trustedDevicesSetting.hasValue()
+      ? String(this.trustedDevicesSetting.value().devices)
+      : null,
+  );
+
+  /** Set on blur and on a save attempt, so the problem of the typed value shows from then on. */
+  private readonly trustedDevicesTouched = signal(false);
+
+  /** Translation key of the last failed save of the maximum. */
+  private readonly trustedDevicesSaveError = signal<string | null>(null);
+
+  /** Whether the typed maximum is not the stored one; a value that is not a number counts. */
+  private readonly trustedDevicesDirty = computed(() => {
+    const draft = this.trustedDevicesDraft();
+    return (
+      this.trustedDevicesSetting.hasValue() &&
+      draft !== null &&
+      !sameTrustedDevices(draft, this.trustedDevicesSetting.value().devices)
+    );
+  });
+
+  private readonly trustedDevicesProblem = computed(() => {
+    const draft = this.trustedDevicesDraft();
+    return draft === null ? null : validateTrustedDevices(draft);
+  });
+
+  protected readonly trustedDevices = computed<TrustedDevicesField>(() => {
+    if (this.trustedDevicesSetting.hasValue()) {
+      const problem = this.trustedDevicesTouched() ? this.trustedDevicesProblem() : null;
+      return {
+        status: 'ready',
+        value: this.trustedDevicesDraft() ?? '',
+        error: problem ?? this.trustedDevicesSaveError(),
+      };
+    }
+    return this.trustedDevicesSetting.isLoading() ? { status: 'loading' } : { status: 'failed' };
   });
 
   /** Errors the backend answered on the last save, by field. */
@@ -345,12 +406,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     dirtyFields(this.draft(), this.settingsService.settings()),
   );
 
-  protected readonly dirty = computed(() => this.pendingFields().length > 0 || this.gitLinkDirty());
+  protected readonly dirty = computed(
+    () => this.pendingFields().length > 0 || this.gitLinkDirty() || this.trustedDevicesDirty(),
+  );
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
     const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
     if (this.gitLinkDirty()) names.push(this.i18n.t(GIT_LINK_LABEL_KEY));
+    if (this.trustedDevicesDirty()) names.push(this.i18n.t(TRUSTED_DEVICES_LABEL_KEY));
     if (names.length === 0) return '';
     const list =
       names.length === 1
@@ -387,6 +451,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly preview = computed<SettingsPreview>(() => {
     const draft = this.draft();
     const { minDays, defaultDays, maxDays } = draft.reportLimits;
+    const trustedDevicesDraft = this.trustedDevicesDraft();
     return {
       language: this.optionLabel('language', draft.language),
       timeZone: this.optionLabel('timeZone', draft.timeZone),
@@ -399,6 +464,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
       gitLinkRequired: this.gitLinkDraft(),
+      trustedDevices:
+        trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
     };
   });
 
@@ -482,6 +549,20 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.gitLinkError.set(null);
   }
 
+  protected retryTrustedDevices(): void {
+    this.trustedDevicesSetting.reload();
+  }
+
+  protected onTrustedDevicesChange(text: string): void {
+    this.trustedDevicesDraft.set(text);
+    this.trustedDevicesSaveError.set(null);
+  }
+
+  /** The maximum lost focus: from now on its problem shows, and clears as soon as it is fixed. */
+  protected onTrustedDevicesBlur(): void {
+    this.trustedDevicesTouched.set(true);
+  }
+
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     this.draft.update(draft => ({ ...draft, [field]: value }));
     this.clearSaveError(field);
@@ -523,6 +604,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (this.gitLinkSettings.hasValue()) {
       this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
     }
+    if (this.trustedDevicesSetting.hasValue()) {
+      this.trustedDevicesDraft.set(String(this.trustedDevicesSetting.value().devices));
+    }
     this.resetFeedback();
   }
 
@@ -532,19 +616,25 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.form()?.commitPendingDomainInput();
     const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
     const domainError = this.domainError();
-    if (hasLimitErrors || domainError) {
+    const trustedDevicesInvalid =
+      this.trustedDevicesDirty() && this.trustedDevicesProblem() !== null;
+    if (hasLimitErrors || domainError || trustedDevicesInvalid) {
       if (hasLimitErrors) {
         this.showAllLimitErrors.set(true);
       }
       if (domainError) {
         this.domainTouched.set(true);
       }
+      if (trustedDevicesInvalid) {
+        this.trustedDevicesTouched.set(true);
+      }
       this.form()?.focusFirstInvalid();
       return;
     }
     if (
       changedSettings(this.draft(), this.settingsService.settings()).length === 0 &&
-      !this.gitLinkDirty()
+      !this.gitLinkDirty() &&
+      !this.trustedDevicesDirty()
     ) {
       return;
     }
@@ -610,8 +700,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     const changes = changedSettings(this.draft(), this.settingsService.settings());
     const requests: Observable<SaveResult>[] = changes.map(change =>
       this.settingsService.update(change.key, change.value).pipe(
-        map((): SaveResult => ({ change, error: null })),
-        catchError((error: unknown) => of<SaveResult>({ change, error })),
+        map((): SaveResult => ({ change, target: 'setting', error: null })),
+        catchError((error: unknown) => of<SaveResult>({ change, target: 'setting', error })),
       ),
     );
     const gitLinkRequired = this.gitLinkDraft();
@@ -620,8 +710,23 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         this.gitLinkService.update(gitLinkRequired).pipe(
           // The answer carries who changed it and when, so it replaces the stored value as is.
           tap(saved => this.gitLinkSettings.set(saved)),
-          map((): SaveResult => ({ change: null, error: null })),
-          catchError((error: unknown) => of<SaveResult>({ change: null, error })),
+          map((): SaveResult => ({ change: null, target: 'gitLink', error: null })),
+          catchError((error: unknown) =>
+            of<SaveResult>({ change: null, target: 'gitLink', error }),
+          ),
+        ),
+      );
+    }
+    const trustedDevices = parseTrustedDevices(this.trustedDevicesDraft() ?? '');
+    if (this.trustedDevicesDirty() && trustedDevices !== null) {
+      requests.push(
+        this.trustedDevicesService.update(trustedDevices).pipe(
+          // The saved value is the one sent, so it replaces the stored value as is.
+          tap(saved => this.trustedDevicesSetting.set(saved)),
+          map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),
+          catchError((error: unknown) =>
+            of<SaveResult>({ change: null, target: 'trustedDevices', error }),
+          ),
         ),
       );
     }
@@ -631,6 +736,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.saving.set(true);
     this.saveErrors.set({});
     this.gitLinkError.set(null);
+    this.trustedDevicesSaveError.set(null);
     // Not cut when the page goes away: an aborted PUT may already be applied on the server, and
     // only a finished one lets the service record the new value for the rest of the front.
     forkJoin(requests).subscribe(results => this.applyResults(results, attempted));
@@ -640,7 +746,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.saving.set(false);
     const failed = results.filter(result => result.error !== null);
     const failedSettings = failed.filter(
-      (result): result is { change: SettingChange; error: unknown } => result.change !== null,
+      (result): result is SaveResult & { change: SettingChange } => result.change !== null,
     );
 
     // The rejected values stay in their fields, so the admin can fix them instead of typing
@@ -659,17 +765,24 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     );
 
     // A rejected switch keeps its value too; on a conflict the reload shows what is stored now.
-    const gitLinkFailure = failed.find(result => result.change === null);
+    const gitLinkFailure = failed.find(result => result.target === 'gitLink');
     if (gitLinkFailure) {
       const key = gitLinkErrorKey(gitLinkFailure.error);
       this.gitLinkError.set(key);
       if (key === 'admin.settings.gitLink.conflict') this.gitLinkSettings.reload();
     }
 
+    // A rejected maximum keeps the typed value, with its error next to the field.
+    const trustedDevicesFailure = failed.find(result => result.target === 'trustedDevices');
+    if (trustedDevicesFailure) {
+      this.trustedDevicesSaveError.set(saveErrorKey(trustedDevicesFailure.error));
+    }
+
     if (failed.length === 0) {
       this.touchedLimits.set(new Set());
       this.showAllLimitErrors.set(false);
       this.domainTouched.set(false);
+      this.trustedDevicesTouched.set(false);
       this.lastSavedAt.set(new Date());
       this.toast.success(
         this.i18n.t('admin.settings.messages.saved'),
@@ -697,6 +810,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private resetFeedback(): void {
     this.saveErrors.set({});
     this.gitLinkError.set(null);
+    this.trustedDevicesSaveError.set(null);
+    this.trustedDevicesTouched.set(false);
     this.touchedLimits.set(new Set());
     this.showAllLimitErrors.set(false);
     this.domainTouched.set(false);

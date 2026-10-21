@@ -12,6 +12,7 @@ import {
 
 import {
   DATE_TIME_FORMATS,
+  MAX_TRUSTED_DEVICES,
   NUMBER_LOCALES,
   NUMBER_LOCALE_NAME_KEYS,
   ReportLimitsDraft,
@@ -23,15 +24,18 @@ import {
   formatNumberPreview,
   isDirty,
   parseDomainInputs,
+  parseTrustedDevices,
   readOrganizationLogo,
   rebaseDraft,
   sameDomains,
+  sameTrustedDevices,
   toDraft,
   validateInstitutionalDomain,
   validateInstitutionalDomains,
   validateNewDomainInput,
   validateOrganizationLogoFile,
   validateReportLimits,
+  validateTrustedDevices,
   withCurrent,
   zoneOffset,
 } from './system-settings-form';
@@ -332,5 +336,40 @@ describe('system settings form', () => {
     await expect(
       readOrganizationLogo(new File(['png'], 'logo.png', { type: 'image/png' })),
     ).resolves.toMatch(/^data:image\/png;base64,/);
+  });
+});
+
+describe('trusted devices (PAR-27)', () => {
+  it('allows up to 10 devices, the maximum the backend accepts', () => {
+    expect(MAX_TRUSTED_DEVICES).toBe(10);
+  });
+
+  it.each([
+    ['0', 0],
+    ['1', 1],
+    ['5', 5],
+    ['10', 10],
+    [' 7 ', 7],
+    ['07', 7],
+  ])('reads %j as %d devices', (text, expected) => {
+    expect(parseTrustedDevices(text)).toBe(expected);
+    expect(validateTrustedDevices(text)).toBeNull();
+  });
+
+  it.each(['', '   ', '-1', '11', '100', '5.5', '5,5', '1e1', 'abc', '+3', '0x5'])(
+    'rejects %j as a number of devices',
+    text => {
+      expect(parseTrustedDevices(text)).toBeNull();
+      expect(validateTrustedDevices(text)).toBe('admin.settings.errors.trustedDevices');
+    },
+  );
+
+  it('compares a typed value with the saved one as numbers, like the report limits', () => {
+    expect(sameTrustedDevices('5', 5)).toBe(true);
+    expect(sameTrustedDevices(' 05 ', 5)).toBe(true);
+    expect(sameTrustedDevices('0', 0)).toBe(true);
+    expect(sameTrustedDevices('6', 5)).toBe(false);
+    expect(sameTrustedDevices('', 0)).toBe(false);
+    expect(sameTrustedDevices('abc', 5)).toBe(false);
   });
 });

@@ -264,6 +264,33 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
   return errors;
 }
 
+/**
+ * Most trusted devices a user can have (PAR-27); 0 turns the feature off. Copied by hand from the
+ * `validation_rules` seeded by backoffice `V43__par27_trusted_devices_max.sql`: change both together.
+ */
+export const MAX_TRUSTED_DEVICES = 10;
+
+/** The number of trusted devices typed in the form, or null when it is not a whole 0..10. */
+export function parseTrustedDevices(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const devices = Number(trimmed);
+  return devices <= MAX_TRUSTED_DEVICES ? devices : null;
+}
+
+/** Checks the maximum of trusted devices the way the backend does (whole number, 0 to 10). */
+export function validateTrustedDevices(text: string): string | null {
+  return parseTrustedDevices(text) === null ? 'admin.settings.errors.trustedDevices' : null;
+}
+
+/**
+ * Whether a typed maximum is the saved one, compared as a number like `sameLimit`: "05" is the
+ * saved 5, so it does not enable a save that would send nothing.
+ */
+export function sameTrustedDevices(text: string, saved: number): boolean {
+  return parseTrustedDevices(text) === saved;
+}
+
 /** Whether two lists of domains have the exact same normalized entries in the same order. */
 export function sameDomains(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;

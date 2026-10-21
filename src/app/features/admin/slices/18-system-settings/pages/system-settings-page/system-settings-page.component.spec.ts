@@ -30,6 +30,10 @@ import {
   GitLinkSettings,
   GitLinkSettingsService,
 } from '../../data-access/git-link-settings.service';
+import {
+  TrustedDevicesSetting,
+  TrustedDevicesSettingsService,
+} from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
@@ -59,7 +63,15 @@ describe('SystemSettingsPageComponent', () => {
   let gitLinkReload: ReturnType<typeof vi.fn>;
   let gitLinkUpdate: ReturnType<typeof vi.fn>;
 
+  /** The stored maximum of trusted devices (PAR-27); `undefined` stands for a failed load. */
+  let trustedStored: ReturnType<typeof signal<TrustedDevicesSetting | undefined>>;
+  let trustedReload: ReturnType<typeof vi.fn>;
+  let trustedUpdate: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
+    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
+    trustedReload = vi.fn();
+    trustedUpdate = vi.fn((devices: number) => of({ devices }));
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     parametersService = {
@@ -107,6 +119,24 @@ describe('SystemSettingsPageComponent', () => {
             update: gitLinkUpdate,
           },
         },
+        {
+          provide: TrustedDevicesSettingsService,
+          useValue: {
+            // Like a real httpResource: value() throws once the load failed.
+            settingResource: (): unknown => ({
+              value: (): TrustedDevicesSetting => {
+                const stored = trustedStored();
+                if (stored === undefined) throw new Error('Resource is in an error state');
+                return stored;
+              },
+              hasValue: (): boolean => trustedStored() !== undefined,
+              isLoading: (): boolean => false,
+              set: (value: TrustedDevicesSetting): void => trustedStored.set(value),
+              reload: trustedReload,
+            }),
+            update: trustedUpdate,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(SystemSettingsPageComponent);
@@ -126,8 +156,10 @@ describe('SystemSettingsPageComponent', () => {
     gitLinkSwitch().click();
     fixture.detectChanges();
   };
+  // Number inputs in page order: the domain, the trusted devices maximum, then the three limits.
   const domainInput = (): HTMLInputElement => inputs()[0];
-  const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
+  const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
+  const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
   const pickLogo = async (file: File): Promise<void> => {
@@ -677,6 +709,234 @@ describe('SystemSettingsPageComponent', () => {
     });
   });
 
+  describe('trusted devices (PAR-27)', () => {
+    const group = (): HTMLElement =>
+      element.querySelector<HTMLElement>('fieldset[aria-labelledby="h-settings-trusted-devices"]')!;
+    const summary = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('shows the stored maximum with its range, beside the other settings', () => {
+      expect(element.querySelector('#h-settings-trusted-devices')?.textContent?.trim()).toBe(
+        'Dispositivos de confianza',
+      );
+      expect(trustedDevicesInput().value).toBe('5');
+      expect(trustedDevicesInput().min).toBe('0');
+      expect(trustedDevicesInput().max).toBe('10');
+      expect(group().textContent).toContain('Máximo de dispositivos por usuario');
+      expect(group().textContent).toContain('entre 0 y 10');
+      expect(group().textContent).toContain('Con 0 la función se desactiva.');
+      expect(summary()).toContain('Dispositivos de confianza Hasta 5 por usuario');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('names it as pending as soon as the maximum changes', () => {
+      type(trustedDevicesInput(), '3');
+
+      expect(element.textContent).toContain('Sin guardar: Dispositivos de confianza.');
+      expect(button('Guardar cambios').disabled).toBe(false);
+    });
+
+    it('is not a change to type the stored value again, even written differently', () => {
+      type(trustedDevicesInput(), '05');
+
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('saves the new maximum as a number and shows the stored one afterwards', async () => {
+      type(trustedDevicesInput(), '3');
+
+      await submit();
+
+      expect(trustedUpdate.mock.calls).toEqual([[3]]);
+      expect(trustedStored()).toEqual({ devices: 3 });
+      expect(trustedDevicesInput().value).toBe('3');
+      expect(toast.success).toHaveBeenCalled();
+      expect(element.textContent).toContain('Guardado a las');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('saves 0, which turns the feature off, and says so in the preview', async () => {
+      type(trustedDevicesInput(), '0');
+      expect(summary()).toContain('Dispositivos de confianza Desactivados');
+
+      await submit();
+
+      expect(trustedUpdate.mock.calls).toEqual([[0]]);
+    });
+
+    it('saves it together with the system settings that changed, each with its own PUT', async () => {
+      const update = vi.spyOn(settings, 'update');
+      choose(selects()[3], 'en-US');
+      type(trustedDevicesInput(), '2');
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
+      expect(trustedUpdate.mock.calls).toEqual([[2]]);
+    });
+
+    it('does not send the maximum when only another setting changed', async () => {
+      choose(selects()[3], 'en-US');
+
+      await submit();
+
+      expect(trustedUpdate).not.toHaveBeenCalled();
+    });
+
+    it.each(['11', '-1', '100'])('waits for the admin to leave %s before pointing at it', value => {
+      type(trustedDevicesInput(), value);
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();
+
+      leave(trustedDevicesInput());
+
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBe('true');
+      expect(group().textContent).toContain(
+        'Ingresá un número entero de dispositivos entre 0 y 10.',
+      );
+
+      type(trustedDevicesInput(), '10');
+
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('does not save a maximum out of range: it points at the field instead', async () => {
+      type(trustedDevicesInput(), '11');
+
+      await submit();
+
+      expect(trustedUpdate).not.toHaveBeenCalled();
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(trustedDevicesInput());
+    });
+
+    it('does not save an empty maximum', async () => {
+      type(trustedDevicesInput(), '');
+
+      await submit();
+
+      expect(trustedUpdate).not.toHaveBeenCalled();
+      expect(group().textContent).toContain('Ingresá un número entero de dispositivos');
+    });
+
+    it('keeps the rejected value next to the server message when it answers 400', async () => {
+      trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+
+      expect(trustedDevicesInput().value).toBe('4');
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBe('true');
+      expect(group().textContent).toContain('El servidor no aceptó este valor.');
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('explains that only an administrator can change it when the server answers 403', async () => {
+      trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+
+      expect(group().textContent).toContain(
+        'Solo un administrador puede cambiar la configuración.',
+      );
+    });
+
+    it('clears the server message as soon as the admin edits the value again', async () => {
+      trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+      type(trustedDevicesInput(), '4');
+      await submit();
+
+      type(trustedDevicesInput(), '3');
+
+      expect(group().textContent).not.toContain('El servidor no aceptó este valor.');
+    });
+
+    it('reports a partial save when the settings are saved but the maximum is rejected', async () => {
+      trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
+      choose(selects()[3], 'en-US');
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+
+      expect(toast.warning).toHaveBeenCalled();
+      expect(group().textContent).toContain('El servidor no aceptó este valor.');
+    });
+
+    it('shows the generic message and keeps the value when the server fails unexpectedly', async () => {
+      trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+
+      expect(trustedDevicesInput().value).toBe('4');
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBe('true');
+      expect(group().textContent).toContain('No se pudo guardar este valor.');
+    });
+
+    it('keeps the maximum saved when another setting is rejected while it is applied', async () => {
+      const applied = settings.update.bind(settings);
+      settings.update = <K extends SystemSettingKey>(
+        key: K,
+        value: SystemSettingValueMap[K],
+      ): Observable<TypedSystemSetting<K>> =>
+        key === 'SYS-02'
+          ? throwError(() => new HttpErrorResponse({ status: 400 }))
+          : applied(key, value);
+      choose(selects()[1], 'UTC');
+      type(trustedDevicesInput(), '4');
+
+      await submit();
+      button('Aplicar a toda la plataforma').click();
+      await settle();
+
+      expect(trustedUpdate.mock.calls).toEqual([[4]]);
+      expect(trustedDevicesInput().value).toBe('4');
+      expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
+      expect(toast.warning).toHaveBeenCalled();
+    });
+
+    it('drops the edit and its problem when the changes are discarded', () => {
+      type(trustedDevicesInput(), '11');
+      leave(trustedDevicesInput());
+
+      button('Descartar cambios').click();
+      fixture.detectChanges();
+
+      expect(trustedDevicesInput().value).toBe('5');
+      expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+
+    it('holds a navigation back while the maximum has unsaved changes', () => {
+      type(trustedDevicesInput(), '3');
+
+      expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
+    });
+
+    it('follows the draft in the preview, and shows a dash while it is not valid', () => {
+      type(trustedDevicesInput(), '7');
+      expect(summary()).toContain('Dispositivos de confianza Hasta 7 por usuario');
+
+      type(trustedDevicesInput(), '11');
+      expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
+    });
+
+    it('offers to retry inside its group when it cannot be loaded, and the rest still works', () => {
+      trustedStored.set(undefined);
+      fixture.detectChanges();
+
+      expect(group().textContent).toContain(
+        'No se pudo cargar el máximo de dispositivos de confianza.',
+      );
+      expect(selects().length).toBe(4);
+      expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
+
+      button('Reintentar').click();
+      expect(trustedReload).toHaveBeenCalled();
+    });
+  });
+
   describe('help', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(
@@ -711,16 +971,23 @@ describe('SystemSettingsPageComponent', () => {
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
         'h-settings-git-link',
+        'h-settings-trusted-devices',
         'h-settings-region',
         'h-settings-formats',
         'h-settings-reports',
       ]);
 
       for (const group of groups) {
-        const heading = element.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+        const labelledBy = group.getAttribute('aria-labelledby');
+        const heading = element.querySelector(`#${labelledBy}`);
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
-        expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+        // The trusted devices group has no help yet: the person writes each definition.
+        if (labelledBy === 'h-settings-trusted-devices') {
+          expect(heading?.nextElementSibling).toBeNull();
+        } else {
+          expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+        }
       }
     });
 
@@ -796,6 +1063,14 @@ describe('SystemSettingsPageComponent', () => {
       'admin.settings.errors.network',
     );
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+
+  it('falls back to the generic message for a status without its own message', () => {
+    for (const status of [404, 409, 500]) {
+      expect(saveErrorKey(new HttpErrorResponse({ status }))).toBe(
+        'admin.settings.errors.unexpected',
+      );
+    }
   });
 
   describe('parameter creation drawer integration', () => {
