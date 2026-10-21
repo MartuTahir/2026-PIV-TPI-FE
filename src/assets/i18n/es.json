@@ -2298,7 +2298,8 @@
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos.",
         "deleteTitle": "No se pudo dar de baja la insignia",
         "deleteGeneric": "Algo falló al dar de baja la insignia. Intentá nuevamente en unos segundos.",
-        "notFound": "La insignia ya no está en el catálogo: se recargó la lista."
+        "notFound": "La insignia ya no está en el catálogo: se recargó la lista.",
+        "notFoundTitle": "La insignia ya no está en el catálogo"
       },
       "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",

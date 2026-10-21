@@ -179,7 +179,7 @@
     <generic-callout
       id="badge-remove-error"
       tone="danger"
-      [title]="'badges.catalog.errors.deleteTitle' | t"
+      [title]="removeErrorTitle() | t"
     >
       <p>{{ key | t }}</p>
     </generic-callout>
@@ -225,8 +225,8 @@
               }
             </div>
             @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER') {
-              @if (isBadgeEditable(i)) {
-                <div class="catalog-card-actions">
+              <div class="catalog-card-actions">
+                @if (isBadgeEditable(i)) {
                   <generic-button
                     variant="ghost"
                     size="sm"
@@ -237,18 +237,21 @@
                   >
                     {{ 'badges.catalog.edit' | t }}
                   </generic-button>
-                  <generic-button
-                    variant="danger"
-                    size="sm"
-                    class="catalog-card-delete"
-                    [disabled]="saving() || deleting()"
-                    [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
-                    (click)="askRemove(i)"
-                  >
-                    {{ 'badges.catalog.delete' | t }}
-                  </generic-button>
-                </div>
-              } @else {
+                }
+                <!-- The removal does not need the rule: a badge that cannot be edited can still
+                     be given back. -->
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  class="catalog-card-delete"
+                  [disabled]="saving() || deleting()"
+                  [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
+                  (click)="askRemove(i)"
+                >
+                  {{ 'badges.catalog.delete' | t }}
+                </generic-button>
+              </div>
+              @if (!isBadgeEditable(i)) {
                 <!-- Visible text, not the label of a disabled button: a screen reader never reaches
                      a disabled button, so the reason would be lost. -->
                 <generic-text class="catalog-card-note" [muted]="true">

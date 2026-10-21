@@ -711,6 +711,26 @@ describe('BadgesCatalogPageComponent', () => {
       );
     });
 
+    it('offers Remove on a badge that cannot be edited, because the removal does not need the rule', async () => {
+      const withoutCriterion: BadgeCatalog = {
+        ...TEACHER_BADGE,
+        badgeId: 'b-21',
+        name: 'Sin criterio',
+        criterion: undefined,
+        valueCriterion: undefined,
+      };
+      await open([withoutCriterion]);
+
+      // The badge cannot be edited (its rule is missing) but it can still be given back.
+      expect(harness.routeNativeElement!.querySelectorAll('.catalog-card-edit')).toHaveLength(0);
+      expect(harness.routeNativeElement!.textContent).toContain('No se puede editar');
+      const buttons = deleteButtons();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Dar de baja la insignia Sin criterio',
+      );
+    });
+
     it('asks for confirmation before removing, and cancelling sends nothing', async () => {
       const comp = await open([TEACHER_BADGE]);
 

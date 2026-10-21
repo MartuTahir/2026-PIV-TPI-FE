@@ -2298,7 +2298,8 @@
         "generic": "Something went wrong while creating the badge. Try again in a few seconds.",
         "deleteTitle": "The badge could not be removed",
         "deleteGeneric": "Something went wrong while removing the badge. Try again in a few seconds.",
-        "notFound": "The badge is no longer in the catalog: the list was reloaded."
+        "notFound": "The badge is no longer in the catalog: the list was reloaded.",
+        "notFoundTitle": "The badge is no longer in the catalog"
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",

@@ -63,7 +63,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 /** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
-function removeErrorKey(err: unknown): string {
+function removeErrorMessageKey(err: unknown): string {
   if (err instanceof BadgesApiError) {
     if (
       err.status === 403 ||
@@ -367,6 +367,15 @@ export class BadgesCatalogPageComponent {
   protected readonly deleting = signal(false);
   /** i18n key of the last removal error, shown in a danger callout above the catalog. */
   protected readonly removeErrorKey = signal<string | null>(null);
+  /**
+   * Title of that callout: a badge that is already gone was not left in place, so it does not
+   * say that the removal failed.
+   */
+  protected readonly removeErrorTitle = computed(() =>
+    this.removeErrorKey() === 'badges.catalog.errors.notFound'
+      ? 'badges.catalog.errors.notFoundTitle'
+      : 'badges.catalog.errors.deleteTitle',
+  );
 
   /** Opens the confirmation for a badge of the course (only TEACHER badges show the action). */
   protected askRemove(badge: BadgeCatalog): void {
@@ -391,12 +400,28 @@ export class BadgesCatalogPageComponent {
       error: (err: unknown) => {
         this.deleting.set(false);
         this.removing.set(null);
-        this.removeErrorKey.set(removeErrorKey(err));
+        this.removeErrorKey.set(removeErrorMessageKey(err));
         // A 404 means the badge is already gone (another tab, another teacher): the catalog
         // reloads so the card disappears instead of staying there failing on every retry.
         if (isNotFound(err)) this.load();
+        this.showRemoveError();
       },
     });
+  }
+
+  /**
+   * Brings the error callout into view: it sits above the catalog, which can be long enough
+   * for the notice to land off screen.
+   */
+  private showRemoveError(): void {
+    afterNextRender(
+      () => {
+        document
+          .getElementById('badge-remove-error')
+          ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected cancelRemove(): void {

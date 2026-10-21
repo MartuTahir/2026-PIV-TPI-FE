@@ -114,14 +114,16 @@ sistema (fijas) y las que arma el profesor. El profesor dueño puede **crear**, 
 **dar de baja** las suyas; las del sistema (DEC-006) no muestran ninguna acción.
 
 - **Lectura**: `HttpBadgesAdapter.getCatalog(courseCohortId)` (`GET /roadmap/courses/:id/badges`),
-  consumido con `rxResource` en la página; el catálogo se recarga tras cada alta/edición/baja.
+  leído por `load()` en la página; el catálogo se recarga tras cada alta/edición/baja.
 - **Alta / edición**: `create`/`update` (`POST`/`PUT`), con el formulario en un modal. Un nombre
   repetido responde 409 y el formulario queda abierto con el motivo.
 - **Baja (T-30.2)**: `remove` (`DELETE /roadmap/courses/:id/badges/:badgeId`) dispara una
   **baja lógica** (DEC-005): la insignia deja de ofrecerse, pero el alumno que ya la ganó la
   sigue viendo en su perfil. La confirmación usa `GenericConfirmModal` con `destructive`; un
-  403 muestra el mensaje de permisos y un fallo inesperado el genérico de baja. El detalle del
-  back (endpoint, baja lógica y por qué sobrevive la ya otorgada) está en
+  403 muestra el mensaje de permisos, un 404 (la insignia ya no está) recarga el catálogo y un
+  fallo inesperado el genérico de baja. La baja no depende de la regla: una insignia que no se
+  puede editar (le falta el criterio) se puede igual dar de baja. El detalle del back (endpoint,
+  baja lógica y por qué sobrevive la ya otorgada) está en
   `tpi-roadmap/docs/T-30-2-BAJA-INSIGNIA.md`.
 
 ## Estilos
