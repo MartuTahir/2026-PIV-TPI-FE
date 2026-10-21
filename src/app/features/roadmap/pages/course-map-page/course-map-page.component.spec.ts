@@ -393,16 +393,22 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
   it('handles connect mode and validates connections with canConnect', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
-    const s1Nodes = component.sections()[0].activities.map(a => a.id);
-    const s2Nodes = component.sections()[1].activities.map(a => a.id);
-    const src = s1Nodes[0];
-    const dst = s2Nodes[0];
+    const [firstSection, secondSection] = component.sections();
+    if (!firstSection || !secondSection) throw new Error('seed without two sections');
+    const [src, chained] = firstSection.activities;
 
-    expect(component.canConnect(src, src)).toBe(false);
-    expect(component.canConnect(src, dst)).toBe(true);
-    component.select(src);
+    // Self-connections and the seed's own linear chain are rejected...
+    expect(component.canConnect(src.id, src.id)).toBe(false);
+    expect(component.canConnect(src.id, chained.id)).toBe(false);
+    // ...while a pair with no existing edge (the last node of one unit to the
+    // first node of the next unit) is connectable.
+    const crossSrc = firstSection.activities.at(-1)?.id ?? '';
+    const crossDst = secondSection.activities[0]?.id ?? '';
+    expect(component.canConnect(crossSrc, crossDst)).toBe(true);
+
+    component.select(src.id);
     component.startConnectMode();
-    expect(component.connectSourceId()).toBe(src);
+    expect(component.connectSourceId()).toBe(src.id);
 
     component.cancelConnectMode();
     expect(component.connectSourceId()).toBeNull();

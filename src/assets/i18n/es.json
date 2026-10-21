@@ -7553,7 +7553,19 @@
       "retry": "Reintentar",
       "emptyTitle": "Todavía no estás en ningún curso",
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
-      "choose": "Elegí un curso para ver su ranking."
+      "choose": "Elegí un curso para ver su ranking.",
+      "viewRanking": "Ver ranking",
+      "studentsCount": "{{ count }} estudiantes",
+      "searchLabel": "Buscar cursos",
+      "searchPlaceholder": "Filtrar por nombre o comisión...",
+      "sortLabel": "Ordenar por",
+      "showArchived": "Mostrar cursos archivados",
+      "emptySearchTitle": "Sin coincidencias",
+      "emptySearchBody": "No encontramos cursos con ese criterio.",
+      "clearSearch": "Limpiar búsqueda",
+      "sortYearDesc": "Año más reciente",
+      "sortName": "Nombre (A-Z)",
+      "noYear": "Otros"
     },
     "page": {
       "title": "Ranking",
@@ -7654,7 +7666,60 @@
       "group": {
         "label": "Comisión",
         "all": "Todo el curso"
-      }
+      },
+      "view": {
+        "label": "Modo de vista",
+        "cards": "Tarjetas",
+        "list": "Tabla"
+      },
+      "filter": {
+        "searchPlaceholder": "Buscar estudiante o legajo...",
+        "searchLabel": "Buscar estudiante",
+        "standingLabel": "Estado",
+        "standingAll": "Todos los estados",
+        "standingPromo": "Promocionados",
+        "standingRegular": "Regulares",
+        "standingRisk": "En riesgo"
+      },
+      "emptyFiltered": {
+        "title": "No se encontraron estudiantes",
+        "description": "Probá cambiando el término de búsqueda o el filtro de estado.",
+        "clear": "Limpiar filtros"
+      },
+      "topThree": {
+        "title": "Podio de honor",
+        "first": "1.º puesto · Oro",
+        "second": "2.º puesto · Plata",
+        "third": "3.º puesto · Bronce"
+      },
+      "card": {
+        "xp": "{{ xp }} XP",
+        "level": "Nivel {{ level }}",
+        "badges": "{{ count }} insignias",
+        "mandatory": "{{ pct }}% obligatorios",
+        "livesLost": "{{ count }} vidas perdidas",
+        "fileNumber": "Legajo {{ fileNumber }}",
+        "openDetail": "Ver detalle",
+        "medalGold": "Medalla de oro",
+        "medalSilver": "Medalla de plata",
+        "medalBronze": "Medalla de bronce"
+      },
+      "promoRequirement": "Requisito de promoción: Estar en P90, 100% de obligatorios aprobados y 0 vidas perdidas.",
+      "personalProgress": "Tu avance obligatorio: {{ pct }}% completado",
+      "scopeNearby": "Mi entorno cercano",
+      "howPromoSummaryBlock": "La promoción premia la consistencia académica: requiere ubicarse en el decil superior de XP (P90), aprobar todas las actividades obligatorias y no haber perdido vidas.",
+      "metricTooltip": {
+        "xp": "Puntos de experiencia acumulados por completar actividades y desafíos.",
+        "mandatory": "Porcentaje de actividades obligatorias del curso completadas.",
+        "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
+        "badges": "Insignias especiales obtenidas en el curso.",
+        "level": "Nivel alcanzado según la experiencia acumulada."
+      },
+      "scopeFull": "Ranking completo",
+      "zoneBadgePromo": "{{ count }} estudiantes destacados",
+      "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
+      "zoneBadgeRegular": "{{ count }} estudiantes",
+      "promoSummary": "Requisitos para acceder a la condición de promoción."
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -7704,6 +7769,14 @@
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"
+      }
+    },
+    "help": {
+      "promo": {
+        "title": "Requisitos de promoción",
+        "step1": "Ubicarse en el decil superior de XP del curso (zona P90).",
+        "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
+        "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }
     }
   },
@@ -12048,6 +12121,9 @@
       "name": "Nombre del grupo",
       "saving": "Guardando...",
       "save": "Guardar cambios"
+    },
+    "tabs": {
+      "ARCHIVED": "Archivados"
     }
   },
   "attemptLaunch": {
@@ -13367,7 +13443,15 @@
     },
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
-    "pageHeading": "Unidad del roadmap"
+    "pageHeading": "Unidad del roadmap",
+    "cameraModes": {
+      "third": "3ª Persona",
+      "first": "1ª Persona",
+      "free": "Libre"
+    },
+    "cameraLabel": "Cámara",
+    "castleBackWorlds": "Volver al Archipiélago",
+    "castleBackCourses": "Volver a Mis Cursos"
   },
   "roadmapLabels": {
     "biome": {
@@ -13590,8 +13674,12 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "courseOverviewSub": "Estructura del curso y grafo curricular",
+    "collapsedUnitPill": "＋{{ n }} nodos (Plegada)",
     "expandAll": "Expandir todo",
     "collapseAll": "Colapsar todo",
+    "cancelConnect": "Cancelar el modo conexión",
+    "closePanel": "Cerrar el panel",
     "mapOf": "Mapa de {{ name }}",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
@@ -13645,7 +13733,25 @@
     "edgeType": "Tipo de relación",
     "edgeLabel": "Etiqueta",
     "shortcuts": "Atajos de teclado",
-    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom"
+    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom",
+    "viewPath": "Camino de aprendizaje",
+    "viewGraph": "Grafo de autor",
+    "nextStepTitle": "Tu próximo paso",
+    "continueButton": "Continuar",
+    "startActivity": "Iniciar actividad",
+    "statusLocked": "Bloqueado",
+    "statusAvailable": "Disponible",
+    "statusInProgress": "En curso",
+    "statusCompleted": "Completado",
+    "requiresPrefix": "Requiere:",
+    "emptyUnitNotice": "Sin nodos todavía",
+    "emptyUnitStudent": "Aún no empezaste esta unidad · Empezar",
+    "shortcutsButton": "Atajos de teclado",
+    "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
+    "legendMandatory": "Obligatoria",
+    "legendRecommended": "Recomendada",
+    "nodesBadgeLabel": "{{ n }} nodos",
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -16011,5 +16117,9 @@
       "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
       "retry": "Reintentar verificación"
     }
+  },
+  "npcDialogue": {
+    "talkWith": "Charla con {{ name }}",
+    "close": "Esc ✕"
   }
 }
