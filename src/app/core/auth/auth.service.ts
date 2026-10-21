@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
@@ -48,6 +48,8 @@ import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { isPlatformNamespace } from './auth-navigation.util';
 
+import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
+
 interface CurrentUser {
   id: string;
   email: string;
@@ -73,6 +75,7 @@ export class AuthService {
   private readonly userCapabilities = inject(UserCapabilitiesService);
   private readonly organizationStorage = inject(OrganizationScopedStorageService);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -86,6 +89,9 @@ export class AuthService {
     this.tokenStore.registerRemoteSessionCleanup(() =>
       this.clearLocalSession({ broadcast: false }),
     );
+    // Follows the session subject, including a logout broadcast from another tab, so no
+    // student-scoped hand-over state survives an auth boundary.
+    effect(() => this.launchHandoff.bindSession(this.tokenStore.userId()));
   }
 
   /**
@@ -213,6 +219,7 @@ export class AuthService {
     this.userCapabilities.clearSession();
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }
 
@@ -398,6 +405,7 @@ export class AuthService {
       legajo: me.legajo ?? null,
       avatarUrl: me.avatarUrl ?? null,
     });
+    this.launchHandoff.bindSession(me.id);
     this.applyRoleAppearance(me.role);
   }
 

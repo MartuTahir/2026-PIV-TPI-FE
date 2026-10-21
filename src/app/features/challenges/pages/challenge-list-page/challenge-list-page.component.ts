@@ -72,6 +72,7 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Rows per catalog page; the side panel height is sized for it. */
 const CATALOG_PAGE_SIZE = 5;
@@ -89,6 +90,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericEmptyState,
     GenericCallout,
     GenericButton,

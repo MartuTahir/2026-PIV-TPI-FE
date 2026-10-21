@@ -74,6 +74,41 @@ describe('contributionCap (D6)', () => {
   });
 });
 
+describe('contributionCap by available balance (Task-11814)', () => {
+  it('is the lowest of the goal rule and the available balance', () => {
+    expect(contributionCap(freeGoal(), 94)).toBe(94);
+    expect(contributionCap(freeGoal(), 500)).toBe(200);
+  });
+
+  it('floors a fractional balance to whole coins', () => {
+    expect(contributionCap(freeGoal(), 94.9)).toBe(94);
+  });
+
+  it('is zero without balance', () => {
+    expect(contributionCap(freeGoal(), 0)).toBe(0);
+  });
+
+  it('ignores an unknown balance, as before', () => {
+    expect(contributionCap(freeGoal(), null)).toBe(200);
+    expect(contributionCap(freeGoal(), undefined)).toBe(200);
+  });
+});
+
+describe('clampContribution by available balance (Task-11814)', () => {
+  it('lowers an amount above the balance to the balance', () => {
+    expect(clampContribution('200', freeGoal(), 94)).toEqual({ amount: 94, clamped: true });
+  });
+
+  it('keeps an amount within the balance', () => {
+    expect(clampContribution('90', freeGoal(), 94)).toEqual({ amount: 90, clamped: false });
+  });
+
+  it('does not limit by balance when it is unknown', () => {
+    expect(clampContribution('200', freeGoal(), null)).toEqual({ amount: 200, clamped: false });
+    expect(clampContribution('200', freeGoal())).toEqual({ amount: 200, clamped: false });
+  });
+});
+
 describe('clampContribution', () => {
   it('keeps an amount within the cap', () => {
     expect(clampContribution('120', freeGoal())).toEqual({ amount: 120, clamped: false });
@@ -171,5 +206,63 @@ describe('contributionBlockReason', () => {
       contributionBlockReason(freeGoal({}, { confirmedAmount: 200, remainingAllowance: 0 })),
     ).toBe('maxReached');
     expect(contributionBlockReason(freeGoal({}, { remainingAllowance: 0 }))).toBe('goalCommitted');
+  });
+
+  describe('insufficientBalance (Task-11814)', () => {
+    it('blocks a free goal when the balance is zero', () => {
+      expect(contributionBlockReason(freeGoal(), 0)).toBe('insufficientBalance');
+    });
+
+    it('blocks a free first contribution when the balance is below the minimum', () => {
+      expect(contributionBlockReason(freeGoal(), 19)).toBe('insufficientBalance');
+    });
+
+    it('does not block when the balance just reaches the minimum', () => {
+      expect(contributionBlockReason(freeGoal(), 20)).toBeNull();
+    });
+
+    it('does not apply the minimum once the student contributed', () => {
+      expect(contributionBlockReason(freeGoal({}, { confirmedAmount: 30 }), 5)).toBeNull();
+    });
+
+    it('still blocks a student who already contributed when the balance is zero', () => {
+      const contributed = freeGoal({}, { confirmedAmount: 30, remainingAllowance: 170 });
+      expect(contributionBlockReason(contributed, 0)).toBe('insufficientBalance');
+      expect(contributionBlockReason(contributed, 1)).toBeNull();
+    });
+
+    it('does not apply the minimum to the contribution that completes the goal', () => {
+      expect(
+        contributionBlockReason(freeGoal({ confirmedAmount: 990 }, { remainingAllowance: 10 }), 10),
+      ).toBeNull();
+    });
+
+    it('blocks a fixed goal when the balance is below the quota', () => {
+      expect(contributionBlockReason(fixedGoal(), 49)).toBe('insufficientBalance');
+    });
+
+    it('does not block a fixed goal when the balance just covers the quota', () => {
+      expect(contributionBlockReason(fixedGoal(), 50)).toBeNull();
+    });
+
+    it('blocks a fixed goal when the balance is below what is missing', () => {
+      const goal = fixedGoal({ confirmedAmount: 970 }, { remainingAllowance: 30 });
+      expect(contributionBlockReason(goal, 29)).toBe('insufficientBalance');
+      expect(contributionBlockReason(goal, 30)).toBeNull();
+    });
+
+    it('does not block when the balance is unknown', () => {
+      expect(contributionBlockReason(freeGoal(), null)).toBeNull();
+      expect(contributionBlockReason(freeGoal(), undefined)).toBeNull();
+      expect(contributionBlockReason(fixedGoal(), null)).toBeNull();
+    });
+
+    it('keeps the more specific reasons first', () => {
+      expect(contributionBlockReason(freeGoal({ status: 'FUNDED' }), 0)).toBe('notOpen');
+      expect(contributionBlockReason(freeGoal({}, { pendingAmount: 20 }), 0)).toBe('inFlight');
+      expect(
+        contributionBlockReason(freeGoal({}, { confirmedAmount: 200, remainingAllowance: 0 }), 0),
+      ).toBe('maxReached');
+    });
   });
 });

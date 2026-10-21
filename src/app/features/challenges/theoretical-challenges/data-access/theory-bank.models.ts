@@ -419,16 +419,123 @@ export interface TheoryItemRequest {
   /** Required by every type but `OPEN_ANSWER`, whose rubric is optional (HU13). */
   criterion?: unknown;
   /**
+   * HU51 (CI-66): the professor saw the impact and confirmed that the edit recalculates. Without it
+   * the backend rejects a recalculating edit with 428. It only authorizes: the backend classifies.
+   */
+  recalculationConfirmed?: boolean;
+  /** HU48/HU51: why the question changed, travels with the recalculation (optional, max 500). */
+  reason?: string;
+  /**
    * HU110: the categories of a new question. Only the creation reads it: an edit ignores it, and
    * the categories of an existing question change through their own endpoint, without a version.
    */
   categoryIds?: number[];
 }
 
+/** HU48: how the backend classified an edit. Only the backend decides it (CI-17). */
+export type EditClassification = 'ERRATUM' | 'RECALCULATION';
+
+/** HU51 (CI-72): a content the edit would recalculate, with its course and how many submissions. */
+export interface AffectedContent {
+  contentId: string;
+  /** The Cursos cohort of the content; null when its course is not identified. */
+  courseCohortId: string | null;
+  submissions: number;
+}
+
+/** HU51 (CA1): what an edit would change if saved, from `POST /items/{id}/impact`. Nothing is saved. */
+export interface TheoryItemImpact {
+  editClassification: EditClassification;
+  /** An estimate: the backend counts the real submissions when it saves. */
+  estimatedSubmissions: number;
+  /** Answers that would go back to the professor's correction queue. */
+  requeuedAnswers: number;
+  affectedContents: AffectedContent[];
+}
+
+/** HU51: a recalculating edit only saves with the professor's confirmation. */
+export function needsConfirmation(impact: TheoryItemImpact): boolean {
+  return impact.editClassification === 'RECALCULATION';
+}
+
+/** HU51: one recalculating question of a composition, with the submissions it recalculates. */
+export interface QuestionImpact {
+  label: string;
+  submissions: number;
+}
+
+/** HU51: what the confirmation shows, for one edit or for every edit a composition saves at once. */
+export interface ImpactSummary {
+  /**
+   * Submissions to recalculate. With several questions it adds up each question's count, so a submission
+   * that answered two of them counts twice: it is recalculated once per question.
+   */
+  submissions: number;
+  requeuedAnswers: number;
+  /** Each content once, most affected first; with several questions its count is also per question. */
+  contents: AffectedContent[];
+  /** The recalculating questions, each with its own count; one entry when a single question is edited. */
+  questions: QuestionImpact[];
+}
+
+/**
+ * HU51: adds up the impact of the recalculating edits; errata are left out, they change no grade.
+ * @param impacts the impact of each edit
+ * @param labels how each edit is named, in the same order as `impacts` (for the per-question detail)
+ * @returns the totals, the affected contents merged by content and the per-question detail
+ */
+export function summarizeImpacts(
+  impacts: readonly TheoryItemImpact[],
+  labels: readonly string[] = [],
+): ImpactSummary {
+  const questions = impacts.flatMap((impact, index): QuestionImpact[] =>
+    needsConfirmation(impact)
+      ? [{ label: labels[index] ?? '', submissions: impact.estimatedSubmissions }]
+      : [],
+  );
+  const recalculating = impacts.filter(needsConfirmation);
+  const byContent = new Map<string, AffectedContent>();
+  for (const content of recalculating.flatMap(impact => impact.affectedContents)) {
+    const known = byContent.get(content.contentId);
+    byContent.set(content.contentId, {
+      ...content,
+      submissions: (known?.submissions ?? 0) + content.submissions,
+    });
+  }
+  return {
+    submissions: recalculating.reduce((total, impact) => total + impact.estimatedSubmissions, 0),
+    requeuedAnswers: recalculating.reduce((total, impact) => total + impact.requeuedAnswers, 0),
+    contents: [...byContent.values()].sort((a, b) => b.submissions - a.submissions),
+    questions,
+  };
+}
+
 /**
  * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
  */
 export type FieldErrors = Record<string, string>;
+
+/**
+ * HU51: request fields the question form has no input for: the reason and the confirmation of a recalculation
+ * (asked in the confirmation dialog, already closed when the save fails) and the course of a composition.
+ */
+export const REQUEST_LEVEL_FIELDS: readonly string[] = [
+  'reason',
+  'recalculation_confirmed',
+  'course_cohort_id',
+];
+
+/**
+ * HU51: the messages of the fields the question form cannot show, so the page puts them in its general
+ * message instead of leaving the failure unexplained (the global toast is off for these requests).
+ * @param fieldErrors the parsed field errors
+ * @returns their messages, in the order of {@link REQUEST_LEVEL_FIELDS}
+ */
+export function requestLevelErrors(fieldErrors: FieldErrors): string[] {
+  return REQUEST_LEVEL_FIELDS.map(field => fieldErrors[field]).filter(
+    (message): message is string => Boolean(message),
+  );
+}
 
 /**
  * Backend API error response format.
@@ -509,6 +616,11 @@ export const ERROR_CODES: readonly string[] = [
   'item.payload.drag_and_drop_image.image_url_invalid',
   'item.edit.option_id_reused',
   'item.edit.teacher_review_in_immediate_content',
+  'item.edit.course_archived',
+  'item.edit.recalculation_confirmation_required',
+  'item.reason.too_long',
+  'content.course_cohort.not_member',
+  'content.course_cohort.mismatch',
   'item.payload.colliding_keys',
   'item.criterion.colliding_keys',
   'item.payload.option_ids.must_be_text',

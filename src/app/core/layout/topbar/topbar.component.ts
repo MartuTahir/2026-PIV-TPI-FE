@@ -10,20 +10,21 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
   GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
   GenericPopover,
-  ThemeService,
+  GenericTopbar,
 } from '@2026-p4-fe/ui';
 
+import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import {
@@ -38,7 +39,8 @@ import { ChatUnreadPollingService } from '../../../features/chat/data-access/cha
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
-import { TopbarSlotService } from './topbar-slot.service';
+import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -51,25 +53,27 @@ export interface TopbarUser {
 }
 
 /**
- * Top bar of the shell: brand (only where the rail is hidden), notifications and the
+ * Top bar of the shell: the breadcrumb from `BreadcrumbService`, notifications and the
  * account menu with the appearance switches, language and sign out.
  */
 @Component({
   selector: 'app-topbar',
   standalone: true,
   imports: [
-    NgTemplateOutlet,
     RouterLink,
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
+    GenericBreadcrumb,
     GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
     GenericPopover,
+    GenericTopbar,
     AccountPreferencesComponent,
     NotificationBellComponent,
     NoticeDotComponent,
+    OrganizationBrandComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,9 +85,9 @@ export interface TopbarUser {
   },
 })
 export class TopbarComponent {
-  private readonly themeService = inject(ThemeService);
-  /** Content the current page placed at the start of the bar. */
-  protected readonly slot = inject(TopbarSlotService);
+  protected readonly breadcrumb = inject(BreadcrumbService);
+  /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
@@ -147,7 +151,6 @@ export class TopbarComponent {
   protected readonly menuOpen = signal(false);
   /** Open while the user confirms signing out from the account menu. */
   protected readonly signOutConfirmOpen = signal(false);
-  protected readonly theme = this.themeService.theme;
 
   protected readonly fullName = computed(() => {
     const user = this.user();
@@ -206,8 +209,8 @@ export class TopbarComponent {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
   }
 
-  protected toggleTheme(): void {
-    this.themeService.set(this.theme() === 'dark' ? 'light' : 'dark');
+  protected goHome(): void {
+    void this.router.navigateByUrl(this.homePath());
   }
 
   /** Falls back to the initials, and asks once for a fresh url in case this one expired. */

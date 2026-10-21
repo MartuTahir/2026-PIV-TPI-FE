@@ -57,8 +57,14 @@ function normalize(text: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="ranking" [attr.aria-label]="'courses.attendance.ranking.aria' | t">
+      @let loadingRanking = ranking.isLoading() && !ranking.value();
+      <p class="tpi-sr-only" role="status">
+        {{ loadingRanking ? ('courses.attendance.loading' | t) : '' }}
+      </p>
       @if (ranking.isLoading() && !ranking.value()) {
-        <generic-skeleton variant="card" />
+        <div class="loading">
+          <generic-skeleton variant="card" aria-hidden="true" />
+        </div>
       } @else if (ranking.error()) {
         <generic-callout tone="danger" [title]="'courses.attendance.ranking.loadError' | t">
           <generic-button variant="secondary" size="sm" (click)="ranking.reload()">
@@ -133,6 +139,10 @@ function normalize(text: string): string {
     </section>
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .ranking {
       display: grid;
       gap: var(--page-gap);

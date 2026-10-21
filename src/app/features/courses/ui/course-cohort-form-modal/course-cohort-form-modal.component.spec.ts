@@ -179,6 +179,18 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.startDateError()).toBe('La fecha de inicio no puede ser anterior a hoy.');
   });
 
+  it('says the field errors in one polite region, not one alert per field', () => {
+    component.startDate.set('2020-01-01');
+    component.endDate.set('2019-01-01');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    expect(summary?.textContent).toContain('La fecha de inicio no puede ser anterior a hoy.');
+    expect(summary?.textContent).toContain(component.endDateError());
+  });
+
   it('blocks nextStep and direct jump to step 2 when dates are invalid in step 1', () => {
     component.selectCourseBase(MOCK_COURSE_BASES[0]);
     component.currentStep.set(1);

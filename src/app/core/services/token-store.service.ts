@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { MeResponse, Role, SessionClaims } from '../models/auth.model';
@@ -88,6 +88,9 @@ export class TokenStoreService {
       if (event.data === SESSION_CLEARED) this.clearRemote();
       if (this.isSessionChangedMessage(event.data)) this.handleRemoteSessionChange(event.data);
     });
+    // The root injector lives as long as the tab, so this only matters for injectors that are
+    // destroyed (TestBed): a leaked channel keeps receiving the logouts of unrelated instances.
+    inject(DestroyRef).onDestroy(() => this.channel?.close());
   }
 
   /** Registers auth-layer cleanup for remote session changes, including timers. */

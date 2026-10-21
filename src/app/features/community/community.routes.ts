@@ -1,5 +1,7 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
+import { I18nPort } from '../../core/i18n';
 import { communityAccessGuard } from './data-access/community-access.guard';
 import { CommunityAccessDeniedPageComponent } from './pages/community-access-denied-page/community-access-denied-page.component';
 import { CommunityPageComponent } from './pages/community-page/community-page.component';
@@ -10,11 +12,35 @@ import { CommunityPageComponent } from './pages/community-page/community-page.co
 export const COMMUNITY_ROUTES: Routes = [
   {
     path: '',
+    title: () => inject(I18nPort).t('community.title'),
     canActivate: [communityAccessGuard],
     component: CommunityPageComponent,
   },
   {
+    // Moderation tray of the cohort. The access guard fills the community store with the
+    // caller's permissions; the page itself explains when the caller may not moderate,
+    // so there is no second guard hiding it behind a redirect that never says why.
+    path: 'moderation',
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/moderation-page/moderation-page.component').then(
+        m => m.ModerationPageComponent,
+      ),
+  },
+  {
+    // Moderators panel: assign, revoke and history. Like the tray, the page explains a
+    // missing `canAssignModerators` itself instead of redirecting.
+    path: 'moderators',
+    title: () => inject(I18nPort).t('community.moderators.page.title'),
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/moderators-page/moderators-page.component').then(
+        m => m.ModeratorsPageComponent,
+      ),
+  },
+  {
     path: 'access-denied',
+    title: () => inject(I18nPort).t('courses.accessDenied.title'),
     component: CommunityAccessDeniedPageComponent,
   },
 ];

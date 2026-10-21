@@ -113,28 +113,39 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
   });
 
-  it('shows the loading spinner', () => {
+  it('shows the page loading state', () => {
     service.loading.set(true);
     fixture.detectChanges();
-    expect(compiled.querySelector('generic-spinner')).toBeTruthy();
+    expect(compiled.querySelector('generic-page-loading')).toBeTruthy();
+  });
+
+  it('announces the loading state with an h2 outside the aria-live main', () => {
+    service.loading.set(true);
+    fixture.detectChanges();
+
+    const pageLoading = compiled.querySelector('generic-page-loading');
+    expect(pageLoading?.querySelector('[role="heading"][aria-level="2"]')).toBeTruthy();
+    expect(pageLoading?.querySelector('[role="heading"][aria-level="1"]')).toBeNull();
+    expect(pageLoading?.closest('[aria-live]')).toBeNull();
+    expect(compiled.querySelector('.detail-body .section-detail')).toBeNull();
+  });
+
+  it('keeps the page loading live region mounted after the load ends', () => {
+    service.loading.set(true);
+    fixture.detectChanges();
+    const pageLoading = compiled.querySelector('generic-page-loading');
+
+    service.loading.set(false);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('generic-page-loading')).toBe(pageLoading);
+    expect(pageLoading?.querySelector('[role="heading"]')).toBeNull();
   });
 
   it('shows the error callout with retry', () => {
     service.error.set(new Error('boom'));
     fixture.detectChanges();
     expect(compiled.querySelector('generic-callout[tone="red"]')).toBeTruthy();
-  });
-
-  it('navigates back to the sections list', () => {
-    const router = TestBed.inject(Router);
-    let navigated: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      navigated = [...commands];
-      return Promise.resolve(true);
-    };
-
-    component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {

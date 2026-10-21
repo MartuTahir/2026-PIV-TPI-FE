@@ -8,7 +8,6 @@ import {
   GenericCard,
   GenericInput,
   GenericProgress,
-  GenericSpinner,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -49,7 +48,6 @@ const PASSWORD_STRENGTH_LABELS = ['Muy débil', 'Débil', 'Regular', 'Buena', 'F
     GenericCard,
     GenericInput,
     GenericProgress,
-    GenericSpinner,
     GenericText,
     GenericTitle,
   ],

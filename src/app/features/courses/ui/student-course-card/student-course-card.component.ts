@@ -57,12 +57,31 @@ export class StudentCourseCardComponent {
   readonly course = input.required<StudentCourse>();
   readonly view = input<ViewMode>('cards');
   readonly enterLabel = input.required<string>();
+  readonly opensAdventure = input(false);
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
   private readonly i18n = inject(I18nPort);
+
+  /** The whole card opens the chosen mode, except clicks on its own controls. */
+  protected onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (
+      target?.closest(
+        'a, button, generic-button, input, select, textarea, [role="dialog"], app-external-groups-panel',
+      )
+    ) {
+      return;
+    }
+    const id = this.course().id;
+    if (this.opensAdventure()) {
+      this.openRoadmap.emit(id);
+    } else {
+      this.opened.emit(id);
+    }
+  }
 
   protected readonly modalityLabel = computed(() => {
     this.i18n.lang();

@@ -18,9 +18,9 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
+  GenericSearchField,
   GenericSkeleton,
   GenericStat,
   GenericTabItem,
@@ -79,8 +79,8 @@ interface PollKey {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericSearchField,
     GenericSelect,
+    GenericSearchField,
     GenericSkeleton,
     GenericStat,
     GenericTabs,
@@ -92,10 +92,17 @@ interface PollKey {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @let loadingDetail = detail.isLoading() && !detail.value();
+    <p class="tpi-sr-only" role="status">
+      {{ loadingDetail ? ('courses.attendance.loading' | t) : '' }}
+    </p>
     @if (detail.isLoading() && !detail.value()) {
-      <generic-skeleton variant="card" />
+      <div class="loading">
+        <generic-skeleton variant="card" aria-hidden="true" />
+      </div>
     } @else if (detail.error() || !detail.value()) {
       <generic-empty-state
+        role="status"
         [title]="'courses.attendance.qr.loadErrorTitle' | t"
         [description]="'courses.attendance.qr.loadErrorBody' | t"
       >
@@ -310,6 +317,10 @@ interface PollKey {
     }
   `,
   styles: `
+    .loading {
+      display: grid;
+    }
+
     .qr {
       display: flex;
       flex-direction: column;

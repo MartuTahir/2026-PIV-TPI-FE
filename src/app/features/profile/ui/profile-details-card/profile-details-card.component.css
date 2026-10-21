@@ -104,27 +104,42 @@
   border-color: var(--accent-danger);
 }
 
-.select-wrap {
-  position: relative;
+/*
+ * The kit's select (country, time zone) drawn like the native fields next to it: the same
+ * label, the same control height and font, so a row of fields lines up. The kit sets a fixed
+ * 38px height and a smaller label, and keeps room under the field for an error or a hint
+ * that these two never show.
+ *
+ * TODO(ui-kit#194): this reaches into the kit's internal classes (.tpi-field, .tpi-control,
+ * .tpi-messages), so a kit upgrade that renames them breaks it silently. Drop the whole block
+ * once GenericSelect has a size/label API that matches a form field. The card spec "still draws
+ * the classes the card restyles" fails if the kit renames them.
+ */
+.kit-select ::ng-deep .tpi-field {
+  gap: var(--space-2);
 }
 
-.select-wrap .control {
-  appearance: none;
-  padding-right: var(--space-6);
-  cursor: pointer;
+.kit-select ::ng-deep .tpi-field > label {
+  font-family: var(--font-arcade);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
 }
 
-.select-wrap::after {
-  content: '';
-  position: absolute;
-  right: 0.8rem;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--text-muted);
-  border-bottom: 2px solid var(--text-muted);
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
+.kit-select ::ng-deep .tpi-control {
+  height: auto;
+  width: 100%;
+  background: color-mix(in srgb, var(--bg-app) 80%, transparent);
+  border: var(--border-width) solid var(--border-subtle);
+  color: var(--tpi-text);
+  font-family: var(--font-arcade);
+  font-size: var(--fs-title-3);
+  line-height: normal;
+  padding: var(--space-2) var(--space-3);
+}
+
+.kit-select ::ng-deep .tpi-messages:empty {
+  display: none;
 }
 
 .error {
@@ -146,8 +161,7 @@
 }
 
 /* Each fact as wide as its text, with the same gap between all of them; wraps when it runs out of room. */
-.details-rows,
-.social-list {
+.details-rows {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-6);
@@ -155,6 +169,26 @@
 
   /* The profile facts and the networks spread across the whole row, lined up the same way. */
   justify-content: space-between;
+}
+
+/* The networks sit in four equal columns, each one starting at the left of its column. */
+.social-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+@media (width <= 56rem) {
+  .social-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 32rem) {
+  .social-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .visually-hidden {
@@ -258,11 +292,6 @@
   align-items: flex-end;
   justify-content: flex-end;
   gap: var(--space-3);
-}
-
-.extra {
-  font-weight: 400;
-  color: var(--tpi-text-secondary);
 }
 
 /* Every card action has the same fixed width: the widest label of the profile cards fits in it. */

@@ -283,3 +283,13 @@ export interface ManualNoticeResult {
   createdAt: string;
   replayed: boolean;
 }
+
+/** Chronological action performed by a student (Taiga #11597). */
+export interface StudentActionItem {
+  id: string;
+  action: string;
+  category: 'challenge' | 'gamification' | 'notice' | 'session';
+  badgeTone: 'primary' | 'success' | 'danger' | 'gold' | 'neutral';
+  timestamp?: string | null;
+  detail?: string;
+}

@@ -1,0 +1,72 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+
+import { HttpGenericService } from '../../../../../core/http';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+import { PARAMETERS_ENDPOINT } from '../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterMutationService } from '../../02-parameter-mutation/data-access/parameter-mutation.service';
+import { MAX_TRUSTED_DEVICES } from './system-settings-form';
+
+/** Registry key of the maximum of trusted devices, owned by Backoffice and read by Users (T01). */
+export const TRUSTED_DEVICES_PARAMETER_KEY = 'PAR-27';
+
+/** How many trusted devices each user can have (0 turns the feature off). */
+export interface TrustedDevicesSetting {
+  devices: number;
+}
+
+/**
+ * Reads the answer of `GET /backoffice/parameters/PAR-27` (`key`, `value`, plus metadata that is
+ * ignored). A value that is not a whole number from 0 to 10 throws, so the resource ends in error
+ * instead of showing a number the backend would never store.
+ */
+export function toTrustedDevicesSetting(raw: unknown): TrustedDevicesSetting {
+  const { value } = (raw ?? {}) as { value?: unknown };
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > MAX_TRUSTED_DEVICES
+  ) {
+    throw new Error(
+      `${TRUSTED_DEVICES_PARAMETER_KEY} answered a value outside 0..${MAX_TRUSTED_DEVICES}`,
+    );
+  }
+  return { devices: value };
+}
+
+/**
+ * Data access for the maximum of trusted devices (PAR-27). It is a global parameter, not a system
+ * setting (SYS), because Users (T01) reads it from the registry; the settings screen edits it
+ * beside the others. It reuses the parameter update, which versions the change and publishes it.
+ */
+@Injectable({ providedIn: 'root' })
+export class TrustedDevicesSettingsService {
+  private readonly http = inject(HttpGenericService);
+  private readonly mutation = inject(ParameterMutationService);
+
+  /** Skips the case converter like the rest of the parameters: only single-word fields are read. */
+  settingResource(): HttpResourceRef<TrustedDevicesSetting | undefined> {
+    return this.http.resource<TrustedDevicesSetting>(
+      () => ({
+        url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
+        context: skipCaseConversion(),
+      }),
+      { parse: toTrustedDevicesSetting },
+    );
+  }
+
+  /**
+   * Saves a new maximum (ADMIN only); 400 when it is outside 0..10.
+   *
+   * The backend validates the value before saving it, so a 2xx answer means the sent number is
+   * the one stored. The body is not read back: an unreadable 2xx must not fail a save that already
+   * happened. Concurrency is last-write-wins, because the PUT carries no expected version.
+   */
+  update(devices: number): Observable<TrustedDevicesSetting> {
+    return this.mutation
+      .update(TRUSTED_DEVICES_PARAMETER_KEY, { value: devices, reason: '' })
+      .pipe(map((): TrustedDevicesSetting => ({ devices })));
+  }
+}

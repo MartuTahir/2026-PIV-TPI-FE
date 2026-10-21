@@ -23,6 +23,7 @@ import {
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
+  GenericSkeleton,
   GenericSubtitle,
   GenericText,
   GenericTextarea,
@@ -89,6 +90,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericEmptyState,
     GenericInput,
     GenericSelect,
+    GenericSkeleton,
     GenericSubtitle,
     GenericText,
     GenericTextarea,
@@ -219,6 +221,14 @@ export class BadgesCatalogPageComponent {
   protected readonly needsValue = computed(() => {
     const c = this.criterion();
     return c !== null && CRITERIA_WITH_VALUE.has(c);
+  });
+  /**
+   * Hint of the "value" field: it says the unit where a bare number is ambiguous (T-73.6). The
+   * streak is measured in days; the other numeric criteria (XP, level) are counts and need none.
+   */
+  protected readonly valueHint = computed(() => {
+    this.i18n.lang();
+    return this.criterion() === 'MAX_STREAK' ? this.i18n.t('badges.catalog.valueStreakDays') : '';
   });
   private readonly needsNodeByCriterion = computed(
     () => this.criterion() === CRITERION_SPECIFIC_NODE,

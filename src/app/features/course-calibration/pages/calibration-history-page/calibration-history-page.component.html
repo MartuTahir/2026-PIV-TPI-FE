@@ -1,6 +1,5 @@
 <section class="page" aria-labelledby="calibration-history-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.history.back' | t" />
     <div class="title-row">
       <h2 id="calibration-history-title">{{ 'courses.calibration.history.title' | t }}</h2>
       <generic-button
@@ -22,6 +21,7 @@
     </div>
   } @else if (history.error() && !history.value()) {
     <generic-empty-state
+      role="status"
       [title]="'courses.calibration.errors.loadTitle' | t"
       [description]="'courses.calibration.history.loadError' | t"
     >
@@ -100,6 +100,7 @@
     }
 
     <generic-pagination
+      appAnnouncePagination
       [page]="page()"
       [pageSize]="pageSize"
       [pageSizeOptions]="[]"

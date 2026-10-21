@@ -14,7 +14,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -38,7 +37,9 @@ import {
   GoalContributionSubmissionService,
 } from '../../data-access/goal-contribution-submission.service';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
+import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { formatGoalDate, goalOutcomeText } from '../../data-access/goal-student-display';
 import {
   GOAL_ERROR_SLUGS,
@@ -65,7 +66,6 @@ const LONG_TITLE_LENGTH = 60;
   host: { 'data-market-viewport': '' },
   providers: [GoalContributionSubmissionService],
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -92,11 +92,6 @@ const LONG_TITLE_LENGTH = 60;
 
     <section class="detail-page" [appFitToWindow]="fitContent()">
       <div class="head-block">
-        <generic-back-link
-          [link]="['/marketplace/course', courseId(), 'goals']"
-          [label]="'marketplace.goals.student.backToGoals' | t"
-        />
-
         @if (!goal()) {
           <h2 class="page-title">{{ 'marketplace.goals.student.title' | t }}</h2>
         }
@@ -165,7 +160,12 @@ const LONG_TITLE_LENGTH = 60;
                     <span class="reward-name">{{ item.customName }}</span>
                     @if (item.configuration?.charges; as charges) {
                       <span class="reward-meta">
-                        {{ 'marketplace.goals.manage.units.chargesCount' | t: { count: charges } }}
+                        {{
+                          (charges === 1
+                            ? 'marketplace.goals.manage.units.chargesCountOne'
+                            : 'marketplace.goals.manage.units.chargesCount'
+                          ) | t: { count: charges }
+                        }}
                       </span>
                     } @else if (item.configuration?.multiplier; as multiplier) {
                       <span class="reward-meta">
@@ -223,7 +223,12 @@ const LONG_TITLE_LENGTH = 60;
               <div class="progress-meta">
                 <span class="meta">
                   <generic-icon name="users" [size]="14" />
-                  {{ 'marketplace.goals.student.contributors' | t: { count: g.contributorsCount } }}
+                  {{
+                    (g.contributorsCount === 1
+                      ? 'marketplace.goals.student.contributorsOne'
+                      : 'marketplace.goals.student.contributors'
+                    ) | t: { count: g.contributorsCount }
+                  }}
                 </span>
                 <span class="meta">
                   <generic-icon name="clock" [size]="14" />
@@ -283,6 +288,7 @@ const LONG_TITLE_LENGTH = 60;
                 <app-goal-contribution-form
                   [goal]="g"
                   [busy]="submission.busy()"
+                  [available]="available()"
                   [hidden]="!!contributionState()"
                   (contributeRequested)="askConfirmation($event)"
                 />
@@ -310,6 +316,7 @@ const LONG_TITLE_LENGTH = 60;
 export class GoalDetailStudentPageComponent {
   private readonly goalsService = inject(CourseGoalsStudentService);
   private readonly context = inject(CourseMarketContextService);
+  private readonly header = inject(MarketHeaderDataService);
   private readonly i18n = inject(I18nPort);
   readonly submission = inject(GoalContributionSubmissionService);
   private readonly injector = inject(Injector);
@@ -324,6 +331,9 @@ export class GoalDetailStudentPageComponent {
     () => this.courseId(),
     () => this.goalId(),
   );
+
+  /** Coins the header shows as available; `undefined` while loading or when the account failed. */
+  readonly available = computed(() => this.header.walletOf(this.courseId())?.available);
 
   /** A title this long would fill the screen at the page heading size, so it is drawn smaller. */
   readonly longTitle = computed(() => (this.goal()?.title.length ?? 0) > LONG_TITLE_LENGTH);
@@ -457,7 +467,16 @@ export class GoalDetailStudentPageComponent {
     const g = this.goal();
     if (!g) return '';
     const date = formatGoalDate(g.closesAt, this.i18n.locale());
-    if (g.status !== 'OPEN') return this.i18n.t(`${STUDENT}.closedAt`, { date });
+    if (g.status !== 'OPEN') {
+      // A goal cancelled or funded before its date never closed on that day.
+      const left = goalRemainingMs(g);
+      if (left !== undefined && left > 0) {
+        return this.i18n.t(
+          g.status === 'CANCELLED' ? `${STUDENT}.cancelledEarly` : `${STUDENT}.endedEarly`,
+        );
+      }
+      return this.i18n.t(`${STUDENT}.closedAt`, { date });
+    }
     const label = this.i18n.t(`${STUDENT}.closesAt`, { date });
     const remaining = remainingTimeText(g.remainingSeconds);
     return remaining ? `${label} · ${this.i18n.t(remaining.key, remaining.params)}` : label;

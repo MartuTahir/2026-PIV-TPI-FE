@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericConfirmModal, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
@@ -26,6 +26,7 @@ import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-accept
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericTitle,
     TermsAcceptanceComponent,
     LanguageSwitcherComponent,
@@ -45,6 +46,7 @@ export class AcceptTermsPageComponent {
   protected readonly role = computed(() => this.tokenStore.roles()[0] ?? 'STUDENT');
   /** `versionCode` the shared widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
+  protected readonly rejectConfirmOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 

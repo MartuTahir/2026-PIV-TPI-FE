@@ -81,6 +81,13 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.section-index').trim()).toBe('01');
   });
 
+  it('uses the kit arcade studs and numeric treatment without changing disclosure semantics', () => {
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-card.tpi-studs')).toBeTruthy();
+    expect(host().querySelector('.section-index.tpi-num')).toBeTruthy();
+  });
+
   it('shows the visibility of the section and its subsections by default', () => {
     fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
     fixture.componentInstance.sectionExpanded.set(true);
@@ -132,24 +139,28 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('app-roadmap-section-nodes .nodes-heading')).toContain('Nodos');
   });
 
-  it('opens the challenge dialog of the section from «Añadir contenido», without leaving the page', () => {
+  it('opens the challenge entries of the section from «Añadir contenido», without leaving the page', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(action => emitted.push(action));
-    const resources = { addChallenge: vi.fn<() => void>(), addContent: vi.fn(() => false) };
+    const resources = {
+      addChallenge: vi.fn<() => void>(),
+      createChallenge: vi.fn<() => void>(),
+      addContent: vi.fn(() => false),
+    };
+    const pick = (item: GenericMenuItem): void =>
+      fixture.componentInstance.onContentAction(
+        SECTION,
+        item,
+        resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
+      );
 
-    fixture.componentInstance.onContentAction(
-      SECTION,
-      { id: 'add-challenge', label: 'Desafío' },
-      resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
-    );
-    fixture.componentInstance.onContentAction(
-      SECTION,
-      { id: 'add-resource', label: 'Actividad o recurso' },
-      resources as unknown as Parameters<GeneralSectionCardComponent['onContentAction']>[2],
-    );
+    pick({ id: 'create-challenge', label: 'Crear desafío' });
+    pick({ id: 'add-challenge', label: 'Agregar desafío' });
+    pick({ id: 'add-resource', label: 'Actividad o recurso' });
 
+    expect(resources.createChallenge).toHaveBeenCalledTimes(1);
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted.map(action => action.item.id)).toEqual(['add-resource']);
   });
@@ -259,10 +270,12 @@ describe('GeneralSectionCardComponent', () => {
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
-      { id: 'add-challenge', label: 'Desafío' },
+      { id: 'create-challenge', label: 'Crear desafío' },
+      { id: 'add-challenge', label: 'Agregar desafío' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'create-challenge',
       'add-challenge',
       'add-subsection',
     ]);

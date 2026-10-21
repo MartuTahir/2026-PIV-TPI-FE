@@ -51,6 +51,11 @@ function parseProblem(text: string): ProblemDetails | null {
     requestId: typeof raw['request_id'] === 'string' ? raw['request_id'] : '',
     retryAfterSeconds:
       typeof raw['retry_after_seconds'] === 'number' ? raw['retry_after_seconds'] : undefined,
+    code: typeof raw['code'] === 'string' ? raw['code'] : undefined,
+    params:
+      typeof raw['params'] === 'object' && raw['params'] !== null && !Array.isArray(raw['params'])
+        ? (raw['params'] as Record<string, unknown>)
+        : undefined,
   };
 }
 

@@ -1,6 +1,5 @@
 <section class="page" aria-labelledby="shadow-runs-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.history.back' | t" />
     <div class="title-row">
       <h2 id="shadow-runs-title">{{ 'courses.calibration.shadow.title' | t }}</h2>
       <generic-button variant="ghost" size="sm" [disabled]="runs.isLoading()" (click)="retry()">
@@ -90,6 +89,7 @@
       <generic-skeleton variant="card" />
     } @else if (runs.error() && sortedRuns().length === 0) {
       <generic-empty-state
+        role="status"
         [title]="'courses.calibration.errors.loadTitle' | t"
         [description]="'courses.calibration.errors.load' | t"
       >

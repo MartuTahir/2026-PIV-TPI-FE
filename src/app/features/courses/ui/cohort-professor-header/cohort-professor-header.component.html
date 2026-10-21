@@ -1,17 +1,15 @@
 <header class="cohort-header" role="banner">
-  <div class="top-nav-bar">
+  <div class="top-nav-bar" [class.top-nav-bar-student]="isStudent()">
     <generic-button
-      variant="ghost"
+      variant="gold"
       size="sm"
-      [attr.aria-label]="'courses.header.backAria' | t"
-      (click)="onBack()"
+      type="button"
+      [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+      (click)="openRoadmap.emit()"
     >
-      <span class="back-button-content">
-        <span aria-hidden="true">←</span>
-        <span>{{ 'courses.layout.backToCourses' | t }}</span>
-      </span>
+      <generic-icon name="star" [size]="14" />
+      {{ 'courses.card.roadmap' | t }}
     </generic-button>
-
     @if (showAdminMenu()) {
       <generic-dropdown
         [label]="'courses.header.adminMenu' | t"

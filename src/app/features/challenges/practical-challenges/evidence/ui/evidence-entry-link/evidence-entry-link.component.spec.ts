@@ -25,6 +25,8 @@ describe('EvidenceEntryLinkComponent', () => {
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
     fixture = TestBed.createComponent(EvidenceEntryLinkComponent);
     fixture.componentRef.setInput('intentoId', 'intento-1');
+    fixture.componentRef.setInput('challengeId', 'desafio-1');
+    fixture.componentRef.setInput('cohortId', 'cohorte-1');
     fixture.detectChanges();
   };
 
@@ -38,17 +40,17 @@ describe('EvidenceEntryLinkComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('button').length).toBe(1);
     expect(host.querySelector('a')).toBeNull();
-    expect(host.querySelector('button')?.textContent?.trim()).toBe('Ver evidencia');
+    expect(host.querySelector('button')?.textContent?.trim()).toBe('Ver entrega');
     expect(host.querySelector('button')?.hasAttribute('aria-label')).toBe(false);
   });
 
   it('never shows the evidence navigation control to a student', () => {
     configure('STUDENT');
 
-    expect(text()).not.toContain('Ver evidencia');
+    expect(text()).not.toContain('Ver entrega');
   });
 
-  it('navigates to the evidence route when activated', () => {
+  it('navigates to the teacher review with the challenge and cohort as query params', () => {
     configure('PROFESSOR');
 
     const router = TestBed.inject(Router);
@@ -56,11 +58,10 @@ describe('EvidenceEntryLinkComponent', () => {
     const control = (fixture.nativeElement as HTMLElement).querySelector('button');
     control?.click();
 
-    expect(navigate).toHaveBeenCalledWith([
-      '/challenges/practical/attempts',
-      'intento-1',
-      'evidence',
-    ]);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges/practical/attempts', 'intento-1', 'review'],
+      { queryParams: { challengeId: 'desafio-1', cohortId: 'cohorte-1' } },
+    );
   });
 
   it('names the student in the accessible name when an optional label is given', () => {
@@ -69,7 +70,7 @@ describe('EvidenceEntryLinkComponent', () => {
     fixture.detectChanges();
 
     const control = (fixture.nativeElement as HTMLElement).querySelector('button');
-    expect(control?.textContent?.trim()).toBe('Ver evidencia');
-    expect(control?.getAttribute('aria-label')).toBe('Ver evidencia de Test Student');
+    expect(control?.textContent?.trim()).toBe('Ver entrega');
+    expect(control?.getAttribute('aria-label')).toBe('Ver entrega de Test Student');
   });
 });

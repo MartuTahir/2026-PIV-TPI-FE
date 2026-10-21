@@ -122,6 +122,7 @@
       </div>
     } @else if (myCourses.error()) {
       <generic-empty-state
+        role="status"
         [title]="'ranking.picker.errorTitle' | t"
         [description]="'ranking.picker.errorBody' | t"
       >
@@ -1041,7 +1042,9 @@
                   <td class="num" [title]="'ranking.page.metricTooltip.xp' | t">
                     @if (currentOrder() === 'SCORE') {
                       {{
-                        row.line.avgScore !== null ? row.line.avgScore : ('ranking.page.noScore' | t)
+                        row.line.avgScore !== null
+                          ? row.line.avgScore
+                          : ('ranking.page.noScore' | t)
                       }}
                     } @else {
                       {{ row.line.xp }}
@@ -1087,6 +1090,7 @@
 
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           [(page)]="page"
           [total]="filteredLines().length"
           [pageSize]="pageSize"
@@ -1116,6 +1120,7 @@
           [row]="sel"
           [total]="total()"
           [gap]="selectedGap()"
+          [streak]="selectedStreakInput()"
           [maxLives]="selectedMaxLives()"
           [order]="currentOrder()"
         />

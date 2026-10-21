@@ -25,7 +25,15 @@ describe('RoadmapProgressApiService', () => {
     const xp = firstValueFrom(api.getCourseXp('c-1', 's-1'));
 
     http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress').flush({
-      data: { studentId: 's-1', courseId: 'c-1', xpTotal: 1250, currentLives: 3, nodes: [] },
+      data: {
+        studentId: 's-1',
+        courseId: 'c-1',
+        xpTotal: 1250,
+        currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
+        nodes: [],
+      },
       success: true,
       timestamp: '2026-09-27T00:00:00Z',
     });

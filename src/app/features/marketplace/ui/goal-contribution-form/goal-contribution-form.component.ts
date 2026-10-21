@@ -39,7 +39,10 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
     @if (blockReason(); as reason) {
       <p class="blocked">
         <generic-icon name="lock" [size]="16" />
-        {{ 'marketplace.goals.student.contribute.blocked.' + reason | t }}
+        {{
+          'marketplace.goals.student.contribute.blocked.' + reason
+            | t: { available: availableText() }
+        }}
       </p>
     } @else {
       <form
@@ -93,6 +96,8 @@ export class GoalContributionFormComponent {
   readonly goal = input.required<GoalStudentView>();
   /** True while a contribution is being sent: the action stays disabled (no double contribution). */
   readonly busy = input(false);
+  /** Coins the student has available; `null` or `undefined` while unknown, which adds no cap. */
+  readonly available = input<number | null | undefined>();
   /** Amount the student asked to contribute; the page must confirm it before sending (D7). */
   readonly contributeRequested = output<number>();
 
@@ -105,7 +110,8 @@ export class GoalContributionFormComponent {
   });
   /** The amount the last value was lowered to, to tell the student why it changed. */
   private readonly clampedTo = linkedSignal<string, number | null>({
-    source: () => `${this.goal().goalId}:${this.goal().myContribution.remainingAllowance}`,
+    source: () =>
+      `${this.goal().goalId}:${this.goal().myContribution.remainingAllowance}:${this.available()}`,
     computation: () => null,
   });
   /** Errors show up after the first submit, not while the student is still typing. */
@@ -114,10 +120,15 @@ export class GoalContributionFormComponent {
     computation: () => false,
   });
 
-  readonly cap = computed(() => contributionCap(this.goal()));
+  readonly cap = computed(() => contributionCap(this.goal(), this.available()));
+  /** The quota is never cut down to the balance: a balance that falls short blocks instead. */
   readonly fixed = computed(() => fixedContribution(this.goal()));
+  /** The balance for the blocking message, in whole coins. */
+  readonly availableText = computed(() =>
+    this.coins(Math.max(0, Math.floor(this.available() ?? 0))),
+  );
   readonly blockReason = computed(() => {
-    const reason = contributionBlockReason(this.goal());
+    const reason = contributionBlockReason(this.goal(), this.available());
     // A closed goal already explains itself in the page callout.
     return reason === 'notOpen' ? null : reason;
   });
@@ -126,7 +137,7 @@ export class GoalContributionFormComponent {
   readonly amount = computed<number | null>(() =>
     this.goal().contributionMode === 'FIXED'
       ? (this.fixed()?.amount ?? null)
-      : clampContribution(this.raw(), this.goal()).amount,
+      : clampContribution(this.raw(), this.goal(), this.available()).amount,
   );
 
   private readonly error = computed(() =>
@@ -174,7 +185,7 @@ export class GoalContributionFormComponent {
 
   /** Clamps what the student typed and writes the clamped value back into the field. */
   onTyped(value: string): void {
-    const result = clampContribution(value, this.goal());
+    const result = clampContribution(value, this.goal(), this.available());
     if (result.clamped && result.amount !== null) {
       const text = String(result.amount);
       this.raw.set(text);

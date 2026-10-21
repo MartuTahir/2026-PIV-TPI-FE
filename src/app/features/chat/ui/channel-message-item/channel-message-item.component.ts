@@ -475,8 +475,10 @@ export class ChannelMessageItemComponent {
   readonly message = input.required<CourseChannelMessage>();
   /** When true, teacher messages also carry the institutional badge (HU3/4). */
   readonly institutional = input(false);
-  /** Report of someone else's message, or appeal of the author's own blocked one: same flow. */
+  /** Appeal of the author's own blocked message (HU 4/7). */
   readonly appeal = output<void>();
+  /** Report of someone else's message to LLM moderation and teaching staff (HU 5/3). */
+  readonly report = output<void>();
   /** The person picked "Responder". The reply itself is built by a later feature. */
   readonly reply = output<void>();
 
@@ -567,7 +569,7 @@ export class ChannelMessageItemComponent {
     } else if (item.id === 'copy') {
       void this.copyText();
     } else if (item.id === 'report') {
-      this.appeal.emit();
+      this.report.emit();
     }
   }
 

@@ -153,7 +153,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, this.i18n.t('invitation.verify.verifyFailed')),
+          invitationErrorMessage(error, this.i18n.t('invitation.verify.verifyFailed'), this.i18n),
         );
       },
     });
@@ -178,7 +178,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, this.i18n.t('invitation.verify.resendFailed')),
+          invitationErrorMessage(error, this.i18n.t('invitation.verify.resendFailed'), this.i18n),
         );
       },
     });

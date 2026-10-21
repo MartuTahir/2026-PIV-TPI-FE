@@ -1,7 +1,8 @@
+import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { EMPTY, Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, finalize, map, of, switchMap, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
@@ -14,6 +15,10 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  LateAttempt,
+  PracticalLaunchHandoff,
+} from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
+import {
   StartAttemptRequest,
   StartAttemptResponse,
 } from '../../../challenges/types/challenge-response';
@@ -24,6 +29,22 @@ import {
   GateReason,
   OpenAttemptCommand,
 } from './challenge-attempt.models';
+
+/** Business code of the Practical preflight when the student has no Git identity for the provider. */
+const STUDENT_GIT_NOT_CONFIGURED = 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED';
+
+/** Display names of the Git providers we know; an unknown value is never shown as sent. */
+const GIT_PROVIDER_LABELS: Readonly<Record<string, string>> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  gitbucket: 'GitBucket',
+  gitea: 'Gitea',
+};
+
+function gitProviderLabel(provider: unknown): string {
+  const key = typeof provider === 'string' ? provider.trim().toLowerCase() : '';
+  return Object.hasOwn(GIT_PROVIDER_LABELS, key) ? GIT_PROVIDER_LABELS[key] : 'Git';
+}
 
 const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'not_enrolled',
@@ -39,6 +60,13 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'unknown',
 ]);
 
+/**
+ * Longest wait for the gate pre-check. It is a courtesy (the Motor re-evaluates the gate when the
+ * attempt is created), so a slow answer must not hold the attempt back: past this the attempt is
+ * requested anyway, typed from the node's lives policy.
+ */
+export const GATE_PRECHECK_TIMEOUT_MS = 3000;
+
 /** Gate decision as it arrives after the wire/snake_case conversion; `reason` may be unknown. */
 interface GateDecision {
   eligible: boolean;
@@ -53,6 +81,24 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
   return GATE_REASONS.has(raw) ? (raw as GateReason) : 'unknown';
 }
 
+/** Whether a second click names the very node whose attempt is still being created. */
+function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boolean {
+  return (
+    open.courseId === again.courseId &&
+    open.nodeId === again.nodeId &&
+    open.challengeId === again.challengeId &&
+    open.nodeType === again.nodeType
+  );
+}
+
+/** Which of our messages describes a Motor refusal that is not a gate reason. */
+function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' | 'generic' {
+  if (error.slug === 'attempts-exhausted') return 'exhausted';
+  if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (error.slug === 'service-unavailable' || error.problem.status === 503) return 'unavailable';
+  return 'generic';
+}
+
 /**
  * Single way in which the roadmap opens a Motor challenge. It unifies what used to be the
  * `HexWorldPageComponent.startChallengeAttempt` flow so every entry point (HU-48 T7) shares it:
@@ -64,15 +110,19 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  *    lives policy: by the gate when it answers, by the command's `livesPolicy` when it cannot be
  *    consulted) and moves to the attempt route in the same tab.
  *
+ * The Motor takes several seconds to answer, so a practical node moves to the launch screen on the
+ * click itself (`launch/:desafioId`, in its `preparing` state), in parallel with the gate
+ * pre-check, and the attempt route replaces it when the attempt id arrives. A node the gate
+ * refuses leaves that screen with the reason; a Motor refusal is shown there, with a retry.
+ * Leaving the screen never drops the request: the attempt may already exist in the Motor (and
+ * have consumed a life), so when it arrives late the student is told and can open it
+ * ({@link PracticalLaunchHandoff.lateAttempt}). The same goes for an attempt whose navigation the
+ * router refuses or fails: it is handed over (and the pairing-code request armed) only once the
+ * navigation is confirmed, otherwise the late notice keeps it.
+ *
  * The student comes from the existing session (`AuthService`), never from a parameter; the gate
  * reads it from the token.
  */
-/**
- * TEMP: remove once cached-template integration lands. Longest the loading overlay may stay up if
- * the request or the navigation never settles: only the flags are cleared, nothing is cancelled.
- */
-export const CREATING_REPO_MAX_MS = 60_000;
-
 @Injectable({ providedIn: 'root' })
 export class ChallengeAttemptService {
   private readonly i18n = inject(I18nPort);
@@ -80,73 +130,312 @@ export class ChallengeAttemptService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly handoff = inject(PracticalLaunchHandoff);
+  private readonly location = inject(Location);
 
   private readonly _opening = signal(false);
   /** True while the gate + attempt round-trip is in flight, so a double click opens one attempt. */
   readonly opening = this._opening.asReadonly();
-
-  // TEMP: remove once cached-template integration lands
-  private readonly _creatingRepo = signal(false);
   /**
-   * True from the moment a PRACTICAL attempt is requested (the Motor creates its GitHub repo, ~10s)
-   * until the student has moved to the attempt, or the request failed. Drives the loading overlay.
+   * True once the student left the preparing screen: the attempt is then announced, not opened.
+   * A signal so the controls can tell a request they may re-enter from one they must not repeat.
    */
-  readonly creatingRepo = this._creatingRepo.asReadonly();
-  private creatingRepoCap: ReturnType<typeof setTimeout> | undefined;
-  private readonly _creatingRepoName = signal<string | null>(null);
-  /** Name of the challenge whose repo is being created, for the overlay (null when unknown). */
-  readonly creatingRepoName = this._creatingRepoName.asReadonly();
+  private readonly _detached = signal(false);
+  /** Node and student of the round-trip in flight, mirrored from `pending` for the controls. */
+  private readonly pendingTarget = signal<{ nodeId: string; studentId: string } | null>(null);
+  /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
+  private request: { challengeId: string; payload: StartAttemptRequest } | undefined;
+  /**
+   * The round-trip in flight and the screen it belongs to, so a student who comes back and clicks
+   * again re-attaches to it instead of losing the click (and without a second Motor creation).
+   */
+  private pending:
+    { command: OpenAttemptCommand; studentId: string; challengeId: string } | undefined;
+  /**
+   * The navigation back to the preparing screen, while it is unresolved. The student is only
+   * considered back once it resolves true: until then the attempt stays a late notice, so a
+   * refused navigation can never open the attempt behind their back.
+   */
+  private reattaching: Promise<boolean> | null = null;
+
+  /**
+   * Whether the current student may click the node again to return to the attempt that is still
+   * being created for it: they left the preparing screen, and the request in flight is theirs and
+   * names this very node. The click then re-attaches ({@link open}) without a second Motor call.
+   * @param nodeId node whose control asks
+   */
+  canReattach(nodeId: string): boolean {
+    const target = this.pendingTarget();
+    return (
+      this._opening() &&
+      this._detached() &&
+      target !== null &&
+      target.nodeId === nodeId &&
+      target.studentId === this.auth.currentUser()?.id
+    );
+  }
+
+  /**
+   * Whether the control of a node must stay disabled: a round-trip is in flight and clicking
+   * would neither be the one that started it nor re-enter it (a different node, another student,
+   * or the preparing screen is still showing it). Controls bind this, not {@link opening}, so the
+   * student can come back to the node whose attempt is being created.
+   * @param nodeId node whose control asks
+   */
+  isLocked(nodeId: string): boolean {
+    return this._opening() && !this.canReattach(nodeId);
+  }
 
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
-    if (this._opening() || this._creatingRepo()) return;
+    if (this._opening() || this.reattaching) {
+      if (this._detached()) this.reattach(command);
+      return;
+    }
     const studentId = this.auth.currentUser()?.id;
     if (!studentId) {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
     this._opening.set(true);
-    let navigating = false;
-    this.evaluateGate(command.courseId, command.nodeId)
-      .pipe(
+    this._detached.set(false);
+    this.request = undefined;
+    this.setPending({ command, studentId, challengeId: command.challengeId });
+    const practical = command.nodeType !== 'theoretical-challenge';
+    if (practical) {
+      // The screen is the answer to the click: it does not wait for the gate.
+      void this.showPreparing(command, studentId);
+    }
+    this.run(
+      this.evaluateGate(command.courseId, command.nodeId).pipe(
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
+            if (practical) {
+              const reattaching = this.reattaching;
+              if (reattaching) void reattaching.then(() => this.leavePreparing(command));
+              else this.leavePreparing(command);
+            }
             return EMPTY;
           }
-          // TEMP: remove once cached-template integration lands
-          if (command.nodeType === 'practical-challenge') {
-            this._creatingRepo.set(true);
-            this._creatingRepoName.set(command.challengeName ?? null);
-            this.creatingRepoCap = setTimeout(() => this.stopCreatingRepo(), CREATING_REPO_MAX_MS);
-          }
-          return this.startAttempt(eligibility?.challengeId ?? command.challengeId, {
+          const challengeId = eligibility?.challengeId ?? command.challengeId;
+          if (this.pending) this.pending.challengeId = challengeId;
+          const payload: StartAttemptRequest = {
             courseId: command.courseId,
             nodeId: command.nodeId,
             attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
-          });
+          };
+          if (practical) this.followChallenge(command, challengeId);
+          this.request = { challengeId, payload };
+          return this.startAttempt(challengeId, payload);
         }),
+      ),
+      command,
+      studentId,
+    );
+  }
+
+  private setPending(
+    pending: { command: OpenAttemptCommand; studentId: string; challengeId: string } | undefined,
+  ): void {
+    this.pending = pending;
+    this.pendingTarget.set(
+      pending ? { nodeId: pending.command.nodeId, studentId: pending.studentId } : null,
+    );
+  }
+
+  /** Subscribes to a round-trip; it always runs to its end, wherever the student is by then. */
+  private run(
+    source: Observable<StartAttemptResponse>,
+    command: OpenAttemptCommand,
+    studentId: string,
+  ): void {
+    source
+      .pipe(
         finalize(() => {
           this._opening.set(false);
-          // TEMP: remove once cached-template integration lands. On success the overlay stays
-          // until the navigation settles.
-          if (!navigating) this.stopCreatingRepo();
+          this.setPending(undefined);
         }),
       )
       .subscribe({
         next: attempt => {
-          navigating = true;
-          void this.navigate(command, attempt, studentId).finally(() => this.stopCreatingRepo());
+          if (command.nodeType === 'theoretical-challenge') {
+            void this.navigate(command, attempt, studentId);
+            return;
+          }
+          const settle = (): void => this.settleAttempt(command, attempt, studentId);
+          if (this.reattaching) {
+            // The way back is still unresolved: its outcome decides whether to open the attempt.
+            void this.reattaching.then(settle);
+            return;
+          }
+          settle();
         },
-        error: (error: unknown) => this.showOpenFailure(error),
+        error: (error: unknown) => {
+          if (command.nodeType !== 'theoretical-challenge' && this.reattaching) {
+            void this.reattaching.then(() => this.onOpenFailure(command, error));
+            return;
+          }
+          this.onOpenFailure(command, error);
+        },
       });
   }
 
-  // TEMP: remove once cached-template integration lands
-  private stopCreatingRepo(): void {
-    clearTimeout(this.creatingRepoCap);
-    this._creatingRepo.set(false);
-    this._creatingRepoName.set(null);
+  /** Opens the created attempt when the student is on the preparing screen, otherwise announces it. */
+  private settleAttempt(
+    command: OpenAttemptCommand,
+    attempt: StartAttemptResponse,
+    studentId: string,
+  ): void {
+    const late = {
+      attemptId: attempt.attemptId,
+      queryParams: {
+        desafioId: attempt.challengeId,
+        alumnoId: studentId,
+        ...this.backParams(command),
+      },
+    };
+    if (this._detached()) {
+      // The student left while the Motor was creating it: never open it behind their back.
+      this.handoff.announceLate(late);
+      return;
+    }
+    // The attempt already exists in the Motor and its life is spent: it is only handed over (the
+    // preparing state cleared, the automatic code request armed) once the router confirms the
+    // navigation. Otherwise it stays recoverable through the late notice, like a late attempt.
+    this.navigate(command, attempt, studentId).then(
+      opened => {
+        if (opened && this.auth.currentUser()?.id === studentId) {
+          this.handoff.finish(attempt.attemptId);
+        } else {
+          this.keepAsLate(late);
+        }
+      },
+      () => this.keepAsLate(late),
+    );
+  }
+
+  /** The navigation to a created attempt did not happen: the notice offers it instead. */
+  private keepAsLate(late: LateAttempt): void {
+    // A newer request may already own the preparing state: only clear it when none does.
+    if (!this._opening()) this.handoff.leave();
+    this.handoff.announceLate(late);
+  }
+
+  /**
+   * Moves to the launch screen while the gate and the Motor work. Retrying sends only the Motor
+   * request again: the gate already said yes.
+   * @param challengeId challenge the screen shows; the gate can have named another one
+   */
+  private showPreparing(
+    command: OpenAttemptCommand,
+    studentId: string,
+    challengeId = command.challengeId,
+  ): Promise<boolean> {
+    this.handoff.begin(challengeId, {
+      retry: () => {
+        const request = this.request;
+        if (this._opening() || !request) return;
+        this._opening.set(true);
+        this.setPending({ command, studentId, challengeId: request.challengeId });
+        this.handoff.resume();
+        this.run(this.startAttempt(request.challengeId, request.payload), command, studentId);
+      },
+      leave: () => {
+        this._detached.set(true);
+      },
+    });
+    return this.router.navigate(['/challenges/practical/launch', challengeId], {
+      queryParams: this.backParams(command),
+    });
+  }
+
+  /**
+   * The student came back and clicked again while the attempt was still being created: returns to
+   * the preparing screen of that same request, whose outcome then opens the attempt or shows its
+   * refusal there. It never sends a second Motor creation: the first may already have consumed a
+   * life and the Motor's idempotency is not guaranteed.
+   */
+  private reattach(command: OpenAttemptCommand): void {
+    const pending = this.pending;
+    const studentId = this.auth.currentUser()?.id;
+    if (!pending || pending.studentId !== studentId) {
+      // Another session must never be taken into the attempt of the previous one.
+      this.toast.info(this.i18n.t('attemptPreparing.opening'));
+      return;
+    }
+    if (
+      !isSameAttempt(pending.command, command) ||
+      pending.command.nodeType === 'theoretical-challenge'
+    ) {
+      // A different node is not this request: the click is not silent, and the original request
+      // keeps its own outcome (a late attempt if the student stays away).
+      this.toast.info(this.i18n.t('attemptPreparing.opening'));
+      return;
+    }
+    if (this.reattaching) return;
+    this.reattaching = this.showPreparing(
+      pending.command,
+      pending.studentId,
+      pending.challengeId,
+    ).then(
+      opened => {
+        this.reattaching = null;
+        if (opened && this.auth.currentUser()?.id === pending.studentId) {
+          this._detached.set(false);
+        } else {
+          this.cancelReattach();
+        }
+        return opened && !this._detached();
+      },
+      () => {
+        this.reattaching = null;
+        this.cancelReattach();
+        return false;
+      },
+    );
+  }
+
+  /**
+   * The way back to the preparing screen was refused: the student never returned, so the attempt
+   * keeps its late opening (never opens behind their back). Any screen state the attempt left
+   * pending is cleared, because the student is not on it.
+   */
+  private cancelReattach(): void {
+    this._detached.set(true);
+    this.handoff.leave();
+  }
+
+  /** The gate named another challenge than the node's own: the screen follows it. */
+  private followChallenge(command: OpenAttemptCommand, challengeId: string): void {
+    if (this._detached() || challengeId === command.challengeId) return;
+    this.handoff.rebind(challengeId);
+    void this.router.navigate(['/challenges/practical/launch', challengeId], {
+      queryParams: this.backParams(command),
+      replaceUrl: true,
+    });
+  }
+
+  /** The gate refused: the preparing screen has nothing to wait for, so the student goes back. */
+  private leavePreparing(command: OpenAttemptCommand): void {
+    if (this._detached()) return;
+    this.handoff.leave();
+    if (command.sectionId) {
+      void this.router.navigate(['/roadmap/play', command.courseId, command.sectionId], {
+        replaceUrl: true,
+      });
+    } else {
+      this.location.back();
+    }
+  }
+
+  /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
+  private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
+    if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
+      this.handoff.fail(this.describeOpenFailure(error));
+      return;
+    }
+    this.showOpenFailure(error);
   }
 
   /**
@@ -186,10 +475,37 @@ export class ChallengeAttemptService {
       return;
     }
     if (error instanceof ApiError) {
-      this.toast.error(error.message);
+      this.toast.error(this.describeApiError(error));
       return;
     }
     this.toast.info(this.i18n.t('attemptGate.openFailed'));
+  }
+
+  /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
+  private describeOpenFailure(error: unknown): string {
+    if (error instanceof ApiError && error.slug === 'student-not-eligible') {
+      const reason = toGateReason(error.problem.reason) ?? 'unknown';
+      return this.i18n.t('attemptGate.blocked', {
+        reason: this.i18n.t(`attemptGate.${reason}`),
+      });
+    }
+    if (error instanceof ApiError) {
+      return this.describeApiError(error);
+    }
+    return this.i18n.t('attemptGate.openFailed');
+  }
+
+  /**
+   * Maps the Motor refusal to a message of ours by its type and status, never by passing the
+   * server text through: the attempts are used up, a cooldown is running, or the service is down.
+   */
+  private describeApiError(error: ApiError): string {
+    if (error.problem.code === STUDENT_GIT_NOT_CONFIGURED) {
+      return this.i18n.t('attemptPreparing.failures.gitNotConfigured', {
+        provider: gitProviderLabel(error.problem.params?.['provider']),
+      });
+    }
+    return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
   }
 
   /**
@@ -206,6 +522,7 @@ export class ChallengeAttemptService {
         context: new HttpContext().set(SILENT_AUTH_CHECK, true).set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
+        timeout({ first: GATE_PRECHECK_TIMEOUT_MS }),
         map(response => ({
           eligible: response.data.eligible,
           reason: toGateReason(response.data.reason),
@@ -225,15 +542,19 @@ export class ChallengeAttemptService {
     attempt: StartAttemptResponse,
     studentId: string,
   ): Promise<boolean> {
-    const back = command.sectionId
-      ? { courseId: command.courseId, sectionId: command.sectionId }
-      : {};
+    const back = this.backParams(command);
     return command.nodeType === 'theoretical-challenge'
       ? this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId], {
           queryParams: back,
         })
       : this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
           queryParams: { desafioId: attempt.challengeId, alumnoId: studentId, ...back },
+          // The preparing screen was only a stop on the way: back must not return to it.
+          replaceUrl: true,
         });
+  }
+
+  private backParams(command: OpenAttemptCommand): Record<string, string> {
+    return command.sectionId ? { courseId: command.courseId, sectionId: command.sectionId } : {};
   }
 }

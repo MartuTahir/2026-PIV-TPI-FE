@@ -608,8 +608,37 @@ describe('AiConsumptionUsersPageComponent', () => {
     // WHEN
     await render(data);
 
+    // THEN: no wrapper either, so its top padding leaves no empty gap under the table
+    expect(host().querySelector('generic-pagination')).toBeNull();
+    expect(host().querySelector('.pager-row')).toBeNull();
+  });
+
+  it('render_moreRowsThanOnePage_placesThePagerRightAfterTheList', async () => {
+    // GIVEN: more rows than one page
+    const data = answer({ items: students(120) });
+
+    // WHEN
+    await render(data);
+
+    // THEN: the pager wrapper follows the list, so its padding is what separates it from the table
+    const list = host().querySelector('.list');
+    expect(list?.nextElementSibling?.classList.contains('pager-row')).toBe(true);
+  });
+
+  it('hides the pager when exactly 10 users fill the only page', async () => {
+    // GIVEN / WHEN: the rows match the page size
+    await render(answer({ items: students(10) }));
+
     // THEN
     expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('shows the pager once there are 11 users', async () => {
+    // GIVEN / WHEN: one user more than a page holds
+    await render(answer({ items: students(11) }));
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {

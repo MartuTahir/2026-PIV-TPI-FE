@@ -212,3 +212,14 @@ const ROLE_PRECEDENCE: readonly Role[] = ['ADMIN', 'GESTOR', 'PROFESSOR', 'STUDE
 export function primaryRole(roles: readonly Role[]): Role {
   return ROLE_PRECEDENCE.find(role => roles.includes(role)) ?? 'STUDENT';
 }
+
+/** The navigation the shell shows for a session: the Backoffice roles get the groups they may open. */
+export function navigationFor(
+  roles: readonly Role[],
+  can: (capability: Capability) => boolean,
+): RoleNavigation {
+  const role = primaryRole(roles);
+  return role === 'ADMIN' || role === 'GESTOR'
+    ? backofficeNavigation(can)
+    : NAVIGATION_BY_ROLE[role];
+}

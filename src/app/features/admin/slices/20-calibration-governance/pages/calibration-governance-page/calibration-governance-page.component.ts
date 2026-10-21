@@ -53,6 +53,7 @@ import {
   intervalText,
 } from '../../data-access/calibration-governance.view';
 import { CalibrationLimitsPanelComponent } from '../calibration-limits-panel/calibration-limits-panel.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 export type GovernanceTab = 'audit' | 'policy' | 'limits';
 const TABS: readonly GovernanceTab[] = ['audit', 'policy', 'limits'];
@@ -75,6 +76,7 @@ const reasonFits = (reason: string): boolean => {
 @Component({
   selector: 'app-calibration-governance-page',
   imports: [
+    AnnouncePaginationDirective,
     CalibrationLimitsPanelComponent,
     CoursePickerComponent,
     GenericBadge,

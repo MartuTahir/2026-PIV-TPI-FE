@@ -47,10 +47,12 @@ function readFragment(hash: string): { classId: string; token: string } | null {
         <div aria-live="polite">
           @switch (state()) {
             @case ('claiming') {
-              <generic-skeleton variant="text" [lines]="2" />
+              <p class="tpi-sr-only">{{ 'courses.attendance.scan.claiming' | t }}</p>
+              <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
             }
             @case ('loading') {
-              <generic-skeleton variant="text" [lines]="2" />
+              <p class="tpi-sr-only">{{ 'courses.attendance.loading' | t }}</p>
+              <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
             }
             @case ('login') {
               <p>{{ 'courses.attendance.scan.loginBody' | t }}</p>

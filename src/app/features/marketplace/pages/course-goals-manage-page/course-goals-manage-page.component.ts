@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -42,6 +42,7 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { GoalRowComponent } from '../../ui/goal-row/goal-row.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 12;
 const CLOCK_TICK_MS = 30_000;
@@ -64,7 +65,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   selector: 'app-course-goals-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -85,14 +86,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     } @else {
       <section class="goals-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToCatalog' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1>{{ 'marketplace.goals.manage.title' | t }}</h1>
@@ -221,6 +214,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
             @if (totalElements() > pageSize) {
               <div class="pagination-wrapper">
                 <generic-pagination
+                  appAnnouncePagination
                   [noun]="'marketplace.goals.manage.pager.noun' | t"
                   [showingLabel]="'marketplace.goals.manage.pager.showing' | t"
                   [ofLabel]="'marketplace.goals.manage.pager.of' | t"

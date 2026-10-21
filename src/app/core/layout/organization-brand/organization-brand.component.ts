@@ -1,0 +1,67 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { SystemSettingsService } from '../../config/system-settings';
+import { TPipe } from '../../i18n';
+
+/**
+ * Brand of the shell: the logo configured for the organization (SYS-07) or, when there is
+ * none or it cannot be loaded, the institutional text. The desktop rail and the top bar
+ * (which shows the brand on narrow screens) share it.
+ */
+@Component({
+  selector: 'app-organization-brand',
+  standalone: true,
+  imports: [RouterLink, TPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <a
+      class="brand-link"
+      [routerLink]="homePath()"
+      [attr.aria-label]="customBrand() ? brandText() : ('navbar.home' | t)"
+    >
+      @if (logoUrl(); as logo) {
+        <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
+      }
+      @if (showText()) {
+        <!-- TUP is the fallback when the configured organization has no display name. -->
+        <span class="brand-text" [class.has-logo]="logoUrl()">{{ brandText() }}</span>
+      }
+    </a>
+  `,
+  styleUrl: './organization-brand.component.css',
+})
+export class OrganizationBrandComponent {
+  /** Where the brand takes the user: the first destination of their role. */
+  readonly homePath = input('/dashboard');
+  /** Organization-scoped branding takes precedence over the system-wide logo. */
+  readonly customBrand = input(false);
+  readonly organizationName = input('TUP');
+  readonly organizationLogoUrl = input<string | null>(null);
+
+  private readonly settings = inject(SystemSettingsService);
+
+  /** Logo that failed to load, so a later, different one is still tried. */
+  private readonly failedLogo = signal<string | null>(null);
+
+  /** The current logo to draw, or null when none is configured or it failed to load. */
+  protected readonly logoUrl = computed(() => {
+    const logo = this.customBrand()
+      ? this.organizationLogoUrl()
+      : this.settings.settings().organizationLogo;
+    return logo && logo !== this.failedLogo() ? logo : null;
+  });
+
+  /** The name accompanies tenant logos; the system logo keeps its existing image-only treatment. */
+  protected readonly showText = computed(() => this.customBrand() || !this.logoUrl());
+
+  protected readonly brandText = computed(() =>
+    this.customBrand() ? this.organizationName() || 'TUP' : 'TUP',
+  );
+
+  protected onLogoError(): void {
+    this.failedLogo.set(
+      this.customBrand() ? this.organizationLogoUrl() : this.settings.settings().organizationLogo,
+    );
+  }
+}

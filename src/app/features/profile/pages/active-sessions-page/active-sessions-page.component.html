@@ -1,11 +1,7 @@
 <div class="page">
   <header class="page-header">
     <div>
-      <generic-back-link
-        [href]="profileReturnUrl"
-        [label]="'profile.sessions.back' | t"
-        (click)="navigateBack($event)"
-      />
+      <app-back-link [to]="backTree()" [label]="'profile.sessions.back' | t" />
       <generic-title #heading tabindex="-1" [level]="1">
         {{ 'profile.sessions.title' | t }}
       </generic-title>
@@ -107,29 +103,14 @@
     </section>
   }
 
-  <generic-modal
+  <generic-confirm-modal
     [(open)]="closeConfirmOpen"
     [title]="closeDialogTitle()"
-    [closeLabel]="'profile.sessions.closeDialog' | t"
-    size="sm"
-  >
-    @if (selectedSession(); as selected) {
-      <p>
-        {{ 'profile.sessions.confirmOnePrefix' | t }}
-        <strong>{{ sessionLabel(selected) }}</strong>
-        {{ 'profile.sessions.confirmOneSuffix' | t }}
-      </p>
-    } @else {
-      <p>{{ 'profile.sessions.confirmAllDescription' | t }}</p>
-    }
-
-    <div footer class="confirm-actions">
-      <generic-button variant="ghost" size="sm" [disabled]="closing()" (click)="cancelClose()">
-        {{ 'profile.sessions.cancel' | t }}
-      </generic-button>
-      <generic-button variant="danger" size="sm" [disabled]="closing()" (click)="confirmClose()">
-        {{ (closing() ? 'profile.sessions.closing' : 'profile.sessions.confirm') | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="closeDialogMessage()"
+    [confirmLabel]="'profile.sessions.confirm' | t"
+    [cancelLabel]="'profile.sessions.cancel' | t"
+    destructive
+    (confirmed)="confirmClose()"
+    (cancelled)="cancelClose()"
+  />
 </div>

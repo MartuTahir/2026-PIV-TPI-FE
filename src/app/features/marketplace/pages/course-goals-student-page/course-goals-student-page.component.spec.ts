@@ -253,4 +253,8 @@ describe('CourseGoalsStudentPageComponent', () => {
     fixture.detectChanges();
     expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
   });
+
+  it('has no back link of its own: the breadcrumb goes up to the course market', () => {
+    expect(native().querySelector('generic-back-link')).toBeNull();
+  });
 });

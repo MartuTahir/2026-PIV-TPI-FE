@@ -9,6 +9,13 @@ import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
+
+import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import {
+  JAVA_LANGUAGE,
+  LanguageDescriptor,
+} from '../../practical-challenges/data-access/language-registry';
+import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import {
@@ -17,7 +24,6 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
@@ -163,6 +169,7 @@ describe('ChallengeCreatePageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
@@ -318,13 +325,12 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('60');
   });
-  it('exposes a single visible level-one heading below the breadcrumb', () => {
+  it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
     expect(headings.length).toBe(1);
     expect(headings[0].textContent).toContain('Crear desafío');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
-    expect(root.querySelector('nav')).not.toBeNull();
     expect(root.querySelector('[role="tablist"]')).toBeNull();
   });
 
@@ -581,16 +587,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.deadlineDate()).toBe(FUTURE_DATE);
   });
 
-  it('hands its breadcrumb to the top bar and takes it back when it is destroyed', async () => {
-    const slot = TestBed.inject(TopbarSlotService);
-    await fixture.whenStable();
-    expect(slot.content()).not.toBeNull();
-
-    fixture.destroy();
-    expect(slot.content()).toBeNull();
-  });
-
-  it('keeps the level-one heading for screen readers only, since the breadcrumb names the page', () => {
+  it('keeps the level-one heading for screen readers only, since the top bar breadcrumb names the page', () => {
     const heading = (fixture.nativeElement as HTMLElement).querySelector(
       'generic-title.tpi-sr-only',
     );
@@ -1005,9 +1002,7 @@ describe('ChallengeCreatePageComponent', () => {
   it('asks before leaving with a draft and only navigates once it is confirmed', async () => {
     component.title.set('Borrador');
     fixture.detectChanges();
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.page-header button')
-      ?.click();
+    component.requestCancel();
     fixture.detectChanges();
 
     expect(serviceStub.callCount).toBe(0);
@@ -1020,9 +1015,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(component.title()).toBe('Borrador');
 
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.page-header button')
-      ?.click();
+    component.requestCancel();
     component.confirmLeave();
     await fixture.whenStable();
 
@@ -1084,6 +1077,7 @@ describe('ChallengeCreatePageComponent', () => {
       await TestBed.configureTestingModule({
         imports: [ChallengeCreatePageComponent],
         providers: [
+          provideFakeLanguageCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
@@ -1188,50 +1182,16 @@ describe('ChallengeCreatePageComponent', () => {
       expect(extras.queryParams['nodeUnitId']).toBe('unit-7');
     });
 
-    it('goes back to the node editor, as it was, when the creation is cancelled', async () => {
-      // No `type`: the form's modality stays free, the node editor's travels apart.
+    it('goes back to the course when a creation opened from a unit is cancelled', async () => {
       await openWithContext({
         origin: 'course',
-        title: 'Bucles',
-        description: 'Practicar for',
         nodeUnitId: 'unit-7',
-        nodeChallengeType: 'THEORETICAL',
         returnUrl: COURSE_RETURN_URL,
       });
 
-      expect(component.isTypeLocked()).toBe(false);
-      // The values the node editor filled in are not a draft to confirm.
-      expect(component.hasUnsavedChanges()).toBe(false);
       component.requestCancel();
 
-      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL, {
-        state: {
-          reopenNodeEditor: {
-            nodeUnitId: 'unit-7',
-            title: 'Bucles',
-            description: 'Practicar for',
-            type: 'THEORETICAL',
-          },
-        },
-      });
-    });
-
-    it('labels the first breadcrumb as the way back to the course when a return path exists', async () => {
-      await openWithContext({
-        origin: 'course',
-        type: 'THEORETICAL',
-        returnUrl: COURSE_RETURN_URL,
-      });
-
-      const crumb = (fixture.nativeElement as HTMLElement).querySelector('.crumb');
-      expect(crumb?.textContent?.trim()).toBe('Volver al curso');
-    });
-
-    it('keeps the catalog breadcrumb when the entry carries no return path', async () => {
-      await openWithContext({ origin: 'course', type: 'THEORETICAL' });
-
-      const crumb = (fixture.nativeElement as HTMLElement).querySelector('.crumb');
-      expect(crumb?.textContent?.trim()).toBe('Catálogo de desafíos');
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
     });
 
     it('follows a new requested modality when the reused create page gets a new context', async () => {
@@ -1451,6 +1411,44 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.type()).toBe('PRACTICAL');
       expect(component.isTypeLocked()).toBe(false);
+    });
+  });
+  it('uses enabled catalog languages and keeps Java as the creation default', () => {
+    expect(component.programmingLanguage()).toBe('JAVA');
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      JAVA_LANGUAGE,
+      {
+        ...JAVA_LANGUAGE,
+        code: 'JAVASCRIPT',
+        name: 'JavaScript',
+        extensions: ['js'],
+        defaultFile: 'src/index.js',
+        applicableDimensions: ['correctness'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+      },
+    ]);
+    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'JAVASCRIPT']);
+    component.programmingLanguage.set('JAVASCRIPT');
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    ]);
+    fillRequired();
+    component.onSubmit();
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      'JAVASCRIPT',
+    ]);
+    // The authoring screen and the setup hand-off learn the language from the query string.
+    expect(navigate.mock.calls.at(-1)?.[1]?.queryParams).toEqual({
+      courseCohortId: DESTINATION_COHORT_ID,
+      language: 'JAVASCRIPT',
     });
   });
 });

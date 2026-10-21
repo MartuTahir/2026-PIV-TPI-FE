@@ -134,6 +134,27 @@ describe('assessment pairing wire contract (snake_case)', () => {
     expect(status.value()).toEqual({ session: 'NONE' });
   });
 
+  it('reads the optional workspace_status as camelCase and leaves it out when absent', async () => {
+    const attemptId = signal<string | undefined>('attempt-2');
+    const status = TestBed.runInInjectionContext(() =>
+      service.sessionStatusResource(() => attemptId()),
+    );
+    TestBed.tick();
+    http
+      .expectOne('/api/practical-challenge/assessment/attempts/attempt-2/session-status')
+      .flush({ session: 'NONE', workspace_status: 'PROVISIONING' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+
+    status.reload();
+    TestBed.tick();
+    http
+      .expectOne('/api/practical-challenge/assessment/attempts/attempt-2/session-status')
+      .flush({ session: 'NONE', workspace_status: null });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ session: 'NONE', workspaceStatus: null });
+  });
+
   it('keeps the problem type and the wait of a rate limit', async () => {
     const pending = firstValueFrom(service.requestCode('attempt-1'));
 

@@ -8,7 +8,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericInput,
-  GenericSpinner,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -30,7 +29,6 @@ import { ToastService } from '../../../../core/services/toast.service';
     GenericCallout,
     GenericCard,
     GenericInput,
-    GenericSpinner,
     GenericSubtitle,
     GenericTitle,
     TPipe,
