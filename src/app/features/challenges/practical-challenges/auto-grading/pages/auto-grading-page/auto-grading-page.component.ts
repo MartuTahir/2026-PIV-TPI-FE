@@ -48,6 +48,7 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { PublishState } from '../../data-access/publish-state';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
@@ -110,7 +111,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly publishedGradingYaml = input<string | null>(null);
   /** Working copy of the template files; the tests section reads its test classes from them. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  /** Outcome of the last publish, which the authoring page owns and writes back. */
+  readonly publishState = input<PublishState>('idle');
   readonly gradingYamlChange = output<string>();
+  /** Asks the authoring page to publish the correction, once a full-score dry-run unlocked it. */
+  readonly publish = output<void>();
 
   readonly patchError = signal(false);
   /** Values of the limits form when it was opened; `null` while the form is closed. */

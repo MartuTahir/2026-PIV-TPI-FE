@@ -162,7 +162,11 @@
 
         @if (javaTestSelectors()) {
           <app-test-cards-section [testFiles]="testFiles()" />
-          <app-dry-run-section [testFiles]="testFiles()" />
+          <app-dry-run-section
+            [testFiles]="testFiles()"
+            [publishState]="publishState()"
+            (publish)="publish.emit()"
+          />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
