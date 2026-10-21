@@ -8153,6 +8153,9 @@
       "openMine": "See my detail",
       "close": "Close detail",
       "nextPosition": "Next position",
+      "streak": "Streak",
+      "streakLoading": "Loading streak…",
+      "streakUnavailable": "Streak unavailable",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
         "behindScore": "{{ score }} grade points behind position {{ position }}",
@@ -14705,6 +14708,8 @@
   },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
+    "streakBest": "Best streak: {{ n }} days",
+    "streakLost": "No streak yet",
     "lives": "{{ filled }} of {{ max }} lives",
     "desktopTitle": "This section requires a computer",
     "desktopNote": "The editor and the map do not work on small screens."

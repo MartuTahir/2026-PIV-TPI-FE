@@ -8153,6 +8153,9 @@
       "openMine": "Ver mi detalle",
       "close": "Cerrar detalle",
       "nextPosition": "Próximo puesto",
+      "streak": "Racha",
+      "streakLoading": "Cargando racha…",
+      "streakUnavailable": "Racha no disponible",
       "gap": {
         "behind": "A {{ xp }} XP del puesto {{ position }}",
         "behindScore": "A {{ score }} puntos de nota del puesto {{ position }}",
@@ -14705,6 +14708,8 @@
   },
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
+    "streakBest": "Racha máxima: {{ n }} días",
+    "streakLost": "Sin racha",
     "lives": "{{ filled }} de {{ max }} vidas",
     "desktopTitle": "Esta sección requiere una computadora",
     "desktopNote": "El editor y el mapa no funcionan en pantallas chicas."
