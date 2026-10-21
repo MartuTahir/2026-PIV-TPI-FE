@@ -7091,20 +7091,20 @@
         },
         "table": {
           "caption": "Administrative audit history",
+          "loading": "Loading the audit history…",
           "columns": {
             "occurredAt": "When",
+            "user": "User",
             "event": "Event",
-            "resource": "Resource and detail",
-            "trace": "Trace"
+            "resource": "Resource and detail"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
-          "copyTrace": "Copy trace",
-          "copyTraceOf": "Copy trace {{ id }}",
-          "copied": "Copied",
           "unnamedPerson": "Unnamed user",
           "viewChange": "View change",
           "viewChangeOf": "View change of {{ name }}",
+          "viewDetail": "View detail",
+          "viewDetailOf": "View detail of {{ name }}",
           "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
           "removedFields": "Removed fields: {{ count }}",
@@ -7122,6 +7122,10 @@
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason:",
+          "trace": "Trace",
+          "noTrace": "No trace recorded",
+          "copyTrace": "Copy trace",
+          "traceCopied": "Trace copied",
           "close": "Close"
         },
         "filters": {
