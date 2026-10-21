@@ -7222,9 +7222,22 @@
         "actor": {
           "system": "System"
         },
+        "help": {
+          "overview": {
+            "title": "Audit",
+            "step1": "It is the history of the global parameters: every saved version and every parameter created from the catalog.",
+            "step2": "«Parameter created» is a new one an administrator created; «Parameter change», every new version of a value.",
+            "step3": "The values the platform loaded at the start show as changes made by «System»."
+          },
+          "beforeAfter": {
+            "title": "Before and after",
+            "step1": "«Before» is the value of the previous version and «After», the one this change left.",
+            "step2": "If the value has parts, each one gets its own row and the ones that changed say «Changed».",
+            "step3": "A new parameter has no previous value: its fields say «new record»."
+          }
+        },
         "page": {
           "title": "Audit",
-          "description": "History of administrative actions.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
           "exportErrorTitle": "The audit could not be exported",
@@ -7259,6 +7272,7 @@
           "removedValue": "Removed: {{ value }}"
         },
         "diff": {
+          "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
           "field": "Field",

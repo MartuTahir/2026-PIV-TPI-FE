@@ -7222,9 +7222,22 @@
         "actor": {
           "system": "Sistema"
         },
+        "help": {
+          "overview": {
+            "title": "Auditoría",
+            "step1": "Es el historial de los parámetros globales: cada versión guardada y cada parámetro creado desde el catálogo.",
+            "step2": "«Alta de parámetro» es uno nuevo creado por un administrador; «Cambio de parámetro», cada versión nueva de un valor.",
+            "step3": "Los valores que la plataforma cargó de entrada figuran como cambios hechos por «Sistema»."
+          },
+          "beforeAfter": {
+            "title": "Antes y después",
+            "step1": "«Antes» es el valor de la versión anterior y «Después», el que quedó con este cambio.",
+            "step2": "Si el valor tiene partes, cada una va en su fila y las que cambiaron dicen «Cambió».",
+            "step3": "En un alta no hay valor anterior: los campos dicen «nuevo registro»."
+          }
+        },
         "page": {
           "title": "Auditoría",
-          "description": "Historial de acciones administrativas.",
           "loadErrorTitle": "No se pudo cargar la auditoría",
           "exportPartialTitle": "Exportación parcial",
           "exportErrorTitle": "No se pudo exportar la auditoría",
@@ -7259,6 +7272,7 @@
           "removedValue": "Quitado: {{ value }}"
         },
         "diff": {
+          "heading": "Antes y después",
           "caption": "Comparación antes y después",
           "captionOf": "Comparación antes y después de {{ name }}",
           "field": "Campo",
