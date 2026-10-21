@@ -110,7 +110,9 @@ describe('CohortProfessorHeaderComponent', () => {
     const links = [...compiled().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a')];
     expect(links.map(a => a.textContent?.trim())).toEqual(['Mochila', 'Mis insignias']);
     expect(links[1].getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
-    expect(links[1].getAttribute('title')).toBe('Ver insignias obtenidas');
+    // Kit buttons named by their visible text: no native tooltip (UI standard, "Help").
+    expect(links[1].classList).toContain('tpi-btn');
+    expect(links[1].hasAttribute('title')).toBe(false);
   });
 
   it('does not show the badges link to the teaching staff', () => {
