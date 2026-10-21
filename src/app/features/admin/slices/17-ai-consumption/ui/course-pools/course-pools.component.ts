@@ -54,9 +54,9 @@ export const POOLS_PAGE_SIZE = 10;
   template: `
     <section class="pools" aria-labelledby="pools-title">
       <div class="pools-head">
-        <h3 id="pools-title" class="pools-title">
+        <h2 id="pools-title" class="pools-title">
           {{ 'admin.aiConsumption.users.pools.title' | t }}
-        </h3>
+        </h2>
         @if (pools().length > 0) {
           <generic-view-toggle
             size="compact"

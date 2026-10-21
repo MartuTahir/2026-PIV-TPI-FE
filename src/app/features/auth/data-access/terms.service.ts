@@ -13,6 +13,7 @@ import {
   TermsHistoryPageResponse,
   TermsOfServiceDocument,
 } from '../../../core/models/auth.model';
+import { PAGE_SIZE } from '../../../core/pagination';
 
 /** Data access for the versionable terms of service (DEC-T01..T16). */
 @Injectable({ providedIn: 'root' })
@@ -70,7 +71,7 @@ export class TermsService {
   /** Public, paginated, lightweight list of every `RETIRED` version (DEC-T14). */
   historyResource(
     page: () => number,
-    pageSize = 10,
+    pageSize: number = PAGE_SIZE.list,
   ): HttpResourceRef<TermsHistoryPageResponse | undefined> {
     return this.http.resource<TermsHistoryPageResponse>(() => ({
       url: API.termsHistory,
@@ -81,7 +82,7 @@ export class TermsService {
   /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13). */
   myHistoryResource(
     page: () => number,
-    pageSize = 10,
+    pageSize: number = PAGE_SIZE.list,
   ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
     return this.http.resource<MyTermsHistoryPageResponse>(() => ({
       url: API.myTermsHistory,

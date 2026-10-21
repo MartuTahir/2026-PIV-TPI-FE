@@ -111,65 +111,7 @@ interface CourseLine {
       </app-consumption-state>
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: contents;
-    }
-    .detail {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.75rem;
-    }
-    .block {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.75rem;
-    }
-    .block-title {
-      margin: 0;
-      font-size: var(--fs-ui);
-      font-weight: 700;
-      color: var(--tpi-text);
-    }
-    .courses {
-      display: grid;
-      gap: 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .course {
-      display: grid;
-      gap: 0.375rem;
-    }
-    .course-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      min-width: 0;
-    }
-    .course-name {
-      min-width: 0;
-      overflow: hidden;
-      font-weight: 600;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .course-cost {
-      flex: none;
-      font-variant-numeric: tabular-nums;
-    }
-    .course-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.375rem;
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-      font-variant-numeric: tabular-nums;
-    }
-  `,
+  styleUrl: './professor-detail-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorDetailDrawerComponent {

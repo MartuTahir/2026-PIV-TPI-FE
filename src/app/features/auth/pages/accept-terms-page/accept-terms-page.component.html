@@ -17,7 +17,12 @@
     }
 
     <div class="actions">
-      <generic-button variant="ghost" size="lg" [disabled]="busy()" (click)="reject()">
+      <generic-button
+        variant="ghost"
+        size="lg"
+        [disabled]="busy()"
+        (click)="rejectConfirmOpen.set(true)"
+      >
         {{ 'auth.acceptTerms.reject' | t }}
       </generic-button>
       <generic-button
@@ -31,3 +36,13 @@
     </div>
   </div>
 </div>
+
+<generic-confirm-modal
+  [(open)]="rejectConfirmOpen"
+  [title]="'auth.acceptTerms.rejectConfirm.title' | t"
+  [message]="'auth.acceptTerms.rejectConfirm.text' | t"
+  [confirmLabel]="'auth.acceptTerms.rejectConfirm.confirm' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="reject()"
+/>

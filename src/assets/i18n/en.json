@@ -424,14 +424,48 @@
       "disclosure": "View the code you submitted",
       "title": "Code not available",
       "loading": "Loading the submitted code",
-      "file": "File",
       "readOnly": "Read-only: this is the code saved with the submission.",
-      "empty": "The submission has no files to show.",
       "noSubmission": "This attempt has no saved submission.",
       "tooLarge": "The submission is too large to show here.",
       "serviceDown": "The code reader is not available right now. Try again in a few moments.",
       "notAvailable": "The code of this submission is not available.",
-      "failed": "We could not load the code. The score and the feedback are still available."
+      "failed": "We could not load the code. The score and the feedback are still available.",
+      "view": {
+        "label": "Code view",
+        "files": "Files",
+        "changes": "Changes"
+      },
+      "summary": "{{ count }} changed files",
+      "filter": {
+        "label": "Filter files",
+        "placeholder": "Filter files…",
+        "clear": "Clear the filter",
+        "none": "No file matches the filter."
+      },
+      "tree": {
+        "label": "Files of the submission"
+      },
+      "noChanges": "The submission has no changes from the starting template.",
+      "truncated": "Not every changed file is shown: the submission is too large.",
+      "diffUnavailable": "The diff of this file cannot be shown.",
+      "loadingChanges": "Loading the changes of the submission",
+      "collapseFile": "Collapse {{ path }}",
+      "expandFile": "Expand {{ path }}",
+      "viewed": "Viewed",
+      "renamedFrom": "Renamed from {{ path }}",
+      "status": {
+        "ADDED": "Added",
+        "MODIFIED": "Modified",
+        "REMOVED": "Removed",
+        "RENAMED": "Renamed"
+      },
+      "row": {
+        "added": "added line",
+        "removed": "removed line"
+      },
+      "binary": "BIN",
+      "showMore": "Show more lines",
+      "loadingLines": "Loading lines…"
     }
   },
   "challengeForm": {
@@ -2405,6 +2439,11 @@
       "reject": "I don't accept",
       "errors": {
         "acceptFailed": "We couldn't record your acceptance. Try again in a few seconds."
+      },
+      "rejectConfirm": {
+        "title": "Reject the terms?",
+        "text": "We'll sign you out. Next time you sign in you'll have to accept them to continue.",
+        "confirm": "Reject and sign out"
       }
     },
     "register": {
@@ -2570,6 +2609,13 @@
       "missing": "The link has no valid token.",
       "backToPlatform": "Back to the platform",
       "login": "Sign in"
+    },
+    "accountPending": {
+      "logoutConfirm": {
+        "title": "Sign out?",
+        "text": "You're about to leave your account. You can sign in again whenever you want.",
+        "confirm": "Sign out"
+      }
     }
   },
   "profile": {
@@ -2724,7 +2770,6 @@
       "sent": "We sent the request. An administrator or manager will review it.",
       "sentTitle": "Request sent",
       "errorTitle": "The request could not be sent",
-      "dismiss": "Got it",
       "errors": {
         "validation": "Check the email address you entered.",
         "accessDenied": "You don't have permission to send this request.",
@@ -2842,12 +2887,9 @@
       "currentHint": "This session stays active while you manage the others.",
       "confirmAllTitle": "Close all other sessions?",
       "confirmOneTitle": "Close this session?",
-      "confirmOnePrefix": "The session for",
-      "confirmOneSuffix": "will be closed and that device will need to sign in again.",
+      "confirmOne": "The session for {{ device }} will be closed and that device will need to sign in again.",
       "confirmAllDescription": "All sessions except the one you are using now will be closed.",
-      "closeDialog": "Close dialog",
       "cancel": "Cancel",
-      "closing": "Closing…",
       "confirm": "Confirm",
       "closedOneTitle": "Session closed",
       "closedAllTitle": "Sessions closed",
@@ -2946,7 +2988,9 @@
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
       },
-      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards."
+      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards.",
+      "removeConfirmTitle": "Remove your banner?",
+      "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
     },
     "photo": {
       "change": "Change photo",
@@ -2963,7 +3007,9 @@
         "removeFailed": "We could not remove the photo. Try again."
       },
       "add": "Add photo",
-      "hint": "JPG, PNG or WebP · up to 5 MB"
+      "hint": "JPG, PNG or WebP · up to 5 MB",
+      "removeConfirmTitle": "Remove your profile photo?",
+      "removeConfirmText": "You'll see your initials instead of the photo. You can upload another one whenever you want."
     },
     "bio": {
       "label": "Your description",
@@ -5758,6 +5804,27 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "triggers": {
+      "statusDialog": {
+        "titleDeactivate": "Pause the trigger?",
+        "titleActivate": "Activate the trigger?",
+        "close": "Close status change dialog",
+        "triggerLabel": "Trigger:",
+        "transitionLabel": "Status change:",
+        "blockedTitle": "Operation not allowed",
+        "blockedBody": "This trigger is required by system policy and cannot be deactivated.",
+        "reasonLabel": "Reason for the status change (Audit)",
+        "reasonPlaceholder": "Describe why this trigger is being activated or deactivated...",
+        "reasonRequired": "The reason for the status change is required for auditing.",
+        "cancel": "Cancel",
+        "blockedAction": "Action disabled: trigger required by the system",
+        "confirmDeactivateAria": "Confirm trigger deactivation",
+        "confirmActivateAria": "Confirm trigger activation",
+        "processing": "Processing...",
+        "confirmDeactivate": "Confirm deactivation",
+        "confirmActivate": "Confirm activation"
+      }
+    },
     "alerts": {
       "thresholdsCaption": "Configured alert thresholds"
     },
@@ -6792,6 +6859,8 @@
         "events": {
           "parameterChanged": "Parameter change",
           "parameterConfirmed": "Parameter confirmed",
+          "parameterDefinitionCreated": "Parameter created",
+          "systemSettingChanged": "System setting changed",
           "adminAssigned": "Administrator added",
           "adminRevoked": "Administrator removed",
           "accessApproved": "Access approved",
@@ -6833,7 +6902,27 @@
           "copyTrace": "Copy trace",
           "copyTraceOf": "Copy trace {{ id }}",
           "copied": "Copied",
-          "unnamedPerson": "Unnamed user"
+          "unnamedPerson": "Unnamed user",
+          "viewChange": "View change",
+          "viewChangeOf": "View change of {{ name }}",
+          "createdFields": "Fields of the new record: {{ count }}",
+          "changedFields": "Fields that changed: {{ count }}",
+          "removedFields": "Removed fields: {{ count }}",
+          "createdValue": "New: {{ value }}",
+          "removedValue": "Removed: {{ value }}"
+        },
+        "diff": {
+          "caption": "Before and after comparison",
+          "captionOf": "Before and after comparison of {{ name }}",
+          "field": "Field",
+          "before": "Before",
+          "after": "After",
+          "changed": "Changed",
+          "newRecord": "— (new record)",
+          "removed": "— (removed)",
+          "noDetail": "This entry does not carry the detail of the change.",
+          "reason": "Reason:",
+          "close": "Close"
         },
         "filters": {
           "label": "Audit filters",
@@ -8214,6 +8303,10 @@
         "newAction": "Create my account",
         "existingAction": "I already have an account, continue",
         "resumeAction": "Continue my registration"
+      },
+      "logoutConfirm": {
+        "title": "Sign out and continue?",
+        "text": "We'll sign out of the current session so you can open this invitation with the other account."
       }
     },
     "register": {
@@ -8249,6 +8342,7 @@
       "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
       "creatingAccount": "Creating account",
       "createAccount": "Create my account",
+      "emailNotWhitelisted": "Your email is not from an allowed domain. You can register with an email from: {{ domains }}.",
       "submitFailed": "We couldn't complete the registration. Please try again."
     },
     "verify": {
@@ -10373,7 +10467,9 @@
         "group": "Couldn't update the group.",
         "export": "Error exporting participants to CSV.",
         "template": "Couldn't generate the CSV template.",
-        "import": "Error importing the CSV file."
+        "import": "Error importing the CSV file.",
+        "reactivate": "Could not reactivate participant.",
+        "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
       },
       "toasts": {
         "withdrawn": "Participant withdrawn successfully.",
@@ -10382,8 +10478,14 @@
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
-        "templateDownloaded": "CSV template downloaded."
-      }
+        "templateDownloaded": "CSV template downloaded.",
+        "reactivated": "Participant reactivated successfully."
+      },
+      "reactivateTitle": "Reactivate participant",
+      "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
+      "confirmReactivate": "Confirm reactivation",
+      "cancelReactivate": "Cancel",
+      "retryReload": "Retry"
     },
     "participantsTable": {
       "aria": "Participants roster",
@@ -10412,7 +10514,9 @@
         "PROFESSOR": "Lead/Assistant Professor",
         "PROFESSOR_READ_ONLY": "Read-only professor",
         "GESTOR": "Manager"
-      }
+      },
+      "reactivate": "Reactivate participant",
+      "reactivateAria": "Reactivate {{ name }}"
     },
     "roster": {
       "title": "Course roster",
