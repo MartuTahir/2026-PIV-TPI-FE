@@ -95,7 +95,7 @@ mind on every screen:
 | First load      | `GenericPageLoading` (detail/form) or `GenericSkeleton` x page size (list)                                                         |
 | Button busy     | `[disabled]="saving()"` + label change; no spinner inside                                                                          |
 | Empty           | `GenericEmptyState`; filtered empty has its own branch with "Limpiar filtros" `ghost sm`                                           |
-| Load error      | region empty: `GenericEmptyState` in `role="alert"` + "Reintentar" `ghost sm`; partial: `GenericCallout tone="danger"`             |
+| Load error      | region empty: `app-error-state` (T-11) with `retryLabel`; partial: `GenericCallout tone="danger"`                                  |
 | Confirm         | `GenericConfirmModal` (`destructive` when it deletes, revokes, discards)                                                           |
 | Cancel          | `ghost`, on the left; primary or `danger` on the right                                                                             |
 | Tones           | only `info`, `success`, `warning`, `danger` (`neutral` in toasts); never `cyan`, `magenta`, `green`, `red`, `solid`                |

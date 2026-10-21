@@ -67,7 +67,7 @@ Check the code before treating one as missing; some may have landed already.
 | T-08 | `shared/util/list-query` + `shared/ui/list-filter-bar`                         | B3    | AD-09, CH-09, NO-02                                    |
 | T-09 | `core/ui/status/status-tone.ts`                                                | A     | CO-14, CC-08, RM-07, MK-05                             |
 | T-10 | `core/forms` + single `unsavedChangesGuard`                                    | A     | CO-08, CO-13, CH-11, MK-03                             |
-| T-11 | shared error state in `core/ui`                                                | A     | CH-08, CC-03, MK-09, AC-01                             |
+| T-11 | `core/ui/error-state` (`app-error-state`)                                      | A     | CH-08, CC-03, MK-09, AC-01                             |
 | T-12 | drop `core/ui/row-actions-menu` for `actionsMode="menu"`                       | B2    |                                                        |
 | T-13 | `AnnouncerService` on `LiveAnnouncer`                                          | B3    |                                                        |
 | T-14 | date/number formatter from `I18nPort`                                          | A     |                                                        |

@@ -116,12 +116,16 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   is a next step. Never `<p class="empty">`, never a `GenericCallout info`.
 - Filtered empty: its own `GenericEmptyState` branch (`common.states.filtered.*`) with a `ghost sm`
   "Limpiar filtros" in `[action]`.
-- Load error that leaves the region empty: `GenericEmptyState` inside `<div role="alert">`,
-  "Reintentar" (`ghost sm`) in `[action]` calling `resource.reload()`.
+- Load error that leaves the region empty: `app-error-state` (`core/ui/error-state`, T-11). It wraps
+  `GenericEmptyState` in `role="alert"` and draws the "Reintentar" (`ghost sm`) itself: pass
+  `title`, `description` and `retryLabel`, bind `(retry)="resource.reload()"`, and use
+  `[retryDisabled]` while the server asks to wait. The way out goes in a child with the `stateAction`
+  attribute. Until T-11 is in the code: `GenericEmptyState` inside `<div role="alert">`, "Reintentar"
+  (`ghost sm`) in `[action]`.
 - Partial error (one section fails, other data stays): `GenericCallout tone="danger"` (`warning` if
   stale data is shown), retry in `[action]`, `density="compact"` inside panels.
-- 403/404: `GenericEmptyState` with `errors.byType.<slug>` and an `<a genericButton action>` way out,
-  no retry.
+- 403/404: `app-error-state` with `errors.byType.<slug>`, no `retryLabel` (no retry), and an
+  `<a genericButton stateAction>` way out.
 - Projected children of `GenericEmptyState` need the `action` or `icon` attribute, or they are
   dropped.
 - Once T-11 lands, feature-specific error components (`app-accounting-load-error`,
@@ -258,7 +262,7 @@ reference) still asks for about 6 cards / 8 rows per page and a `GenericDrawer` 
 details. On Backoffice lists follow `AGENTS.md`, and say in the PR that decisions 2 and 3 wait for
 T-01. On every other screen, decisions 2 and 3 apply.
 
-1. Load error: decided by the situation (empty region: `GenericEmptyState` in `role="alert"`;
+1. Load error: decided by the situation (empty region: `app-error-state`, T-11;
    partial: `GenericCallout danger`), not by the component.
 2. Items per page: 10 in lists, 12 in cards (not 6/8, not 20 by default).
 3. Drawer: no new `GenericDrawer`; page, `GenericEditView` or `GenericTableRowDetail`.
