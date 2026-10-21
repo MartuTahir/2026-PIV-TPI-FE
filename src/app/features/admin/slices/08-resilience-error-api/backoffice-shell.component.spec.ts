@@ -131,6 +131,9 @@ describe('BackofficeShellComponent', () => {
 
       expect(host.querySelector('.group-label')).toBeNull();
       expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Solicitudes de acceso']);
+      expect(
+        host.querySelector('generic-nav-tabs nav.tpi-tabs')?.classList.contains('tpi-tabs-center'),
+      ).toBe(true);
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-current') === 'page');
       expect(selected.map(tabName)).toEqual(['Usuarios']);
     });

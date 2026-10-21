@@ -109,6 +109,18 @@
     "logLevel": "debug"
   },
 
+  "/api/sandbox": {
+    "_tema": "Tema 08 - Sandbox (Autograding y Validación de Configuración Docente)",
+    "target": "http://localhost:8092",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "docente-1",
+      "X-User-Roles": "PROFESSOR"
+    }
+  },
   "/api/v1/sandbox": {
     "_tema": "Tema 06 - Sandbox / Runtime (Ejecución Aislada de Código)",
     "target": "http://localhost:8006",
