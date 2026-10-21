@@ -347,14 +347,15 @@ describe('CohortModeratorsStore', () => {
     expect(store.saving()).toBe(false);
   });
 
-  it('routes a revoke 404 to the revocation reason field', async () => {
+  it('routes a revoke 404 to the action error, not to a field', async () => {
     moderators.revoke.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     const store = setup();
 
     const ok = await store.revoke('student-1', 'x');
 
     expect(ok).toBe(false);
-    expect(store.fieldErrors().revocationReason).toBe('community.errors.revoke.notFound');
+    expect(store.actionError()).toBe('community.errors.revoke.notFound');
+    expect(store.fieldErrors()).toEqual({});
   });
 
   it('routes a revoke 422 to the revocation reason field', async () => {
@@ -364,5 +365,6 @@ describe('CohortModeratorsStore', () => {
     await store.revoke('student-1', '');
 
     expect(store.fieldErrors().revocationReason).toBe('community.errors.field.revocationReason');
+    expect(store.actionError()).toBeNull();
   });
 });

@@ -176,10 +176,9 @@ export class CohortModeratorsStore {
   revoke(studentUserId: string, revocationReason: string): Promise<boolean> {
     return this.run(
       cohortId => this.service.revoke(cohortId, studentUserId, { revocationReason }),
-      (error, key) =>
-        fieldOfKey(key) !== null || key === 'community.errors.revoke.notFound'
-          ? { revocationReason: key }
-          : null,
+      // Only a validation error on the reason belongs under the textarea; a 404 or any other
+      // failure is not about that field and shows as the action callout.
+      (error, key) => (fieldOfKey(key) !== null ? { revocationReason: key } : null),
       'revoke',
     );
   }
