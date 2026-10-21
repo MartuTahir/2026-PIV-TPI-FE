@@ -152,18 +152,6 @@ describe('AlertsService', () => {
       ]);
     });
 
-    it('resolves alert via post() to resolve endpoint', () => {
-      service.resolveAlert('al-1').subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: `${ALERTS_ENDPOINT}/al-1/resolve`,
-          body: {},
-          options: undefined,
-        },
-      ]);
-    });
-
     it('notifies alert without payload via post() to notify endpoint', () => {
       service.notifyAlert('al-1').subscribe();
       expect(httpStub.capturedCalls).toEqual([

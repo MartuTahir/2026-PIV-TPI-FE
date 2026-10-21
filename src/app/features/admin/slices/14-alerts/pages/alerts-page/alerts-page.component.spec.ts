@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { Alert, AlertThreshold } from '../../data-access/alerts.models';
@@ -83,7 +84,6 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
-  resolveAlert = (): Observable<Alert> => of({} as Alert);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 }
 
@@ -99,6 +99,7 @@ describe('AlertsPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -298,21 +299,18 @@ describe('AlertsPageComponent', () => {
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 
-  it('resolves active alert and displays success feedback', () => {
-    const alert: Alert = {
-      id: 'al-1',
-      thresholdId: 'th-1',
-      indicator: 'FAILURE_RATE',
-      courseId: null,
-      currentValue: 45,
-      status: 'ACTIVE',
-      triggeredAt: '2026-10-07T12:00:00Z',
-      resolvedAt: null,
-      details: null,
-    };
+  it('alertsTab_activeAlert_offersNoManualResolution', () => {
+    // GIVEN
+    component.activeTab.set('alerts');
 
-    component.resolveAlert(alert);
-    expect(component.feedbackSuccess()).toBe('La alerta ha sido marcada como resuelta.');
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: resolving by hand was dropped (project audit); the backend closes alerts on its own
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('app-active-alerts-list');
+    expect(panel).not.toBeNull();
+    expect(panel?.textContent).not.toContain('Marcar como resuelta');
+    expect('resolveAlert' in component).toBe(false);
   });
 
   it('saveThreshold_duplicateConflict409_displaysConflictErrorMessageAndKeepsPanelOpen', () => {

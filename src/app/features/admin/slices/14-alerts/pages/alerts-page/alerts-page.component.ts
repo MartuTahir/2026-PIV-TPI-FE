@@ -67,7 +67,7 @@ export class AlertsPageComponent {
   readonly activeTab = signal<'thresholds' | 'alerts'>('thresholds');
 
   /**
-   * Tabs of the page. The alerts tab lists every alert, the resolved ones too, so it is not called
+   * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
    * "active alerts"; its count is the alerts that are still active.
    */
   readonly tabs = computed<GenericTabItem[]>(() => [
@@ -232,24 +232,6 @@ export class AlertsPageComponent {
       error: () => {
         this.isMutating.set(false);
         this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
-      },
-    });
-  }
-
-  resolveAlert(alert: Alert): void {
-    this.isMutating.set(true);
-    this.feedbackError.set(null);
-    this.feedbackSuccess.set(null);
-
-    this.alertsService.resolveAlert(alert.id).subscribe({
-      next: () => {
-        this.isMutating.set(false);
-        this.feedbackSuccess.set('La alerta ha sido marcada como resuelta.');
-        this.alertsResource.reload();
-      },
-      error: () => {
-        this.isMutating.set(false);
-        this.feedbackError.set('No se pudo resolver la alerta.');
       },
     });
   }
