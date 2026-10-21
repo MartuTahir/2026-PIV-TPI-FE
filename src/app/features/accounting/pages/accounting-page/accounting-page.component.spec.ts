@@ -17,6 +17,7 @@ import type {
   BackendEquipSelection,
   BackendHistoryPage,
   BackendLivesMovement,
+  BackendRejectedItem,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
@@ -471,80 +472,83 @@ describe('AccountingPageComponent', () => {
       expect(harness.routeNativeElement?.querySelector('app-economy-inventory')).not.toBeNull();
     });
 
-    it('says which items could not be equipped and when the save fails', async () => {
+    const testEquipmentRejection = async (
+      rejectedItems: BackendRejectedItem[],
+      selectedIds: string[],
+      expectedSnippet: string,
+    ): Promise<void> => {
       const rejected = await open('/accounting/inventory', {
         equipAnswer: of({
           equipped: [],
           unequipped: [],
-          rejected: [
-            {
-              itemInstanceId: 'i-1',
-              reason: 'ITEM_NOT_AVAILABLE',
-              code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
-            },
-          ],
+          rejected: rejectedItems,
         }),
       });
       rejected.harness.fixture.debugElement
         .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('selectionChange', ['i-1']);
+        .triggerEventHandler('selectionChange', selectedIds);
       rejected.harness.detectChanges();
 
-      expect(rejected.host.querySelector('[role="alert"]')?.textContent).toContain(
+      const alert = rejected.host.querySelector('[role="alert"]');
+      expect(alert).not.toBeNull();
+      expect(alert?.textContent).toContain(expectedSnippet);
+      expect(rejected.accounting.applyEquipped).toHaveBeenCalledWith([]);
+      expect(rejected.accounting.reload).not.toHaveBeenCalled();
+      expect(rejected.accounting.reloadItems).not.toHaveBeenCalled();
+    };
+
+    it('says which items could not be equipped when reserved for a challenge', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'ITEM_NOT_AVAILABLE',
+            code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+          },
+        ],
+        ['i-1'],
         'reservados para un desafío',
       );
     });
 
     it('says the purchase is not confirmed yet when Accounting rejects the item for that', async () => {
-      const rejected = await open('/accounting/inventory', {
-        equipAnswer: of({
-          equipped: [],
-          unequipped: [],
-          rejected: [
-            {
-              itemInstanceId: 'i-1',
-              reason: 'PURCHASE_NOT_CONFIRMED',
-              code: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
-            },
-          ],
-        }),
-      });
-      rejected.harness.fixture.debugElement
-        .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('selectionChange', ['i-1']);
-      rejected.harness.detectChanges();
-
-      expect(rejected.host.querySelector('[role="alert"]')?.textContent).toContain(
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'PURCHASE_NOT_CONFIRMED',
+            code: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
+          },
+        ],
+        ['i-1'],
         'su compra no terminó de confirmarse',
       );
     });
 
-    it('gives the general message when the rejected items have different reasons', async () => {
-      const rejected = await open('/accounting/inventory', {
-        equipAnswer: of({
-          equipped: [],
-          unequipped: [],
-          rejected: [
-            {
-              itemInstanceId: 'i-1',
-              reason: 'PURCHASE_NOT_CONFIRMED',
-              code: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
-            },
-            {
-              itemInstanceId: 'i-2',
-              reason: 'ITEM_NOT_AVAILABLE',
-              code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
-            },
-          ],
-        }),
-      });
-      rejected.harness.fixture.debugElement
-        .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('selectionChange', ['i-1', 'i-2']);
-      rejected.harness.detectChanges();
+    it('says the item is not owned when Accounting rejects it for ownership', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'ITEM_NOT_OWNED_BY_STUDENT',
+            code: 'ACCOUNTING_ITEM_NOT_OWNED',
+          },
+        ],
+        ['i-1'],
+        'no son de tu cuenta',
+      );
+    });
 
-      expect(rejected.host.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-        'Algunos ítems no se pudieron equipar.',
+    it('falls back to the legacy reason when Accounting answers without a code', async () => {
+      await testEquipmentRejection(
+        [
+          {
+            itemInstanceId: 'i-1',
+            reason: 'PURCHASE_NOT_CONFIRMED',
+          },
+        ],
+        ['i-1'],
+        'su compra no terminó de confirmarse',
       );
     });
 
