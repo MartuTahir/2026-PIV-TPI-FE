@@ -1,6 +1,17 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { errorOf, focusFirstInvalid } from './index';
+
+@Component({
+  template: `
+    <input id="ok-field" />
+    <input id="first-invalid" aria-invalid="true" />
+    <input id="second-invalid" aria-invalid="true" />
+  `,
+})
+class FormTestHostComponent {}
 
 function field(
   touched: boolean,
@@ -31,7 +42,33 @@ describe('errorOf', () => {
 });
 
 describe('focusFirstInvalid', () => {
-  it('focuses the first aria-invalid element', async () => {
+  it('moves focus in afterNextRender when an Injector instance is passed', () => {
+    TestBed.configureTestingModule({ imports: [FormTestHostComponent] });
+    const fixture = TestBed.createComponent(FormTestHostComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+
+    focusFirstInvalid(root, fixture.componentRef.injector);
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('first-invalid');
+    root.remove();
+  });
+
+  it('moves focus in afterNextRender when options with injector are passed', () => {
+    TestBed.configureTestingModule({ imports: [FormTestHostComponent] });
+    const fixture = TestBed.createComponent(FormTestHostComponent);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+
+    focusFirstInvalid(root, { injector: fixture.componentRef.injector });
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('first-invalid');
+    root.remove();
+  });
+
+  it('focuses the first aria-invalid element via fallback when called without injector', async () => {
     const host = document.createElement('div');
     host.innerHTML = `
       <input id="ok" />

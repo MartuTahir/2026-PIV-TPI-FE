@@ -8,6 +8,14 @@ export interface FocusFirstInvalidOptions {
   injector?: Injector;
 }
 
+function isInjector(value: unknown): value is Injector {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    typeof (value as { get?: unknown }).get === 'function'
+  );
+}
+
 /**
  * Moves the focus to the first field marked `aria-invalid="true"` inside `host`. Meant for the
  * `onInvalid` callback of Signal Forms' `submit()`, so a keyboard or screen reader user lands on
@@ -23,8 +31,9 @@ export function focusFirstInvalid(
   host: ParentNode,
   injectorOrOptions?: Injector | FocusFirstInvalidOptions,
 ): void {
-  const options: FocusFirstInvalidOptions | undefined =
-    injectorOrOptions instanceof Injector ? { injector: injectorOrOptions } : injectorOrOptions;
+  const options: FocusFirstInvalidOptions | undefined = isInjector(injectorOrOptions)
+    ? { injector: injectorOrOptions }
+    : injectorOrOptions;
   const focus = (): void => {
     host.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   };

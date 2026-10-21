@@ -8,13 +8,18 @@ export interface LeaveConfirmable {
    * Tells whether the page can be left right away, or returns a Promise/Observable that resolves
    * once the user confirms or cancels leaving.
    *
-   * When returning `false` synchronously, the page is responsible for showing its confirmation
-   * and resuming navigation (using `targetUrl` and `extras`/`byHistory`). When returning a
-   * `Promise<boolean>` or `Observable<boolean>`, the router itself waits for the confirmation,
-   * avoiding duplicate history entries on popstate.
+   * **Recommended (async path):** Return a `Promise<boolean>` or `Observable<boolean>`. The router
+   * holds the in-flight navigation directly until resolved, eliminating history duplication when navigating
+   * with the browser's Back/Forward buttons.
+   *
+   * **Synchronous path:** When returning `false` synchronously (e.g. to open a modal dialog), the page
+   * becomes responsible for resuming navigation upon confirmation:
+   * - If `byHistory` is `true` (`popstate`), resume via `location.back()` or `history.go(-1)`. Do NOT call
+   *   `router.navigateByUrl`, because doing so performs a push navigation that duplicates history entries.
+   * - If `byHistory` is `false` (in-app links or buttons), resume with `router.navigateByUrl(targetUrl, extras)`.
    *
    * @param targetUrl the URL the router was heading to.
-   * @param byHistory whether the browser's Back or Forward button started the navigation.
+   * @param byHistory whether the browser's Back or Forward button started the navigation (`popstate`).
    * @param extras the router navigation extras (state, replaceUrl, info, etc.).
    */
   canLeave(
