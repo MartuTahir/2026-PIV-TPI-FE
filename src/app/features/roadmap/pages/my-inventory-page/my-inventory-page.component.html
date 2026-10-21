@@ -6,7 +6,8 @@
 </div>
 
 @if (loading()) {
-  <div [attr.aria-label]="'inventoryRm.loading' | t" aria-busy="true">
+  <div role="status" aria-busy="true">
+    <span class="visually-hidden">{{ 'inventoryRm.loading' | t }}</span>
     <generic-skeleton variant="card" />
     <generic-skeleton variant="text" [lines]="3" />
   </div>

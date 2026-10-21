@@ -1,6 +1,6 @@
 # Roadmap: estados de carga, vacío y error por ruta — 2026-10-21
 
-US #9174, tarea #11531. Checklist aplicado: [`CHECKLIST-ESTADOS.md`](../CHECKLIST-ESTADOS.md). Base: `develop` en `5f259`. Complementa la [auditoría de todos los módulos](./estados-2026-10-21.md): acá se baja al detalle de las 7 rutas principales de Roadmap, se corrigen los huecos propios y se dejan anotados los de otros grupos (tarea #9194).
+US #9174, tarea #11531. Checklist aplicado: [`CHECKLIST-ESTADOS.md`](../CHECKLIST-ESTADOS.md). Base: `develop` en `5f259`. Los números de línea corresponden a esa base y pueden correrse con cambios posteriores. Complementa la [auditoría de todos los módulos](./estados-2026-10-21.md): acá se baja al detalle de las 7 rutas principales de Roadmap, se corrigen los huecos propios y se dejan anotados los de otros grupos (tarea #9194).
 
 ## Matriz de rutas
 

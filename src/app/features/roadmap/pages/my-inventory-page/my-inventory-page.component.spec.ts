@@ -131,6 +131,7 @@ describe('MyInventoryPageComponent', () => {
     port.inventory = new Observable<InventoryView>(() => undefined);
     const fixture = render();
     expect(sel(fixture, '[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(sel(fixture, '[role="status"] .visually-hidden')?.textContent?.trim()).toBeTruthy();
     expect(sel(fixture, 'generic-spinner')).toBeNull();
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });

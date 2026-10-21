@@ -167,6 +167,9 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(
+      root.querySelector('[role="status"] .visually-hidden')?.textContent?.trim(),
+    ).toBeTruthy();
     expect(root.querySelector('generic-spinner')).toBeNull();
   });
 });

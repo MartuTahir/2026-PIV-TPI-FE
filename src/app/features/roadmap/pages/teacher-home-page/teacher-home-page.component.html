@@ -9,7 +9,8 @@
 
   @switch (loadState()) {
     @case ('loading') {
-      <div class="state-container" [attr.aria-label]="'teacherHome.loading' | t" aria-busy="true">
+      <div class="loading-cards" role="status" aria-busy="true">
+        <span class="visually-hidden">{{ 'teacherHome.loading' | t }}</span>
         <generic-skeleton variant="card" />
         <generic-skeleton variant="card" />
       </div>

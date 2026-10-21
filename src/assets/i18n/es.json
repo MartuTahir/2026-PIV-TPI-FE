@@ -13585,7 +13585,7 @@
     "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
-    "loadFailedHint": "Revisá tu conexión y volvé a intentarlo.",
+    "loadFailedHint": "Volvé a intentarlo en unos instantes.",
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",

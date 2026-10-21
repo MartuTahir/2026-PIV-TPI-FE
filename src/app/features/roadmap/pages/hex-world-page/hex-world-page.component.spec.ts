@@ -89,9 +89,12 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
-  it('resolves section by ID and configures the biome and title without missing values', async () => {
+  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+    fixture: ComponentFixture<HexWorldPageComponent>;
+    init: MockInstance;
+  }> {
     const mockWorld3d = {
-      init: vi.fn().mockResolvedValue(undefined),
+      init: vi.fn(init),
       setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -137,65 +140,26 @@ describe('PlayComponent', () => {
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
     await settle();
+    fixture.detectChanges();
+    return { fixture, init: mockWorld3d.init };
+  }
+
+  it('resolves section by ID and configures the biome and title without missing values', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
-    expect(mockWorld3d.init).toHaveBeenCalled();
+    expect(init).toHaveBeenCalled();
   });
 
   it('never shows the loader error to the user and offers to retry', async () => {
-    const mockWorld3d = {
-      init: vi.fn().mockRejectedValue(new Error('WebGL: shader compilation failed at 0x1f')),
-      setView: vi.fn(),
-      applyTheme: vi.fn(),
-      setEffectsEnabled: vi.fn(),
-      refreshVisibility: vi.fn(),
-      destroy: vi.fn(),
-      dispose: vi.fn(),
-    };
-
-    await TestBed.configureTestingModule({
-      imports: [HexWorldPageComponent],
-      providers: [
-        provideRouter([]),
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
-        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        {
-          provide: AuthService,
-          useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
-          },
-        },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              queryParamMap: { get: (): string | null => null },
-              paramMap: {
-                get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
-              },
-            },
-          },
-        },
-      ],
-    })
-      .overrideComponent(HexWorldPageComponent, {
-        set: {
-          providers: [{ provide: World3dService, useValue: mockWorld3d }],
-        },
-      })
-      .compileComponents();
-
-    const fixture = TestBed.createComponent(HexWorldPageComponent);
-    fixture.detectChanges();
-    await settle();
-    fixture.detectChanges();
+    const { fixture } = await mountStudentWorld(() =>
+      Promise.reject(new Error('WebGL: shader compilation failed at 0x1f')),
+    );
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Revisá tu conexión y volvé a intentarlo.');
+    expect(text).toContain('Volvé a intentarlo en unos instantes.');
     expect(text).not.toContain('WebGL');
     expect(text).toContain('Reintentar');
   });
