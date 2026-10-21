@@ -697,7 +697,7 @@
   [title]="'courseMap.deleteConfirmTitle' | t"
   [message]="'courseMap.deleteConfirmMessage' | t: { name: removeTarget()?.label ?? '' }"
   [confirmLabel]="'courseMap.delete' | t"
-  [cancelLabel]="'courseMap.cancel' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
   [open]="removeTarget() !== null"
   (confirmed)="confirmRemoveSelected()"
   (cancelled)="cancelRemoveSelected()"

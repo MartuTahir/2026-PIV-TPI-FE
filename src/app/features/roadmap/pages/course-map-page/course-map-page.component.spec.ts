@@ -222,6 +222,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(dialogOf(fixture)).not.toBeNull();
       expect(dialogOf(fixture)?.textContent).toContain(label);
+      expect(buttonsOf(fixture).map(b => b.textContent?.trim())).toEqual(['Cancelar', 'Borrar']);
       expect(component.countsFor(sectionId).nodes).toBe(before);
     });
 
@@ -261,10 +262,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       buttonsOf(fixture).at(-1)?.click();
       fixture.detectChanges();
-      component.confirmRemoveSelected();
 
       expect(remove).toHaveBeenCalledTimes(1);
       expect(component.countsFor(sectionId).nodes).toBe(before - 1);
+      expect(component.selId()).toBe('');
       expect(dialogOf(fixture)).toBeNull();
     });
 
@@ -278,8 +279,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.countsFor(sectionId).nodes).toBe(before);
     });
 
-    it('reports a backend error and keeps the node', async () => {
+    it('reports a backend error, keeps the node and keeps it selected', async () => {
       const { fixture, component, sectionId, before } = await withSelectedNode();
+      const selected = component.selId();
       vi.spyOn(TestBed.inject(RoadmapDataPort), 'removeActivity').mockReturnValue(
         throwError(() => new Error('boom')),
       );
@@ -291,6 +293,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.detectChanges();
 
       expect(reported).toHaveBeenCalledTimes(1);
+      expect(component.selId()).toBe(selected);
       expect(component.countsFor(sectionId).nodes).toBe(before);
       expect(dialogOf(fixture)).toBeNull();
     });

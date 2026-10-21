@@ -831,8 +831,9 @@ export class CourseMapPageComponent {
     const target = this.removeTarget();
     this.removeTarget.set(null);
     if (!target) return;
-    this.store.removeActivity(target.sectionId, target.id);
-    if (this.selId() === target.id) this.selId.set('');
+    this.store.removeActivity(target.sectionId, target.id, () => {
+      if (this.selId() === target.id) this.selId.set('');
+    });
   }
 
   cancelRemoveSelected(): void {
