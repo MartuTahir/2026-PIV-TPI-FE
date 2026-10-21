@@ -83,7 +83,10 @@ describe('ModeratorsPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [ModeratorsPageComponent],
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n({
+          'core.helpHint.trigger': 'Ayuda: {{ topic }}',
+          'community.help.moderators.title': 'Moderadores',
+        }),
         provideRouter([]),
         { provide: ToastService, useValue: toast },
         { provide: MiniProfileService, useValue: { get: (): typeof NEVER => NEVER } },
@@ -128,6 +131,25 @@ describe('ModeratorsPageComponent', () => {
     if (!button) throw new Error('Assign button not rendered');
     return button;
   }
+
+  it('explains moderators from a help button beside the title, not inside the heading', () => {
+    render();
+
+    const trigger = host.querySelector<HTMLButtonElement>(
+      '.title-row app-help-hint button[aria-haspopup]',
+    );
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Moderadores');
+    expect(host.querySelector('.title-row generic-title')).not.toBeNull();
+    expect(host.querySelector('generic-title app-help-hint')).toBeNull();
+  });
+
+  it('keeps the help next to the title when the caller is denied', () => {
+    canAssign.set(false);
+    communityStore.setMe(me(false));
+    render();
+
+    expect(host.querySelector('.title-row app-help-hint')).not.toBeNull();
+  });
 
   it('waits for the permissions with a busy skeleton and does not load yet', () => {
     communityStore.setLoading(true);

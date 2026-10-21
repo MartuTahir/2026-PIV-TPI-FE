@@ -19,10 +19,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortModeratorsStore } from '../../data-access/cohort-moderators.store';
 import type { AssignModeratorRequest } from '../../data-access/community.models';
 import { CommunityStore } from '../../data-access/community.store';
+import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { ModeratorAssignDrawerComponent } from '../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
 import { ModeratorRevokeConfirmComponent } from '../../ui/moderator-revoke-confirm/moderator-revoke-confirm.component';
 import { ModeratorsHistoryTableComponent } from '../../ui/moderators-history-table/moderators-history-table.component';
@@ -50,6 +52,7 @@ interface RevokeTarget {
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    HelpHintComponent,
     ModeratorAssignDrawerComponent,
     ModeratorRevokeConfirmComponent,
     ModeratorsHistoryTableComponent,
@@ -60,7 +63,10 @@ interface RevokeTarget {
     <section class="moderators" [attr.aria-label]="'community.moderators.page.title' | t">
       <header class="moderators-head">
         <div class="moderators-title">
-          <generic-title [level]="1">{{ 'community.moderators.page.title' | t }}</generic-title>
+          <div class="title-row">
+            <generic-title [level]="1">{{ 'community.moderators.page.title' | t }}</generic-title>
+            <app-help-hint [topic]="help.moderators" />
+          </div>
           <generic-subtitle>{{ 'community.moderators.page.subtitle' | t }}</generic-subtitle>
         </div>
         @if (allowed()) {
@@ -157,6 +163,8 @@ export class ModeratorsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly document = inject(DOCUMENT);
   private readonly community = inject(CommunityStore);
+
+  protected readonly help = COMMUNITY_HELP_TOPICS;
 
   /** Store of the screen; the page owns it, so leaving drops the state. */
   protected readonly store = inject(CohortModeratorsStore);

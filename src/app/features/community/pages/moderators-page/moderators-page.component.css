@@ -24,6 +24,21 @@
   min-width: 0;
 }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title-row generic-title {
+  min-width: 0;
+}
+
+.title-row app-help-hint {
+  flex-shrink: 0;
+}
+
 .moderators-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
