@@ -89,40 +89,92 @@
   list-style: none;
 }
 
+.tag-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/*
+ * The tag is a filter button that wraps a kit badge: the button gives keyboard and focus, the badge
+ * gives the color. No horizontal padding, so the chips sit close to each other; the button keeps
+ * its height, which is the touch target.
+ */
+.tag-button {
+  max-width: 100%;
+  padding-inline: 0;
+}
+
+/*
+ * A tag can have up to 50 characters, more than a card is wide. The label is cut with an ellipsis
+ * at a fixed width (the badge and the button around it add about 22px): the smallest card is 16rem
+ * wide, so 11rem always fits. The full name stays in the kit tooltip and in the button label.
+ */
+.tag-label {
+  display: block;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .extra-tags {
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
-/* Pushed to the bottom: cards in the same row line up their meta rows. */
+/*
+ * Pushed to the bottom: cards in the same row line up their meta rows. The byline has a fixed
+ * basis, so whether the counts fit beside it depends on the width of the card and never on how
+ * long the author name is: all the cards of a row break the same way. When they do not fit, the
+ * counts go to their own row, still on the right.
+ */
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
   margin-top: auto;
   font-size: var(--fs-small);
   color: var(--text-secondary);
 }
 
-.byline,
-.counts {
+/* The author takes what is left and is cut with an ellipsis; the time never goes to a second line. */
+.byline {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 13rem;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
 }
 
+/* The kit tooltip is an inline-flex host: it has to be the one that shrinks for the ellipsis to work. */
+.author-tip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .author {
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 16rem;
   color: var(--text-primary);
+}
+
+.separator,
+time {
+  flex: none;
+  white-space: nowrap;
+}
+
+.counts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 0 auto;
 }
 
 .count {

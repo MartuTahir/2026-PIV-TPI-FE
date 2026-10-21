@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
+
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard } from '../../data-access/feed-view';
-import { CommunityPostCardComponent } from './community-post-card.component';
+import { CommunityPostCardComponent, tagTone } from './community-post-card.component';
 
 const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   id: 'p1',
@@ -34,6 +37,12 @@ describe('CommunityPostCardComponent', () => {
 
   const text = (host: HTMLElement, selector: string): string =>
     host.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  /** What each kit tooltip of the card says, in the order they appear. */
+  const tooltipTexts = (): string[] =>
+    fixture.debugElement
+      .queryAll(By.directive(GenericTooltip))
+      .map(tooltip => (tooltip.componentInstance as GenericTooltip).text());
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -103,6 +112,63 @@ describe('CommunityPostCardComponent', () => {
 
   it('has no tag list when the post has no tags', () => {
     expect(render(card()).querySelector('.tags')).toBeNull();
+  });
+
+  it('draws each tag as a kit badge inside its filter button, so the button keeps the focus', () => {
+    const host = render(card({ tags: ['java', 'spring'] }));
+    const chips = host.querySelectorAll(
+      '.tags li.tag-item > generic-tooltip > button > generic-badge',
+    );
+
+    expect(chips).toHaveLength(2);
+    expect(Array.from(chips).map(chip => chip.textContent?.trim())).toEqual(['java', 'spring']);
+  });
+
+  it('paints each tag with its tone: the outline appearance would ignore it', () => {
+    render(card({ tags: ['java', 'spring'] }));
+    const chips = fixture.debugElement
+      .queryAll(By.css('.tag-chip'))
+      .map(chip => chip.componentInstance as GenericBadge);
+
+    expect(chips.map(chip => chip.appearance())).toEqual(['soft', 'soft']);
+    expect(chips.map(chip => chip.tone())).toEqual([tagTone('java'), tagTone('spring')]);
+  });
+
+  it('keeps the whole name of a long tag in the page and cuts only how it looks', () => {
+    // 50 characters is the longest name the back accepts for a tag (TAGS.md).
+    const longTag = 'programacion-orientada-a-objetos-con-herencia-multiple'.slice(0, 50);
+    const host = render(card({ tags: [longTag] }));
+    const label = host.querySelector('.tag-label');
+
+    expect(longTag).toHaveLength(50);
+    expect(label?.textContent?.trim()).toBe(longTag);
+    expect(tooltipTexts()).toContain(longTag);
+  });
+
+  it('shows the full name of the author in a tooltip, since a long one is cut with an ellipsis', () => {
+    const name = 'Juan Cruz Carreggio de la Vega Montenegro y Etcheverry';
+    const host = render(card({ authorName: name }));
+
+    expect(text(host, '.author')).toBe(name);
+    expect(tooltipTexts()).toEqual([name]);
+  });
+
+  describe('tagTone', () => {
+    it('is the same for the same tag, however it is written', () => {
+      expect(tagTone('Spring')).toBe(tagTone('  spring '));
+      expect(tagTone('java')).toBe(tagTone('java'));
+    });
+
+    it('stays inside the tones that paint a different color: never red, grey or secondary', () => {
+      const names = Array.from({ length: 200 }, (_, index) => `tag-${index}`);
+      const tones = new Set(names.map(tagTone));
+
+      expect([...tones].sort()).toEqual(['gold', 'primary', 'success']);
+    });
+
+    it('also takes emoji and accents without breaking', () => {
+      expect(() => ['🔥urgente', 'ñandú', 'c++', '', '   '].map(tagTone)).not.toThrow();
+    });
   });
 
   it('builds the bottom row from separate parts: author, time, votes and answers', () => {
