@@ -39,10 +39,18 @@ interface ExportProgress {
  * Data-access service of the administrative audit screen (S2, HU03).
  *
  * The endpoint returns `{ items, total, next_offset }` without an `ApiResponse`
- * envelope. Both reads skip the case converter and map the wire names with
- * `toAuditPage`, so the keys inside the payload and the before/after values
- * reach the screen as they were stored (S3-17). The resource must be created
- * from an injection context, e.g. a component field initializer.
+ * envelope. The resource must be created from an injection context, e.g. a
+ * component field initializer.
+ *
+ * Why `skipCaseConversion()` stays here: the endpoint IS snake_case-native, so
+ * this is not the camelCase-native opt-out that `snake-case-wire-angular` asks
+ * to remove. It is the other case that skill keeps: `payload`, `old_value` and
+ * `new_value` are stored data (`max_lives`, `initialLives`, `param_key`), and
+ * an audit trail must show their keys as they were stored (S3-17). The global
+ * interceptor would camelize them, and its `preserveChildKeysFor` keeps only
+ * the direct children of an object, not nested JSON. So both reads opt out,
+ * visibly and per call, and `toAuditPage` maps the structural wire names
+ * (`event_id`, `next_offset`, `entity_type`…) one by one.
  *
  * Skipping the converter also leaves the error body in snake_case: today
  * `describeAuditError` reads only `status` and `message`, but a compound field

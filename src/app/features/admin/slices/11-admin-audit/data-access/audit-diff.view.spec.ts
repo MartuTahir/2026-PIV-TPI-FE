@@ -65,6 +65,32 @@ describe('audit diff view (S3-15)', () => {
       ]);
     });
 
+    it('diffRows_nullFieldRemoved_marksTheMissingKeyAsChanged', () => {
+      // GIVEN a stored null value followed by an absent key
+      const before = { a: null };
+      const after = {};
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([{ field: 'a', before: null, after: null, changed: true }]);
+      expect(changedFieldCount(entry(before, after))).toBe(1);
+    });
+
+    it('diffRows_nullFieldAdded_marksTheNewKeyAsChanged', () => {
+      // GIVEN an absent key followed by a stored null value
+      const before = {};
+      const after = { a: null };
+
+      // WHEN
+      const rows = diffRows(before, after);
+
+      // THEN
+      expect(rows).toEqual([{ field: 'a', before: null, after: null, changed: true }]);
+      expect(changedFieldCount(entry(before, after))).toBe(1);
+    });
+
     it('diffRows_creation_hasNoBefore', () => {
       // GIVEN
       const before = null;

@@ -106,6 +106,26 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(cells(element)[1]).toEqual(['legacy', '1', '— (quitado), Cambió']);
   });
 
+  it('nullFieldRemoved_marksTheRemovalWithoutConfusingItWithAnEmptyValue', () => {
+    // GIVEN a stored null value followed by an absent key
+
+    // WHEN
+    const element = render({ a: null }, {});
+
+    // THEN
+    expect(cells(element)).toEqual([['a', '—', '— (quitado), Cambió']]);
+  });
+
+  it('nullFieldAdded_showsAnEmptyValueWithoutCallingItRemoved', () => {
+    // GIVEN an absent key followed by a stored null value
+
+    // WHEN
+    const element = render({}, { a: null });
+
+    // THEN
+    expect(cells(element)).toEqual([['a', '—', '—, Cambió']]);
+  });
+
   it('withoutSubject_usesTheGenericCaption', () => {
     // GIVEN no name for what changed
 
