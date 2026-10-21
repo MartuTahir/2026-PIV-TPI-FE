@@ -320,6 +320,22 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
+  it('hides the pager when exactly 10 users fill the only page', async () => {
+    // GIVEN / WHEN: the total matches the page size
+    await render(answer({ page: { number: 0, size: 10, totalElements: 10, totalPages: 1 } }));
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('shows the pager once there are 11 users', async () => {
+    // GIVEN / WHEN: one user more than a page holds
+    await render(answer({ page: { number: 0, size: 10, totalElements: 11, totalPages: 2 } }));
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('renders the pager with the translated labels of the kit', async () => {
     // GIVEN / WHEN: more users than one page holds
     await render(answer({ page: { number: 0, size: 10, totalElements: 25, totalPages: 3 } }));

@@ -69,10 +69,10 @@
         [names]="personNames()"
         [resolving]="userLookup.pending()"
       />
-      <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
            summary left and the page numbers centred in one row, and stacks them only when its own
-           box is narrow. The summary is the page's own, since the backend may not send a total. -->
+           box is narrow. The summary is the page's own, since the backend may not send a total.
+           The range is read from one place only: the pager summary, or the hidden line without it. -->
       @if (pagerTotal() > pageSize) {
         <div class="pager-row">
           <generic-pagination
@@ -86,6 +86,8 @@
             (pageChange)="goToPage($event)"
           />
         </div>
+      } @else {
+        <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       }
     }
   }
