@@ -131,6 +131,41 @@ describe('AttemptFeedbackService', () => {
     http.expectNone(() => true);
   });
 
+  it('reads the submission diff on demand through Practical and maps its fields', async () => {
+    const attempt = signal<string | undefined>(undefined);
+    const resource = TestBed.runInInjectionContext(() => service.diff(attempt));
+    TestBed.tick();
+    http.expectNone(() => true);
+    attempt.set('a1');
+    TestBed.tick();
+    http.expectOne('/api/practical-challenge/attempts/a1/submission/diff').flush({
+      attempt_id: 'a1',
+      base_sha: 'a'.repeat(40),
+      submitted_sha: 'b'.repeat(40),
+      truncated: true,
+      files: [
+        {
+          path: 'src/New.java',
+          previous_path: 'src/Old.java',
+          status: 'RENAMED',
+          additions: 0,
+          deletions: 0,
+          patch: null,
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.truncated).toBe(true);
+    expect(resource.value()?.files[0]).toEqual({
+      path: 'src/New.java',
+      previousPath: 'src/Old.java',
+      status: 'RENAMED',
+      additions: 0,
+      deletions: 0,
+      patch: null,
+    });
+  });
+
   it('reads AI evaluation only through Practical and cancels it when the attempt changes', async () => {
     const attempt = signal<string | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.aiEvaluation(attempt));
