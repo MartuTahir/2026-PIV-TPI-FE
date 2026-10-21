@@ -63,13 +63,32 @@ describe('CohortLayoutPageComponent', () => {
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
   });
 
-  it('renders loading spinner when loading and no cohort is present', () => {
+  it('renders the page loading state when loading and no cohort is present', () => {
     facade.isLoading.set(true);
     facade.cohort.set(null);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-spinner')).toBeTruthy();
+    expect(compiled.querySelector('generic-page-loading')).toBeTruthy();
+    expect(
+      compiled.querySelector('generic-page-loading [role="heading"][aria-level="1"]'),
+    ).toBeTruthy();
+  });
+
+  it('keeps the page loading live region mounted after the load ends', () => {
+    facade.isLoading.set(true);
+    facade.cohort.set(null);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const pageLoading = compiled.querySelector('generic-page-loading');
+
+    facade.isLoading.set(false);
+    facade.error.set('No se pudo conectar con el servidor');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('generic-page-loading')).toBe(pageLoading);
+    expect(pageLoading?.querySelector('[role="status"]')).toBeTruthy();
+    expect(pageLoading?.querySelector('[role="heading"]')).toBeNull();
   });
 
   it('renders error callout when error occurs', () => {

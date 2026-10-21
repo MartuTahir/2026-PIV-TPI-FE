@@ -8622,7 +8622,6 @@
         "locked": "Bloqueada",
         "skipped": "Omitida"
       },
-      "loading": "Cargando invitaciones",
       "loadingDescription": "Cargando las invitaciones del curso...",
       "loadFailed": "No se pudieron cargar las invitaciones",
       "retry": "Reintentar",
@@ -9339,7 +9338,6 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
-      "loadingAria": "Cargando cursos",
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
@@ -9732,7 +9730,6 @@
       "professor": "Profesor"
     },
     "layout": {
-      "loadingAria": "Cargando curso",
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
       "backToCourses": "Volver a Mis Cursos",
@@ -10290,7 +10287,6 @@
       "navAria": "Navegación de secciones",
       "roadmapAria": "Abrir esta sección en el Roadmap 3D",
       "roadmap": "Ver en Roadmap 3D",
-      "loadingAria": "Cargando sección",
       "loading": "Cargando detalle de la sección...",
       "errorTitle": "Error al cargar la sección",
       "errorBody": "No se pudo obtener el detalle de la sección. Verificá que el backend esté activo.",
@@ -11042,6 +11038,7 @@
     },
     "attendance": {
       "title": "Asistencias",
+      "loading": "Cargando asistencia…",
       "nav": {
         "aria": "Secciones de asistencia",
         "take": "Tomar asistencia",
@@ -11418,6 +11415,7 @@
       },
       "scan": {
         "title": "Asistencia",
+        "claiming": "Confirmando tu asistencia…",
         "loginBody": "Iniciá sesión para confirmar tu asistencia a esta clase.",
         "login": "Iniciar sesión",
         "account": "Vas a registrar la asistencia de {{ name }}.",

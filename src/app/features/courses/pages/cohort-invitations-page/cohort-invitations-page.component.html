@@ -96,14 +96,14 @@
     />
   </div>
 
-  <main class="panel-section" aria-live="polite">
+  <p class="tpi-sr-only" role="status">
+    {{ isLoading() ? ('cohort.invitations.loadingDescription' | t) : '' }}
+  </p>
+  <main class="panel-section">
     @if (isLoading()) {
-      <div
-        class="state-container"
-        aria-busy="true"
-        [attr.aria-label]="'cohort.invitations.loading' | t"
-      >
-        <generic-spinner [label]="'cohort.invitations.loadingDescription' | t" />
+      <div class="loading-skeleton">
+        <generic-skeleton variant="title" aria-hidden="true" />
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else if (error()) {
       <generic-callout tone="red" [title]="'cohort.invitations.loadFailed' | t">

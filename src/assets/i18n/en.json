@@ -8622,7 +8622,6 @@
         "locked": "Locked",
         "skipped": "Skipped"
       },
-      "loading": "Loading invitations",
       "loadingDescription": "Loading the cohort invitations...",
       "loadFailed": "The invitations could not be loaded",
       "retry": "Try again",
@@ -9339,7 +9338,6 @@
       "ARCHIVED": "Archived"
     },
     "list": {
-      "loadingAria": "Loading courses",
       "student": {
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",
@@ -9732,7 +9730,6 @@
       "professor": "Professor"
     },
     "layout": {
-      "loadingAria": "Loading course",
       "loading": "Loading course data...",
       "errorTitle": "Couldn't load the course",
       "backToCourses": "Back to My Courses",
@@ -10290,7 +10287,6 @@
       "navAria": "Section navigation",
       "roadmapAria": "Open this section in the 3D Roadmap",
       "roadmap": "View in 3D Roadmap",
-      "loadingAria": "Loading section",
       "loading": "Loading section details...",
       "errorTitle": "Couldn't load the section",
       "errorBody": "We couldn't get the section details. Check that the backend is running.",
@@ -11042,6 +11038,7 @@
     },
     "attendance": {
       "title": "Attendance",
+      "loading": "Loading attendance…",
       "nav": {
         "aria": "Attendance sections",
         "take": "Take attendance",
@@ -11418,6 +11415,7 @@
       },
       "scan": {
         "title": "Attendance",
+        "claiming": "Confirming your attendance…",
         "loginBody": "Sign in to confirm your attendance to this class.",
         "login": "Sign in",
         "account": "You are about to register the attendance of {{ name }}.",

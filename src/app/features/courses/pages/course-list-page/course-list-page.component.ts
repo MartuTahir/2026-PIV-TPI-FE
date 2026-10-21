@@ -10,7 +10,7 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSelect,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericViewToggle,
@@ -91,7 +91,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericPagination,
     GenericSearchField,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTabs,
     GenericViewToggle,
     TPipe,
@@ -127,13 +127,14 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           </div>
         }
 
+        <p class="tpi-sr-only" role="status">
+          {{ isLoading() ? ('courses.list.student.loading' | t) : '' }}
+        </p>
         @if (isLoading()) {
-          <div
-            class="state-container"
-            [attr.aria-label]="'courses.list.loadingAria' | t"
-            aria-busy="true"
-          >
-            <generic-spinner [label]="'courses.list.student.loading' | t" />
+          <div class="loading-skeleton">
+            <generic-skeleton variant="card" aria-hidden="true" />
+            <generic-skeleton variant="card" aria-hidden="true" />
+            <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (error()) {
           <generic-callout tone="danger" [title]="'courses.list.student.errorTitle' | t">
@@ -260,14 +261,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         </div>
 
         <!-- Cohorts Grid & UI States -->
-        <main class="cohorts-section" aria-live="polite">
+        <p class="tpi-sr-only" role="status">
+          {{ isLoading() ? ('courses.list.loadingBoard' | t) : '' }}
+        </p>
+        <main class="cohorts-section">
           @if (isLoading()) {
-            <div
-              class="state-container"
-              [attr.aria-label]="'courses.list.loadingAria' | t"
-              aria-busy="true"
-            >
-              <generic-spinner [label]="'courses.list.loadingBoard' | t" />
+            <div class="loading-skeleton">
+              <generic-skeleton variant="card" aria-hidden="true" />
+              <generic-skeleton variant="card" aria-hidden="true" />
+              <generic-skeleton variant="card" aria-hidden="true" />
             </div>
           } @else if (error()) {
             <generic-callout tone="danger" [title]="'courses.list.boardErrorTitle' | t">
@@ -475,11 +477,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       min-height: 16rem;
     }
 
-    .state-container {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 4rem 1rem;
+    .loading-skeleton {
+      display: grid;
+      gap: 0.75rem;
+      padding: 1rem 0;
     }
 
     .retry-action {
