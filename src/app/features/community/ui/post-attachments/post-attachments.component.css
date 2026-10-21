@@ -79,6 +79,11 @@
   min-width: 0;
 }
 
+.name-tip {
+  display: block;
+  min-width: 0;
+}
+
 .item-name {
   font-family: var(--font-ui, var(--font-body));
   font-size: var(--fs-small);

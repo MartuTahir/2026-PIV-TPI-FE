@@ -1,12 +1,14 @@
-import { DatePipe } from '@angular/common';
+import { DOCUMENT, DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
@@ -31,6 +33,8 @@ import {
   ThreadAnswer,
   UserVote,
   VoteValue,
+  getAttachmentDisplayName,
+  isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -69,6 +73,8 @@ export class ThreadPageComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   /** Active thread detail. */
   readonly post = signal<PostDetail | null>(null);
@@ -340,83 +346,83 @@ export class ThreadPageComponent implements OnInit {
    */
   private loadAttachmentPreviewUrls(attachments: PostAttachment[]): void {
     for (const att of attachments) {
-      if (this.isImageAttachment(att) && !att.url) {
-        this.communityService.getAttachmentDownloadUrl(att.id).subscribe({
-          next: res => {
-            this.post.update(p => {
-              if (!p) return null;
-              const updatedAttachments = p.attachments.map(a =>
-                a.id === att.id ? { ...a, url: res.url } : a,
-              );
-              return { ...p, attachments: updatedAttachments };
-            });
-          },
-        });
+      if (isImageAttachment(att) && !att.url) {
+        this.communityService
+          .getAttachmentDownloadUrl(att.id)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: res => {
+              this.post.update(p => {
+                if (!p) return null;
+                const updatedAttachments = p.attachments.map(a =>
+                  a.id === att.id ? { ...a, url: res.url } : a,
+                );
+                return { ...p, attachments: updatedAttachments };
+              });
+            },
+            error: () => {
+              // Silently ignore; PostAttachmentsComponent will display fallback generic-icon
+            },
+          });
       }
     }
-  }
-
-  private isImageAttachment(att: PostAttachment): boolean {
-    const type = att.contentType?.toLowerCase() ?? '';
-    if (type.startsWith('image/')) return true;
-    const name = (att.filename ?? att.fileName ?? '').toLowerCase();
-    return /\.(png|jpe?g|webp|gif)$/i.test(name);
   }
 
   /**
    * Handles download request from the attachments component.
    */
   onDownloadAttachment(attachment: PostAttachment): void {
+    const filename = getAttachmentDisplayName(attachment);
     if (attachment.url) {
-      this.triggerBrowserDownload(
-        attachment.url,
-        attachment.filename ?? attachment.fileName ?? 'download',
-      );
+      this.triggerBrowserDownload(attachment.url, filename);
       return;
     }
 
-    this.communityService.getAttachmentDownloadUrl(attachment.id).subscribe({
-      next: res => {
-        this.triggerBrowserDownload(
-          res.url,
-          attachment.filename ?? attachment.fileName ?? 'download',
-        );
-      },
-      error: () => {
-        this.toastService.error(this.i18n.t('community.thread.attachments.downloadError'));
-      },
-    });
+    this.communityService
+      .getAttachmentDownloadUrl(attachment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.triggerBrowserDownload(res.url, filename);
+        },
+        error: () => {
+          this.toastService.error(this.i18n.t('community.thread.attachments.downloadError'));
+        },
+      });
   }
 
   private triggerBrowserDownload(url: string, filename: string): void {
-    const anchor = document.createElement('a');
+    const anchor = this.document.createElement('a');
     anchor.href = url;
     anchor.download = filename;
     anchor.target = '_blank';
     anchor.rel = 'noopener noreferrer';
-    document.body.appendChild(anchor);
+    this.document.body.appendChild(anchor);
     anchor.click();
-    document.body.removeChild(anchor);
+    this.document.body.removeChild(anchor);
   }
 
   /**
    * Handles attachment deletion confirmed by the author.
    */
   onDeleteAttachment(attachment: PostAttachment): void {
-    this.communityService.deleteAttachment(attachment.id).subscribe({
-      next: () => {
-        this.post.update(p => {
-          if (!p) return null;
-          return {
-            ...p,
-            attachments: p.attachments.filter(a => a.id !== attachment.id),
-          };
-        });
-        this.toastService.success(this.i18n.t('community.thread.attachments.deleteSuccess'));
-      },
-      error: () => {
-        this.toastService.error(this.i18n.t('community.thread.attachments.deleteError'));
-      },
-    });
+    this.communityService
+      .deleteAttachment(attachment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.post.update(p => {
+            if (!p) return null;
+            return {
+              ...p,
+              attachments: p.attachments.filter(a => a.id !== attachment.id),
+            };
+          });
+          this.toastService.success(this.i18n.t('community.thread.attachments.deleteSuccess'));
+        },
+        error: () => {
+          this.toastService.error(this.i18n.t('community.thread.attachments.deleteError'));
+        },
+      });
   }
 }

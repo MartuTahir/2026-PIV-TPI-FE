@@ -119,6 +119,25 @@ export interface AttachmentDownloadUrl {
   expiresAt: string;
 }
 
+/**
+ * Resolves the display filename from either filename or legacy fileName property.
+ */
+export function getAttachmentDisplayName(attachment: PostAttachment): string {
+  return attachment.filename ?? attachment.fileName ?? 'file';
+}
+
+/**
+ * Determines whether an attachment represents an image based on MIME type or filename extension.
+ */
+export function isImageAttachment(attachment: PostAttachment): boolean {
+  const type = attachment.contentType?.toLowerCase() ?? '';
+  if (type.startsWith('image/')) {
+    return true;
+  }
+  const name = getAttachmentDisplayName(attachment).toLowerCase();
+  return /\.(png|jpe?g|webp|gif)$/i.test(name);
+}
+
 export interface PostComment {
   id: string;
   authorUserId: string;

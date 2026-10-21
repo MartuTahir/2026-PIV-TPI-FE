@@ -481,6 +481,18 @@ describe('ThreadPageComponent', () => {
     expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-2');
   });
 
+  it('handles image preview URL pre-fetch failure gracefully without unhandled error', async () => {
+    communityService.getAttachmentDownloadUrl.mockReturnValue(
+      throwError(() => new Error('Storage service unavailable')),
+    );
+
+    component.loadThread();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.post()?.id).toBe(mockPost.id);
+  });
+
   it('handles attachment download request and triggers download', async () => {
     fixture.detectChanges();
     await fixture.whenStable();

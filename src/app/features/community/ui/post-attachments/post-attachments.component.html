@@ -9,11 +9,12 @@
         <li class="attachment-item">
           <div class="item-main">
             <div class="item-preview" aria-hidden="true">
-              @if (isImage(attachment) && attachment.url) {
+              @if (isImage(attachment) && attachment.url && !hasImageError(attachment.id)) {
                 <img
                   class="item-thumbnail"
                   [src]="attachment.url"
                   [alt]="displayName(attachment)"
+                  (error)="onImageError(attachment.id)"
                 />
               } @else {
                 <generic-icon [name]="iconNameFor(attachment)" [size]="20" />
@@ -21,9 +22,11 @@
             </div>
 
             <div class="item-info">
-              <span class="item-name" [title]="displayName(attachment)">
-                {{ displayName(attachment) }}
-              </span>
+              <generic-tooltip class="name-tip" [text]="displayName(attachment)">
+                <span class="item-name">
+                  {{ displayName(attachment) }}
+                </span>
+              </generic-tooltip>
               <span class="item-meta">
                 {{ formatFileSize(attachment.fileSize) }}
               </span>

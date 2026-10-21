@@ -72,6 +72,10 @@ describe('PostAttachmentsComponent', () => {
 
     const firstItemName = items[0].querySelector('.item-name');
     expect(firstItemName?.textContent?.trim()).toBe('diagram.png');
+    expect(firstItemName?.getAttribute('title')).toBeNull();
+
+    const nameTooltip = items[0].querySelector('.item-info generic-tooltip');
+    expect(nameTooltip).toBeTruthy();
 
     const firstItemMeta = items[0].querySelector('.item-meta');
     expect(firstItemMeta?.textContent?.trim()).toBe('2.0 KB');
@@ -96,6 +100,21 @@ describe('PostAttachmentsComponent', () => {
     expect(pdfIcon).toBeTruthy();
   });
 
+  it('falls back to generic-icon when image thumbnail fails to load (error event)', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const items = compiled.querySelectorAll('.attachment-item');
+
+    const img = items[0].querySelector<HTMLImageElement>('img.item-thumbnail')!;
+    expect(img).toBeTruthy();
+
+    img.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(items[0].querySelector('img.item-thumbnail')).toBeNull();
+    const fallbackIcon = items[0].querySelector('generic-icon');
+    expect(fallbackIcon).toBeTruthy();
+  });
+
   it('emits downloadRequested when clicking download button', () => {
     const downloadSpy = vi.fn();
     component.downloadRequested.subscribe(downloadSpy);
@@ -112,15 +131,15 @@ describe('PostAttachmentsComponent', () => {
     const items = compiled.querySelectorAll('.attachment-item');
 
     // Item 1 (user-1): author matches currentUserId (user-1) -> delete visible
-    const deleteBtnItem1 = items[0].querySelector('generic-tooltip button');
+    const deleteBtnItem1 = items[0].querySelector('.item-actions generic-tooltip button');
     expect(deleteBtnItem1).toBeTruthy();
 
     // Item 2 (user-2): author does not match currentUserId (user-1) -> delete not visible
-    const deleteBtnItem2 = items[1].querySelector('generic-tooltip button');
+    const deleteBtnItem2 = items[1].querySelector('.item-actions generic-tooltip button');
     expect(deleteBtnItem2).toBeNull();
 
     // Item 3 (user-1): author matches -> delete visible
-    const deleteBtnItem3 = items[2].querySelector('generic-tooltip button');
+    const deleteBtnItem3 = items[2].querySelector('.item-actions generic-tooltip button');
     expect(deleteBtnItem3).toBeTruthy();
   });
 
@@ -129,14 +148,14 @@ describe('PostAttachmentsComponent', () => {
     fixture.detectChanges();
 
     let compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelectorAll('generic-tooltip button').length).toBe(0);
+    expect(compiled.querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
 
     fixture.componentRef.setInput('isReadOnly', false);
     fixture.componentRef.setInput('isLocked', true);
     fixture.detectChanges();
 
     compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelectorAll('generic-tooltip button').length).toBe(0);
+    expect(compiled.querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
   });
 
   it('opens confirmation modal and emits deleteRequested when confirmed', () => {

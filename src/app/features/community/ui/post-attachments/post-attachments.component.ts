@@ -9,7 +9,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { PostAttachment } from '../../data-access/community.models';
+import {
+  PostAttachment,
+  getAttachmentDisplayName,
+  isImageAttachment,
+} from '../../data-access/community.models';
 
 /**
  * Presentational component displaying the list of attachments associated with a post.
@@ -18,7 +22,6 @@ import { PostAttachment } from '../../data-access/community.models';
  */
 @Component({
   selector: 'app-post-attachments',
-  standalone: true,
   imports: [GenericButtonStyle, GenericConfirmModal, GenericIcon, GenericTooltip, TPipe],
   templateUrl: './post-attachments.component.html',
   styleUrl: './post-attachments.component.css',
@@ -49,11 +52,14 @@ export class PostAttachmentsComponent {
   /** Holds the attachment pending deletion confirmation. */
   readonly selectedAttachmentForDelete = signal<PostAttachment | null>(null);
 
+  /** Tracks attachment IDs whose thumbnail image failed to load, to trigger fallback to generic-icon. */
+  readonly failedImageIds = signal<Set<string>>(new Set());
+
   /**
    * Resolves the display filename from either filename or legacy fileName property.
    */
   displayName(attachment: PostAttachment): string {
-    return attachment.filename ?? attachment.fileName ?? 'file';
+    return getAttachmentDisplayName(attachment);
   }
 
   /**
@@ -78,12 +84,25 @@ export class PostAttachmentsComponent {
    * Determines whether an attachment represents an image.
    */
   isImage(attachment: PostAttachment): boolean {
-    const type = attachment.contentType?.toLowerCase() ?? '';
-    if (type.startsWith('image/')) {
-      return true;
-    }
-    const name = this.displayName(attachment).toLowerCase();
-    return /\.(png|jpe?g|webp|gif)$/i.test(name);
+    return isImageAttachment(attachment);
+  }
+
+  /**
+   * Checks if an attachment's preview image previously encountered a load error.
+   */
+  hasImageError(id: string): boolean {
+    return this.failedImageIds().has(id);
+  }
+
+  /**
+   * Handles thumbnail image loading failure by recording the attachment ID to switch to generic-icon fallback.
+   */
+  onImageError(id: string): void {
+    this.failedImageIds.update(set => {
+      const next = new Set(set);
+      next.add(id);
+      return next;
+    });
   }
 
   /**
