@@ -127,7 +127,7 @@
             <div class="intro-grid">
               <generic-select
                 [label]="'contentPage.language' | t"
-                [options]="languageOptions"
+                [options]="languageOptions()"
                 [required]="true"
                 [(value)]="programmingLanguage"
                 [disabled]="fieldsDisabled()"

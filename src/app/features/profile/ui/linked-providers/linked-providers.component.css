@@ -19,15 +19,15 @@ generic-card {
   margin: var(--space-4) 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: var(--space-3) var(--space-6);
 }
 
 .provider-row {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
 }
 
 .provider-status {
@@ -37,10 +37,8 @@ generic-card {
   margin: 0;
 }
 
-/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+/* The action takes the full width of its provider. */
 .provider-row > generic-button {
   display: block;
-  width: var(--profile-action-width, 16rem);
-  max-width: 100%;
-  margin-left: auto;
+  width: 100%;
 }

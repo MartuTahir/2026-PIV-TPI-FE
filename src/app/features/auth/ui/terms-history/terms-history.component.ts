@@ -10,9 +10,8 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
-
-const PAGE_SIZE = 10;
 
 /**
  * Public, discreet, collapsed-by-default list of every retired terms version
@@ -40,9 +39,9 @@ export class TermsHistoryComponent {
   /** Section shown when a past version is expanded. */
   readonly role = input.required<Role>();
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = PAGE_SIZE.list;
   protected readonly page = signal(0);
-  protected readonly historyResource = this.termsService.historyResource(this.page, PAGE_SIZE);
+  protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);
 
   protected readonly openVersionCode = signal<string | null>(null);
   protected readonly versionResource = this.termsService.versionResource(this.openVersionCode);

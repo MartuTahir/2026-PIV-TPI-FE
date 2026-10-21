@@ -92,4 +92,56 @@ describe('GitLinkService (wire contract)', () => {
     expect(body['providerEmail']).toBe('a***@gmail.com');
     expect(body['accountEmail']).toBe('a***@frc.utn.edu.ar');
   });
+
+  it('starts the GitLab flow through POST', () => {
+    let authorizationUrl: string | undefined;
+    service.start('GITLAB').subscribe(response => (authorizationUrl = response.authorizationUrl));
+
+    const req = controller.expectOne(API.gitLinkStart('GITLAB'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush({ authorization_url: 'https://gitlab.com/oauth/authorize?x=1' });
+
+    expect(authorizationUrl).toBe('https://gitlab.com/oauth/authorize?x=1');
+  });
+
+  it('sends the GitLab callback code and state unchanged', () => {
+    service.callback('GITLAB', { code: 'c', state: 's.GITLAB' }).subscribe();
+
+    const req = controller.expectOne(API.gitLinkCallback('GITLAB'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ code: 'c', state: 's.GITLAB' });
+    req.flush({ provider: 'GITLAB', username: 'ada' });
+  });
+
+  it('unlinks GitLab through DELETE', () => {
+    service.unlink('GITLAB').subscribe();
+
+    const req = controller.expectOne(API.gitLinkByProvider('GITLAB'));
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+  });
+
+  describe('remembered provider', () => {
+    beforeEach(() => sessionStorage.clear());
+
+    for (const provider of ['GITHUB', 'BITBUCKET', 'GITLAB'] as const) {
+      it(`gives back ${provider} once`, () => {
+        service.rememberProvider(provider);
+
+        expect(service.takeProvider()).toBe(provider);
+        expect(service.takeProvider()).toBe('GITHUB'); // read-once: now it falls back
+      });
+    }
+
+    it('falls back to GITHUB when nothing was remembered', () => {
+      expect(service.takeProvider()).toBe('GITHUB');
+    });
+
+    it('falls back to GITHUB for an unknown value', () => {
+      sessionStorage.setItem('fu.gitLinkProvider', 'GITEA');
+
+      expect(service.takeProvider()).toBe('GITHUB');
+    });
+  });
 });

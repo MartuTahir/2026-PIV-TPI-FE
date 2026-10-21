@@ -65,3 +65,115 @@ export interface Forum {
   createdByUserId: string;
   createdAt: string;
 }
+
+// --- Reports and moderation (HU-C6.1, HU-C6.2) ---------------------------------------
+
+/** Kinds of content that can be reported or moderated. */
+export type ReportTargetType = 'POST' | 'ANSWER' | 'COMMENT';
+
+/** Reason a report can carry. */
+export type ReportReason = 'SPAM' | 'OFFENSIVE' | 'DUPLICATE' | 'INAPPROPRIATE' | 'OTHER';
+
+/** Lifecycle of a report. */
+export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
+
+/** Moderation action applied to a piece of content. */
+export type ModerationAction = 'HIDE' | 'RESTORE';
+
+/** One statement a report can be resolved with. */
+export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
+
+/** Report as returned by the creation endpoint. */
+export interface ReportResponse {
+  readonly id: string;
+  readonly cohortId: string;
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly reason: ReportReason;
+  readonly description: string | null;
+  readonly status: ReportStatus;
+  readonly createdAt: string;
+}
+
+/** One report of the moderation tray, with a light summary of the reported content. */
+export interface ReportItem extends ReportResponse {
+  readonly reporterUserId: string;
+  readonly reporterDisplayName: string | null;
+  readonly reporterAvatarUrl: string | null;
+  readonly reviewedByUserId: string | null;
+  /** Name of the moderator who closed the report, or `null` while it is pending. */
+  readonly reviewedByDisplayName: string | null;
+  readonly reviewedAt: string | null;
+  readonly resolutionNotes: string | null;
+  /** Instant of the latest moderation action on the reported content, or `null` when there is none. */
+  readonly lastModifiedAt: string | null;
+  /** Author of the reported content, or `null` when it no longer exists. */
+  readonly targetAuthorUserId: string | null;
+  readonly targetAuthorDisplayName: string | null;
+  readonly targetAuthorAvatarUrl: string | null;
+  /** Excerpt of the reported content, or `null` when it no longer exists. */
+  readonly targetExcerpt: string | null;
+  readonly targetPostId: string | null;
+  /**
+   * Whether moderation hides the reported content right now, or `null` when it no longer
+   * exists. It is not the report status: restoring leaves a resolved report `RESOLVED`.
+   */
+  readonly targetHidden: boolean | null;
+}
+
+/** One page of the moderation tray. */
+export interface ReportPage {
+  readonly items: readonly ReportItem[];
+  /** Zero-based index of this page. */
+  readonly page: number;
+  readonly size: number;
+  /** Reports of the cohort in the requested status. */
+  readonly total: number;
+}
+
+/** Query of one page of the tray. */
+export interface ReportPageQuery {
+  readonly cohortId: string;
+  readonly status: ReportStatus;
+  readonly page: number;
+  readonly size: number;
+  /**
+   * Free-text term the backend matches against the content, its author, the reporter, the
+   * reviewer, the reason and the decision notes. Omitted while the moderator types fewer
+   * than two characters, unless they confirm the shorter term with Enter.
+   */
+  readonly search?: string;
+}
+
+/** Body of `PATCH /reports/{reportId}`. */
+export interface ResolveReportRequest {
+  readonly status: ReportResolution;
+  readonly resolutionNotes: string;
+}
+
+/** Body of `POST /{posts|answers|comments}/{id}/moderation`. */
+export interface ModerationActionRequest {
+  readonly action: ModerationAction;
+  readonly reason: string;
+  /** Report the action closes, or `null` when the action is not tied to one. */
+  readonly reportId: string | null;
+}
+
+/** Outcome of a moderation action. */
+export interface ModerationActionResponse {
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly action: ModerationAction;
+  readonly hidden: boolean;
+  readonly reportId: string | null;
+  readonly reportStatus: ReportStatus | null;
+}
+
+/** Longest moderation reason the backend accepts. */
+export const MAX_MODERATION_REASON_LENGTH = 500;
+
+/** Longest resolution note the backend accepts. */
+export const MAX_RESOLUTION_NOTES_LENGTH = 500;
+
+/** Reports shown per page of the tray. */
+export const MODERATION_PAGE_SIZE = 10;

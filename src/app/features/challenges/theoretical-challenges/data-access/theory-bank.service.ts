@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { inlineErrors } from '../../data-access/challenge-error-message';
 
 import { COHORT_PARAM } from './course-bank';
 import { categoryFilterParams } from './item-category.models';
@@ -13,6 +14,7 @@ import {
   BankPage,
   BankSort,
   TheoryItem,
+  TheoryItemImpact,
   TheoryItemRequest,
   TheoryItemSummary,
   TheoryItemType,
@@ -261,8 +263,27 @@ export class TheoryBankService {
    */
   updateItem(itemId: number, request: TheoryItemRequest): Observable<TheoryItem> {
     return this.httpService
-      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request)
+      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request, {
+        // HU51: the editor and the composer explain every failure on the page, so the global toast
+        // would only repeat it with the raw backend key. A new context per request (see inlineErrors).
+        context: inlineErrors(),
+      })
       .pipe(tap(() => this.reload()));
+  }
+
+  /**
+   * HU51 (CA1): what an edit would change if saved — its classification, the submissions it would
+   * recalculate and the contents they belong to. The backend saves nothing.
+   * @param itemId the question being edited
+   * @param request the proposed edit, the same body the PUT would send
+   * @returns observable with the impact
+   */
+  previewImpact(itemId: number, request: TheoryItemRequest): Observable<TheoryItemImpact> {
+    return this.httpService.post<TheoryItemImpact>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}/impact`,
+      request,
+      { context: inlineErrors() },
+    );
   }
 
   /**

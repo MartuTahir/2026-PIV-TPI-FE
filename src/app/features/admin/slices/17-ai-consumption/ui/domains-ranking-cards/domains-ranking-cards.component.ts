@@ -24,7 +24,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
         <li class="card-item">
           <generic-card>
             <header class="card-header">
-              <h3 class="domain-title">{{ item.label }}</h3>
+              <h2 class="domain-title">{{ item.label }}</h2>
               <generic-badge tone="primary">{{ item.costFormatted }}</generic-badge>
             </header>
 
@@ -65,78 +65,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
       }
     </ul>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-      gap: 1rem;
-      list-style: none;
-      padding: 0;
-      margin: 0;
-    }
-    .card-item {
-      display: block;
-    }
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 1rem;
-      gap: 0.5rem;
-    }
-    .domain-title {
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin: 0;
-      color: var(--tpi-text, #f8fafc);
-    }
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-      margin: 0 0 1.25rem 0;
-      padding: 0.75rem;
-      background: var(--tpi-surface-alt, #18191b);
-      border-radius: 4px;
-    }
-    .metric dt {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      margin-bottom: 0.15rem;
-    }
-    .metric dd {
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin: 0;
-      color: var(--tpi-text, #f8fafc);
-      font-variant-numeric: tabular-nums;
-    }
-    .has-errors {
-      color: var(--tpi-danger, #f87171);
-    }
-    .card-footer {
-      display: flex;
-      justify-content: flex-end;
-      border-top: 1px solid var(--tpi-border, #282f3d);
-      padding-top: 0.75rem;
-    }
-    .detail-link {
-      color: var(--tpi-primary, #60a5fa);
-      text-decoration: none;
-      font-size: 0.875rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-    .detail-link:hover,
-    .detail-link:focus-visible {
-      text-decoration: underline;
-    }
-  `,
+  styleUrl: './domains-ranking-cards.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainsRankingCardsComponent {
