@@ -1,8 +1,8 @@
 # HU-8.3-T9 Validate against the Sandbox and show the errors under each field
 
 Objective: the teacher validates the grading configuration against the Sandbox and each error shows as text under the
-field that failed. Branch `feature/hu-8-3-t9-sandbox-validation` (based on `feature/hu-8-3-t13-grading-yaml-cards`, not
-merged yet). Delivery: work-unit commits, no PR (Martín Lantieri integrates front PRs). Runner: Vitest via
+field that failed. Branch `feature/hu-8-3-t9-sandbox-validation-2` (carries HU-8.3-T13 and T9, develop merged in, see
+L9). Delivery: work-unit commits; the user opens the PR to `develop` (L9). Runner: Vitest via
 `npx ng test --watch=false --include=<glob>`; full gate `NODE_OPTIONS=--max-old-space-size=6144 npm run verify`.
 
 ## Specs
@@ -47,8 +47,9 @@ ServerFieldError[] }`; `yaml` es el último YAML validado (lo usan HU-9.2 y HU-9
   rota." "Un solapamiento aparece en la tarjeta correcta y nombra la otra prueba." "Ningún error del Sandbox se pierde;
   ningún texto sale del `detail` del servidor." "Textos en es y en; solo componentes del kit."
 - S9 Out of scope: "el dry-run (HU-9.2); habilitar "Publicar" (HU-9.3-T4); el acceso de servicio de G05 (HU-9.3-T1)."
-  Also out: a dev proxy rule for `/api/sandbox` (L3 §4, kept for HU-8.3-T11).
-- S10 Mock server for grading execution & limits:
+  The dev proxy rule for `/api/sandbox` (L3 §4) was later added to `proxy.conf.json` (`localhost:8092` with the
+  `X-Principal-Type`/`X-User-Id`/`X-User-Roles: PROFESSOR` headers, 4a7429e25), so dev calls reach the real Sandbox.
+- S10 Mock server for grading execution & limits (removed in c23302c62, see L10; kept here as history):
   Mock endpoints implemented according to pattern (`mock-server/auto-grading-api.mjs`, `mock-server/server.mjs`,
   `proxy.conf.auto-grading.cjs`, `dev:auto-grading` npm script):
   - `GET /api/sandbox/grading/profiles` (`GradingProfilesWire` with `java21-junit` supporting both `class` and `methods`).
@@ -106,7 +107,7 @@ order root → suites by index and field → global (`suites`); one entry per (f
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------- | ------------------------------------------------------------ | ------ |
 | U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop)              | done (RED: modules missing; GREEN 1636 practical-challenges) | see L5 |
 | U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | inline (fresh session, no writer trigger) | done (RED per spec; GREEN 1667 practical-challenges)         | see L6 |
-| U3 Mock: `mock-server/auto-grading-api.mjs`, `proxy.conf.auto-grading.cjs`, `package.json` (`dev:auto-grading`) + specs                                      | S10           | inline                                    | done (specs 2/2 passed)                                      | see L8 |
+| U3 Mock: `mock-server/auto-grading-api.mjs`, `proxy.conf.auto-grading.cjs`, `package.json` (`dev:auto-grading`) + specs                                      | S10           | inline                                    | removed (replaced by the `/api/sandbox` proxy rule, L10)     | see L8 |
 | U4 Issue #847: Action priority, touched state without premature errors, actionable points copy, save disabled rule with reason + specs                       | S11           | inline                                    | done (RED per spec; GREEN)                                   | see L8 |
 
 Route evidence: U2 needs U1 (not independent), so they run one after the other. Each one is delegated only because
@@ -164,3 +165,12 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   puntos. Sumá 10 puntos para poder guardar."), and authoring page blocks save when grading config is invalid with clear
   reason message and focus on first invalid field. All tests RED then GREEN. Verified locally with `check:fast` and full
   verification gate.
+- L9 (21/10/2026, user): "Resolvé los conflictos con develop, resolvé los menores (odd desactualizado) y cuando termines
+  todo tira un review con gentle-ai. Después de eso recién hago la PR, la revisa un compañero y con su approve mergeamos
+  con develop."
+- L10 (21/10/2026): 4a7429e25 added the `/api/sandbox` rule to `proxy.conf.json` and c23302c62 removed the U3 mock
+  (`mock-server/auto-grading-api.mjs` + spec, its `server.mjs` hook, `proxy.conf.auto-grading.cjs`, `dev:auto-grading`)
+  and the `image` field from the auto-grading UI; S9, S10 and U3 updated. Merged `origin/develop` (69 commits): six
+  conflicts, all kept both sides (develop's `setLanguage`/`languageCode` filter next to T9's `markAllTouched`, imports,
+  store mocks in specs, and the `grading` and `breadcrumb` i18n blocks). Evidence: `tsc` app and spec clean;
+  `ng test --include=practical-challenges/**/*.spec.ts` → 129 files, 1769 passed (1 expected fail).
