@@ -7,12 +7,14 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   CohortCommunity,
   CohortMe,
+  CreateReportRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
   ReportItem,
   ReportPage,
   ReportPageQuery,
+  ReportResponse,
   ReportTargetType,
   ResolveReportRequest,
 } from './community.models';
@@ -99,6 +101,21 @@ export class CommunityService {
         context: INLINE_FAILURE.context,
       };
     });
+  }
+
+  /**
+   * Files a report against a piece of content of a cohort.
+   *
+   * @param cohortId Cohort the reported content belongs to.
+   * @param body Reported content, reason and optional description.
+   * @returns The created report in `PENDING` state.
+   */
+  createReport(cohortId: string, body: CreateReportRequest): Observable<ReportResponse> {
+    return this.http.post<ReportResponse>(
+      `${COMMUNITY_BASE}/cohorts/${cohortId}/reports`,
+      body,
+      INLINE_FAILURE,
+    );
   }
 
   /**

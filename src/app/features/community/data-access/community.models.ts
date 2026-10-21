@@ -83,6 +83,15 @@ export type ModerationAction = 'HIDE' | 'RESTORE';
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
 
+/** Body of `POST /cohorts/{cohortId}/reports`. */
+export interface CreateReportRequest {
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly reason: ReportReason;
+  /** Free text detail; the backend answers 422 when `OTHER` leaves it empty. */
+  readonly description: string | null;
+}
+
 /** Report as returned by the creation endpoint. */
 export interface ReportResponse {
   readonly id: string;
@@ -168,6 +177,9 @@ export interface ModerationActionResponse {
   readonly reportId: string | null;
   readonly reportStatus: ReportStatus | null;
 }
+
+/** Longest description the report modal accepts; the backend column is unbounded. */
+export const MAX_REPORT_DESCRIPTION_LENGTH = 500;
 
 /** Longest moderation reason the backend accepts. */
 export const MAX_MODERATION_REASON_LENGTH = 500;

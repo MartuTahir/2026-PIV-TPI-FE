@@ -23,7 +23,7 @@ const problem = (status: number, type: string, extra: object = {}): ProblemDetai
 const apiError = (status: number, slug: string, extra: object = {}): ApiError =>
   new ApiError(problem(status, `https://tpi.utn.frc/errors/${slug}`, extra), slug as never);
 
-const ACTIONS: readonly CommunityAction[] = ['hide', 'dismiss', 'restore', 'load'];
+const ACTIONS: readonly CommunityAction[] = ['report', 'hide', 'dismiss', 'restore', 'load'];
 
 const CAUSES: readonly CommunityFailureCause[] = [
   'offline',
@@ -122,7 +122,7 @@ describe('describeCommunityFailure', () => {
       const texts = ACTIONS.map(action => spanish(`community.errors.${action}.${cause}`));
       // hide and dismiss share the "another moderator resolved it" conflict on purpose.
       const distinct = new Set(texts);
-      expect({ cause, distinct: distinct.size >= (cause === 'conflict' ? 3 : 4) }).toEqual({
+      expect({ cause, distinct: distinct.size >= (cause === 'conflict' ? 4 : 5) }).toEqual({
         cause,
         distinct: true,
       });
