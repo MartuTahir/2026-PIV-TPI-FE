@@ -1375,6 +1375,23 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     );
   });
 
+  it('does not lock the menu while waiting for the sync, and creates the unit once for queued clicks', () => {
+    const fixture = mount('Sección con clicks en espera');
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const addSectionSpy = vi.spyOn(store(), 'addSection');
+    const syncState = (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })
+      ._sectionSync;
+
+    syncState.set({ status: 'syncing' });
+    fixture.componentInstance.createChallenge();
+    fixture.componentInstance.createChallenge();
+
+    syncState.set({ status: 'idle' });
+    fixture.detectChanges();
+
+    expect(addSectionSpy).toHaveBeenCalledTimes(1);
+  });
+
   /**
    * Leaves the id of a challenge authored from the first unit's editor in the history state, and
    * has the Motor answer it with that status.

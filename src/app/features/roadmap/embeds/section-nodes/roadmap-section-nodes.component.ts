@@ -1129,8 +1129,8 @@ export class RoadmapSectionNodesComponent {
       return;
     }
 
-    this.ensuringUnit.set(true);
-
+    // The flag is held only while the unit is being created, never while waiting for the sync: a
+    // sync that never settles, or a page destroyed meanwhile, must not leave the menu dead.
     if (this.store.sectionSync().status === 'syncing') {
       toObservable(this.store.sectionSync, { injector: this.injector })
         .pipe(
@@ -1138,7 +1138,6 @@ export class RoadmapSectionNodesComponent {
           take(1),
         )
         .subscribe(() => {
-          this.ensuringUnit.set(false);
           const afterSync = this.unit();
           if (afterSync) {
             onReady(afterSync);
@@ -1157,6 +1156,8 @@ export class RoadmapSectionNodesComponent {
     onReady: (unit: Section) => void,
     onError?: () => void,
   ): void {
+    // Clicks queued behind the same sync: only the first one creates the unit.
+    if (this.ensuringUnit()) return;
     this.ensuringUnit.set(true);
     this.store.addSection(
       { name: title, biome: this.defaultBiome, xpThreshold: 0 },
