@@ -3,21 +3,17 @@
 }
 
 .vit-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   height: 100%;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.vit-icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* The whole card is the title link (see `.vit-name a::after`): hover shows it as one target. */
+.vit-card:hover {
+  border-color: var(--accent-primary-fill);
 }
 
 .vit-head {
@@ -44,12 +40,19 @@
 
 .vit-name {
   margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 700;
+  color: var(--text-primary);
+  font-size: var(--fs-h2);
+  font-weight: 600;
   line-height: 1.3;
 
   /* Two lines tall even for a short name, so the blocks below line up across a row. */
   min-height: 2.6em;
+}
+
+/* The tooltip host must not be the containing block of the stretched link below: the card is.
+   Its bubble then opens above the card. */
+.vit-name generic-tooltip {
+  position: static;
 }
 
 .vit-name a {
@@ -63,59 +66,57 @@
   text-decoration: none;
 }
 
-.vit-name a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+/* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
+.vit-name a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
 }
 
-.vit-period {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--text-muted);
+.vit-name a:focus-visible {
+  outline: none;
 }
 
-.vit-role {
-  margin-left: auto;
-  font-weight: 600;
+.vit-name a:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
+/* Key figure: right under the name, in the accent color. */
 .vit-stock {
-  display: grid;
-  grid-template-columns: auto 1fr;
-
-  /* Both rows exist even when empty (loading, no update date), so the block keeps its height. */
-  grid-template-rows: repeat(2, minmax(1.5em, auto));
-  align-items: start;
-  gap: 0 var(--space-2);
-  padding: var(--space-3) 0;
-  border-block: 1px solid var(--border-subtle);
-  font-size: var(--fs-ui);
-}
-
-.vit-stock-icon {
-  color: var(--text-muted);
-}
-
-.vit-stock b {
-  color: var(--text-primary);
-}
-
-.vit-updated {
-  grid-column: 2;
-}
-
-.vit-muted {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.vit-progress {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--accent-primary-text);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.vit-paused {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+/* One secondary line for the context: period, progress, role, last update. */
+.vit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.vit-meta span + span::before {
+  content: '·' / '';
+  margin-inline-end: var(--space-1);
 }
 
 .vit-cta {
@@ -126,13 +127,47 @@
   margin-top: auto;
 }
 
+.vit-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-primary-text);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.vit-action generic-icon {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.vit-card:hover .vit-action,
+.vit-card:focus-within .vit-action {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.vit-card:hover .vit-action generic-icon {
+  transform: translateX(var(--space-1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vit-card,
+  .vit-action generic-icon {
+    transition: none;
+  }
+
+  .vit-card:hover .vit-action generic-icon {
+    transform: none;
+  }
+}
+
 @media (width >= 821px) {
   .vit-card.is-list {
     display: grid;
 
     /* Fixed CTA track: an auto one changes width per label and misaligns the columns across rows. */
-    grid-template-columns: minmax(0, 1.3fr) minmax(17rem, 1.4fr) minmax(10rem, 0.9fr) 11.5rem;
-    grid-template-areas: 'head stock prog cta' 'period stock prog cta';
+    grid-template-columns: minmax(0, 1.3fr) minmax(14rem, 1fr) 11.5rem;
+    grid-template-areas: 'head stock cta' 'meta stock cta';
     align-items: center;
     gap: var(--space-1) var(--space-5);
     padding: var(--space-3) var(--space-4);
@@ -153,23 +188,12 @@
     justify-content: flex-start;
   }
 
-  .is-list .vit-period {
-    grid-area: period;
-  }
-
-  .is-list .vit-role {
-    margin-left: var(--space-3);
+  .is-list .vit-meta {
+    grid-area: meta;
   }
 
   .is-list .vit-stock {
     grid-area: stock;
-    grid-template-rows: none;
-    padding: 0;
-    border: 0;
-  }
-
-  .is-list .vit-progress {
-    grid-area: prog;
   }
 
   .is-list .vit-cta {

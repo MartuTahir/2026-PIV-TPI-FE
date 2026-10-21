@@ -40,7 +40,7 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
       height and the full name as tooltip; status badge pinned top-right; blocks with a
       stable height; CTA anchored bottom-right.
       Route: delegated writer (template + CSS + spec).
-- [ ] T3 — Card hierarchy (priority 2): strong title, key figure under the title in the
+- [x] T3 — Card hierarchy (priority 2): strong title, key figure under the title in the
       accent color, secondary meta line, progress bar removed or reduced to a thin
       neutral stroke, secondary CTA, whole card clickable with visible hover/focus.
       Route: delegated writer.
@@ -79,6 +79,22 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
   or changed specs failed), GREEN 49/49 on the card and page specs; `check:fast` OK. Clamp and
   heights have no runnable RED in jsdom (no layout). Previous commit: T1 `9c7221d46`.
 
+- T3 (route: delegated writer): title `--fs-h2` semibold in `--text-primary`; offers figure right
+  under it at `--fs-lead` in `--accent-primary-text` (the kit's text-safe accent; `--tpi-primary`
+  is the fill color and fails 4.5:1 as body text), paused count muted; period, progress text, role
+  and "Actualizada" on one `--fs-small` muted meta line. Progress bar removed: `GenericProgress`
+  tones are primary/secondary/gold/success/danger, no neutral, so the thin neutral stroke is not
+  possible with the kit (its text stays in the meta line). The CTA is a non-focusable accent label
+  with the kit `arrow-right` icon (replaces the ui-kit#103 inline SVG), the same style for build,
+  manage and view. Whole card clickable through a stretched title link (one tab stop, one link per
+  card), `aria-describedby` pointing at the action label; hover changes the border and underlines
+  the action, focus draws the kit focus ring around the card; the arrow nudge respects
+  `prefers-reduced-motion`. The `generic-tooltip` host gets `position: static` (host only, no
+  internals) so the stretched link is contained by the card; its bubble then opens above the card.
+  Removed the unused `marketplace.misc.vitrina.progressAria` key. Checks: RED 9 specs failed;
+  GREEN 68/68 (card, page and `core/i18n` specs incl. `dictionaries.spec.ts`); `check:fast` OK.
+  Previous commit: T2 `7c965b1bd`.
+
 ## Next step
 
-T3.
+T4.

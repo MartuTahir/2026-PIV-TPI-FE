@@ -478,7 +478,9 @@ describe('CatalogManageListPageComponent', () => {
 
       expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
       expect(summaryText(0)).toContain('—');
-      expect(element().querySelectorAll('app-vitrina-card .vit-cta a').length).toBe(2);
+      expect(
+        element().querySelectorAll('app-vitrina-card .vit-name a[aria-describedby]').length,
+      ).toBe(2);
     });
   });
 
