@@ -73,9 +73,9 @@ Lo usan el sidebar y el topbar, solo con `environment.organizationLogoEnabled` e
 ```html
 <a class="brand-link" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
   @if (logoUrl(); as logo) {
-    <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
+  <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
   } @else {
-    <span class="brand-text">TUP</span>
+  <span class="brand-text">TUP</span>
   }
 </a>
 ```
