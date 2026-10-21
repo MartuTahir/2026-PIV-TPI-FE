@@ -25,11 +25,11 @@ import type {
   ResolveReportPayload,
   ResolveReportResult,
 } from '../../data-access/chat-reports.models';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
 /**
  * Accessible dialog component enabling professors to resolve reported message incidents
- * by either confirming sanction (ACCEPTED) or dismissing the report (REJECTED), with
- * optional pedagogical feedback up to 500 characters.
+ * by closing the incident and registering pedagogical resolution notes up to 500 characters.
  */
 @Component({
   selector: 'app-report-resolution-modal',
@@ -41,6 +41,7 @@ import type {
     GenericCallout,
     GenericTextarea,
     TPipe,
+    ResolvedPersonNameComponent,
   ],
   template: `
     <generic-modal
@@ -73,13 +74,31 @@ import type {
               <span class="resolution-modal-summary-label">
                 {{ 'chat.moderationQueue.author' | t }}:
               </span>
-              <strong class="resolution-modal-summary-val">{{ item.authorName }}</strong>
+              <strong class="resolution-modal-summary-val">
+                @if (item.authorId) {
+                  <app-resolved-person-name
+                    [userId]="item.authorId"
+                    [fallback]="item.authorName || ('chat.moderationQueue.defaultAuthor' | t)"
+                  />
+                } @else {
+                  {{ item.authorName || ('chat.moderationQueue.defaultAuthor' | t) }}
+                }
+              </strong>
             </div>
             <div class="resolution-modal-summary-row">
               <span class="resolution-modal-summary-label">
                 {{ 'chat.moderationQueue.reportedBy' | t }}:
               </span>
-              <span class="resolution-modal-summary-val">{{ item.reporterName }}</span>
+              <span class="resolution-modal-summary-val">
+                @if (item.reporterId) {
+                  <app-resolved-person-name
+                    [userId]="item.reporterId"
+                    [fallback]="item.reporterName || ('chat.moderationQueue.defaultReporter' | t)"
+                  />
+                } @else {
+                  {{ item.reporterName || ('chat.moderationQueue.defaultReporter' | t) }}
+                }
+              </span>
             </div>
             <div class="resolution-modal-summary-row">
               <span class="resolution-modal-summary-label">
@@ -93,9 +112,9 @@ import type {
         <!-- Pedagogical / Resolution Feedback (Optional, up to 500 chars) -->
         <div class="resolution-modal-field">
           <generic-textarea
-            [label]="'chat.moderationQueue.resolutionCommentLabel' | t"
-            [hint]="'chat.moderationQueue.resolutionCommentHint' | t"
-            [placeholder]="'chat.moderationQueue.resolutionCommentPlaceholder' | t"
+            [label]="'chat.moderationQueue.resolutionNotesLabel' | t"
+            [hint]="'chat.moderationQueue.resolutionNotesHint' | t"
+            [placeholder]="'chat.moderationQueue.resolutionNotesPlaceholder' | t"
             [rows]="4"
             [showCount]="true"
             [maxLength]="500"
@@ -125,9 +144,7 @@ import type {
           [disabled]="!isFormValid() || isSubmitting()"
           (click)="onSubmit()"
         >
-          {{
-            isSubmitting() ? ('chat.moderationQueue.submittingVerdict' | t) : confirmButtonLabel()
-          }}
+          {{ confirmButtonLabel() }}
         </generic-button>
       </div>
     </generic-modal>
@@ -144,7 +161,7 @@ export class ReportResolutionModalComponent {
   /** The reported item being evaluated. */
   readonly report = input<ProfessorReportQueueItem | null>(null);
 
-  /** Verdict action: ACCEPTED (confirm sanction) or REJECTED (dismiss report). */
+  /** Action indicator (maintained for backwards compatibility with tests). */
   readonly action = input<'ACCEPTED' | 'REJECTED' | null>(null);
 
   /** Emitted upon successful verdict resolution via HTTP service. */
@@ -162,34 +179,25 @@ export class ReportResolutionModalComponent {
   /** Error message from server rejection or connection fault. */
   readonly errorMessage = signal<string | null>(null);
 
-  /** Whether the action confirms sanction. */
-  readonly isSanction = computed(() => this.action() === 'ACCEPTED');
-
-  /** Dynamic title based on verdict action. */
+  /** Dynamic title for report resolution modal. */
   readonly modalTitle = computed(() => {
-    return this.isSanction()
-      ? this.i18n.t('chat.moderationQueue.modalSanctionTitle')
-      : this.i18n.t('chat.moderationQueue.modalDismissTitle');
+    return this.i18n.t('chat.moderationQueue.modalResolveTitle');
   });
 
   /** Dynamic subtitle explaining consequences. */
   readonly modalSubtitle = computed(() => {
-    return this.isSanction()
-      ? this.i18n.t('chat.moderationQueue.modalSanctionSubtitle')
-      : this.i18n.t('chat.moderationQueue.modalDismissSubtitle');
+    return this.i18n.t('chat.moderationQueue.modalResolveSubtitle');
   });
 
   /** Dynamic label for the submission button. */
   readonly confirmButtonLabel = computed(() => {
-    return this.isSanction()
-      ? this.i18n.t('chat.moderationQueue.actionBlock')
-      : this.i18n.t('chat.moderationQueue.actionDismiss');
+    return this.isSubmitting()
+      ? this.i18n.t('chat.moderationQueue.submittingResolution')
+      : this.i18n.t('chat.moderationQueue.actionResolve');
   });
 
   /** Button variant according to verdict severity. */
-  readonly confirmButtonVariant = computed<ButtonVariant>(() => {
-    return this.isSanction() ? 'danger' : 'secondary';
-  });
+  readonly confirmButtonVariant = computed<ButtonVariant>(() => 'primary');
 
   /** Trimmed character length of the comment. */
   readonly trimmedLength = computed(() => this.comment().trim().length);
@@ -198,9 +206,7 @@ export class ReportResolutionModalComponent {
   readonly isCommentTooLong = computed(() => this.trimmedLength() > 500);
 
   /** Form validity check. */
-  readonly isFormValid = computed(
-    () => !this.isCommentTooLong() && this.report() !== null && this.action() !== null,
-  );
+  readonly isFormValid = computed(() => !this.isCommentTooLong() && this.report() !== null);
 
   /** Updates comment signal on user input. */
   onCommentInput(event: Event): void {
@@ -233,9 +239,8 @@ export class ReportResolutionModalComponent {
   /** Submits the resolution verdict to the backend. */
   onSubmit(): void {
     const reportItem = this.report();
-    const verdict = this.action();
 
-    if (!reportItem || !verdict || !this.isFormValid() || this.isSubmitting()) {
+    if (!reportItem || !this.isFormValid() || this.isSubmitting()) {
       return;
     }
 
@@ -244,7 +249,7 @@ export class ReportResolutionModalComponent {
 
     const comment = this.comment().trim() || undefined;
     const payload: ResolveReportPayload = {
-      resolution: verdict,
+      resolution: this.action() ?? 'ACCEPTED',
       comment,
       notes: comment,
       resolutionNotes: comment,

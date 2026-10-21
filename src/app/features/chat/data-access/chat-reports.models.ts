@@ -38,6 +38,7 @@ export interface ReportContextMessage {
   readonly position: number;
   readonly senderName: string;
   readonly text: string;
+  readonly authorId?: string;
 }
 
 /**
@@ -68,6 +69,8 @@ export interface ProfessorReportQueueItem {
   readonly status: ReportStatus;
   readonly llmEvaluation?: ReportLlmEvaluation;
   readonly context: readonly ReportContextMessage[];
+  readonly courseId?: string;
+  readonly channelId?: string;
 }
 
 /**
@@ -202,7 +205,7 @@ export function readReportQueue(value: unknown): ProfessorReportQueueItem[] {
     );
     const reportedAt = asString(raw['reportedAt'] ?? raw['openedAt'] ?? raw['opened_at']);
     const rawStatus = asString(raw['status'], 'ABIERTO');
-    const status: ReportStatus = rawStatus === 'RESUELTO' ? 'REJECTED' : 'PENDING';
+    const status: ReportStatus = rawStatus === 'RESUELTO' ? 'RESUELTO' : 'PENDING';
     const rawSeverity = raw['severity'];
     const severity =
       rawSeverity === 'LOW' || rawSeverity === 'MEDIUM' || rawSeverity === 'HIGH'
@@ -212,6 +215,10 @@ export function readReportQueue(value: unknown): ProfessorReportQueueItem[] {
     const authorName = asString(raw['authorName'] ?? raw['author_name']);
     const reporterName = asString(raw['reporterName'] ?? raw['reporter_name']);
     const reportedContent = asString(raw['reportedContent'] ?? raw['reported_content']);
+    const courseId = asString(raw['courseId'] ?? raw['course_id']);
+    const channelId = asString(raw['channelId'] ?? raw['channel_id']);
+    const authorId = asString(raw['authorId'] ?? raw['author_id']);
+    const reporterId = asString(raw['reporterId'] ?? raw['reporter_id']);
 
     const llmEvaluation =
       (raw['llmEvaluation'] as ReportLlmEvaluation | undefined) ??
@@ -229,10 +236,10 @@ export function readReportQueue(value: unknown): ProfessorReportQueueItem[] {
     return {
       reportId,
       messageId,
-      authorId: asString(raw['authorId'] ?? raw['author_id']),
-      authorName: authorName || 'Autor del mensaje',
-      reporterId: asString(raw['reporterId'] ?? raw['reporter_id']),
-      reporterName: reporterName || 'Denunciante',
+      authorId,
+      authorName,
+      reporterId,
+      reporterName,
       reportedContent: reportedContent || `[Mensaje ${messageId.slice(0, 8)}]`,
       reasonCategory,
       reasonComment: typeof raw['reasonComment'] === 'string' ? raw['reasonComment'] : undefined,
@@ -240,6 +247,8 @@ export function readReportQueue(value: unknown): ProfessorReportQueueItem[] {
       status,
       llmEvaluation,
       context,
+      courseId: courseId || undefined,
+      channelId: channelId || undefined,
     };
   });
 }

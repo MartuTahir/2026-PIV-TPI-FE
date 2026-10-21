@@ -3,11 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpResourceRef } from '@angular/common/http';
 import { Signal, signal, WritableSignal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem } from '../../data-access/appeals.models';
@@ -51,6 +52,7 @@ class StubChatReportsService {
   readonly mockError: WritableSignal<unknown> = signal(undefined);
   reloadCallCount = 0;
   resolveReport = vi.fn().mockReturnValue(of({}));
+  getIncidentDetail = vi.fn().mockReturnValue(of({}));
 
   getReportsResource(): HttpResourceRef<ProfessorReportQueueItem[] | undefined> {
     return {
@@ -131,6 +133,13 @@ describe('ProfessorAppealsInboxComponent (T05 & HU 5/3)', () => {
         { provide: AppealsService, useValue: appealsService },
         { provide: ChatReportsService, useValue: reportsService },
         { provide: TokenStoreService, useValue: stubTokenStore(isAuthorized) },
+        {
+          provide: MiniProfileService,
+          useValue: {
+            get: (): Observable<{ firstNames: string; lastNames: string }> =>
+              of({ firstNames: 'Ana', lastNames: 'Autora' }),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: {

@@ -1,21 +1,19 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { describe, expect, it } from 'vitest';
-
-try {
-  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-} catch {
-  // Already initialized by test runner
-}
+import { of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { ChatReportsService } from '../../data-access/chat-reports.service';
 import type { ProfessorReportQueueItem } from '../../data-access/chat-reports.models';
 import { ReportCardComponent } from './report-card.component';
 
 describe('ReportCardComponent', () => {
   let fixture: ComponentFixture<ReportCardComponent>;
   let component: ReportCardComponent;
+  let reportsServiceMock: { getIncidentDetail: ReturnType<typeof vi.fn> };
+  let miniProfileMock: { get: ReturnType<typeof vi.fn> };
 
   const mockReport: ProfessorReportQueueItem = {
     reportId: 'rep-1',
@@ -41,18 +39,26 @@ describe('ReportCardComponent', () => {
   };
 
   async function createComponent(report: ProfessorReportQueueItem = mockReport): Promise<void> {
+    reportsServiceMock = {
+      getIncidentDetail: vi.fn().mockReturnValue(of({})),
+    };
+    miniProfileMock = {
+      get: vi.fn().mockReturnValue(of({ firstNames: 'Ana', lastNames: 'Autora' })),
+    };
+
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ReportCardComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ChatReportsService, useValue: reportsServiceMock },
+        { provide: MiniProfileService, useValue: miniProfileMock },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReportCardComponent);
     component = fixture.componentInstance;
-    Object.defineProperty(component, 'report', {
-      value: () => report,
-      configurable: true,
-    });
+    fixture.componentRef.setInput('report', report);
     fixture.detectChanges();
   }
 
@@ -124,23 +130,39 @@ describe('ReportCardComponent', () => {
     expect(contextBody?.textContent).toContain('No hay mensajes previos registrados');
   });
 
-  it('emits accept event when Confirmar sanción button is clicked', async () => {
+  it('emits resolve event when onResolve is called', async () => {
     await createComponent();
-    let emittedReport: ProfessorReportQueueItem | null = null;
-    component.accept.subscribe(r => (emittedReport = r));
+    let emittedReport: ProfessorReportQueueItem | undefined;
+    component.resolve.subscribe(r => {
+      emittedReport = r;
+    });
+
+    component.onResolve();
+
+    expect(emittedReport?.reportId).toBe(mockReport.reportId);
+  });
+
+  it('emits accept event when onAccept is called', async () => {
+    await createComponent();
+    let emittedReport: ProfessorReportQueueItem | undefined;
+    component.accept.subscribe(r => {
+      emittedReport = r;
+    });
 
     component.onAccept();
 
-    expect(emittedReport).toEqual(mockReport);
+    expect(emittedReport?.reportId).toBe(mockReport.reportId);
   });
 
-  it('emits reject event when Desestimar denuncia button is clicked', async () => {
+  it('emits reject event when onReject is called', async () => {
     await createComponent();
-    let emittedReport: ProfessorReportQueueItem | null = null;
-    component.reject.subscribe(r => (emittedReport = r));
+    let emittedReport: ProfessorReportQueueItem | undefined;
+    component.reject.subscribe(r => {
+      emittedReport = r;
+    });
 
     component.onReject();
 
-    expect(emittedReport).toEqual(mockReport);
+    expect(emittedReport?.reportId).toBe(mockReport.reportId);
   });
 });

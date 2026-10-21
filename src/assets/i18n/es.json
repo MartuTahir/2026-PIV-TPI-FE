@@ -4749,7 +4749,17 @@
       "endOfConversation": "(Fin de la conversación / Sin mensaje posterior)",
       "actionAllow": "Dejar pasar",
       "actionKeepBlocked": "Bloquear",
-      "appealCardAriaLabel": "Apelación de {{ student }}, legajo {{ legajo }}, categoría {{ category }}"
+      "appealCardAriaLabel": "Apelación de {{ student }}, legajo {{ legajo }}, categoría {{ category }}",
+      "actionResolve": "Resolver reporte",
+      "modalResolveTitle": "Resolver reporte de mensaje",
+      "modalResolveSubtitle": "El incidente quedará cerrado y se guardarán las notas pedagógicas registradas por el docente.",
+      "resolutionNotesLabel": "Notas docentes de resolución (opcional)",
+      "resolutionNotesHint": "Podés registrar observaciones pedagógicas sobre la resolución del incidente (máximo 500 caracteres).",
+      "resolutionNotesPlaceholder": "Escribí aquí las notas o indicaciones docentes...",
+      "submittingResolution": "Resolviendo reporte...",
+      "statusResolved": "Resuelto",
+      "defaultAuthor": "Autor del mensaje",
+      "defaultReporter": "Denunciante"
     },
     "courseChannel": {
       "title": "Sala grupal",

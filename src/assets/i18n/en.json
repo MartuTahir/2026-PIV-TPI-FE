@@ -4749,7 +4749,17 @@
       "endOfConversation": "(End of conversation / No subsequent message)",
       "actionAllow": "Allow message",
       "actionKeepBlocked": "Block message",
-      "appealCardAriaLabel": "Appeal from {{ student }}, file ID {{ legajo }}, category {{ category }}"
+      "appealCardAriaLabel": "Appeal from {{ student }}, file ID {{ legajo }}, category {{ category }}",
+      "actionResolve": "Resolve report",
+      "modalResolveTitle": "Resolve message report",
+      "modalResolveSubtitle": "The incident will be closed and pedagogical notes recorded by the teacher will be saved.",
+      "resolutionNotesLabel": "Teacher resolution notes (optional)",
+      "resolutionNotesHint": "You can record pedagogical observations about the incident resolution (up to 500 characters).",
+      "resolutionNotesPlaceholder": "Write teacher notes or instructions here...",
+      "submittingResolution": "Resolving report...",
+      "statusResolved": "Resolved",
+      "defaultAuthor": "Message author",
+      "defaultReporter": "Reporter"
     },
     "courseChannel": {
       "title": "Group room",

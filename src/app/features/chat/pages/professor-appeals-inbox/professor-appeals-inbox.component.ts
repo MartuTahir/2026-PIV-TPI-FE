@@ -284,6 +284,8 @@ interface OpenVerdict {
                   <li class="appeals-inbox-item">
                     <app-report-card
                       [report]="item"
+                      [courseId]="activeCourseId()"
+                      (resolve)="onOpenResolveReportModal(item)"
                       (accept)="onAcceptReport(item)"
                       (reject)="onRejectReport(item)"
                     />
@@ -730,6 +732,13 @@ export class ProfessorAppealsInboxComponent {
     if (target) {
       afterNextRender(() => target.focus(), { injector: this.injector });
     }
+  }
+
+  /** Action triggered when teacher resolves a report (HU 5/3). */
+  onOpenResolveReportModal(report: ProfessorReportQueueItem): void {
+    this.selectedReport.set(report);
+    this.selectedReportAction.set('ACCEPTED');
+    this.isReportResolutionModalOpen.set(true);
   }
 
   /** Action triggered when teacher clicks "Confirmar sanción" on a report. */
