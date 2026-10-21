@@ -31,6 +31,7 @@ import { TermsService } from '../../data-access/terms.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './terms-acceptance.component.html',
   styleUrl: './terms-acceptance.component.css',
+  host: { '[class.compact]': 'compact()' },
 })
 export class TermsAcceptanceComponent {
   private readonly i18n = inject(I18nPort);
@@ -46,6 +47,8 @@ export class TermsAcceptanceComponent {
    * Anything projected into the widget renders at the end of the disclosure body.
    */
   readonly summaryInside = input(false);
+  /** Smaller disclosure title, and no change summary or helper text around it. */
+  readonly compact = input(false);
   readonly checked = model(false);
   readonly error = input('');
   /** Emits the loaded version's `versionCode`, or null while it is unknown/unavailable. */

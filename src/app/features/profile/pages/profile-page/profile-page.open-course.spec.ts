@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, Role } from '../../../../core/models/auth.model';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
+import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
 import { ProfilePageComponent } from './profile-page.component';
 
 @Component({ standalone: true, template: '' })
@@ -53,6 +54,22 @@ function setUp(role: Role): {
         useValue: { list: (): Observable<never[]> => of([]), takeNotice: (): null => null },
       },
       { provide: AuthService, useValue: { logout: (): Observable<void> => of(undefined) } },
+      {
+        provide: PersonalPreferencesService,
+        useValue: {
+          createPreferencesResource: () => ({
+            value: () => ({
+              telegram_linked: false,
+              discord_linked: false,
+              telegram_categories: [],
+              discord_categories: [],
+            }),
+            isLoading: () => false,
+            reload: vi.fn(),
+          }),
+          getPreferences: () => of({}),
+        },
+      },
     ],
   });
   const fixture = TestBed.createComponent(ProfilePageComponent);

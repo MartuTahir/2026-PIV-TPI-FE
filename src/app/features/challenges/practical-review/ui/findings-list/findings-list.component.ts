@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -41,7 +41,7 @@ const CODE_KEY_PREFIX = 'practicalReview.findingCodes.';
  */
 @Component({
   selector: 'app-findings-list',
-  imports: [GenericBadge, TPipe],
+  imports: [GenericBadge, GenericCallout, GenericTitle, TPipe],
   templateUrl: './findings-list.component.html',
   styleUrl: './findings-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +50,22 @@ export class FindingsListComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly groups = input.required<readonly FindingGroup[]>();
+
+  /** A lone passing-test result is a summary, not a hierarchy of findings. */
+  readonly successSummary = computed(() => {
+    this.i18n.lang();
+    const items = this.groups().flatMap(group =>
+      group.buckets.flatMap(bucket =>
+        bucket.items.map(item => ({ item, severity: bucket.severity })),
+      ),
+    );
+    const finding = items[0];
+    return items.length === 1 &&
+      finding.severity === 'INFO' &&
+      finding.item.code === 'PRACTICAL_FEEDBACK_ALL_CASES_PASSED'
+      ? this.textOf(finding.item)
+      : null;
+  });
 
   readonly views = computed<GroupView[]>(() => {
     this.i18n.lang();
@@ -69,6 +85,9 @@ export class FindingsListComponent {
   });
 
   private textOf(item: FeedbackItem): string {
+    if (item.code === 'PRACTICAL_FEEDBACK_ALL_CASES_PASSED' && item.params?.['total'] === 1) {
+      return this.i18n.t('practicalReview.findings.singleCasePassed');
+    }
     const key = item.code ? `${CODE_KEY_PREFIX}${item.code}` : null;
     if (key && this.i18n.has(key)) return this.i18n.t(key, this.paramsOf(item));
     const message = item.message?.trim();

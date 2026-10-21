@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -65,10 +65,19 @@ describe('detectLaunchOs', () => {
 
 describe('LaunchShortCommandComponent', () => {
   const i18n = spanishI18n();
+  let defaultViewDescriptor: PropertyDescriptor | undefined;
+
+  beforeEach(() => {
+    defaultViewDescriptor = Object.getOwnPropertyDescriptor(document, 'defaultView');
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    delete (document as { defaultView?: unknown }).defaultView;
+    if (defaultViewDescriptor) {
+      Object.defineProperty(document, 'defaultView', defaultViewDescriptor);
+    } else {
+      Reflect.deleteProperty(document, 'defaultView');
+    }
   });
 
   function render(

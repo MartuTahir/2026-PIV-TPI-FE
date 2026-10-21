@@ -13,7 +13,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericModal,
+  GenericConfirmModal,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -21,7 +21,6 @@ import {
 
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
@@ -38,11 +37,10 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
   selector: 'app-resolution-space',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     MonacoEditorComponent,
     GenericButton,
     GenericCallout,
-    GenericModal,
+    GenericConfirmModal,
     GenericSpinner,
     GenericTabs,
     TPipe,
@@ -86,7 +84,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
               variant="primary"
               size="sm"
               [disabled]="!canSubmit()"
-              (click)="confirmOpen.set(true)"
+              (click)="requestSubmit()"
             >
               {{
                 (submitting()
@@ -134,45 +132,32 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
         <p class="resolution-space__empty">{{ 'practicalUi.resolution.empty' | t }}</p>
       }
 
+      @if (submitNotDone()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'practicalUi.resolution.submitNotDone' | t }}
+        </generic-callout>
+      }
+
       <!--
-        GenericModal instead of GenericConfirmModal: the kit confirmation closes itself before
-        emitting and has no disabled confirm, so it would close without submitting when a file
-        became unsaved. This dialog stays open, disables the confirm and says why.
+        The kit confirmation is enough: it only opens while the saved snapshot can be submitted,
+        nothing can change it while it is open (the page behind is inert and Ctrl+S is ignored),
+        and it closes on confirm, so the progress shows on the Entregando… button and a failure
+        in the page's inline submit error. Destructive because the entrega is irreversible.
       -->
-      <generic-modal
-        size="sm"
-        [(open)]="confirmOpen"
-        [title]="'practicalUi.resolution.confirmTitle' | t"
-        [subtitle]="'practicalUi.resolution.confirmSubtitle' | t"
-        [closeLabel]="'practicalUi.resolution.cancel' | t"
-      >
-        <p class="resolution-space__confirm-body">
-          {{ 'practicalUi.resolution.confirmBody' | t }}
-        </p>
-        @if (hasUnsavedChanges()) {
-          <generic-callout tone="warning" density="compact">
-            {{ 'practicalUi.resolution.statusUnsaved' | t }}
-          </generic-callout>
-        }
-        <div footer class="resolution-space__modal-actions">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            cdkFocusInitial
-            (click)="confirmOpen.set(false)"
-          >
-            {{ 'practicalUi.resolution.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="!canSubmit()"
-            (click)="confirmSubmit()"
-          >
-            {{ 'practicalUi.resolution.confirm' | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+      @if (confirmOpen()) {
+        <generic-confirm-modal
+          destructive
+          [open]="true"
+          [title]="'practicalUi.resolution.confirmTitle' | t"
+          [message]="'practicalUi.resolution.confirmBody' | t"
+          [confirmLabel]="'practicalUi.resolution.confirm' | t"
+          [cancelLabel]="'practicalUi.resolution.cancel' | t"
+          (confirmed)="confirmSubmit()"
+          (cancelled)="confirmOpen.set(false)"
+        >
+          <p>{{ 'practicalUi.resolution.confirmSubtitle' | t }}</p>
+        </generic-confirm-modal>
+      }
     </section>
   `,
   styles: [
@@ -200,17 +185,6 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
       .resolution-space__actions {
         display: flex;
-        gap: 0.5rem;
-      }
-
-      .resolution-space__confirm-body {
-        margin: 0 0 0.75rem;
-      }
-
-      .resolution-space__modal-actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
         gap: 0.5rem;
       }
 
@@ -335,6 +309,9 @@ export class ResolutionSpaceComponent {
    */
   readonly confirmOpen = signal(false);
 
+  /** Set when a confirmed entrega could not run because the snapshot changed meanwhile. */
+  readonly submitNotDone = signal(false);
+
   /**
    * Path of the file whose content is currently shown in the editor.
    */
@@ -440,6 +417,7 @@ export class ResolutionSpaceComponent {
    */
   requestSave(): void {
     if (
+      this.confirmOpen() ||
       this.readOnly() ||
       this.saving() ||
       this.submitting() ||
@@ -472,15 +450,27 @@ export class ResolutionSpaceComponent {
   }
 
   /**
-   * Confirms the entrega from the modal: closes it and emits the whole working
-   * copy for the container to submit. When the snapshot is no longer
-   * submittable (e.g. a file became unsaved) the dialog stays open and shows why.
+   * Opens the entrega confirmation, only while the saved snapshot can be submitted.
+   */
+  requestSubmit(): void {
+    this.submitNotDone.set(false);
+    if (this.canSubmit()) {
+      this.confirmOpen.set(true);
+    }
+  }
+
+  /**
+   * Confirms the entrega: the kit dialog is already closed, so this emits the
+   * whole working copy for the container to submit. If the snapshot changed
+   * while it was open (an autosave or a reset from the container), nothing is
+   * submitted and the student is told so, instead of believing it went through.
    */
   confirmSubmit(): void {
+    this.confirmOpen.set(false);
     if (!this.canSubmit()) {
+      this.submitNotDone.set(true);
       return;
     }
-    this.confirmOpen.set(false);
     this.submitRequested.emit(this.files());
   }
 

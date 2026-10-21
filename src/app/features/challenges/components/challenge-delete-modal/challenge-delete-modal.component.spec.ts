@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -30,12 +30,16 @@ class ChallengesServiceStub {
   callCount = 0;
   shouldFail = false;
   failureError: unknown = { error: { detail: 'Error al archivar desafío en el servidor.' } };
+  pending: Subject<Challenge> | null = null;
 
   updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
     this.callCount += 1;
     this.lastId = id;
     this.lastStatus = status;
 
+    if (this.pending) {
+      return this.pending;
+    }
     if (this.shouldFail) {
       return throwError(() => this.failureError);
     }
@@ -47,6 +51,12 @@ describe('ChallengeDeleteModalComponent', () => {
   let component: ChallengeDeleteModalComponent;
   let fixture: ComponentFixture<ChallengeDeleteModalComponent>;
   let serviceStub: ChallengesServiceStub;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const dialog = (): HTMLElement | null =>
+    host().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
+  const buttons = (): HTMLButtonElement[] =>
+    Array.from(host().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
@@ -69,100 +79,116 @@ describe('ChallengeDeleteModalComponent', () => {
     expect(component.challengeId()).toBe('challenge-123');
     expect(component.challengeTitle()).toBe('Introducción a Algoritmos');
     expect(component.isDeleting()).toBe(false);
-    expect(component.errorMessage()).toBeNull();
   });
 
-  it('emits cancelled and closes on onCancel', () => {
+  it('asks to archive the named challenge and explains that archiving cannot be undone', () => {
+    const panel = dialog();
+    expect(panel).not.toBeNull();
+    expect(panel?.querySelector('h2')?.textContent).toContain(
+      '¿Archivar «Introducción a Algoritmos»?',
+    );
+    expect(panel?.textContent).toContain('Archivados');
+    expect(panel?.textContent).toContain('no permite desarchivarlo');
+    expect(panel?.textContent).not.toContain('Eliminar');
+  });
+
+  it('renders a destructive confirmation: red archive button, focus starts on cancel', () => {
+    const [cancel, confirm] = buttons();
+    expect(cancel.textContent).toContain('Cancelar');
+    expect(confirm.textContent).toContain('Archivar desafío');
+    expect(confirm.closest('generic-button')?.getAttribute('autofocus')).toBeNull();
+    expect(cancel.closest('generic-button')?.hasAttribute('autofocus')).toBe(true);
+  });
+
+  it('closes and emits cancelled from the cancel button without archiving', () => {
     let cancelledEmitted = false;
     component.cancelled.subscribe(() => {
       cancelledEmitted = true;
     });
 
-    component.onCancel();
+    buttons()[0].click();
+    fixture.detectChanges();
 
     expect(cancelledEmitted).toBe(true);
     expect(component.open()).toBe(false);
-    expect(component.errorMessage()).toBeNull();
-  });
-
-  it('prevents onCancel while deletion is in progress', () => {
-    let cancelledEmitted = false;
-    component.cancelled.subscribe(() => {
-      cancelledEmitted = true;
-    });
-
-    component.isDeleting.set(true);
-    component.onCancel();
-
-    expect(cancelledEmitted).toBe(false);
-    expect(component.open()).toBe(true);
-  });
-
-  it('sets error if challengeId is empty when onConfirm is called', () => {
-    fixture.componentRef.setInput('challengeId', '');
-    fixture.detectChanges();
-
-    component.onConfirm();
-
-    expect(component.errorMessage()).toBe('Identificador de desafío no válido.');
+    expect(dialog()).toBeNull();
     expect(serviceStub.callCount).toBe(0);
-    expect(component.open()).toBe(true);
   });
 
-  it('calls updateChallengeStatus with ARCHIVED and emits on success', () => {
-    let confirmedEmitted = false;
+  it('archives from the confirm button, closing first and emitting confirmed then deleted', () => {
+    const events: string[] = [];
     let deletedResult: Challenge | undefined;
-
-    component.confirmed.subscribe(() => {
-      confirmedEmitted = true;
-    });
+    component.confirmed.subscribe(() => events.push('confirmed'));
     component.deleted.subscribe(res => {
+      events.push('deleted');
       deletedResult = res;
     });
 
-    component.onConfirm();
+    buttons()[1].click();
+    fixture.detectChanges();
 
+    expect(component.open()).toBe(false);
+    expect(dialog()).toBeNull();
     expect(serviceStub.callCount).toBe(1);
     expect(serviceStub.lastId).toBe('challenge-123');
     expect(serviceStub.lastStatus).toBe('ARCHIVED');
     expect(component.isDeleting()).toBe(false);
-    expect(component.errorMessage()).toBeNull();
-    expect(component.open()).toBe(false);
-    expect(confirmedEmitted).toBe(true);
+    expect(events).toEqual(['confirmed', 'deleted']);
     expect(deletedResult?.status).toBe('ARCHIVED');
     expect(deletedResult?.id).toBe('challenge-123');
   });
 
-  it('handles error response and sets errorMessage', () => {
+  it('ignores a second confirmation while the archive request is pending', () => {
+    serviceStub.pending = new Subject<Challenge>();
+
+    component.onConfirm();
+    component.onConfirm();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(component.isDeleting()).toBe(true);
+    serviceStub.pending.next(mockArchivedChallenge);
+    serviceStub.pending.complete();
+    expect(component.isDeleting()).toBe(false);
+  });
+
+  it('reports an invalid id through failed without calling the engine', () => {
+    fixture.componentRef.setInput('challengeId', '');
+    fixture.detectChanges();
+    let failure: string | undefined;
+    component.failed.subscribe(message => (failure = message));
+
+    component.onConfirm();
+
+    expect(failure).toBe('Identificador de desafío no válido.');
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('reports the engine refusal through failed and does not emit deleted', () => {
     serviceStub.shouldFail = true;
     serviceStub.failureError = {
       error: { detail: 'No se puede archivar un desafío con entregas activas.' },
     };
-
-    let confirmedEmitted = false;
-    component.confirmed.subscribe(() => {
-      confirmedEmitted = true;
-    });
+    let failure: string | undefined;
+    let deletedEmitted = false;
+    component.failed.subscribe(message => (failure = message));
+    component.deleted.subscribe(() => (deletedEmitted = true));
 
     component.onConfirm();
 
     expect(serviceStub.callCount).toBe(1);
     expect(component.isDeleting()).toBe(false);
-    expect(component.open()).toBe(true);
-    expect(confirmedEmitted).toBe(false);
-    expect(component.errorMessage()).toBe('No se puede archivar un desafío con entregas activas.');
+    expect(deletedEmitted).toBe(false);
+    expect(failure).toBe('No se puede archivar un desafío con entregas activas.');
   });
 
-  it('handles fallback error message when error detail is missing', () => {
+  it('falls back to the archive error text when the error detail is missing', () => {
     serviceStub.shouldFail = true;
     serviceStub.failureError = {};
+    let failure: string | undefined;
+    component.failed.subscribe(message => (failure = message));
 
     component.onConfirm();
 
-    expect(serviceStub.callCount).toBe(1);
-    expect(component.isDeleting()).toBe(false);
-    expect(component.errorMessage()).toBe(
-      'Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.',
-    );
+    expect(failure).toBe('Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.');
   });
 });

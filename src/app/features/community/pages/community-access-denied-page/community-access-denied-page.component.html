@@ -1,0 +1,15 @@
+<section
+  class="access-denied-wrapper"
+  tabindex="-1"
+  #container
+  [attr.aria-label]="'community.accessDenied.title' | t"
+>
+  <generic-empty-state
+    [title]="'community.accessDenied.title' | t"
+    [description]="'community.accessDenied.description' | t"
+  >
+    <a action genericButton variant="secondary" routerLink="/courses">
+      {{ 'community.accessDenied.backToCourses' | t }}
+    </a>
+  </generic-empty-state>
+</section>

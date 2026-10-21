@@ -2,14 +2,6 @@
 
 @if (me(); as me) {
   <div class="profile">
-    <generic-breadcrumb
-      [showHome]="true"
-      [homeLabel]="'navbar.items.dashboard' | t"
-      [navLabel]="'profile.breadcrumb' | t"
-      [items]="breadcrumb()"
-      (homeClick)="goHome()"
-    />
-
     <app-profile-identity
       [me]="me"
       [photoAccept]="photoAccept"
@@ -148,7 +140,7 @@
             />
           }
 
-          <div class="security-row">
+          <div class="security-row activity-row">
             @if (profileDetails(); as extended) {
               <app-profile-activity-card
                 [details]="extended"
@@ -310,6 +302,8 @@
               }
             </section>
           </generic-card>
+
+          <app-personal-notification-preferences />
 
           <div class="security-row">
             <generic-card>

@@ -82,6 +82,38 @@ describe('authoring draft store', () => {
     ]);
   });
 
+  it('round-trips the conflict paths persisted with a draft', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-01-01T00:00:00Z',
+      files: [{ path: 'template/starter/Main.java', content: 'local edit' }],
+      originalPaths: ['template/starter/Main.java'],
+      originalFiles: [{ path: 'template/starter/Main.java', content: 'repository version' }],
+      conflictPaths: ['template/starter/Main.java'],
+    });
+
+    expect(readAuthoringDraft(storage, 'challenge-1')?.conflictPaths).toEqual([
+      'template/starter/Main.java',
+    ]);
+  });
+
+  it('drops malformed conflict paths while parsing', () => {
+    const parsed = parseAuthoringDraft(
+      JSON.stringify({
+        version: AUTHORING_DRAFT_VERSION,
+        challengeId: 'challenge-1',
+        savedAt: '2026-01-01T00:00:00Z',
+        files: [],
+        originalPaths: [],
+        originalFiles: [],
+        conflictPaths: ['template/starter/Main.java', 7],
+      }),
+    );
+
+    expect(parsed?.conflictPaths).toEqual(['template/starter/Main.java']);
+  });
+
   it('returns null for an empty or unparseable payload', () => {
     expect(parseAuthoringDraft(null)).toBeNull();
     expect(parseAuthoringDraft('not json')).toBeNull();

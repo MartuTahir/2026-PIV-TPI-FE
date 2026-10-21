@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
 import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
@@ -135,6 +136,65 @@ describe('AuthService profile photo', () => {
     httpMock.expectOne(API.me).flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-1.png');
+  });
+});
+
+describe('AuthService launch handoff isolation', () => {
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+  let handoff: PracticalLaunchHandoff;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+    handoff = TestBed.inject(PracticalLaunchHandoff);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  function adopt(id: string): void {
+    auth.restoreSession().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), id });
+  }
+
+  it('forgets the late attempts of the student who signed out', () => {
+    adopt('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    auth.logout().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.logout).flush(null);
+
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+  });
+
+  it('does not hand the late attempts of one account to the next one', () => {
+    adopt('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    adopt('stu-2');
+
+    expect(handoff.lateAttempt()).toBeNull();
+    handoff.announceLate({ attemptId: 'att-2', queryParams: { alumnoId: 'stu-2' } });
+    expect(handoff.lateAttempts().map(attempt => attempt.attemptId)).toEqual(['att-2']);
+  });
+
+  it('clears the previous account handoff when a trusted device signs in', () => {
+    adopt('stu-1');
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { alumnoId: 'stu-1' } });
+
+    auth.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe();
+    httpMock.expectOne(API.login).flush({ expiresIn: 900, trustedDevice: true });
+    httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), id: 'stu-2' });
+
+    expect(auth.currentUser()?.id).toBe('stu-2');
+    expect(handoff.lateAttempt()).toBeNull();
+    expect(handoff.consumeCodeRequest('att-1')).toBe(false);
   });
 });
 

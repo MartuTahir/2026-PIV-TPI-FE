@@ -136,7 +136,6 @@ function supportsWebgl(): boolean {
                 <app-island-hover-card
                   [section]="hu"
                   [emoji]="biomeEmoji(hu.biome)"
-                  [biomeLabel]="biomeLabel(hu.biome)"
                   [complete]="complete(hu.id)"
                   [visited]="visitedOf(hu.id)"
                   [total]="attachmentsOf(hu.id)"
@@ -156,7 +155,6 @@ function supportsWebgl(): boolean {
           <app-island-dock-card
             [section]="u"
             [emoji]="biomeEmoji(u.biome)"
-            [biomeLabel]="biomeLabel(u.biome)"
             [complete]="complete(u.id)"
             [visited]="visitedOf(u.id)"
             [total]="attachmentsOf(u.id)"
@@ -725,11 +723,6 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'cemetery') return '🪦';
     if (biome === 'pirate') return '🏝️';
     return '🌿';
-  }
-
-  protected biomeLabel(biome: Biome | undefined): string {
-    this.i18n.lang();
-    return this.i18n.t(`worldsPage.biome.${biome ?? 'meadow'}`);
   }
 
   /** Islands as the 3D engine draws them, with the student's current progress. */
