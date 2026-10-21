@@ -4,9 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { environment } from '../../../../../../../environments/environment';
 import {
+  MAX_ORGANIZATION_LOGO_BYTES,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettingsService,
@@ -35,6 +37,15 @@ import {
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
+  // The logo field reads its flag when the form is created, so the flag is on for the whole page.
+  beforeAll(() => {
+    environment.organizationLogoEnabled = true;
+  });
+
+  afterAll(() => {
+    environment.organizationLogoEnabled = false;
+  });
+
   let fixture: ComponentFixture<SystemSettingsPageComponent>;
   let settings: SystemSettingsStub;
   let toast: {
@@ -134,8 +145,11 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
+  /** Text and number controls; the logo picker's hidden file input is not one of them. */
   const inputs = (): HTMLInputElement[] =>
-    Array.from(element.querySelectorAll('input:not([role="switch"])'));
+    Array.from(element.querySelectorAll('input')).filter(
+      input => input.type !== 'file' && input.getAttribute('role') !== 'switch',
+    );
   const gitLinkSwitch = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('input[role="switch"]')!;
   const toggleGitLink = (): void => {
@@ -146,6 +160,14 @@ describe('SystemSettingsPageComponent', () => {
   const domainInput = (): HTMLInputElement => inputs()[0];
   const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
+  const logoInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
+  const pickLogo = async (file: File): Promise<void> => {
+    const input = logoInput();
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await settle();
+  };
   const domainBadges = (): HTMLElement[] =>
     Array.from(element.querySelectorAll('.domain-badge-item'));
   const button = (text: string): HTMLButtonElement =>
@@ -205,6 +227,7 @@ describe('SystemSettingsPageComponent', () => {
       'America/Argentina/Cordoba',
       'dd/MM/yyyy HH:mm',
       'es-AR',
+      '24h',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -228,6 +251,42 @@ describe('SystemSettingsPageComponent', () => {
       'Sin guardar: Formato de fecha y hora y Período de los reportes.',
     );
     expect(button('Guardar cambios').disabled).toBe(false);
+  });
+
+  describe('time cycle', () => {
+    // Selects in page order: language, time zone, date format, number locale, then the cycle.
+    const dateFormatSelect = (): HTMLSelectElement => selects()[2];
+    const timeCycleSelect = (): HTMLSelectElement => selects()[4];
+
+    it('starts on the 24-hour clock', () => {
+      expect(timeCycleSelect().value).toBe('24h');
+      expect(timeCycleSelect().disabled).toBe(false);
+    });
+
+    it('switches between 24h and 12h updating the pattern, and back to the original', () => {
+      choose(timeCycleSelect(), '12h');
+      expect(dateFormatSelect().value).toBe('dd/MM/yyyy hh:mm a');
+      expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
+
+      choose(timeCycleSelect(), '24h');
+      expect(dateFormatSelect().value).toBe('dd/MM/yyyy HH:mm');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+
+    it('follows a 12-hour format picked in the format selector', () => {
+      choose(dateFormatSelect(), 'yyyy-MM-dd hh:mm a');
+
+      expect(timeCycleSelect().value).toBe('12h');
+    });
+
+    it('is off for a date-only format, which keeps its pattern', () => {
+      choose(dateFormatSelect(), 'dd/MM/yyyy');
+
+      expect(timeCycleSelect().disabled).toBe(true);
+      expect(timeCycleSelect().value).toBe('none');
+      expect(timeCycleSelect().selectedOptions[0].textContent).toContain('Sin hora');
+      expect(dateFormatSelect().value).toBe('dd/MM/yyyy');
+    });
   });
 
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
@@ -387,6 +446,63 @@ describe('SystemSettingsPageComponent', () => {
       'Tenés que configurar al menos un dominio institucional.',
     );
     expect(button('Guardar cambios').disabled).toBe(false);
+  });
+
+  it('previews a picked logo and saves it under SYS-07', async () => {
+    const update = vi.spyOn(settings, 'update');
+
+    await pickLogo(new File(['png'], 'logo.png', { type: 'image/png' }));
+    await vi.waitFor(() =>
+      expect(element.querySelector('.logo-preview img')?.getAttribute('src')).toMatch(
+        /^data:image\/png;base64,/,
+      ),
+    );
+    expect(button('Guardar cambios').disabled).toBe(false);
+
+    await submit();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0]).toBe('SYS-07');
+    expect(update.mock.calls[0][1]).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('accepts a logo the browser reports without a type, by its extension', async () => {
+    await pickLogo(new File(['<svg/>'], 'logo.svg', { type: '' }));
+
+    await vi.waitFor(() =>
+      expect(element.querySelector('.logo-preview img')?.getAttribute('src')).toMatch(
+        /^data:image\/svg\+xml;base64,/,
+      ),
+    );
+    expect(element.textContent).not.toContain('El archivo debe ser SVG, PNG o WebP.');
+  });
+
+  it('rejects a logo that is not SVG, PNG or WebP, or that exceeds 512 KB', async () => {
+    const update = vi.spyOn(settings, 'update');
+
+    await pickLogo(new File(['gif'], 'logo.gif', { type: 'image/gif' }));
+    expect(element.textContent).toContain('El archivo debe ser SVG, PNG o WebP.');
+
+    const oversized = new File(['png'], 'logo.png', { type: 'image/png' });
+    Object.defineProperty(oversized, 'size', { value: MAX_ORGANIZATION_LOGO_BYTES + 1 });
+    await pickLogo(oversized);
+    expect(element.textContent).toContain('El archivo supera el tamaño máximo de 512 KB.');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('removes the configured logo and saves null', async () => {
+    settings.settings.set({
+      ...settings.settings(),
+      organizationLogo: 'data:image/png;base64,iVBORw0KGgo=',
+    });
+    fixture.detectChanges();
+    const update = vi.spyOn(settings, 'update');
+
+    button('Quitar logotipo').click();
+    await settle();
+    expect(element.querySelector('.logo-preview img')).toBeNull();
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-07', null]]);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
@@ -623,7 +739,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(4);
+      expect(selects().length).toBe(5);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
@@ -851,7 +967,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      expect(selects().length).toBe(4);
+      // Language, time zone, date format, number locale and time cycle: all still there.
+      expect(selects().length).toBe(5);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();

@@ -8,6 +8,60 @@
         <app-help-hint [topic]="help().organization" />
       </div>
 
+      @if (logoEnabled) {
+        <div class="logo-field">
+          <div class="logo-preview">
+            @if (draft().organizationLogo) {
+              <img
+                [src]="draft().organizationLogo"
+                [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
+              />
+            } @else {
+              <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
+              <span class="logo-placeholder" aria-hidden="true">TUP</span>
+            }
+          </div>
+          <div class="logo-controls">
+            <p class="logo-label">{{ 'admin.settings.fields.organizationLogo.label' | t }}</p>
+            <p class="logo-hint">{{ 'admin.settings.fields.organizationLogo.hint' | t }}</p>
+            <div class="logo-actions">
+              <generic-import-button
+                [accept]="logoAccept"
+                variant="secondary"
+                size="sm"
+                [disabled]="saving()"
+                [label]="
+                  (draft().organizationLogo
+                    ? 'admin.settings.fields.organizationLogo.change'
+                    : 'admin.settings.fields.organizationLogo.upload'
+                  ) | t
+                "
+                (filesSelected)="onLogoSelected($event)"
+              />
+              @if (draft().organizationLogo) {
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="removeLogo()"
+                >
+                  {{ 'admin.settings.fields.organizationLogo.remove' | t }}
+                </generic-button>
+              }
+            </div>
+            @if (logoError()) {
+              <generic-callout tone="danger" [live]="true">{{ logoError()! | t }}</generic-callout>
+            }
+            @if (errors().organizationLogo) {
+              <generic-callout tone="danger" [live]="true">
+                {{ errors().organizationLogo! | t }}
+              </generic-callout>
+            }
+          </div>
+        </div>
+      }
+
       <p class="organization-hint">
         {{ 'admin.settings.fields.institutionalDomain.hint' | t }}
       </p>
@@ -45,33 +99,36 @@
           </generic-callout>
         }
 
-        <div class="add-domain-row">
-          <div class="add-domain-input">
-            <generic-input
-              type="text"
-              [label]="'admin.settings.fields.institutionalDomain.addInputLabel' | t"
-              [hint]="
-                newDomainError() ? '' : ('admin.settings.fields.institutionalDomain.addHint' | t)
-              "
-              [placeholder]="'admin.settings.fields.institutionalDomain.addPlaceholder' | t"
-              [error]="newDomainError() ? (newDomainError()! | t) : ''"
-              [value]="newDomain()"
-              [disabled]="saving()"
-              (valueChange)="onNewDomainInput($event)"
-              (keydown.enter)="$event.preventDefault(); addDomain()"
-              (focusout)="domainBlur.emit()"
-            />
+        <div class="add-domain">
+          <div class="add-domain-row">
+            <div class="add-domain-input">
+              <generic-input
+                type="text"
+                [label]="'admin.settings.fields.institutionalDomain.addInputLabel' | t"
+                [hint]="
+                  newDomainError() ? '' : ('admin.settings.fields.institutionalDomain.addHint' | t)
+                "
+                [placeholder]="'admin.settings.fields.institutionalDomain.addPlaceholder' | t"
+                [error]="newDomainError() ? (newDomainError()! | t) : ''"
+                [value]="newDomain()"
+                [disabled]="saving()"
+                (valueChange)="onNewDomainInput($event)"
+                (keydown.enter)="$event.preventDefault(); addDomain()"
+                (focusout)="domainBlur.emit()"
+              />
+            </div>
+            <div class="add-domain-submit">
+              <generic-button
+                type="button"
+                variant="secondary"
+                [disabled]="saving() || !newDomain().trim()"
+                (click)="addDomain()"
+              >
+                <generic-icon name="plus" [size]="14" />
+                {{ 'admin.settings.fields.institutionalDomain.add' | t }}
+              </generic-button>
+            </div>
           </div>
-          <generic-button
-            type="button"
-            variant="secondary"
-            class="add-domain-btn"
-            [disabled]="saving() || !newDomain().trim()"
-            (click)="addDomain()"
-          >
-            <generic-icon name="plus" [size]="14" />
-            {{ 'admin.settings.fields.institutionalDomain.add' | t }}
-          </generic-button>
         </div>
       </div>
     </fieldset>
@@ -246,6 +303,15 @@
           [value]="draft().numberLocale"
           [disabled]="saving()"
           (valueChange)="fieldChange.emit({ field: 'numberLocale', value: $event })"
+        />
+
+        <generic-select
+          [label]="'admin.settings.fields.timeCycle.label' | t"
+          [hint]="'admin.settings.fields.timeCycle.hint' | t"
+          [options]="timeCycleOptions()"
+          [value]="timeCycle()"
+          [disabled]="timeCycleDisabled()"
+          (valueChange)="onTimeCycleChange($event)"
         />
       </div>
     </fieldset>

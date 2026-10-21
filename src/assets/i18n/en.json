@@ -7467,6 +7467,14 @@
         "trustedDevices": "Trusted devices"
       },
       "fields": {
+        "organizationLogo": {
+          "label": "Organization logo",
+          "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
+          "upload": "Upload logo",
+          "change": "Change logo",
+          "remove": "Remove logo",
+          "previewAlt": "Current organization logo"
+        },
         "institutionalDomain": {
           "label": "Institutional domains",
           "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -7492,6 +7500,13 @@
         "dateTimeFormat": {
           "label": "Date and time format",
           "hint": "How dates are shown in reports, audit and dashboards."
+        },
+        "timeCycle": {
+          "label": "Time format",
+          "hint": "Choose whether time is shown in 24-hour or 12-hour format with AM/PM. It does not apply to a format that shows only the date.",
+          "format24": "24-hour format (e.g. 14:30)",
+          "format12": "12-hour format (e.g. 02:30 PM)",
+          "none": "No time: the chosen format shows only the date"
         },
         "minDays": {
           "label": "Minimum",
@@ -7572,6 +7587,10 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "logoFormat": "The file must be SVG, PNG or WebP.",
+        "logoTooLarge": "The file is larger than the 512 KB limit.",
+        "logoEmpty": "The file is empty.",
+        "logoReadFailed": "The file could not be read. Try again.",
         "domainRequired": "You must configure at least one institutional domain.",
         "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
         "domainAlreadyAdded": "That domain is already in the list.",
@@ -7611,8 +7630,8 @@
         },
         "organization": {
           "title": "Organization",
-          "step1": "Sets the default institutional email domain for the platform.",
-          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
+          "step1": "The logo identifies the organization in the sidebar and the top bar; SVG, PNG or WebP files up to 512 KB are accepted.",
+          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu)."
         },
         "region": {
           "title": "Language and region",
