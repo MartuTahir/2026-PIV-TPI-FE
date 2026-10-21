@@ -58,9 +58,10 @@ const MONTH = 'admin.aiConsumption.summary.month';
     </section>
   `,
   styles: `
-    /* Six figures (five once the month is closed): one row, three by two, two by three or one
-       column, never a lone card. The columns follow the width the block gets, not the window (the
-       shell keeps a sidebar). */
+    /* Six figures: one row, three by two, two by three or one column. Five once the month is
+       closed: one row, three plus two, or one column (two columns would leave a lone card). Never a
+       lone card. The columns follow the width the block gets, not the window (the shell keeps a
+       sidebar). */
     :host {
       display: block;
       container-type: inline-size;
@@ -99,6 +100,11 @@ const MONTH = 'admin.aiConsumption.summary.month';
     @container (max-width: 30rem) {
       .stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      /* Five figures in two columns would end in a lone card (2 + 2 + 1): a closed month stacks. */
+      .stats.closed {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
