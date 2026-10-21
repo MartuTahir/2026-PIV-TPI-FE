@@ -424,14 +424,48 @@
       "disclosure": "View the code you submitted",
       "title": "Code not available",
       "loading": "Loading the submitted code",
-      "file": "File",
       "readOnly": "Read-only: this is the code saved with the submission.",
-      "empty": "The submission has no files to show.",
       "noSubmission": "This attempt has no saved submission.",
       "tooLarge": "The submission is too large to show here.",
       "serviceDown": "The code reader is not available right now. Try again in a few moments.",
       "notAvailable": "The code of this submission is not available.",
-      "failed": "We could not load the code. The score and the feedback are still available."
+      "failed": "We could not load the code. The score and the feedback are still available.",
+      "view": {
+        "label": "Code view",
+        "files": "Files",
+        "changes": "Changes"
+      },
+      "summary": "{{ count }} changed files",
+      "filter": {
+        "label": "Filter files",
+        "placeholder": "Filter files…",
+        "clear": "Clear the filter",
+        "none": "No file matches the filter."
+      },
+      "tree": {
+        "label": "Files of the submission"
+      },
+      "noChanges": "The submission has no changes from the starting template.",
+      "truncated": "Not every changed file is shown: the submission is too large.",
+      "diffUnavailable": "The diff of this file cannot be shown.",
+      "loadingChanges": "Loading the changes of the submission",
+      "collapseFile": "Collapse {{ path }}",
+      "expandFile": "Expand {{ path }}",
+      "viewed": "Viewed",
+      "renamedFrom": "Renamed from {{ path }}",
+      "status": {
+        "ADDED": "Added",
+        "MODIFIED": "Modified",
+        "REMOVED": "Removed",
+        "RENAMED": "Renamed"
+      },
+      "row": {
+        "added": "added line",
+        "removed": "removed line"
+      },
+      "binary": "BIN",
+      "showMore": "Show more lines",
+      "loadingLines": "Loading lines…"
     }
   },
   "challengeForm": {

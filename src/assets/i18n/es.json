@@ -424,14 +424,48 @@
       "disclosure": "Ver el código que entregaste",
       "title": "Código no disponible",
       "loading": "Cargando el código entregado",
-      "file": "Archivo",
       "readOnly": "Solo lectura: es el código guardado con la entrega.",
-      "empty": "La entrega no tiene archivos para mostrar.",
       "noSubmission": "Este intento no tiene una entrega guardada.",
       "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
       "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
       "notAvailable": "El código de esta entrega no está disponible.",
-      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles."
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles.",
+      "view": {
+        "label": "Vista del código",
+        "files": "Archivos",
+        "changes": "Cambios"
+      },
+      "summary": "{{ count }} archivos cambiados",
+      "filter": {
+        "label": "Filtrar archivos",
+        "placeholder": "Filtrar archivos…",
+        "clear": "Borrar el filtro",
+        "none": "Ningún archivo coincide con el filtro."
+      },
+      "tree": {
+        "label": "Archivos de la entrega"
+      },
+      "noChanges": "La entrega no tiene cambios respecto de la plantilla inicial.",
+      "truncated": "No se muestran todos los archivos cambiados: la entrega es demasiado grande.",
+      "diffUnavailable": "El diff de este archivo no se puede mostrar.",
+      "loadingChanges": "Cargando los cambios de la entrega",
+      "collapseFile": "Contraer {{ path }}",
+      "expandFile": "Expandir {{ path }}",
+      "viewed": "Visto",
+      "renamedFrom": "Renombrado desde {{ path }}",
+      "status": {
+        "ADDED": "Nuevo",
+        "MODIFIED": "Modificado",
+        "REMOVED": "Eliminado",
+        "RENAMED": "Renombrado"
+      },
+      "row": {
+        "added": "línea agregada",
+        "removed": "línea eliminada"
+      },
+      "binary": "BIN",
+      "showMore": "Mostrar más líneas",
+      "loadingLines": "Cargando las líneas…"
     }
   },
   "challengeForm": {

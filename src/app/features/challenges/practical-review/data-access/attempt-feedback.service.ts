@@ -18,6 +18,7 @@ import {
   CourseProgressWirePage,
   MotorAttemptResult,
   ReviewRef,
+  SubmissionDiff,
   SubmissionFiles,
   SubmissionMetadata,
 } from './attempt-feedback.models';
@@ -166,6 +167,19 @@ export class AttemptFeedbackService {
         this.remember(`files:${params}`, () =>
           this.http.get<SubmissionFiles>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/files`,
+          ),
+        ),
+    });
+  }
+
+  /** Changes of the frozen submission against its starting template (Practical). On demand. */
+  diff(attemptId: () => string | undefined): ResourceRef<SubmissionDiff | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`diff:${params}`, () =>
+          this.http.get<SubmissionDiff>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/diff`,
           ),
         ),
     });

@@ -55,9 +55,11 @@ import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-
 import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
+  CodeFailure,
   CodeState,
-  SubmittedCodeComponent,
-} from '../../ui/submitted-code/submitted-code.component';
+  CodeView,
+  SubmissionCodeViewerComponent,
+} from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
@@ -68,6 +70,13 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const safeId = (value: string | null): string | null =>
   value !== null && SAFE_ID.test(value) ? value : null;
+
+/** Maps a code read to the state the viewer shows. Failures that are not "missing" are `failed`. */
+const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
+  if (failure === 'serviceDown' || failure === 'generic') return 'failed';
+  if (failure) return 'unavailable';
+  return loaded ? 'ready' : 'loading';
+};
 
 /**
  * Review of a corrected practical attempt: the academic result (Motor), the technical feedback
@@ -104,7 +113,7 @@ const safeId = (value: string | null): string | null =>
     ReviewMarkWarningComponent,
     RubricUsedComponent,
     RunTelemetryComponent,
-    SubmittedCodeComponent,
+    SubmissionCodeViewerComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -251,14 +260,32 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: () => false,
   });
-  private readonly filesId = computed(() => {
-    if (!this.codeOpen() || this.submission.isLoading()) return undefined;
-    if (this.submission.hasValue() && !this.submission.value().filesAvailable) return undefined;
-    return this.technicalId();
+  /** Changes first, as on GitHub; the whole file is read only once the reviewer asks for it. */
+  readonly codeView = linkedSignal<string | null, CodeView>({
+    source: this.attemptId,
+    computation: () => 'changes',
   });
+  private readonly codeReadable = computed(() => {
+    if (!this.codeOpen() || this.submission.isLoading()) return false;
+    return !(this.submission.hasValue() && !this.submission.value().filesAvailable);
+  });
+  /** Set when a "show more lines" control of the changes needs the whole file. */
+  readonly filesNeeded = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  private readonly filesId = computed(() =>
+    this.codeReadable() && (this.codeView() === 'files' || this.filesNeeded())
+      ? this.technicalId()
+      : undefined,
+  );
+  private readonly diffId = computed(() =>
+    this.codeReadable() && this.codeView() === 'changes' ? this.technicalId() : undefined,
+  );
   readonly files = this.service.files(this.filesId);
+  readonly diff = this.service.diff(this.diffId);
   readonly codeChallenge = this.service.challenge(() =>
-    this.filesId() ? (this.challengeId() ?? undefined) : undefined,
+    this.codeReadable() ? (this.challengeId() ?? undefined) : undefined,
   );
   readonly codeLanguage = computed(() =>
     this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
@@ -366,19 +393,28 @@ export class PracticalReviewPageComponent {
     source: this.filesList,
     computation: files => files[0]?.path ?? null,
   });
-  readonly codeFailure = computed(() => {
-    if (this.submissionData()?.filesAvailable === false) return 'notAvailable' as const;
+  readonly diffData = computed(() => (this.diff.hasValue() ? this.diff.value() : undefined));
+  private readonly submissionUnavailable = computed(
+    () => this.submissionData()?.filesAvailable === false,
+  );
+  readonly codeFailure = computed<CodeFailure | null>(() => {
+    if (this.submissionUnavailable()) return 'notAvailable';
     const error = this.files.error();
     if (error) return readFailure(error);
-    if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles' as const;
+    if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles';
     return null;
   });
-  readonly codeState = computed<CodeState>(() => {
-    const failure = this.codeFailure();
-    if (failure === 'serviceDown' || failure === 'generic') return 'failed';
-    if (failure) return 'unavailable';
-    return this.files.hasValue() ? 'ready' : 'loading';
+  readonly codeState = computed<CodeState>(() =>
+    stateOf(this.codeFailure(), this.files.hasValue()),
+  );
+  readonly changesFailure = computed<CodeFailure | null>(() => {
+    if (this.submissionUnavailable()) return 'notAvailable';
+    const error = this.diff.error();
+    return error ? readFailure(error) : null;
   });
+  readonly changesState = computed<CodeState>(() =>
+    stateOf(this.changesFailure(), this.diff.hasValue()),
+  );
 
   readonly announcement = computed(() => {
     this.i18n.lang();
@@ -419,6 +455,11 @@ export class PracticalReviewPageComponent {
   reloadFiles(): void {
     this.service.clearCache();
     this.files.reload();
+  }
+
+  reloadDiff(): void {
+    this.service.clearCache();
+    this.diff.reload();
   }
 
   selectFile(path: string): void {
