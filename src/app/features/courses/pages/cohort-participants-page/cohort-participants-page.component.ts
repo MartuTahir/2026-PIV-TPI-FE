@@ -386,8 +386,12 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() =>
-    this.effectiveCohortId(),
+  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
+    () => this.effectiveCohortId(),
+    () => this.searchTerm(),
+    () => this.roleFilter(),
+    () => this.page(),
+    () => this.pageSize(),
   );
 
   /**
@@ -641,7 +645,9 @@ export class CohortParticipantsPageComponent {
   });
 
   /** Total matching items across all active filters. */
-  readonly totalElements = computed<number>(() => this.filteredParticipants().length);
+  readonly totalElements = computed<number>(
+    () => this.participantsResource.value()?.totalElements ?? this.filteredParticipants().length,
+  );
 
   /** Total page count. */
   readonly totalPages = computed<number>(() =>
@@ -651,6 +657,9 @@ export class CohortParticipantsPageComponent {
   /** Active slice of participants displayed in the table. */
   readonly paginatedParticipants = computed<CohortParticipant[]>(() => {
     const list = this.filteredParticipants();
+    if (list.length <= this.pageSize()) {
+      return list;
+    }
     const start = this.page() * this.pageSize();
     return list.slice(start, start + this.pageSize());
   });
