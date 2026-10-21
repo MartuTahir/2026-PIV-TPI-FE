@@ -71,11 +71,11 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
         <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
-          <generic-callout tone="red" [title]="'courses.layout.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.layout.errorTitle' | t">
             <p>{{ error() }}</p>
             <div class="error-actions">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
                 {{ 'courses.layout.backToCourses' | t }}

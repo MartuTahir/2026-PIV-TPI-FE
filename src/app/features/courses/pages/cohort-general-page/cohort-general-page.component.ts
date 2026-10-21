@@ -203,7 +203,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
 
       @if (reorderError()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
             <p>{{ reorderError() }}</p>
           </generic-callout>
         </div>
@@ -211,7 +211,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
 
       @if (sectionActionError()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
             <p>{{ sectionActionError() }}</p>
           </generic-callout>
         </div>
@@ -224,10 +224,10 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         </div>
       } @else if (sectionsResource.error()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
             <p>{{ 'courses.general.loadErrorBody' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-              {{ 'courses.common.retry' | t }}
+              {{ 'common.actions.retry' | t }}
             </generic-button>
           </generic-callout>
         </div>

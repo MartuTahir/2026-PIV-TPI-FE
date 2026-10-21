@@ -113,7 +113,7 @@ export interface TinyMceEditorConfig {
       } @else {
         <form class="editor-form" (submit)="submit($event)" novalidate>
           @if (requestError()) {
-            <generic-callout tone="red" [title]="'courses.sectionEditor.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'courses.sectionEditor.saveErrorTitle' | t">
               <p>{{ requestError() }}</p>
             </generic-callout>
           }
