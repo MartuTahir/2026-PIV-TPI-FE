@@ -1857,6 +1857,31 @@ describe('TemplateAuthoringV2PageComponent', () => {
     }
   });
 
+  it('does not block saving the files for a teacher who cannot configure the auto-grading', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    fixture.componentInstance.editContent('class Main { int x; }', 'Main.java');
+    autoGradingCanSaveSignal.set(false);
+    autoGradingSaveReasonSignal.set('Hay errores en las pruebas configuradas.');
+    try {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.canSave()).toBe(true);
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      fixture.componentInstance.saveHeader();
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+    } finally {
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+      canConfigureAutoGrading.set(true);
+    }
+  });
+
   it('allows selecting execution tab only when configureAutoGrading permission is granted', () => {
     canConfigureAutoGrading.set(false);
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);

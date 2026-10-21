@@ -196,6 +196,15 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   invalid YAML, card field errors, missing class/methods, limits, points != 100 and a Sandbox `invalid` still block
   Save. The local-errors rule is now one shared computed for `canSaveGradingConfig` and `saveDisabledReason`. RED: the
   90-points spec failed; GREEN: 129 files, 1773 passed (1 expected fail).
+- L14 (21/10/2026, user): "Dale, hacelo en el orden que me propusiste." (merge develop, gentle-ai review, verify,
+  push to `feature/hu-8-3-t9-sandbox-validation` as a fast-forward). Merged `origin/develop` again (4b58a0c0d): one
+  conflict in the template-authoring Save; develop moved Save to `canSave()` with a focusable `aria-disabled` button
+  that `save()` guards, so the grading rule now lives in `canSave()` (`gradingBlocksSave`), with a page spec (RED
+  without it, GREEN with it). gentle-ai reviewed the save fixes (a78fa64b6..e758d885e) and the conflict resolution
+  (a scratch base without it) separately: both approved. Follow-ups from them: two characterization specs (card type
+  judged only with loaded profiles, idle status) in 797d3f747; and a real bug: without `configureAutoGrading` the
+  grading form never mounts, the store stays empty (0 points) and Save was blocked for every file. Now the grading
+  rule only applies with that permission (RED spec first), and the reason text reads the same condition.
 - Pending (for the user, not done in this session): (a) the gentle-ai lineage `review-c0aab0f60690ab08` (#847 slice)
   stays in `correction_required` in the shared `.git/gentle-ai` store, because its STATUS stopped with
   `corrupted_or_unverifiable_authority` while `inspect-authority` reported it valid; the L11/L13 fix has no gentle-ai
