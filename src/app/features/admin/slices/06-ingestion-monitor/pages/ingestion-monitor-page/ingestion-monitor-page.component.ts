@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -58,6 +59,7 @@ function readFine(resource: {
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    TPipe,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
     SourceHealthBadgeComponent,
@@ -66,19 +68,20 @@ function readFine(resource: {
     <section class="ingestion-monitor-page">
       <header class="page-head">
         <div>
-          <generic-title [level]="2">Monitor de datos</generic-title>
+          <generic-title [level]="2">
+            {{ 'admin.backoffice.ingestion.pageTitle' | t }}
+          </generic-title>
           <p class="page-description">
-            Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y
-            servicios.
+            {{ 'admin.backoffice.ingestion.pageDescription' | t }}
           </p>
         </div>
       </header>
 
       @if (refreshFailed()) {
-        <generic-callout tone="warning" [title]="'Sin actualizar'">
-          <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
+        <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
+          <p>{{ 'admin.backoffice.ingestion.freshnessFailed' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-            Reintentar
+            {{ 'admin.backoffice.ingestion.retry' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -89,7 +92,7 @@ function readFine(resource: {
           <generic-back-link
             class="back-to-sources"
             href="#"
-            label="Temas"
+            [label]="'admin.backoffice.ingestion.topics' | t"
             (click)="$event.preventDefault(); closeSource()"
           />
           <h3>{{ sourceName(team) }}</h3>
@@ -100,10 +103,13 @@ function readFine(resource: {
         </div>
 
         @if (eventsRefreshFailed()) {
-          <generic-callout tone="warning" [title]="'Sin actualizar'">
-            <p>No se pudieron actualizar los eventos; se muestran los últimos recibidos.</p>
+          <generic-callout
+            tone="warning"
+            [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t"
+          >
+            <p>{{ 'admin.backoffice.ingestion.eventsFailed' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-              Reintentar
+              {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         }
@@ -111,14 +117,14 @@ function readFine(resource: {
         <!-- A background reload keeps the table: spinner and error only without events to show. -->
         @if (!hasEvents() && eventsResource.isLoading()) {
           <div role="status" aria-busy="true">
-            <span class="tpi-sr-only">Cargando eventos de ingesta...</span>
+            <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingEvents' | t }}</span>
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
           </div>
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" [title]="'Error'">
-            <p>No se pudieron cargar los eventos de ingesta.</p>
+          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+            <p>{{ 'admin.backoffice.ingestion.loadEventsError' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-              Reintentar
+              {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -128,9 +134,9 @@ function readFine(resource: {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
           <div>
-            <h3>Temas</h3>
+            <h3>{{ 'admin.backoffice.ingestion.topics' | t }}</h3>
             <p class="view-description">
-              Fuentes y servicios productores de eventos monitoreados por el administrador.
+              {{ 'admin.backoffice.ingestion.topicsDescription' | t }}
             </p>
           </div>
         </div>
@@ -142,14 +148,14 @@ function readFine(resource: {
           />
         } @else if (freshnessResource.isLoading()) {
           <div role="status" aria-busy="true">
-            <span class="tpi-sr-only">Cargando frescura por tema...</span>
+            <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingFreshness' | t }}</span>
             <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" [title]="'Error'">
-            <p>No se pudo cargar la frescura por tema.</p>
+          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+            <p>{{ 'admin.backoffice.ingestion.freshnessLoadError' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-              Reintentar
+              {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -216,6 +222,7 @@ function readFine(resource: {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionMonitorPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly locale = inject(LOCALE_ID);
   private readonly service = inject(IngestionMonitorService);
   private readonly router = inject(Router);
@@ -289,9 +296,12 @@ export class IngestionMonitorPageComponent {
 
   /** "Actualizado 14:05 · se actualiza cada minuto", once something loaded. */
   readonly updatedAtText = computed(() => {
+    this.i18n.lang();
     const at = this.updatedAt();
     return at
-      ? `Actualizado ${formatDate(at, 'HH:mm', this.locale)} · se actualiza cada minuto`
+      ? this.i18n.t('admin.backoffice.ingestion.updatedAtMinute', {
+          time: formatDate(at, 'HH:mm', this.locale),
+        })
       : '';
   });
 
@@ -304,7 +314,7 @@ export class IngestionMonitorPageComponent {
 
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
-    describeAge(stats.minutesSinceLastEvent);
+    describeAge(stats.minutesSinceLastEvent, this.i18n);
 
   constructor() {
     // The route names no source's label: the page adds it after the "Ingestión" crumb, which then

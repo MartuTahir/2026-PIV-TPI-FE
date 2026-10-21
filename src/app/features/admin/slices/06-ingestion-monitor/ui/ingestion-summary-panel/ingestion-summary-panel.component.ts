@@ -33,7 +33,17 @@ import {
 import { sourceLabel } from '../../data-access/ingestion-labels';
 
 /** Human-readable event health status label for the "Ver eventos" action (Taiga #11108). */
-export function sourceStatusLabel(health: SourceHealthStatus): string {
+export function sourceStatusLabel(health: SourceHealthStatus, i18n?: I18nPort): string {
+  if (i18n) {
+    switch (health) {
+      case 'HEALTHY':
+        return i18n.t('admin.backoffice.ingestion.statusHealthy');
+      case 'DEGRADED':
+        return i18n.t('admin.backoffice.ingestion.statusDegraded');
+      case 'STALE':
+        return i18n.t('admin.backoffice.ingestion.statusStale');
+    }
+  }
   switch (health) {
     case 'HEALTHY':
       return 'Saludable';
@@ -69,9 +79,22 @@ function published(stats: SourceIngestionStats): boolean {
 }
 
 /** Readable age of the last event: minutes, then hours and minutes, then days. */
-export function describeAge(minutes: number | null): string {
+export function describeAge(minutes: number | null, i18n?: I18nPort): string {
   if (minutes === null) {
     return '—';
+  }
+  if (i18n) {
+    if (minutes < 60) {
+      return i18n.t('admin.backoffice.ingestion.ageMinutes', { minutes });
+    }
+    if (minutes < 24 * 60) {
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      return rest === 0
+        ? i18n.t('admin.backoffice.ingestion.ageHours', { hours })
+        : i18n.t('admin.backoffice.ingestion.ageHoursMinutes', { hours, minutes: rest });
+    }
+    return i18n.t('admin.backoffice.ingestion.ageDays', { days: Math.floor(minutes / (24 * 60)) });
   }
   if (minutes < 60) {
     return `hace ${minutes} min`;
@@ -137,8 +160,8 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
         <generic-view-toggle
           [mode]="viewMode()"
           (modeChange)="viewMode.set($event)"
-          cardsTitle="Ver como tarjetas"
-          listTitle="Ver como tabla"
+          [cardsTitle]="'admin.backoffice.ingestion.viewCards' | t"
+          [listTitle]="'admin.backoffice.ingestion.viewList' | t"
         />
       </div>
 
@@ -159,8 +182,8 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                   type="button"
                   class="source-open"
                   [attr.aria-label]="
-                    'admin.backoffice.ingestion.viewEventsOf'
-                      | t: { name: card.name + ' (' + card.statusLabel + ')' }
+                    'admin.backoffice.ingestion.viewEventsOfWithStatus'
+                      | t: { name: card.name, status: card.statusLabel }
                   "
                   (click)="sourceSelect.emit(card.stats.sourceTeam)"
                 >
@@ -527,16 +550,17 @@ export class IngestionSummaryPanelComponent {
   }
 
   /** Sources that need attention first (late or never published, then with errors), then by name. */
-  readonly cards = computed<SourceSummaryCard[]>(() =>
-    this.stats()
+  readonly cards = computed<SourceSummaryCard[]>(() => {
+    this.i18n.lang();
+    return this.stats()
       .map(stats => {
         const health = sourceHealth(stats);
         return {
           stats,
           name: sourceLabel(stats.sourceTeam),
           health,
-          statusLabel: sourceStatusLabel(health),
-          age: describeAge(stats.minutesSinceLastEvent),
+          statusLabel: sourceStatusLabel(health, this.i18n),
+          age: describeAge(stats.minutesSinceLastEvent, this.i18n),
           eventsLastHour:
             published(stats) && typeof stats.eventsLastHour === 'number'
               ? stats.eventsLastHour
@@ -549,8 +573,8 @@ export class IngestionSummaryPanelComponent {
       })
       .sort(
         (a, b) => attentionRank(a.health) - attentionRank(b.health) || a.name.localeCompare(b.name),
-      ),
-  );
+      );
+  });
 
   /** Late sources, including the ones that never published. */
   readonly lateCount = computed(() => this.cards().filter(card => card.health === 'STALE').length);
@@ -565,20 +589,36 @@ export class IngestionSummaryPanelComponent {
    * "2 de 6 atrasados y 1 con errores". A source counts once, by its state.
    */
   readonly summaryLabel = computed(() => {
+    this.i18n.lang();
     const late = this.lateCount();
     const degraded = this.degradedCount();
     const total = this.stats().length;
-    const lateWord = late === 1 ? 'atrasado' : 'atrasados';
+    const lateWord =
+      late === 1
+        ? this.i18n.t('admin.backoffice.ingestion.delayedSingular')
+        : this.i18n.t('admin.backoffice.ingestion.delayedPlural');
     if (late === 0 && degraded === 0) {
-      return 'Todos al día';
+      return this.i18n.t('admin.backoffice.ingestion.summaryAllGood');
     }
     if (degraded === 0) {
-      return `${late} de ${total} ${lateWord}`;
+      return this.i18n.t('admin.backoffice.ingestion.summaryLate', {
+        late,
+        total,
+        lateWord,
+      });
     }
     if (late === 0) {
-      return `${degraded} de ${total} con errores`;
+      return this.i18n.t('admin.backoffice.ingestion.summaryDegraded', {
+        degraded,
+        total,
+      });
     }
-    return `${late} de ${total} ${lateWord} y ${degraded} con errores`;
+    return this.i18n.t('admin.backoffice.ingestion.summaryBoth', {
+      late,
+      total,
+      lateWord,
+      degraded,
+    });
   });
 
   /** PAR-23 is global: the backend sends the same threshold in every source. */

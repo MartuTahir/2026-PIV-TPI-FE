@@ -1,4 +1,4 @@
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
@@ -106,7 +106,7 @@ describe('IngestionSummaryPanelComponent', () => {
     ]);
     expect(
       cards.map(card => card.querySelector('.source-open')?.getAttribute('aria-label')),
-    ).toEqual(['Ver eventos de Banco (Saludable)', 'Ver eventos de T99 (Saludable)']);
+    ).toEqual(['Ver eventos de Banco, estado Saludable', 'Ver eventos de T99, estado Saludable']);
     expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('Dead Letter');
   });
 
@@ -480,5 +480,55 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // THEN
     expect(rows[0]['errorRatioDisplay']).toBe('—');
+  });
+
+  describe('English localization', () => {
+    let enFixture: ComponentFixture<IngestionSummaryPanelComponent>;
+
+    beforeEach(async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [IngestionSummaryPanelComponent],
+        providers: [provideEnglishI18n()],
+      }).compileComponents();
+      enFixture = TestBed.createComponent(IngestionSummaryPanelComponent);
+    });
+
+    it('summaryLabel_inEnglish_displaysCorrectStrings', () => {
+      // GIVEN
+      const upToDate = buildStats({ sourceTeam: 'T03', healthStatus: 'HEALTHY' });
+      const stale = buildStats({
+        sourceTeam: 'T02',
+        minutesSinceLastEvent: 40,
+        stale: true,
+        healthStatus: 'STALE',
+      });
+
+      // WHEN
+      enFixture.componentRef.setInput('stats', [upToDate, stale]);
+      enFixture.detectChanges();
+
+      // THEN
+      const cards = enFixture.componentInstance.cards();
+      expect(cards[0].health).toBe('STALE');
+      expect(cards[0].age).toBe('40 min ago');
+      expect(cards[0].statusLabel).toBe('Inactive');
+      expect(enFixture.componentInstance.summaryLabel()).toBe('1 of 2 delayed');
+      const openButton = (enFixture.nativeElement as HTMLElement).querySelector('.source-open');
+      expect(openButton?.getAttribute('aria-label')).toBe('View events of Cursos, status Inactive');
+    });
+
+    it('summaryLabel_bothLateAndDegradedInEnglish', () => {
+      // GIVEN
+      enFixture.componentRef.setInput('stats', [
+        buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
+        buildStats({ sourceTeam: 'T03', healthStatus: 'DEGRADED', errorRatio: 0.2 }),
+        buildStats({ sourceTeam: 'T08', healthStatus: 'STALE', stale: true }),
+      ]);
+      enFixture.detectChanges();
+
+      // THEN
+      expect(enFixture.componentInstance.summaryLabel()).toBe('1 of 3 delayed and 1 with errors');
+    });
   });
 });
