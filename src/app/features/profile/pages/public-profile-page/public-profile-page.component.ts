@@ -29,7 +29,7 @@ import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { countryOptions } from '../../data-access/profile-details.options';
+import { countryLabel, timeZoneLabel } from '../../data-access/profile-details.options';
 import { ProfileService } from '../../data-access/profile.service';
 
 interface IdentityFact {
@@ -40,12 +40,6 @@ interface IdentityFact {
 interface DetailRow {
   readonly label: string;
   readonly value: string;
-}
-
-const NOT_SET = 'Sin especificar';
-
-function textOrNotSet(value: string | null | undefined): string {
-  return value !== null && value !== undefined && value.trim() !== '' ? value : NOT_SET;
 }
 
 /**
@@ -100,7 +94,6 @@ export class PublicProfilePageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
-  private readonly countries = countryOptions();
 
   readonly id = input.required<string>();
 
@@ -175,14 +168,23 @@ export class PublicProfilePageComponent {
   protected readonly detailsRows = computed<DetailRow[]>(() => {
     const p = this.profile();
     if (!p) return [];
-    const country = this.countries.find(option => option.value === p.country);
+    // Labels and values go through i18n together, so a row never mixes two languages.
+    const t = (key: string): string => this.i18n.t(key);
+    const notSet = t('profile.details.notSet');
+    const textOrNotSet = (value: string | null | undefined): string =>
+      value !== null && value !== undefined && value.trim() !== '' ? value : notSet;
+    // Named in the language of the page each time, so a language switch reaches it too.
+    const country = p.country ? countryLabel(p.country, this.i18n.locale()) : notSet;
     return [
-      { label: 'País', value: country?.label ?? p.country ?? NOT_SET },
-      { label: 'Ciudad', value: textOrNotSet(p.city) },
-      { label: 'Zona horaria', value: p.timeZone ? p.timeZone.replace(/_/g, ' ') : NOT_SET },
+      { label: t('profile.details.country'), value: country },
+      { label: t('profile.details.city'), value: textOrNotSet(p.city) },
       {
-        label: 'Email visible para el curso',
-        value: p.emailVisibleToCourse ? 'Sí' : 'No',
+        label: t('profile.details.timeZone'),
+        value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : notSet,
+      },
+      {
+        label: t('profile.details.emailVisibleToCourse'),
+        value: t(p.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no'),
       },
     ];
   });
