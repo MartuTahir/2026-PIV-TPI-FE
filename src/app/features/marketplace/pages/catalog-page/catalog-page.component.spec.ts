@@ -243,7 +243,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       element().querySelector<HTMLButtonElement>('app-shop-offer-card button')!.click();
       fixture.detectChanges();
       expect(component.selectedOffer()?.id).toBe(OFFER.id);
-      expect(component.isDetailOpen()).toBe(true);
+      expect(component.isConfirmOpen()).toBe(true);
     });
 
     it('shows at most six offers in the showcase, with no pager and no store controls', () => {
@@ -980,7 +980,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
   });
 
-  it('closes the offer detail when the course changes', () => {
+  it('closes the purchase confirmation when the course changes', () => {
     mockValue.set([OFFER]);
     fixture.detectChanges();
 
@@ -1264,7 +1264,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     });
   }
 
-  it('opens the detail modal with the purchase confirmation when the card "Comprar" is clicked', () => {
+  it('opens the purchase confirmation when the card "Comprar" is clicked', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(dialog()?.textContent).toContain('Escudo Rúnico');
@@ -1380,7 +1380,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     confirm();
 
     expect(dialog()).toBeNull();
-    expect(fixture.componentInstance.isDetailOpen()).toBe(false);
+    expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
 
     finishOrder('CONFIRMED');
 

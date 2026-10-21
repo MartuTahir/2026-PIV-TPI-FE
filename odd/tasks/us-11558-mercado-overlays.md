@@ -74,7 +74,7 @@ step. The professor picks the offer icon from an anchored popover instead of a m
 - [x] **T02 #11574** — detail link to the page; purchase confirmation without result step; result
       via toast / `app-order-status`.
 - [x] **T03 #11576** — `item-icon-picker` to `GenericPopover`.
-- [ ] **T04 #11577** — remove the detail rows duplicated with the page, i18n es/en, Vitest specs.
+- [x] **T04 #11577** — remove the detail rows duplicated with the page, i18n es/en, Vitest specs.
 
 ## T02 implementation and evidence
 
@@ -275,6 +275,83 @@ It ends with **exit 1** only because of the pre-existing `courses/ui/student-cou
 - The kit focuses the panel, not the picked option. The panel has no description input, so the
   note is not announced on open. Neither blocks T03; both could become a UI-kit request
   (`initialFocus` / `panelDescription`).
+
+## T04 implementation and evidence
+
+### What changed
+
+- **Rename**: `ui/offer-detail-modal` is now `ui/purchase-confirm-modal` (`git mv` of the 3 files),
+  class `PurchaseConfirmModalComponent`, selector `app-purchase-confirm-modal`. `catalog-page`'s
+  `isDetailOpen` signal is now `isConfirmOpen`. Spec names and comments are updated
+  (`offer-purchase` doc comment, two `catalog-page` test names). `OverlayFocusDirective` stays,
+  because the component still hosts `generic-modal`.
+- **Slimmer confirmation**: the "Efecto" and "Disponibles" rows are removed. The catalog card
+  already shows both: the effect line, and the stock note for a limited offer (an unlimited one has
+  no limit to show). Kept:
+  - item identity: art, type badge, name, description
+  - the balance, price and remainder or lack maths
+  - the mascot and the danger callout after a rejected request
+  - the `[footer]` with `app-offer-purchase`
+- **Validity kept (decision for the human)**: the compact card has a single notes slot. It shows
+  the stock of a limited offer and the publication expiry only when the stock line is empty
+  (an unlimited offer) or the offer is sold out. A limited offer that is about to expire never shows its
+  validity on the card, so the confirmation keeps the "Vigencia" row. It is now the only fact,
+  rendered only when the offer has an expiry.
+- **Dead data-access code**: `data-access/purchase-outcome.ts` and its spec are deleted. Only the
+  `CONFIRMED` branch was used, so `catalog-page` now toasts
+  `marketplace.shop.purchaseSuccessTitle` / `purchaseSuccessDetail` directly. The warning and
+  failure texts it re-read from `translateOrderStatus` stay covered by the `order-status` and
+  `catalog-page` specs. `order-status.text.ts` keeps all its exports, which `app-order-status` uses;
+  only its doc comment changed. Nothing in `offer-purchase`, `catalog-offer-view` or
+  `shop-offer-view` became unused.
+- **i18n**: removed from both dictionaries: `marketplace.shop.effect`, `noEffect`, `available`,
+  `unlimited`, `of`. The search covered static keys, template literals
+  (`marketplace.shop.${…}` in `lackWords`, `status.${state}`, `publicationStatus.${state}`) and
+  the `'marketplace.shop.' + blocked()` concatenation. Every other `marketplace.shop.*` key is
+  still used. No `cancelOrder.*` or `statusToggle.*` key was touched.
+
+### TDD evidence
+
+- Before: the focused specs (modal, catalog-page, shop-offer-card, offer-purchase, marketplace
+  `data-access`, `core/i18n`) passed **645 / 645 (52 files)**. After the rename alone: modal,
+  catalog-page and offer-purchase passed **143 / 143**.
+- RED: in the modal spec, "shows the effect and the limited availability" and "shows 'Sin límite'…"
+  became "leaves the effect and the stock to the card and the detail page". Result: **1 failed /
+  16 passed**, with `expected [ 'Efecto', 'Disponibles', …(3) ] to not include 'Efecto'`.
+- GREEN: modal **17 / 17**. The `purchase-outcome` deletion and the key removal are pure dead-code
+  deletions. Focused specs plus `ui/order-status`: **678 / 678 (52 files)**.
+  `npm run check:fast`: exit 0.
+
+### Verify
+
+`NODE_OPTIONS=--max-old-space-size=8192 npm run verify` passed:
+
+- lint:all: 0 errors, 91 warnings
+- Prettier
+- overlay focus coverage: OK, 599 components
+- tokens and UI kit: OK, baselines not touched
+- check:commits (3 commits) and ui-review (85 / 85)
+
+It ends with **exit 1** only because of the pre-existing `courses/ui/student-course-card` failure
+(`expected 3 to be 2`): 1035 / 1036 test files, 14413 passed, 1 failed. `git diff --check`: clean.
+
+### Changed files
+
+| File                                                                                  | +   | −   |
+| ------------------------------------------------------------------------------------- | --- | --- |
+| `ui/offer-detail-modal/*` → `ui/purchase-confirm-modal/*` (`.ts`)                     | 13  | 31  |
+| `ui/purchase-confirm-modal/purchase-confirm-modal.component.spec.ts` (renamed)        | 16  | 19  |
+| `ui/purchase-confirm-modal/purchase-confirm-modal.component.css` (renamed, unchanged) | 0   | 0   |
+| `pages/catalog-page/catalog-page.component.ts`                                        | 15  | 14  |
+| `pages/catalog-page/catalog-page.component.spec.ts`                                   | 4   | 4   |
+| `ui/offer-purchase/offer-purchase.component.ts` (doc comment)                         | 1   | 1   |
+| `data-access/order-status.text.ts` (doc comment)                                      | 2   | 2   |
+| `data-access/purchase-outcome.ts` (deleted)                                           | 0   | 45  |
+| `data-access/purchase-outcome.spec.ts` (deleted)                                      | 0   | 39  |
+| `src/assets/i18n/es.json`                                                             | 0   | 5   |
+| `src/assets/i18n/en.json`                                                             | 0   | 5   |
+
+T04 total: 11 files, +51 / −165 (before this document).
 
 ## Known limitations / follow-ups
 

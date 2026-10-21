@@ -12,7 +12,7 @@ const SELF_ACTIVATING =
   'button, a[href], input, select, textarea, [contenteditable=""], [contenteditable="true"], [role="button"], [role="link"]';
 
 /**
- * Purchase confirmation area shown in the offer detail modal (US-138).
+ * Footer of the purchase confirmation modal: the buy and cancel actions (US-138).
  *
  * Keyboard: `Enter` confirms the purchase and `Esc` cancels,
  * which the modal already handles. Both shortcuts are shown on the buttons and exposed

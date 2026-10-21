@@ -12,13 +12,13 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 
 /**
  * Purchase confirmation modal of the student shop: what is being bought, what it
- * costs and what is left, on a card the mascot peeks over (as on the login). It only
- * confirms: the page closes it once the order is accepted and announces how the order
- * ended by toast and its tracking bar. Purely presentational: the purchase itself
- * lives in the projected `[footer]` content.
+ * costs and what is left, on a card the mascot peeks over (as on the login). The offer's
+ * full detail lives on its page. It only confirms: the page closes it once the order is
+ * accepted and announces how the order ended by toast and its tracking bar. Purely
+ * presentational: the purchase itself lives in the projected `[footer]` content.
  */
 @Component({
-  selector: 'app-offer-detail-modal',
+  selector: 'app-purchase-confirm-modal',
   standalone: true,
   imports: [
     OverlayFocusDirective,
@@ -58,34 +58,16 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
             </generic-card>
           </div>
 
-          <dl class="facts">
-            <div>
-              <dt>{{ 'marketplace.shop.effect' | t }}</dt>
-              <dd>{{ current.view.effect || ('marketplace.shop.noEffect' | t) }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'marketplace.shop.available' | t }}</dt>
-              <dd>
-                @if (!current.offer.limitedStock) {
-                  {{ 'marketplace.shop.unlimited' | t }}
-                } @else if (
-                  current.offer.totalStock !== null && current.offer.totalStock !== undefined
-                ) {
-                  <b>{{ current.offer.availableStock ?? 0 }}</b>
-                  {{ 'marketplace.shop.of' | t }}
-                  <b>{{ current.offer.totalStock }}</b>
-                } @else {
-                  <b>{{ current.offer.availableStock ?? 0 }}</b>
-                }
-              </dd>
-            </div>
-            @if (current.view.publicationExpiry; as expiry) {
+          <!-- The effect and the stock are on the card and the detail page. The compact card shows
+               the validity only for an unlimited offer, so the confirmation keeps it. -->
+          @if (current.view.publicationExpiry; as expiry) {
+            <dl class="facts">
               <div>
                 <dt>{{ 'marketplace.shop.validityTerm' | t }}</dt>
                 <dd>{{ expiry }}</dd>
               </div>
-            }
-          </dl>
+            </dl>
+          }
 
           @if (money(); as money) {
             <dl class="balance">
@@ -110,10 +92,10 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
       <ng-content select="[footer]" ngProjectAs="[footer]" />
     </generic-modal>
   `,
-  styleUrl: './offer-detail-modal.component.css',
+  styleUrl: './purchase-confirm-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class OfferDetailModalComponent {
+export class PurchaseConfirmModalComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly offer = input<MarketplaceOffer | null>(null);
