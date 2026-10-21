@@ -9,7 +9,7 @@ export const authGuard: CanActivateFn = (route, state) => {
   const router = inject(Router);
   if (tokenStore.isAuthenticated()) return true;
   const slug = route.pathFromRoot
-    .map(ancestor => ancestor.paramMap.get('slug'))
+    ?.map(ancestor => ancestor.paramMap.get('slug'))
     .find((value): value is string => value !== null);
   const sessionSlug =
     typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
@@ -23,7 +23,7 @@ export const guestGuard: CanActivateFn = (route, state) => {
   const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
   if (!tokenStore.isAuthenticated()) return true;
-  const parsed = router.parseUrl(state.url);
+  const parsed = router.parseUrl(state.url || router.url);
   const urlOptions = {
     queryParams: parsed.queryParams,
     fragment: parsed.fragment ?? undefined,
@@ -35,7 +35,7 @@ export const guestGuard: CanActivateFn = (route, state) => {
   const sessionSlug =
     typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
   const routeSlug = route.pathFromRoot
-    .map(ancestor => ancestor.paramMap.get('slug'))
+    ?.map(ancestor => ancestor.paramMap.get('slug'))
     .find((value): value is string => value !== null);
   const slug = sessionSlug ?? routeSlug;
   return slug
