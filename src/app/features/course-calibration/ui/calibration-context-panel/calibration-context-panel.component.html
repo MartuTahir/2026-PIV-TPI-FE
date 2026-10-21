@@ -5,7 +5,7 @@
   @if (skills.isLoading() && !skills.value()) {
     <generic-skeleton variant="text" [lines]="3" aria-busy="true" />
   } @else if (skills.error() && !skills.value()) {
-    <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+    <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
       <p>{{ 'courses.calibration.context.skills.loadError' | t }}</p>
       <generic-button variant="ghost" size="sm" (click)="skills.reload()">
         {{ 'courses.calibration.retry' | t }}

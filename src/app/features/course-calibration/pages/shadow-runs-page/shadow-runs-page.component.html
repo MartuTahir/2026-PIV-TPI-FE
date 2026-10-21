@@ -104,8 +104,11 @@
       />
     } @else {
       @if (runs.error()) {
-        <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
-          {{ 'courses.calibration.errors.load' | t }}
+        <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
+          <p>{{ 'courses.calibration.errors.load' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="runs.reload()">
+            {{ 'courses.calibration.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       <ul class="runs">

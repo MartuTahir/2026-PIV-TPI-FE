@@ -36,7 +36,7 @@
     />
   } @else {
     @if (history.error()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.history.loadError' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="history.reload()">
           {{ 'courses.calibration.retry' | t }}

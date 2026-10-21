@@ -253,6 +253,21 @@ describe('GoldenSetEditorPageComponent', () => {
     expect(goldenSets.deleteCase).not.toHaveBeenCalled();
   });
 
+  it('allows retrying when publish fails with a server error', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    goldenSets.publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    page.publish();
+
+    expect(page.problem()).toBe('courses.calibration.goldenSetEditor.errors.generic');
+    expect(page.canRetry()).toBe(true);
+
+    goldenSets.publish.mockReturnValue(of(detail('PUBLISHED', [goldenCase(0)])));
+    page.retryLastAction();
+
+    expect(goldenSets.publish).toHaveBeenCalledTimes(2);
+  });
+
   it('no more cases can be added at 5', () => {
     render(
       detail(

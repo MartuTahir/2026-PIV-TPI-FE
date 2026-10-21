@@ -141,7 +141,12 @@
           tone="danger"
           [title]="'courses.calibration.goldenSetEditor.errors.title' | t"
         >
-          {{ message }}
+          <p>{{ message }}</p>
+          @if (canRetry()) {
+            <generic-button variant="ghost" size="sm" (click)="retryLastAction()">
+              {{ 'courses.calibration.goldenSetEditor.retry' | t }}
+            </generic-button>
+          }
         </generic-callout>
       }
     </div>

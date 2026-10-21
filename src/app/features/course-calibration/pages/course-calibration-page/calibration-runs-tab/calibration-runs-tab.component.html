@@ -192,7 +192,7 @@
     />
   } @else {
     @if (groups.error()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.errors.load' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="retryAll()">
           {{ 'courses.calibration.retry' | t }}

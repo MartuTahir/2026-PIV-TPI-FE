@@ -37,7 +37,7 @@
     @if (assignments.isLoading() && !assignments.value()) {
       <generic-skeleton variant="text" [lines]="3" />
     } @else if (assignments.error() && !assignments.value()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.assignments.loadError' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="assignments.reload()">
           {{ 'courses.calibration.retry' | t }}
@@ -80,7 +80,7 @@
     @if (pending.isLoading() && !pending.value()) {
       <generic-skeleton variant="text" [lines]="3" />
     } @else if (pending.error() && !pending.value()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.pending.loadError' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="pending.reload()">
           {{ 'courses.calibration.retry' | t }}

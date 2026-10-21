@@ -116,7 +116,7 @@
         @if (metrics.isLoading() && !metrics.value()) {
           <generic-skeleton variant="text" [lines]="3" />
         } @else if (metrics.error() && !metrics.value()) {
-          <generic-callout tone="warning">
+          <generic-callout tone="danger">
             <p>{{ 'courses.calibration.run.metricsError' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="metrics.reload()">
               {{ 'courses.calibration.retry' | t }}

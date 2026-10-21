@@ -104,6 +104,8 @@ export class GoldenSetEditorPageComponent {
   readonly importOpen = signal(false);
   /** Why the last action failed, already readable; null when nothing failed. */
   readonly problem = signal<string | null>(null);
+  readonly canRetry = signal(false);
+  private retryFn: (() => void) | null = null;
   /** Publishing keeps its Idempotency-Key while a retry may repeat it. */
   private readonly publishKeys = new IdempotencyKeys();
   /** Creating the next version keeps its key too, for the same reason. */
@@ -170,6 +172,8 @@ export class GoldenSetEditorPageComponent {
 
   askRemove(item: GoldenSetCase): void {
     this.problem.set(null);
+    this.canRetry.set(false);
+    this.retryFn = null;
     this.removing.set(item);
   }
 
@@ -208,6 +212,10 @@ export class GoldenSetEditorPageComponent {
           this.busy.set(false);
           this.removing.set(null);
           this.problem.set(this.describe(failure, 'remove'));
+          this.retryFn = (): void => {
+            this.confirmRemove();
+          };
+          this.canRetry.set(true);
         },
       });
   }
@@ -218,6 +226,8 @@ export class GoldenSetEditorPageComponent {
       return;
     }
     this.problem.set(null);
+    this.canRetry.set(false);
+    this.retryFn = null;
     if (!this.canPublish()) {
       this.problem.set(
         this.i18n.t(
@@ -257,8 +267,22 @@ export class GoldenSetEditorPageComponent {
           this.busy.set(false);
           this.confirmOpen.set(false);
           this.problem.set(this.describe(failure, 'publish'));
+          this.retryFn = (): void => {
+            this.publish();
+          };
+          this.canRetry.set(true);
         },
       });
+  }
+
+  retryLastAction(): void {
+    if (this.retryFn) {
+      const fn = this.retryFn;
+      this.problem.set(null);
+      this.canRetry.set(false);
+      this.retryFn = null;
+      fn();
+    }
   }
 
   createNextVersion(): void {
@@ -288,6 +312,10 @@ export class GoldenSetEditorPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.problem.set(this.describe(failure, 'next'));
+          this.retryFn = (): void => {
+            this.createNextVersion();
+          };
+          this.canRetry.set(true);
         },
       });
   }
