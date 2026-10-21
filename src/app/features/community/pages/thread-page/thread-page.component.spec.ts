@@ -21,6 +21,8 @@ describe('ThreadPageComponent', () => {
     acceptAnswer: ReturnType<typeof vi.fn>;
     votePost: ReturnType<typeof vi.fn>;
     voteAnswer: ReturnType<typeof vi.fn>;
+    getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
+    deleteAttachment: ReturnType<typeof vi.fn>;
   };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
@@ -62,6 +64,19 @@ describe('ThreadPageComponent', () => {
     'community.errorState.title': 'Error',
     'community.errorState.description': 'No se pudo cargar',
     'community.errorState.retry': 'Reintentar',
+    'community.thread.attachments.title': 'Archivos adjuntos',
+    'community.thread.attachments.download': 'Descargar',
+    'community.thread.attachments.downloadAria': 'Descargar {{ filename }}',
+    'community.thread.attachments.delete': 'Eliminar',
+    'community.thread.attachments.deleteAria': 'Eliminar archivo adjunto {{ filename }}',
+    'community.thread.attachments.deleteConfirmTitle': 'Eliminar archivo adjunto',
+    'community.thread.attachments.deleteConfirmMessage':
+      '¿Estás seguro de que deseas eliminar «{{ filename }}»?',
+    'community.thread.attachments.deleteConfirm': 'Eliminar',
+    'community.thread.attachments.deleteCancel': 'Cancelar',
+    'community.thread.attachments.deleteSuccess': 'Archivo adjunto eliminado correctamente.',
+    'community.thread.attachments.deleteError': 'No se pudo eliminar el archivo adjunto.',
+    'community.thread.attachments.downloadError': 'No se pudo obtener el enlace de descarga.',
   };
 
   const mockPost: PostDetail = {
@@ -95,7 +110,24 @@ describe('ThreadPageComponent', () => {
       { id: 1, name: 'Recursión', slug: 'recursion' },
       { id: 2, name: 'Algoritmos', slug: 'algoritmos' },
     ],
-    attachments: [],
+    attachments: [
+      {
+        id: 'att-1',
+        postId: 'post-1',
+        filename: 'manual.pdf',
+        fileSize: 2048,
+        contentType: 'application/pdf',
+        uploadedByUserId: 'user-author',
+      },
+      {
+        id: 'att-2',
+        postId: 'post-1',
+        filename: 'screenshot.png',
+        fileSize: 5000,
+        contentType: 'image/png',
+        uploadedByUserId: 'user-author',
+      },
+    ],
     comments: [],
     answers: [
       {
@@ -137,6 +169,13 @@ describe('ThreadPageComponent', () => {
       voteAnswer: vi
         .fn()
         .mockReturnValue(of({ score: 6, upvotesCount: 6, downvotesCount: 0, myVote: 1 })),
+      getAttachmentDownloadUrl: vi.fn().mockReturnValue(
+        of({
+          url: 'https://garage.example.com/file?signed=true',
+          expiresAt: '2026-10-21T18:00:00Z',
+        }),
+      ),
+      deleteAttachment: vi.fn().mockReturnValue(of(undefined)),
     };
 
     toastService = {
@@ -422,7 +461,83 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.post()).toEqual(mockPost);
+    expect(component.post()?.id).toBe(mockPost.id);
     expect(compiled.querySelector('.thread-title')).not.toBeNull();
+  });
+
+  it('renders post attachments component inside the question card', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const attachmentsEl = compiled.querySelector('app-post-attachments');
+    expect(attachmentsEl).not.toBeNull();
+  });
+
+  it('pre-fetches download URLs for image attachments on thread load', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-2');
+  });
+
+  it('handles attachment download request and triggers download', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const triggerSpy = vi
+      .spyOn(
+        component as unknown as {
+          triggerBrowserDownload: (url: string, filename: string) => void;
+        },
+        'triggerBrowserDownload',
+      )
+      .mockReturnValue(undefined);
+
+    component.onDownloadAttachment(mockPost.attachments[0]);
+
+    expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-1');
+    expect(triggerSpy).toHaveBeenCalledWith(
+      'https://garage.example.com/file?signed=true',
+      'manual.pdf',
+    );
+  });
+
+  it('shows error toast when attachment download fails', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    communityService.getAttachmentDownloadUrl.mockReturnValue(
+      throwError(() => new Error('Forbidden')),
+    );
+
+    component.onDownloadAttachment(mockPost.attachments[0]);
+
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo obtener el enlace de descarga.');
+  });
+
+  it('handles attachment deletion, updates post state and announces success toast', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.post()?.attachments.length).toBe(2);
+
+    component.onDeleteAttachment(mockPost.attachments[0]);
+
+    expect(communityService.deleteAttachment).toHaveBeenCalledWith('att-1');
+    expect(component.post()?.attachments.length).toBe(1);
+    expect(component.post()?.attachments[0].id).toBe('att-2');
+    expect(toastService.success).toHaveBeenCalledWith('Archivo adjunto eliminado correctamente.');
+  });
+
+  it('shows error toast when attachment deletion fails', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    communityService.deleteAttachment.mockReturnValue(throwError(() => new Error('Server error')));
+
+    component.onDeleteAttachment(mockPost.attachments[0]);
+
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo eliminar el archivo adjunto.');
   });
 });

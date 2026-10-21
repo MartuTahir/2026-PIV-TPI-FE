@@ -104,10 +104,19 @@ export interface PostTag {
 
 export interface PostAttachment {
   id: string;
-  fileName: string;
+  postId?: string;
+  filename: string;
+  fileName?: string;
   fileSize: number;
   contentType: string;
+  uploadedByUserId: string;
+  createdAt?: string;
+  url?: string;
+}
+
+export interface AttachmentDownloadUrl {
   url: string;
+  expiresAt: string;
 }
 
 export interface PostComment {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
+  AttachmentDownloadUrl,
   CohortCommunity,
   CohortMe,
   Forum,
@@ -20,6 +21,7 @@ describe('CommunityService', () => {
     get: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
     post: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
   };
 
   const mockCohortId = 'c1234567-89ab-cdef-0123-456789abcdef';
@@ -77,6 +79,7 @@ describe('CommunityService', () => {
       get: vi.fn(),
       put: vi.fn(),
       post: vi.fn(),
+      delete: vi.fn(),
     };
 
     const injector = Injector.create({
@@ -269,5 +272,35 @@ describe('CommunityService', () => {
       params: { page: 0, size: 50 },
     });
     expect(result?.status).toBe('SOLVED');
+  });
+
+  it('fetches pre-signed download URL for an attachment', () => {
+    const mockDownloadUrl: AttachmentDownloadUrl = {
+      url: 'https://garage.example.com/attachments/cohort-1/post-1/file.png?signed=true',
+      expiresAt: '2026-10-21T18:00:00Z',
+    };
+    httpMock.get.mockReturnValue(of(mockDownloadUrl));
+
+    let result: AttachmentDownloadUrl | undefined;
+    service.getAttachmentDownloadUrl('att-1').subscribe(res => {
+      result = res;
+    });
+
+    expect(httpMock.get).toHaveBeenCalledWith('/community/attachments/att-1/download-url');
+    expect(result).toEqual(mockDownloadUrl);
+  });
+
+  it('deletes an attachment by id', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.deleteAttachment('att-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/attachments/att-1');
+    expect(completed).toBe(true);
   });
 });

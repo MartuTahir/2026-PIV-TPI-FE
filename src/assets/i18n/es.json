@@ -16867,6 +16867,20 @@
         "DUPLICATE": "Duplicada"
       },
       "badgeFeatured": "Destacada",
+      "attachments": {
+        "title": "Archivos adjuntos",
+        "download": "Descargar",
+        "downloadAria": "Descargar {{ filename }}",
+        "delete": "Eliminar",
+        "deleteAria": "Eliminar archivo adjunto {{ filename }}",
+        "deleteConfirmTitle": "Eliminar archivo adjunto",
+        "deleteConfirmMessage": "¿Estás seguro de que deseas eliminar «{{ filename }}»? Esta acción no se puede deshacer.",
+        "deleteConfirm": "Eliminar",
+        "deleteCancel": "Cancelar",
+        "deleteSuccess": "Archivo adjunto eliminado correctamente.",
+        "deleteError": "No se pudo eliminar el archivo adjunto. Intenta de nuevo más tarde.",
+        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde."
+      },
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
         "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde."

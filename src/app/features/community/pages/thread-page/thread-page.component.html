@@ -86,6 +86,16 @@
         }
       </div>
 
+      <!-- Attachments list below text and before action row -->
+      <app-post-attachments
+        [attachments]="postData.attachments"
+        [currentUserId]="currentUserId()"
+        [isReadOnly]="store.isReadOnly()"
+        [isLocked]="postData.status === 'LOCKED'"
+        (downloadRequested)="onDownloadAttachment($event)"
+        (deleteRequested)="onDeleteAttachment($event)"
+      />
+
       <!-- Action row: votes on bottom-left, comment counter -->
       <footer class="card-footer">
         <div class="actions-left">

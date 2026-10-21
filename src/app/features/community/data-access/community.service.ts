@@ -5,6 +5,7 @@ import { forkJoin, Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
+  AttachmentDownloadUrl,
   CohortCommunity,
   CohortMe,
   CreateAnswerRequest,
@@ -189,5 +190,28 @@ export class CommunityService {
     return this.http.post<PostDetail, null>(`${COMMUNITY_BASE}/answers/${answerId}/accept`, null, {
       params: { page, size },
     });
+  }
+
+  /**
+   * Retrieves a signed download URL valid for 1 hour for the specified attachment.
+   *
+   * @param attachmentId UUID of the attachment.
+   * @returns Observable with the download URL and expiration timestamp.
+   */
+  getAttachmentDownloadUrl(attachmentId: string): Observable<AttachmentDownloadUrl> {
+    return this.http.get<AttachmentDownloadUrl>(
+      `${COMMUNITY_BASE}/attachments/${attachmentId}/download-url`,
+    );
+  }
+
+  /**
+   * Deletes an attachment permanently from Garage storage and database.
+   * Only the author can perform this operation.
+   *
+   * @param attachmentId UUID of the attachment to delete.
+   * @returns Observable completing when deleted.
+   */
+  deleteAttachment(attachmentId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
   }
 }

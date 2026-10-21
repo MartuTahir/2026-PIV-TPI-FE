@@ -25,6 +25,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  PostAttachment,
   PostDetail,
   PostStatus,
   ThreadAnswer,
@@ -33,6 +34,7 @@ import {
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
 /**
@@ -55,6 +57,7 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     GenericIcon,
     GenericSkeleton,
     GenericTextarea,
+    PostAttachmentsComponent,
     VoteButtonsComponent,
   ],
   templateUrl: './thread-page.component.html',
@@ -145,6 +148,7 @@ export class ThreadPageComponent implements OnInit {
         this.post.set(data);
         this.answers.set(data.answers ?? []);
         this.isLoading.set(false);
+        this.loadAttachmentPreviewUrls(data.attachments ?? []);
       },
       error: () => {
         this.error.set('Failed to load thread');
@@ -329,5 +333,90 @@ export class ThreadPageComponent implements OnInit {
       default:
         return 'neutral';
     }
+  }
+
+  /**
+   * Pre-fetches download URLs for image attachments to render inline thumbnails.
+   */
+  private loadAttachmentPreviewUrls(attachments: PostAttachment[]): void {
+    for (const att of attachments) {
+      if (this.isImageAttachment(att) && !att.url) {
+        this.communityService.getAttachmentDownloadUrl(att.id).subscribe({
+          next: res => {
+            this.post.update(p => {
+              if (!p) return null;
+              const updatedAttachments = p.attachments.map(a =>
+                a.id === att.id ? { ...a, url: res.url } : a,
+              );
+              return { ...p, attachments: updatedAttachments };
+            });
+          },
+        });
+      }
+    }
+  }
+
+  private isImageAttachment(att: PostAttachment): boolean {
+    const type = att.contentType?.toLowerCase() ?? '';
+    if (type.startsWith('image/')) return true;
+    const name = (att.filename ?? att.fileName ?? '').toLowerCase();
+    return /\.(png|jpe?g|webp|gif)$/i.test(name);
+  }
+
+  /**
+   * Handles download request from the attachments component.
+   */
+  onDownloadAttachment(attachment: PostAttachment): void {
+    if (attachment.url) {
+      this.triggerBrowserDownload(
+        attachment.url,
+        attachment.filename ?? attachment.fileName ?? 'download',
+      );
+      return;
+    }
+
+    this.communityService.getAttachmentDownloadUrl(attachment.id).subscribe({
+      next: res => {
+        this.triggerBrowserDownload(
+          res.url,
+          attachment.filename ?? attachment.fileName ?? 'download',
+        );
+      },
+      error: () => {
+        this.toastService.error(this.i18n.t('community.thread.attachments.downloadError'));
+      },
+    });
+  }
+
+  private triggerBrowserDownload(url: string, filename: string): void {
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+  }
+
+  /**
+   * Handles attachment deletion confirmed by the author.
+   */
+  onDeleteAttachment(attachment: PostAttachment): void {
+    this.communityService.deleteAttachment(attachment.id).subscribe({
+      next: () => {
+        this.post.update(p => {
+          if (!p) return null;
+          return {
+            ...p,
+            attachments: p.attachments.filter(a => a.id !== attachment.id),
+          };
+        });
+        this.toastService.success(this.i18n.t('community.thread.attachments.deleteSuccess'));
+      },
+      error: () => {
+        this.toastService.error(this.i18n.t('community.thread.attachments.deleteError'));
+      },
+    });
   }
 }
