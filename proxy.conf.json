@@ -268,13 +268,6 @@
     }
   },
 
-  "/api/community": {
-    "_tema": "Tema 08 - Comunidad (Mock local en puerto 8001)",
-    "target": "http://localhost:8001",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
   "/api": {
     "_tema": "FALLBACK GENERAL: Si tenés levantado el API Gateway unificado (ej: :8080), cualquier ruta no interceptada arriba cae acá",
     "target": "http://localhost:8080",
