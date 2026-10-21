@@ -212,6 +212,18 @@ describe('equipmentRejectionKey', () => {
     ).toBe('accounting.inventory.rejected.ACCOUNTING_ITEM_NOT_OWNED');
   });
 
+  it('falls back to the legacy reason when there is no code', () => {
+    expect(equipmentRejectionKey([{ reason: 'PURCHASE_NOT_CONFIRMED' }])).toBe(
+      'accounting.inventory.rejected.ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
+    );
+    expect(equipmentRejectionKey([{ reason: 'ITEM_NOT_AVAILABLE' }])).toBe(
+      'accounting.inventory.rejected.ACCOUNTING_ITEM_NOT_AVAILABLE',
+    );
+    expect(equipmentRejectionKey([{ reason: 'ITEM_NOT_OWNED_BY_STUDENT' }])).toBe(
+      'accounting.inventory.rejected.ACCOUNTING_ITEM_NOT_OWNED',
+    );
+  });
+
   it('uses the general message for mixed, unknown or missing codes', () => {
     expect(
       equipmentRejectionKey([

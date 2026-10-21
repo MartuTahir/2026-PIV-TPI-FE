@@ -424,14 +424,48 @@
       "disclosure": "Ver el código que entregaste",
       "title": "Código no disponible",
       "loading": "Cargando el código entregado",
-      "file": "Archivo",
       "readOnly": "Solo lectura: es el código guardado con la entrega.",
-      "empty": "La entrega no tiene archivos para mostrar.",
       "noSubmission": "Este intento no tiene una entrega guardada.",
       "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
       "serviceDown": "El lector de código no está disponible en este momento. Probá de nuevo en unos instantes.",
       "notAvailable": "El código de esta entrega no está disponible.",
-      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles."
+      "failed": "No pudimos cargar el código. La nota y el feedback siguen disponibles.",
+      "view": {
+        "label": "Vista del código",
+        "files": "Archivos",
+        "changes": "Cambios"
+      },
+      "summary": "{{ count }} archivos cambiados",
+      "filter": {
+        "label": "Filtrar archivos",
+        "placeholder": "Filtrar archivos…",
+        "clear": "Borrar el filtro",
+        "none": "Ningún archivo coincide con el filtro."
+      },
+      "tree": {
+        "label": "Archivos de la entrega"
+      },
+      "noChanges": "La entrega no tiene cambios respecto de la plantilla inicial.",
+      "truncated": "No se muestran todos los archivos cambiados: la entrega es demasiado grande.",
+      "diffUnavailable": "El diff de este archivo no se puede mostrar.",
+      "loadingChanges": "Cargando los cambios de la entrega",
+      "collapseFile": "Contraer {{ path }}",
+      "expandFile": "Expandir {{ path }}",
+      "viewed": "Visto",
+      "renamedFrom": "Renombrado desde {{ path }}",
+      "status": {
+        "ADDED": "Nuevo",
+        "MODIFIED": "Modificado",
+        "REMOVED": "Eliminado",
+        "RENAMED": "Renombrado"
+      },
+      "row": {
+        "added": "línea agregada",
+        "removed": "línea eliminada"
+      },
+      "binary": "BIN",
+      "showMore": "Mostrar más líneas",
+      "loadingLines": "Cargando las líneas…"
     }
   },
   "challengeForm": {
@@ -2405,6 +2439,11 @@
       "reject": "No acepto",
       "errors": {
         "acceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos."
+      },
+      "rejectConfirm": {
+        "title": "¿Rechazar los términos?",
+        "text": "Vamos a cerrar tu sesión. La próxima vez que inicies sesión vas a tener que aceptarlos para continuar.",
+        "confirm": "Rechazar y cerrar sesión"
       }
     },
     "register": {
@@ -2570,6 +2609,13 @@
       "missing": "El enlace no tiene un token válido.",
       "backToPlatform": "Volver a la plataforma",
       "login": "Iniciar sesión"
+    },
+    "accountPending": {
+      "logoutConfirm": {
+        "title": "¿Cerrar sesión?",
+        "text": "Vas a salir de tu cuenta. Podés volver a iniciar sesión cuando quieras.",
+        "confirm": "Cerrar sesión"
+      }
     }
   },
   "profile": {
@@ -2724,7 +2770,6 @@
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
-      "dismiss": "Entendido",
       "errors": {
         "validation": "Revisá el email ingresado.",
         "accessDenied": "No tenés permisos para enviar esta solicitud.",
@@ -2842,12 +2887,9 @@
       "currentHint": "Esta sesión se mantiene activa mientras administrás las demás.",
       "confirmAllTitle": "¿Cerrar todas las demás sesiones?",
       "confirmOneTitle": "¿Cerrar esta sesión?",
-      "confirmOnePrefix": "Se cerrará la sesión de",
-      "confirmOneSuffix": "y ese dispositivo tendrá que volver a iniciar sesión.",
+      "confirmOne": "Se cerrará la sesión de {{ device }} y ese dispositivo tendrá que volver a iniciar sesión.",
       "confirmAllDescription": "Se cerrarán todas las sesiones excepto la que estás usando ahora.",
-      "closeDialog": "Cerrar diálogo",
       "cancel": "Cancelar",
-      "closing": "Cerrando…",
       "confirm": "Confirmar",
       "closedOneTitle": "Sesión cerrada",
       "closedAllTitle": "Sesiones cerradas",
@@ -2946,7 +2988,9 @@
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
       },
-      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre."
+      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre.",
+      "removeConfirmTitle": "¿Quitar tu banner?",
+      "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
     },
     "photo": {
       "change": "Cambiar foto",
@@ -2963,7 +3007,9 @@
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
       },
       "add": "Agregar foto",
-      "hint": "JPG, PNG o WebP · hasta 5 MB"
+      "hint": "JPG, PNG o WebP · hasta 5 MB",
+      "removeConfirmTitle": "¿Quitar tu foto de perfil?",
+      "removeConfirmText": "Vas a volver a ver tus iniciales en lugar de la foto. Podés subir otra cuando quieras."
     },
     "bio": {
       "label": "Tu descripción",
@@ -3027,6 +3073,42 @@
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "timeZones": {
+        "argentina": "Argentina",
+        "uruguay": "Uruguay",
+        "brazil": "Brasil",
+        "chile": "Chile",
+        "paraguay": "Paraguay",
+        "bolivia": "Bolivia",
+        "venezuela": "Venezuela",
+        "peru": "Perú",
+        "colombia": "Colombia",
+        "ecuador": "Ecuador",
+        "panama": "Panamá",
+        "costaRica": "Costa Rica",
+        "guatemala": "Guatemala",
+        "cuba": "Cuba",
+        "dominicanRepublic": "República Dominicana",
+        "mexico": "México",
+        "usEast": "EE. UU. (este)",
+        "usCentral": "EE. UU. (centro)",
+        "usWest": "EE. UU. (oeste)",
+        "canadaEast": "Canadá (este)",
+        "canadaWest": "Canadá (oeste)",
+        "portugal": "Portugal",
+        "canaryIslands": "España (Canarias)",
+        "spain": "España",
+        "unitedKingdom": "Reino Unido",
+        "france": "Francia",
+        "germany": "Alemania",
+        "italy": "Italia",
+        "southAfrica": "Sudáfrica",
+        "india": "India",
+        "china": "China",
+        "japan": "Japón",
+        "australiaEast": "Australia (este)",
+        "newZealand": "Nueva Zelanda"
+      },
       "workplace": "Lugar de trabajo",
       "socials": "Redes",
       "networks": {
@@ -3041,10 +3123,10 @@
         "instagram": "instagram.com/usuario",
         "website": "tusitio.com"
       },
-      "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
       "opensInNewTab": "(se abre en una pestaña nueva)",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
+      "emailVisibleToCourse": "Email visible para el curso",
       "yes": "Sí",
       "no": "No",
       "cancel": "Cancelar",
@@ -4386,6 +4468,7 @@
           "coins": "monedas",
           "charges": "cargas",
           "chargesCount": "{{ count }} cargas",
+          "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Cierra el {{ date }}"
@@ -4560,7 +4643,7 @@
           "targetAmountPlaceholder": "Ej. 500",
           "contributionMode": "Modalidad de aporte",
           "modeFree": "Aporte libre",
-          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que desesen.",
+          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que deseen.",
           "modeFixed": "Cuota fija",
           "modeFixedDesc": "Todos los alumnos que participen deben aportar la misma cantidad exacta.",
           "fixedAmount": "Monto fijo por alumno",
@@ -4613,7 +4696,10 @@
           "next": "Página siguiente",
           "page": "Página",
           "range": "Mostrando {{ from }}–{{ to }} de {{ total }} metas"
-        }
+        },
+        "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
@@ -4736,8 +4822,11 @@
         "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
         "progressLabel": "Progreso de la meta",
         "contributors": "{{ count }} aportantes",
+        "contributorsOne": "{{ count }} aportante",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre",
         "table": {
           "title": "Meta",
           "status": "Estado",
@@ -4823,7 +4912,8 @@
             "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
             "fixedPaid": "Ya pagaste tu cuota.",
             "maxReached": "Llegaste al tope de aporte por alumno.",
-            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta.",
+            "insufficientBalance": "No tenés monedas suficientes para aportar a esta meta. Tenés {{ available }} disponibles."
           },
           "confirm": {
             "title": "Confirmar aporte",
@@ -5750,8 +5840,72 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "triggers": {
+      "statusDialog": {
+        "titleDeactivate": "¿Pausar el disparador?",
+        "titleActivate": "¿Activar el disparador?",
+        "close": "Cerrar diálogo de cambio de estado",
+        "triggerLabel": "Disparador:",
+        "transitionLabel": "Transición de estado:",
+        "blockedTitle": "Operación no permitida",
+        "blockedBody": "Este disparador es obligatorio por política del sistema y no puede desactivarse.",
+        "reasonLabel": "Motivo del cambio de estado (Auditoría)",
+        "reasonPlaceholder": "Describa el motivo por el cual se activa o desactiva este disparador...",
+        "reasonRequired": "El motivo del cambio de estado es obligatorio para auditoría.",
+        "cancel": "Cancelar",
+        "blockedAction": "Acción deshabilitada: disparador obligatorio del sistema",
+        "confirmDeactivateAria": "Confirmar desactivación del disparador",
+        "confirmActivateAria": "Confirmar activación del disparador",
+        "processing": "Procesando...",
+        "confirmDeactivate": "Confirmar desactivación",
+        "confirmActivate": "Confirmar activación"
+      }
+    },
     "alerts": {
-      "thresholdsCaption": "Umbrales de alerta configurados"
+      "thresholdsCaption": "Umbrales de alerta configurados",
+      "list": {
+        "emptyTitle": "No hay alertas registradas",
+        "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
+        "searchLabel": "Buscar alertas",
+        "searchPlaceholder": "Indicador, curso o detalle…",
+        "status": {
+          "label": "Estado",
+          "all": "Todas",
+          "activeMany": "Activas",
+          "inactiveMany": "Inactivas",
+          "active": "Activa",
+          "inactive": "Inactiva"
+        },
+        "view": {
+          "label": "Vista de las alertas",
+          "cards": "Tarjetas",
+          "list": "Tabla"
+        },
+        "filteredTitle": "Sin resultados",
+        "filteredDescription": "Ninguna alerta coincide con la búsqueda y los filtros elegidos.",
+        "clearFilters": "Limpiar filtros",
+        "range": "Mostrando {{ from }}–{{ to }} de {{ total }} alertas",
+        "noun": "alertas",
+        "global": "Global",
+        "unnamedCourse": "Curso sin nombre",
+        "metric": "Valor registrado al dispararse:",
+        "duration": "Duración configurada:",
+        "minutes": "{{ count }} min",
+        "triggeredAt": "Disparada: {{ date }}",
+        "inactiveSince": "Inactiva desde: {{ date }}",
+        "notified": "Notificación enviada el {{ date }} a las {{ time }}",
+        "notify": "Notificar Alumnos",
+        "globalNoNotify": "Las alertas globales no se notifican a alumnos.",
+        "caption": "Alertas de monitoreo",
+        "columns": {
+          "indicator": "Indicador",
+          "course": "Curso",
+          "status": "Estado",
+          "value": "Valor al dispararse",
+          "triggeredAt": "Disparada",
+          "notification": "Notificación"
+        }
+      }
     },
     "reportBuilder": {
       "rowsNoun": "filas",
@@ -6784,6 +6938,8 @@
         "events": {
           "parameterChanged": "Cambio de parámetro",
           "parameterConfirmed": "Parámetro confirmado",
+          "parameterDefinitionCreated": "Alta de parámetro",
+          "systemSettingChanged": "Cambio de configuración del sistema",
           "adminAssigned": "Alta de administrador",
           "adminRevoked": "Baja de administrador",
           "accessApproved": "Acceso aprobado",
@@ -6825,7 +6981,27 @@
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
           "copied": "Copiado",
-          "unnamedPerson": "Usuario sin nombre"
+          "unnamedPerson": "Usuario sin nombre",
+          "viewChange": "Ver cambio",
+          "viewChangeOf": "Ver cambio de {{ name }}",
+          "createdFields": "Campos del nuevo registro: {{ count }}",
+          "changedFields": "Campos que cambiaron: {{ count }}",
+          "removedFields": "Campos quitados: {{ count }}",
+          "createdValue": "Nuevo: {{ value }}",
+          "removedValue": "Quitado: {{ value }}"
+        },
+        "diff": {
+          "caption": "Comparación antes y después",
+          "captionOf": "Comparación antes y después de {{ name }}",
+          "field": "Campo",
+          "before": "Antes",
+          "after": "Después",
+          "changed": "Cambió",
+          "newRecord": "— (nuevo registro)",
+          "removed": "— (quitado)",
+          "noDetail": "Esta entrada no trae el detalle del cambio.",
+          "reason": "Motivo:",
+          "close": "Cerrar"
         },
         "filters": {
           "label": "Filtros de la auditoría",
@@ -8206,6 +8382,10 @@
         "newAction": "Crear mi cuenta",
         "existingAction": "Ya tengo cuenta, continuar",
         "resumeAction": "Continuar mi registro"
+      },
+      "logoutConfirm": {
+        "title": "¿Cerrar sesión y continuar?",
+        "text": "Vamos a cerrar la sesión actual para que puedas abrir esta invitación con la otra cuenta."
       }
     },
     "register": {
@@ -8241,6 +8421,7 @@
       "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página.",
       "creatingAccount": "Creando cuenta",
       "createAccount": "Crear mi cuenta",
+      "emailNotWhitelisted": "Tu email no pertenece a un dominio habilitado. Podés registrarte con un email de: {{ domains }}.",
       "submitFailed": "No pudimos completar el registro. Probá de nuevo."
     },
     "verify": {
@@ -10367,7 +10548,9 @@
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
         "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV."
+        "import": "Error al importar archivo CSV.",
+        "reactivate": "No se pudo volver a activar al participante.",
+        "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
@@ -10376,8 +10559,14 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada."
-      }
+        "templateDownloaded": "Plantilla CSV descargada.",
+        "reactivated": "Participante vuelto a activar correctamente."
+      },
+      "reactivateTitle": "Volver a activar al participante",
+      "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
+      "confirmReactivate": "Confirmar reactivación",
+      "cancelReactivate": "Cancelar",
+      "retryReload": "Reintentar"
     },
     "participantsTable": {
       "aria": "Nómina de participantes",
@@ -10406,7 +10595,9 @@
         "PROFESSOR": "Profesor Titular/Adjunto",
         "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "GESTOR": "Gestor"
-      }
+      },
+      "reactivate": "Volver a activar participante",
+      "reactivateAria": "Volver a activar a {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",

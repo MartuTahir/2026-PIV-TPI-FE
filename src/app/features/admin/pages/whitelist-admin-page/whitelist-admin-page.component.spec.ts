@@ -215,6 +215,21 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(pagerButton('Página siguiente')!.disabled).toBe(false);
   });
 
+  it('hides the pager when exactly one page of emails is enabled', () => {
+    loadPage(0, PAGE_SIZE);
+    show('Habilitados');
+    expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
+    expect(status()).toBe('Página 1 de 1 · 10 emails');
+  });
+
+  it('shows the pager once there is one email more than a page holds', () => {
+    loadPage(0, PAGE_SIZE + 1);
+    show('Habilitados');
+    expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    expect(summary()).toBe('Mostrando 1–10 de 11 emails');
+  });
+
   it('counts each view next to its name', () => {
     loadPage(0);
     const labels = Array.from(compiled.querySelectorAll('generic-segmented button')).map(item =>

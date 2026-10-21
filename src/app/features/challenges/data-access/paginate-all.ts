@@ -1,12 +1,9 @@
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SpringPage } from '../../../core/pagination';
 
-interface CoursePage<T> {
-  content: T[];
-  page: number;
-  totalPages: number;
-}
+type CoursePage<T> = Pick<SpringPage<T>, 'content' | 'page' | 'totalPages'>;
 
 /**
  * Fetches every page of a Spring-style paginated Courses endpoint.

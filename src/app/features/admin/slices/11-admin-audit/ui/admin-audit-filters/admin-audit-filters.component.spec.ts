@@ -321,7 +321,7 @@ describe('AdminAuditFiltersComponent', () => {
       {
         resource: '',
         actorId: '',
-        eventType: 'PARAMETER_CHANGED,PARAMETER_CONFIRMED',
+        eventType: 'PARAMETER_CHANGED,PARAMETER_CONFIRMED,PARAMETER_DEFINITION_CREATED',
         entity: 'parameters',
         from: '',
         to: '',

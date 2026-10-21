@@ -15,12 +15,6 @@
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.html": {
     "table": 6
   },
-  "src/app/features/admin/slices/06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component.ts": {
-    "button": 1
-  },
-  "src/app/features/admin/slices/06-ingestion-monitor/ui/ingestion-summary-panel/ingestion-summary-panel.component.ts": {
-    "button": 1
-  },
   "src/app/features/admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.html": {
     "table": 1
   },
@@ -32,9 +26,6 @@
     "button": 1
   },
   "src/app/features/admin/slices/15-report-builder/ui/report-config-form/report-config-form.component.html": {
-    "input": 2
-  },
-  "src/app/features/admin/slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component.ts": {
     "input": 2
   },
   "src/app/features/admin/ui/otp-input/otp-input.html": {
@@ -140,7 +131,6 @@
     "input": 1
   },
   "src/app/features/profile/ui/profile-details-card/profile-details-card.component.html": {
-    "select": 2,
     "input": 3
   },
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
