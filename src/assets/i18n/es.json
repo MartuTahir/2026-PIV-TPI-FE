@@ -11190,7 +11190,7 @@
           "confirm": "Quitar"
         },
         "confirmRemove": {
-          "title": "Quitar estado",
+          "title": "Este estado tiene registros",
           "body": "Hay asistencias con este estado. Si lo quitás, desaparece de todas ellas. Si solo querés dejar de verlo, podés desactivarlo. ¿Seguro que querés quitarlo?",
           "confirm": "Quitar"
         },

@@ -11190,7 +11190,7 @@
           "confirm": "Remove"
         },
         "confirmRemove": {
-          "title": "Remove status",
+          "title": "This status has attendance records",
           "body": "There are attendances with this status. If you remove it, it disappears from all of them. If you only want to stop seeing it, you can deactivate it. Are you sure you want to remove it?",
           "confirm": "Remove"
         },
