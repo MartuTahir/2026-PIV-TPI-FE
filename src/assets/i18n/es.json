@@ -5771,8 +5771,8 @@
         "confirmDeactivateAria": "Confirmar desactivación del disparador",
         "confirmActivateAria": "Confirmar activación del disparador",
         "processing": "Procesando...",
-        "confirmDeactivate": "Confirmar Desactivación",
-        "confirmActivate": "Confirmar Activación"
+        "confirmDeactivate": "Confirmar desactivación",
+        "confirmActivate": "Confirmar activación"
       }
     },
     "alerts": {

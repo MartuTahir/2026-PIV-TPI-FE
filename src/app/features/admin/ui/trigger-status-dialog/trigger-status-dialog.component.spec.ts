@@ -100,7 +100,7 @@ describe('TriggerStatusDialogComponent', () => {
         .query(By.css('generic-textarea'))
         .triggerEventHandler('valueChange', 'Pausa por mantenimiento');
       Array.from(compiled.querySelectorAll<HTMLButtonElement>('generic-modal footer button'))
-        .find(button => button.textContent?.includes('Confirmar Desactivación'))
+        .find(button => button.textContent?.includes('Confirmar desactivación'))
         ?.click();
 
       expect(emittedReason).toBe('Pausa por mantenimiento');
@@ -168,7 +168,7 @@ describe('TriggerStatusDialogComponent', () => {
 
       // Confirming with no reason shows the error on the field
       Array.from(compiled.querySelectorAll<HTMLButtonElement>('generic-modal footer button'))
-        .find(button => button.textContent?.includes('Confirmar Desactivación'))
+        .find(button => button.textContent?.includes('Confirmar desactivación'))
         ?.click();
       fixture.detectChanges();
 

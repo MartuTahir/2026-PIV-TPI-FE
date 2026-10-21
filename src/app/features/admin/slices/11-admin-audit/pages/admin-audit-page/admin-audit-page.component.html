@@ -69,10 +69,12 @@
         [names]="personNames()"
         [resolving]="userLookup.pending()"
       />
+      <!-- The kit pager summary is plain text, so this hidden line is the only live announcement of
+           the range: it stays outside the pager branch so a page or filter change is always read. -->
+      <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
            summary left and the page numbers centred in one row, and stacks them only when its own
-           box is narrow. The summary is the page's own, since the backend may not send a total.
-           The range is read from one place only: the pager summary, or the hidden line without it. -->
+           box is narrow. The summary is the page's own, since the backend may not send a total. -->
       @if (pagerTotal() > pageSize) {
         <div class="pager-row">
           <generic-pagination
@@ -86,8 +88,6 @@
             (pageChange)="goToPage($event)"
           />
         </div>
-      } @else {
-        <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       }
     }
   }
