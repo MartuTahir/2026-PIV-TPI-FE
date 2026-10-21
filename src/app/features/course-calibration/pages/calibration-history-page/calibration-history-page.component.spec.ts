@@ -117,6 +117,17 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.filterOptions().find(option => option.value === 'PASSED')?.count).toBe(1);
   });
 
+  it('resets page to 0 and sends state to the server when filter changes', () => {
+    render(PAGE);
+    page.setPage(2);
+    expect(page.page()).toBe(2);
+
+    page.setFilter('FAILED');
+
+    expect(page.page()).toBe(0);
+    expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20, state: 'FAILED' });
+  });
+
   it('moves to another page of the history', () => {
     render(PAGE);
 
