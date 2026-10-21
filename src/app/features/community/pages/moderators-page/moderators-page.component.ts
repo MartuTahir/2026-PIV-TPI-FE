@@ -236,7 +236,6 @@ export class ModeratorsPageComponent {
   }
 
   private notify(key: string): void {
-    this.i18n.lang();
     this.toastIds.push(this.toast.success(this.i18n.t(key)));
   }
 }
