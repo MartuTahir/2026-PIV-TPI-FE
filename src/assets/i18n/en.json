@@ -16503,6 +16503,29 @@
         "errors": {
           "reasonRequired": "Write the reason for the revocation."
         }
+      },
+      "page": {
+        "title": "Moderators",
+        "subtitle": "Assign students as moderators of the cohort and review the assignment history.",
+        "assignButton": "Assign moderator",
+        "loading": "Loading the moderators of the cohort",
+        "loadError": {
+          "title": "We could not load the moderators"
+        },
+        "retry": "Try again",
+        "denied": {
+          "title": "You cannot manage moderators",
+          "description": "Only the teaching team of the cohort can assign and revoke moderators."
+        },
+        "permissionsError": {
+          "title": "We could not load your permissions in this cohort",
+          "description": "Without your permissions we cannot tell whether you can manage moderators. Try again in a few seconds."
+        },
+        "toast": {
+          "assigned": "Moderator assigned.",
+          "revoked": "Assignment revoked."
+        },
+        "entryLink": "Manage moderators"
       }
     },
     "title": "Community",
@@ -16764,7 +16787,38 @@
         "status": "The chosen status is not valid. Refresh the tray and try again.",
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
-        "search": "The search is not valid. Try other words."
+        "search": "The search is not valid. Try other words.",
+        "student": "Only students of this cohort can be assigned. Pick someone else from the list.",
+        "expiresAt": "The expiry must be a future date. Pick another date or time.",
+        "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "assign": {
+        "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before assigning the moderator. Sign in again to continue.",
+        "forbidden": "You can no longer assign moderators in this cohort. Go back to the tray or ask the teaching team.",
+        "notFound": "We could not find that student in this cohort. Reload the page and pick someone else.",
+        "conflict": "That student is already an active moderator. To change it, revoke the current assignment first.",
+        "readOnly": "The community is archived: moderators cannot be assigned.",
+        "invalid": "We could not assign the moderator with that data. Check the student, the reason and the expiry, and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and assign again.",
+        "unavailable": "The community service is not available right now and nobody was assigned. Try again in a few minutes.",
+        "server": "The server had a problem and nobody was assigned. Try again in a while.",
+        "contract": "This version of the app cannot assign moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped assigning the moderator. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "revoke": {
+        "offline": "We could not revoke the assignment: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before revoking the assignment. Sign in again to continue.",
+        "forbidden": "You can no longer revoke moderators in this cohort. Go back to the tray or ask the teaching team.",
+        "notFound": "That assignment is no longer active, so there is nothing to revoke. Close this notice and reload the page.",
+        "conflict": "Someone else already changed this assignment. Reload the page to see the outcome.",
+        "readOnly": "The community is archived: moderators cannot be revoked.",
+        "invalid": "We could not revoke the assignment with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and revoke again.",
+        "unavailable": "The community service is not available right now and the assignment is still active. Try again in a few minutes.",
+        "server": "The server had a problem and the assignment is still active. Try again in a while.",
+        "contract": "This version of the app cannot revoke moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped revoking the assignment. Reload the page and try again; if it keeps happening, tell the team."
       }
     }
   },
