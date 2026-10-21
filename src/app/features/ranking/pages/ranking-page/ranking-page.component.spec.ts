@@ -329,6 +329,20 @@ describe('RankingPageComponent', () => {
       expect(new Set(aliases).size).toBe(aliases.length);
     });
 
+    it('gives each row of a shared position its own name', () => {
+      const me = row(1, { xpTotal: 400 });
+      // Three rows tied on position 3, as the backend sends a shared position.
+      const tied = (): RankingAnonRow => anon(3, { xpTotal: 0, tiebreak: 'shared' });
+      const el = student({ me, list: [me, anon(2, { xpTotal: 300 }), tied(), tied(), tied()] });
+      const others = [...el.querySelectorAll('tbody tr:not(.zone):not(.me)')];
+
+      expect(others).toHaveLength(4);
+      // Named by their place in the list (2..5), so each tied row has a name of its own.
+      const aliases = [2, 3, 4, 5].map(place => anonymousAlias('c-1', place, 'es')!);
+      expect(new Set(aliases).size).toBe(4);
+      others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
+    });
+
     it('tells the XP missing to enter the promotion zone, or that the tiebreak decides', () => {
       const cutoff = anon(3, { xpTotal: 900, zone: 'p90' });
       const behind = row(6, { xpTotal: 750 });

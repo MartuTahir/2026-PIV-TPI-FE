@@ -130,16 +130,17 @@ function hash(text: string): number {
 
 /**
  * Name of an anonymous row (RF-RNK-03), like the animals of a shared document: "Lambda veloz".
- * It depends only on the course and the position, the same data the row already shows, so it
- * reveals nothing about who is behind it. Within a course no two positions share a name: the
- * stride is odd and the pool a power of two, so positions 1..512 land on different pairs.
+ * It depends only on the course and the place of the row in the list (1, 2, 3...), not on the
+ * position: tied rows share a position, and each one still needs its own name. Nothing of it tells
+ * who is behind the row. Within a course no two places share a name: the stride is odd and the
+ * pool a power of two, so places 1..512 land on different pairs.
  * Returns null past the pool, and the caller keeps the backend's pseudonym.
  */
-export function anonymousAlias(courseId: string, position: number, lang: LangCode): string | null {
-  if (position < 1 || position > POOL) return null;
+export function anonymousAlias(courseId: string, place: number, lang: LangCode): string | null {
+  if (place < 1 || place > POOL) return null;
   const seed = hash(courseId);
   const stride = (seed >>> 9) | 1;
-  const index = (seed + (position - 1) * stride) % POOL;
+  const index = (seed + (place - 1) * stride) % POOL;
   const nouns = NOUNS[lang];
   const noun = nouns[index % nouns.length];
   const adjective = ADJECTIVES[lang][Math.floor(index / nouns.length)];

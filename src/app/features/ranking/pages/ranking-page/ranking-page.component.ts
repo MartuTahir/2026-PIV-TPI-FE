@@ -763,11 +763,12 @@ export class RankingPageComponent {
     const all =
       v.role === 'TEACHER'
         ? v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false))
-        : v.list.map(r => {
+        : v.list.map((r, index) => {
             // The own row shows the translated "you" in the template, never a name.
             if ('name' in r) return this.toLine(r, '', true);
-            // The others get a programming name; the row carries it too, for the detail.
-            const pseudonym = anonymousAlias(courseId, r.position, lang) ?? r.pseudonym;
+            // The others get a programming name by their place in the list, so tied rows (same
+            // position) still get one each; the row carries it too, for the detail.
+            const pseudonym = anonymousAlias(courseId, index + 1, lang) ?? r.pseudonym;
             return this.toLine({ ...r, pseudonym }, pseudonym, false);
           });
     // Group by zone so each header shows once; the sort is stable, so order holds inside a zone.
