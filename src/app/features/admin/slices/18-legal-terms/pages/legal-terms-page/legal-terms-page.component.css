@@ -9,7 +9,8 @@
   font-size: var(--fs-ui);
 }
 
-/* The title and the actions share a row, centred on each other; the lead goes under both. */
+/* The title and the actions share a row, on one baseline (the text of the buttons on the line
+   of the title); the lead goes under both. */
 .page-head {
   display: grid;
   gap: var(--space-1);
@@ -17,7 +18,7 @@
 
 .title-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
@@ -29,7 +30,7 @@
 
 .head-actions {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
 }
 
