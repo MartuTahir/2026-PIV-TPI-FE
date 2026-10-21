@@ -9,10 +9,12 @@
         <li class="attachment-item">
           <div class="item-main">
             <div class="item-preview" aria-hidden="true">
-              @if (isImage(attachment) && attachment.url && !hasImageError(attachment.id)) {
+              @if (
+                isImage(attachment) && previewUrl(attachment.id) && !hasImageError(attachment.id)
+              ) {
                 <img
                   class="item-thumbnail"
-                  [src]="attachment.url"
+                  [src]="previewUrl(attachment.id)!"
                   [alt]="displayName(attachment)"
                   (error)="onImageError(attachment.id)"
                 />

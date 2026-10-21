@@ -40,6 +40,9 @@ export class PostAttachmentsComponent {
   /** Whether the post is locked. */
   readonly isLocked = input<boolean>(false);
 
+  /** Map of signed preview URLs for image attachments, keyed by attachment ID. */
+  readonly previewUrls = input<Map<string, string>>(new Map());
+
   /** Emits when the user clicks download for an attachment. */
   readonly downloadRequested = output<PostAttachment>();
 
@@ -56,8 +59,12 @@ export class PostAttachmentsComponent {
   readonly failedImageIds = signal<Set<string>>(new Set());
 
   /**
-   * Resolves the display filename from either filename or legacy fileName property.
+   * Resolves the display filename from the attachment filename property.
    */
+  previewUrl(id: string): string | undefined {
+    return this.previewUrls().get(id);
+  }
+
   displayName(attachment: PostAttachment): string {
     return getAttachmentDisplayName(attachment);
   }

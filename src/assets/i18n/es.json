@@ -16613,6 +16613,16 @@
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
         "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      },
+      "answers": {
+        "title": "Respuestas de la comunidad",
+        "step1": "Acá se listan todas las respuestas ordenadas por votos y relevancia.",
+        "step2": "El autor de la pregunta o un docente pueden marcar la respuesta que resuelve la duda."
+      },
+      "yourAnswer": {
+        "title": "Cómo responder",
+        "step1": "Escribí tu respuesta de forma clara y respetuosa.",
+        "step2": "Podés incluir explicaciones detalladas y fragmentos de código para ayudar a tus compañeros."
       }
     },
     "moderation": {
@@ -16883,8 +16893,16 @@
       },
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
-        "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde."
-      }
+        "acceptFailed": "No se pudo actualizar el estado de solución. Intenta de nuevo más tarde.",
+        "locked": "Esta publicación está cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "accessDenied": "No tenés permisos para realizar esta acción.",
+        "notAuthor": "Solo el autor de la pregunta o un docente pueden aceptar una solución."
+      },
+      "report": "Reportar",
+      "reportSent": "Reporte enviado para moderación.",
+      "loadMore": "Cargar más respuestas",
+      "loadingMore": "Cargando más respuestas..."
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -16895,7 +16913,10 @@
       "errors": {
         "selfVote": "No podés votar tu propio contenido.",
         "locked": "Esta publicación está cerrada y no acepta votos.",
-        "generic": "No se pudo registrar tu voto. Intenta de nuevo más tarde."
+        "generic": "No se pudo registrar tu voto. Intenta de nuevo más tarde.",
+        "conflict": "Esta publicación se encuentra cerrada.",
+        "readOnly": "La comunidad se encuentra en modo solo lectura.",
+        "forbidden": "No tenés permiso para votar en esta cohorte."
       }
     }
   },

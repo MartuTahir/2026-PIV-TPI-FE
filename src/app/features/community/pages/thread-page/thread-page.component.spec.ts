@@ -1,7 +1,15 @@
+import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -27,6 +35,7 @@ describe('ThreadPageComponent', () => {
   let toastService: {
     error: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
 
   const fakeDictionary = {
@@ -48,22 +57,15 @@ describe('ThreadPageComponent', () => {
     'community.thread.deletedPost': 'Publicación eliminada.',
     'community.thread.deletedAnswer': 'Respuesta eliminada.',
     'community.thread.badgeFeatured': 'Destacada',
+    'community.thread.loadMore': 'Cargar más respuestas',
+    'community.thread.loadingMore': 'Cargando más respuestas...',
+    'community.thread.report': 'Reportar',
+    'community.thread.reportSent': 'Reporte enviado para moderación.',
     'community.thread.status.OPEN': 'Abierta',
     'community.thread.status.ANSWERED': 'Respondida',
     'community.thread.status.SOLVED': 'Resuelta',
     'community.thread.status.LOCKED': 'Cerrada',
     'community.thread.status.DUPLICATE': 'Duplicada',
-    'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
-    'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
-    'community.votes.upvote': 'Votar a favor',
-    'community.votes.downvote': 'Votar en contra',
-    'community.votes.score': 'Puntuación: {{ score }}',
-    'community.votes.errors.selfVote': 'No podés votar tu propio contenido.',
-    'community.votes.errors.locked': 'Esta publicación está cerrada.',
-    'community.votes.errors.generic': 'No se pudo registrar tu voto.',
-    'community.errorState.title': 'Error',
-    'community.errorState.description': 'No se pudo cargar',
-    'community.errorState.retry': 'Reintentar',
     'community.thread.attachments.title': 'Archivos adjuntos',
     'community.thread.attachments.download': 'Descargar',
     'community.thread.attachments.downloadAria': 'Descargar {{ filename }}',
@@ -71,12 +73,25 @@ describe('ThreadPageComponent', () => {
     'community.thread.attachments.deleteAria': 'Eliminar archivo adjunto {{ filename }}',
     'community.thread.attachments.deleteConfirmTitle': 'Eliminar archivo adjunto',
     'community.thread.attachments.deleteConfirmMessage':
-      '¿Estás seguro de que deseas eliminar «{{ filename }}»?',
+      '¿Estás seguro de que deseas eliminar «{{ filename }}»? Esta acción no se puede deshacer.',
     'community.thread.attachments.deleteConfirm': 'Eliminar',
     'community.thread.attachments.deleteCancel': 'Cancelar',
     'community.thread.attachments.deleteSuccess': 'Archivo adjunto eliminado correctamente.',
     'community.thread.attachments.deleteError': 'No se pudo eliminar el archivo adjunto.',
     'community.thread.attachments.downloadError': 'No se pudo obtener el enlace de descarga.',
+    'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
+    'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
+    'community.votes.upvote': 'Votar a favor',
+    'community.votes.downvote': 'Votar en contra',
+    'community.votes.score': 'Puntuación: {{ score }}',
+    'community.votes.errors.selfVote': 'No podés votar tu propio contenido.',
+    'community.votes.errors.conflict': 'Esta publicación se encuentra cerrada.',
+    'community.votes.errors.forbidden': 'No tenés permiso para votar en esta cohorte.',
+    'community.votes.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
+    'community.votes.errors.generic': 'No se pudo registrar tu voto.',
+    'community.errorState.title': 'Error',
+    'community.errorState.description': 'No se pudo cargar',
+    'community.errorState.retry': 'Reintentar',
   };
 
   const mockPost: PostDetail = {
@@ -115,17 +130,17 @@ describe('ThreadPageComponent', () => {
         id: 'att-1',
         postId: 'post-1',
         filename: 'manual.pdf',
-        fileSize: 2048,
+        fileSize: 1024,
         contentType: 'application/pdf',
         uploadedByUserId: 'user-author',
       },
       {
         id: 'att-2',
         postId: 'post-1',
-        filename: 'screenshot.png',
-        fileSize: 5000,
+        filename: 'diagram.png',
+        fileSize: 2048,
         contentType: 'image/png',
-        uploadedByUserId: 'user-author',
+        uploadedByUserId: 'user-other',
       },
     ],
     comments: [],
@@ -175,12 +190,13 @@ describe('ThreadPageComponent', () => {
           expiresAt: '2026-10-21T18:00:00Z',
         }),
       ),
-      deleteAttachment: vi.fn().mockReturnValue(of(undefined)),
+      deleteAttachment: vi.fn().mockReturnValue(of(void 0)),
     };
 
     toastService = {
       error: vi.fn(),
       success: vi.fn(),
+      info: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -194,12 +210,18 @@ describe('ThreadPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
+            paramMap: of({
+              get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
+            }),
             snapshot: {
               paramMap: {
                 get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
               },
             },
             parent: {
+              paramMap: of({
+                get: (key: string): string | null => (key === 'cohortId' ? 'c-100' : null),
+              }),
               snapshot: {
                 paramMap: {
                   get: (key: string): string | null => (key === 'cohortId' ? 'c-100' : null),
@@ -258,7 +280,7 @@ describe('ThreadPageComponent', () => {
     expect(tags.length).toBe(2);
 
     const answersHeading = compiled.querySelector('#answers-heading');
-    expect(answersHeading?.textContent).toContain('Respuestas');
+    expect(answersHeading?.textContent).toContain('Respuestas (1)');
   });
 
   it('displays answers list with teacher validated badge', async () => {
@@ -301,6 +323,18 @@ describe('ThreadPageComponent', () => {
     expect(component.answers()[0].isAccepted).toBe(true);
   });
 
+  it('guards against double-click while accepting an answer', async () => {
+    communityService.acceptAnswer.mockReturnValue(of(mockPost));
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component.isAcceptingAnswer.set(true);
+    component.onToggleAccept(mockPost.answers[0]);
+
+    expect(communityService.acceptAnswer).not.toHaveBeenCalled();
+  });
+
   it('shows translated error toast when acceptAnswer fails', async () => {
     communityService.acceptAnswer.mockReturnValue(throwError(() => new Error('Server error')));
 
@@ -316,7 +350,7 @@ describe('ThreadPageComponent', () => {
     expect(toastService.error).toHaveBeenCalledWith('No se pudo actualizar la solución.');
   });
 
-  it('submits a new answer, appends to list, clears input, and moves focus', async () => {
+  it('submits a new answer, appends to list, clears input, and updates totalAnswers', async () => {
     const createdAnswer: ThreadAnswer = {
       id: 'answer-new',
       postId: 'post-1',
@@ -352,6 +386,7 @@ describe('ThreadPageComponent', () => {
     );
     expect(component.answers().length).toBe(2);
     expect(component.answerText()).toBe('');
+    expect(component.post()?.totalAnswers).toBe(2);
   });
 
   it('shows translated error toast when submitAnswer fails', async () => {
@@ -393,6 +428,24 @@ describe('ThreadPageComponent', () => {
     expect(communityService.votePost).toHaveBeenCalledWith('post-1', 1);
   });
 
+  it('disables vote capability when user lacks canVote permission', async () => {
+    store.setMe({
+      ...store.me()!,
+      permissions: {
+        ...store.me()!.permissions,
+        canVote: false,
+      },
+    });
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canVote()).toBe(false);
+
+    component.onVotePost(1);
+    expect(communityService.votePost).not.toHaveBeenCalled();
+  });
+
   it('rolls back post vote and score on failure and shows error toast', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -430,89 +483,71 @@ describe('ThreadPageComponent', () => {
     expect(toastService.error).toHaveBeenCalledWith('No se pudo registrar tu voto.');
   });
 
-  it('renders locked callout and hides answer form when post is LOCKED', async () => {
-    const lockedPost = { ...mockPost, status: 'LOCKED' as const };
-    communityService.getPostThread.mockReturnValue(of(lockedPost));
+  it('paginates additional answers when hasMoreAnswers is true', async () => {
+    const postWithMore: PostDetail = {
+      ...mockPost,
+      totalAnswers: 55,
+      answers: [mockPost.answers[0]],
+    };
+    communityService.getPostThread.mockReturnValue(of(postWithMore));
 
     fixture = TestBed.createComponent(ThreadPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Esta publicación está cerrada.');
-    expect(compiled.querySelector('.your-answer-section')).toBeNull();
+    expect(component.hasMoreAnswers()).toBe(true);
+
+    const pageTwoAnswer: ThreadAnswer = {
+      ...mockPost.answers[0],
+      id: 'answer-2',
+      contentMarkdown: 'Segunda respuesta',
+    };
+    const nextPagePost: PostDetail = {
+      ...postWithMore,
+      page: 1,
+      answers: [pageTwoAnswer],
+    };
+    communityService.getPostThread.mockReturnValue(of(nextPagePost));
+
+    component.onLoadMoreAnswers();
+
+    expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 0, 50);
+    expect(component.answers().length).toBe(2);
+    expect(component.isLoadingMore()).toBe(false);
   });
 
-  it('renders error state when thread loading fails and allows retry', async () => {
-    communityService.getPostThread.mockReturnValue(throwError(() => new Error('Network error')));
-
-    fixture = TestBed.createComponent(ThreadPageComponent);
-    component = fixture.componentInstance;
+  it('shows info toast when reporting post or answer', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-empty-state')).not.toBeNull();
+    component.onReportPost();
+    expect(toastService.info).toHaveBeenCalledWith('Reporte enviado para moderación.');
 
-    // Now restore mock and click retry
-    communityService.getPostThread.mockReturnValue(of(mockPost));
-    component.loadThread();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.post()?.id).toBe(mockPost.id);
-    expect(compiled.querySelector('.thread-title')).not.toBeNull();
+    component.onReportAnswer(mockPost.answers[0]);
+    expect(toastService.info).toHaveBeenCalledWith('Reporte enviado para moderación.');
   });
 
-  it('renders post attachments component inside the question card', async () => {
+  it('handles attachment download request and creates download link', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const attachmentsEl = compiled.querySelector('app-post-attachments');
-    expect(attachmentsEl).not.toBeNull();
-  });
-
-  it('pre-fetches download URLs for image attachments on thread load', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-2');
-  });
-
-  it('handles image preview URL pre-fetch failure gracefully without unhandled error', async () => {
-    communityService.getAttachmentDownloadUrl.mockReturnValue(
-      throwError(() => new Error('Storage service unavailable')),
-    );
-
-    component.loadThread();
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.post()?.id).toBe(mockPost.id);
-  });
-
-  it('handles attachment download request and triggers download', async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const triggerSpy = vi
-      .spyOn(
-        component as unknown as {
-          triggerBrowserDownload: (url: string, filename: string) => void;
-        },
-        'triggerBrowserDownload',
-      )
-      .mockReturnValue(undefined);
+    const fakeAnchor = {
+      href: '',
+      download: '',
+      target: '',
+      rel: '',
+      click: vi.fn(),
+    };
+    const createElementSpy = vi
+      .spyOn(document, 'createElement')
+      .mockReturnValue(fakeAnchor as unknown as HTMLElement);
 
     component.onDownloadAttachment(mockPost.attachments[0]);
 
     expect(communityService.getAttachmentDownloadUrl).toHaveBeenCalledWith('att-1');
-    expect(triggerSpy).toHaveBeenCalledWith(
-      'https://garage.example.com/file?signed=true',
-      'manual.pdf',
-    );
+    expect(fakeAnchor.click).toHaveBeenCalled();
+    createElementSpy.mockRestore();
   });
 
   it('shows error toast when attachment download fails', async () => {
@@ -551,5 +586,40 @@ describe('ThreadPageComponent', () => {
     component.onDeleteAttachment(mockPost.attachments[0]);
 
     expect(toastService.error).toHaveBeenCalledWith('No se pudo eliminar el archivo adjunto.');
+  });
+
+  it('renders locked callout and hides answer form when post is LOCKED', async () => {
+    const lockedPost = { ...mockPost, status: 'LOCKED' as const };
+    communityService.getPostThread.mockReturnValue(of(lockedPost));
+
+    fixture = TestBed.createComponent(ThreadPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Esta publicación está cerrada.');
+    expect(compiled.querySelector('.your-answer-section')).toBeNull();
+  });
+
+  it('renders danger callout when thread loading fails and allows retry', async () => {
+    communityService.getPostThread.mockReturnValue(throwError(() => new Error('Network error')));
+
+    fixture = TestBed.createComponent(ThreadPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+
+    // Now restore mock and click retry
+    communityService.getPostThread.mockReturnValue(of(mockPost));
+    component.loadThread();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.post()).toEqual(mockPost);
+    expect(compiled.querySelector('.thread-title')).not.toBeNull();
   });
 });

@@ -16613,6 +16613,16 @@
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
         "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      },
+      "answers": {
+        "title": "Community answers",
+        "step1": "All answers are listed here sorted by score and relevance.",
+        "step2": "The question author or a teacher can mark the answer that solves the issue."
+      },
+      "yourAnswer": {
+        "title": "How to answer",
+        "step1": "Write your answer clearly and respectfully.",
+        "step2": "You can include detailed explanations and code snippets to help your peers."
       }
     },
     "moderation": {
@@ -16883,8 +16893,16 @@
       },
       "errors": {
         "submitFailed": "Could not post your answer. Please try again later.",
-        "acceptFailed": "Could not update the solution status. Please try again later."
-      }
+        "acceptFailed": "Could not update the solution status. Please try again later.",
+        "locked": "This post is locked.",
+        "readOnly": "The community is in read-only mode.",
+        "accessDenied": "You do not have permission to perform this action.",
+        "notAuthor": "Only the question author or a teacher can accept a solution."
+      },
+      "report": "Report",
+      "reportSent": "Report sent for moderation.",
+      "loadMore": "Load more answers",
+      "loadingMore": "Loading more answers..."
     },
     "votes": {
       "upvote": "Upvote",
@@ -16895,7 +16913,10 @@
       "errors": {
         "selfVote": "You cannot vote on your own content.",
         "locked": "This post is locked and does not accept votes.",
-        "generic": "Could not register your vote. Please try again later."
+        "generic": "Could not register your vote. Please try again later.",
+        "conflict": "This post is locked.",
+        "readOnly": "The community is in read-only mode.",
+        "forbidden": "You do not have permission to vote in this cohort."
       }
     }
   },

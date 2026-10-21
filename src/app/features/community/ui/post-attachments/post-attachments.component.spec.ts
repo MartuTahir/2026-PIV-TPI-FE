@@ -30,7 +30,6 @@ describe('PostAttachmentsComponent', () => {
       fileSize: 2048,
       contentType: 'image/png',
       uploadedByUserId: 'user-1',
-      url: 'https://garage.example.com/diagram.png',
     },
     {
       id: 'att-2',
@@ -59,6 +58,10 @@ describe('PostAttachmentsComponent', () => {
     fixture = TestBed.createComponent(PostAttachmentsComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('attachments', sampleAttachments);
+    fixture.componentRef.setInput(
+      'previewUrls',
+      new Map([['att-1', 'https://garage.example.com/diagram.png']]),
+    );
     fixture.componentRef.setInput('currentUserId', 'user-1');
     fixture.componentRef.setInput('isReadOnly', false);
     fixture.componentRef.setInput('isLocked', false);

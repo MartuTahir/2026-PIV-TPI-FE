@@ -17,11 +17,13 @@
 
   <span
     class="community-vote-score"
+    role="status"
+    aria-live="polite"
     [class.is-upvoted]="myVote() === 1"
     [class.is-downvoted]="myVote() === -1"
-    [attr.aria-label]="'community.votes.score' | t: { score: score() }"
   >
-    {{ score() }}
+    <span class="tpi-sr-only">{{ 'community.votes.score' | t: { score: score() } }}</span>
+    <span aria-hidden="true">{{ score() }}</span>
   </span>
 
   <button

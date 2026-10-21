@@ -106,12 +106,10 @@ export interface PostAttachment {
   id: string;
   postId?: string;
   filename: string;
-  fileName?: string;
   fileSize: number;
   contentType: string;
   uploadedByUserId: string;
   createdAt?: string;
-  url?: string;
 }
 
 export interface AttachmentDownloadUrl {
@@ -120,10 +118,10 @@ export interface AttachmentDownloadUrl {
 }
 
 /**
- * Resolves the display filename from either filename or legacy fileName property.
+ * Resolves the display filename from the attachment filename property.
  */
 export function getAttachmentDisplayName(attachment: PostAttachment): string {
-  return attachment.filename ?? attachment.fileName ?? 'file';
+  return attachment.filename || 'file';
 }
 
 /**
