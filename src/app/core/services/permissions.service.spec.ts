@@ -149,7 +149,7 @@ describe('PermissionsService · resource-level rules', () => {
     expect(permissionsFor('GESTOR').assignableRoles()).not.toContain('ADMIN');
   });
 
-  it('keeps user management limited to ADMIN/GESTOR even when another role has read permission', () => {
+  it('does not grant user management from a read-only permission', () => {
     expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('manageUsers')).toBe(
       false,
     );
@@ -157,6 +157,22 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('grants user management to a GESTOR with the write permission', () => {
     expect(permissionsFor('GESTOR', 'ready', ['users.users.write']).can('manageUsers')).toBe(true);
+  });
+
+  it('grants user management to any role with the write permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.write']).can('manageUsers')).toBe(
+      true,
+    );
+  });
+
+  it('denies Backoffice entry to an ADMIN when a ready policy has no grant', () => {
+    expect(permissionsFor('ADMIN', 'ready').can('openBackoffice')).toBe(false);
+  });
+
+  it('grants Backoffice entry to any role with a read permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('openBackoffice')).toBe(
+      true,
+    );
   });
 
   it('grants the read-only staff directory to any role with the catalogue permission', () => {

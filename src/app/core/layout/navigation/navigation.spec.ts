@@ -77,6 +77,13 @@ describe('shell navigation', () => {
     expect(professor.secondary.map(item => item.path)).toContain('/admin/users');
   });
 
+  it('hides Backoffice navigation from an ADMIN when a ready policy denies entry', () => {
+    const admin = navigationForRole('ADMIN', () => false);
+
+    expect(admin.primary.map(item => item.path)).toEqual(['/dashboard', '/courses']);
+    expect(admin.secondary).toEqual([]);
+  });
+
   it('keeps every route of a role reachable only once', () => {
     for (const navigation of Object.values(NAVIGATION_BY_ROLE)) {
       const paths = [...navigation.primary, ...navigation.secondary].map(item => item.path);

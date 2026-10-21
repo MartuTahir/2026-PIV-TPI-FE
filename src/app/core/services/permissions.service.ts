@@ -176,13 +176,11 @@ export class PermissionsService {
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
     if (isPlatformCapability && this.tokenStore.organizationId() !== null) return false;
     if (capability === 'openBackoffice') {
-      return (
-        this.tokenStore.hasAnyRole(RULES.openBackoffice) ||
-        BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission))
-      );
+      if (this.capabilities.state() === 'ready') {
+        return BACKOFFICE_ENTRY_PERMISSIONS.some(permission => this.capabilities.has(permission));
+      }
+      return this.tokenStore.hasAnyRole(RULES.openBackoffice);
     }
-    if (capability === 'manageUsers' && !this.tokenStore.hasAnyRole(RULES.manageUsers))
-      return false;
     if (permissions && this.capabilities.state() === 'ready') {
       return permissions.some(permission => this.capabilities.has(permission));
     }

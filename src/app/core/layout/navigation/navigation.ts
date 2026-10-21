@@ -159,7 +159,11 @@ export function navigationForRole(
   role: Role,
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
-  if (role === 'ADMIN' || role === 'GESTOR') return backofficeNavigation(can);
+  if (role === 'ADMIN' || role === 'GESTOR') {
+    return can('openBackoffice')
+      ? backofficeNavigation(can)
+      : { primary: [dashboard, courses], secondary: [] };
+  }
   const granted = can('openBackoffice') ? backofficeGroupItems(can) : [];
   const base = NAVIGATION_BY_ROLE[role];
   return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;
