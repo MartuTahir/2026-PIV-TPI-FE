@@ -81,6 +81,22 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.section-index').trim()).toBe('01');
   });
 
+  it('frames the unit with the kit card, which changes its look with the appearance', () => {
+    fixture.detectChanges();
+    const card = host().querySelector('article.section-card');
+
+    expect(card?.classList).toContain('tpi-card');
+    expect(card?.classList).toContain('tpi-studs');
+  });
+
+  it('frames a locked unit of the student view with the same kit card', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, accessState: 'LOCKED' });
+    fixture.detectChanges();
+
+    expect(host().querySelector('article.section-card')?.classList).toContain('tpi-card');
+  });
+
   it('shows the visibility of the section and its subsections by default', () => {
     fixture.componentRef.setInput('subsections', [{ ...SUBSECTION, isVisible: false }]);
     fixture.componentInstance.sectionExpanded.set(true);

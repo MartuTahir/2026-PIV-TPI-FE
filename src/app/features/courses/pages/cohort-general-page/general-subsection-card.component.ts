@@ -173,11 +173,12 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     }
 
     .subsection-card {
+      /* Follows the appearance like the unit around it: square in arcade, rounded in sober. */
       display: grid;
       gap: 0.65rem;
       padding: 0.95rem 1rem;
       border: 1px solid var(--tpi-border);
-      border-radius: 8px;
+      border-radius: var(--radius-card);
       background: color-mix(in srgb, var(--tpi-text) 3%, var(--tpi-surface));
       border-left: 3px solid
         color-mix(in srgb, var(--tpi-primary) calc(100% - (var(--depth, 2) - 2) * 15%), transparent);
@@ -200,7 +201,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
       place-items: center;
       width: 2rem;
       height: 2rem;
-      border-radius: 6px;
+      border-radius: var(--radius-control);
       color: var(--tpi-primary);
       background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
       flex-shrink: 0;
@@ -236,7 +237,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
     .section-restrictions {
       margin-top: 0.5rem;
       padding: 0.5rem 0.75rem;
-      border-radius: 6px;
+      border-radius: var(--radius-control);
       background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 10%, transparent);
       border: 1px solid color-mix(in srgb, var(--tpi-warning, #f59e0b) 25%, transparent);
     }
