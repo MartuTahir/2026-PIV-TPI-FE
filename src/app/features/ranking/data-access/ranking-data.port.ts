@@ -24,7 +24,7 @@ export class RankingLoadError extends Error {
  * and the adapter (Phases 0-2) or the BFF (Phase 3) returns it already filtered by the token.
  *
  * Switching implementation is one line in `ranking.providers.ts`:
- *   { provide: RankingDataPort, useClass: HttpRankingAdapter }  // or InMemoryRankingAdapter
+ *   { provide: RankingDataPort, useClass: HttpRankingAdapter }
  */
 export abstract class RankingDataPort {
   /**

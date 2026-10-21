@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RankingRow } from '../../data-access/ranking.models';
-import { avatarConfigMock, CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
+import { placeholderAvatar } from '../../data-access/placeholder-avatar';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge, StudentBadges } from '../../../roadmap/data-access/badges/badges.models';
 import { RankingDetailComponent } from './ranking-detail.component';
@@ -46,7 +46,7 @@ describe('RankingDetailComponent', () => {
     fileNumber: '12345',
     position: 1,
     xpTotal: 1450,
-    avatar: avatarConfigMock('student-1'),
+    avatar: placeholderAvatar('student-1'),
     badges: 1,
     lives: 3,
     coins: 120,
@@ -132,17 +132,17 @@ describe('RankingDetailComponent', () => {
     expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
   });
 
-  it('identifies the logged-in student and fetches their badges, and not CURRENT_STUDENT_ID when they differ (T-14.3)', () => {
+  it('identifies the logged-in student and fetches their badges, and not those of the row of another student (T-14.3)', () => {
     currentUserSignal.set({ ...currentUserSignal()!, id: 'student-logged-in', role: 'student' });
     badgesDataMock.getStudentBadges.mockClear();
 
-    const mockSeedRow: RankingRow = {
+    const otherRow: RankingRow = {
       ...MOCK_ROW,
-      studentId: CURRENT_STUDENT_ID,
+      studentId: 'another-student',
     };
 
     const newFixture = TestBed.createComponent(RankingDetailComponent);
-    newFixture.componentRef.setInput('row', mockSeedRow);
+    newFixture.componentRef.setInput('row', otherRow);
     newFixture.componentRef.setInput('total', 30);
     newFixture.detectChanges();
 

@@ -142,9 +142,8 @@ export class RankingDetailComponent {
     if (!courseId || !f || !this.canSeeBadges()) {
       return null;
     }
-    // Own row: the session id (the fixture id may differ). Staff: the id of the row they opened.
-    const studentId = this.isMe() ? (this.auth.currentUser()?.id ?? f.studentId) : f.studentId;
-    return { courseId, studentId };
+    // `isMe` already matched the row with the session, so its id serves for both own and staff.
+    return { courseId, studentId: f.studentId };
   });
 
   protected readonly reloadCount = signal(0);
