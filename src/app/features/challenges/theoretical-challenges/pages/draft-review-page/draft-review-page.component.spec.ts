@@ -326,6 +326,12 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       { generationRequestId: 'req-1', position: 2, courseCohortId: 'cohort-1' },
       { generationRequestId: 'req-1', position: 3, courseCohortId: 'cohort-1' },
     ]);
+    // HU111: the bank answers 400 course_mismatch when the query and the origin name other cohorts.
+    expect(importItem.mock.calls.map(call => call[1] as unknown)).toEqual([
+      'cohort-1',
+      'cohort-1',
+      'cohort-1',
+    ]);
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
     expect(text(fixture)).toContain(

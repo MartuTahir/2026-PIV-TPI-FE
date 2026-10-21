@@ -234,7 +234,12 @@ export const followedStatusMessage = (
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
             @if (followedRequest(); as request) {
-              <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status] | t">
+              <!-- Not live: #followed-status already announces this message. -->
+              <generic-callout
+                [tone]="followedTone()"
+                [title]="statusLabels[request.status] | t"
+                [live]="false"
+              >
                 <p>{{ followedMessage() }}</p>
                 @if (request.status === 'READY') {
                   <generic-button action variant="primary" (click)="review(request)">
@@ -740,11 +745,18 @@ export class QuestionGeneratorPageComponent {
     this.submitting.set(true);
     this.submitError.set(null);
     this.retryError.set(null);
+    // Each flow only drops its own key: the other one may belong to a send whose answer was lost.
+    const forget = (): void => {
+      if (origin === 'retry') {
+        this.retryAttempt = null;
+      } else {
+        this.submission = null;
+      }
+    };
     this.generator.createRequest(cohortId, payload, key).subscribe({
       next: request => {
         this.submitting.set(false);
-        this.submission = null;
-        this.retryAttempt = null;
+        forget();
         this.attempted.set(false);
         this.adjustment.set(null);
         this.follow(request);
@@ -767,8 +779,7 @@ export class QuestionGeneratorPageComponent {
         // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
         // A rejected retry (400) created nothing and sends the same body, so it also starts over.
         if (status === 422 || (origin === 'retry' && status === 400)) {
-          this.submission = null;
-          this.retryAttempt = null;
+          forget();
         }
       },
     });

@@ -235,6 +235,15 @@ describe('toRetryPayload (HU92 CA4, from the parameters the service returns)', (
     expect(toRetryPayload(failed({ parameters: undefined }))).toBeUndefined();
   });
 
+  it.each(['typePercent', 'difficultyPercent'] as const)(
+    'has nothing to send when the parameters lack %s, instead of an empty split',
+    missing => {
+      const incomplete: GenerationRequestParameters = { ...parameters, [missing]: undefined };
+
+      expect(toRetryPayload(failed({ parameters: incomplete }))).toBeUndefined();
+    },
+  );
+
   it('does not invent the optional fields that were not asked for', () => {
     const payload = toRetryPayload(
       failed({ parameters: { ...parameters, focusTopic: undefined, instructions: undefined } }),
@@ -482,7 +491,9 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
   });
 
   it('says the course does not use AI on a 409 ai_disabled, and does not offer to retry', () => {
-    const view = describeGeneratorError(problem(409, { error: 'ai_disabled', code: 'AI_DISABLED' }));
+    const view = describeGeneratorError(
+      problem(409, { error: 'ai_disabled', code: 'AI_DISABLED' }),
+    );
     expect(view.message).toContain('no usa IA');
     expect(view.retryable).toBe(false);
   });

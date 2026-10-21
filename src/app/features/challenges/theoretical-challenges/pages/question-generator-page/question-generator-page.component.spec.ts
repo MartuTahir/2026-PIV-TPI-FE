@@ -432,17 +432,21 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(region?.textContent).not.toContain('Tu pedido está en cola');
     });
 
-    it('announces the status once: the visible message is not a second live region', () => {
-      const fixture = render();
-      fillAndSubmit(fixture);
-      followed.value.set(request({ status: 'PENDING' }));
-      fixture.detectChanges();
+    it.each(['PENDING', 'FAILED'] as const)(
+      'announces the %s status once: the visible message is not a second live region',
+      status => {
+        const fixture = render();
+        fillAndSubmit(fixture);
+        followed.value.set(request({ status }));
+        fixture.detectChanges();
 
-      const visible = (fixture.nativeElement as HTMLElement).querySelector(
-        '[aria-labelledby="followed-heading"] [aria-live]',
-      );
-      expect(visible).toBeNull();
-    });
+        // The kit callout is a live region by default (role status, or alert for danger).
+        const visible = (fixture.nativeElement as HTMLElement).querySelector(
+          '[aria-labelledby="followed-heading"] :is([aria-live], [role="status"], [role="alert"])',
+        );
+        expect(visible).toBeNull();
+      },
+    );
   });
 
   describe('when checking the followed request fails', () => {
@@ -683,6 +687,46 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(createRequest).toHaveBeenCalledTimes(2);
       expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it.each([
+      ['is rejected with 400', throwError(() => new HttpErrorResponse({ status: 400 }))],
+      ['succeeds', of(request({ id: 'req-2' }))],
+    ])('keeps the key of a pending form submission when a retry %s', (_case, retryAnswer) => {
+      createRequest
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValueOnce(retryAnswer)
+        .mockReturnValueOnce(of(request({ id: 'req-3' })));
+      const fixture = render();
+      fillAndSubmit(fixture);
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      form(fixture).submitted.emit();
+      fixture.detectChanges();
+
+      // The lost submission may have created a request: only its own key avoids a duplicate.
+      expect(createRequest).toHaveBeenCalledTimes(3);
+      expect(createRequest.mock.calls[2][2]).toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('keeps the key of a pending retry when a form submission succeeds', () => {
+      createRequest
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+        .mockReturnValueOnce(of(request({ id: 'req-3' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(fixture);
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      fillAndSubmit(fixture);
+      openFailed(fixture);
+      retryButton(fixture)?.click();
+
+      expect(createRequest).toHaveBeenCalledTimes(3);
+      expect(createRequest.mock.calls[2][2]).toBe(createRequest.mock.calls[0][2]);
     });
 
     it('does not send the retry twice while the first one is in flight', () => {

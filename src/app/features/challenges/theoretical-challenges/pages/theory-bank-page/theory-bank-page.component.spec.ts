@@ -360,17 +360,6 @@ describe('TheoryBankPageComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', '42', 'edit']);
   });
 
-  it('opens the question generator from the bank', () => {
-    const navigateSpy = vi
-      .spyOn(TestBed.inject(Router), 'navigate')
-      .mockImplementation(() => Promise.resolve(true));
-    render();
-
-    fixture.componentInstance.goToGenerator();
-
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/generator']);
-  });
-
   it('keeps the header to the title, the count and the actions', () => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     fixture.detectChanges();

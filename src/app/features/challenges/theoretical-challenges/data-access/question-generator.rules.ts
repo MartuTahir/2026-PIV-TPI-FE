@@ -312,7 +312,8 @@ export const toRetryPayload = (
   request: GenerationRequest,
 ): GenerationRequestPayload | undefined => {
   const parameters = parametersOf(request);
-  if (!parameters) {
+  // Without a split the body would carry an empty one, which the service rejects with 400.
+  if (!parameters?.typePercent || !parameters.difficultyPercent) {
     return undefined;
   }
   const payload: GenerationRequestPayload = {
