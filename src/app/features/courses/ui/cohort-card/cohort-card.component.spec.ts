@@ -412,7 +412,7 @@ describe('CohortCardComponent', () => {
 
         expect(compiled.querySelectorAll('.avatar-stack .avatar').length).toBe(3);
         expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
-        expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
+        expect(compiled.querySelector('.tile-team .visually-hidden')?.textContent).toContain(
           'Ana, Beto, Carla, Dani',
         );
       });

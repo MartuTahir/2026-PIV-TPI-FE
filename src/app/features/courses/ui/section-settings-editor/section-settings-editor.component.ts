@@ -15,6 +15,7 @@ import { EditorComponent, TINYMCE_SCRIPT_SRC } from '@tinymce/tinymce-angular';
 import {
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericDropdown,
   GenericInput,
   GenericMenuItem,
@@ -74,6 +75,7 @@ export interface TinyMceEditorConfig {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericDropdown,
     GenericInput,
     GenericSelect,
@@ -118,17 +120,13 @@ export interface TinyMceEditorConfig {
             </generic-callout>
           }
 
-          <details class="settings-group" open>
-            <summary class="group-heading">
-              <div>
-                <h3 id="identity-title">{{ 'courses.sectionEditor.identification' | t }}</h3>
-                <p>{{ 'courses.sectionEditor.identificationHint' | t }}</p>
-              </div>
-              <svg class="group-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </summary>
+          <generic-disclosure
+            [title]="'courses.sectionEditor.identification' | t"
+            [summary]="'courses.sectionEditor.identificationHint' | t"
+            [open]="true"
+          >
             <div class="group-content">
+              <p class="field-help">{{ 'courses.sectionEditor.identificationHint' | t }}</p>
               <generic-input
                 [label]="'courses.sectionForm.title' | t"
                 [value]="title()"
@@ -156,19 +154,14 @@ export interface TinyMceEditorConfig {
                 (checkedChange)="isVisible.set($event)"
               />
             </div>
-          </details>
+          </generic-disclosure>
 
-          <details class="settings-group">
-            <summary class="group-heading">
-              <div>
-                <h3 id="presentation-title">{{ 'courses.sectionEditor.presentation' | t }}</h3>
-                <p>{{ 'courses.sectionEditor.presentationHint' | t }}</p>
-              </div>
-              <svg class="group-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </summary>
+          <generic-disclosure
+            [title]="'courses.sectionEditor.presentation' | t"
+            [summary]="'courses.sectionEditor.presentationHint' | t"
+          >
             <div class="group-content">
+              <p class="field-help">{{ 'courses.sectionEditor.presentationHint' | t }}</p>
               <div class="settings-grid">
                 <generic-select
                   [label]="'courses.sectionEditor.design' | t"
@@ -219,7 +212,7 @@ export interface TinyMceEditorConfig {
                 />
               </div>
             </div>
-          </details>
+          </generic-disclosure>
 
           <div class="actions">
             <generic-button
@@ -261,7 +254,6 @@ export interface TinyMceEditorConfig {
       gap: 1rem;
     }
     .editor-form > generic-callout p,
-    .group-heading p,
     .field-help {
       margin: 0;
     }
@@ -272,57 +264,15 @@ export interface TinyMceEditorConfig {
       font-size: 0.85rem;
       font-weight: 600;
     }
-    .settings-group {
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-    }
-    .group-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 1rem;
-      cursor: pointer;
-      list-style: none;
-    }
-    .group-heading::-webkit-details-marker {
-      display: none;
-    }
-    .group-heading h3 {
-      margin: 0;
-      color: var(--tpi-text);
-      font-size: 0.95rem;
-    }
-    .group-heading p,
     .field-help {
       margin-top: 0.25rem;
       color: var(--tpi-text-secondary);
       font-size: 0.78rem;
       line-height: 1.45;
     }
-    .group-chevron {
-      width: 16px;
-      height: 16px;
-      fill: none;
-      stroke: var(--tpi-text-secondary);
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      transition: transform 150ms ease;
-      flex-shrink: 0;
-    }
-    .settings-group[open] .group-chevron {
-      transform: rotate(180deg);
-    }
     .group-content {
       display: grid;
       gap: 1rem;
-      padding: 0 1rem 1rem;
-      border-top: 1px solid var(--tpi-border);
-    }
-    .group-content > :first-child {
-      margin-top: 1rem;
     }
     .settings-grid,
     .switch-grid {
@@ -343,10 +293,6 @@ export interface TinyMceEditorConfig {
       .settings-grid,
       .switch-grid {
         grid-template-columns: 1fr;
-      }
-      .group-heading {
-        align-items: stretch;
-        flex-direction: column;
       }
     }
   `,
