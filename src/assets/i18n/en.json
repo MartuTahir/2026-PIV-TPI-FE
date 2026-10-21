@@ -6034,14 +6034,14 @@
       "page": {
         "titleBuilder": "Dynamic reports",
         "titleExport": "Export reports",
-        "loadingMetrics": "Loading the metrics catalog...",
+        "loadingMetrics": "Loading the metrics catalog…",
         "metricsError": "The metrics catalog could not be loaded.",
         "noMetricsTitle": "No metrics available",
         "noMetricsBody": "The backend did not report any metric to build reports with.",
         "templateSaved": "Template saved",
         "saveErrorPrefix": "The template could not be saved:",
         "runErrorPrefix": "The report could not be generated:",
-        "running": "Generating the report..."
+        "running": "Generating the report…"
       },
       "results": {
         "label": "Report result",
@@ -6066,7 +6066,7 @@
         "summary": "Summary:",
         "saveAsTemplate": "Save as template",
         "run": "Generate report",
-        "running": "Generating...",
+        "running": "Generating…",
         "saveTemplateTitle": "Save as template",
         "saveTemplateSubtitle": "Saves the current definition so you can generate it again in one click",
         "templateName": "Template name",

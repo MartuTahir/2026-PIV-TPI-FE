@@ -6034,14 +6034,14 @@
       "page": {
         "titleBuilder": "Reportes dinámicos",
         "titleExport": "Exportar reportes",
-        "loadingMetrics": "Cargando el catálogo de métricas...",
+        "loadingMetrics": "Cargando el catálogo de métricas…",
         "metricsError": "No se pudo cargar el catálogo de métricas.",
         "noMetricsTitle": "Sin métricas disponibles",
         "noMetricsBody": "El backend no informó ninguna métrica para armar reportes.",
         "templateSaved": "Plantilla guardada",
         "saveErrorPrefix": "No se pudo guardar la plantilla:",
         "runErrorPrefix": "No se pudo generar el reporte:",
-        "running": "Generando el reporte..."
+        "running": "Generando el reporte…"
       },
       "results": {
         "label": "Resultado del reporte",
@@ -6066,7 +6066,7 @@
         "summary": "Resumen:",
         "saveAsTemplate": "Guardar como plantilla",
         "run": "Generar reporte",
-        "running": "Generando...",
+        "running": "Generando…",
         "saveTemplateTitle": "Guardar como plantilla",
         "saveTemplateSubtitle": "Guarda la definición actual para volver a generarla en un clic",
         "templateName": "Nombre de la plantilla",
@@ -6085,7 +6085,7 @@
       "optionValue": "Valor de {{ name }}",
       "addOption": "Agregar opción",
       "newNumericValueLabel": "Nuevo valor numérico",
-      "newNumericValuePlaceholder": "Ingrese el nuevo valor numérico",
+      "newNumericValuePlaceholder": "Ingresá el nuevo valor numérico",
       "newTextValueLabel": "Nuevo valor de texto"
     },
     "kpiDashboard": {

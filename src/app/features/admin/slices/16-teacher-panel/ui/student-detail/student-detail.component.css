@@ -99,7 +99,6 @@ dd {
   padding-left: var(--space-4);
 }
 
-/* Read by screen readers, invisible on screen. */
 .gamification-row {
   display: flex;
   align-items: center;
