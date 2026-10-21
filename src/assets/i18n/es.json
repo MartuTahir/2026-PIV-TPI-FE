@@ -15044,7 +15044,8 @@
       "exhausted": "No te quedan intentos disponibles para este desafío.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
-      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos."
+      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos.",
+      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero."
     }
   },
   "workspaceStatus": {
