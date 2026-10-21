@@ -894,9 +894,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
 
   readonly headerCanSave = computed(() =>
-    this.onRubric()
-      ? (this.rubricTab()?.canSaveChanges() ?? false)
-      : this.canSave(),
+    this.onRubric() ? (this.rubricTab()?.canSaveChanges() ?? false) : this.canSave(),
   );
   /** Whether the repository state itself blocks saving, so Save must stay focusable. */
   readonly saveBlocked = computed(() => this.saveBlockedKey() !== null);
