@@ -51,13 +51,14 @@ export function splitEvenly(n: number): number[] | null {
  * @returns whether it is complete, missing points or over, and by how much
  */
 export function totalsStatus(points: number): TotalsStatus {
-  if (points === TARGET_POINTS) {
+  const safePoints = Number.isFinite(points) ? points : 0;
+  if (safePoints === TARGET_POINTS) {
     return { kind: 'complete', amount: 0 };
   }
 
-  return points < TARGET_POINTS
-    ? { kind: 'missing', amount: TARGET_POINTS - points }
-    : { kind: 'over', amount: points - TARGET_POINTS };
+  return safePoints < TARGET_POINTS
+    ? { kind: 'missing', amount: TARGET_POINTS - safePoints }
+    : { kind: 'over', amount: safePoints - TARGET_POINTS };
 }
 
 /**
@@ -81,7 +82,10 @@ export function computeTotals(cards: readonly TestCard[]): GradingTotals {
     tests: cards.length,
     methods: methodsCount(cards),
     classes: cards.filter(card => card.className !== '').length,
-    points: cards.reduce((sum, card) => sum + (card.points ?? 0), 0),
+    points: cards.reduce((sum, card) => {
+      const p = card.points;
+      return sum + (typeof p === 'number' && Number.isFinite(p) ? p : 0);
+    }, 0),
   };
 }
 
