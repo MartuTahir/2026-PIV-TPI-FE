@@ -1,3 +1,7 @@
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../../core/config/system-settings';
+import { formatAmount } from '../../../../../core/format';
+import { I18nPort } from '../../../../../core/i18n';
+
 /**
  * Calibration verdict of the active evaluator model (#284, HU07).
  *
@@ -36,12 +40,15 @@ export type CalibrationVerdict =
 /** Badge tones the verdict uses; it never relies on the color alone. */
 export type CalibrationVerdictTone = 'success' | 'danger' | 'primary' | 'neutral';
 
+/** Translation port subset required by the verdict formatters. */
+export type VerdictI18n = Pick<I18nPort, 't'>;
+
 /** One error measured by the run against its PAR-14 limit. */
 export interface CalibrationMeasureView {
   label: string;
-  /** e.g. "6,2 puntos" */
+  /** e.g. "6,2 puntos" or "6.2 points" */
   value: string;
-  /** e.g. "máximo 5 puntos" */
+  /** e.g. "máximo 5 puntos" or "maximum 5 points" */
   limit: string;
   exceeded: boolean;
 }
@@ -55,14 +62,18 @@ export interface CalibrationVerdictView {
   summary: string;
   /** Errors of a finished run against PAR-14; empty while there is none. */
   measures: CalibrationMeasureView[];
+  /** Source run so presentational components can re-format on language or SYS-04 changes. */
+  run?: CalibrationRunSummary | null;
+  /** Source PAR-14 tolerance so presentational components can re-format on language or SYS-04 changes. */
+  tolerance?: CalibrationTolerance;
 }
 
-/** Text of every verdict. */
-export const CALIBRATION_VERDICT_LABELS: Readonly<Record<CalibrationVerdict, string>> = {
-  WITHIN_TOLERANCE: 'Dentro de tolerancia',
-  OUT_OF_TOLERANCE: 'Fuera de tolerancia',
-  IN_PROGRESS: 'Calibrando',
-  NOT_CALIBRATED: 'Sin calibrar',
+/** i18n dictionary keys for each verdict badge label. */
+export const CALIBRATION_VERDICT_LABEL_KEYS: Readonly<Record<CalibrationVerdict, string>> = {
+  WITHIN_TOLERANCE: 'admin.calibration.verdict.labels.WITHIN_TOLERANCE',
+  OUT_OF_TOLERANCE: 'admin.calibration.verdict.labels.OUT_OF_TOLERANCE',
+  IN_PROGRESS: 'admin.calibration.verdict.labels.IN_PROGRESS',
+  NOT_CALIBRATED: 'admin.calibration.verdict.labels.NOT_CALIBRATED',
 };
 
 const VERDICT_TONES: Readonly<Record<CalibrationVerdict, CalibrationVerdictTone>> = {
@@ -72,19 +83,22 @@ const VERDICT_TONES: Readonly<Record<CalibrationVerdict, CalibrationVerdictTone>
   NOT_CALIBRATED: 'neutral',
 };
 
-const VERDICT_SUMMARIES: Readonly<Record<CalibrationVerdict, string>> = {
-  WITHIN_TOLERANCE: 'La última calibración del evaluador activo cumple PAR-14.',
-  OUT_OF_TOLERANCE:
-    'La última calibración del evaluador activo no cumple PAR-14. El modelo sigue activo hasta que lo cambies.',
-  IN_PROGRESS: 'Hay una calibración en curso; el veredicto aparece cuando termine.',
-  NOT_CALIBRATED: 'El evaluador activo todavía no tiene una calibración terminada.',
+const VERDICT_SUMMARY_KEYS: Readonly<Record<CalibrationVerdict, string>> = {
+  WITHIN_TOLERANCE: 'admin.calibration.verdict.summaries.WITHIN_TOLERANCE',
+  OUT_OF_TOLERANCE: 'admin.calibration.verdict.summaries.OUT_OF_TOLERANCE',
+  IN_PROGRESS: 'admin.calibration.verdict.summaries.IN_PROGRESS',
+  NOT_CALIBRATED: 'admin.calibration.verdict.summaries.NOT_CALIBRATED',
 };
 
-const POINTS = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
-
-/** "6,2 puntos" */
-export function pointsText(value: number): string {
-  return `${POINTS.format(value)} puntos`;
+/** Formats a point score with the SYS-04 number locale and the active dictionary. */
+export function pointsText(
+  value: number,
+  i18n: VerdictI18n,
+  locale: string = DEFAULT_SYSTEM_SETTINGS.numberLocale,
+): string {
+  return i18n.t('admin.calibration.verdict.measures.points', {
+    value: formatAmount(value, locale, '1.0-1'),
+  });
 }
 
 /**
@@ -120,6 +134,8 @@ export function verdictOf(run: CalibrationRunSummary | null): CalibrationVerdict
 export function measuresOf(
   run: CalibrationRunSummary | null,
   tolerance: CalibrationTolerance,
+  i18n: VerdictI18n,
+  locale: string = DEFAULT_SYSTEM_SETTINGS.numberLocale,
 ): CalibrationMeasureView[] {
   if (!run || (run.state !== 'PASSED' && run.state !== 'FAILED')) {
     return [];
@@ -128,17 +144,21 @@ export function measuresOf(
   // `!= null` also leaves out a measure absent from the JSON, which would print "NaN puntos".
   if (run.maeFinal != null) {
     measures.push({
-      label: 'Error promedio',
-      value: pointsText(run.maeFinal),
-      limit: `máximo ${pointsText(tolerance.average)}`,
+      label: i18n.t('admin.calibration.verdict.measures.averageError'),
+      value: pointsText(run.maeFinal, i18n, locale),
+      limit: i18n.t('admin.calibration.verdict.measures.maxLimit', {
+        value: pointsText(tolerance.average, i18n, locale),
+      }),
       exceeded: run.maeFinal > tolerance.average,
     });
   }
   if (run.maxIndividualError != null) {
     measures.push({
-      label: 'Peor caso',
-      value: pointsText(run.maxIndividualError),
-      limit: `máximo ${pointsText(tolerance.dimension)}`,
+      label: i18n.t('admin.calibration.verdict.measures.worstCase'),
+      value: pointsText(run.maxIndividualError, i18n, locale),
+      limit: i18n.t('admin.calibration.verdict.measures.maxLimit', {
+        value: pointsText(tolerance.dimension, i18n, locale),
+      }),
       exceeded: run.maxIndividualError > tolerance.dimension,
     });
   }
@@ -150,17 +170,23 @@ export function measuresOf(
  *
  * @param run last run, or null when the evaluator was never calibrated
  * @param tolerance PAR-14 in force
+ * @param i18n active translation port
+ * @param locale regional number locale (SYS-04)
  */
 export function toVerdictView(
   run: CalibrationRunSummary | null,
   tolerance: CalibrationTolerance,
+  i18n: VerdictI18n,
+  locale: string = DEFAULT_SYSTEM_SETTINGS.numberLocale,
 ): CalibrationVerdictView {
   const verdict = verdictOf(run);
   return {
     verdict,
-    label: CALIBRATION_VERDICT_LABELS[verdict],
+    label: i18n.t(CALIBRATION_VERDICT_LABEL_KEYS[verdict]),
     tone: VERDICT_TONES[verdict],
-    summary: VERDICT_SUMMARIES[verdict],
-    measures: measuresOf(run, tolerance),
+    summary: i18n.t(VERDICT_SUMMARY_KEYS[verdict]),
+    measures: measuresOf(run, tolerance, i18n, locale),
+    run,
+    tolerance,
   };
 }

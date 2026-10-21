@@ -7604,6 +7604,31 @@
         "emptyDimensions": "Sin errores por dimensión.",
         "otherFieldsTitle": "Otros campos",
         "emptyOtherFields": "Sin otros campos."
+      },
+      "verdict": {
+        "title": "Calibración del evaluador activo",
+        "exceedsLimit": "supera el límite",
+        "outOfToleranceTitle": "Evaluador fuera de tolerancia.",
+        "outOfToleranceBody": "El modelo sigue activo: elegí un modelo de reserva y conmutalo desde la lista.",
+        "reviewReserves": "Ver modelos de reserva",
+        "labels": {
+          "WITHIN_TOLERANCE": "Dentro de tolerancia",
+          "OUT_OF_TOLERANCE": "Fuera de tolerancia",
+          "IN_PROGRESS": "Calibrando",
+          "NOT_CALIBRATED": "Sin calibrar"
+        },
+        "summaries": {
+          "WITHIN_TOLERANCE": "La última calibración del evaluador activo cumple PAR-14.",
+          "OUT_OF_TOLERANCE": "La última calibración del evaluador activo no cumple PAR-14. El modelo sigue activo hasta que lo cambies.",
+          "IN_PROGRESS": "Hay una calibración en curso; el veredicto aparece cuando termine.",
+          "NOT_CALIBRATED": "El evaluador activo todavía no tiene una calibración terminada."
+        },
+        "measures": {
+          "averageError": "Error promedio",
+          "worstCase": "Peor caso",
+          "points": "{{ value }} puntos",
+          "maxLimit": "máximo {{ value }}"
+        }
       }
     },
     "courseParameters": {
