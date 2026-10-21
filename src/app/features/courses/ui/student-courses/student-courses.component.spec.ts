@@ -137,10 +137,13 @@ describe('StudentCoursesComponent', () => {
     expect(fixture.componentInstance.opensAdventure()).toBe(true);
     expect(loadOpensAdventure()).toBe(true);
 
-    // With switch on, the card footer now displays the primary enter button
+    // With switch on, the card footer now displays the gold Adventure button
+    expect(
+      element().querySelector('app-student-course-card generic-button[variant="gold"]'),
+    ).not.toBeNull();
     expect(
       element().querySelector('app-student-course-card generic-button[variant="primary"]'),
-    ).not.toBeNull();
+    ).toBeNull();
   });
 
   it('navigates to /harbor when 3D view is selected', () => {
@@ -155,6 +158,8 @@ describe('StudentCoursesComponent', () => {
   it('re-emits the Adventure Mode cohort id', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+    fixture.componentInstance.onOpensAdventureChange(true);
+    fixture.detectChanges();
 
     element()
       .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!

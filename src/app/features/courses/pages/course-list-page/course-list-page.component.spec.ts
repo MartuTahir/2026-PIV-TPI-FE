@@ -211,6 +211,9 @@ describe('CourseListPageComponent', () => {
       .toasts()
       .map(toast => toast.message);
 
+  // The Adventure switch persists in localStorage: it must not leak into the next test.
+  afterEach(() => localStorage.clear());
+
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
@@ -477,6 +480,9 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
+      // The Adventure button only shows once the student turns the switch on
+      studentEl.querySelector<HTMLInputElement>('generic-switch input')!.click();
+      studentFixture.detectChanges();
       studentEl
         .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
         .click();
