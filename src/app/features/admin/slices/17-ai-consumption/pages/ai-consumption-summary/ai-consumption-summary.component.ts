@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericCheckbox, GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -24,8 +24,8 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
  * /api/llm/admin/consumption/summary`): what the AI cost, how much of the monthly ceiling it used
  * and the balance of the providers. It is the entry screen of the tab.
  *
- * - The admin picks the month (the current one and the eleven before it) and whether courses
- *   without AI are counted; both live in signals and the query follows them.
+ * - The admin picks the month (the current one and the eleven before it); it lives in a signal and
+ *   the query follows it. Courses without AI are always left out, as in the cost over time.
  * - The month goes to the service as the dates of its first and last day in UTC, except the current
  *   month, which needs none: the service measures it up to today by its own clock.
  * - The data lives under `app-consumption-state`, which owns loading, failure with retry and the
@@ -41,7 +41,6 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     FundsBalanceComponent,
-    GenericCheckbox,
     GenericSelect,
     GenericTitle,
     MonthMetricsComponent,
@@ -55,18 +54,13 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       </header>
 
       <fieldset class="filters">
-        <legend class="visually-hidden">
+        <legend class="tpi-sr-only">
           {{ 'admin.aiConsumption.summary.filters.label' | t }}
         </legend>
         <generic-select
           [label]="'admin.aiConsumption.summary.filters.month' | t"
           [options]="monthOptions()"
           [(value)]="selectedMonth"
-        />
-        <generic-checkbox
-          [label]="'admin.aiConsumption.summary.filters.includeNonAi' | t"
-          [description]="'admin.aiConsumption.summary.filters.includeNonAiHint' | t"
-          [(checked)]="includeNonAi"
         />
       </fieldset>
 
@@ -94,47 +88,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       </app-consumption-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .summary,
-    .blocks {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-    .summary {
-      gap: var(--page-gap);
-    }
-    header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .description {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 1.5rem;
-      min-inline-size: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './ai-consumption-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiConsumptionSummaryComponent {
@@ -151,13 +105,8 @@ export class AiConsumptionSummaryComponent {
   /** Month on display; the current one when the screen opens. */
   protected readonly selectedMonth = signal<MonthKey>(monthKeyOf(this.now));
 
-  /** Whether courses without AI are counted. */
-  protected readonly includeNonAi = signal(false);
-
-  /** Filters of the request, from the month and the checkbox. */
-  private readonly filters = computed(() =>
-    filtersForMonth(this.selectedMonth(), this.includeNonAi(), this.now),
-  );
+  /** Filters of the request, from the month; courses without AI are never counted. */
+  private readonly filters = computed(() => filtersForMonth(this.selectedMonth(), false, this.now));
 
   protected readonly summary = this.service.summaryResource(() => this.filters());
 

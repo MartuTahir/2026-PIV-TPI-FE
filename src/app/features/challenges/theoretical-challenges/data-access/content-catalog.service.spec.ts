@@ -26,14 +26,18 @@ describe('ContentCatalogService', () => {
     it('leaves the grade scale out, so the backend keeps 100, with the points on 100', () => {
       service().compose('challenge-1', ITEMS).subscribe();
 
-      expect(post).toHaveBeenCalledWith(CONTENTS_PATH, {
-        challengeId: 'challenge-1',
-        items: ITEMS,
-        presentationMode: 'CLASSIC',
-        navigation: 'FREE',
-        levelKind: 'WALKWAY',
-        shuffleQuestions: false,
-      });
+      expect(post).toHaveBeenCalledWith(
+        CONTENTS_PATH,
+        {
+          challengeId: 'challenge-1',
+          items: ITEMS,
+          presentationMode: 'CLASSIC',
+          navigation: 'FREE',
+          levelKind: 'WALKWAY',
+          shuffleQuestions: false,
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -41,14 +45,18 @@ describe('ContentCatalogService', () => {
     it('sends the navigation and the level the professor chose', () => {
       service().compose('challenge-1', ITEMS, 'ARCADE', 'FORWARD_ONLY', 'TOWER').subscribe();
 
-      expect(post).toHaveBeenCalledWith(CONTENTS_PATH, {
-        challengeId: 'challenge-1',
-        items: ITEMS,
-        presentationMode: 'ARCADE',
-        navigation: 'FORWARD_ONLY',
-        levelKind: 'TOWER',
-        shuffleQuestions: false,
-      });
+      expect(post).toHaveBeenCalledWith(
+        CONTENTS_PATH,
+        {
+          challengeId: 'challenge-1',
+          items: ITEMS,
+          presentationMode: 'ARCADE',
+          navigation: 'FORWARD_ONLY',
+          levelKind: 'TOWER',
+          shuffleQuestions: false,
+        },
+        expect.anything(),
+      );
     });
 
     it('sends a free walkway when none is given', () => {
@@ -69,6 +77,23 @@ describe('ContentCatalogService', () => {
       service().compose('challenge-1', ITEMS).subscribe();
 
       expect(post.mock.calls[0]?.[1]).toMatchObject({ shuffleQuestions: false });
+    });
+  });
+
+  describe('course of the composition (HU51)', () => {
+    it('sends the course of the authoring context only when there is one', () => {
+      const cohort = '786b5411-3abe-42a7-a49d-f42f64d6d001';
+      const catalog = service();
+      catalog
+        .compose('challenge-1', ITEMS, 'CLASSIC', 'FREE', 'WALKWAY', false, cohort)
+        .subscribe();
+      catalog.compose('challenge-1', ITEMS).subscribe();
+
+      expect(post.mock.calls[0]?.[1]).toMatchObject({
+        courseCohortId: cohort,
+        shuffleQuestions: false,
+      });
+      expect(post.mock.calls[1]?.[1]).not.toHaveProperty('courseCohortId');
     });
   });
 });

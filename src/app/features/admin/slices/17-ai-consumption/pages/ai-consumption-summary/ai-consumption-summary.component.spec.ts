@@ -10,7 +10,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericCheckbox, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
@@ -87,8 +87,6 @@ describe('AiConsumptionSummaryComponent', () => {
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const select = (): GenericSelect =>
     fixture.debugElement.query(By.directive(GenericSelect)).componentInstance as GenericSelect;
-  const includeCheckbox = (): GenericCheckbox =>
-    fixture.debugElement.query(By.directive(GenericCheckbox)).componentInstance as GenericCheckbox;
   const busy = (): string | null =>
     element().querySelector('section.summary')?.getAttribute('aria-busy') ?? null;
 
@@ -119,6 +117,19 @@ describe('AiConsumptionSummaryComponent', () => {
     );
     expect(element().querySelector('[role="group"]')).toBeNull();
     expect(select().label()).toBe('Mes');
+  });
+
+  it('render_filtersLegend_hidesItWithTheKitScreenReaderClass', async () => {
+    // GIVEN
+    // WHEN
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN the legend is hidden on screen with the kit class, not a local copy, and still named
+    const legend = element().querySelector('fieldset.filters legend');
+    expect(legend?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(legend?.classList.contains('visually-hidden')).toBe(false);
   });
 
   it('has a single first-level heading and skips no level, since the shell brings none', async () => {
@@ -196,6 +207,19 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().querySelector('app-month-metrics')).toBeNull();
   });
 
+  it('only suggests another month when the month had no calls, since the checkbox is gone', async () => {
+    // GIVEN
+    open();
+
+    // WHEN the service answers a month without calls
+    expectSummary().flush(wireSummary(0));
+    await settle();
+
+    // THEN it does not point to a way of counting the courses without AI that no longer exists
+    expect(element().textContent).toContain('Probá con otro mes');
+    expect(element().textContent).not.toContain('cursos sin IA');
+  });
+
   it('shows the failure of the service and offers a retry that asks again', async () => {
     // GIVEN the service is down
     open();
@@ -249,34 +273,16 @@ describe('AiConsumptionSummaryComponent', () => {
     request.flush(wireSummary());
   });
 
-  it('offers the courses without AI as a checkbox, unchecked until the admin asks for them', async () => {
+  it('offers no checkbox for the courses without AI, which it always leaves out', async () => {
     // GIVEN
     // WHEN
     open();
     expectSummary().flush(wireSummary());
     await settle();
 
-    // THEN it is a checkbox, as the design asks, and not a switch
-    expect(includeCheckbox().label()).toBe('Incluir cursos sin IA');
-    expect(includeCheckbox().description()).not.toBe('');
-    expect(includeCheckbox().checked()).toBe(false);
-    expect(element().querySelector('generic-checkbox input[type="checkbox"]')).not.toBeNull();
-    expect(element().querySelector('generic-switch')).toBeNull();
-  });
-
-  it('counts the courses without AI when the admin checks the box', async () => {
-    // GIVEN the current month already on screen
-    open();
-    expectSummary().flush(wireSummary());
-    await settle();
-
-    // WHEN the admin checks the box
-    element().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')?.click();
-    TestBed.tick();
-
-    // THEN
-    const request = expectSummary();
-    expect(request.request.params.get('include_non_ai')).toBe('true');
-    request.flush(wireSummary());
+    // THEN the month is the only filter, and nothing asks to count the courses without AI
+    expect(element().querySelector('generic-checkbox')).toBeNull();
+    expect(element().querySelector('input[type="checkbox"]')).toBeNull();
+    expect(element().textContent).not.toContain('Incluir cursos sin IA');
   });
 });

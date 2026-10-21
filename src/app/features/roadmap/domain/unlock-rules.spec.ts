@@ -120,6 +120,8 @@ describe('blockReasonOf (HU-14)', () => {
     courseCohortId: 'c',
     xpTotal: 0,
     currentLives: lives,
+    currentStreak: 0,
+    maxStreak: 0,
     nodes: done.map(nodeId => ({ nodeId, status: 'completed' as const })),
   });
 
@@ -258,6 +260,8 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
     courseCohortId: 'k',
     xpTotal: 0,
     currentLives: 3,
+    currentStreak: 0,
+    maxStreak: 0,
     nodes,
   });
 
@@ -387,6 +391,8 @@ describe('sectionLockState (front-derived unit lock)', () => {
     courseCohortId: 'c',
     xpTotal: 0,
     currentLives: lives,
+    currentStreak: 0,
+    maxStreak: 0,
     nodes,
   });
   const done = (nodeId: string): Progress['nodes'][number] => ({ nodeId, status: 'completed' });

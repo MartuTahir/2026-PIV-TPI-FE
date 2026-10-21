@@ -6,8 +6,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
-import type { CourseRoadmap } from './course-roadmaps.models';
-import { isNameError, roadmapErrorKey } from './course-roadmaps.models';
+import type { ClonedRoadmap, CourseRoadmap } from './course-roadmaps.models';
+import { cloneErrorKey, isNameError, roadmapErrorKey } from './course-roadmaps.models';
 import { CourseRoadmapsService } from './course-roadmaps.service';
 
 const PRIMARY: CourseRoadmap = {
@@ -116,6 +116,50 @@ describe('CourseRoadmapsService', () => {
     request.flush(envelope({ ...PRIMARY, roadmapId: 'r-2' }));
   });
 
+  it('clones a roadmap with POST /roadmaps/{id}/clone and returns what lost its anchor', () => {
+    let cloned: ClonedRoadmap | undefined;
+    service.clone('r-1', 'c-2', 'Práctico B').subscribe(roadmap => (cloned = roadmap));
+
+    const request = http.expectOne('/api/roadmap/roadmaps/r-1/clone');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ targetCourseId: 'c-2', name: 'Práctico B' });
+    request.flush(
+      envelope({
+        ...PRIMARY,
+        roadmapId: 'r-9',
+        courseId: 'c-2',
+        name: 'Práctico B',
+        isPrimary: false,
+        unlinked: [{ type: 'SECTION', id: 's-9', name: 'Unidad 1' }],
+      }),
+    );
+
+    expect(cloned?.roadmapId).toBe('r-9');
+    expect(cloned?.courseId).toBe('c-2');
+    expect(cloned?.unlinked).toEqual([{ type: 'SECTION', id: 's-9', name: 'Unidad 1' }]);
+  });
+
+  it.each([
+    ['roadmap.name-taken', 409],
+    ['roadmap.multiple-not-allowed', 409],
+    ['course.archived', 409],
+    ['course.not-owner', 403],
+    ['roadmap.not-found-by-id', 404],
+  ])('maps the clone error %s to a RoadmapApiError code', (code, status) => {
+    let failure: RoadmapApiError | undefined;
+    service
+      .clone('r-1', 'c-2', 'Práctico B')
+      .subscribe({ error: (e: RoadmapApiError) => (failure = e) });
+
+    http
+      .expectOne('/api/roadmap/roadmaps/r-1/clone')
+      .flush(problem(code), { status, statusText: 'Error' });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.code).toBe(code);
+    expect(failure?.status).toBe(status);
+  });
+
   it('archives a roadmap with POST /roadmaps/{id}/archive (204, no body)', () => {
     let done = false;
     service.archive('r-2').subscribe(() => (done = true));
@@ -163,6 +207,16 @@ describe('roadmap management error messages', () => {
     ['something-else', 'courseRoadmaps.errors.unknown'],
   ])('explains %s with %s', (code, key) => {
     expect(roadmapErrorKey(code)).toBe(key);
+  });
+
+  it.each([
+    ['roadmap.multiple-not-allowed', 'courseRoadmaps.clone.errors.multipleNotAllowed'],
+    ['course.archived', 'courseRoadmaps.clone.errors.courseArchived'],
+    ['course.not-owner', 'courseRoadmaps.clone.errors.notOwner'],
+    ['roadmap.name-taken', 'courseRoadmaps.errors.nameTaken'],
+    ['something-else', 'courseRoadmaps.errors.unknown'],
+  ])('explains the clone error %s with %s', (code, key) => {
+    expect(cloneErrorKey(code)).toBe(key);
   });
 
   it('shows only the name errors at the name field', () => {

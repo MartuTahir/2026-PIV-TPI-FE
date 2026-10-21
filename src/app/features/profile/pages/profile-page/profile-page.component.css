@@ -148,6 +148,17 @@ app-accent-picker {
   --profile-action-width: 13.5rem;
 }
 
+/* Activity is a short card: it takes less width so the three providers fit in one row. */
+.security-row.activity-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+@media (width <= 56rem) {
+  .security-row.activity-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Cards in a row end at the same height: a grid host lets the surface inside fill it. */
 .security-row > generic-card,
 .security-row > app-profile-activity-card,

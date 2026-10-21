@@ -49,6 +49,9 @@
           </span>
         }
         <app-level-hud class="hud-level" [level]="level()" />
+        @if (isStudentSession()) {
+          <app-streak class="hud-streak" [current]="streak()" [max]="maxStreak()" />
+        }
       </div>
 
       <div class="hud-actions">
@@ -175,6 +178,11 @@
     <!-- The controls show for a moment on arrival; then they live behind the "?" of the HUD. -->
     @if (hintVisible()) {
       <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
+    }
+    @if (opening()) {
+      <p class="hex-hint ui-font" role="status" data-testid="challenge-opening">
+        {{ 'attemptPreparing.opening' | t }}
+      </p>
     }
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
@@ -489,6 +497,7 @@
               variant="primary"
               size="sm"
               class="hud-btn"
+              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}

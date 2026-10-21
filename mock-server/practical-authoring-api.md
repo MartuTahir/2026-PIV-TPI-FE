@@ -1,0 +1,36 @@
+# Practical authoring mock (asynchronous repository provisioning)
+
+Opt-in mock of the professor authoring API of `tpi-practical-challenge` with the instant-workspace
+contract (C2): a challenge is created in `PROVISIONING` and the GitHub repository appears later.
+For local development only. State is in memory.
+
+## Run
+
+Two terminals (pick free ports; the example uses 8301 and 4301):
+
+```bash
+# 1. mock server (login + authoring mock)
+MOCK_AUTH_PORT=8301 PRACTICAL_AUTHORING_MOCK=1 node mock-server/server.mjs
+
+# 2. front, with the dedicated proxy profile (every /api call goes to the mock)
+MOCK_AUTH_PORT=8301 npx ng serve --port 4301 --proxy-config proxy.conf.practical-mock.cjs
+```
+
+Log in at `http://localhost:4301` as `profesor@utn.edu.ar` / `profesor123` (2FA code `000000`).
+
+## Scenarios
+
+| Open                                                     | What you see                                                                                                                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`). |
+| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s, then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s.                                         |
+| `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                     |
+| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                   |
+| `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                               |
+
+Behaviours reproduced: `template/files` is a bare array with `X-Template-Source: SNAPSHOT` and
+`X-Template-Snapshot-Id` while provisioning; `template/sync` answers `409 challenge-provisioning`
+with `Retry-After: 2` until `READY`; the statement `PATCH` works in every state; an unknown id
+answers `404` on `GET /challenges/:id` (demo ids are created on first touch).
+
+`MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).

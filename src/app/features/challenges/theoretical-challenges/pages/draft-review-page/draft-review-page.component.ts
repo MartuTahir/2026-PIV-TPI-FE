@@ -8,10 +8,12 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
@@ -46,10 +48,14 @@ import {
   summarizeImport,
   toImportedItem,
 } from '../../data-access/question-import';
+import { bankUrl } from '../../data-access/course-bank';
+import { ItemCategory } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
   DraftQuestionAction,
   DraftQuestionCardComponent,
 } from '../../ui/draft-question-card/draft-question-card.component';
+import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
 /** Filter of the question list. */
@@ -88,8 +94,11 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
   selector: 'app-draft-review-page',
   imports: [
     TPipe,
+    RouterLink,
     DraftQuestionCardComponent,
+    ItemCategoryPickerComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
@@ -204,6 +213,18 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
             <p>
               {{ 'theoretical.draftReview.importHint' | t: { count: importable().length } }}
             </p>
+            <!-- HU110: optional; importing with none chosen leaves the questions without a category. -->
+            <div class="import-categories">
+              <h3 id="import-categories-title" class="subsection-title">
+                {{ 'theoretical.draftReview.categoriesTitle' | t }}
+              </h3>
+              <p class="hint">{{ 'theoretical.draftReview.categoriesHint' | t }}</p>
+              <app-item-category-picker
+                [categories]="categories()"
+                [label]="'theoretical.draftReview.categoriesLabel' | t"
+                [(selected)]="selectedCategoryIds"
+              />
+            </div>
             <div class="toolbar-actions">
               <generic-button
                 variant="primary"
@@ -239,6 +260,22 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   <li>
                     {{ 'theoretical.draftReview.existingCount' | t: { count: summary.existing } }}
                   </li>
+                  @if (summary.outsideCourse > 0) {
+                    <li>
+                      {{
+                        'theoretical.draftReview.outsideCourseCount'
+                          | t: { count: summary.outsideCourse }
+                      }}
+                    </li>
+                  }
+                  @if (summary.categoriesNotApplied > 0) {
+                    <li>
+                      {{
+                        'theoretical.draftReview.categoriesNotAppliedCount'
+                          | t: { count: summary.categoriesNotApplied }
+                      }}
+                    </li>
+                  }
                   @for (failure of summary.failed; track failure.position) {
                     <li>
                       {{
@@ -248,6 +285,11 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     </li>
                   }
                 </ul>
+                @if (summary.created > 0) {
+                  <a action genericButton variant="secondary" [routerLink]="bankLink()">
+                    {{ 'theoretical.draftReview.goToBank' | t }}
+                  </a>
+                }
               </generic-callout>
             }
           </section>
@@ -322,6 +364,17 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         color: var(--tpi-text);
       }
 
+      .import-categories {
+        display: grid;
+        gap: 0.5rem;
+      }
+
+      .subsection-title {
+        margin: 0;
+        font-size: 1rem;
+        color: var(--tpi-text);
+      }
+
       .counts,
       .hint {
         margin: 0;
@@ -364,6 +417,7 @@ export class DraftReviewPageComponent {
 
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
+  private readonly categoryService = inject(ItemCategoryService);
 
   /** The cohort of the request, from the route. */
   readonly cohortId = input.required<string>();
@@ -446,6 +500,17 @@ export class DraftReviewPageComponent {
     const current = this.draft();
     return current ? importableQuestions(current) : [];
   });
+
+  /** HU110: the professor's categories to choose from for the import. */
+  protected readonly categories = computed((): readonly ItemCategory[] =>
+    this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
+  );
+
+  /** HU110: the categories the imported questions go into; none by default. */
+  protected readonly selectedCategoryIds = signal<number[]>([]);
+
+  /** HU111: the bank of the course of the request, where the questions land. */
+  protected readonly bankLink = computed(() => bankUrl(this.cohortId()));
 
   protected readonly importing = signal(false);
   protected readonly importedCount = signal(0);
@@ -652,6 +717,8 @@ export class DraftReviewPageComponent {
   protected importApproved(): void {
     const questions = this.importable();
     const generationRequestId = this.requestId();
+    const courseCohortId = this.cohortId();
+    const categoryIds = this.selectedCategoryIds();
     if (questions.length === 0 || this.importing()) {
       return;
     }
@@ -661,12 +728,19 @@ export class DraftReviewPageComponent {
     from(questions)
       .pipe(
         concatMap(question => {
-          const request = toImportedItem(question, generationRequestId);
+          const request = toImportedItem(
+            question,
+            generationRequestId,
+            courseCohortId,
+            categoryIds,
+          );
           const result: Observable<ImportResult> = request
-            ? this.importer.importItem(request, this.cohortId()).pipe(
-                map(({ created }): ImportResult => ({
+            ? this.importer.importItem(request, courseCohortId).pipe(
+                map(({ created, outsideCourse, categoriesApplied }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',
+                  outsideCourse,
+                  categoriesNotApplied: categoriesApplied === false,
                 })),
                 catchError((error: unknown) =>
                   of<ImportResult>({
@@ -688,6 +762,10 @@ export class DraftReviewPageComponent {
       .subscribe(results => {
         this.importing.set(false);
         this.importResults.set(results);
+        if (categoryIds.length > 0) {
+          // The counts of the chosen categories changed.
+          this.categoryService.reload();
+        }
         const summary = summarizeImport(results);
         this.announcement.set(
           this.t('theoretical.draftReview.announcements.imported', {

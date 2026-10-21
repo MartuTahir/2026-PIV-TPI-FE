@@ -10,7 +10,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   catchError,
@@ -83,7 +83,9 @@ import {
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
+import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 
 const PAGE_SIZE = 10;
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
@@ -295,6 +297,7 @@ export class RankingPageComponent {
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly roadmapData = inject(RoadmapDataPort);
 
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -982,6 +985,49 @@ export class RankingPageComponent {
   protected readonly selectedGap = computed<PositionGap | null>(() => {
     const sel = this.selected();
     return sel ? positionGap(sel, this.allRows(), this.currentOrder()) : null;
+  });
+
+  /**
+   * Streak of the open row (HU-73, T-73.3). The streak is private to the student, so it is only
+   * read for the student's own row: the page (a smart component) owns the fetch and passes the
+   * result down to the presentational detail. A query object is built only for the own row, so
+   * opening anyone else's row never triggers a request (a presentational component never fetches).
+   */
+  private readonly selectedStreak = rxResource({
+    params: () => {
+      const sel = this.selected();
+      const courseId = this.courseId();
+      if (!sel || !courseId || !('studentId' in sel) || !this.isOwn(sel)) return undefined;
+      // The session id (the fixture id may differ), the same the student's own progress uses.
+      const studentId = this.auth.currentUser()?.id ?? sel.studentId;
+      return { courseId, studentId };
+    },
+    stream: ({ params }) => this.roadmapData.getProgress(params.studentId, params.courseId),
+  });
+
+  /**
+   * Resolved streak state for the detail: `null` before the own row asks (so the detail shows
+   * nothing), loading while the resource reads, and the current/max pair or an error otherwise.
+   * `null` data means unknown, never a real zero.
+   */
+  protected readonly selectedStreakInput = computed<StreakInput | null>(() => {
+    this.selected();
+    const failed = !!this.selectedStreak.error();
+    if (!this.selectedStreak.hasValue() && !this.selectedStreak.isLoading() && !failed) {
+      return null;
+    }
+    if (this.selectedStreak.hasValue() && !failed) {
+      const progress = this.selectedStreak.value();
+      return {
+        loading: false,
+        error: false,
+        data: { current: progress.currentStreak, max: progress.maxStreak },
+      };
+    }
+    if (failed) {
+      return { loading: false, error: true, data: null };
+    }
+    return { loading: true, error: false, data: null };
   });
 
   protected openDetail(line: Line): void {
