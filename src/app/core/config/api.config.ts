@@ -20,9 +20,14 @@
 export const API_BASE = '';
 
 export const API = {
+  publicOrganization: (slug: string) =>
+    `${API_BASE}/api/users/public/organizations/${encodeURIComponent(slug)}`,
   login: `${API_BASE}/api/users/public/auth/login`,
   verify2fa: `${API_BASE}/api/users/public/auth/2fa/verify`,
+  platformLogin: `${API_BASE}/api/users/public/platform/login`,
+  platformVerify2fa: `${API_BASE}/api/users/public/platform/2fa/verify`,
   refresh: `${API_BASE}/api/users/public/auth/refresh`,
+  platformRefresh: `${API_BASE}/api/users/public/platform/refresh`,
   logout: `${API_BASE}/api/users/auth/logout`,
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
@@ -82,6 +87,7 @@ export const API = {
   invitationResendOtp: `${API_BASE}/api/users/public/invitations/resend-otp`,
   invitationRedeem: `${API_BASE}/api/users/public/invitations/redeem`,
   me: `${API_BASE}/api/users/me`,
+  meCapabilities: `${API_BASE}/api/users/me/capabilities`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
   // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).
   profileDetails: `${API_BASE}/api/users/me/profile-details`,

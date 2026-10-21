@@ -19,6 +19,8 @@ import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
+import { authOrganizationInterceptor } from './core/interceptors/auth-organization.interceptor';
+import { organizationScopeInterceptor } from './core/interceptors/organization-scope.interceptor';
 import { caseConverterInterceptor } from './core/interceptors/case-converter.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
@@ -39,6 +41,8 @@ export const appConfig: ApplicationConfig = {
         adminErrorInterceptor,
         loggingInterceptor,
         authInterceptor,
+        authOrganizationInterceptor,
+        organizationScopeInterceptor,
         caseConverterInterceptor,
       ]),
     ),

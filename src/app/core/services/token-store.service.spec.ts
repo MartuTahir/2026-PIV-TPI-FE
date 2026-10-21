@@ -100,6 +100,15 @@ describe('TokenStoreService', () => {
     });
   });
 
+  describe('organization session fields', () => {
+    it('maps the organization identity from /me into memory', () => {
+      service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+
+      expect(service.organizationId()).toBe('org-tup');
+      expect(service.organizationSlug()).toBe('tup');
+    });
+  });
+
   describe('gitLinkRequired', () => {
     it('follows /me and defaults to required when absent or before a session', () => {
       expect(service.gitLinkRequired()).toBe(true);

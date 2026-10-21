@@ -1,0 +1,230 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { provideRouter, Router, RouterOutlet, UrlTree } from '@angular/router';
+import { firstValueFrom, isObservable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../auth/auth.service';
+import { API } from '../config/api.config';
+import { provideSpanishI18n } from '../i18n/i18n-testing';
+import { ApiError } from '../models/problem-details.model';
+import { TokenStoreService } from '../services/token-store.service';
+import { OrganizationContextService } from './organization-context.service';
+import { organizationContextGuard } from './organization-context.guard';
+import { routes } from '../../app.routes';
+
+@Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
+class ApplicationRouterHost {}
+
+const route = { paramMap: { get: (key: string) => (key === 'slug' ? 'tup' : null) } };
+
+describe('organizationContextGuard', () => {
+  let load: ReturnType<typeof vi.fn>;
+  let session: {
+    isAuthenticated: () => boolean;
+    organizationId: () => string | null;
+    organizationSlug: () => string | null;
+  };
+
+  beforeEach(() => {
+    load = vi.fn().mockReturnValue(of({ slug: 'tup' }));
+    session = {
+      isAuthenticated: () => false,
+      organizationId: () => 'org-tup',
+      organizationSlug: () => 'tup',
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: OrganizationContextService, useValue: { load, clear: vi.fn() } },
+        { provide: TokenStoreService, useValue: session },
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function activate(url: string): Promise<unknown> {
+    const result = TestBed.runInInjectionContext(() =>
+      organizationContextGuard(route as never, { url } as never),
+    );
+    return isObservable(result) ? firstValueFrom(result) : result;
+  }
+
+  it('returns true after the public organization resolves for the target route', async () => {
+    await expect(activate('/o/tup/dashboard')).resolves.toBe(true);
+    expect(load).toHaveBeenCalledWith('tup');
+  });
+
+  it('sends a platform session to /platform and preserves query and fragment', async () => {
+    session = {
+      isAuthenticated: () => true,
+      organizationId: () => null,
+      organizationSlug: () => null,
+    };
+    TestBed.overrideProvider(TokenStoreService, { useValue: session });
+    const tree = (await activate('/o/tup/dashboard?tab=users#focus')) as UrlTree;
+    const router = TestBed.inject(Router);
+    const parsed = router.parseUrl(router.serializeUrl(tree));
+
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'platform',
+    ]);
+    expect(parsed.queryParams['tab']).toBe('users');
+    expect(parsed.fragment).toBe('focus');
+  });
+
+  it('keeps the active session and redirects to its organization while preserving the link', async () => {
+    session = {
+      isAuthenticated: () => true,
+      organizationId: () => 'org-other',
+      organizationSlug: () => 'other',
+    };
+    TestBed.overrideProvider(TokenStoreService, { useValue: session });
+    const originalUrl = '/o/tup/reset?token=x#reset-token';
+    const tree = (await activate(originalUrl)) as UrlTree;
+    const router = TestBed.inject(Router);
+    const parsed = router.parseUrl(router.serializeUrl(tree));
+
+    expect(parsed.queryParams['token']).toBe('x');
+    expect(parsed.queryParams['returnUrl']).toBeUndefined();
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'o',
+      'other',
+      'reset',
+    ]);
+    expect(parsed.fragment).toBe('reset-token');
+  });
+
+  it('maps a missing slug to the neutral not-found route without user enumeration', async () => {
+    load.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: '/errors/organization-not-found',
+              title: 'organization-not-found',
+              status: 404,
+              detail: 'Not found',
+              instance: '',
+              requestId: 'request-1',
+            },
+            null,
+          ),
+      ),
+    );
+    const tree = (await activate('/o/tup/activate?token=x#secret')) as UrlTree;
+    const parsed = TestBed.inject(Router).parseUrl(TestBed.inject(Router).serializeUrl(tree));
+
+    expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+      'o',
+      'tup',
+      'organization-not-found',
+    ]);
+    expect(parsed.fragment).toBe('secret');
+    expect(parsed.queryParams['token']).toBe('x');
+  });
+});
+
+describe('organization bootstrap retry with the application router', () => {
+  let fixture: ComponentFixture<ApplicationRouterHost>;
+  let host: HTMLElement;
+  let router: Router;
+  let http: HttpTestingController;
+  const navigationEvents: string[] = [];
+
+  async function waitForOrganizationRequest(): Promise<TestRequest> {
+    let request: TestRequest | undefined;
+    await vi.waitFor(() => {
+      request ??= http.match(API.publicOrganization('tup'))[0];
+      expect(request).toBeDefined();
+    });
+    if (!request) throw new Error('The organization bootstrap request was not started');
+    return request;
+  }
+
+  beforeEach(() => {
+    navigationEvents.length = 0;
+    TestBed.configureTestingModule({
+      imports: [ApplicationRouterHost],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        {
+          provide: AuthService,
+          useValue: { clearLocalSession: vi.fn(), login: vi.fn() },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: () => false,
+            organizationId: () => null,
+            organizationSlug: () => null,
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(ApplicationRouterHost);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    router = TestBed.inject(Router);
+    router.events.subscribe(event => navigationEvents.push(event.constructor.name));
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('retries the public bootstrap after failure before activating the auth screen', async () => {
+    const firstNavigation = router.navigateByUrl('/o/tup/login?campaign=welcome#activation-token');
+    const firstRequest = await waitForOrganizationRequest();
+    firstRequest.flush(
+      { type: '/errors/unavailable', title: 'Unavailable', status: 503 },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await firstNavigation;
+    expect(router.url).toContain('/o/tup/organization-unavailable');
+    const unavailableUrl = router.parseUrl(router.url);
+    expect(unavailableUrl.fragment).toBe('activation-token');
+    expect(unavailableUrl.queryParams['campaign']).toBe('welcome');
+    expect(unavailableUrl.queryParams['returnUrl']).toBe(
+      '/o/tup/login?campaign=welcome#activation-token',
+    );
+
+    fixture.detectChanges();
+    const retryButton = host.querySelector<HTMLButtonElement>('generic-button button');
+    if (!retryButton) throw new Error('The retry button was not rendered');
+    retryButton.click();
+    const retryRequest = await waitForOrganizationRequest();
+    retryRequest.flush({
+      slug: 'tup',
+      name: 'Tecnicatura Universitaria en Programación',
+      logoUrl: null,
+      primaryColor: null,
+      accessMethods: ['PASSWORD'],
+      selfRegistration: false,
+    });
+    TestBed.flushEffects();
+
+    await vi.waitFor(() =>
+      expect(router.url, navigationEvents.join(' → ')).toBe(
+        '/o/tup/login?campaign=welcome#activation-token',
+      ),
+    );
+    fixture.detectChanges();
+    expect(host.querySelector('app-login-page')).not.toBeNull();
+    expect(host.querySelector('a[href="/o/tup/forgot-password"]')).not.toBeNull();
+    expect(TestBed.inject(OrganizationContextService).organization()?.slug).toBe('tup');
+  });
+});

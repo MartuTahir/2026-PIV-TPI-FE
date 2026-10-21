@@ -1,0 +1,84 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { CanActivateFn, ResolveFn, Router } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
+
+import { ApiError } from '../models/problem-details.model';
+import { TokenStoreService } from '../services/token-store.service';
+import { OrganizationContextService } from './organization-context.service';
+import { PublicOrganization } from './organization.models';
+import { stripOrganizationRoutePrefix } from './organization-route.util';
+
+/** Supplies organization branding to the auth stage as resolved route data. */
+export const organizationBrandResolver: ResolveFn<PublicOrganization | null> = () =>
+  inject(OrganizationContextService).organization();
+
+/** Removes any previous organization brand before opening platform screens. */
+export const platformContextGuard: CanActivateFn = () => {
+  inject(OrganizationContextService).clear();
+  return true;
+};
+
+function tailPath(url: string): string {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  return path.split('/').filter(Boolean).at(-1) ?? '';
+}
+
+/** Loads public branding before any organization route can instantiate a screen. */
+export const organizationContextGuard: CanActivateFn = (route, state) => {
+  const context = inject(OrganizationContextService);
+  const tokenStore = inject(TokenStoreService);
+  const router = inject(Router);
+  const slug = route.paramMap.get('slug');
+  if (!slug) return router.createUrlTree(['/organization-not-found']);
+
+  if (tailPath(state.url) === 'organization-not-found') {
+    context.clear();
+    return true;
+  }
+  if (tailPath(state.url) === 'organization-unavailable') return true;
+
+  return context.load(slug).pipe(
+    map(organization => {
+      if (organization.slug !== slug || !tokenStore.isAuthenticated()) return true;
+
+      const queryAndFragment = router.parseUrl(state.url);
+      if (tokenStore.organizationId() === null) {
+        context.clear();
+        return router.createUrlTree(['/platform'], {
+          queryParams: queryAndFragment.queryParams,
+          fragment: queryAndFragment.fragment ?? undefined,
+        });
+      }
+
+      const sessionSlug = tokenStore.organizationSlug();
+      if (sessionSlug && sessionSlug !== slug) {
+        const scopedPath = stripOrganizationRoutePrefix(state.url);
+        const targetSegments = scopedPath.split('/').filter(Boolean);
+        return router.createUrlTree(['/o', sessionSlug, ...targetSegments], {
+          queryParams: queryAndFragment.queryParams,
+          fragment: queryAndFragment.fragment ?? undefined,
+        });
+      }
+
+      return true;
+    }),
+    catchError((error: unknown) => {
+      const queryAndFragment = router.parseUrl(state.url);
+      const page =
+        (error instanceof HttpErrorResponse && error.status === 404) ||
+        (error instanceof ApiError && error.problem.status === 404)
+          ? 'organization-not-found'
+          : 'organization-unavailable';
+      return of(
+        router.createUrlTree(['/o', slug, page], {
+          queryParams: {
+            ...queryAndFragment.queryParams,
+            ...(page === 'organization-unavailable' ? { returnUrl: state.url } : {}),
+          },
+          fragment: queryAndFragment.fragment ?? undefined,
+        }),
+      );
+    }),
+  );
+};

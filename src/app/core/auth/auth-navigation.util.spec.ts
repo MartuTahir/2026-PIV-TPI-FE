@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+  gateReturnUrl,
+  safeAuthReturnUrl,
+} from './auth-navigation.util';
+
+describe('auth navigation utilities', () => {
+  it('never returns to a sign-in step after a gate redirect', () => {
+    expect(gateReturnUrl('/platform/verify-code')).toBeUndefined();
+    expect(gateReturnUrl('/o/tup/login?reason=session-closed')).toBeUndefined();
+    expect(gateReturnUrl('/platform/accounts?page=2')).toBe('/platform/accounts?page=2');
+    expect(gateReturnUrl('/o/tup/courses')).toBe('/o/tup/courses');
+  });
+
+  it('keeps auth steps inside the current organization', () => {
+    const router = { url: '/o/tup/login?campaign=welcome#step' };
+
+    expect(authScopedPath(router, 'verify-code')).toBe('/o/tup/verify-code');
+    expect(defaultAuthenticatedPath(router)).toBe('/o/tup/dashboard');
+    expect(safeAuthReturnUrl(router, '/o/tup/courses?tab=active#current')).toBe(
+      '/o/tup/courses?tab=active#current',
+    );
+  });
+
+  it('rejects a return destination that crosses an organization boundary', () => {
+    const router = { url: '/o/tup/login' };
+
+    expect(safeAuthReturnUrl(router, '/o/facultad-demo/dashboard')).toBeNull();
+    expect(safeAuthReturnUrl(router, '/dashboard')).toBeNull();
+  });
+
+  it('keeps platform auth links and safe return destinations in /platform', () => {
+    const router = { url: '/platform/login' };
+
+    expect(authScopedPath(router, 'forgot-password')).toBe('/platform/forgot-password');
+    expect(defaultAuthenticatedPath(router)).toBe('/platform');
+    expect(safeAuthReturnUrl(router, '/platform?tab=users#list')).toBe('/platform?tab=users#list');
+    expect(safeAuthReturnUrl(router, '/o/tup/dashboard')).toBeNull();
+  });
+});

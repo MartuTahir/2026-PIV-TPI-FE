@@ -1,9 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { API } from '../config/api.config';
 import { caseConverterInterceptor } from '../interceptors/case-converter.interceptor';
 import { isLoginChallenge, MeResponse } from '../models/auth.model';
 import { AuthService } from './auth.service';
@@ -11,11 +12,13 @@ import { AuthService } from './auth.service';
 describe('AuthService (users-service wire contract)', () => {
   let service: AuthService;
   let http: HttpTestingController;
+  let router: { url: string };
 
   beforeEach(() => {
+    router = { url: '/' };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        { provide: Router, useValue: router },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -38,6 +41,43 @@ describe('AuthService (users-service wire contract)', () => {
     req.flush({ challenge_id: 'ch-1', message: 'Enter the code', remember_device_allowed: true });
 
     expect(challengeId).toBe('ch-1');
+  });
+
+  it('sends the organization slug with an organization-scoped login', () => {
+    router.url = '/o/tup/login';
+    service.login({ email: 'ana@utn.edu.ar', password: 'secret' }).subscribe();
+
+    const req = http.expectOne(API.login);
+    expect(req.request.body).toEqual({
+      email: 'ana@utn.edu.ar',
+      password: 'secret',
+      organization_slug: 'tup',
+    });
+    req.flush({ challenge_id: 'ch-1', message: 'Enter the code' });
+  });
+
+  it('uses the platform login endpoint without adding an organization slug', () => {
+    router.url = '/platform/login';
+    service.login({ email: 'admin@example.com', password: 'secret' }).subscribe();
+
+    const req = http.expectOne(API.platformLogin);
+    expect(req.request.body).toEqual({ email: 'admin@example.com', password: 'secret' });
+    req.flush({ challenge_id: 'platform-challenge', message: 'Enter the code' });
+  });
+
+  it('uses the platform verification endpoint and retains trusted-device choices', () => {
+    router.url = '/platform/verify-code';
+    service
+      .verify2fa({ challengeId: 'platform-challenge', code: '123456', rememberDevice: true })
+      .subscribe({ error: () => undefined });
+
+    const req = http.expectOne(API.platformVerify2fa);
+    expect(req.request.body).toEqual({
+      challenge_id: 'platform-challenge',
+      code: '123456',
+      remember_device: true,
+    });
+    req.flush({}, { status: 500, statusText: 'Server Error' });
   });
 
   it('sends force_challenge and reads remember_device_allowed', () => {
@@ -75,6 +115,8 @@ describe('AuthService (users-service wire contract)', () => {
       first_login: false,
       guided_tour_completed: true,
       email_verified: true,
+      organization_id: 'org-tup',
+      organization_slug: 'tup',
     });
 
     expect(result).toEqual({ expiresIn: 900, trustedDevice: true });
@@ -257,5 +299,7 @@ describe('AuthService (users-service wire contract)', () => {
     expect(me?.accountStatus).toBe('ACTIVE');
     expect(me?.mustChangePassword).toBe(false);
     expect(me?.guidedTourCompleted).toBe(true);
+    expect(me?.organizationId).toBe('org-tup');
+    expect(me?.organizationSlug).toBe('tup');
   });
 });

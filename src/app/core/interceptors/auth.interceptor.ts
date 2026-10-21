@@ -8,6 +8,8 @@ import {
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
+
+import { isPlatformNamespace, gateReturnUrl } from '../auth/auth-navigation.util';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
@@ -19,6 +21,10 @@ import {
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
+import { organizationLoginTree } from '../organization/organization-route.util';
+import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from './auth-context.tokens';
+
+export { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from './auth-context.tokens';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
@@ -84,22 +90,6 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
-/**
- * For the session check on app boot (AuthService.restoreSession): an
- * anonymous visitor on a public page (login, activation via link) also fires
- * that GET /me, and a 401 there is expected, not a lost-session event.
- * Without this flag, the case below would redirect to /login over the public
- * route the person actually meant to open.
- */
-export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
-
-/**
- * For optional lookups whose failure the screen already absorbs (for example, resolving
- * author names in the parameter history): the error still reaches the caller, but no
- * global toast is shown for it.
- */
-export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
-
 function isProblemDetails(value: unknown): value is ProblemDetails {
   return (
     !!value &&
@@ -122,6 +112,27 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   // Optional: without the i18n layer the agreed messages stay in Spanish.
   const i18n = inject(I18nPort, { optional: true });
 
+  const activeOrganizationSlug = (): string | null => {
+    const sessionSlug =
+      typeof tokenStore.organizationSlug === 'function' ? tokenStore.organizationSlug() : null;
+    return sessionSlug ?? organizationSlugFromPath(router.url);
+  };
+
+  const gateTree = (segment: string) => {
+    const parsed = router.parseUrl(router.url);
+    const slug = activeOrganizationSlug();
+    const base = isPlatformNamespace(router)
+      ? ['/platform', segment]
+      : slug
+        ? ['/o', slug, segment]
+        : [segment];
+    const returnUrl = gateReturnUrl(router.url);
+    return router.createUrlTree(base, {
+      queryParams: { ...parsed.queryParams, ...(returnUrl ? { returnUrl } : {}) },
+      fragment: parsed.fragment ?? undefined,
+    });
+  };
+
   const handleHttpError = (
     error: unknown,
     currentReq: HttpRequest<unknown>,
@@ -137,6 +148,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       case 'session-closed':
       case 'session-superseded':
       case 'not-authenticated': {
+        const organizationSlug = activeOrganizationSlug();
+        const platformNamespace = isPlatformNamespace(router);
+        const loginTree =
+          organizationSlug || platformNamespace
+            ? organizationLoginTree(router, router.url, organizationSlug, slug)
+            : null;
         // clearLocalSession and NOT tokenStore.clear(): the silent-refresh
         // timer lives in AuthService and would keep firing POST /refresh
         // with dead tokens. Each of its 401s re-emits SESSION_CLEARED over
@@ -146,34 +163,53 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // skip clearing and broadcast so we don't kick other tabs to /login.
         if (!currentReq.context.get(SILENT_AUTH_CHECK)) {
           authService.clearLocalSession();
-          if (!router.url.startsWith('/login')) {
-            void router.navigate(['/login'], { queryParams: { reason: slug } });
+          if (!isLoginPath(router.url)) {
+            if (!organizationSlug && !platformNamespace) {
+              void router.navigate(['/login'], { queryParams: { reason: slug } });
+            } else {
+              if (loginTree) void router.navigateByUrl(loginTree);
+            }
           }
         }
         return throwError(() => apiError);
       }
 
       case 'pending-account':
-        if (router.url !== '/account-pending') {
-          void router.navigateByUrl('/account-pending');
+        if (!router.url.endsWith('/account-pending')) {
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('account-pending')
+              : '/account-pending',
+          );
         }
         return throwError(() => apiError);
 
       case 'password-change-required':
-        if (router.url !== '/change-password') {
-          void router.navigateByUrl('/change-password');
+        if (!router.url.endsWith('/change-password')) {
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('change-password')
+              : '/change-password',
+          );
         }
         return throwError(() => apiError);
 
-      case 'onboarding-pending':
+      case 'onboarding-pending': {
         // The OAuth callback finishes linking and decides where to navigate itself.
+        const currentPath = router.url.split(/[?#]/, 1)[0] ?? '';
         if (
-          !router.url.startsWith('/onboarding') &&
-          !router.url.startsWith('/vinculacion/callback')
+          !isPlatformNamespace(router) &&
+          !currentPath.includes('/onboarding') &&
+          !currentPath.endsWith('/vinculacion/callback')
         ) {
-          void router.navigateByUrl('/onboarding');
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('onboarding')
+              : '/onboarding',
+          );
         }
         return throwError(() => apiError);
+      }
 
       case 'terms-pending':
         // Scenario 6: the active version's enforcementDate crosses while the session is
@@ -181,8 +217,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // The claim is still `false` from the last /me, so gatesGuard would let Back or any
         // link leave /accept-terms and the next request would bounce the user right back.
         tokenStore.patchClaims({ termsReacceptanceRequired: true });
-        if (router.url !== '/accept-terms') {
-          void router.navigateByUrl('/accept-terms');
+        if (!router.url.endsWith('/accept-terms')) {
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('accept-terms')
+              : '/accept-terms',
+          );
         }
         return throwError(() => apiError);
 
@@ -216,3 +256,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(catchError((error: unknown) => handleHttpError(error, req)));
 };
+
+function organizationSlugFromPath(url: string): string | null {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  const match = /^\/o\/([^/]+)(?:\/|$)/.exec(path);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+function isLoginPath(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  return path.split('/').includes('login');
+}
