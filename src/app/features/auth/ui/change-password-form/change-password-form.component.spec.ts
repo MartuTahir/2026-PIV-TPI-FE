@@ -74,7 +74,7 @@ describe('ChangePasswordFormComponent', () => {
     type(1, 'Juan123456789');
     type(2, 'Juan123456789');
 
-    expect(root().textContent).toContain('invitation.register.strength.predictable.sequence');
+    expect(root().textContent).toContain('auth.passwordStrength.predictable.sequence');
     submit();
 
     expect(auth.changePassword).toHaveBeenCalledWith({

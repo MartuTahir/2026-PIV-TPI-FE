@@ -34,23 +34,23 @@ describe('PasswordStrength', () => {
 
   it('rates a robust password as very strong, without a warning', async () => {
     await typePassword('Tr0ub4dor&3xK9');
-    expect(label()).toBe('invitation.register.strength.veryStrong');
+    expect(label()).toBe('auth.passwordStrength.veryStrong');
     expect(warning()).toBeUndefined();
   });
 
   it('rates Juan123456789 as weak and warns about the sequence', async () => {
     await typePassword('Juan123456789');
-    expect(label()).toBe('invitation.register.strength.weak');
-    expect(root().querySelector('.strength')?.getAttribute('data-score')).toBe('1');
-    expect(warning()).toContain('invitation.register.strength.predictable.sequence');
-    expect(warning()).toContain('invitation.register.strength.predictable.keepAnyway');
+    expect(label()).toBe('auth.passwordStrength.weak');
+    expect(root().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
+    expect(warning()).toContain('auth.passwordStrength.predictable.sequence');
+    expect(warning()).toContain('auth.passwordStrength.predictable.keepAnyway');
   });
 
   it('warns about repeated characters and keyboard runs', async () => {
     await typePassword('Juan11111111');
-    expect(warning()).toContain('invitation.register.strength.predictable.repeat');
+    expect(warning()).toContain('auth.passwordStrength.predictable.repeat');
     await typePassword('Qwertyuiop12');
-    expect(warning()).toContain('invitation.register.strength.predictable.keyboard');
+    expect(warning()).toContain('auth.passwordStrength.predictable.keyboard');
   });
 
   it('removes the warning once the password stops being predictable', async () => {

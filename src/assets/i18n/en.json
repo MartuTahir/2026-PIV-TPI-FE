@@ -2392,6 +2392,20 @@
     }
   },
   "auth": {
+    "passwordStrength": {
+      "label": "Password strength",
+      "veryWeak": "Very weak",
+      "weak": "Weak",
+      "fair": "Fair",
+      "strong": "Strong",
+      "veryStrong": "Very strong",
+      "predictable": {
+        "sequence": "This password is easy to guess: it contains a sequence (like 123456 or abcdef).",
+        "repeat": "This password is easy to guess: it repeats the same character.",
+        "keyboard": "This password is easy to guess: it follows keyboard order (like qwerty).",
+        "keepAnyway": "You can still use it, but we recommend picking another one."
+      }
+    },
     "help": {
       "rememberDevice": {
         "title": "Remember this device",
@@ -8227,19 +8241,6 @@
       "password": "Password",
       "passwordRequirements": "The password does not meet the requirements below.",
       "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
-      "strength": {
-        "veryWeak": "Very weak",
-        "weak": "Weak",
-        "fair": "Fair",
-        "strong": "Strong",
-        "veryStrong": "Very strong",
-        "predictable": {
-          "sequence": "This password is easy to guess: it contains a sequence (like 123456 or abcdef).",
-          "repeat": "This password is easy to guess: it repeats the same character.",
-          "keyboard": "This password is easy to guess: it follows keyboard order (like qwerty).",
-          "keepAnyway": "You can still use it, but we recommend picking another one."
-        }
-      },
       "confirmPassword": "Confirm password",
       "passwordMismatch": "The passwords do not match.",
       "photoLegend": "Profile photo (optional)",

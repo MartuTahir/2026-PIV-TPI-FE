@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+import { GenericProgress } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 import { findPredictablePattern } from './password-predictability';
 
 const LEVEL_KEYS = ['veryWeak', 'weak', 'fair', 'strong', 'veryStrong'] as const;
 /** A predictable password never reads above "weak", whatever character classes it mixes. */
 const PREDICTABLE_MAX_SCORE = 1;
+const LEVEL_TONES = ['danger', 'danger', 'gold', 'primary', 'success'] as const;
 
 /**
  * Visual meter for the password policy checked by PASSWORD_VALIDATORS in the registration forms.
@@ -14,7 +17,7 @@ const PREDICTABLE_MAX_SCORE = 1;
 @Component({
   selector: 'app-password-strength',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericProgress, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './password-strength.html',
   styleUrl: './password-strength.css',
@@ -34,7 +37,7 @@ export class PasswordStrength {
     return this.predictableReason() ? Math.min(score, PREDICTABLE_MAX_SCORE) : score;
   });
 
-  protected readonly levelKey = computed(
-    () => `invitation.register.strength.${LEVEL_KEYS[this.score()]}`,
-  );
+  protected readonly tone = computed(() => LEVEL_TONES[this.score()]);
+
+  protected readonly levelKey = computed(() => `auth.passwordStrength.${LEVEL_KEYS[this.score()]}`);
 }

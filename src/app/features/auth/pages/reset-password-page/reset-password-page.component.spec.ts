@@ -67,7 +67,7 @@ describe('ResetPasswordPageComponent', () => {
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'invitation.register.strength.predictable.sequence',
+      'auth.passwordStrength.predictable.sequence',
     );
     component.submit();
     expect(confirmPasswordReset).toHaveBeenCalledWith({
