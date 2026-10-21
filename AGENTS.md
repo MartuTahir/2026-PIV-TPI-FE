@@ -155,6 +155,7 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
    - Use the centralized `LoggerService` (`src/app/core/logger/logger.service.ts`), which sanitizes sensitive fields (`password`, `token`, `secret`) and configures log levels based on the environment.
 10. **FORBIDDEN: `localStorage` for Authentication Tokens or Roles**:
     - Sessions are managed with secure server-side cookies (`HttpOnly`, `SameSite=Strict`) or gateway-injected session headers.
+    - Single reviewed exception: `fu-session-hint` in `TokenStoreService`, a data-less boolean that lets the app boot skip the `/me` + refresh restore when there is no session. It carries no token, role or claim.
 11. **FORBIDDEN: Duplicating Base UI Components**:
     - Do NOT create custom buttons, badges, spinners, modals, cards, or tables inside features.
     - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT), importing the `Generic*` classes (`GenericButton`, `GenericBadge`, `GenericSpinner`, `GenericModal`, `GenericCard`, `GenericEmptyState`, ...) from its single package entry point — there are no secondary entry points.

@@ -85,6 +85,8 @@ export default tseslint.config(
           selector: "ImportDeclaration[source.value='zone.js']",
           message: 'FORBIDDEN #8: the app is zoneless. Do not import zone.js.',
         },
+        // Reviewed exception: TokenStoreService keeps a data-less boolean (`fu-session-hint`) so the
+        // boot can skip /me + refresh. It is not a credential. Nothing else auth-related may follow.
         {
           selector:
             "CallExpression[callee.object.name='localStorage'][callee.property.name='setItem'][arguments.0.value=/token|role|jwt|session|secret/i]",

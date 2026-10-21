@@ -81,7 +81,7 @@ describe('TokenStoreService', () => {
     expect(close).toHaveBeenCalledTimes(1);
 =======
   describe('signed-in hint', () => {
-    const HINT_KEY = 'fu-signed-in';
+    const HINT_KEY = 'fu-session-hint';
 
     beforeEach(() => localStorage.removeItem(HINT_KEY));
     afterEach(() => localStorage.removeItem(HINT_KEY));

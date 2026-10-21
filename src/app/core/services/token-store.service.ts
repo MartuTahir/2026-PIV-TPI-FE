@@ -8,8 +8,10 @@ const SESSION_CLEARED = 'session-cleared';
  * Browser-local marker that this browser signed in and has not signed out since. It is not a
  * credential and carries no data (the cookies stay HttpOnly): it only lets the app boot skip the
  * `/me` + refresh round-trips, which answer 401 by design, when there is nothing to restore.
+ * Named for what it is on purpose: it is the one reviewed exception to FORBIDDEN #10 (AGENTS.md),
+ * allowed only because it is a data-less boolean. Do not store anything else auth-related here.
  */
-const SIGNED_IN_HINT_KEY = 'fu-signed-in';
+const SIGNED_IN_HINT_KEY = 'fu-session-hint';
 
 function claimsFromMe(me: MeResponse): SessionClaims {
   return {

@@ -202,7 +202,10 @@ export class AuthService {
    * App boot: restores the session only when this browser signed in before. Without that there is
    * nothing to restore, and asking would just produce two 401s (`/me`, refresh) in every cold load.
    * Flows that receive cookies the server just set (magic links, invitations) call
-   * restoreSession() directly instead.
+   * restoreSession() directly instead. Any future flow that returns to the app by redirect with
+   * freshly set cookies (redirect SSO, a magic link landing on a page that does not call
+   * restoreSession()) boots without the hint and will NOT restore: it must call
+   * restoreSession() itself or mark the session established.
    */
   restoreSessionOnBoot(): Observable<void> {
     return this.tokenStore.hasSignedInHint() ? this.restoreSession() : of(undefined);

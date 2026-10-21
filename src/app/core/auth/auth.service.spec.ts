@@ -228,7 +228,7 @@ describe('AuthService.me', () => {
 });
 
 describe('AuthService.restoreSessionOnBoot', () => {
-  const HINT_KEY = 'fu-signed-in';
+  const HINT_KEY = 'fu-session-hint';
   let httpMock: HttpTestingController;
   let auth: AuthService;
 
