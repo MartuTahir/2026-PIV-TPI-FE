@@ -2,96 +2,132 @@
   <generic-card>
     <section aria-labelledby="evidence-charts-title" [attr.aria-busy]="state() === 'loading'">
       <header class="telemetry-header">
-        <h2 id="evidence-charts-title">{{ 'evidencePanel.charts.title' | t }}</h2>
-        <div class="telemetry-context">
-          <div class="telemetry-context-description">
-            <p>{{ 'evidencePanel.charts.intro' | t }}</p>
-            @if (state() !== 'denied') {
-              <p>{{ 'evidencePanel.charts.rangeScope' | t }}</p>
-            }
-          </div>
+        <h2 id="evidence-charts-title" [class.tpi-sr-only]="!showReviewSignals()">
+          {{ 'evidencePanel.charts.title' | t }}
+        </h2>
+        <div class="telemetry-context" [class.telemetry-context-compact]="!showReviewSignals()">
+          @if (showReviewSignals()) {
+            <div class="telemetry-context-description">
+              @if (state() !== 'denied' && showReviewSignals() && reviewSignals(); as signals) {
+                <generic-callout
+                  [tone]="reviewSignalTone()"
+                  [title]="'evidencePanel.charts.reviewSignals.priority.' + reviewSignalTone() | t"
+                >
+                  <p class="telemetry-signals-title">
+                    {{
+                      (signals.count
+                        ? 'evidencePanel.charts.reviewSignals.found'
+                        : 'evidencePanel.charts.reviewSignals.empty'
+                      ) | t: { count: signals.count, events: signals.eventCount }
+                    }}
+                  </p>
+                  <p class="telemetry-signals-notice">
+                    {{ 'evidencePanel.charts.reviewSignals.notice' | t }}
+                  </p>
+                </generic-callout>
+                @if (signals.groups.length) {
+                  <ul class="telemetry-signals">
+                    @for (group of signals.groups; track group.code) {
+                      <li>
+                        <generic-disclosure
+                          [title]="'evidencePanel.charts.reviewSignals.types.' + group.labelKey | t"
+                          [summary]="
+                            'evidencePanel.charts.reviewSignals.counts'
+                              | t: { count: group.count, events: group.eventCount }
+                          "
+                          [open]="true"
+                        >
+                          @if (group.code === 'CHAIN_BREAK') {
+                            <p class="telemetry-signals-reason">
+                              {{ 'evidencePanel.charts.reviewSignals.chainReason' | t }}
+                            </p>
+                          }
+                          <app-evidence-linked-events
+                            [eventIds]="group.eventIds"
+                            [metadata]="eventMetadata()"
+                            (eventSelected)="referenceSelected.emit($event)"
+                          />
+                        </generic-disclosure>
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+            </div>
+          }
           @if (state() !== 'denied') {
             <div class="telemetry-context-range">
-              <p class="telemetry-context-label">{{ 'evidencePanel.charts.rangeTitle' | t }}</p>
+              <p class="telemetry-context-label">
+                {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone } }}
+              </p>
               <p class="telemetry-range">{{ rangeLabel() }}</p>
-              <p class="telemetry-context-refresh">{{ 'evidencePanel.charts.autoRefresh' | t }}</p>
+              @if (showReviewSignals()) {
+                <p class="telemetry-context-refresh">
+                  {{ 'evidencePanel.charts.autoRefresh' | t }}
+                </p>
+              }
             </div>
           }
         </div>
       </header>
-      @if (state() !== 'denied') {
-        <div class="range-selector">
-          <generic-segmented
-            [label]="'evidencePanel.charts.presets' | t"
-            [options]="rangeOptions()"
-            [value]="selectedRangePreset()"
-            (valueChange)="onRangePreset($event)"
-          />
-        </div>
-        <div>
-          <generic-disclosure [title]="'evidencePanel.charts.changeRange' | t" [(open)]="rangeOpen">
-            <fieldset #rangeForm aria-describedby="telemetry-range-hint telemetry-range-error">
-              <legend class="tpi-sr-only">{{ 'evidencePanel.charts.rangeTitle' | t }}</legend>
-              @for (boundary of ['from', 'to']; track boundary) {
-                <fieldset class="range-boundary">
-                  <legend>{{ 'evidencePanel.charts.' + boundary | t }}</legend>
-                  <generic-input
-                    type="date"
-                    [required]="true"
-                    [label]="'evidencePanel.charts.chooseDate' | t"
-                    [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].date"
-                    (valueChange)="
-                      setCalendarPart(boundary === 'from' ? 'from' : 'to', 'date', $event)
-                    "
-                    [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'date')"
-                  />
-                  <div class="range-time">
+      <ng-template #rangeControls>
+        @if (state() !== 'denied') {
+          <div class="range-selector">
+            <generic-segmented
+              [label]="'evidencePanel.charts.presets' | t"
+              [options]="rangeOptions()"
+              [value]="selectedRangePreset()"
+              (valueChange)="onRangePreset($event)"
+            />
+          </div>
+          <div>
+            @if (showReviewSignals() || rangeOpen()) {
+              <fieldset #rangeForm aria-describedby="telemetry-range-hint telemetry-range-error">
+                <legend class="tpi-sr-only">{{ 'evidencePanel.charts.rangeTitle' | t }}</legend>
+                @for (boundary of ['from', 'to']; track boundary) {
+                  <fieldset class="range-boundary">
+                    <legend>{{ 'evidencePanel.charts.' + boundary | t }}</legend>
                     <generic-input
-                      type="number"
-                      inputmode="numeric"
-                      [min]="0"
-                      [max]="23"
-                      [step]="1"
+                      type="date"
                       [required]="true"
-                      [label]="'evidencePanel.charts.hour' | t"
-                      [hint]="'evidencePanel.charts.hourHint' | t"
-                      [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].hour"
+                      [label]="'evidencePanel.charts.chooseDate' | t"
+                      [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].date"
                       (valueChange)="
-                        setCalendarPart(boundary === 'from' ? 'from' : 'to', 'hour', $event)
+                        setCalendarPart(boundary === 'from' ? 'from' : 'to', 'date', $event)
                       "
-                      [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'hour')"
+                      [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'date')"
                     />
-                    <generic-input
-                      type="number"
-                      inputmode="numeric"
-                      [min]="0"
-                      [max]="59"
-                      [step]="1"
-                      [required]="true"
-                      [label]="'evidencePanel.charts.minute' | t"
-                      [hint]="'evidencePanel.charts.minuteHint' | t"
-                      [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].minute"
-                      (valueChange)="
-                        setCalendarPart(boundary === 'from' ? 'from' : 'to', 'minute', $event)
-                      "
-                      [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'minute')"
-                    />
-                  </div>
-                </fieldset>
-              }
-              <generic-button variant="primary" (click)="applyRange()">
-                {{ 'evidencePanel.charts.applyRange' | t }}
-              </generic-button>
-            </fieldset>
-            <p id="telemetry-range-hint">{{ 'evidencePanel.charts.rangeHint' | t }}</p>
-            <p id="telemetry-range-error" role="alert">
-              @if (rangeError()) {
-                {{ 'evidencePanel.charts.rangeError' | t }}
-              }
-            </p>
-          </generic-disclosure>
-        </div>
-      }
+                    <div class="range-time">
+                      <generic-input
+                        type="time"
+                        [required]="true"
+                        [step]="60"
+                        [label]="'evidencePanel.charts.localTime' | t"
+                        [hint]="'evidencePanel.charts.timeHint' | t"
+                        [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].time"
+                        (valueChange)="
+                          setCalendarPart(boundary === 'from' ? 'from' : 'to', 'time', $event)
+                        "
+                        [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'time')"
+                      />
+                    </div>
+                  </fieldset>
+                }
+                <generic-button variant="primary" (click)="applyRange()">
+                  {{ 'evidencePanel.charts.applyRange' | t }}
+                </generic-button>
+              </fieldset>
+              <p id="telemetry-range-hint">{{ 'evidencePanel.charts.rangeHint' | t }}</p>
+              <p id="telemetry-range-error" role="alert">
+                @if (rangeError()) {
+                  {{ 'evidencePanel.charts.rangeError' | t }}
+                }
+              </p>
+            }
+          </div>
+        }
+      </ng-template>
+      <ng-container [ngTemplateOutlet]="rangeControls" />
       <div role="status" aria-live="polite">
         @switch (state()) {
           @case ('loading') {
@@ -121,18 +157,10 @@
       @if (state() === 'ready') {
         @if (telemetryValue(); as data) {
           <app-evidence-telemetry-charts
+            [compact]="!showReviewSignals()"
             [data]="data"
             (recordsSelected)="recordsSelected.emit($event)"
           />
-          <generic-disclosure
-            [title]="'evidencePanel.charts.contextTitle' | t"
-            [summary]="'evidencePanel.charts.contextHint' | t"
-          >
-            <app-evidence-telemetry-context
-              [data]="data"
-              (referenceSelected)="referenceSelected.emit($event)"
-            />
-          </generic-disclosure>
         }
       }
     </section>

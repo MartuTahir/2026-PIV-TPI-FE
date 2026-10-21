@@ -1,13 +1,16 @@
-<header class="tpi-topbar topbar">
+<generic-topbar class="topbar">
   <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
+  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
+  <generic-breadcrumb
+    [items]="breadcrumb.items()"
+    [showHome]="true"
+    [homeLabel]="'navbar.breadcrumbHome' | t"
+    [navLabel]="'navbar.breadcrumb' | t"
+    (homeClick)="goHome()"
+    (itemClick)="breadcrumb.go($event)"
+  />
 
-  @if (slot.content(); as pageContent) {
-    <div class="page-slot">
-      <ng-container [ngTemplateOutlet]="pageContent" />
-    </div>
-  }
-
-  <div class="actions">
+  <div end class="actions">
     @if (hasChat()) {
       <generic-popover
         [triggerLabel]="
@@ -37,26 +40,6 @@
     }
 
     <app-notification-bell />
-
-    <button
-      genericButton
-      variant="ghost"
-      size="sm"
-      type="button"
-      class="theme-toggle"
-      [attr.aria-label]="
-        (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
-      "
-      (click)="toggleTheme()"
-    >
-      <svg class="tpi-icon" aria-hidden="true" focusable="false">
-        <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
-      </svg>
-      {{
-        (theme() === 'dark' ? 'navbar.account.themeLightShort' : 'navbar.account.themeDarkShort')
-          | t
-      }}
-    </button>
 
     <div class="account" #account>
       <button
@@ -148,7 +131,13 @@
           <app-account-preferences (navigated)="closeMenu()" />
 
           <div class="menu-foot">
-            <button type="button" class="menu-item danger" (click)="onSignOut()">
+            <button
+              genericButton
+              variant="ghost"
+              type="button"
+              class="signout"
+              (click)="onSignOut()"
+            >
               <svg class="tpi-icon" aria-hidden="true" focusable="false">
                 <use href="#nav-logout" />
               </svg>
@@ -159,7 +148,7 @@
       }
     </div>
   </div>
-</header>
+</generic-topbar>
 
 <!-- Same confirmation as signing out from the profile, so an accidental click keeps the session. -->
 <generic-confirm-modal

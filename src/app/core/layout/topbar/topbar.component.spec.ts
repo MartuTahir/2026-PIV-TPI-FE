@@ -5,8 +5,6 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ThemeService } from '@2026-p4-fe/ui';
-
 import { VisionService } from '../../a11y/vision.service';
 import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
@@ -119,24 +117,6 @@ describe('TopbarComponent', () => {
       expect(chipPhoto()).toBeNull();
       expect(expired).toBe(1);
     });
-  });
-
-  it('switches the theme with the topbar button, not from the account menu', () => {
-    const theme = TestBed.inject(ThemeService);
-    theme.set('dark');
-    fixture.detectChanges();
-    const toggle = host().querySelector<HTMLButtonElement>('button.theme-toggle')!;
-
-    expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToLight');
-    expect(toggle.textContent?.trim()).toBe('navbar.account.themeLightShort');
-    toggle.click();
-    fixture.detectChanges();
-
-    expect(theme.theme()).toBe('light');
-    expect(toggle.getAttribute('aria-label')).toBe('navbar.account.themeToDark');
-    trigger().click();
-    fixture.detectChanges();
-    expect(menu()?.querySelector('[aria-label="auth.stage.theme"]')).toBeNull();
   });
 
   it('turns the color blind mode on and off from the account menu', () => {
@@ -374,7 +354,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    host().querySelector<HTMLButtonElement>('.signout')!.click();
     fixture.detectChanges();
 
     const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
@@ -395,7 +375,7 @@ describe('TopbarComponent', () => {
     fixture.componentInstance.signOut.subscribe(() => signedOut++);
     trigger().click();
     fixture.detectChanges();
-    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    host().querySelector<HTMLButtonElement>('.signout')!.click();
     fixture.detectChanges();
 
     host().querySelector<HTMLButtonElement>('generic-confirm-modal button')!.click();

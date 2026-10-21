@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, inject, signal, viewChild } from '@ang
 import { RouterLink } from '@angular/router';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
@@ -19,6 +20,10 @@ import { combinedRuleOf } from '../../domain/rule-tree';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
+import {
+  type CatalogRelationType,
+  validateGraphConnection,
+} from '../../data-access/roadmap/generic-graph.models';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -43,11 +48,14 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
+  GenericModal,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-interface N {
+export type { CatalogRelationType };
+
+export interface N {
   id: string;
   label: string;
   kind: 'course' | 'section' | 'node';
@@ -56,25 +64,58 @@ interface N {
   x: number;
   y: number;
   r: number;
+  width?: number;
+  height?: number;
   sectionId?: string;
   nodeType?: NodeType;
+  orderNumber?: number;
   url?: string;
   available?: boolean;
   challengeUnavailable?: boolean;
   visited?: boolean;
   passed?: boolean;
+  ruleSummary?: string;
 }
 
-interface E {
+export interface E {
+  id: string;
+  source: string;
+  target: string;
   x1: number;
   y1: number;
   x2: number;
   y2: number;
-  /** `tree` is the course→unit→node containment; `prereq` is a node prerequisite (`connections`). */
   kind: 'tree' | 'prereq';
+  relationType: CatalogRelationType;
+  label?: string;
+  lineStyle: 'solid' | 'dashed' | 'dotted';
+  directed: boolean;
+  variant: 'default' | 'accent' | 'muted';
+  pathD?: string;
 }
 
-/** Node dialog of the map: units are managed in Courses, so it never edits one (T-37.1). */
+export interface UnitFlow {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  pathD: string;
+  label: string;
+  midX: number;
+  midY: number;
+}
+
+export interface SectionGroupBounds {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  collapsed: boolean;
+  nodeCount: number;
+  biome?: string;
+}
+
 interface Dlg {
   isNew: boolean;
   sectionId: string;
@@ -93,9 +134,6 @@ interface Dlg {
   contentId?: string;
   difficulty?: Difficulty;
 }
-
-const DX = 220;
-const DY = 150;
 
 const SECTION_COLOR = '#6366f1';
 
@@ -116,34 +154,42 @@ const NODE_EMOJI: Record<NodeType, string> = {
 };
 
 function nodeRadius(type: NodeType): number {
-  if (type === 'theory') return 15;
-  if (type === 'boss') return 22;
-  return 18;
+  if (type === 'theory') return 18;
+  if (type === 'boss') return 24;
+  return 20;
 }
 
 function linesFor(s: string, untitled: string): string[] {
   const t = s.trim() || untitled;
-  if (t.length <= 16) return [t];
-  const words = t.split(/\s+/);
-  const l1: string[] = [];
-  let len = 0;
-  for (const w of words) {
-    if (!l1.length || len + 1 + w.length <= 16) {
-      l1.push(w);
-      len += (l1.length > 1 ? 1 : 0) + w.length;
-    } else break;
+  const MAX_LINE = 18;
+  if (t.length <= MAX_LINE) return [t];
+
+  // Tokenize by breakable boundaries (space, underscore, hyphen, dot)
+  const tokens = t.match(/[^\s_.-]+[\s_.-]*/g) ?? [t];
+  const l1Tokens: string[] = [];
+  let l1Len = 0;
+
+  for (const token of tokens) {
+    if (l1Len === 0 && token.length > MAX_LINE) {
+      l1Tokens.push(token.slice(0, MAX_LINE));
+      break;
+    }
+    if (l1Len + token.length <= MAX_LINE) {
+      l1Tokens.push(token);
+      l1Len += token.length;
+    } else {
+      break;
+    }
   }
-  const rest = t.slice(l1.join(' ').length).trim();
-  if (!rest) return [l1.join(' ')];
-  return [l1.join(' '), rest.length > 17 ? rest.slice(0, 16) + '…' : rest];
+
+  const line1 = l1Tokens.join('').trimEnd();
+  const rest = t.slice(line1.length).replace(/^[\s_.-]+/, '');
+  if (!rest) return [line1];
+
+  const line2 = rest.length > MAX_LINE ? rest.slice(0, MAX_LINE - 1).trimEnd() + '…' : rest;
+  return [line1, line2];
 }
 
-/**
- * Map view of the course editor (`teacher/course/:id/map`): the roadmap of the open course drawn
- * as a tree (course, units, nodes and prerequisites) on the `RoadmapStore` the editor page opened.
- * Nodes are edited, moved and given rules from the side panel; units are managed in Courses, so
- * here they can only be selected and collapsed (HU-37, T-37.1).
- */
 @Component({
   selector: 'app-course-map-page',
   standalone: true,
@@ -157,7 +203,9 @@ function linesFor(s: string, untitled: string): string[] {
     GenericBadge,
     GenericButton,
     GenericEmptyState,
+    GenericModal,
     GenericSpinner,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './course-map-page.component.html',
@@ -168,24 +216,29 @@ export class CourseMapPageComponent {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
 
-  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.store.materialChoicesOf(sectionId);
-  /** Name of the course for the root node, from Courses (the roadmap only carries the id). */
   protected readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
-  /** Motor challenge pool (HU-47) read for the node dialog. */
+  readonly courseLink = computed(() => {
+    const id = this.store.courseCohortId();
+    return id ? ['/courses', id, 'general'] : ['/courses'];
+  });
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
-  /** Zoom limits: `1` is the whole graph fitting the canvas, `4` the closest the map goes. */
-  private static readonly MIN_ZOOM = 1;
+  private static readonly MIN_ZOOM = 1.0;
   private static readonly MAX_ZOOM = 4;
+  private static readonly NODE_WIDTH = 230;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
+  readonly selectedEdgeId = signal<string | null>(null);
   readonly collapsed = signal<string[]>([]);
-  /** Nodes visited and passed in the open course, as the role switch left them in this browser. */
+  readonly showMinimap = signal(true);
+  readonly connectSourceId = signal<string | null>(null);
+  readonly liveAnnouncement = signal('');
+
   readonly visitedIds = computed(() => {
     const id = this.store.courseCohortId();
     return id ? this.visits.list(id) : [];
@@ -195,6 +248,8 @@ export class CourseMapPageComponent {
     return id ? this.visits.passed(id) : [];
   });
   readonly dlg = signal<Dlg | null>(null);
+  readonly shortcutsModalOpen = signal(false);
+
   lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
   private dragging = false;
   private last = { x: 0, y: 0 };
@@ -209,115 +264,347 @@ export class CourseMapPageComponent {
     this.i18n.lang();
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
-    void this.collapsed();
     const hide = new Set(this.collapsed());
-    // Blank while Courses answers (the title above shows a placeholder); a fallback only if it fails.
-    const name = this.courseName();
-    const courseName = name === undefined ? '' : name || this.i18n.t('courseEditor.newCourse');
-    const ns: N[] = [
-      {
-        id: roadmap.courseCohortId,
-        label: courseName,
-        kind: 'course',
-        detail: courseName,
-        color: '#8b5cf6',
-        x: 0,
-        y: 0,
-        r: 34,
-      },
-    ];
-    let ux = 0;
+
+    const NODE_WIDTH = 230;
+    const NODE_HEIGHT = 74;
+    const COL_GAP = 50;
+    const ROW_GAP = 24;
+    const PADDING_X = 24;
+    const HEADER_H = 44;
+    const PADDING_Y = 20;
+    const SECTION_GAP = 80;
+
+    const ns: N[] = [];
+    let activityIndex = 0;
+
+    let currentSectionX = 0;
     for (const u of roadmap.sections) {
-      const uNode: N = {
+      if (hide.has(u.id)) {
+        const uWidth = 260;
+        const uHeight = 60;
+        ns.push({
+          id: u.id,
+          label: u.name,
+          kind: 'section',
+          detail: u.name,
+          color: SECTION_COLOR,
+          x: currentSectionX + uWidth / 2,
+          y: 70,
+          r: 26,
+          width: uWidth,
+          height: uHeight,
+        });
+        currentSectionX += uWidth + SECTION_GAP;
+        continue;
+      }
+
+      // Determine column based on prerequisites within the roadmap
+      const colMap = new Map<string, number>();
+      for (const a of u.activities) {
+        colMap.set(a.id, 0);
+      }
+      let changed = true;
+      let it = 0;
+      while (changed && it < u.activities.length) {
+        changed = false;
+        it++;
+        for (const conn of roadmap.connections) {
+          if (colMap.has(conn.nodeOriginId) && colMap.has(conn.nodeDestinationId)) {
+            const originCol = colMap.get(conn.nodeOriginId)!;
+            const destCol = colMap.get(conn.nodeDestinationId)!;
+            if (destCol <= originCol) {
+              colMap.set(conn.nodeDestinationId, originCol + 1);
+              changed = true;
+            }
+          }
+        }
+      }
+
+      const byCol = new Map<number, Activity[]>();
+      for (const a of u.activities) {
+        const c = colMap.get(a.id) ?? 0;
+        const list = byCol.get(c) ?? [];
+        list.push(a);
+        byCol.set(c, list);
+      }
+
+      const totalCols = byCol.size > 0 ? Math.max(...byCol.keys()) + 1 : 1;
+      let maxRowsInCol = 1;
+      for (const acts of byCol.values()) {
+        if (acts.length > maxRowsInCol) maxRowsInCol = acts.length;
+      }
+
+      const minHeaderWidth = Math.max(240, u.name.length * 8 + 80);
+      const contentWidth = PADDING_X * 2 + totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP;
+      const uWidth = Math.max(minHeaderWidth, contentWidth);
+      const uHeight =
+        HEADER_H +
+        PADDING_Y +
+        maxRowsInCol * NODE_HEIGHT +
+        (maxRowsInCol - 1) * ROW_GAP +
+        PADDING_Y;
+
+      ns.push({
         id: u.id,
         label: u.name,
         kind: 'section',
         detail: u.name,
         color: SECTION_COLOR,
-        x: ux,
-        y: DY * 1.4,
+        x: currentSectionX + uWidth / 2,
+        y: 70,
         r: 26,
-      };
-      ns.push(uNode);
-      if (hide.has(u.id)) {
-        ux += DX * 1.5;
-        continue;
-      }
-      const leafCount = Math.max(1, u.activities.length);
-      let nx = ux - ((leafCount - 1) * DX) / 2;
-      for (const a of u.activities) {
-        ns.push({
-          id: a.id,
-          label: a.name,
-          kind: 'node',
-          detail: nodeDetail(this.i18n, a),
-          color: NODE_COLOR[a.type],
-          x: nx,
-          y: DY * 2.8,
-          r: nodeRadius(a.type),
-          sectionId: u.id,
-          nodeType: a.type,
-          url: a.resourceUrl,
-          available: a.available ?? true,
-          challengeUnavailable: a.challengeUnavailable ?? false,
-          visited: done.has(a.id),
-          passed: passed.has(a.id),
+        width: uWidth,
+        height: uHeight,
+      });
+
+      for (const [col, acts] of byCol.entries()) {
+        acts.forEach((a, row) => {
+          activityIndex++;
+          const nx = currentSectionX + PADDING_X + col * (NODE_WIDTH + COL_GAP) + NODE_WIDTH / 2;
+          const ny = 70 + HEADER_H + PADDING_Y + row * (NODE_HEIGHT + ROW_GAP) + NODE_HEIGHT / 2;
+          const ruleNode = combinedRuleOf(a);
+          const ruleSummary = ruleNode
+            ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
+            : undefined;
+
+          ns.push({
+            id: a.id,
+            label: a.name,
+            kind: 'node',
+            detail: nodeDetail(this.i18n, a),
+            color: NODE_COLOR[a.type],
+            x: nx,
+            y: ny,
+            r: nodeRadius(a.type),
+            width: NODE_WIDTH,
+            height: NODE_HEIGHT,
+            sectionId: u.id,
+            nodeType: a.type,
+            url: a.resourceUrl,
+            available: a.available ?? true,
+            challengeUnavailable: a.challengeUnavailable ?? false,
+            visited: done.has(a.id),
+            passed: passed.has(a.id),
+            ruleSummary,
+            orderNumber: activityIndex,
+          });
         });
-        nx += DX;
       }
-      ux = (u.activities.length ? nx : ux + DX) + DX / 2;
+
+      currentSectionX += uWidth + SECTION_GAP;
     }
-    const kids = ns.filter(n => n.kind === 'section');
-    if (kids.length) ns[0].x = (kids[0].x + kids[kids.length - 1].x) / 2;
+
     return ns;
+  });
+
+  readonly groupBounds = computed<SectionGroupBounds[]>(() => {
+    const roadmap = this.store.roadmap();
+    if (!roadmap) return [];
+    const hide = new Set(this.collapsed());
+    const ns = this.nodes();
+
+    return roadmap.sections.map(section => {
+      const sectionNode = ns.find(n => n.id === section.id);
+      const isCollapsed = hide.has(section.id);
+      const sx = sectionNode ? sectionNode.x : 0;
+      const sy = sectionNode ? sectionNode.y : 70;
+      const sw = sectionNode?.width ?? 300;
+      const sh = sectionNode?.height ?? (isCollapsed ? 60 : 150);
+
+      return {
+        id: section.id,
+        name: section.name,
+        x: sx - sw / 2,
+        y: sy,
+        width: sw,
+        height: sh,
+        collapsed: isCollapsed,
+        nodeCount: section.activities.length,
+        biome: section.biome,
+      };
+    });
+  });
+
+  readonly unitFlows = computed<UnitFlow[]>(() => {
+    const gs = this.groupBounds();
+    if (gs.length < 2) return [];
+    const flows: UnitFlow[] = [];
+    for (let i = 0; i < gs.length - 1; i++) {
+      const g1 = gs[i];
+      const g2 = gs[i + 1];
+      const startX = g1.x + g1.width;
+      const startY = g1.y + 22;
+      const endX = g2.x;
+      const endY = g2.y + 22;
+      const midX = (startX + endX) / 2;
+      const midY = (startY + endY) / 2;
+      const pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
+      flows.push({
+        id: `unit-flow-${g1.id}-${g2.id}`,
+        sourceId: g1.id,
+        targetId: g2.id,
+        pathD,
+        label: this.i18n.t('courseMap.unitFlowLabel', { from: i + 1, to: i + 2 }),
+        midX,
+        midY,
+      });
+    }
+    return flows;
   });
 
   readonly edges = computed<E[]>(() => {
     const roadmap = this.store.roadmap();
     if (!roadmap) return [];
+    this.i18n.lang();
     const byId = new Map(this.nodes().map(n => [n.id, n]));
+    const hide = new Set(this.collapsed());
     const es: E[] = [];
-    const link = (f: string, t: string, kind: E['kind']): void => {
+
+    const link = (
+      id: string,
+      f: string,
+      t: string,
+      kind: E['kind'],
+      relType: CatalogRelationType,
+      label?: string,
+    ): void => {
       const p = byId.get(f);
       const q = byId.get(t);
-      if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, kind });
+      if (p && q) {
+        let x1 = p.x;
+        let y1 = p.y;
+        let x2 = q.x;
+        let y2 = q.y;
+
+        if (kind === 'prereq') {
+          if (p.kind === 'node' && p.sectionId && hide.has(p.sectionId)) {
+            const groupNode = byId.get(p.sectionId);
+            if (groupNode) {
+              x1 = groupNode.x;
+              y1 = groupNode.y;
+            }
+          }
+          if (q.kind === 'node' && q.sectionId && hide.has(q.sectionId)) {
+            const groupNode = byId.get(q.sectionId);
+            if (groupNode) {
+              x2 = groupNode.x;
+              y2 = groupNode.y;
+            }
+          }
+        }
+
+        const halfW = CourseMapPageComponent.NODE_WIDTH / 2;
+        const startX = p.kind === 'node' ? x1 + halfW : x1;
+        const startY = y1;
+        const endX = q.kind === 'node' ? x2 - halfW : x2;
+        const endY = y2;
+        const dx = Math.abs(endX - startX);
+
+        let pathD = '';
+        if (endX >= startX) {
+          const cx1 = startX + Math.max(dx * 0.45, 30);
+          const cx2 = endX - Math.max(dx * 0.45, 30);
+          pathD = `M ${startX} ${startY} C ${cx1} ${startY}, ${cx2} ${endY}, ${endX} ${endY}`;
+        } else {
+          const cy = Math.max(startY, endY) + 70;
+          pathD = `M ${startX} ${startY} C ${startX + 50} ${cy}, ${endX - 50} ${cy}, ${endX} ${endY}`;
+        }
+
+        const lineStyle =
+          relType === 'REQUIRES' ? 'solid' : relType === 'RECOMMENDS' ? 'dashed' : 'dotted';
+        const directed = relType !== 'RELATED_TO';
+        const defaultLabel = this.i18n.t(`courseMap.edgeTypes.${relType}`);
+
+        es.push({
+          id,
+          source: f,
+          target: t,
+          x1,
+          y1,
+          x2,
+          y2,
+          kind,
+          relationType: relType,
+          label: label ?? defaultLabel,
+          lineStyle,
+          directed,
+          variant: 'default',
+          pathD,
+        });
+      }
     };
+
     for (const u of roadmap.sections) {
-      link(roadmap.courseCohortId, u.id, 'tree');
-      for (const a of u.activities) link(u.id, a.id, 'tree');
+      for (const a of u.activities) {
+        link(`tree-${u.id}-${a.id}`, u.id, a.id, 'tree', 'PART_OF');
+      }
     }
-    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId, 'prereq');
+
+    for (const c of roadmap.connections) {
+      link(c.id, c.nodeOriginId, c.nodeDestinationId, 'prereq', 'REQUIRES');
+    }
     return es;
   });
 
   readonly selected = computed(() => this.nodes().find(n => n.id === this.selId()) ?? null);
-  /** Roadmap node behind the selection, when a node (not a section or the course) is selected. */
   readonly selectedActivity = computed<Activity | null>(() => {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return null;
     return this.store.sectionById(s.sectionId)?.activities.find(a => a.id === s.id) ?? null;
   });
-  /** Node whose unlock rules are open (HU-13), or null. */
+
+  readonly selectedEdge = computed<E | null>(() => {
+    const id = this.selectedEdgeId();
+    if (!id) return null;
+    return this.edges().find(e => e.id === id) ?? null;
+  });
+
   readonly rulesNodeId = signal<string | null>(null);
   readonly allCollapsed = computed(() => {
     const sections = this.store.sections();
     return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
   });
-  /** Frame that contains the whole graph, in SVG units; `zoom = 1` draws it fitting the canvas. */
+
   readonly frame = computed(() => {
     const ns = this.nodes();
-    if (!ns.length) return { minX: 0, minY: 0, w: 900, h: 760 };
-    const xs = ns.map(n => n.x);
-    const ys = ns.map(n => n.y);
-    const minX = Math.min(...xs) - 240;
-    const minY = Math.min(...ys) - 170;
-    const w = Math.max(Math.max(...xs) - Math.min(...xs) + 480, 900);
-    const h = Math.max(Math.max(...ys) - Math.min(...ys) + 340, 760);
+    const gs = this.groupBounds();
+    if (!ns.length && !gs.length) return { minX: 0, minY: 0, w: 900, h: 760 };
+    const xs = [
+      ...ns.map(n => n.x - (n.width ?? 40) / 2),
+      ...ns.map(n => n.x + (n.width ?? 40) / 2),
+      ...gs.map(g => g.x),
+      ...gs.map(g => g.x + g.width),
+    ];
+    const ys = [
+      ...ns.map(n => n.y - (n.height ?? 40) / 2),
+      ...ns.map(n => n.y + (n.height ?? 40) / 2),
+      ...gs.map(g => g.y),
+      ...gs.map(g => g.y + g.height),
+    ];
+    const minX = Math.min(...xs) - 80;
+    const minY = Math.min(...ys) - 60;
+    const w = Math.max(Math.max(...xs) - Math.min(...xs) + 160, 900);
+    const h = Math.max(Math.max(...ys) - Math.min(...ys) + 120, 600);
     return { minX, minY, w, h };
   });
+
   readonly viewBox = computed(() => {
     const f = this.frame();
     return `${f.minX} ${f.minY} ${f.w} ${f.h}`;
+  });
+
+  readonly minimapViewBox = computed(() => this.viewBox());
+
+  readonly minimapViewport = computed(() => {
+    const f = this.frame();
+    const p = this.pan();
+    const z = this.zoom();
+    const curW = f.w / z;
+    const curH = f.h / z;
+    const curX = f.minX - p.x / z;
+    const curY = f.minY - p.y / z;
+    return { x: curX, y: curY, width: curW, height: curH };
   });
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
@@ -354,30 +641,52 @@ export class CourseMapPageComponent {
     else this.collapsed.set(this.store.sections().map(u => u.id));
   }
 
+  toggleMinimap(): void {
+    this.showMinimap.update(v => !v);
+  }
+
   onDbl(n: N): void {
-    if (n.kind === 'section') this.toggleCollapse(n.id);
+    if (n.kind === 'section') {
+      this.toggleCollapse(n.id);
+    } else if (n.kind === 'node') {
+      this.openEdit();
+    }
   }
 
   select(id: string): void {
     this.selId.set(id);
+    this.selectedEdgeId.set(null);
+    if (id) {
+      const node = this.nodes().find(n => n.id === id);
+      if (node) {
+        this.liveAnnouncement.set(`${node.label} (${node.kind})`);
+      }
+    }
   }
 
-  /** Opens the unlock rules of a node: the same editor as the course content. */
+  selectEdge(id: string): void {
+    this.selectedEdgeId.set(id);
+    this.selId.set('');
+    const edge = this.edges().find(e => e.id === id);
+    if (edge) {
+      this.liveAnnouncement.set(
+        `${edge.source} -> ${edge.label ?? edge.relationType} -> ${edge.target}`,
+      );
+    }
+  }
+
   openRules(nodeId: string): void {
     this.rulesNodeId.set(nodeId);
   }
 
-  /** Saves the rules; the map redraws its edges from the store. On error the editor stays open. */
   onRulesSave(nodeId: string, choice: RulesChoice): void {
     this.store.saveRules(nodeId, choice, () => this.rulesNodeId.set(null));
   }
 
-  /** Name of a node, for the title of its rules. */
   nodeNameOf(nodeId: string): string {
     return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
   }
 
-  /** What the rule of a node can require: the nodes above it in its unit. */
   nodeCandidates(nodeId: string): RuleCandidate[] {
     return nodeRuleCandidates(this.sections(), this.store.connections(), nodeId);
   }
@@ -386,7 +695,6 @@ export class CourseMapPageComponent {
     return prerequisitesOf(this.store.connections(), nodeId);
   }
 
-  /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
   savedRuleOf(nodeId: string): RuleGroup | undefined {
     const node = this.allActivities().find(candidate => candidate.id === nodeId);
     return node ? combinedRuleOf(node) : undefined;
@@ -402,7 +710,7 @@ export class CourseMapPageComponent {
   }
 
   reset(): void {
-    this.zoom.set(CourseMapPageComponent.MIN_ZOOM);
+    this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
   }
 
@@ -419,7 +727,6 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Node assistant of the map toolbar: the unit is chosen in its stepper, outside the units. */
   readonly assistantOpen = signal(false);
   readonly assistantSaving = signal(false);
 
@@ -444,7 +751,6 @@ export class CourseMapPageComponent {
     );
   }
 
-  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
   onAssistantSectionSave(result: SectionWizardResult): void {
     this.store.addSection(result.section, result.position, created => {
       if (result.ruleIds.length === 0) {
@@ -457,7 +763,6 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Opens the dialog of the selected node; units and the course have nothing to edit here. */
   openEdit(): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return;
@@ -483,7 +788,6 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Saves the node dialog; it only closes once the store confirms, so an error keeps the input. */
   onSave(r: EditorResult): void {
     const d = this.dlg();
     if (!d) return;
@@ -500,8 +804,6 @@ export class CourseMapPageComponent {
     const nodeId = d.nodeId;
     const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
     if (!nodeId || !current) return;
-    // Availability travels on its own endpoint (PATCH /nodes/{id}/availability), chained after the
-    // edit like in the course nodes list: the node PUT does not carry it (T-32.2).
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
@@ -521,10 +823,169 @@ export class CourseMapPageComponent {
     this.selId.set('');
   }
 
+  removeSelectedEdge(): void {
+    const edge = this.selectedEdge();
+    if (edge?.kind !== 'prereq') return;
+    this.store.removeConnection(edge.id);
+    this.selectedEdgeId.set(null);
+  }
+
   moveSelected(dir: -1 | 1): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return;
     this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
+  }
+
+  canConnect(sourceId: string, targetId: string): boolean {
+    const all = this.nodes();
+    const src = all.find(n => n.id === sourceId);
+    const dst = all.find(n => n.id === targetId);
+    if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
+    return validateGraphConnection(sourceId, targetId, all, this.store.connections());
+  }
+
+  startConnectMode(): void {
+    const cur = this.selected();
+    if (cur?.kind !== 'node') return;
+    this.connectSourceId.set(cur.id);
+    this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
+  }
+
+  cancelConnectMode(): void {
+    this.connectSourceId.set(null);
+  }
+
+  confirmConnect(targetId: string): void {
+    const srcId = this.connectSourceId();
+    if (!srcId) return;
+    if (!this.canConnect(srcId, targetId)) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+      this.connectSourceId.set(null);
+      return;
+    }
+    this.connectSourceId.set(null);
+    this.store.addConnection(
+      srcId,
+      targetId,
+      () => {
+        this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+      },
+      () => {
+        this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+      },
+    );
+  }
+
+  onNodeClick(n: N): void {
+    if (this.connectSourceId()) {
+      if (this.connectSourceId() === n.id) {
+        this.cancelConnectMode();
+      } else {
+        this.confirmConnect(n.id);
+      }
+      return;
+    }
+    this.select(n.id);
+  }
+
+  cycleNodeEdges(nodeId: string): void {
+    const related = this.edges().filter(e => e.source === nodeId || e.target === nodeId);
+    if (!related.length) return;
+    const curIndex = related.findIndex(e => e.id === this.selectedEdgeId());
+    const nextEdge = related[(curIndex + 1) % related.length];
+    this.selectEdge(nextEdge.id);
+  }
+
+  handleCanvasKey(e: KeyboardEvent): void {
+    if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      this.zoomIn();
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      this.zoomOut();
+    } else if (e.key === '0') {
+      e.preventDefault();
+      this.reset();
+    } else if (e.key === 'Escape') {
+      if (this.connectSourceId()) {
+        this.cancelConnectMode();
+      } else {
+        this.select('');
+        this.selectedEdgeId.set(null);
+      }
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (this.selectedEdgeId()) {
+        this.removeSelectedEdge();
+      } else if (this.selected()?.kind === 'node') {
+        this.removeSelected();
+      }
+    }
+  }
+
+  handleNodeKey(n: N, e: KeyboardEvent): void {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (this.connectSourceId()) {
+        this.confirmConnect(n.id);
+      } else {
+        this.onDbl(n);
+      }
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      this.select(n.id);
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      if (n.kind === 'node') {
+        this.select(n.id);
+        this.startConnectMode();
+      }
+    } else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      this.cycleNodeEdges(n.id);
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      this.navigateSpatial(n, e.key as 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight');
+    }
+  }
+
+  private navigateSpatial(
+    from: N,
+    dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight',
+  ): void {
+    const candidates = this.nodes().filter(n => n.id !== from.id);
+    let best: N | null = null;
+    let bestDist = Infinity;
+
+    for (const c of candidates) {
+      const dx = c.x - from.x;
+      const dy = c.y - from.y;
+      let matches = false;
+      if (dir === 'ArrowUp' && dy < -10) matches = true;
+      if (dir === 'ArrowDown' && dy > 10) matches = true;
+      if (dir === 'ArrowLeft' && dx < -10) matches = true;
+      if (dir === 'ArrowRight' && dx > 10) matches = true;
+
+      if (matches) {
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = c;
+        }
+      }
+    }
+
+    if (best) {
+      this.select(best.id);
+      const el = document.getElementById(`node-elem-${best.id}`);
+      el?.focus();
+    }
   }
 
   startPan(e: PointerEvent): void {
@@ -538,7 +999,6 @@ export class CourseMapPageComponent {
     const dx = e.clientX - this.last.x;
     const dy = e.clientY - this.last.y;
     this.last = { x: e.clientX, y: e.clientY };
-    // `pan` lives in SVG (viewBox) units, so the pointer delta is converted to keep the drag 1:1.
     const p = this.pan();
     const k = this.viewBoxPerScreenPixel();
     this.pan.set({ x: p.x + dx * k, y: p.y + dy * k });
@@ -550,7 +1010,6 @@ export class CourseMapPageComponent {
 
   onWheel(e: WheelEvent): void {
     e.preventDefault();
-    // A gentle, pointer-centred zoom: the point under the cursor stays put.
     this.zoomTowards(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY);
   }
 
@@ -562,14 +1021,17 @@ export class CourseMapPageComponent {
     this.zoomTowards(1 / 1.25);
   }
 
-  /** Applies a zoom step, clamped to the fit..closest range, keeping a screen point fixed. */
   private zoomTowards(factor: number, screenX?: number, screenY?: number): void {
     const current = this.zoom();
-    const next = Math.min(
-      CourseMapPageComponent.MAX_ZOOM,
-      Math.max(CourseMapPageComponent.MIN_ZOOM, current * factor),
-    );
-    if (next === current) return;
+    const minZ = CourseMapPageComponent.MIN_ZOOM;
+    const maxZ = CourseMapPageComponent.MAX_ZOOM;
+    const next = Math.min(maxZ, Math.max(minZ, current * factor));
+    if (Math.abs(next - current) < 0.001) {
+      if (next <= 1.0) {
+        this.pan.set({ x: 0, y: 0 });
+      }
+      return;
+    }
     const svg = this.svgRef()?.nativeElement;
     const ctm = svg?.getScreenCTM();
     if (svg && ctm) {
@@ -580,15 +1042,20 @@ export class CourseMapPageComponent {
       const anchor = point.matrixTransform(ctm.inverse());
       const p = this.pan();
       const ratio = next / current;
-      this.pan.set({
-        x: anchor.x - (anchor.x - p.x) * ratio,
-        y: anchor.y - (anchor.y - p.y) * ratio,
-      });
+      if (next <= 1.0) {
+        this.pan.set({ x: 0, y: 0 });
+      } else {
+        this.pan.set({
+          x: anchor.x - (anchor.x - p.x) * ratio,
+          y: anchor.y - (anchor.y - p.y) * ratio,
+        });
+      }
+    } else if (next <= 1.0) {
+      this.pan.set({ x: 0, y: 0 });
     }
     this.zoom.set(next);
   }
 
-  /** SVG (viewBox) units the pointer travels per screen pixel, so panning matches the cursor. */
   private viewBoxPerScreenPixel(): number {
     const svg = this.svgRef()?.nativeElement;
     const f = this.frame();

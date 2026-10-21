@@ -4,8 +4,10 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
@@ -15,8 +17,9 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericInput,
   GenericPagination,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericSwitch,
   GenericTabItem,
@@ -29,21 +32,30 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
-  AdminCalibrationDraft,
   AdminPage,
   CalibrationAuditEvent,
   failureStatus,
-  MAX_INTERVAL_SECONDS,
   MAX_REASON_LENGTH,
-  MIN_INTERVAL_SECONDS,
   MIN_REASON_LENGTH,
   policyProblem,
   VerificationPolicy,
 } from '../../data-access/calibration-governance.models';
 import { CalibrationGovernanceService } from '../../data-access/calibration-governance.service';
+import {
+  actorRoleKey,
+  AUDIT_ACTIONS,
+  auditActionKey,
+  auditReason,
+  INTERVAL_PRESETS,
+  intervalText,
+} from '../../data-access/calibration-governance.view';
+import { CalibrationLimitsPanelComponent } from '../calibration-limits-panel/calibration-limits-panel.component';
 
-export type GovernanceTab = 'audit' | 'drafts' | 'policy';
+export type GovernanceTab = 'audit' | 'policy' | 'limits';
+const TABS: readonly GovernanceTab[] = ['audit', 'policy', 'limits'];
 
 const PAGE_SIZE = 20;
 /** @param reason what the admin typed @returns whether the service would accept it as a reason */
@@ -51,27 +63,26 @@ const reasonFits = (reason: string): boolean => {
   const length = reason.trim().length;
   return length >= MIN_REASON_LENGTH && length <= MAX_REASON_LENGTH;
 };
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** @param id a long id @returns its first eight characters */
-const shortId = (id: string | null | undefined): string => (id ? id.slice(0, 8) : '—');
 
 /**
  * Calibration governance (`/admin/llm/golden-set/governance`, ADMIN only).
  *
- * Three administrative views of the calibration that llm-service already serves: the audit trail
- * and the calibration drafts of every course (reading either asks for a reason, recorded with the
- * access), and the periodic verification policy of one course, which the admin can turn on or off.
+ * Administrative views of the calibration that llm-service already serves: the audit trail of
+ * every course (reading it asks for a reason, recorded with the access), the periodic verification
+ * policy of one course, and the institutional calibration limits. Courses are picked and shown by
+ * name, and recorded codes are said in words: the admin never reads an id or a backend code.
  */
 @Component({
   selector: 'app-calibration-governance-page',
   imports: [
+    CalibrationLimitsPanelComponent,
+    CoursePickerComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericInput,
     GenericPagination,
+    GenericSelect,
     GenericSkeleton,
     GenericSwitch,
     GenericTable,
@@ -82,23 +93,23 @@ const shortId = (id: string | null | undefined): string => (id ? id.slice(0, 8) 
   templateUrl: './calibration-governance-page.component.html',
   styleUrl: './calibration-governance-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class CalibrationGovernancePageComponent {
   private readonly governance = inject(CalibrationGovernanceService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly courses = inject(CourseLookupService);
 
   readonly pageSize = PAGE_SIZE;
   readonly minReason = MIN_REASON_LENGTH;
   readonly maxReason = MAX_REASON_LENGTH;
-  readonly minInterval = MIN_INTERVAL_SECONDS;
-  readonly maxInterval = MAX_INTERVAL_SECONDS;
   readonly activeTab = signal<GovernanceTab>('audit');
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    return (['audit', 'drafts', 'policy'] as const).map(id => ({
+    return TABS.map(id => ({
       id,
       label: this.i18n.t(`admin.calibrationGovernance.tabs.${id}`),
     }));
@@ -113,6 +124,18 @@ export class CalibrationGovernancePageComponent {
   readonly auditLoading = signal(false);
   readonly auditError = signal<string | null>(null);
   readonly auditReasonOk = computed(() => reasonFits(this.auditReason()));
+
+  /** What the filter offers: every action, then each one in words. */
+  readonly actionOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('admin.calibrationGovernance.audit.allActions') },
+      ...AUDIT_ACTIONS.map(action => ({
+        value: action,
+        label: this.i18n.t(auditActionKey(action)),
+      })),
+    ];
+  });
   /** The filters of the last search: its other pages are read with them, not with later edits. */
   private auditFilter: { reason: string; action?: string } | null = null;
   private auditRequest: Subscription | null = null;
@@ -125,25 +148,35 @@ export class CalibrationGovernancePageComponent {
       { key: 'occurred', header: header('occurred') },
       { key: 'action', header: header('action') },
       { key: 'course', header: header('course') },
-      { key: 'run', header: header('run') },
       { key: 'actor', header: header('actor') },
-      { key: 'reason_code', header: header('reasonCode') },
-      { key: 'request_id', header: header('requestId') },
+      { key: 'reason', header: header('reason') },
     ];
   });
 
-  readonly auditRows = computed<GenericTableRow[]>(() =>
-    (this.audit()?.items ?? []).map(event => ({
+  readonly auditRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    this.courses.names();
+    return (this.audit()?.items ?? []).map(event => ({
       id: event.event_id,
       occurred: this.date(event.occurred_at),
-      action: event.action,
-      course: shortId(event.course_id),
-      run: shortId(event.calibration_run_id),
-      actor: event.actor_role ?? '—',
-      reason_code: event.reason_code ?? '—',
-      request_id: event.request_id ?? '—',
-    })),
-  );
+      action: this.i18n.t(auditActionKey(event.action)),
+      course: event.course_id
+        ? this.courses.label(event.course_id)
+        : this.i18n.t('admin.calibrationGovernance.audit.wholePlatform'),
+      actor: this.roleText(event.actor_role),
+      reason: this.reasonText(event.reason_code),
+    }));
+  });
+
+  constructor() {
+    // The courses of the rows are named as their names arrive.
+    effect(() => {
+      const ids = (this.audit()?.items ?? [])
+        .map(event => event.course_id)
+        .filter((id): id is string => !!id);
+      untracked(() => this.courses.request(ids));
+    });
+  }
 
   /**
    * @param page zero-based page; a new search starts at the first one with the filters on screen,
@@ -181,76 +214,6 @@ export class CalibrationGovernancePageComponent {
       });
   }
 
-  // ---- Calibration drafts ------------------------------------------------------------------
-
-  readonly draftsReason = signal('');
-  readonly draftsPage = signal(0);
-  readonly drafts = signal<AdminPage<AdminCalibrationDraft> | null>(null);
-  readonly draftsLoading = signal(false);
-  readonly draftsError = signal<string | null>(null);
-  readonly draftsReasonOk = computed(() => reasonFits(this.draftsReason()));
-  /** The reason of the last search, kept for its other pages. */
-  private draftsFilter: string | null = null;
-  private draftsRequest: Subscription | null = null;
-
-  readonly draftColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    const header = (key: string): string =>
-      this.i18n.t(`admin.calibrationGovernance.drafts.columns.${key}`);
-    return [
-      { key: 'draft', header: header('draft') },
-      { key: 'course', header: header('course') },
-      { key: 'target', header: header('target') },
-      { key: 'state', header: header('state') },
-      { key: 'revision', header: header('revision'), align: 'right' },
-      { key: 'updated', header: header('updated') },
-    ];
-  });
-
-  readonly draftRows = computed<GenericTableRow[]>(() =>
-    (this.drafts()?.items ?? []).map(draft => ({
-      id: draft.draft_id,
-      draft: shortId(draft.draft_id),
-      course: shortId(draft.course_id),
-      target: draft.challenge_id
-        ? `${draft.target_type} · ${shortId(draft.challenge_id)}`
-        : draft.target_type,
-      state: draft.state,
-      revision: draft.revision,
-      updated: this.date(draft.updated_at),
-    })),
-  );
-
-  /** @param page zero-based page; another page of a search keeps the reason it was made with */
-  searchDrafts(page = 0): void {
-    if (page === 0 || this.draftsFilter === null) {
-      if (!this.draftsReasonOk()) {
-        return;
-      }
-      this.draftsFilter = this.draftsReason().trim();
-    }
-    this.draftsPage.set(page);
-    if (page === 0) {
-      this.drafts.set(null);
-    }
-    this.draftsLoading.set(true);
-    this.draftsError.set(null);
-    this.draftsRequest?.unsubscribe();
-    this.draftsRequest = this.governance
-      .drafts(this.draftsFilter, page, PAGE_SIZE)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result => {
-          this.drafts.set(result);
-          this.draftsLoading.set(false);
-        },
-        error: (failure: unknown) => {
-          this.draftsLoading.set(false);
-          this.draftsError.set(this.failureText(failure));
-        },
-      });
-  }
-
   // ---- Verification policy -----------------------------------------------------------------
 
   readonly policyCourse = signal('');
@@ -266,12 +229,21 @@ export class CalibrationGovernancePageComponent {
   private policyKey: { intent: string; key: string } | null = null;
   /**
    * The course whose policy the form shows: one that has it, or one that has none yet (404).
-   * Typing another course hides the form until that one is loaded, so a save never sends the
+   * Picking another course hides the form until that one is loaded, so a save never sends the
    * settings of one course to another.
    */
   readonly policyLoadedFor = signal<string | null>(null);
 
-  readonly courseValid = computed(() => UUID.test(this.policyCourse().trim()));
+  /** The usual intervals in words, plus the one the course has when it is not among them. */
+  readonly intervalOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const current = Number(this.policyInterval());
+    const seconds =
+      Number.isInteger(current) && current > 0 && !INTERVAL_PRESETS.includes(current)
+        ? [...INTERVAL_PRESETS, current].sort((a, b) => a - b)
+        : INTERVAL_PRESETS;
+    return seconds.map(value => ({ value: String(value), label: this.intervalLabel(value) }));
+  });
   readonly policyEditable = computed(
     () => this.policyLoadedFor() !== null && this.policyLoadedFor() === this.policyCourse().trim(),
   );
@@ -283,11 +255,17 @@ export class CalibrationGovernancePageComponent {
   }));
   readonly policyFormProblem = computed(() => policyProblem(this.policyUpdate()));
 
+  /** @param courseId the course the admin picked; its policy is read right away */
+  pickCourse(courseId: string): void {
+    this.policyCourse.set(courseId);
+    this.loadPolicy();
+  }
+
   loadPolicy(): void {
-    if (!this.courseValid()) {
+    const course = this.policyCourse().trim();
+    if (course === '') {
       return;
     }
-    const course = this.policyCourse().trim();
     this.policyLoading.set(true);
     this.policyError.set(null);
     this.policyLoadedFor.set(null);
@@ -304,14 +282,15 @@ export class CalibrationGovernancePageComponent {
         error: (failure: unknown) => {
           this.policyLoading.set(false);
           this.policy.set(null);
-          this.policyError.set(this.failureText(failure));
-          // Only a 404 means the course has no policy yet: then the form creates one.
+          // Only a 404 means the course has no policy yet: that is no error, the form creates one.
           if (failureStatus(failure) === 404) {
             this.policyEnabled.set(false);
             this.policyInterval.set('86400');
             this.policyReason.set('');
             this.policyLoadedFor.set(course);
+            return;
           }
+          this.policyError.set(this.failureText(failure));
         },
       });
   }
@@ -357,11 +336,31 @@ export class CalibrationGovernancePageComponent {
     return value ? formatDate(value, 'short', this.i18n.locale()) : '—';
   }
 
+  /** @param seconds a verification interval @returns it in words, e.g. "every 3 days" */
+  intervalLabel(seconds: number): string {
+    const { key, count } = intervalText(seconds);
+    return this.i18n.t(key, { count });
+  }
+
   /** @param id a tab the tabs emitted */
   selectTab(id: string): void {
-    if (id === 'audit' || id === 'drafts' || id === 'policy') {
-      this.activeTab.set(id);
+    const tab = TABS.find(candidate => candidate === id);
+    if (tab) {
+      this.activeTab.set(tab);
     }
+  }
+
+  private roleText(role: string | null | undefined): string {
+    const key = actorRoleKey(role);
+    return key ? this.i18n.t(key) : '—';
+  }
+
+  private reasonText(reason: string | null | undefined): string {
+    const shown = auditReason(reason);
+    if (!shown) {
+      return '—';
+    }
+    return 'text' in shown ? shown.text : this.i18n.t(shown.key);
   }
 
   private showPolicy(policy: VerificationPolicy): void {

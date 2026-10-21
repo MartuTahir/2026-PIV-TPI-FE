@@ -74,7 +74,7 @@ describe('validateQuestionEdit (HU86)', () => {
 
   it('asks for a single word without spaces', () => {
     expect(
-      validateQuestionEdit('SINGLE_WORD', {
+      validateQuestionEdit('SHORT_ANSWER', {
         statement: '¿Cómo se llama la estructura?',
         expectedAnswer: 'pila de datos',
       }),
@@ -83,7 +83,7 @@ describe('validateQuestionEdit (HU86)', () => {
 
   it('asks for a guide answer of 20 to 1000 characters', () => {
     expect(
-      validateQuestionEdit('ESSAY', {
+      validateQuestionEdit('OPEN_ANSWER', {
         statement: 'Explicá qué es una pila.',
         expectedAnswer: 'LIFO',
       }),
@@ -94,7 +94,7 @@ describe('validateQuestionEdit (HU86)', () => {
 describe('toQuestionEdit (HU86)', () => {
   it('sends only the answer fields of the type, trimmed', () => {
     expect(
-      toQuestionEdit('SINGLE_WORD', {
+      toQuestionEdit('SHORT_ANSWER', {
         statement: ' ¿Cómo se llama? ',
         expectedAnswer: ' pila ',
         options: ['a'],

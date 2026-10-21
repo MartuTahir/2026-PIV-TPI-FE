@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
@@ -134,12 +135,14 @@ describe('CourseSwitcherComponent', () => {
     await render([PROGRAMMING, DATABASES]);
     measure(90, 1280, 600);
     const kitStyle = { minWidth: '220px' } as CSSStyleDeclaration;
-    vi.spyOn(window, 'getComputedStyle').mockReturnValue(kitStyle);
+    const documentView = TestBed.inject(DOCUMENT).defaultView!;
+    const computedStyle = vi.spyOn(documentView, 'getComputedStyle').mockReturnValue(kitStyle);
 
     menuWidth(220);
     const menu = openMenu();
     await fixture.whenStable();
 
+    expect(computedStyle).toHaveBeenCalledWith(menu);
     expect(menu.style.minWidth).toBe('220px');
     expect(menu.style.left).toBe('');
   });

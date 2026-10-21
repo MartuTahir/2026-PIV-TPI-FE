@@ -12,7 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { AiDomain, ConsumptionFilters, TimeseriesQuery, UsersQuery } from './ai-consumption.models';
+import { AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
 import {
   AiConsumptionService,
   IDEMPOTENCY_KEY_HEADER,
@@ -139,33 +139,92 @@ describe('AiConsumptionService', () => {
     expect(one.request.params.get('domain')).toBe('rag');
   });
 
-  it('asks for the users with the role, the page and no date range', () => {
-    const query: UsersQuery = {
-      role: 'STUDENT',
-      courseCohortId: 'c-1',
-      includeNonAi: false,
-      page: 2,
-      size: 20,
-    };
-    start(() => service.usersResource(() => query));
+  describe('allUsersResource', () => {
+    /** One page of the wire answer, with one row per user id. */
+    function wirePage(page: number, totalPages: number, userIds: string[]): object {
+      return {
+        role: 'STUDENT',
+        include_non_ai: false,
+        estimated: true,
+        items: userIds.map(id => ({
+          user_id: id,
+          course_cohort_id: 'c-1',
+          allocated_usd: '1.0000',
+          consumed_usd: '0.5000',
+          remaining_usd: '0.5000',
+          calls: 1,
+          tokens: 10,
+        })),
+        course_pools: [
+          {
+            course_cohort_id: 'c-1',
+            total_usd: '9.0000',
+            allocated_usd: '1.0000',
+            available_usd: '8.0000',
+          },
+        ],
+        page: { number: page, size: 100, total_items: 250, total_pages: totalPages },
+      };
+    }
 
-    const params = expectGet('/users').request.params;
-    expect(params.get('role')).toBe('STUDENT');
-    expect(params.get('course_cohort_id')).toBe('c-1');
-    expect(params.get('page')).toBe('2');
-    expect(params.get('size')).toBe('20');
-    expect(params.has('from')).toBe(false);
-    expect(params.has('to')).toBe(false);
-  });
+    const usersRequests = (): TestRequest[] =>
+      controller.match(candidate => candidate.url === `${BASE}/users`);
 
-  it('caps the users page size at 100', () => {
-    start(() =>
-      service.usersResource(() => ({ role: 'PROFESSOR', includeNonAi: false, page: 0, size: 500 })),
-    );
+    it('allUsersResource_onePage_asksOncePerRoleWithTheLargestPageAndNoDateRange', async () => {
+      // GIVEN
+      const users = start(() =>
+        service.allUsersResource(() => ({
+          role: 'STUDENT',
+          courseCohortId: 'c-1',
+          includeNonAi: false,
+        })),
+      );
 
-    const params = expectGet('/users').request.params;
-    expect(params.get('size')).toBe('100');
-    expect(params.has('course_cohort_id')).toBe(false);
+      // WHEN
+      const [request] = usersRequests();
+      request.flush(wirePage(0, 1, ['u-1', 'u-2']));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      // THEN
+      const params = request.request.params;
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect([params.get('role'), params.get('course_cohort_id')]).toEqual(['STUDENT', 'c-1']);
+      expect([params.get('page'), params.get('size')]).toEqual(['0', '100']);
+      expect(params.has('from') || params.has('to')).toBe(false);
+      expect(users.value()?.items.map(item => item.userId)).toEqual(['u-1', 'u-2']);
+    });
+
+    it('allUsersResource_severalPages_asksTheRestAndJoinsThemInTheServiceOrder', async () => {
+      // GIVEN
+      const users = start(() =>
+        service.allUsersResource(() => ({ role: 'STUDENT', includeNonAi: false })),
+      );
+      usersRequests()[0].flush(wirePage(0, 3, ['u-1']));
+      await Promise.resolve();
+
+      // WHEN: the other two pages are asked at once and answer
+      const rest = usersRequests();
+      expect(rest.map(request => request.request.params.get('page'))).toEqual(['1', '2']);
+      rest[1].flush(wirePage(2, 3, ['u-3']));
+      rest[0].flush(wirePage(1, 3, ['u-2']));
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      // THEN: every row, in page order, and each course pool once
+      expect(users.value()?.items.map(item => item.userId)).toEqual(['u-1', 'u-2', 'u-3']);
+      expect(users.value()?.coursePools.length).toBe(1);
+      expect(users.value()?.page.totalItems).toBe(3);
+    });
+
+    it('allUsersResource_noQuery_holdsTheRequest', () => {
+      // GIVEN
+      const noQuery = (): undefined => undefined;
+
+      // WHEN
+      start(() => service.allUsersResource(noQuery));
+
+      // THEN
+      expect(usersRequests().length).toBe(0);
+    });
   });
 
   it('declares the funds of a provider with its key, the amount as text and the idempotency key', async () => {

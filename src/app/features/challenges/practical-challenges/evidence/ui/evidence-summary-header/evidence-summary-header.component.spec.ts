@@ -1,7 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-
-import { GenericPopover } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceSummary } from '../../evidence-panel.models';
@@ -48,16 +45,9 @@ describe('EvidenceSummaryHeaderComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
 
-  const openPopover = (index = 0): void => {
-    const popover = fixture.debugElement
-      .query(By.css('.summary__integrity'))
-      .queryAll(By.directive(GenericPopover))[index].componentInstance as GenericPopover;
-    popover.open.set(true);
-    fixture.detectChanges();
-  };
-
-  it('shows the chain verdict', () => {
-    expect(render(summary)).toContain('Cadena continua');
+  it('omits technical integrity indicators from the header', () => {
+    expect(render(summary)).not.toContain('Cadena continua');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary__integrity')).toBeNull();
   });
 
   it('places the capture help beside the evidence heading without changing its accessible name', () => {
@@ -99,7 +89,7 @@ describe('EvidenceSummaryHeaderComponent', () => {
     expect(text).not.toContain('no disponible');
   });
 
-  it('shows the per-session chain verdict, distinct from the aggregate (CON open point 13)', () => {
+  it('does not reintroduce technical chain verdicts on a session', () => {
     const text = render({
       ...summary,
       sessions: [
@@ -114,28 +104,15 @@ describe('EvidenceSummaryHeaderComponent', () => {
       ],
     });
 
-    // The aggregate verdict stays 'OK', so 'BREAK' can only come from the badge
-    // of the second session.
-    expect(text).toContain('Discontinuidad de cadena');
+    expect(text).not.toContain('Discontinuidad de cadena');
   });
 
   it('shows an honest empty state when there are no sessions', () => {
     expect(render({ ...summary, sessions: [] })).toContain('no tiene sesiones');
   });
 
-  it('shows an honest empty state when there are no anchors yet', () => {
-    render({ ...summary, anchors: [] });
-    openPopover();
-    expect(document.body.textContent).toContain('no tiene anclajes');
-  });
-
-  it('shows the per-day anchor status', () => {
-    render(summary);
-    openPopover();
-    const text = document.body.textContent ?? '';
-
-    expect(text).toContain('2026-01-01');
-    expect(text).toContain('Anclaje verificado');
+  it('does not show anchor metadata', () => {
+    expect(render(summary)).not.toContain('Anclaje verificado');
   });
 
   it('does not restore the removed capturer cards when health is available', () => {
@@ -161,8 +138,7 @@ describe('EvidenceSummaryHeaderComponent', () => {
     expect(render({ ...summary, capturers: [] })).not.toContain('no tiene componentes de captura');
   });
 
-  it('re-emits a flag click so the container can scroll to the evidence', () => {
-    const component = fixture.componentInstance;
+  it('keeps technical flags out of the identity header', () => {
     fixture.componentRef.setInput('summary', {
       ...summary,
       flags: [
@@ -170,15 +146,8 @@ describe('EvidenceSummaryHeaderComponent', () => {
       ],
     });
     fixture.detectChanges();
-    openPopover(1);
-    const emitted: string[] = [];
-    component.flagClicked.subscribe(flag => emitted.push(flag.code));
-
-    const button = Array.from(document.body.querySelectorAll('button')).find(candidate =>
-      (candidate.getAttribute('aria-label') ?? '').includes('Hay diferencias entre la hora'),
-    )!;
-    button.click();
-
-    expect(emitted).toEqual(['CLOCK_SKEW']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-evidence-flags-panel'),
+    ).toBeNull();
   });
 });

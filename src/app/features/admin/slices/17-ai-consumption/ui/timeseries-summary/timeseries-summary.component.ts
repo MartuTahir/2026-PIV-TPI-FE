@@ -15,7 +15,8 @@ export interface TimeseriesSummaryItem {
 /**
  * Totals of the range above the chart: the answer to "how much did we spend" without adding up the
  * periods by hand. A labelled list, so a screen reader announces how many figures there are and
- * reads each one as label, value and hint.
+ * reads each one as label, value and hint. Each figure is a `GenericStat` as the kit draws it; the
+ * cards line up in even rows and share the height of their row.
  */
 @Component({
   selector: 'app-timeseries-summary',
@@ -32,17 +33,43 @@ export interface TimeseriesSummaryItem {
     </ul>
   `,
   styles: `
+    /* Four figures: one row of four, two rows of two or one column, never three and a lone card.
+       The columns follow the width the summary gets, not the window (the shell keeps a sidebar). */
+    :host {
+      display: block;
+      container-type: inline-size;
+    }
+
     .summary {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.75rem;
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
+    @container (max-width: 44rem) {
+      .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @container (max-width: 22rem) {
+      .summary {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* Every card as tall as the tallest of its row, whatever the length of its hint: the host of
+       GenericStat is a block, so making it a grid lets the kit's card stretch to the row. */
     .item {
+      display: grid;
       min-width: 0;
+    }
+
+    .item > generic-stat {
+      display: grid;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

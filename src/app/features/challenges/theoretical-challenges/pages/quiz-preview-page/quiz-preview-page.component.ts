@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import { GenericCallout, GenericPageLoading, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
 
@@ -19,15 +18,11 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
     GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
-    RouterLink,
     TheoryQuestionViewComponent,
   ],
   template: `
     <section class="preview-page">
       <header>
-        <a routerLink="/challenges/theoretical/quizzes" class="back-link">
-          &larr; Mis cuestionarios
-        </a>
         <generic-title [level]="2">Vista previa</generic-title>
         <generic-subtitle>
           Asi lo va a ver el alumno: sin ninguna respuesta marcada.
@@ -69,13 +64,6 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
       .preview-page {
         display: grid;
         gap: var(--page-gap);
-      }
-
-      .back-link {
-        display: inline-block;
-        margin-bottom: 0.5rem;
-        color: var(--tpi-text-secondary, #4b5563);
-        text-decoration: none;
       }
 
       .questions {
