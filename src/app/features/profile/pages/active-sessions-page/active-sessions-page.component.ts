@@ -156,20 +156,20 @@ export class ActiveSessionsPageComponent {
     });
   }
 
-  protected closeDialogTitle(): string {
-    return this.i18n.t(
+  protected readonly closeDialogTitle = computed(() =>
+    this.i18n.t(
       this.closeAllRequested()
         ? 'profile.sessions.confirmAllTitle'
         : 'profile.sessions.confirmOneTitle',
-    );
-  }
+    ),
+  );
 
-  protected closeDialogMessage(): string {
+  protected readonly closeDialogMessage = computed(() => {
     const selected = this.selectedSession();
     return selected
-      ? `${this.i18n.t('profile.sessions.confirmOnePrefix')} ${this.sessionLabel(selected)} ${this.i18n.t('profile.sessions.confirmOneSuffix')}`
+      ? this.i18n.t('profile.sessions.confirmOne', { device: this.sessionLabel(selected) })
       : this.i18n.t('profile.sessions.confirmAllDescription');
-  }
+  });
 
   protected requestClose(session: ActiveSession): void {
     if (session.current || this.closing()) return;

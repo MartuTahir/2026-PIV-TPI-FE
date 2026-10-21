@@ -570,9 +570,10 @@
                       variant="ghost"
                       size="md"
                       [destructive]="true"
+                      [disabled]="revoking()"
                       (click)="requestRevoke()"
                     >
-                      {{ 'profile.terms.revoke' | t }}
+                      {{ (revoking() ? 'profile.busy.withdrawing' : 'profile.terms.revoke') | t }}
                     </generic-button>
                   </div>
                 </app-terms-acceptance>

@@ -31,11 +31,7 @@
       />
 
       @if (errorMessage(); as message) {
-        <generic-callout
-          tone="danger"
-          role="alert"
-          [title]="'profile.whitelistRequest.errorTitle' | t"
-        >
+        <generic-callout tone="danger" [title]="'profile.whitelistRequest.errorTitle' | t">
           {{ message }}
         </generic-callout>
       }
