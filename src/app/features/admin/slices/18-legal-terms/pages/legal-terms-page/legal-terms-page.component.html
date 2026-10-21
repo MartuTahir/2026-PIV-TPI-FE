@@ -1,6 +1,25 @@
 <section class="legal-terms">
-  <h1>{{ 'admin.legalTerms.title' | t }}</h1>
-  <p class="lead">{{ 'admin.legalTerms.lead' | t }}</p>
+  <header class="page-head">
+    <div class="page-heading">
+      <h1>{{ 'admin.legalTerms.title' | t }}</h1>
+      <p class="lead">{{ 'admin.legalTerms.lead' | t }}</p>
+    </div>
+    @if (!editing() && !versionsResource.error()) {
+      <div class="head-actions">
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="!canSchedule()"
+          (click)="startSchedule()"
+        >
+          {{ 'admin.legalTerms.schedule' | t }}
+        </generic-button>
+        <generic-button variant="primary" size="sm" (click)="startCreate()">
+          {{ 'admin.legalTerms.newDraft' | t }}
+        </generic-button>
+      </div>
+    }
+  </header>
 
   @if (scheduledVersion(); as scheduled) {
     <generic-callout tone="info" [title]="'admin.legalTerms.scheduledTitle' | t">
@@ -9,9 +28,23 @@
           | t
             : {
                 version: scheduled.versionCode ?? scheduled.id,
-                date: scheduled.effectiveFrom ?? '',
+                date: (scheduled.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC') ?? '',
               }
       }}
+      <!-- Whether acceptance is asked, and the grace period only when there is one. -->
+      <p class="scheduled-info">
+        @if (scheduled.enforcementDate) {
+          {{ 'admin.legalTerms.scheduledRequiresApproval' | t }}
+          @if (hasGracePeriod(scheduled)) {
+            {{
+              'admin.legalTerms.scheduledGrace'
+                | t: { date: (scheduled.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '' }
+            }}
+          }
+        } @else {
+          {{ 'admin.legalTerms.scheduledNoApproval' | t }}
+        }
+      </p>
       <generic-button
         action
         variant="secondary"
@@ -37,81 +70,122 @@
     <generic-callout tone="danger">{{ 'admin.legalTerms.loadError' | t }}</generic-callout>
   } @else {
     @if (!editing()) {
-      <div class="toolbar">
-        <generic-button variant="primary" size="sm" (click)="startCreate()">
-          {{ 'admin.legalTerms.newDraft' | t }}
-        </generic-button>
+      <div class="with-hint">
+        <generic-disclosure
+          [title]="'admin.legalTerms.draftsTitle' | t"
+          [count]="drafts().length"
+          [open]="draftsOpen()"
+          (openChange)="setDraftsOpen($event)"
+        >
+          @if (drafts().length === 0) {
+            <generic-empty-state [description]="'admin.legalTerms.noDrafts' | t" />
+          } @else {
+            <ul class="versions draft-list">
+              @for (draft of pagedDrafts(); track draft.id) {
+                <li
+                  class="version-row"
+                  [class.highlighted]="draft.id === highlightedDraft()"
+                  [attr.aria-current]="draft.id === highlightedDraft() ? 'true' : null"
+                >
+                  <generic-badge tone="secondary" size="sm">
+                    {{ 'admin.legalTerms.status.' + draft.status | t }}
+                  </generic-badge>
+                  <span class="summary">
+                    {{ viewSummary(draft) }}
+                    <span class="when">{{ draftWhen(draft) }}</span>
+                  </span>
+                  <div class="row-actions">
+                    <generic-dropdown
+                      iconOnly
+                      align="right"
+                      [label]="rowMenuLabel(draft)"
+                      [items]="draftMenu()"
+                      (itemSelect)="onDraftMenu(draft, $event)"
+                    />
+                  </div>
+                </li>
+              }
+            </ul>
+            @if (drafts().length > pageSize) {
+              <generic-pagination
+                appAnnouncePagination
+                [page]="draftsCurrentPage()"
+                (pageChange)="draftsPage.set($event)"
+                [total]="drafts().length"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="[]"
+                [noun]="'admin.legalTerms.nounDrafts' | t"
+              />
+            }
+          }
+        </generic-disclosure>
+        <app-help-hint
+          class="hint"
+          appHelpHintBesideTitle
+          [title]="'admin.legalTerms.help.drafts.title' | t"
+          [steps]="['admin.legalTerms.help.drafts.step1' | t]"
+        />
       </div>
 
-      <h2>{{ 'admin.legalTerms.draftsTitle' | t }}</h2>
-      @if (drafts().length === 0) {
-        <generic-empty-state [description]="'admin.legalTerms.noDrafts' | t" />
-      } @else {
-        <ul class="versions">
-          @for (draft of drafts(); track draft.id) {
-            <li class="version-row">
-              <generic-badge tone="secondary" size="sm">
-                {{ 'admin.legalTerms.status.' + draft.status | t }}
-              </generic-badge>
-              <span class="version-code">{{ draft.versionCode ?? draft.id }}</span>
-              <span class="summary">
-                {{ viewSummary(draft) }}
-                @if (isRegressiveVersion(draft)) {
-                  <span class="regressive-hint">{{ 'admin.legalTerms.regressiveHint' | t }}</span>
-                }
-              </span>
-              <div class="row-actions">
-                <generic-button variant="ghost" size="sm" (click)="startEdit(draft)">
-                  {{ 'admin.legalTerms.edit' | t }}
-                </generic-button>
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="!!scheduledVersion() || isRegressiveVersion(draft)"
-                  (click)="startSchedule(draft)"
-                >
-                  {{ 'admin.legalTerms.schedule' | t }}
-                </generic-button>
-                <generic-button variant="danger" size="sm" (click)="requestDelete(draft)">
-                  {{ 'admin.legalTerms.delete' | t }}
-                </generic-button>
-              </div>
-            </li>
+      <div class="with-hint">
+        <generic-disclosure
+          [title]="'admin.legalTerms.publishedTitle' | t"
+          [count]="published().length"
+          [open]="versionsOpen()"
+          (openChange)="setVersionsOpen($event)"
+        >
+          @if (published().length === 0) {
+            <generic-empty-state [description]="'admin.legalTerms.noPublished' | t" />
+          } @else {
+            <ul class="versions">
+              @for (version of pagedPublished(); track version.id) {
+                <li class="version-row">
+                  <generic-badge tone="secondary" size="sm">
+                    {{ 'admin.legalTerms.status.' + version.status | t }}
+                  </generic-badge>
+                  <span class="version-code">{{ version.versionCode ?? version.id }}</span>
+                  <span class="summary">{{ viewSummary(version) }}</span>
+                  <div class="row-actions">
+                    @if (version.status === 'SCHEDULED') {
+                      <generic-dropdown
+                        iconOnly
+                        align="right"
+                        [label]="rowMenuLabel(version)"
+                        [items]="versionMenu()"
+                        (itemSelect)="onVersionMenu(version, $event)"
+                      />
+                    } @else {
+                      <generic-button variant="ghost" size="sm" (click)="openReading(version)">
+                        {{ 'admin.legalTerms.view' | t }}
+                      </generic-button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+            @if (published().length > pageSize) {
+              <generic-pagination
+                appAnnouncePagination
+                [page]="publishedCurrentPage()"
+                (pageChange)="publishedPage.set($event)"
+                [total]="published().length"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="[]"
+                [noun]="'admin.legalTerms.nounVersions' | t"
+              />
+            }
           }
-        </ul>
-      }
+        </generic-disclosure>
+        <app-help-hint
+          class="hint"
+          appHelpHintBesideTitle
+          [title]="'admin.legalTerms.help.versions.title' | t"
+          [steps]="['admin.legalTerms.help.versions.step1' | t]"
+        />
+      </div>
 
-      <h2>{{ 'admin.legalTerms.publishedTitle' | t }}</h2>
-      @if (published().length === 0) {
-        <generic-empty-state [description]="'admin.legalTerms.noPublished' | t" />
-      } @else {
-        <ul class="versions">
-          @for (version of published(); track version.id) {
-            <li class="version-row">
-              <generic-badge tone="secondary" size="sm">
-                {{ 'admin.legalTerms.status.' + version.status | t }}
-              </generic-badge>
-              <span class="version-code">{{ version.versionCode ?? version.id }}</span>
-              <span class="summary">{{ viewSummary(version) }}</span>
-              <div class="row-actions">
-                <generic-button variant="ghost" size="sm" (click)="openReading(version)">
-                  {{ 'admin.legalTerms.view' | t }}
-                </generic-button>
-                @if (version.status === 'SCHEDULED') {
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="cancellingSchedule()"
-                    (click)="requestCancelSchedule(version)"
-                  >
-                    {{ 'admin.legalTerms.cancelSchedule' | t }}
-                  </generic-button>
-                }
-              </div>
-            </li>
-          }
-        </ul>
-      }
+      <!-- What admins did with versions and what people did with their acceptance: read-only. -->
+      <app-terms-audit />
     } @else {
       <!-- Draft editor -->
       <div class="editor">
@@ -132,54 +206,25 @@
           </generic-callout>
         }
 
-        @if (!editing()?.id) {
-          <div class="field version-code-field">
-            <generic-input
-              [label]="'admin.legalTerms.versionCode' | t"
-              [hint]="'admin.legalTerms.versionCodeHint' | t"
-              placeholder="1.0.0"
-              [value]="versionCodeSuffix()"
-              (valueChange)="setVersionCodeSuffix($event)"
+        <!-- Each section opens in its own big drawer: a long text is easier to write with room. -->
+        <div class="sections" role="list">
+          <generic-list-item
+            [title]="'admin.legalTerms.changeSummary' | t"
+            [meta]="changeSummarySummary()"
+            icon="edit"
+            [clickable]="true"
+            (itemClick)="openSection('summary')"
+          />
+          @for (role of roles; track role) {
+            <generic-list-item
+              [title]="roleLabel(role)"
+              [meta]="sectionSummary(role)"
+              icon="edit"
+              [clickable]="true"
+              (itemClick)="openSection(role)"
             />
-          </div>
-        }
-
-        <generic-disclosure
-          [title]="'admin.legalTerms.changeSummary' | t"
-          [summary]="changeSummarySummary()"
-          [open]="summaryOpen()"
-          (openChange)="summaryOpen.set($event)"
-        >
-          <div class="field">
-            <generic-textarea
-              [label]="'admin.legalTerms.sectionContent' | t"
-              [value]="summaryValue()"
-              (valueChange)="setSummaryValue($event)"
-              [rows]="2"
-            />
-          </div>
-        </generic-disclosure>
-
-        @for (role of roles; track role) {
-          <generic-disclosure
-            [title]="roleLabel(role)"
-            [summary]="sectionSummary(role)"
-            [open]="isSectionOpen(role)"
-            (openChange)="setSectionOpen(role, $event)"
-          >
-            <div class="field">
-              @if (sectionMissing(role, editingLocale())) {
-                <p class="hint">{{ 'admin.legalTerms.localeMissingHint' | t }}</p>
-              }
-              <generic-textarea
-                [label]="'admin.legalTerms.sectionContent' | t"
-                [value]="sectionValue(role)"
-                (valueChange)="setSectionValue(role, $event)"
-                [rows]="8"
-              />
-            </div>
-          </generic-disclosure>
-        }
+          }
+        </div>
 
         @if (saveError()) {
           <generic-callout tone="danger">{{ saveError() }}</generic-callout>
@@ -192,8 +237,21 @@
           <!-- ui-review: the other `primary` buttons this scan counted (startCreate, the
                schedule/delete modals) are in mutually exclusive @if branches — only one
                is ever rendered at a time. -->
-          <generic-button variant="primary" size="sm" [disabled]="saving()" (click)="saveDraft()">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [disabled]="saving() || !editingDirty()"
+            (click)="saveDraft()"
+          >
             {{ (saving() ? 'admin.legalTerms.saving' : 'admin.legalTerms.save') | t }}
+          </generic-button>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="saving() || !!scheduledVersion()"
+            (click)="saveDraft(true)"
+          >
+            {{ 'admin.legalTerms.saveAndSchedule' | t }}
           </generic-button>
         </div>
       </div>
@@ -201,49 +259,170 @@
   }
 </section>
 
-@if (schedulingId() && !scheduleConfirmPending()) {
-  <generic-modal
+@if (editingSection(); as section) {
+  <generic-drawer
+    class="admin-drawer"
     [open]="true"
-    [title]="'admin.legalTerms.scheduleTitle' | t"
-    size="md"
-    [dismissable]="!scheduling()"
+    size="xl"
+    [ariaLabel]="sectionTitle(section)"
+    [closeLabel]="'admin.legalTerms.close' | t"
+    (closed)="closeSection()"
+  >
+    <!-- Title on the left; language and the cross on the right, all part of the scrolling content. -->
+    <div class="drawer-content">
+      <header class="drawer-head">
+        <div class="drawer-heading">
+          <h2 class="drawer-title">{{ sectionTitle(section) }}</h2>
+        </div>
+        <div class="drawer-tools">
+          <app-locale-picker
+            [options]="localeSelectOptions()"
+            [value]="editingLocale()"
+            (valueChange)="setEditingLocale($event)"
+          />
+          <generic-button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            [ariaLabel]="'admin.legalTerms.close' | t"
+            (click)="closeSection()"
+          >
+            <generic-icon name="close" [size]="16" />
+          </generic-button>
+        </div>
+      </header>
+      @if (section !== 'summary' && sectionMissing(section, editingLocale())) {
+        <p class="locale-missing">{{ 'admin.legalTerms.localeMissingHint' | t }}</p>
+      }
+      <generic-textarea
+        [appFillDrawerHeight]="editingLocale()"
+        [label]="'admin.legalTerms.sectionContent' | t"
+        [value]="sectionText(section)"
+        (valueChange)="setSectionText(section, $event)"
+      />
+    </div>
+    <div footer class="actions">
+      <generic-button variant="primary" size="sm" (click)="closeSection()">
+        {{ 'admin.legalTerms.acceptSection' | t }}
+      </generic-button>
+    </div>
+  </generic-drawer>
+}
+
+@if (schedulingId(); as draftId) {
+  <generic-drawer
+    class="admin-drawer"
+    [open]="true"
+    size="lg"
+    [ariaLabel]="'admin.legalTerms.scheduleTitle' | t"
+    [closeLabel]="'admin.legalTerms.close' | t"
+    [dismissable]="!scheduling() && !draftSummaryOpen() && !scheduleConfirmPending()"
     (closed)="cancelScheduleForm()"
   >
-    <div class="field">
-      <generic-input
-        type="date"
-        [label]="'admin.legalTerms.effectiveFrom' | t"
-        [hint]="'admin.legalTerms.effectiveFromHint' | t: { days: cooldownDays() }"
-        [min]="effectiveFromMinInput()"
-        [max]="effectiveFromMaxInput()"
-        [value]="effectiveFromInput()"
-        (valueChange)="setEffectiveFrom($event)"
-      />
-    </div>
-    <div class="field">
-      <generic-checkbox
-        [label]="'admin.legalTerms.requiresApproval' | t"
-        [description]="'admin.legalTerms.requiresApprovalHint' | t"
-        [checked]="requiresApproval()"
-        (checkedChange)="setRequiresApproval($event)"
-      />
-    </div>
-    @if (requiresApproval()) {
+    <div class="drawer-content">
+      <header class="drawer-head">
+        <div class="drawer-heading">
+          <h2 class="drawer-title">
+            {{ 'admin.legalTerms.scheduleTitle' | t }}
+          </h2>
+        </div>
+        <div class="drawer-tools">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            [ariaLabel]="'admin.legalTerms.close' | t"
+            [disabled]="scheduling()"
+            (click)="cancelScheduleForm()"
+          >
+            <generic-icon name="close" [size]="16" />
+          </generic-button>
+        </div>
+      </header>
+      <div class="field">
+        <generic-select
+          [label]="'admin.legalTerms.scheduleDraft' | t"
+          [options]="scheduleDraftOptions()"
+          [value]="draftId"
+          (valueChange)="chooseScheduleDraft($event)"
+        />
+        <!-- The picker names drafts by date; what each one says is opened on demand. -->
+        @if (scheduleDraft()) {
+          <generic-button
+            class="read-changes"
+            variant="ghost"
+            size="sm"
+            (click)="openDraftSummary()"
+          >
+            {{ 'admin.legalTerms.readDraftChanges' | t }}
+          </generic-button>
+        }
+      </div>
+      <div class="field version-code-field">
+        <generic-input
+          [label]="'admin.legalTerms.versionCode' | t"
+          placeholder="1.0.0"
+          [value]="scheduleCodeSuffix()"
+          (valueChange)="setScheduleCodeSuffix($event)"
+        />
+        <app-help-hint
+          class="hint"
+          appHelpHintBesideTitle="label"
+          [title]="'admin.legalTerms.versionCode' | t"
+          [steps]="['admin.legalTerms.versionCodeScheduleHint' | t]"
+        />
+      </div>
       <div class="field">
         <generic-input
           type="date"
-          [label]="'admin.legalTerms.enforcementDate' | t"
-          [hint]="'admin.legalTerms.enforcementDateHint' | t"
-          [min]="enforcementDateMinInput()"
-          [max]="enforcementDateMaxInput()"
-          [value]="enforcementDateInput()"
-          (valueChange)="setEnforcementDate($event)"
+          [label]="'admin.legalTerms.effectiveFrom' | t"
+          [min]="effectiveFromMinInput()"
+          [max]="effectiveFromMaxInput()"
+          [value]="effectiveFromInput()"
+          (valueChange)="setEffectiveFrom($event)"
+        />
+        <app-help-hint
+          class="hint"
+          appHelpHintBesideTitle="label"
+          [title]="'admin.legalTerms.effectiveFrom' | t"
+          [steps]="['admin.legalTerms.effectiveFromHint' | t: { days: cooldownDays() }]"
         />
       </div>
-    }
-    @if (scheduleError()) {
-      <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>
-    }
+      <div class="field">
+        <generic-checkbox
+          [label]="'admin.legalTerms.requiresApproval' | t"
+          [checked]="requiresApproval()"
+          (checkedChange)="setRequiresApproval($event)"
+        />
+        <app-help-hint
+          class="hint"
+          appHelpHintBesideTitle=".tpi-check-text > span"
+          [title]="'admin.legalTerms.requiresApproval' | t"
+          [steps]="['admin.legalTerms.requiresApprovalHint' | t]"
+        />
+      </div>
+      @if (requiresApproval()) {
+        <div class="field">
+          <generic-input
+            type="date"
+            [label]="'admin.legalTerms.enforcementDate' | t"
+            [min]="enforcementDateMinInput()"
+            [max]="enforcementDateMaxInput()"
+            [value]="enforcementDateInput()"
+            (valueChange)="setEnforcementDate($event)"
+          />
+          <app-help-hint
+            class="hint"
+            appHelpHintBesideTitle="label"
+            [title]="'admin.legalTerms.enforcementDate' | t"
+            [steps]="['admin.legalTerms.enforcementDateHint' | t]"
+          />
+        </div>
+      }
+      @if (scheduleError()) {
+        <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>
+      }
+    </div>
     <div footer class="actions">
       <generic-button
         variant="ghost"
@@ -262,21 +441,19 @@
         {{ 'admin.legalTerms.confirmSchedule' | t }}
       </generic-button>
     </div>
-  </generic-modal>
+  </generic-drawer>
 }
 
+<!-- Notifying every user is asked in a modal over the drawer, like the other confirmations. -->
 @if (scheduleConfirmPending()) {
   <generic-modal
     [open]="true"
-    [title]="'admin.legalTerms.scheduleConfirmTitle' | t"
     size="sm"
+    [title]="'admin.legalTerms.scheduleConfirmTitle' | t"
     [dismissable]="!scheduling()"
     (closed)="cancelScheduleConfirm()"
   >
     <p>{{ 'admin.legalTerms.scheduleConfirmText' | t }}</p>
-    @if (scheduleError()) {
-      <generic-callout tone="danger">{{ scheduleError() }}</generic-callout>
-    }
     <div footer class="actions">
       <generic-button
         variant="ghost"
@@ -284,7 +461,7 @@
         [disabled]="scheduling()"
         (click)="cancelScheduleConfirm()"
       >
-        {{ 'admin.legalTerms.cancel' | t }}
+        {{ 'admin.legalTerms.back' | t }}
       </generic-button>
       <generic-button
         variant="primary"
@@ -299,6 +476,27 @@
       </generic-button>
     </div>
   </generic-modal>
+}
+
+<!-- The change summary of the draft being scheduled: a small modal over the drawer, easy to leave. -->
+@if (draftSummaryOpen()) {
+  @if (scheduleDraft(); as picked) {
+    <generic-modal
+      [open]="true"
+      size="md"
+      [title]="'admin.legalTerms.draftChangesTitle' | t"
+      [subtitle]="draftLabel(picked)"
+      [closeLabel]="'admin.legalTerms.close' | t"
+      (closed)="closeDraftSummary()"
+    >
+      <p class="draft-summary">{{ viewSummary(picked) }}</p>
+      <div footer class="actions">
+        <generic-button variant="ghost" size="sm" (click)="closeDraftSummary()">
+          {{ 'admin.legalTerms.close' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
 }
 
 @if (deleteCandidate(); as candidate) {
@@ -370,37 +568,71 @@
 }
 
 @if (readingVersion(); as version) {
-  <generic-modal
+  <generic-drawer
+    class="admin-drawer"
     [open]="true"
-    [title]="version.versionCode ?? version.id"
-    size="lg"
+    size="xl"
+    [ariaLabel]="version.versionCode ?? version.id"
+    [closeLabel]="'admin.legalTerms.close' | t"
     (closed)="closeReading()"
   >
-    <div class="reading-toolbar">
-      <generic-segmented
-        [label]="'admin.legalTerms.role' | t"
-        [options]="roleSegmentOptions()"
-        [value]="readingRole()"
-        (valueChange)="setReadingRole($event)"
-      />
-      <app-locale-picker
-        [options]="localeSelectOptions()"
-        [value]="readingLocale()"
-        (valueChange)="setReadingLocale($event)"
-      />
+    <!-- Title on the left; role, language and the cross on the right. -->
+    <div class="drawer-content">
+      <header class="drawer-head">
+        <div class="drawer-heading">
+          <h2 class="drawer-title">{{ version.versionCode ?? version.id }}</h2>
+          <p class="drawer-subtitle">{{ 'admin.legalTerms.status.' + version.status | t }}</p>
+        </div>
+        <div class="drawer-tools">
+          <generic-segmented
+            [label]="'admin.legalTerms.role' | t"
+            [options]="roleSegmentOptions()"
+            [value]="readingRole()"
+            (valueChange)="setReadingRole($event)"
+          />
+          <app-locale-picker
+            [options]="localeSelectOptions()"
+            [value]="readingLocale()"
+            (valueChange)="setReadingLocale($event)"
+          />
+          <generic-button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            [ariaLabel]="'admin.legalTerms.close' | t"
+            (click)="closeReading()"
+          >
+            <generic-icon name="close" [size]="16" />
+          </generic-button>
+        </div>
+      </header>
+      <!-- One scrolling page: the change summary opens the text of the selected role. -->
+      <article
+        #readingPage
+        class="reading-page"
+        tabindex="0"
+        [attr.aria-label]="readingRegionLabel()"
+      >
+        <section class="reading-summary-block">
+          <h3 class="reading-summary-title">{{ 'admin.legalTerms.changeSummary' | t }}</h3>
+          <p class="reading-summary">{{ readingSummary() }}</p>
+        </section>
+        @if (readingRole() === 'ALL') {
+          @for (block of readingBlocks(); track block.role) {
+            <section class="reading-role">
+              <h3 class="reading-summary-title">{{ block.label }}</h3>
+              <div class="reading-text">{{ block.text }}</div>
+            </section>
+          }
+        } @else {
+          <div class="reading-text">{{ readingText() }}</div>
+        }
+      </article>
     </div>
-    <!-- One scrolling page: the change summary opens the text of the selected role. -->
-    <article class="reading-page" tabindex="0" [attr.aria-label]="readingRegionLabel()">
-      <section class="reading-summary-block">
-        <h3 class="reading-summary-title">{{ 'admin.legalTerms.changeSummary' | t }}</h3>
-        <p class="reading-summary">{{ readingSummary() }}</p>
-      </section>
-      <div class="reading-text">{{ readingText() }}</div>
-    </article>
     <div footer class="actions">
       <generic-button variant="ghost" size="sm" (click)="closeReading()">
         {{ 'admin.legalTerms.close' | t }}
       </generic-button>
     </div>
-  </generic-modal>
+  </generic-drawer>
 }
