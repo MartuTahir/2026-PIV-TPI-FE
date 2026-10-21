@@ -1057,22 +1057,22 @@
         "discard": "Descartar"
       },
       "motive": {
-        "COPIA_EXTERNA": "Copia desde fuera del entorno",
-        "USO_IA_NO_DECLARADO": "Uso de IA no declarado",
-        "SUPLANTACION": "Suplantación",
-        "EVIDENCIA_INCOMPLETA": "Trabajo no observado",
-        "OTRO": "Otro motivo"
+        "EXTERNAL_COPY": "Copia desde fuera del entorno",
+        "UNDECLARED_AI_USE": "Uso de IA no declarado",
+        "IMPERSONATION": "Suplantación",
+        "INCOMPLETE_EVIDENCE": "Trabajo no observado",
+        "OTHER": "Otro motivo"
       },
       "severity": {
-        "OBSERVACION": "Observación",
-        "PRESUNCION": "Presunción",
-        "GRAVE": "Grave"
+        "OBSERVATION": "Observación",
+        "SUSPICION": "Presunción",
+        "SERIOUS": "Grave"
       },
       "state": {
-        "ABIERTA": "Abierta",
-        "CONFIRMADA": "Afirmada",
-        "DESCARTADA": "Descartada",
-        "APELADA": "Apelada"
+        "OPEN": "Abierta",
+        "CONFIRMED": "Afirmada",
+        "DISMISSED": "Descartada",
+        "APPEALED": "Apelada"
       }
     },
     "catalog": {

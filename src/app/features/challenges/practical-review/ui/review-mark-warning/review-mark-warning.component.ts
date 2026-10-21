@@ -45,7 +45,7 @@ export class ReviewMarkWarningComponent {
 
   /** A grave mark is a danger callout; a presumption is a warning. */
   readonly tone = computed<'warning' | 'danger'>(() =>
-    this.mark()?.severity === 'GRAVE' ? 'danger' : 'warning',
+    this.mark()?.severity === 'SERIOUS' ? 'danger' : 'warning',
   );
 
   /**

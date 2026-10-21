@@ -332,7 +332,7 @@ import {
                       variant="secondary"
                       size="sm"
                       [disabled]="submitting()"
-                      (click)="move(mark, 'CONFIRMADA')"
+                      (click)="move(mark, 'CONFIRMED')"
                     >
                       {{ 'evidencePanel.review.marks.confirm' | t }}
                     </generic-button>
@@ -342,7 +342,7 @@ import {
                       variant="ghost"
                       size="sm"
                       [disabled]="submitting()"
-                      (click)="move(mark, 'APELADA')"
+                      (click)="move(mark, 'APPEALED')"
                     >
                       {{ 'evidencePanel.review.marks.appeal' | t }}
                     </generic-button>
@@ -352,7 +352,7 @@ import {
                       variant="ghost"
                       size="sm"
                       [disabled]="submitting()"
-                      (click)="move(mark, 'DESCARTADA')"
+                      (click)="move(mark, 'DISMISSED')"
                     >
                       {{ 'evidencePanel.review.marks.discard' | t }}
                     </generic-button>
@@ -645,7 +645,7 @@ export class EvidenceReviewMarksComponent {
       this.severity() !== '' &&
       this.rationale().trim().length >= 20 &&
       this.rationale().trim().length <= 2000 &&
-      (this.severity() === 'OBSERVACION' || this.cited().length >= 2) &&
+      (this.severity() === 'OBSERVATION' || this.cited().length >= 2) &&
       !this.submitting(),
   );
 
@@ -775,31 +775,31 @@ export class EvidenceReviewMarksComponent {
   }
 
   canConfirm(state: string): boolean {
-    return state === 'ABIERTA' || state === 'APELADA';
+    return state === 'OPEN' || state === 'APPEALED';
   }
 
   canAppeal(state: string): boolean {
-    return state === 'CONFIRMADA';
+    return state === 'CONFIRMED';
   }
 
   canDiscard(state: string): boolean {
-    return state !== 'DESCARTADA';
+    return state !== 'DISMISSED';
   }
 
   toneOf(severity: string): 'neutral' | 'gold' | 'danger' {
-    if (severity === 'GRAVE') {
+    if (severity === 'SERIOUS') {
       return 'danger';
     }
-    return severity === 'PRESUNCION' ? 'gold' : 'neutral';
+    return severity === 'SUSPICION' ? 'gold' : 'neutral';
   }
 
   studentVisible(state: string): boolean {
-    return state === 'CONFIRMADA' || state === 'APELADA';
+    return state === 'CONFIRMED' || state === 'APPEALED';
   }
 
   stateTone(state: string): 'neutral' | 'primary' | 'gold' {
-    if (state === 'CONFIRMADA') return 'primary';
-    return state === 'APELADA' ? 'gold' : 'neutral';
+    if (state === 'CONFIRMED') return 'primary';
+    return state === 'APPEALED' ? 'gold' : 'neutral';
   }
 
   severityLabel(severity: string): string {

@@ -47,9 +47,9 @@ describe('EvidenceReviewMarksComponent', () => {
     http.expectOne(endpoint).flush([
       {
         markId: 'mark',
-        motive: 'USO_IA_NO_DECLARADO',
-        severity: 'OBSERVACION',
-        state: 'CONFIRMADA',
+        motive: 'UNDECLARED_AI_USE',
+        severity: 'OBSERVATION',
+        state: 'CONFIRMED',
         rationale: 'A teacher explanation\nwith a second line.',
         evidenceEventIds: ['cited'],
         createdBy: 'author',
@@ -84,9 +84,9 @@ describe('EvidenceReviewMarksComponent', () => {
 
   it('only labels confirmed and appealed marks as student-visible', () => {
     const component = fixture.componentInstance;
-    for (const state of ['CONFIRMADA', 'APELADA'])
+    for (const state of ['CONFIRMED', 'APPEALED'])
       expect(component.studentVisible(state)).toBe(true);
-    for (const state of ['ABIERTA', 'DESCARTADA', 'UNKNOWN'])
+    for (const state of ['OPEN', 'DISMISSED', 'UNKNOWN'])
       expect(component.studentVisible(state)).toBe(false);
   });
 
@@ -145,8 +145,8 @@ describe('EvidenceReviewMarksComponent', () => {
 
   it('requires two distinct facts above observation and clears citations on attempt navigation', () => {
     const component = fixture.componentInstance;
-    component.setMotive('OTRO');
-    component.setSeverity('PRESUNCION');
+    component.setMotive('OTHER');
+    component.setSeverity('SUSPICION');
     component.rationale.set('The recorded sequence needs a detailed explanation.');
     expect(component.canSubmit()).toBe(false);
     fixture.componentRef.setInput('candidates', [fact('fact-a'), fact('fact-b')]);
@@ -183,8 +183,8 @@ describe('EvidenceReviewMarksComponent', () => {
 
   it('keeps the written rationale and cited facts after a failed save', () => {
     const component = fixture.componentInstance;
-    component.setMotive('OTRO');
-    component.setSeverity('OBSERVACION');
+    component.setMotive('OTHER');
+    component.setSeverity('OBSERVATION');
     component.rationale.set('A detailed rationale that must survive a network failure.');
     component.submit();
     const request = http.expectOne(endpoint);

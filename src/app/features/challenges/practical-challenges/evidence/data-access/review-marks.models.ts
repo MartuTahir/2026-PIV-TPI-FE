@@ -1,21 +1,21 @@
-/** Motives of a professor review mark. The wire codes never change. */
+/** English review-mark codes shared with the backend contract. */
 export const REVIEW_MOTIVES = [
-  'COPIA_EXTERNA',
-  'USO_IA_NO_DECLARADO',
-  'SUPLANTACION',
-  'EVIDENCIA_INCOMPLETA',
-  'OTRO',
+  'EXTERNAL_COPY',
+  'UNDECLARED_AI_USE',
+  'IMPERSONATION',
+  'INCOMPLETE_EVIDENCE',
+  'OTHER',
 ] as const;
 
 export type ReviewMotive = (typeof REVIEW_MOTIVES)[number];
 
 /** How much a mark weighs. Above an observation it needs corroboration. */
-export const REVIEW_SEVERITIES = ['OBSERVACION', 'PRESUNCION', 'GRAVE'] as const;
+export const REVIEW_SEVERITIES = ['OBSERVATION', 'SUSPICION', 'SERIOUS'] as const;
 
 export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];
 
 /** Where the review stands. Only an affirmed mark reaches the student. */
-export const REVIEW_STATES = ['ABIERTA', 'CONFIRMADA', 'DESCARTADA', 'APELADA'] as const;
+export const REVIEW_STATES = ['OPEN', 'CONFIRMED', 'DISMISSED', 'APPEALED'] as const;
 
 export type ReviewState = (typeof REVIEW_STATES)[number];
 

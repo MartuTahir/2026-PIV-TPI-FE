@@ -15,9 +15,9 @@ describe('ReviewMarkWarningComponent', () => {
   it('shows the written rationale as text and explicitly preserves the grade', () => {
     const fixture = TestBed.createComponent(ReviewMarkWarningComponent);
     fixture.componentRef.setInput('mark', {
-      motive: 'OTRO',
-      severity: 'GRAVE',
-      state: 'CONFIRMADA',
+      motive: 'OTHER',
+      severity: 'SERIOUS',
+      state: 'CONFIRMED',
       rationale: '<script>not executable</script> Detailed professor rationale.',
       confirmedAt: '2026-10-20T12:00:00Z',
     });
