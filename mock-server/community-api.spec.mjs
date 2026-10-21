@@ -1,63 +1,142 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import express from 'express';
 
 import { registerCommunityMock } from './community-api.mjs';
 
-test('community mock provides active, read-only and 409 conflict scenarios', async () => {
-  const app = express();
-  app.use(express.json());
-  registerCommunityMock(app, {
-    requireSession: () => true,
+describe('Community Mock API Integration', () => {
+  let server;
+  let base;
+
+  before(async () => {
+    const app = express();
+    app.use(express.json());
+    registerCommunityMock(app);
+
+    server = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    base = `http://127.0.0.1:${server.address().port}/api/community`;
   });
 
-  const server = app.listen(0, '127.0.0.1');
-  await new Promise(resolve => server.once('listening', resolve));
-  const base = `http://127.0.0.1:${server.address().port}/api/community`;
+  after(() => {
+    server?.close();
+  });
 
-  try {
-    // 1. Normal active cohort
-    const activeComm = await (await fetch(`${base}/cohorts/c-active`)).json();
-    assert.equal(activeComm.status, 'ACTIVE');
-    assert.equal(activeComm.archived_at, null);
+  it('GET /cohorts/:id returns active community for standard cohorts', async () => {
+    const res = await fetch(`${base}/cohorts/c-active`);
+    assert.equal(res.status, 200);
 
-    const activeMe = await (await fetch(`${base}/cohorts/c-active/me`)).json();
-    assert.equal(activeMe.is_read_only, false);
-    assert.equal(activeMe.permissions.can_create_posts, true);
+    const comm = await res.json();
+    assert.equal(comm.id, 'comm-c-active');
+    assert.equal(comm.cohort_id, 'c-active');
+    assert.equal(comm.status, 'ACTIVE');
+    assert.equal(comm.archived_at, null);
+  });
 
-    const forums = await (await fetch(`${base}/cohorts/c-active/forums`)).json();
+  it('GET /cohorts/:id returns READ_ONLY for archived cohorts', async () => {
+    const res = await fetch(`${base}/cohorts/c-archived`);
+    assert.equal(res.status, 200);
+
+    const comm = await res.json();
+    assert.equal(comm.id, 'comm-c-archived');
+    assert.equal(comm.cohort_id, 'c-archived');
+    assert.equal(comm.status, 'READ_ONLY');
+    assert.ok(comm.archived_at);
+  });
+
+  it('GET /cohorts/:id/me provides student permissions for active cohorts', async () => {
+    const res = await fetch(`${base}/cohorts/c-active/me`);
+    assert.equal(res.status, 200);
+
+    const me = await res.json();
+    assert.equal(me.is_read_only, false);
+    assert.equal(me.cohort_role, 'STUDENT');
+    assert.equal(me.permissions.can_create_posts, true);
+    assert.equal(me.permissions.can_reply, true);
+  });
+
+  it('GET /cohorts/:id/me strips writing permissions for archived cohorts', async () => {
+    const res = await fetch(`${base}/cohorts/c-archived/me`);
+    assert.equal(res.status, 200);
+
+    const me = await res.json();
+    assert.equal(me.is_read_only, true);
+    assert.equal(me.permissions.can_create_posts, false);
+    assert.equal(me.permissions.can_reply, false);
+  });
+
+  it('GET /cohorts/:id/me forces read-only mode when ?readonly=true query param is passed', async () => {
+    const res = await fetch(`${base}/cohorts/c-active/me?readonly=true`);
+    assert.equal(res.status, 200);
+
+    const me = await res.json();
+    assert.equal(me.is_read_only, true);
+    assert.equal(me.permissions.can_create_posts, false);
+  });
+
+  it('GET /cohorts/c-409/me returns 409 Conflict with RFC 7807 ProblemDetails', async () => {
+    const res = await fetch(`${base}/cohorts/c-409/me`);
+    assert.equal(res.status, 409);
+
+    const problem = await res.json();
+    assert.equal(problem.status, 409);
+    assert.equal(problem.title, 'community-read-only');
+    assert.ok(problem.type.endsWith('community-read-only'));
+    assert.ok(problem.detail.includes('solo lectura'));
+  });
+
+  it('GET /cohorts/:id/forums lists official forums', async () => {
+    const res = await fetch(`${base}/cohorts/c-active/forums`);
+    assert.equal(res.status, 200);
+
+    const forums = await res.json();
+    assert.ok(Array.isArray(forums));
     assert.equal(forums.length, 3);
     assert.equal(forums[0].title, 'General');
+    assert.equal(forums[0].is_official, true);
+  });
 
-    // 2. Archived cohort (by name)
-    const archivedComm = await (await fetch(`${base}/cohorts/c-archived`)).json();
-    assert.equal(archivedComm.status, 'READ_ONLY');
-    assert.ok(archivedComm.archived_at);
-
-    const archivedMe = await (await fetch(`${base}/cohorts/c-archived/me`)).json();
-    assert.equal(archivedMe.is_read_only, true);
-    assert.equal(archivedMe.permissions.can_create_posts, false);
-
-    // 3. Forced read-only via query param
-    const forcedReadOnlyMe = await (
-      await fetch(`${base}/cohorts/c-active/me?readonly=true`)
-    ).json();
-    assert.equal(forcedReadOnlyMe.is_read_only, true);
-
-    // 4. 409 conflict scenario
-    const conflictRes = await fetch(`${base}/cohorts/c-409/me`);
-    assert.equal(conflictRes.status, 409);
-    const problem = await conflictRes.json();
-    assert.equal(problem.title, 'community-read-only');
-
-    // 5. Post question rejected on read-only
-    const writeRes = await fetch(`${base}/cohorts/c-archived/questions`, {
+  it('POST /cohorts/:id/questions succeeds with 201 Created in active community', async () => {
+    const res = await fetch(`${base}/cohorts/c-active/questions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Nueva pregunta' }),
+      body: JSON.stringify({
+        title: '¿Cómo funciona el guard?',
+        content: 'Tengo dudas sobre la resolución del 409',
+        forumId: 'forum-1',
+      }),
     });
-    assert.equal(writeRes.status, 409);
-  } finally {
-    server.close();
-  }
+    assert.equal(res.status, 201);
+
+    const created = await res.json();
+    assert.equal(created.title, '¿Cómo funciona el guard?');
+    assert.ok(created.id);
+  });
+
+  it('POST /cohorts/:id/questions fails with 409 ProblemDetails in archived community', async () => {
+    const res = await fetch(`${base}/cohorts/c-archived/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Intento de posteo en cohorte archivada',
+      }),
+    });
+    assert.equal(res.status, 409);
+
+    const problem = await res.json();
+    assert.equal(problem.status, 409);
+    assert.equal(problem.title, 'community-read-only');
+  });
+
+  it('POST /mock/toggle switches global mock read-only state', async () => {
+    const toggle1 = await (await fetch(`${base}/mock/toggle`, { method: 'POST' })).json();
+    assert.equal(toggle1.isReadOnly, true);
+
+    const meRes = await fetch(`${base}/cohorts/c-regular/me`);
+    const me = await meRes.json();
+    assert.equal(me.is_read_only, true);
+
+    const toggle2 = await (await fetch(`${base}/mock/toggle`, { method: 'POST' })).json();
+    assert.equal(toggle2.isReadOnly, false);
+  });
 });
