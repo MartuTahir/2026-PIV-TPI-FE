@@ -176,7 +176,10 @@
   }
 
   @if (loading()) {
-    <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
+    <div aria-busy="true">
+      <p class="dim" role="status">{{ 'badges.catalog.loading' | t }}</p>
+      <generic-skeleton variant="card" />
+    </div>
   } @else if (loadError()) {
     <generic-empty-state
       role="status"
