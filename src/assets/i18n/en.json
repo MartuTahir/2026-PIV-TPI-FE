@@ -11267,14 +11267,23 @@
         "observationOf": "Note of the class of {{ date }}",
         "alert": "You are on alert for absences",
         "alertObservations": "Notes from your professors",
-        "me": "My attendance",
         "emptyTitle": "There are no classes yet.",
         "emptyBody": "When your professors take attendance, your statuses will show up here.",
         "cellAria": "Your status in the class of {{ date }}: {{ status }}",
         "stats": {
           "attendance": "My attendance",
           "absences": "My absences"
-        }
+        },
+        "columns": {
+          "date": "Date",
+          "method": "Type",
+          "status": "Status"
+        },
+        "method": {
+          "MANUAL": "Manual",
+          "QR": "QR"
+        },
+        "noun": "classes"
       },
       "settings": {
         "groups": {
