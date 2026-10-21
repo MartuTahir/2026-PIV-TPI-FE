@@ -168,6 +168,7 @@
         }
       </p>
     }
+    <app-counted-attempt-card [counted]="counted()" />
     <div class="title-row">
       <generic-title [level]="2">{{ 'practicalReview.metrics.label' | t }}</generic-title>
       <app-help-hint [topic]="help.grade" />
@@ -179,7 +180,7 @@
       [quality]="quality()"
       [technical]="technical()"
       [late]="late()"
-      [technicalLoading]="correction.isLoading()"
+      [technicalLoading]="correctionLoading()"
     />
   </ng-template>
   <ng-template #feedbackContent>
@@ -189,7 +190,7 @@
       </generic-title>
       <p class="muted">{{ 'practicalReview.technical.scope' | t }}</p>
 
-      @if (correction.isLoading() && !correctionData()) {
+      @if (correctionLoading() && !correctionData()) {
         <generic-skeleton variant="text" [lines]="4" />
       } @else if (correctionFailure(); as failure) {
         @if (failure === 'unavailable') {
@@ -295,7 +296,7 @@
         [quality]="quality()"
         [technical]="technical()"
         [late]="late()"
-        [technicalLoading]="correction.isLoading()"
+        [technicalLoading]="correctionLoading()"
       />
       @if (correctionData()) {
         @if (dimensions().length > 0) {
