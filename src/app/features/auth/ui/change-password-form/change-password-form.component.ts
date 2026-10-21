@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -49,6 +49,11 @@ export class ChangePasswordFormComponent {
   private readonly router = inject(Router);
 
   protected readonly newPassword = signal('');
+  /** What the strength meter knows about the person, so a password built on it is flagged. */
+  protected readonly userInputs = computed(() => {
+    const user = this.authService.currentUser();
+    return user ? [user.firstName, user.lastName, user.email] : [];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group(
     {

@@ -18,6 +18,8 @@ const SCORE_THRESHOLDS = [28, 42, 56, 70];
 const MAX_WARNED_SCORE = 1;
 /** Longer passwords are analysed up to here; the rest is priced by `tailBits`. */
 const MAX_ANALYSED_CHARS = 64;
+/** Nothing past this is scored: it keeps every keystroke cheap, however long the paste. */
+const MAX_SCORED_CHARS = 128;
 const MIN_RUN = 4;
 const MIN_WORD = 3;
 const MAX_WORD = 16;
@@ -69,7 +71,9 @@ function alphabetSize(password: string): number {
 function personalWords(userInputs: readonly string[]): string[] {
   const words = new Set<string>();
   for (const input of userInputs) {
-    for (const part of foldCase(input).split(/[^\p{L}\p{N}]+/u)) {
+    // An e-mail contributes its local part only: "gmail", "com" or "utn" say nothing about the user.
+    const text = input.includes('@') ? input.slice(0, input.indexOf('@')) : input;
+    for (const part of foldCase(text).split(/[^\p{L}\p{N}]+/u)) {
       const word = part.normalize('NFD').replace(/\p{M}/gu, '');
       if (word.length >= MIN_WORD) words.add(word);
     }
@@ -218,11 +222,6 @@ function findMatches(original: string, context: Context, allowBlocks: boolean): 
   }
 
   // The habits of how a password ends: a few digits, then maybe a symbol ("Hola2024!", "clave1").
-  let digits = 0;
-  while (digits < Math.min(4, length) && /\d/.test(original[length - 1 - digits])) digits++;
-  for (let count = 1; count <= digits; count++) {
-    matches.push({ start: length - count, end: length, bits: 1 + 2 * count, kind: 'suffix' });
-  }
   let symbols = 0;
   while (
     symbols < Math.min(2, length) &&
@@ -232,6 +231,17 @@ function findMatches(original: string, context: Context, allowBlocks: boolean): 
   }
   for (let count = 1; count <= symbols; count++) {
     matches.push({ start: length - count, end: length, bits: 3 * count, kind: 'suffix' });
+  }
+  const digitsEnd = length - symbols;
+  let digits = 0;
+  while (digits < Math.min(4, digitsEnd) && /\d/.test(original[digitsEnd - 1 - digits])) digits++;
+  for (let count = 1; count <= digits; count++) {
+    matches.push({
+      start: digitsEnd - count,
+      end: length,
+      bits: 1 + 2 * count + 3 * symbols,
+      kind: 'suffix',
+    });
   }
   return matches;
 }
@@ -311,9 +321,10 @@ function dominantReason(matches: readonly Match[]): WeaknessKind | null {
  * number). The result only grades the meter and picks the warning; no password is ever rejected.
  */
 export function assessPassword(
-  password: string,
+  fullPassword: string,
   userInputs: readonly string[] = [],
 ): PasswordAssessment {
+  const password = fullPassword.slice(0, MAX_SCORED_CHARS);
   if (password.length === 0) return { score: 0, bits: 0, reason: null };
 
   const bruteBits = Math.log2(alphabetSize(password));

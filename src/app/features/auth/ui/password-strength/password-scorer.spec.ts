@@ -77,6 +77,22 @@ describe('assessPassword', () => {
       expect(assessPassword('Contraseña1').reason).toBe('common');
     });
 
+    it('treats digits before a final symbol as the usual ending', () => {
+      const dressed = assessPassword('Zq9kPxLm12!');
+      const cheap = assessPassword('Boca12!');
+      expect(cheap.score).toBe(0);
+      expect(dressed.bits).toBeLessThan(assessPassword('Zq9kPxLm1x2y').bits);
+    });
+
+    it('scores only the first 128 characters, so a huge paste stays cheap', () => {
+      const huge =
+        'Zq9!kP2x7LmNvB4#nT8$wR6%yU3&hJ5^cF1*dG0(eS7)aM2+bX9=iO4~lQ6_rW8-tY3;uE5:pA1,'.repeat(2000);
+      const started = performance.now();
+      const result = assessPassword(huge);
+      expect(performance.now() - started).toBeLessThan(500);
+      expect(result.score).toBeLessThanOrEqual(4);
+    });
+
     it('still sees a repetition that runs past the analysed length', () => {
       for (const unit of ['Password1', 'Qwerty123']) {
         for (const times of [8, 10, 22]) {
@@ -100,6 +116,13 @@ describe('assessPassword', () => {
       const result = assessPassword('Tomas.Garcia2003', ['Tomas', 'García', 'tgarcia@gmail.com']);
       expect(result.reason).toBe('personal');
       expect(result.score).toBe(0);
+    });
+
+    it('takes only the local part of an e-mail, not its domain', () => {
+      const without = assessPassword('Recomendado-Xk9');
+      expect(assessPassword('Recomendado-Xk9', ['juan@gmail.com'])).toEqual(without);
+      expect(assessPassword('Recomendado-Xk9', ['frc@utn.edu.ar'])).toEqual(without);
+      expect(assessPassword('Juan.Perez2003', ['juan.perez@gmail.com']).reason).toBe('personal');
     });
 
     it('ignores short fragments and leaves other passwords alone', () => {

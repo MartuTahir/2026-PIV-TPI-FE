@@ -12,6 +12,11 @@ describe('ChangePasswordFormComponent', () => {
   const auth = {
     changePassword: vi.fn(() => of(undefined)),
     clearLocalSession: vi.fn(),
+    currentUser: (): { firstName: string; lastName: string; email: string } => ({
+      firstName: 'Tomas',
+      lastName: 'Garcia',
+      email: 'tgarcia@gmail.com',
+    }),
   };
   const router = { navigate: vi.fn(() => Promise.resolve(true)) };
 
@@ -81,6 +86,20 @@ describe('ChangePasswordFormComponent', () => {
       currentPassword: 'Actual1234567',
       newPassword: 'Juan123456789',
     });
+  });
+
+  it('warns when the new password is built on the name of the signed-in user', () => {
+    type(1, 'Tomas.Garcia2003');
+    expect(root().textContent).toContain('auth.passwordStrength.predictable.personal');
+  });
+
+  it('rates the trimmed password, the one that is sent', () => {
+    type(1, '  Juan123456789  ');
+    const padded = root().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow');
+    type(1, 'Juan123456789');
+    expect(root().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
+      padded,
+    );
   });
 
   it('changes the password, ends the session and goes to the login', () => {
