@@ -93,7 +93,12 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openPublishModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.publish' | t }}
+                    {{
+                      (isRunning('publish')
+                        ? 'marketplace.goals.manage.actions.publishing'
+                        : 'marketplace.goals.manage.actions.publish'
+                      ) | t
+                    }}
                   </generic-button>
                   <generic-button variant="secondary" (click)="goToEdit()">
                     {{ 'marketplace.goals.manage.actions.edit' | t }}
@@ -103,7 +108,12 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openDiscardModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.discard' | t }}
+                    {{
+                      (isRunning('discard')
+                        ? 'marketplace.goals.manage.actions.discarding'
+                        : 'marketplace.goals.manage.actions.discard'
+                      ) | t
+                    }}
                   </generic-button>
                 } @else if (g.status === 'OPEN') {
                   <generic-button variant="secondary" (click)="goToEdit()">
@@ -114,7 +124,12 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openCancelModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                    {{
+                      (isRunning('cancel')
+                        ? 'marketplace.goals.manage.actions.cancelling'
+                        : 'marketplace.goals.manage.actions.cancel'
+                      ) | t
+                    }}
                   </generic-button>
                 }
               }
@@ -513,6 +528,16 @@ export class GoalDetailManagePageComponent {
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+  /** Which action `actionInFlight` is running: the button of that action shows the busy text. */
+  private readonly actionKind = signal<'publish' | 'discard' | 'cancel'>('publish');
+
+  /**
+   * @param kind the action to look for
+   * @returns whether that action is the one running
+   */
+  isRunning(kind: 'publish' | 'discard' | 'cancel'): boolean {
+    return this.actionInFlight() && this.actionKind() === kind;
+  }
 
   constructor() {
     const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
@@ -608,6 +633,7 @@ export class GoalDetailManagePageComponent {
   onPublishDraft(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('publish');
     this.focusStableTarget();
     this.goalsService.publish(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
@@ -628,6 +654,7 @@ export class GoalDetailManagePageComponent {
   confirmCancel(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('cancel');
     this.focusStableTarget();
     this.goalsService.cancel(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
@@ -649,6 +676,7 @@ export class GoalDetailManagePageComponent {
   confirmDiscard(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('discard');
     this.focusStableTarget();
     this.goalsService.discard(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {

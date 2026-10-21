@@ -1587,7 +1587,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(confirmButton()?.disabled).toBe(true);
-    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(confirmButton()?.textContent).toContain('Comprando');
   });
 
   it('leaves the confirmation of another offer open when the running order is accepted', () => {
@@ -1944,7 +1944,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Vida Extra');
 
     expect(confirmButton()?.disabled).toBe(true);
-    expect(dialog()?.querySelector('generic-spinner')).toBeNull();
+    expect(confirmButton()?.textContent).not.toContain('Comprando');
   });
 
   function cancelButton(): HTMLButtonElement | undefined {
@@ -1974,7 +1974,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     clickCardPurchase('Escudo Rúnico');
     expect(confirmButton()?.disabled).toBe(true);
-    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(confirmButton()?.textContent).toContain('Comprando');
     expect(orders.createOrder).toHaveBeenCalledTimes(1);
   });
 

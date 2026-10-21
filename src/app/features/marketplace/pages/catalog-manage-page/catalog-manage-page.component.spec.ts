@@ -517,7 +517,7 @@ describe('CatalogManagePageComponent', () => {
       });
 
       // While the request is in flight the actions of that card wait.
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       expect(buttonNamed('Editar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       expect(buttonNamed('Editar', cardOf('Vida extra'))?.disabled).toBe(false);
 
@@ -544,7 +544,7 @@ describe('CatalogManagePageComponent', () => {
 
       // The reload is still on its way: the offer must not accept a second, stale click.
       const reload = http.expectOne(CATALOG_URL);
-      expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
+      expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       fixture.componentInstance.toggleOffer(101);
       http.expectNone(`${CATALOG_URL}/101`);
 

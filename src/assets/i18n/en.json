@@ -3876,6 +3876,9 @@
       "notAvailable": "Not available",
       "pause": "Pause",
       "activate": "Activate",
+      "buying": "Buying…",
+      "pausing": "Pausing…",
+      "activating": "Activating…",
       "edit": "Edit",
       "toggleAria": "{{ action }} {{ name }}",
       "buyAria": "Buy {{ name }}",
@@ -4657,6 +4660,9 @@
           "discard": "Discard draft",
           "viewDetail": "View details",
           "discardDraft": "Discard draft",
+          "publishing": "Publishing…",
+          "discarding": "Discarding…",
+          "cancelling": "Cancelling…",
           "rowLabel": "{{ action }}: {{ title }}"
         },
         "toasts": {
@@ -4796,6 +4802,9 @@
           "publishGoal": "Publish goal",
           "saveDraft": "Save draft",
           "saveChanges": "Save changes",
+          "publishingGoal": "Publishing goal…",
+          "savingDraft": "Saving draft…",
+          "savingChanges": "Saving changes…",
           "saveAndPublish": "Save and publish",
           "cancel": "Cancel",
           "validation": {

@@ -512,11 +512,21 @@ function parseAmount(raw: string): number | undefined {
             [disabled]="submitting()"
             (click)="submitCreate(false)"
           >
-            {{ 'marketplace.goals.manage.form.saveDraft' | t }}
+            {{
+              (isSubmitting('draft')
+                ? 'marketplace.goals.manage.form.savingDraft'
+                : 'marketplace.goals.manage.form.saveDraft'
+              ) | t
+            }}
           </generic-button>
 
           <generic-button variant="primary" [disabled]="submitting()" (click)="submitCreate(true)">
-            {{ 'marketplace.goals.manage.form.publishGoal' | t }}
+            {{
+              (isSubmitting('publish')
+                ? 'marketplace.goals.manage.form.publishingGoal'
+                : 'marketplace.goals.manage.form.publishGoal'
+              ) | t
+            }}
           </generic-button>
         } @else {
           @if (isDraft()) {
@@ -530,7 +540,12 @@ function parseAmount(raw: string): number | undefined {
           }
 
           <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
-            {{ 'marketplace.goals.manage.form.saveChanges' | t }}
+            {{
+              (isSubmitting('update')
+                ? 'marketplace.goals.manage.form.savingChanges'
+                : 'marketplace.goals.manage.form.saveChanges'
+              ) | t
+            }}
           </generic-button>
         }
       </div>
@@ -547,6 +562,9 @@ export class GoalFormComponent {
   readonly templates = input<BaseTemplate[]>([]);
   readonly courseOffers = input<CourseCatalogManageOffer[]>([]);
   readonly submitting = input(false);
+
+  /** Submit button last pressed: while `submitting`, that button shows the busy text. */
+  private readonly submitKind = signal<'draft' | 'publish' | 'update'>('draft');
   readonly serverFieldErrors = input<GoalApiFieldErrors>({});
 
   readonly saveDraft = output<GoalCreateRequest>();
@@ -1281,7 +1299,16 @@ export class GoalFormComponent {
     });
   }
 
+  /**
+   * @param kind a submit button of the form
+   * @returns whether the form is submitting from that button
+   */
+  isSubmitting(kind: 'draft' | 'publish' | 'update'): boolean {
+    return this.submitting() && this.submitKind() === kind;
+  }
+
   submitCreate(publish: boolean): void {
+    this.submitKind.set(publish ? 'publish' : 'draft');
     this.touched.set(true);
     const payload = this.currentCreatePayload();
     const errors = validateGoalCreate(payload);
@@ -1314,12 +1341,14 @@ export class GoalFormComponent {
   }
 
   submitUpdate(): void {
+    this.submitKind.set('update');
     const patch = this.validUpdatePatch();
     if (patch) this.saveChanges.emit(patch);
   }
 
   submitSaveAndPublish(): void {
     if (!this.isDraft()) return;
+    this.submitKind.set('update');
     const patch = this.validUpdatePatch();
     if (patch) this.saveAndPublish.emit(patch);
   }
