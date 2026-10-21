@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericEmptyState, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericIcon, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
@@ -30,7 +30,14 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 @Component({
   selector: 'app-recent-courses',
   standalone: true,
-  imports: [GenericButton, GenericEmptyState, GenericTitle, CourseCardComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericEmptyState,
+    GenericIcon,
+    GenericTitle,
+    CourseCardComponent,
+    TPipe,
+  ],
   template: `
     <section class="recent" aria-labelledby="recent-courses-heading">
       <div class="recent-head">
@@ -48,7 +55,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
             [title]="'dashboard.recentCourses.scrollLeft' | t"
             (click)="scrollStep(-1)"
           >
-            ‹
+            <generic-icon class="recent-nav-prev" name="chevron" [size]="16" />
           </generic-button>
           <generic-button
             variant="ghost"
@@ -60,7 +67,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
             [title]="'dashboard.recentCourses.scrollRight' | t"
             (click)="scrollStep(1)"
           >
-            ›
+            <generic-icon name="chevron" [size]="16" />
           </generic-button>
         </div>
       </div>
@@ -108,6 +115,11 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
       display: flex;
       gap: 0.5rem;
       flex-shrink: 0;
+    }
+
+    /* The kit chevron points right; the previous button turns it around. */
+    .recent-nav-prev {
+      transform: rotate(180deg);
     }
 
     .recent-track {

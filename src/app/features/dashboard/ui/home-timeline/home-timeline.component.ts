@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
   GenericSearchField,
@@ -42,6 +43,7 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericSearchField,
@@ -57,6 +59,13 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
         </generic-title>
         @if (activities().length > 0) {
           <div class="timeline-toolbar">
+            <generic-search-field
+              [label]="'dashboard.timeline.searchLabel' | t"
+              [placeholder]="'dashboard.timeline.searchPlaceholder' | t"
+              [clearLabel]="'dashboard.timeline.clearSearch' | t"
+              size="sm"
+              [(value)]="search"
+            />
             <generic-select
               [label]="'dashboard.timeline.filterLabel' | t"
               [options]="filterOptions()"
@@ -68,13 +77,6 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
               [options]="sortOptions()"
               [value]="sort()"
               (valueChange)="onSortChange($event)"
-            />
-            <generic-search-field
-              [label]="'dashboard.timeline.searchLabel' | t"
-              [placeholder]="'dashboard.timeline.searchPlaceholder' | t"
-              [clearLabel]="'dashboard.timeline.clearSearch' | t"
-              size="sm"
-              [(value)]="search"
             />
           </div>
         }
@@ -89,7 +91,11 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
         <generic-empty-state
           [title]="'dashboard.timeline.noMatchTitle' | t"
           [description]="'dashboard.timeline.noMatchDescription' | t"
-        />
+        >
+          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'dashboard.timeline.clearFilters' | t }}
+          </generic-button>
+        </generic-empty-state>
       } @else {
         <ol class="timeline-list">
           @for (activity of visible(); track activity.id) {
@@ -107,9 +113,9 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
                   <p class="timeline-course">{{ activity.courseName }}</p>
                   <p class="timeline-reward">{{ activity.reward }}</p>
                   <div class="timeline-foot">
-                    <generic-button variant="primary" size="sm" routerLink="/courses">
+                    <a genericButton variant="primary" size="sm" routerLink="/courses">
                       {{ activity.actionLabel }}
-                    </generic-button>
+                    </a>
                   </div>
                 </article>
               </generic-card>
@@ -187,7 +193,7 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
 export class HomeTimelineComponent {
   readonly activities = input.required<readonly TimelineActivity[]>();
 
-  readonly filter = signal<TimelineFilter>('all');
+  readonly filter = signal<TimelineFilter>('');
   readonly sort = signal<TimelineSort>('date');
   readonly search = signal('');
 
@@ -196,7 +202,7 @@ export class HomeTimelineComponent {
   readonly filterOptions = computed(() => {
     this.i18n.lang();
     return [
-      { value: 'all', label: this.i18n.t('dashboard.timeline.filterAll') },
+      { value: '', label: this.i18n.t('dashboard.timeline.filterAll') },
       { value: 'overdue', label: this.i18n.t('dashboard.timeline.filterOverdue') },
       { value: 'upcoming', label: this.i18n.t('dashboard.timeline.filterUpcoming') },
     ];
@@ -215,9 +221,15 @@ export class HomeTimelineComponent {
   );
 
   onFilterChange(value: string): void {
-    if (value === 'all' || value === 'overdue' || value === 'upcoming') {
+    if (value === '' || value === 'overdue' || value === 'upcoming') {
       this.filter.set(value);
     }
+  }
+
+  /** Back to every activity: no deadline filter and an empty search. */
+  clearFilters(): void {
+    this.filter.set('');
+    this.search.set('');
   }
 
   onSortChange(value: string): void {

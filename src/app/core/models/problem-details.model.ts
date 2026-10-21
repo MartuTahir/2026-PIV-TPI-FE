@@ -9,6 +9,8 @@ export interface ProblemDetails {
   instance: string;
   requestId: string;
   retryAfterSeconds?: number;
+  /** Stable backend business code, e.g. `PRACTICAL_STUDENT_GIT_NOT_CONFIGURED`. */
+  code?: string;
   /** Role the account already has. Present on `already-registered-other-role`. */
   currentRole?: string;
   /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */

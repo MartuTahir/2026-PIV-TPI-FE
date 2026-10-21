@@ -9094,7 +9094,8 @@
       "emptyTitle": "Sin vencimientos",
       "emptyDescription": "Tus entregas y fechas límite van a aparecer acá.",
       "noMatchTitle": "Sin actividades",
-      "noMatchDescription": "No hay actividades que coincidan con el filtro actual."
+      "noMatchDescription": "No hay actividades que coincidan con el filtro actual.",
+      "clearFilters": "Limpiar filtros"
     }
   },
   "courses": {
@@ -15042,7 +15043,8 @@
       "exhausted": "No te quedan intentos disponibles para este desafío.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
-      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos."
+      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos.",
+      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero."
     }
   },
   "workspaceStatus": {
