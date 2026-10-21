@@ -15311,6 +15311,27 @@
       "studentView": "Así la ve el alumno",
       "loading": "Cargando la pregunta...",
       "failed": "No pudimos cargar la pregunta"
+    },
+    "stats": {
+      "label": "Resumen del banco",
+      "total": "Preguntas",
+      "totalHint": "En este banco",
+      "uncategorized": "Sin categoría",
+      "uncategorizedFilter": "Ver solo esas",
+      "categories": "Categorías",
+      "categoriesHint": "Para agrupar tus preguntas",
+      "uncategorizedAll": "Ver todas"
+    },
+    "view": {
+      "label": "Vista del banco",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver las preguntas como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver las preguntas en una tabla"
+    },
+    "cards": {
+      "label": "Preguntas del banco",
+      "edited": "Editada el {{ date }}"
     }
   },
   "theoryQuestion": {

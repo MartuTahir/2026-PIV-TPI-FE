@@ -32,6 +32,7 @@ import {
   DEFAULT_SORT,
   SEARCH_DELAY_MS,
   TheoryBankPageComponent,
+  VIEW_KEY,
   parseSortOption,
 } from './theory-bank-page.component';
 
@@ -111,9 +112,22 @@ describe('TheoryBankPageComponent', () => {
   const deleteItem = vi.fn();
   const toastStub = { success: vi.fn(), error: vi.fn() };
 
+  /** The summary on top of the bank: every question, and the ones without a category. */
+  const total = signal<BankPage<TheoryItemSummary> | undefined>(bankPage([], 0, 23, 3));
+  const uncategorizedTotal = signal<BankPage<TheoryItemSummary> | undefined>(bankPage([], 0, 5, 1));
+  const countResource = (
+    source: typeof total,
+  ): { value: typeof total; hasValue: () => boolean; reload: () => void } => ({
+    value: source,
+    hasValue: () => source() !== undefined,
+    reload: vi.fn(),
+  });
+
   const serviceStub = {
     getItem,
     deleteItem,
+    totalCount: countResource(total),
+    uncategorizedCount: countResource(uncategorizedTotal),
     selectedType,
     currentPage,
     search,
@@ -173,6 +187,8 @@ describe('TheoryBankPageComponent', () => {
     selectedCategory.set(undefined);
     filterByCategory.mockClear();
     categories.set([]);
+    total.set(bankPage([], 0, 23, 3));
+    uncategorizedTotal.set(bankPage([], 0, 5, 1));
     categoryStub.create.mockReset();
     categoryStub.rename.mockReset();
     categoryStub.delete.mockReset();
@@ -699,6 +715,62 @@ describe('TheoryBankPageComponent', () => {
     expect(nowrapSpans).toContain('Usada en 11 cuestionarios');
     expect(nowrapSpans.length).toBe(2);
   });
+  describe('the summary, the view and the frame of the bank', () => {
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      try {
+        localStorage.removeItem(VIEW_KEY);
+      } catch {
+        // Without storage the default view is used.
+      }
+    });
+
+    it('sums up the bank whatever the filters: questions, uncategorized and categories', () => {
+      categories.set([{ id: 7, name: 'Signals', itemCount: 3 }]);
+      selectedType.set('NUMERIC');
+      render();
+
+      const stats = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-stat'),
+        stat => stat.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(stats[0]).toContain('23');
+      expect(stats[1]).toContain('5');
+      expect(stats[2]).toContain('1');
+    });
+
+    it('the uncategorized count filters the bank by those questions, and drops it pressed again', () => {
+      const page = render();
+
+      page.toggleUncategorized(true);
+      expect(filterByCategory).toHaveBeenLastCalledWith('NONE');
+
+      page.toggleUncategorized(false);
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('shows the table by default and remembers the cards once chosen', () => {
+      value.set(bankPage([question(2), question(1)]));
+      const page = render();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(page.viewMode()).toBe('list');
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+
+      page.setViewMode('cards');
+      fixture.detectChanges();
+
+      expect(host.querySelector('app-theory-bank-cards')).not.toBeNull();
+      expect(host.querySelector('app-theory-bank-table')).toBeNull();
+      expect(localStorage.getItem(VIEW_KEY)).toBe('cards');
+    });
+
+    it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {
+      render();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-theory-nav')).toBeNull();
+    });
+  });
+
   describe('HU110 - categories of the bank', () => {
     const signals: ItemCategory = { id: 7, name: 'Angular moderno – signals', itemCount: 8 };
     const subjects: ItemCategory = { id: 8, name: 'Angular moderno – subjects', itemCount: 1 };

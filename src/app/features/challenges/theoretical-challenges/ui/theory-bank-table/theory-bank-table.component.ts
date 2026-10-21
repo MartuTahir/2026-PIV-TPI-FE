@@ -10,17 +10,23 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericCard,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
-import { TheoryItemSummary, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
+import {
+  TheoryItemSummary,
+  TheoryItemType,
+  theoryItemTypeLabel,
+} from '../../data-access/theory-bank.models';
 
 /**
  * Rows the table lays out on a single screen: the largest page the backend
@@ -93,6 +99,32 @@ export const formatVersion = (i18n: I18nPort, item: TheoryItemSummary): string =
       });
 
 /**
+ * Tone of the badge of a question type, by how the student answers it: choosing, relating or
+ * ordering, writing, or calculating. The badge always carries the type's name too.
+ * @param type the question type
+ * @returns the badge tone of its family
+ */
+export const typeTone = (type: TheoryItemType): Tone => {
+  switch (type) {
+    case 'MULTIPLE_CHOICE':
+    case 'TRUE_FALSE':
+    case 'CALCULATED_MULTIPLE_CHOICE':
+      return 'primary';
+    case 'MATCHING':
+    case 'RANDOM_MATCHING':
+    case 'ORDERING':
+    case 'DRAG_AND_DROP_MARKERS':
+    case 'DRAG_AND_DROP_IMAGE':
+      return 'secondary';
+    case 'CALCULATED':
+    case 'CALCULATED_SIMPLE':
+      return 'neutral';
+    default:
+      return 'gold';
+  }
+};
+
+/**
  * Maps bank questions to table rows. The id travels in the row to tell the rows apart, but no
  * column shows it: the professor recognizes a question by its statement.
  * @param i18n translation port, read in the active language
@@ -130,7 +162,7 @@ export interface BankRowAction {
  */
 @Component({
   selector: 'app-theory-bank-table',
-  imports: [GenericCard, GenericTable, GenericTableCell, TPipe],
+  imports: [GenericBadge, GenericCard, GenericTable, GenericTableCell, TPipe],
   template: `
     <generic-card padding="none">
       <generic-table
@@ -149,8 +181,18 @@ export interface BankRowAction {
         (rowClick)="onRowClick($event)"
         (actionClick)="onAction($event.action, $event.row)"
       >
+        <!-- The type and whether a question is in use, readable at a glance; always with text. -->
+        <ng-template genericTableCell="type" let-row>
+          <generic-badge size="sm" [tone]="toneOf(row)">{{ row['type'] }}</generic-badge>
+        </ng-template>
         <ng-template genericTableCell="usage" let-row>
-          <span class="nowrap-cell">{{ row['usage'] }}</span>
+          <generic-badge
+            size="sm"
+            [tone]="isUsed(row) ? 'primary' : 'neutral'"
+            [appearance]="isUsed(row) ? 'soft' : 'outline'"
+          >
+            <span class="nowrap-cell">{{ row['usage'] }}</span>
+          </generic-badge>
         </ng-template>
         <ng-template genericTableCell="createdAt" let-row>
           <span class="nowrap-cell">{{ row['createdAt'] }}</span>
@@ -271,6 +313,25 @@ export class TheoryBankTableComponent {
     if (item) {
       this.action.emit({ id: action.id, item });
     }
+  }
+
+  /**
+   * Tone of the type badge of a row.
+   * @param row a row of the table
+   * @returns the tone of its question type
+   */
+  toneOf(row: GenericTableRow): Tone {
+    const item = this.itemOf(row);
+    return item ? typeTone(item.type) : 'neutral';
+  }
+
+  /**
+   * Whether the question of a row is in some quiz.
+   * @param row a row of the table
+   * @returns true when a quiz holds a copy of it
+   */
+  isUsed(row: GenericTableRow): boolean {
+    return (this.itemOf(row)?.usedInContents ?? 0) > 0;
   }
 
   /**

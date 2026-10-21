@@ -32,8 +32,11 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericSpinner,
+  GenericStat,
   GenericTableAction,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -73,7 +76,7 @@ import {
   formatUsage,
   formatVersion,
 } from '../../ui/theory-bank-table/theory-bank-table.component';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
 /** Select value that stands for "every type". */
@@ -87,6 +90,21 @@ export const SEARCH_DELAY_MS = 500;
 
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** UI preference: the view of the bank the professor chose last (`list-views` skill). */
+export const VIEW_KEY = 'tpi.view.challenges.questionBank';
+
+/**
+ * The view of the bank the professor chose last.
+ * @returns `cards` when it was saved, otherwise the list
+ */
+const savedViewMode = (): ViewMode => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
+  } catch {
+    return 'list';
+  }
+};
 
 /** The actions of the menu of each row. */
 export const ROW_ACTIONS = {
@@ -135,7 +153,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
-    TheoryNavComponent,
+    TheoryBankCardsComponent,
     TheoryBankTableComponent,
     TheoryQuestionViewComponent,
     RouterLink,
@@ -152,17 +170,16 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericSelect,
     GenericSkeleton,
     GenericSpinner,
+    GenericStat,
     GenericTitle,
+    GenericViewToggle,
     ItemCategoriesManagerComponent,
     ItemCategoryPickerComponent,
     OverlayFocusDirective,
     TPipe,
   ],
   template: `
-    <!-- HU111: inside a course the course tabs are the navigation, not the hub of theory challenges. -->
-    @if (!cohortId()) {
-      <app-theory-nav />
-    }
+    <!-- The breadcrumb places the bank; no tab bar of the theory challenges on top of it. -->
     <section class="bank-page" [attr.aria-busy]="items.isLoading()">
       <header class="bank-header">
         <div class="bank-title">
@@ -200,6 +217,39 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
         </div>
       </header>
+
+      <!-- The bank at a glance, whatever the filters; the uncategorized count filters by itself. -->
+      <section class="bank-stats" [attr.aria-label]="'theoryBankUi.stats.label' | t">
+        <generic-stat
+          icon="quiz"
+          tone="primary"
+          [label]="'theoryBankUi.stats.total' | t"
+          [value]="service.totalCount.hasValue() ? service.totalCount.value().totalElements : '—'"
+          [hint]="'theoryBankUi.stats.totalHint' | t"
+        />
+        <generic-stat
+          icon="alert"
+          [tone]="uncategorizedCount() > 0 ? 'gold' : 'success'"
+          [label]="'theoryBankUi.stats.uncategorized' | t"
+          [value]="service.uncategorizedCount.hasValue() ? uncategorizedCount() : '—'"
+          [pressable]="uncategorizedCount() > 0"
+          [pressed]="service.selectedCategory() === uncategorized"
+          (pressedChange)="toggleUncategorized($event)"
+          [filterLabel]="
+            (service.selectedCategory() === uncategorized
+              ? 'theoryBankUi.stats.uncategorizedAll'
+              : 'theoryBankUi.stats.uncategorizedFilter'
+            ) | t
+          "
+        />
+        <generic-stat
+          icon="folder"
+          tone="secondary"
+          [label]="'theoryBankUi.stats.categories' | t"
+          [value]="categories().length"
+          [hint]="'theoryBankUi.stats.categoriesHint' | t"
+        />
+      </section>
 
       <div class="bank-filters">
         <!-- Searches as the professor types; Enter searches at once and the X clears it. -->
@@ -242,6 +292,17 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             {{ 'common.actions.clearFiltersCount' | t: { count: activeFilterCount() } }}
           </generic-button>
         }
+        <generic-view-toggle
+          class="view-toggle"
+          size="control"
+          [mode]="viewMode()"
+          (modeChange)="setViewMode($event)"
+          [groupLabel]="'theoryBankUi.view.label' | t"
+          [cardsLabel]="'theoryBankUi.view.cards' | t"
+          [cardsTitle]="'theoryBankUi.view.cardsTitle' | t"
+          [listLabel]="'theoryBankUi.view.list' | t"
+          [listTitle]="'theoryBankUi.view.listTitle' | t"
+        />
       </div>
 
       <p class="tpi-sr-only" role="status">{{ statusText() }}</p>
@@ -280,14 +341,24 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               </generic-button>
             </generic-callout>
           }
-          <app-theory-bank-table
-            [caption]="'theoryBankUi.title' | t"
-            [items]="pageItems()"
-            [actions]="rowActions()"
-            [selectedId]="markedId()"
-            (rowClick)="openPreview($event)"
-            (action)="onRowAction($event)"
-          />
+          @if (viewMode() === 'cards') {
+            <app-theory-bank-cards
+              [items]="pageItems()"
+              [actions]="rowActions()"
+              [selectedId]="markedId()"
+              (open)="openPreview($event)"
+              (action)="onRowAction($event)"
+            />
+          } @else {
+            <app-theory-bank-table
+              [caption]="'theoryBankUi.title' | t"
+              [items]="pageItems()"
+              [actions]="rowActions()"
+              [selectedId]="markedId()"
+              (rowClick)="openPreview($event)"
+              (action)="onRowAction($event)"
+            />
+          }
           @if (totalItems() > pageSize) {
             <div class="pagination">
               <generic-pagination
@@ -549,6 +620,17 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         flex: 0 0 auto;
       }
 
+      .view-toggle {
+        flex: 0 0 auto;
+        margin-left: auto;
+      }
+
+      .bank-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+        gap: var(--space-3);
+      }
+
       .pagination {
         display: flex;
         justify-content: center;
@@ -568,10 +650,13 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         min-width: 0;
       }
 
+      /* A line apart from the data above: the question is what the panel is about. */
       .preview-question {
         display: grid;
         gap: var(--space-3);
         min-width: 0;
+        padding-top: var(--space-5);
+        border-top: 1px solid var(--tpi-border);
       }
 
       .preview-heading {
@@ -651,6 +736,41 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** The question the professor just created or saved, marked in the list. */
   readonly highlightedId = signal<number | null>(null);
+
+  /** Table or cards; the list is the default, since the bank is dense data to compare. */
+  readonly viewMode = signal<ViewMode>(savedViewMode());
+
+  /** Filter value of the questions without a category, for the summary. */
+  protected readonly uncategorized = UNCATEGORIZED;
+
+  /** How many questions of the bank have no category, whatever the filters. */
+  readonly uncategorizedCount = computed(() =>
+    this.service.uncategorizedCount.hasValue()
+      ? this.service.uncategorizedCount.value().totalElements
+      : 0,
+  );
+
+  /**
+   * Shows the table or the cards, and remembers the choice for the next visit.
+   * @param mode the chosen view
+   */
+  setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(VIEW_KEY, mode);
+    } catch {
+      // The preference is a convenience: without storage the default view is used.
+    }
+  }
+
+  /**
+   * The summary's "Sin categoría" filters the bank by those questions, and pressed again drops
+   * that filter.
+   * @param pressed whether the summary entry is now pressed
+   */
+  toggleUncategorized(pressed: boolean): void {
+    this.service.filterByCategory(pressed ? UNCATEGORIZED : undefined);
+  }
 
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 

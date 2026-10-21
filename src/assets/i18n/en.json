@@ -15311,6 +15311,27 @@
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
+    },
+    "stats": {
+      "label": "Bank summary",
+      "total": "Questions",
+      "totalHint": "In this bank",
+      "uncategorized": "Uncategorized",
+      "uncategorizedFilter": "Show only those",
+      "categories": "Categories",
+      "categoriesHint": "To group your questions",
+      "uncategorizedAll": "Show all"
+    },
+    "view": {
+      "label": "Bank view",
+      "cards": "Cards",
+      "cardsTitle": "Show the questions as cards",
+      "list": "List",
+      "listTitle": "Show the questions in a table"
+    },
+    "cards": {
+      "label": "Questions of the bank",
+      "edited": "Edited on {{ date }}"
     }
   },
   "theoryQuestion": {

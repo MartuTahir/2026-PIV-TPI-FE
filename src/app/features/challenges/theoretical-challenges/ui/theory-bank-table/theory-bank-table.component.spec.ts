@@ -12,6 +12,7 @@ import {
   formatUsage,
   formatVersion,
   toBankRows,
+  typeTone,
 } from './theory-bank-table.component';
 
 const item = (overrides: Partial<TheoryItemSummary> = {}): TheoryItemSummary => ({
@@ -142,6 +143,32 @@ describe('TheoryBankTableComponent', () => {
     fixture.componentInstance.onAction({ id: 'edit', label: 'Editar' }, { itemId: 7 });
 
     expect(chosen).toEqual({ id: 'edit', item: question });
+  });
+
+  it('shows the type and the usage as badges, with their text', () => {
+    const fixture = TestBed.createComponent(TheoryBankTableComponent);
+    fixture.componentRef.setInput('items', [item(), item({ itemId: 8, usedInContents: 0 })]);
+    fixture.detectChanges();
+    const badges = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tbody generic-badge'),
+      badge => badge.textContent?.trim(),
+    );
+
+    expect(badges).toEqual([
+      'Opción múltiple',
+      'Usada en 2 cuestionarios',
+      'Opción múltiple',
+      'Sin usar',
+    ]);
+    expect(fixture.componentInstance.isUsed({ itemId: 7 })).toBe(true);
+    expect(fixture.componentInstance.isUsed({ itemId: 8 })).toBe(false);
+  });
+
+  it('gives each family of question types its own badge tone', () => {
+    expect(typeTone('TRUE_FALSE')).toBe('primary');
+    expect(typeTone('ORDERING')).toBe('secondary');
+    expect(typeTone('OPEN_ANSWER')).toBe('gold');
+    expect(typeTone('CALCULATED')).toBe('neutral');
   });
 
   it('marks the selected question by its id', () => {
