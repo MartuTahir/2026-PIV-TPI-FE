@@ -6,6 +6,9 @@
   [error]="store.dryRun().error"
   [stale]="store.isDryRunStale()"
   [canResume]="canResume()"
+  [canPublish]="store.canPublishCorrection()"
+  [publishState]="publishState()"
   (run)="run()"
   (keepWaiting)="store.resume()"
+  (publish)="publish.emit()"
 />

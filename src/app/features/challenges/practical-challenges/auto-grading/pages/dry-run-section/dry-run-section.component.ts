@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
+import { PublishState } from '../../data-access/publish-state';
 import { DryRunDisabledReason } from '../../data-access/dry-run/dry-run.store-slice';
 import { joinSuites } from '../../data-access/dry-run/join-suites';
 import {
@@ -28,6 +29,12 @@ export class DryRunSectionComponent {
 
   /** Working copy of the template files; its private tests are the tree the classes must be in. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+
+  /** Outcome of the last publish, which the authoring page writes back. */
+  readonly publishState = input<PublishState>('idle');
+
+  /** The teacher asks to publish the correction, once a full-score run unlocked it. */
+  readonly publish = output<void>();
 
   /**
    * Whether a card has a class or methods error. Those are validated against the test tree, which

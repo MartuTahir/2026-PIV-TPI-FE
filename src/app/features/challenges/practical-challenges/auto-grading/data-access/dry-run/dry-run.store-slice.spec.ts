@@ -453,4 +453,51 @@ describe('withDryRun (without TestBed)', () => {
     await until(() => store.dryRun().error !== null);
     expect(store.dryRun().error).toEqual({ kind: 'unavailable' });
   });
+
+  describe('canPublishCorrection', () => {
+    async function finishWith(extra: Partial<DryRunResult>): Promise<void> {
+      service.status.mockReturnValue(of(result('COMPLETED', extra)));
+      await startAndWaitForThePost();
+      await vi.advanceTimersByTimeAsync(POLL_FIRST_MS);
+      expect(store.dryRun().phase).toBe('done');
+    }
+
+    it('isFalseBeforeAnyRun', () => {
+      expect(store.canPublishCorrection()).toBe(false);
+    });
+
+    it('isTrueWhenTheRunScoredFullMarksOnTheCurrentYaml', async () => {
+      await finishWith({ score: { earned: 100, max: 100 } });
+
+      expect(store.canPublishCorrection()).toBe(true);
+    });
+
+    it('isFalseWhenTheScoreIsNotFull', async () => {
+      await finishWith({ score: { earned: 90, max: 100 } });
+
+      expect(store.canPublishCorrection()).toBe(false);
+    });
+
+    it('isFalseWhenTheResultHasNoScore', async () => {
+      await finishWith({});
+
+      expect(store.canPublishCorrection()).toBe(false);
+    });
+
+    it('isFalseOnceTheFormChangedSinceTheRun', async () => {
+      await finishWith({ score: { earned: 100, max: 100 } });
+
+      deps.timeoutSec.set(null);
+
+      expect(store.canPublishCorrection()).toBe(false);
+    });
+
+    it('isFalseWhenTheRunDidNotComplete', async () => {
+      service.status.mockReturnValue(of(result('TIMEOUT', { score: { earned: 100, max: 100 } })));
+      await startAndWaitForThePost();
+      await vi.advanceTimersByTimeAsync(POLL_FIRST_MS);
+
+      expect(store.canPublishCorrection()).toBe(false);
+    });
+  });
 });

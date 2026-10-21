@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,6 +11,7 @@ import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import { PublishState } from '../../data-access/publish-state';
 import {
   compileGradingYaml,
   compileSuitesYaml,
@@ -34,6 +35,8 @@ class TestCardsSectionStubComponent {
 @Component({ selector: 'app-dry-run-section', template: '' })
 class DryRunSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly publishState = input<PublishState>('idle');
+  readonly publish = output<void>();
 }
 
 /** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
@@ -954,5 +957,24 @@ suites: []
         'schemaVersion: 1\nprofile: old\n',
       );
     });
+  });
+
+  it('passesThePublishStateToTheSectionAndForwardsItsPublishRequest', () => {
+    let emitted = 0;
+    fixture.componentInstance.publish.subscribe(() => emitted++);
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('publishState', 'publishing');
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof DryRunSectionStubComponent,
+    );
+    const stub = section.componentInstance as DryRunSectionStubComponent;
+    expect(stub.publishState()).toBe('publishing');
+
+    stub.publish.emit();
+
+    expect(emitted).toBe(1);
   });
 });
