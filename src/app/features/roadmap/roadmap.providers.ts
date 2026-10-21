@@ -36,7 +36,13 @@ import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
  * `RoadmapStore` and `ChallengePoolStore` are listed here on purpose: they depend on the ports
  * and on each other, so they must be instantiated by this route injector and not by the root one.
  */
-export const ROADMAP_PROVIDERS: Provider[] = [
+/**
+ * Data-access ports shared by every route that reads roadmap data. The ranking lives on its own
+ * sibling route (`/ranking`, not nested under `/roadmap`), so it does not inherit the roadmap
+ * route injector: both routes spread this list instead of redeclaring the adapters, keeping a
+ * single source of truth (changing an adapter here changes it for both).
+ */
+export const ROADMAP_DATA_PROVIDERS: Provider[] = [
   { provide: RoadmapDataPort, useClass: HttpRoadmapAdapter },
   ...RANKING_PROVIDERS,
   // Badges catalog (T-20.4): wired to HttpBadgesAdapter against tpi-roadmap (/api/roadmap/courses/{courseId}/badges).
@@ -52,6 +58,10 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   { provide: BankDataPort, useClass: InMemoryBankAdapter },
   // Non-primary roadmap picked for the teacher map (T-57.3), shared by the store and the adapter.
   RoadmapSelection,
+];
+
+export const ROADMAP_PROVIDERS: Provider[] = [
+  ...ROADMAP_DATA_PROVIDERS,
   RoadmapStore,
   ChallengePoolStore,
 ];

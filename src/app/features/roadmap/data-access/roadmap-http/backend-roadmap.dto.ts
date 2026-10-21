@@ -251,10 +251,14 @@ export interface BackendStudentProgress {
   courseId: string;
   xpTotal: number;
   currentLives: number;
-  /** Current streak of consecutive days with activity (HU-73, T-73.2). */
-  currentStreak: number;
-  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */
-  maxStreak: number;
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
+   * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking
+   * `undefined` to the screen.
+   */
+  currentStreak?: number;
+  /** Longest streak reached by the student in the cohort (HU-73, T-73.2). Optional, see above. */
+  maxStreak?: number;
   nodes: BackendNodeProgressView[];
 }
 

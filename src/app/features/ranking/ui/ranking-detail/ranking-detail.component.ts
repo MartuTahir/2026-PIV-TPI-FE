@@ -28,11 +28,20 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
-import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
+
+/**
+ * Streak of a row, as the page reads it from the progress endpoint (HU-73, T-73.3). `null` data
+ * means the value is unknown (still loading, row it cannot read, or failed), never a real zero.
+ */
+export interface StreakInput {
+  loading: boolean;
+  error: boolean;
+  data: { current: number; max: number } | null;
+}
 
 function isIdentified(f: DetailRow): f is RankingRow {
   return 'name' in f;
@@ -82,7 +91,6 @@ export class RankingDetailComponent {
   readonly gap = input<PositionGap | null>(null);
 
   private readonly badgesData = inject(BadgesDataPort);
-  private readonly roadmapData = inject(RoadmapDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
 
@@ -153,49 +161,13 @@ export class RankingDetailComponent {
 
   protected readonly reloadCount = signal(0);
 
-  /** Own row: the streak is the student's; staff: the streak of the row they opened. */
-  protected readonly canSeeStreak = computed(
-    () => !!this.identified() && (this.isMe() || this.isStaff()),
-  );
-
-  private readonly streakQuery = computed(() => {
-    const courseId = this.courseCohortId();
-    const f = this.identified();
-    if (!courseId || !f || !this.canSeeStreak()) {
-      return null;
-    }
-    // Own row: the session id (the fixture id may differ). Staff: the id of the row they opened.
-    const studentId = this.isMe() ? (this.auth.currentUser()?.id ?? f.studentId) : f.studentId;
-    return { courseId, studentId };
-  });
-
   /**
-   * The streak HUD needs three states, not a number: while it loads, when it honestly opens a
-   * row it cannot read (no query), and when the request fails, the current streak is not zero —
-   * it is unknown, and saying "no streak" would be a lie (WCAG 3.3.1). `null` data means unknown.
+   * Streak of the open row, read by the page (a smart component) from the progress endpoint and
+   * passed down as data (HU-73, T-73.3): a presentational component never fetches. Only shown on
+   * the student's own row — HU-73 keeps the streak private to the student. `null` while the page
+   * has nothing to pass.
    */
-  protected readonly streakState = toSignal(
-    combineLatest([toObservable(this.streakQuery), toObservable(this.reloadCount)]).pipe(
-      switchMap(([query]) => {
-        if (!query) {
-          return of({ loading: false, error: false, data: null });
-        }
-        return this.roadmapData.getProgress(query.studentId, query.courseId).pipe(
-          map(progress => ({
-            loading: false,
-            error: false,
-            data: { current: progress.currentStreak, max: progress.maxStreak },
-          })),
-          catchError(() => of({ loading: false, error: true, data: null })),
-          startWith({ loading: true, error: false, data: null }),
-        );
-      }),
-    ),
-    { initialValue: { loading: false, error: false, data: null } },
-  );
-
-  protected readonly streakLoading = computed(() => this.streakState().loading);
-  protected readonly streakData = computed(() => this.streakState().data);
+  readonly streak = input<StreakInput | null>(null);
 
   private readonly studentBadgesState = toSignal(
     combineLatest([toObservable(this.badgesQuery), toObservable(this.reloadCount)]).pipe(

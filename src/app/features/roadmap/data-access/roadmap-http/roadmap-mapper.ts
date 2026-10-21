@@ -430,8 +430,8 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
-    currentStreak: dto.currentStreak,
-    maxStreak: dto.maxStreak,
+    currentStreak: dto.currentStreak ?? 0,
+    maxStreak: dto.maxStreak ?? 0,
     nodes: dto.nodes.map((node): NodeProgress => {
       const blockReason =
         node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;

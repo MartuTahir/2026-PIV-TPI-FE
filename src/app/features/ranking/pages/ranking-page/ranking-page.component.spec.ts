@@ -39,6 +39,15 @@ const QUIET_MY_COURSES = {
   },
 };
 
+/** A no-op progress read: the page injects `RoadmapDataPort` for the streak (T-73.3). */
+const ROADMAP_DATA_STUB = {
+  provide: RoadmapDataPort,
+  useValue: {
+    getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+      of({ currentStreak: 0, maxStreak: 0 }),
+  },
+};
+
 /** The ranking of one course, as `/ranking/:courseId` opens it. */
 const IN_COURSE = [
   {
@@ -49,6 +58,7 @@ const IN_COURSE = [
     },
   },
   QUIET_MY_COURSES,
+  ROADMAP_DATA_STUB,
 ];
 
 /** Visible label of a column header, without the decorative sort icon of its sort button. */
@@ -568,6 +578,7 @@ describe('RankingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
@@ -677,6 +688,7 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -842,6 +854,95 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
   });
 });
 
+describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)', () => {
+  /**
+   * The page (a smart component) owns the streak read; the presentational detail only renders it,
+   * and only on the student's own row. Mounts the page with a spied `getProgress` and the given
+   * session, opens the first row and returns the spy.
+   */
+  function openFirstRow(
+    view: StaffRankingView | StudentRankingView,
+    currentUserId: string | null,
+    role: string,
+  ): ReturnType<typeof vi.fn> {
+    const getProgress = vi.fn((): Observable<{ currentStreak: number; maxStreak: number }> =>
+      of({ currentStreak: 4, maxStreak: 9 }),
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        ROADMAP_DATA_STUB,
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView | StudentRankingView> => of(view),
+            getCurrentLives: (): Observable<number> => of(2),
+            getMaxLives: (): Observable<number | null> => of(5),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal(
+              currentUserId ? { id: currentUserId, role, name: 'Ana', lastName: 'N1' } : null,
+            ),
+          },
+        },
+        {
+          provide: BadgesDataPort,
+          useValue: {
+            getStudentBadges: (): Observable<{ earned: unknown[]; pending: unknown[] }> =>
+              of({ earned: [], pending: [] }),
+          },
+        },
+        { provide: RoadmapDataPort, useValue: { getProgress } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('tbody .who-open')!
+      .click();
+    fixture.detectChanges();
+    return getProgress;
+  }
+
+  it('reads the progress only for the student’s own row, and hands the streak to the detail', () => {
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me: row(1),
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [row(1)],
+      totalEnrolled: 1,
+    };
+
+    const getProgress = openFirstRow(view, 's1', 'student');
+
+    expect(getProgress).toHaveBeenCalledWith('s1', 'c-1');
+  });
+
+  it('does not read the progress of another row a student opens: the streak is the student’s own', () => {
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me: row(1),
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [row(2)],
+      totalEnrolled: 2,
+    };
+
+    const getProgress = openFirstRow(view, 's1', 'student');
+
+    expect(getProgress).not.toHaveBeenCalled();
+  });
+});
+
 describe('RankingPageComponent — group filter (T-45.9)', () => {
   const GROUPS = [
     { id: 'g-1', name: 'Comisión 1K1' },
@@ -879,6 +980,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1016,6 +1118,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1076,6 +1179,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
