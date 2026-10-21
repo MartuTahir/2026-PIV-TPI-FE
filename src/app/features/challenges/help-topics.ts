@@ -9,7 +9,6 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
   Record<
     | 'catalog'
     | 'challengeForm'
-    | 'basicInformation'
     | 'advancedSettings'
     | 'myAttempts'
     | 'marketplace'
@@ -34,15 +33,6 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.challengeForm.step1',
       'challenges.help.challengeForm.step2',
       'challenges.help.challengeForm.step3',
-    ],
-  },
-  basicInformation: {
-    id: 'basicInformation',
-    titleKey: 'challenges.help.basicInformation.title',
-    stepKeys: [
-      'challenges.help.basicInformation.step1',
-      'challenges.help.basicInformation.step2',
-      'challenges.help.basicInformation.step3',
     ],
   },
   advancedSettings: {

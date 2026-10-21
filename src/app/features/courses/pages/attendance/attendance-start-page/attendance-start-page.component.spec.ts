@@ -72,6 +72,16 @@ describe('AttendanceStartPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('explains the QR attendance next to the title of its card only', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const labels = [...host.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Asistencia con QR']);
+    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('creates the class and opens the list when there is none today', () => {
     buttonWithText('Abrir lista').click();
     fixture.detectChanges();

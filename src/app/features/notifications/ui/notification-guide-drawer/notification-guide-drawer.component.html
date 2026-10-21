@@ -1,0 +1,90 @@
+<generic-drawer
+  [open]="open()"
+  (closed)="handleClose()"
+  [title]="'notifications.guide.title' | t"
+  [subtitle]="'notifications.guide.subtitle' | t"
+  [closeLabel]="'notifications.guide.closeLabel' | t"
+  size="lg"
+  side="right"
+>
+  <div class="guide-container">
+    <generic-tabs [tabs]="tabs()" [activeId]="activeTab()" (activeIdChange)="onTabChange($event)" />
+
+    <div class="guide-content" role="region" [attr.aria-label]="activeTabLabel()">
+      @switch (activeTab()) {
+        @case ('telegram') {
+          <section class="guide-section">
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.telegram.step1Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.telegram.step1Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.telegram.step2Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.telegram.step2Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.telegram.step3Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.telegram.step3Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.telegram.step4Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.telegram.step4Desc' | t }}</p>
+            </article>
+          </section>
+        }
+        @case ('discord') {
+          <section class="guide-section">
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.discord.step1Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.discord.step1Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.discord.step2Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.discord.step2Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.discord.step3Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.discord.step3Desc' | t }}</p>
+            </article>
+          </section>
+        }
+        @case ('personal') {
+          <section class="guide-section">
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.personal.step1Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.personal.step1Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.personal.step2Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.personal.step2Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.personal.step3Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.personal.step3Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.personal.step4Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.personal.step4Desc' | t }}</p>
+            </article>
+          </section>
+        }
+        @case ('alerts') {
+          <section class="guide-section">
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.alerts.step1Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.alerts.step1Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.alerts.step2Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.alerts.step2Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.alerts.step3Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.alerts.step3Desc' | t }}</p>
+            </article>
+          </section>
+        }
+      }
+    </div>
+  </div>
+</generic-drawer>

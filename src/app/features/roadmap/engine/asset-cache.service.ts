@@ -7,9 +7,12 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
   providedIn: 'root',
 })
 export class AssetCacheService {
-  private loader = new GLTFLoader();
-  private cache = new Map<string, THREE.Group>();
-  private clipCache = new Map<string, THREE.AnimationClip[]>();
+  private disposed = false;
+  private readonly loader = new GLTFLoader();
+  private readonly cache = new Map<string, THREE.Group>();
+  private readonly clipCache = new Map<string, THREE.AnimationClip[]>();
+  private readonly inFlightLoads = new Map<string, Promise<THREE.Group>>();
+  private readonly inFlightClips = new Map<string, Promise<THREE.AnimationClip[]>>();
 
   private normalizeUrl(url: string): string {
     if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/')) {
@@ -24,9 +27,23 @@ export class AssetCacheService {
     if (hit) {
       return SkeletonUtils.clone(hit) as THREE.Group;
     }
-    const gltf = await this.loader.loadAsync(normUrl);
-    const scene = gltf.scene;
-    this.cache.set(normUrl, scene);
+    let pending = this.inFlightLoads.get(normUrl);
+    if (!pending) {
+      pending = this.loader
+        .loadAsync(normUrl)
+        .then(gltf => {
+          this.inFlightLoads.delete(normUrl);
+          if (this.disposed) return gltf.scene;
+          this.cache.set(normUrl, gltf.scene);
+          return gltf.scene;
+        })
+        .catch(err => {
+          this.inFlightLoads.delete(normUrl);
+          throw err;
+        });
+      this.inFlightLoads.set(normUrl, pending);
+    }
+    const scene = await pending;
     return SkeletonUtils.clone(scene) as THREE.Group;
   }
 
@@ -34,16 +51,27 @@ export class AssetCacheService {
     const normUrl = this.normalizeUrl(url);
     const hit = this.clipCache.get(normUrl);
     if (hit) return hit;
-    try {
-      const gltf = await this.loader.loadAsync(normUrl);
-      this.clipCache.set(normUrl, gltf.animations);
-      return gltf.animations;
-    } catch {
-      return [];
+    let pending = this.inFlightClips.get(normUrl);
+    if (!pending) {
+      pending = this.loader
+        .loadAsync(normUrl)
+        .then(gltf => {
+          this.inFlightClips.delete(normUrl);
+          if (this.disposed) return gltf.animations;
+          this.clipCache.set(normUrl, gltf.animations);
+          return gltf.animations;
+        })
+        .catch(() => {
+          this.inFlightClips.delete(normUrl);
+          return [];
+        });
+      this.inFlightClips.set(normUrl, pending);
     }
+    return pending;
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const group of this.cache.values()) {
       group.traverse(obj => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -59,5 +87,7 @@ export class AssetCacheService {
     }
     this.cache.clear();
     this.clipCache.clear();
+    this.inFlightLoads.clear();
+    this.inFlightClips.clear();
   }
 }

@@ -80,6 +80,27 @@ describe('CalibrationGovernanceService (wire contract)', () => {
 
   afterEach(() => http.verify());
 
+  it('saves the institutional limits with the reason and a request id', () => {
+    const update = {
+      limits: {
+        max_skill_count: 5,
+        max_skill_bytes: 65536,
+        max_context_tokens: 32000,
+        max_requests_per_window: 10,
+        window_seconds: 3600,
+      },
+      effective_from: '2026-10-20T10:00:00.000Z',
+    };
+    service.updateLimits('Ajuste del cuatrimestre', update).subscribe();
+
+    const save = http.expectOne(req => req.url === '/api/llm/admin/calibration-limits');
+    expect(save.request.method).toBe('PUT');
+    expect(save.request.params.get('reason')).toBe('Ajuste del cuatrimestre');
+    expect(save.request.headers.get('X-Request-Id')).toEqual(expect.any(String));
+    expect(save.request.body).toEqual(update);
+    save.flush({});
+  });
+
   it('reads the audit trail with the reason and only the filters given', () => {
     service
       .auditEvents({ reason: 'revisión semanal', action: 'x.y', page: 1, size: 20 })
@@ -102,14 +123,6 @@ describe('CalibrationGovernanceService (wire contract)', () => {
     expect(request.request.params.get('from')).toBe('a');
     expect(request.request.params.get('to')).toBe('b');
     expect(request.request.params.has('action')).toBe(false);
-    request.flush({ items: [], page: 0, size: 20, total_elements: 0 });
-  });
-
-  it('reads the drafts with the reason and pages', () => {
-    service.drafts('auditoría mensual', 0, 20).subscribe();
-
-    const request = http.expectOne(req => req.url === '/api/llm/admin/calibration-drafts');
-    expect(request.request.params.get('reason')).toBe('auditoría mensual');
     request.flush({ items: [], page: 0, size: 20, total_elements: 0 });
   });
 

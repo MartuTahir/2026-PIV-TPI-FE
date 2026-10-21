@@ -425,10 +425,13 @@ describe('roadmap-mapper', () => {
       'course_archived',
       'content_not_read',
       'prerequisite_pending',
+      'unit_prerequisite_pending',
       'no_lives',
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'date_restricted',
+      'exam_date_restricted',
       'group_restricted',
     ];
     for (const reason of known) {
@@ -462,6 +465,23 @@ describe('roadmap-mapper', () => {
       expect(progressWith({ nodeId: 'n-2', status: 'completed' }).nodes[0]).toEqual({
         nodeId: 'n-2',
         status: 'completed',
+      });
+    });
+
+    it('maps availableAt and hidden from backend payload (T-49.10, T-49.12)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
+      });
+      expect(mapped.nodes[0]).toEqual({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
       });
     });
 

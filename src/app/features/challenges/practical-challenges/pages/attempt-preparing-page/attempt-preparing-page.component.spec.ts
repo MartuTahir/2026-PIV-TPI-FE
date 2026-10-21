@@ -15,6 +15,7 @@ import {
   ProgrammingLanguage,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptPreparingPageComponent } from './attempt-preparing-page.component';
 
@@ -43,6 +44,7 @@ describe('AttemptPreparingPageComponent', () => {
       imports: [AttemptPreparingPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideFakeLanguageCatalog(),
         { provide: Router, useValue: { navigate } },
         {
           provide: ActivatedRoute,

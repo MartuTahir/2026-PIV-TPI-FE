@@ -27,10 +27,19 @@ import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/at
  * needs no attempt id, and is moved to `attempts/:attemptId` (replacing the entry) when it exists.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
-  { path: 'launch/:desafioId', component: AttemptPreparingPageComponent },
-  { path: 'attempts/:attemptId', component: PracticalAttemptPageComponent },
+  {
+    path: 'launch/:desafioId',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    component: AttemptPreparingPageComponent,
+  },
+  {
+    path: 'attempts/:attemptId',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    component: PracticalAttemptPageComponent,
+  },
   {
     path: 'attempts/:intentoId/evidence',
+    title: () => inject(I18nPort).t('evidencePanel.summary.title'),
     canMatch: [permissionGuard('viewAttemptEvidence')],
     loadComponent: () =>
       import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
@@ -52,6 +61,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'edit/:challengeId',
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
@@ -61,7 +71,10 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'setup/:challengeId',
+    title: () => inject(I18nPort).t('challengeForm.practical.title'),
     canMatch: [permissionGuard('authorChallenges')],
+    // The files survive in the local draft, but an edited statement only lives in the page.
+    canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
       import('./pages/challenge-content-page/challenge-content-page.component').then(
         m => m.ChallengeContentPageComponent,

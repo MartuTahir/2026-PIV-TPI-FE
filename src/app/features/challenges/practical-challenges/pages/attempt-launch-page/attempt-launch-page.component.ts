@@ -28,8 +28,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../../core/accent/accent.service';
-
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
   PairingFailureView,
@@ -131,6 +132,9 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           [chipsLoading]="chipsLoading()"
         />
 
+        @if (firstLanguageDownload()) {
+          <p role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
+        }
         <div class="launch-cols">
           <div class="launch-flow">
             @if (failure(); as fail) {
@@ -402,10 +406,21 @@ export class AttemptLaunchPageComponent {
   readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
   readonly statement = computed(() => this.attemptDetail()?.statement ?? null);
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly firstLanguageDownload = computed(() => {
+    const language = this.challengeDetail()?.language;
+    return !!language && language !== 'JAVA';
+  });
   readonly chips = computed((): readonly LaunchBriefChip[] => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
-    return challenge ? challengeBriefChips(this.i18n, challenge) : [];
+    return challenge
+      ? challengeBriefChips(
+          this.i18n,
+          challenge,
+          this.languageCatalog.definition(challenge.language).label,
+        )
+      : [];
   });
 
   /** State of the repository when the backend reports one; null (no chip) otherwise. */

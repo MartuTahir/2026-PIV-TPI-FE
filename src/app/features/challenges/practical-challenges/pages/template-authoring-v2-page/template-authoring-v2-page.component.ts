@@ -16,7 +16,9 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+
 import { catchError, of, throwError } from 'rxjs';
+
 import {
   GenericButton,
   GenericButtonStyle,
@@ -36,9 +38,13 @@ import {
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
-  AUTHORING_TEMPLATE_PATHS,
+  authoringTemplatePaths,
   AuthoringTemplate,
   buildAuthoringTemplate,
   isValidAuthoringPath,
@@ -57,7 +63,6 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
-import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
@@ -88,13 +93,6 @@ import { canWriteCohort } from '../../../../courses/data-access/cohort-context.f
 type AuthoringTab = 'content' | 'rubric' | 'execution' | 'calibration';
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
-const MAIN_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
-const PUBLIC_TESTS_PATH = 'src/test/java/ar/edu/utn/visible/';
-const PRIVATE_TESTS_PATH = 'tests/src/test/java/ar/edu/utn/hidden/';
-const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
-  'public-test': PUBLIC_TESTS_PATH.slice(0, -1),
-  'private-test': PRIVATE_TESTS_PATH.slice(0, -1),
-};
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
@@ -443,6 +441,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
           >
             @if (gradingFile(); as file) {
               <app-auto-grading-page
+                [languageCode]="language().code"
                 [challengeId]="challengeId()"
                 [gradingYaml]="file.content"
                 [testFiles]="draftFiles()"
@@ -494,6 +493,23 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
             <p>{{ 'practicalAuthoringV2.deleteWarning' | t }}</p>
           </generic-confirm-modal>
         }
+        @if (discardTarget(); as target) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.discardConfirm.title' | t"
+            [message]="
+              'practicalAuthoringV2.discardConfirm.message.' + target
+                | t: { count: headerPending() }
+            "
+            [confirmLabel]="'practicalAuthoringV2.discardConfirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.discardConfirm.cancel' | t"
+            (confirmed)="confirmDiscard()"
+            (cancelled)="cancelDiscard()"
+          >
+            <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
+          </generic-confirm-modal>
+        }
         @if (pendingLeave()) {
           <generic-confirm-modal
             destructive
@@ -520,6 +536,15 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
+  readonly languageCatalog = inject(LanguageCatalogService);
+  readonly language = computed(() =>
+    this.languageCatalog.definition(
+      this.service.challenge.hasValue()
+        ? (this.service.challenge.value()?.language ?? 'JAVA')
+        : 'JAVA',
+    ),
+  );
+  readonly templatePaths = computed(() => authoringTemplatePaths(this.language()));
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -572,6 +597,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
   /** What a held-back departure was heading to: another URL or another tab of this page. */
   readonly pendingLeave = signal<{ url: string } | { tab: string } | null>(null);
+  /** What the header Cancel is about to discard while its confirmation is open. */
+  readonly discardTarget = signal<'files' | 'rubric' | null>(null);
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
    * the leave guard lets that navigation through.
@@ -704,9 +731,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   readonly templateOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return Object.keys(AUTHORING_TEMPLATE_PATHS).map(value => ({
+    return Object.keys(this.templatePaths()).map(value => ({
       value,
-      label: this.i18n.t(`practicalAuthoringV2.templates.${value}`),
+      label:
+        value === 'java' && this.language().code !== 'JAVA'
+          ? this.language().label
+          : this.i18n.t(`practicalAuthoringV2.templates.${value}`),
     }));
   });
   readonly openFiles = computed(() =>
@@ -856,8 +886,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   private groupForPath(path: string): 'project' | 'public-tests' | 'private-tests' {
-    if (path.startsWith(PRIVATE_TESTS_PATH)) return 'private-tests';
-    if (path.startsWith(PUBLIC_TESTS_PATH)) return 'public-tests';
+    if (path.startsWith(this.language().privateTests + '/')) return 'private-tests';
+    if (path.startsWith(this.language().publicTests + '/')) return 'public-tests';
     return 'project';
   }
 
@@ -944,7 +974,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       }
       if (rebased) this.persistDraft();
       const first =
-        draftFiles.find(file => file.path === MAIN_SOURCE_PATH) ??
+        draftFiles.find(file => file.path === this.language().mainSource) ??
         draftFiles
           .filter(file => !file.path.endsWith('/.gitkeep'))
           .sort((a, b) => a.path.localeCompare(b.path))[0];
@@ -1157,9 +1187,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.shownTab.set(this.activeTab());
   }
 
+  /**
+   * The header Cancel drops every unsaved change of the files (and their local draft) or of the
+   * rubric, so it only asks for confirmation; nothing is discarded until it is accepted.
+   */
   cancelHeader(): void {
-    if (this.onRubric()) this.rubricTab()?.discardChanges();
-    else this.cancelChanges();
+    if (!this.headerDirty() || this.headerSaving()) return;
+    this.discardTarget.set(this.onRubric() ? 'rubric' : 'files');
+  }
+
+  /** Discards what the confirmation named: the rubric edits or the file changes. */
+  confirmDiscard(): void {
+    const target = this.discardTarget();
+    this.discardTarget.set(null);
+    if (target === 'rubric') this.rubricTab()?.discardChanges();
+    else if (target === 'files') this.cancelChanges();
+  }
+
+  /** Keeps every unsaved change; focus goes back to the Cancel button. */
+  cancelDiscard(): void {
+    this.discardTarget.set(null);
   }
 
   saveHeader(): void {
@@ -1368,7 +1415,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.creationError.set('');
     this.creationDirectory.set(directory);
     this.newName.set(
-      mode === 'template' ? this.fileName(AUTHORING_TEMPLATE_PATHS[this.templateKind()]) : '',
+      mode === 'template' ? this.fileName(this.templatePaths()[this.templateKind()]) : '',
     );
     afterNextRender(
       () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
@@ -1376,10 +1423,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   }
   chooseTemplate(value: string): void {
-    if (!(value in AUTHORING_TEMPLATE_PATHS)) return;
+    if (!(value in this.templatePaths())) return;
     const kind = value as AuthoringTemplate;
     this.templateKind.set(kind);
-    this.newName.set(this.fileName(AUTHORING_TEMPLATE_PATHS[kind]));
+    this.newName.set(this.fileName(this.templatePaths()[kind]));
     this.creationError.set('');
   }
   cancelCreation(): void {
@@ -1444,6 +1491,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ...file,
       path: replaces(file.path) ? `${path}${file.path.slice(target.path.length)}` : file.path,
     }));
+    if (renamed.some(file => !validLanguageTestPath(file.path, this.language()))) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
+      return;
+    }
     this.draftFiles.set(renamed);
     this.openPaths.update(paths =>
       paths.map(openPath =>
@@ -1549,7 +1600,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       mode === 'folder' ? this.newName().trim().replace(/\/+$/, '') : this.newName().trim();
     const directory =
       mode === 'template'
-        ? (TEST_TEMPLATE_DIRECTORIES[this.templateKind()] ?? this.creationDirectory())
+        ? this.templateKind() === 'public-test'
+          ? this.language().publicTests
+          : this.templateKind() === 'private-test'
+            ? this.language().privateTests
+            : this.creationDirectory()
         : this.creationDirectory();
     const path = directory ? `${directory}/${name}` : name;
     if (
@@ -1566,6 +1621,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       );
       return;
     }
+    if (mode !== 'folder' && !validLanguageTestPath(path, this.language())) {
+      this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
+      return;
+    }
     const files = this.draftFiles();
     if (
       files.some(
@@ -1578,7 +1637,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.pathExists'));
       return;
     }
-    const content = mode === 'template' ? buildAuthoringTemplate(this.templateKind(), path) : '';
+    const content =
+      mode === 'template' ? buildAuthoringTemplate(this.templateKind(), path, this.language()) : '';
     if (content === null) {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidTemplatePath'));
       return;
@@ -1659,13 +1719,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return path.split('/').pop() ?? path;
   }
   languageForPath(path: string): string {
-    const languages: Record<string, string> = {
-      java: 'java',
-      json: 'json',
-      xml: 'xml',
-      md: 'markdown',
-    };
-    return languages[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'plaintext';
+    return monacoLanguageForPath(path);
   }
   private persistDraft(): void {
     const id = this.challengeId();

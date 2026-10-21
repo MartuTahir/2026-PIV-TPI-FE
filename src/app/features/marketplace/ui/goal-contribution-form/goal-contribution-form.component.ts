@@ -13,6 +13,7 @@ import {
 import { GenericButton, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import {
   clampContribution,
@@ -70,7 +71,7 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
               (quota.isRemainder
                 ? 'marketplace.goals.student.contribute.fixedRemainder'
                 : 'marketplace.goals.student.contribute.fixed'
-              ) | t: { amount: quota.amount }
+              ) | t: { amount: coins(quota.amount) }
             }}
           </p>
         }
@@ -139,18 +140,24 @@ export class GoalContributionFormComponent {
     const error = this.error();
     if (!this.submitted() || !error) return '';
     return this.i18n.t(`${CONTRIBUTE}.errors.${error}`, {
-      min: this.goal().minContribution ?? 0,
+      min: this.coins(this.goal().minContribution ?? 0),
     });
   });
+
+  /** A coin amount grouped by thousands in the active language ("10.000"). */
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
 
   readonly hint = computed(() => {
     this.i18n.lang();
     const clamped = this.clampedTo();
-    if (clamped !== null) return this.i18n.t(`${CONTRIBUTE}.clamped`, { amount: clamped });
-    const cap = this.cap();
+    if (clamped !== null)
+      return this.i18n.t(`${CONTRIBUTE}.clamped`, { amount: this.coins(clamped) });
+    const cap = this.coins(this.cap());
     return minimumApplies(this.goal())
       ? this.i18n.t(`${CONTRIBUTE}.amountHintMinimum`, {
-          min: this.goal().minContribution ?? 0,
+          min: this.coins(this.goal().minContribution ?? 0),
           cap,
         })
       : this.i18n.t(`${CONTRIBUTE}.amountHint`, { cap });
@@ -161,7 +168,7 @@ export class GoalContributionFormComponent {
     if (this.busy()) return this.i18n.t(`${CONTRIBUTE}.submitting`);
     const amount = this.error() ? null : this.amount();
     return amount
-      ? this.i18n.t(`${CONTRIBUTE}.submitAmount`, { amount })
+      ? this.i18n.t(`${CONTRIBUTE}.submitAmount`, { amount: this.coins(amount) })
       : this.i18n.t(`${CONTRIBUTE}.submit`);
   });
 
@@ -192,8 +199,17 @@ export class GoalContributionFormComponent {
     this.contributeRequested.emit(amount);
   }
 
-  private focusAmount(): void {
+  /** Moves the focus to the amount field, e.g. when the form comes back after a status. */
+  focusAmount(): void {
     const id = this.amountInput()?.inputId;
     if (id) this.document.getElementById(id)?.focus();
+  }
+
+  /** Clears the draft after a contribution status that is not an error. */
+  clearAmount(): void {
+    this.raw.set('');
+    this.amountInput()?.value.set('');
+    this.submitted.set(false);
+    this.clampedTo.set(null);
   }
 }

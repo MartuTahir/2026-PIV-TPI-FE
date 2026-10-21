@@ -8,6 +8,26 @@ import {
 export const MAX_TITLE_LENGTH = 150;
 export const MAX_DESCRIPTION_LENGTH = 500;
 export const MAX_DURATION_MONTHS = 2;
+/** Largest coin amount of a goal: the back end stores NUMERIC(12,2) with ten whole digits. */
+export const MAX_GOAL_COIN_AMOUNT = 9_999_999_999;
+
+/**
+ * Reads a typed goal amount from its raw text, never coercing it: `Number` would read "1e3"
+ * as 1000 and "0x10" as 16. Surrounding whitespace is ignored; any other non-digit makes it NaN,
+ * which the rules reject as a non-whole amount. Zero and amounts above the cap (even Infinity)
+ * keep their value so the rules can name them.
+ * @param text the text as typed
+ * @returns undefined when blank, the amount when it is plain digits, NaN otherwise
+ */
+export function parseGoalAmountText(text: string): number | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  return /^[0-9]+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+}
+
+/** Error key of a closing date past the max duration; the form adds the max date to it. */
+export const CLOSES_AT_DURATION_EXCEEDED_KEY =
+  'marketplace.goals.validation.closesAtDurationExceeded';
 
 /**
  * Checks whether an amount is a whole coin (integer) greater than or equal to 0.
@@ -60,10 +80,38 @@ export function addCalendarMonths(date: Date, months: number): Date {
 }
 
 /**
- * Computes the maximum allowed deadline (2 calendar months after reference date).
+ * Computes the maximum allowed deadline: 2 calendar months after the reference date, floored
+ * to the minute because the closing date is picked with minute precision. The max itself is
+ * accepted and one minute after it is not, whatever the seconds of the reference clock.
  */
 export function calculateMaxClosesAt(referenceDate: Date = new Date()): Date {
-  return addCalendarMonths(referenceDate, MAX_DURATION_MONTHS);
+  const max = addCalendarMonths(referenceDate, MAX_DURATION_MONTHS);
+  max.setSeconds(0, 0);
+  return max;
+}
+
+/**
+ * The latest closing date a goal accepts: counted from its publication once published,
+ * otherwise from now (it is published right away or later, never earlier).
+ * @param publishedAt when the goal was published, if it was
+ * @param now the current time
+ */
+export function goalMaxClosesAt(
+  publishedAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): Date {
+  return calculateMaxClosesAt(publishedAt ? new Date(publishedAt) : now);
+}
+
+/**
+ * A date as the `yyyy-MM-ddTHH:mm` local value a `datetime-local` input expects.
+ */
+export function toDateTimeLocalValue(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
 }
 
 /**
@@ -161,6 +209,8 @@ export function validateGoalCreate(
     errors['targetAmount'] = 'marketplace.goals.validation.targetAmountRequired';
   } else if (payload.targetAmount <= 0) {
     errors['targetAmount'] = 'marketplace.goals.validation.targetAmountPositive';
+  } else if (payload.targetAmount > MAX_GOAL_COIN_AMOUNT) {
+    errors['targetAmount'] = 'marketplace.goals.validation.targetAmountMax';
   } else if (!isWholeCoin(payload.targetAmount)) {
     errors['targetAmount'] = 'marketplace.goals.validation.targetAmountWhole';
   }
@@ -208,6 +258,8 @@ export function validateGoalCreate(
     if (payload.minContribution !== undefined && payload.minContribution !== null) {
       if (payload.minContribution < 1) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionPositive';
+      } else if (payload.minContribution > MAX_GOAL_COIN_AMOUNT) {
+        errors['minContribution'] = 'marketplace.goals.validation.minContributionMax';
       } else if (!isWholeCoin(payload.minContribution)) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionWhole';
       } else if (payload.targetAmount && payload.minContribution > payload.targetAmount) {
@@ -218,6 +270,8 @@ export function validateGoalCreate(
       const min = payload.minContribution ?? 1;
       if (payload.maxPerStudent < min) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentBelowMin';
+      } else if (payload.maxPerStudent > MAX_GOAL_COIN_AMOUNT) {
+        errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentMax';
       } else if (!isWholeCoin(payload.maxPerStudent)) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentWhole';
       }
@@ -233,6 +287,8 @@ export function validateGoalCreate(
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountRequiredInFixed';
     } else if (payload.fixedAmount < 1) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountPositive';
+    } else if (payload.fixedAmount > MAX_GOAL_COIN_AMOUNT) {
+      errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountMax';
     } else if (!isWholeCoin(payload.fixedAmount)) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountWhole';
     } else if (payload.targetAmount && payload.fixedAmount > payload.targetAmount) {
@@ -250,10 +306,9 @@ export function validateGoalCreate(
     } else if (closesDate.getTime() <= now.getTime()) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtMustBeFuture';
     } else {
-      const referenceTime = publishedAt ? new Date(publishedAt) : now;
-      const maxClosesAt = calculateMaxClosesAt(referenceTime);
+      const maxClosesAt = goalMaxClosesAt(publishedAt, now);
       if (closesDate.getTime() > maxClosesAt.getTime()) {
-        errors['closesAt'] = 'marketplace.goals.validation.closesAtDurationExceeded';
+        errors['closesAt'] = CLOSES_AT_DURATION_EXCEEDED_KEY;
       }
     }
   }
@@ -349,6 +404,8 @@ export function validateRestrictedUpdate(
       errors['maxPerStudent'] = 'marketplace.goals.validation.cannotAddMaxPerStudent';
     } else if (update.maxPerStudent < original.maxPerStudent) {
       errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentOnlyUpward';
+    } else if (update.maxPerStudent > MAX_GOAL_COIN_AMOUNT) {
+      errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentMax';
     }
   }
 
@@ -387,6 +444,8 @@ export function validateGoalUpdate(
   if (update.targetAmount !== undefined && update.targetAmount !== null) {
     if (update.targetAmount <= 0) {
       errors['targetAmount'] = 'marketplace.goals.validation.targetAmountPositive';
+    } else if (update.targetAmount > MAX_GOAL_COIN_AMOUNT) {
+      errors['targetAmount'] = 'marketplace.goals.validation.targetAmountMax';
     } else if (!isWholeCoin(update.targetAmount)) {
       errors['targetAmount'] = 'marketplace.goals.validation.targetAmountWhole';
     }
@@ -399,6 +458,8 @@ export function validateGoalUpdate(
     if (update.minContribution !== undefined && update.minContribution !== null) {
       if (update.minContribution < 1) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionPositive';
+      } else if (update.minContribution > MAX_GOAL_COIN_AMOUNT) {
+        errors['minContribution'] = 'marketplace.goals.validation.minContributionMax';
       } else if (!isWholeCoin(update.minContribution)) {
         errors['minContribution'] = 'marketplace.goals.validation.minContributionWhole';
       } else if (effectiveTarget && update.minContribution > effectiveTarget) {
@@ -409,6 +470,8 @@ export function validateGoalUpdate(
       const min = update.minContribution ?? original.minContribution ?? 1;
       if (update.maxPerStudent < min) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentBelowMin';
+      } else if (update.maxPerStudent > MAX_GOAL_COIN_AMOUNT) {
+        errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentMax';
       } else if (!isWholeCoin(update.maxPerStudent)) {
         errors['maxPerStudent'] = 'marketplace.goals.validation.maxPerStudentWhole';
       }
@@ -427,6 +490,8 @@ export function validateGoalUpdate(
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountRequiredInFixed';
     } else if (fixed < 1) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountPositive';
+    } else if (fixed > MAX_GOAL_COIN_AMOUNT) {
+      errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountMax';
     } else if (!isWholeCoin(fixed)) {
       errors['fixedAmount'] = 'marketplace.goals.validation.fixedAmountWhole';
     } else if (effectiveTarget && fixed > effectiveTarget) {
@@ -441,10 +506,9 @@ export function validateGoalUpdate(
     } else if (closesDate.getTime() <= now.getTime()) {
       errors['closesAt'] = 'marketplace.goals.validation.closesAtMustBeFuture';
     } else {
-      const referenceTime = original.publishedAt ? new Date(original.publishedAt) : now;
-      const maxClosesAt = calculateMaxClosesAt(referenceTime);
+      const maxClosesAt = goalMaxClosesAt(original.publishedAt, now);
       if (closesDate.getTime() > maxClosesAt.getTime()) {
-        errors['closesAt'] = 'marketplace.goals.validation.closesAtDurationExceeded';
+        errors['closesAt'] = CLOSES_AT_DURATION_EXCEEDED_KEY;
       }
     }
   }

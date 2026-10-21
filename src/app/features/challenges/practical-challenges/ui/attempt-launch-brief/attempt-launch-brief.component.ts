@@ -5,7 +5,6 @@ import { GenericBadge, GenericCallout, GenericCard, GenericSkeleton } from '@202
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   Difficulty,
-  PROGRAMMING_LANGUAGE_LABELS,
   PracticalChallengeDetail,
 } from '../../data-access/practical-challenges.models';
 
@@ -26,17 +25,19 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
  * attempt launch pages, so both describe the challenge the same way.
  * @param i18n translator of the page
  * @param challenge the challenge, once read
+ * @param languageLabel display label of the challenge language, from the language catalog
  * @returns the chips, in display order
  */
 export function challengeBriefChips(
   i18n: I18nPort,
   challenge: PracticalChallengeDetail,
+  languageLabel: string,
 ): readonly LaunchBriefChip[] {
   const labelOrKey = (key: string, fallback: string): string =>
     i18n.has(key) ? i18n.t(key) : fallback;
   const chips: LaunchBriefChip[] = [
     {
-      label: PROGRAMMING_LANGUAGE_LABELS[challenge.language] ?? challenge.language,
+      label: languageLabel,
       tone: 'neutral',
     },
   ];

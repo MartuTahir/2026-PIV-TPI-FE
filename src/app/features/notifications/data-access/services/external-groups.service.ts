@@ -54,4 +54,13 @@ export class ExternalGroupsService {
       GROUPS_REQUEST_OPTIONS,
     );
   }
+
+  /** Closes the external groups campaign for the course. */
+  closeCampaign(courseId: string): Observable<ExternalGroupView> {
+    return this.http.post<ExternalGroupView, Record<string, never>>(
+      `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/close`,
+      {},
+      GROUPS_REQUEST_OPTIONS,
+    );
+  }
 }

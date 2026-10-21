@@ -12,7 +12,6 @@ import {
 import { Router } from '@angular/router';
 import {
   GenericBadge,
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -32,6 +31,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
 import { formatRelative } from '../../data-access/relative-time';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Back to the profile where the user came from: the security tab, scrolled to the sessions card. */
 export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
@@ -41,9 +41,9 @@ export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
   selector: 'app-active-sessions-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     OverlayFocusDirective,
     GenericBadge,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -89,7 +89,8 @@ export class ActiveSessionsPageComponent {
   );
 
   protected readonly pageSize = 20;
-  protected readonly profileReturnUrl = PROFILE_RETURN_URL;
+  /** The security tab of the profile, where the sessions are listed from. */
+  protected readonly backTree = computed(() => this.router.parseUrl(PROFILE_RETURN_URL));
   private readonly headers = {
     device: this.i18n.translate('profile.sessions.device'),
     location: this.i18n.translate('profile.sessions.location'),
@@ -189,15 +190,6 @@ export class ActiveSessionsPageComponent {
     this.closeConfirmOpen.set(false);
     this.selectedSession.set(null);
     this.closeAllRequested.set(false);
-  }
-
-  /** Keeps ordinary clicks inside the SPA while preserving modified-link browser behaviour. */
-  protected navigateBack(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    void this.router.navigateByUrl(PROFILE_RETURN_URL);
   }
 
   protected confirmClose(): void {

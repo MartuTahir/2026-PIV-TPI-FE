@@ -11,9 +11,9 @@ import {
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericSegmented,
   GenericSegmentedOption,
@@ -55,6 +55,18 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 /** Filter of the question list. */
 export type DraftFilter = 'ALL' | DraftQuestionReviewStatus;
 
+/** A bulk or irreversible action of the draft that asks before it runs. */
+export type DraftConfirmation = 'approvePending' | 'approveSet' | 'forceApprove' | 'import';
+
+/** What the confirmation of a {@link DraftConfirmation} says. */
+interface DraftConfirmationView {
+  readonly kind: DraftConfirmation;
+  readonly title: string;
+  readonly message: string;
+  readonly confirmLabel: string;
+  readonly destructive: boolean;
+}
+
 /**
  * Keeps the questions of a filter.
  * @param questions the questions of the draft
@@ -77,9 +89,9 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
   imports: [
     TPipe,
     DraftQuestionCardComponent,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericSegmented,
     GenericSkeleton,
@@ -90,10 +102,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
   template: `
     <app-theory-nav />
     <main class="review-page">
-      <generic-back-link
-        link="/challenges/theoretical/generator"
-        [label]="'theoretical.draftReview.back' | t"
-      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>
@@ -143,14 +151,14 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               <generic-button
                 variant="ghost"
                 [disabled]="working() || approvablePending().length === 0"
-                (click)="approveAllPending()"
+                (click)="confirming.set('approvePending')"
               >
                 {{ 'theoretical.draftReview.approvePending' | t }}
               </generic-button>
               <generic-button
                 variant="primary"
                 [disabled]="working() || !draftApprovable()"
-                (click)="approveDraft(false)"
+                (click)="confirming.set('approveSet')"
               >
                 {{ 'theoretical.draftReview.approveSet' | t }}
               </generic-button>
@@ -180,7 +188,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 action
                 variant="danger"
                 [disabled]="working()"
-                (click)="approveDraft(true)"
+                (click)="confirming.set('forceApprove')"
               >
                 {{ 'theoretical.draftReview.approveAnyway' | t }}
               </generic-button>
@@ -200,7 +208,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               <generic-button
                 variant="primary"
                 [disabled]="importing() || importable().length === 0"
-                (click)="importApproved()"
+                (click)="confirming.set('import')"
               >
                 {{
                   (importing()
@@ -276,6 +284,20 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
             </ul>
           }
         </section>
+      }
+
+      <!-- Bulk and irreversible actions ask first; a single review stays one click (it can be undone). -->
+      @if (confirmation(); as view) {
+        <generic-confirm-modal
+          [open]="true"
+          [destructive]="view.destructive"
+          [title]="view.title"
+          [message]="view.message"
+          [confirmLabel]="view.confirmLabel"
+          [cancelLabel]="'theoretical.draftReview.confirm.cancel' | t"
+          (confirmed)="runConfirmed(view.kind)"
+          (cancelled)="confirming.set(null)"
+        />
       }
     </main>
   `,
@@ -433,6 +455,60 @@ export class DraftReviewPageComponent {
     return results ? summarizeImport(results) : null;
   });
 
+  /** The action waiting for the professor's confirmation, if any. */
+  protected readonly confirming = signal<DraftConfirmation | null>(null);
+
+  /** What the pending confirmation says, with the counts it affects. */
+  protected readonly confirmation = computed((): DraftConfirmationView | null => {
+    const kind = this.confirming();
+    const current = this.draft();
+    if (!kind || !current) {
+      return null;
+    }
+    const prefix = 'theoretical.draftReview.confirm.' + kind;
+    const params = {
+      count:
+        kind === 'approvePending'
+          ? this.approvablePending().length
+          : kind === 'import'
+            ? this.importable().length
+            : current.counts.approved,
+      version: current.version,
+      approved: current.counts.approved,
+      discarded: current.counts.discarded,
+    };
+    return {
+      kind,
+      title: this.t(prefix + '.title', params),
+      message: this.t(prefix + '.message', params),
+      confirmLabel: this.t(prefix + '.confirm', params),
+      destructive: kind === 'forceApprove',
+    };
+  });
+
+  /**
+   * Runs the action the professor confirmed. The dialog is already closed, so a slow request
+   * never leaves it open without a way to tell it is running.
+   * @param kind the confirmed action
+   */
+  protected runConfirmed(kind: DraftConfirmation): void {
+    this.confirming.set(null);
+    switch (kind) {
+      case 'approvePending':
+        this.approveAllPending();
+        break;
+      case 'approveSet':
+        this.approveDraft(false);
+        break;
+      case 'forceApprove':
+        this.approveDraft(true);
+        break;
+      case 'import':
+        this.importApproved();
+        break;
+    }
+  }
+
   protected setFilter(value: string): void {
     this.filter.set(value as DraftFilter);
   }
@@ -587,7 +663,7 @@ export class DraftReviewPageComponent {
         concatMap(question => {
           const request = toImportedItem(question, generationRequestId);
           const result: Observable<ImportResult> = request
-            ? this.importer.importItem(request).pipe(
+            ? this.importer.importItem(request, this.cohortId()).pipe(
                 map(({ created }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',

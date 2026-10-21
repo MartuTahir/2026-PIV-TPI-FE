@@ -17,6 +17,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
@@ -118,6 +119,7 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
 export class AttemptPreparingPageComponent {
   private readonly handoff = inject(PracticalLaunchHandoff);
   private readonly challenges = inject(PracticalChallengesService);
+  private readonly languageCatalog = inject(LanguageCatalogService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly viewport = inject(ViewportService);
@@ -161,7 +163,13 @@ export class AttemptPreparingPageComponent {
   readonly chips = computed(() => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
-    return challenge ? challengeBriefChips(this.i18n, challenge) : [];
+    return challenge
+      ? challengeBriefChips(
+          this.i18n,
+          challenge,
+          this.languageCatalog.definition(challenge.language).label,
+        )
+      : [];
   });
 
   /** Unit the attempt was opened from, when the entry point provided it. */

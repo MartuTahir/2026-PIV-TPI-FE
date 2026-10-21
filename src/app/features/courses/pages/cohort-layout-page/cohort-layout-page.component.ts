@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -96,7 +97,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          (back)="goBack()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
           (manageInvitations)="goToInvitations(currentCohort.id)"
@@ -262,9 +262,16 @@ export class CohortLayoutPageComponent {
   });
 
   private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
   readonly isNavSticky = signal(false);
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohort = this.cohort();
+      return cohort
+        ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
+        : [];
+    }, 'before');
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
       if (id) {
@@ -276,13 +283,18 @@ export class CohortLayoutPageComponent {
       const sentinel = this.navSentinel()?.nativeElement;
       if (!sentinel || typeof IntersectionObserver === 'undefined') return;
 
+      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
       const observer = new IntersectionObserver(
         entries => {
           for (const entry of entries) {
-            this.isNavSticky.set(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+            this.isNavSticky.set(
+              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
+            );
           }
         },
-        { threshold: [0, 1] },
+        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
       );
 
       observer.observe(sentinel);

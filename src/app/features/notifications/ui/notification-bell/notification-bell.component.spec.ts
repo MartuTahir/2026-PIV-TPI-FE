@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   HttpGenericService,
@@ -11,6 +12,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import type {
+  ExecuteActionResponse,
   NotificationCategoriesResponse,
   UnreadCountResponse,
   UserNotification,
@@ -40,6 +42,7 @@ class HttpStub {
   categories: NotificationCategoriesResponse = { categories: [] };
   readonly gets: string[] = [];
   readonly params: RequestOptions['params'][] = [];
+  readonly posts: string[] = [];
 
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.gets.push(endpoint);
@@ -68,7 +71,15 @@ class HttpStub {
     return of(undefined as T);
   }
 
-  post<T>(): Observable<T> {
+  post<T>(endpoint: string): Observable<T> {
+    this.posts.push(endpoint);
+    if (endpoint.endsWith('/execute-action')) {
+      return of({
+        success: true,
+        message: 'Acción ejecutada correctamente',
+        executedAt: '2026-10-19T00:00:00Z',
+      } as T & ExecuteActionResponse);
+    }
     return of(undefined as T);
   }
 }
@@ -94,10 +105,24 @@ function marketNotification(id: string): UserNotification {
   };
 }
 
+function actionableNotification(id: string): UserNotification {
+  return {
+    ...notification(id),
+    isActionable: true,
+    actionLabel: 'Confirmar asistencia',
+  };
+}
+
 describe('NotificationBellComponent', () => {
   let fixture: ComponentFixture<NotificationBellComponent>;
   let http: HttpStub;
   const navigated: string[] = [];
+  const navigatedCommands: { commands: unknown[]; extras?: unknown }[] = [];
+  let toastSpy: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
 
   async function create(): Promise<void> {
     fixture = TestBed.createComponent(NotificationBellComponent);
@@ -109,6 +134,12 @@ describe('NotificationBellComponent', () => {
   beforeEach(async () => {
     http = new HttpStub();
     navigated.length = 0;
+    navigatedCommands.length = 0;
+    toastSpy = {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    };
     await TestBed.configureTestingModule({
       imports: [NotificationBellComponent],
       providers: [
@@ -125,9 +156,14 @@ describe('NotificationBellComponent', () => {
               navigated.push(url);
               return Promise.resolve(true);
             },
+            navigate: (commands: unknown[], extras?: unknown): Promise<boolean> => {
+              navigated.push(commands[0] as string);
+              navigatedCommands.push({ commands, extras });
+              return Promise.resolve(true);
+            },
           },
         },
-        { provide: ToastService, useValue: { info: (): string => '' } },
+        { provide: ToastService, useValue: toastSpy },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -376,6 +412,51 @@ describe('NotificationBellComponent', () => {
     expect(panel().querySelector('generic-callout')).toBeNull();
   });
 
+  it('clamps the title and body of each item to two lines', async () => {
+    http.items = [notification('n1')];
+    await create();
+    await clickTrigger();
+
+    const item = panel().querySelector('.bell-item');
+    expect(item?.querySelector('.bell-item-title')?.classList).toContain('bell-clamp');
+    expect(item?.querySelector('.bell-item-body')?.classList).toContain('bell-clamp');
+  });
+
+  it('shows the full text over the list while the pointer is on a clamped item', async () => {
+    const long = 'Completaste un desafío. Revisá tu resultado en la plataforma. '.repeat(4);
+    http.items = [{ ...notification('n1'), body: long }];
+    await create();
+    await clickTrigger();
+    const item = panel().querySelector<HTMLElement>('.bell-item');
+    if (!item) throw new Error('Notification item was not rendered');
+    clampText(item);
+
+    item.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+
+    const peek = panel().querySelector('.bell-peek');
+    expect(peek?.getAttribute('aria-hidden')).toBe('true');
+    expect(peek?.querySelector('.bell-item-body')?.classList).not.toContain('bell-clamp');
+    expect(peek?.textContent).toContain(long.trim());
+
+    item.dispatchEvent(new MouseEvent('mouseleave'));
+    fixture.detectChanges();
+
+    expect(panel().querySelector('.bell-peek')).toBeNull();
+  });
+
+  it('shows no full card for an item whose text fits', async () => {
+    http.items = [notification('n1')];
+    await create();
+    await clickTrigger();
+    const item = panel().querySelector<HTMLElement>('.bell-item');
+
+    item?.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+
+    expect(panel().querySelector('.bell-peek')).toBeNull();
+  });
+
   it('opens the full history from the panel', async () => {
     await create();
     await clickTrigger();
@@ -388,6 +469,91 @@ describe('NotificationBellComponent', () => {
 
     expect(navigated).toEqual(['/notifications']);
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('navigates to /profile from the preferences button in the footer', async () => {
+    await create();
+    await clickTrigger();
+
+    const preferencesBtn = [...panel().querySelectorAll('generic-button')].find(element =>
+      element.textContent?.includes('Preferencias'),
+    );
+    expect(preferencesBtn).toBeTruthy();
+    (preferencesBtn as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(navigated).toEqual(['/profile']);
+    expect(navigatedCommands[0]).toEqual({
+      commands: ['/profile'],
+      extras: { queryParams: { tab: 'security' } },
+    });
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  describe('Actionable notifications in bell', () => {
+    it('renders the action button when isActionable is true', async () => {
+      http.items = [actionableNotification('act-1')];
+      await create();
+      await clickTrigger();
+
+      const actionBtn = panel().querySelector<HTMLElement>('.bell-item-actions generic-button');
+      expect(actionBtn).toBeTruthy();
+      expect(actionBtn?.textContent).toContain('Confirmar asistencia');
+    });
+
+    it('executes action on click, calls executeAction, and stops event propagation', async () => {
+      http.items = [actionableNotification('act-1')];
+      await create();
+      await clickTrigger();
+
+      const service = TestBed.inject(NotificationsService);
+      const executeSpy = vi.spyOn(service, 'executeAction');
+      const markSpy = vi.spyOn(service, 'markAsRead');
+
+      const actionBtn = panel().querySelector<HTMLElement>('.bell-item-actions generic-button');
+      actionBtn?.click();
+      fixture.detectChanges();
+
+      expect(executeSpy).toHaveBeenCalledWith('act-1');
+      expect(toastSpy.success).toHaveBeenCalledWith('Acción ejecutada correctamente');
+      expect(markSpy).toHaveBeenCalledWith('act-1');
+      // Navigation to the notification's targetUrl should NOT have been triggered
+      expect(navigated).not.toContain('/challenges/1');
+    });
+
+    it('shows spinner when notification is in executing state', async () => {
+      http.items = [actionableNotification('act-1')];
+      await create();
+      await clickTrigger();
+
+      const component = fixture.componentInstance;
+      (
+        component as unknown as { executingActionId: { set: (id: string) => void } }
+      ).executingActionId.set('act-1');
+      fixture.detectChanges();
+
+      const spinner = panel().querySelector('.bell-item-actions generic-spinner');
+      expect(spinner).toBeTruthy();
+    });
+
+    it('disables action button and displays executed label when action was already executed', async () => {
+      http.items = [
+        {
+          ...actionableNotification('act-1'),
+          actionExecutedAt: '2026-10-18T10:00:00Z',
+        },
+      ];
+      await create();
+      await clickTrigger();
+
+      const actionBtn = panel().querySelector<HTMLButtonElement>(
+        '.bell-item-actions generic-button button',
+      );
+      expect(actionBtn?.disabled).toBe(true);
+      expect(panel().querySelector('.bell-item-actions generic-button')?.textContent).toContain(
+        'Acción ejecutada',
+      );
+    });
   });
 
   function host(): HTMLElement {
@@ -410,6 +576,14 @@ describe('NotificationBellComponent', () => {
       throw new Error('Bell panel is not open');
     }
     return element;
+  }
+
+  /** jsdom lays nothing out, so a clamped text is faked by a content taller than its box. */
+  function clampText(item: HTMLElement): void {
+    for (const text of item.querySelectorAll('.bell-clamp')) {
+      Object.defineProperty(text, 'scrollHeight', { configurable: true, value: 80 });
+      Object.defineProperty(text, 'clientHeight', { configurable: true, value: 40 });
+    }
   }
 
   async function clickTrigger(): Promise<void> {
