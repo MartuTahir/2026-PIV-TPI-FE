@@ -32,7 +32,7 @@ export const EVENTS_PAGE_SIZE = 10;
 
 /**
  * Presentational, sortable table of the latest ingested events
- * (S7, HU08, Taiga #11108).
+ * (S7, HU08). Taiga #11108 status filtering awaits an event-level API status.
  *
  * Timestamps are displayed in local time as `yyyy-MM-dd HH:mm:ss`.
  * Conforms strictly to backend contract (IngestedEventDto without inferred status).
