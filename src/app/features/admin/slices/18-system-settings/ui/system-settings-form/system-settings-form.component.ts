@@ -11,8 +11,6 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { DatePipe } from '@angular/common';
-
 import {
   GenericBadge,
   GenericButton,
@@ -29,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { normalizeDomainString } from '../../../../../../core/config/system-settings';
+import { AppDateTimePipe } from '../../../../../../core/format';
 import { TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -93,7 +92,7 @@ export interface ReportLimitChange {
   selector: 'app-system-settings-form',
   standalone: true,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,

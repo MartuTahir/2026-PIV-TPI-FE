@@ -2,7 +2,7 @@
   <div class="groups">
     <fieldset class="group" role="group" aria-labelledby="h-settings-organization">
       <div class="title-row">
-        <generic-title id="h-settings-organization" [level]="3">
+        <generic-title id="h-settings-organization" [level]="2">
           {{ 'admin.settings.groups.organization' | t }}
         </generic-title>
         <app-help-hint [topic]="help().organization" />
@@ -80,7 +80,7 @@
          one way to save on the whole screen. It loads and fails on its own, without the others. -->
     <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
       <div class="title-row">
-        <generic-title id="h-settings-git-link" [level]="3">
+        <generic-title id="h-settings-git-link" [level]="2">
           {{ 'admin.settings.groups.gitLink' | t }}
         </generic-title>
         <app-help-hint [topic]="help().gitLink" />
@@ -105,7 +105,7 @@
                         by:
                           gitLinkField.updatedByName ??
                           ('admin.settings.gitLink.unknownAuthor' | t),
-                        date: (gitLinkField.updatedAt | date: 'medium') ?? '',
+                        date: (gitLinkField.updatedAt | appDateTime) ?? '',
                       }
               }}
             </p>
@@ -118,14 +118,18 @@
           </generic-callout>
         }
       } @else if (gitLinkField.status === 'failed') {
-        <generic-callout tone="danger">
+        <generic-callout tone="danger" density="compact">
           {{ 'admin.settings.gitLink.loadError' | t }}
-        </generic-callout>
-        <div>
-          <generic-button type="button" variant="secondary" size="sm" (click)="gitLinkRetry.emit()">
+          <generic-button
+            action
+            type="button"
+            variant="ghost"
+            size="sm"
+            (click)="gitLinkRetry.emit()"
+          >
             {{ 'admin.settings.load.retry' | t }}
           </generic-button>
-        </div>
+        </generic-callout>
       } @else {
         <generic-skeleton variant="text" [lines]="2" />
       }
@@ -135,7 +139,7 @@
          would join the group's name ("… Ayuda: Idioma y región"). The button sits beside it. -->
     <fieldset class="group" role="group" aria-labelledby="h-settings-region">
       <div class="title-row">
-        <generic-title id="h-settings-region" [level]="3">
+        <generic-title id="h-settings-region" [level]="2">
           {{ 'admin.settings.groups.region' | t }}
         </generic-title>
         <app-help-hint [topic]="help().region" />
@@ -166,7 +170,7 @@
 
     <fieldset class="group" role="group" aria-labelledby="h-settings-formats">
       <div class="title-row">
-        <generic-title id="h-settings-formats" [level]="3">
+        <generic-title id="h-settings-formats" [level]="2">
           {{ 'admin.settings.groups.formats' | t }}
         </generic-title>
         <app-help-hint [topic]="help().formats" />
@@ -197,7 +201,7 @@
 
     <fieldset class="group" role="group" aria-labelledby="h-settings-reports">
       <div class="title-row">
-        <generic-title id="h-settings-reports" [level]="3">
+        <generic-title id="h-settings-reports" [level]="2">
           {{ 'admin.settings.groups.reports' | t }}
         </generic-title>
         <app-help-hint [topic]="help().reportPeriod" />
@@ -265,7 +269,7 @@
   <aside class="summary" aria-labelledby="h-settings-preview">
     <generic-card padding="md">
       <div class="summary-body">
-        <generic-title id="h-settings-preview" [level]="3">
+        <generic-title id="h-settings-preview" [level]="2">
           {{ 'admin.settings.preview.title' | t }}
         </generic-title>
 
