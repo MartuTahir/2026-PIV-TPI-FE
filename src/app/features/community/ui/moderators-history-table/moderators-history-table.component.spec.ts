@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NEVER } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../core/format';
@@ -37,7 +37,17 @@ describe('ModeratorsHistoryTableComponent', () => {
       imports: [ModeratorsHistoryTableComponent],
       providers: [
         provideFakeI18n({ 'community.moderators.table.actionsFor': 'Actions for {{ name }}' }),
-        { provide: MiniProfileService, useValue: { get: (): typeof NEVER => NEVER } },
+        {
+          provide: MiniProfileService,
+          useValue: {
+            get: (id: string) =>
+              id === 't-1'
+                ? of({ id, firstNames: 'Laura', lastNames: 'Gomez' })
+                : id === 't-2'
+                  ? of({ id, firstNames: 'Mario', lastNames: 'Diaz' })
+                  : NEVER,
+          },
+        },
         {
           provide: RegionalFormatService,
           useValue: { dateTime: (v: string): string => `dt:${v}` },
@@ -110,6 +120,20 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(text()).toContain('Misconduct');
     expect(text()).toContain('community.moderators.table.revokedByLabel');
     expect(text()).toContain('dt:2026-10-05T10:00:00Z');
+  });
+
+  it('resolves the teacher names for assigned by and revoked by', () => {
+    render([
+      row({
+        status: 'revoked',
+        active: false,
+        revokedAt: '2026-10-05T10:00:00Z',
+        revokedByUserId: 't-2',
+      }),
+    ]);
+
+    expect(text()).toContain('Laura Gomez');
+    expect(text()).toContain('Mario Diaz');
   });
 
   it('offers revoke only on active rows and emits the row', () => {

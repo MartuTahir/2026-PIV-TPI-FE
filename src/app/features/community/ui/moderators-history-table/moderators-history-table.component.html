@@ -22,10 +22,7 @@
       {{ itemOf(row).studentName ?? ('community.moderators.table.unknownStudent' | t) }}
     </ng-template>
     <ng-template genericTableCell="assignedBy" let-row>
-      <app-resolved-person-name
-        [userId]="itemOf(row).assignedByUserId"
-        [fallback]="'community.moderators.table.unknownTeacher' | t"
-      />
+      <app-resolved-person-name [userId]="itemOf(row).assignedByUserId" />
     </ng-template>
     <ng-template genericTableCell="assignedAt" let-row>
       {{ itemOf(row).assignedAt | appDateTime }}
@@ -60,10 +57,7 @@
             @if (item.revokedByUserId) {
               <span>
                 {{ 'community.moderators.table.revokedByLabel' | t }}
-                <app-resolved-person-name
-                  [userId]="item.revokedByUserId"
-                  [fallback]="'community.moderators.table.unknownTeacher' | t"
-                />
+                <app-resolved-person-name [userId]="item.revokedByUserId" />
                 @if (item.revokedAt) {
                   · {{ item.revokedAt | appDateTime }}
                 }

@@ -16458,7 +16458,6 @@
         "actionsFor": "Acciones para {{ name }}",
         "revoke": "Revocar",
         "unknownStudent": "Estudiante sin nombre disponible",
-        "unknownTeacher": "Docente",
         "noExpiry": "Sin vencimiento",
         "revocationReasonLabel": "Motivo de la revocación:",
         "revokedByLabel": "Revocado por",
