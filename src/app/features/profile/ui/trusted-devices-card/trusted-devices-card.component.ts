@@ -26,7 +26,6 @@ import {
   GenericSpinner,
   GenericStatusIcon,
   GenericText,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -77,7 +76,6 @@ interface DeviceRow {
     GenericSpinner,
     GenericStatusIcon,
     GenericText,
-    GenericTitle,
     HelpHintComponent,
     TPipe,
   ],

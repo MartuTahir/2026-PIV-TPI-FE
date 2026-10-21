@@ -3407,7 +3407,7 @@
       "incompleteBadge": "Sin completar",
       "incomplete": "Completá las preguntas {{positions}} antes de guardar.",
       "problems": "Datos pendientes de la pregunta",
-      "saveError": "No se pudo guardar la pregunta {{position}} en tu banco: {{reason}}",
+      "saveError": "No se pudo guardar la pregunta {{ position }} en tu banco: {{ reason }}",
       "reviewFields": "revisá los campos marcados."
     },
     "leave": {
@@ -3590,7 +3590,7 @@
       "cancelling": "Cancelando…",
       "confirmTitle": "¿Cancelar compra?",
       "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
-      "confirmButton": "Sí, cancelar",
+      "confirmButton": "Sí, cancelar compra",
       "keepOrder": "Seguir con la compra"
     },
     "orderStatus": {
@@ -3711,15 +3711,9 @@
       "processing": "Procesando la compra, esperá un momento.",
       "purchaseSuccessTitle": "¡Compra exitosa!",
       "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
-      "done": "Listo",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "Esta recompensa no tiene una descripción adicional.",
-      "effect": "Efecto",
-      "noEffect": "Sin detalle adicional.",
-      "available": "Disponibles",
-      "unlimited": "Sin límite",
-      "of": "de",
       "yourBalance": "Tu saldo",
       "minus": "menos",
       "youHaveLeft": "Te quedan",
@@ -3903,8 +3897,8 @@
       "icon": {
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: {{ name }})",
-        "modalTitle": "Elegí el ícono",
-        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelTitle": "Elegí el ícono",
+        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
         "variants": {
           "classic": "Clásico",
           "ruby": "Rubí",
@@ -4197,6 +4191,7 @@
           "enter": "Entrar al mercado",
           "see": "Ver mercado",
           "ofCourse": "de {{ name }}",
+          "reserved": "reservadas",
           "coinOne": "moneda",
           "coinMany": "monedas"
         }
@@ -4272,8 +4267,8 @@
         "activating": "Activando la oferta…",
         "expiredHint": "Publicá una oferta nueva para volver a venderla.",
         "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
-        "cancel": "Cancelar",
-        "confirm": "Sí, desactivar"
+        "cancel": "Mantener activa",
+        "confirm": "Desactivar oferta"
       },
       "templatePicker": {
         "aria": "Tipo de ítem"
@@ -4828,7 +4823,8 @@
             "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
             "fixedPaid": "Ya pagaste tu cuota.",
             "maxReached": "Llegaste al tope de aporte por alumno.",
-            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta.",
+            "insufficientBalance": "No tenés monedas suficientes para aportar a esta meta. Tenés {{ available }} disponibles."
           },
           "confirm": {
             "title": "Confirmar aporte",
@@ -4915,6 +4911,7 @@
       "submitting": "Enviando dictamen…",
       "errorTitle": "No se pudo enviar el dictamen",
       "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
+      "errorTimeout": "El servidor tardó demasiado en responder. Actualizá la lista para ver si el dictamen se guardó.",
       "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
       "discardTitle": "¿Descartar la fundamentación?",
       "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",
@@ -14952,7 +14949,12 @@
         },
         "edit": {
           "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
-          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor"
+          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor",
+          "course_archived": "La pregunta está en un curso archivado: ya no se puede editar",
+          "recalculation_confirmation_required": "Este cambio recalcula notas y hay que confirmarlo. Volvé a guardar para ver a qué entregas afecta"
+        },
+        "reason": {
+          "too_long": "El motivo del cambio es demasiado largo: hasta 500 caracteres"
         },
         "category": {
           "name": {
@@ -14974,6 +14976,10 @@
           "single_correct": "La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial",
           "penalty_not_allowed": "La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos",
           "attempts_in_progress": "Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el desafío para usar la pregunta arreglada"
+        },
+        "course_cohort": {
+          "not_member": "No sos docente con permiso de edición en el curso de este desafío",
+          "mismatch": "Este desafío ya está publicado en otro curso"
         }
       }
     },
@@ -15079,6 +15085,28 @@
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
       "discardFailed": "No se pudo dar de baja la pregunta"
+    },
+    "impact": {
+      "title": "Confirmar el recálculo",
+      "attention": "Algunas notas pueden bajar",
+      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
+      "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
+      "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
+      "contentsTitle": "Contenidos afectados",
+      "content": "Contenido {{ number }} · curso {{ course }}",
+      "contentWithoutCourse": "Contenido {{ number }} · curso sin identificar",
+      "submissions": "{{ count }} entregas",
+      "submissionsOne": "1 entrega",
+      "reasonLabel": "Motivo del cambio (opcional)",
+      "reasonHint": "Queda registrado junto al recálculo.",
+      "confirm": "Recalcular y guardar",
+      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden bajar.",
+      "questionsTitle": "Preguntas que recalculan",
+      "question": "Pregunta {{ number }}: {{ statement }}",
+      "recalculations": "{{ count }} recálculos",
+      "recalculationsOne": "1 recálculo",
+      "cancel": "Cancelar"
     },
     "categories": {
       "manage": "Categorías",
@@ -16492,6 +16520,232 @@
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
         "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      }
+    },
+    "moderation": {
+      "title": "Moderación",
+      "subtitle": "Reportes de la comunidad",
+      "subtitleNamed": "Reportes de la comunidad · {{ cohort }}",
+      "loading": "Cargando los reportes de la cohorte",
+      "readOnlyDescription": "La comunidad está archivada: vas a poder leer los reportes, pero no resolverlos.",
+      "tabs": {
+        "pending": "Pendientes",
+        "resolved": "Resueltos",
+        "dismissed": "Rechazados"
+      },
+      "column": {
+        "content": "Contenido",
+        "reason": "Motivo",
+        "reporter": "Quién reportó",
+        "date": "Fecha",
+        "actions": "Acciones"
+      },
+      "kind": {
+        "post": "Pregunta",
+        "answer": "Respuesta",
+        "comment": "Comentario"
+      },
+      "reason": {
+        "spam": "Spam",
+        "offensive": "Ofensivo",
+        "duplicate": "Duplicado",
+        "inappropriate": "Inapropiado",
+        "other": "Otro"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "resolved": "Resuelto",
+        "dismissed": "Rechazado"
+      },
+      "actions": {
+        "menu": "Acciones del reporte",
+        "viewThread": "Ver hilo",
+        "hide": "Ocultar",
+        "dismiss": "Desestimar",
+        "restore": "Restaurar"
+      },
+      "table": {
+        "noContent": "El contenido ya no está disponible",
+        "notAvailable": "—",
+        "caption": "Reportes en estado {{ status }}"
+      },
+      "detail": {
+        "reportDescription": "Descripción del reporte",
+        "noDescription": "Sin descripción",
+        "state": "Estado",
+        "targetAuthor": "Autor del contenido",
+        "decision": "Motivo de la decisión",
+        "noDecision": "Todavía no hay una decisión registrada.",
+        "reviewedBy": "Revisado por",
+        "reviewedAt": "Revisado el",
+        "lastModified": "Última modificación"
+      },
+      "empty": {
+        "pending": {
+          "title": "No hay reportes pendientes",
+          "description": "Cuando alguien reporte contenido, lo vas a ver acá."
+        },
+        "resolved": {
+          "title": "No hay reportes resueltos",
+          "description": "Los reportes que resuelvas van a quedar listados acá."
+        },
+        "dismissed": {
+          "title": "No hay reportes rechazados",
+          "description": "Los reportes que desestimes van a quedar listados acá."
+        }
+      },
+      "pagination": {
+        "noun": "reportes",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación de reportes",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "denied": {
+        "title": "No tenés permisos para moderar esta cohorte",
+        "description": "La bandeja de reportes está disponible para docentes y moderadores de la cohorte."
+      },
+      "load": {
+        "title": "No pudimos cargar los reportes",
+        "retry": "Reintentar"
+      },
+      "search": {
+        "label": "Buscar reportes",
+        "placeholder": "Contenido, motivo, usuario o fecha…",
+        "searching": "Buscando…",
+        "results": "Reportes encontrados: {{ count }}.",
+        "clear": "Limpiar búsqueda",
+        "noResultsTitle": "La búsqueda no encontró reportes",
+        "noResultsDescription": "Ningún reporte de esta pestaña coincide con «{{ term }}». Probá con otra palabra o limpiá la búsqueda."
+      },
+      "permissionsError": {
+        "title": "No pudimos cargar tus permisos en esta cohorte",
+        "description": "Sin ellos no sabemos si podés moderar. Revisá tu conexión y reintentá.",
+        "retry": "Reintentar"
+      },
+      "entry": {
+        "label": "Moderación"
+      },
+      "contentState": {
+        "label": "Estado del contenido",
+        "hidden": "Oculto",
+        "visible": "Visible",
+        "restored": "Restaurado",
+        "gone": "Ya no existe"
+      }
+    },
+    "decision": {
+      "title": {
+        "hide": "Ocultar contenido",
+        "restore": "Restaurar contenido",
+        "dismiss": "Desestimar reporte"
+      },
+      "subtitle": "De {{ author }} · reportado por {{ reporter }}",
+      "subtitleAuthorOnly": "De {{ author }}",
+      "subtitleReporterOnly": "Reportado por {{ reporter }}",
+      "body": {
+        "restore": "El contenido vuelve a ser visible para toda la cohorte.",
+        "dismiss": "El contenido queda visible y el reporte se cierra como desestimado."
+      },
+      "reasonLabel": "Razón de la decisión",
+      "reasonHint": "Queda registrada en el historial y la ve el autor.",
+      "reasonPlaceholder": {
+        "hide": "Explicá por qué ocultás este contenido…",
+        "restore": "Explicá por qué restaurás este contenido…",
+        "dismiss": "Explicá por qué desestimás este reporte…"
+      },
+      "reasonRequired": "La razón es obligatoria",
+      "confirm": {
+        "hide": "Ocultar contenido",
+        "restore": "Restaurar contenido",
+        "dismiss": "Desestimar reporte"
+      },
+      "cancel": "Cancelar"
+    },
+    "hidden": {
+      "badge": "Oculto",
+      "reason": "Contenido oculto por moderación",
+      "reasonWithText": "Contenido oculto por moderación · razón: «{{ reason }}»",
+      "by": "Oculto por {{ name }} · {{ date }}",
+      "byName": "Oculto por {{ name }}",
+      "byDate": "Oculto el {{ date }}",
+      "restore": "Restaurar"
+    },
+    "toast": {
+      "hidden": "Contenido oculto. El autor puede ver la razón.",
+      "dismissed": "Reporte desestimado.",
+      "restored": "Contenido restaurado."
+    },
+    "errors": {
+      "readOnly": "La comunidad está archivada",
+      "hide": {
+        "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para moderar esta cohorte; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese contenido ya no existe, así que no hace falta ocultarlo. Actualizá la bandeja.",
+        "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se puede ocultar contenido.",
+        "invalid": "No pudimos ocultar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a ocultar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue visible. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el contenido sigue visible. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede ocultar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió ocultar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "dismiss": {
+        "offline": "No pudimos desestimar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de desestimar el reporte. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para resolver reportes de esta cohorte; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese reporte ya no existe. Actualizá la bandeja.",
+        "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se pueden resolver reportes.",
+        "invalid": "No pudimos desestimar el reporte con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a desestimar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el reporte sigue pendiente. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el reporte sigue pendiente. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede resolver reportes en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió desestimar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "restore": {
+        "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de restaurar el contenido. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para restaurar contenido en esta cohorte; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese contenido ya no existe, así que no se puede restaurar.",
+        "conflict": "Otro moderador ya cambió este contenido. Actualizá para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se puede restaurar contenido.",
+        "invalid": "No pudimos restaurar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a restaurar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue oculto. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el contenido sigue oculto. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede restaurar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió restaurar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "load": {
+        "offline": "No pudimos cargar los reportes: no hay conexión con el servidor. Revisá tu internet y reintentá.",
+        "session": "Tu sesión terminó. Iniciá sesión otra vez para ver la bandeja.",
+        "forbidden": "No tenés permiso para ver los reportes de esta cohorte.",
+        "notFound": "Esta cohorte todavía no tiene comunidad, así que no hay reportes para mostrar.",
+        "conflict": "La bandeja cambió mientras la cargábamos. Reintentá para ver la versión actual.",
+        "readOnly": "La comunidad está archivada. Reintentá para ver sus reportes; no se pueden resolver.",
+        "invalid": "La búsqueda o la página pedida no es válida. Borrá la búsqueda y reintentá.",
+        "tooMany": "Pediste la bandeja muchas veces seguidas. Esperá unos segundos y reintentá.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Reintentá en unos minutos.",
+        "server": "El servidor tuvo un problema al leer los reportes. Reintentá en un rato.",
+        "contract": "Esta versión de la app no puede leer la bandeja del servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
+      },
+      "field": {
+        "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "reportId": "Ese reporte no corresponde a este contenido. Actualizá la bandeja y probá de nuevo.",
+        "action": "La acción elegida no es válida. Actualizá la bandeja y probá de nuevo.",
+        "status": "El estado elegido no es válido. Actualizá la bandeja y probá de nuevo.",
+        "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
+        "page": "La página pedida no existe. Volvé a la primera página.",
+        "search": "La búsqueda no es válida. Probá con otras palabras."
       }
     }
   },

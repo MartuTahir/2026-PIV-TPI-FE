@@ -547,6 +547,7 @@ describe('ChatPanelPageComponent', () => {
     data.status.set('ready');
     fixture.detectChanges();
     await fixture.whenStable();
+    state.open();
     state.openTarget({ kind: 'direct', conversationId: 'conv-5' });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -556,11 +557,34 @@ describe('ChatPanelPageComponent', () => {
     expect(element.querySelector('app-chat-panel-course-picker')).toBeNull();
   });
 
+  it('takes the conversation away while the panel is closed and brings it back when it opens', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    state.open();
+    state.openTarget({ kind: 'direct', conversationId: 'conv-5' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('.stub-direct')).not.toBeNull();
+
+    state.close();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('.stub-direct')).toBeNull();
+
+    state.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('.stub-direct')?.textContent).toContain('conv-5');
+  });
+
   it('shows the group room of a course target', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     fixture.detectChanges();
     await fixture.whenStable();
+    state.open();
     state.openTarget({ kind: 'course', courseId: 'c2' });
     fixture.detectChanges();
     await fixture.whenStable();
