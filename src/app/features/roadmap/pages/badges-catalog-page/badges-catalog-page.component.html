@@ -266,9 +266,7 @@
     [(open)]="confirmOpen"
     [title]="'badges.catalog.deleteDialogTitle' | t"
     [message]="'badges.catalog.deleteDialogMessage' | t: { name: removing()?.name ?? '' }"
-    [confirmLabel]="
-      deleting() ? ('badges.catalog.deleting' | t) : ('badges.catalog.deleteConfirm' | t)
-    "
+    [confirmLabel]="'badges.catalog.deleteConfirm' | t"
     [cancelLabel]="'badges.catalog.cancel' | t"
     destructive
     (confirmed)="confirmRemove()"

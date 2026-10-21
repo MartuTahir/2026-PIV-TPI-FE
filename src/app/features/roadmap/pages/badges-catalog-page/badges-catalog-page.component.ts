@@ -57,6 +57,11 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
+/** True when the badge is already gone: another tab or another teacher removed it (404). */
+function isNotFound(err: unknown): boolean {
+  return err instanceof BadgesApiError && (err.status === 404 || err.code === 'badge.not-found');
+}
+
 /** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
 function removeErrorKey(err: unknown): string {
   if (err instanceof BadgesApiError) {
@@ -67,8 +72,8 @@ function removeErrorKey(err: unknown): string {
     ) {
       return 'badges.catalog.errors.forbidden';
     }
-    if (err.status === 404 || err.code === 'badge.not-found') {
-      return 'badges.catalog.errors.deleteGeneric';
+    if (isNotFound(err)) {
+      return 'badges.catalog.errors.notFound';
     }
   }
   return 'badges.catalog.errors.deleteGeneric';
@@ -369,7 +374,7 @@ export class BadgesCatalogPageComponent {
     this.removing.set(badge);
   }
 
-  /** Confirms and sends the short-delete; on success the catalog reloads without the badge. */
+  /** Confirms and sends the soft-delete; on success the catalog reloads without the badge. */
   protected confirmRemove(): void {
     const badge = this.removing();
     if (!badge || this.deleting()) return;
@@ -384,6 +389,9 @@ export class BadgesCatalogPageComponent {
         this.deleting.set(false);
         this.removing.set(null);
         this.removeErrorKey.set(removeErrorKey(err));
+        // A 404 means the badge is already gone (another tab, another teacher): the catalog
+        // reloads so the card disappears instead of staying there failing on every retry.
+        if (isNotFound(err)) this.load();
       },
     });
   }

@@ -2297,7 +2297,8 @@
         "genericEdit": "Algo falló al guardar la insignia. Intentá nuevamente en unos segundos.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos.",
         "deleteTitle": "No se pudo dar de baja la insignia",
-        "deleteGeneric": "Algo falló al dar de baja la insignia. Intentá nuevamente en unos segundos."
+        "deleteGeneric": "Algo falló al dar de baja la insignia. Intentá nuevamente en unos segundos.",
+        "notFound": "La insignia ya no está en el catálogo: se recargó la lista."
       },
       "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",
@@ -2312,7 +2313,6 @@
       "deleteDialogTitle": "¿Dar de baja esta insignia?",
       "deleteDialogMessage": "«{{ name }}» dejará de otorgarse a los alumnos. Las insignias que ya ganaron se conservan.",
       "deleteConfirm": "Dar de baja",
-      "deleting": "dando de baja…",
       "description": "Descripción",
       "save": "guardar cambios",
       "saving": "guardando…",

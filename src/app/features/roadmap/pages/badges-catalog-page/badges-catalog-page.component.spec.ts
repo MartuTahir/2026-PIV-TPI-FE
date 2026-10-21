@@ -770,6 +770,25 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.removing()).toBeNull();
     });
 
+    it('reloads the catalog on a 404, so a badge removed elsewhere stops showing (T-30.2)', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', 404, 'badge.not-found', 'not-found')),
+      );
+      badgesDataMock.getCatalog.mockReturnValue(of([]));
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.notFound');
+      // The badge is gone for good: the catalog is reloaded without it instead of failing again.
+      expect(badgesDataMock.getCatalog).toHaveBeenCalled();
+      expect(comp.badges()).toEqual([]);
+      expect(comp.deleting()).toBe(false);
+      expect(comp.removing()).toBeNull();
+    });
+
     it('never offers Remove to a student', async () => {
       await setup([TEACHER_BADGE], 'STUDENT');
       component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
