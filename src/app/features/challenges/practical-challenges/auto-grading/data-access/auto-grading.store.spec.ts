@@ -903,7 +903,14 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toContain('perfil');
     });
 
-    it('does not block saving while the profiles are loading', () => {
+    it('does not ask for a profile while the profiles are loading', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 100,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
       fakeHttp.setResponse(new Subject<unknown>().asObservable());
       store.loadProfiles();
       expect(store.profilesStatus()).toBe('loading');
@@ -911,13 +918,36 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toBeNull();
     });
 
-    it('does not block saving when the profiles cannot be loaded', () => {
+    it('does not ask for a profile when the profiles cannot be loaded', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 100,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
       fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
       store.loadProfiles();
       expect(store.profilesStatus()).toBe('error');
       expect(store.selectedProfileId()).toBeNull();
       expect(store.canSaveGradingConfig()).toBe(true);
       expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('still blocks points that do not add up to 100 when the profiles cannot be loaded', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 90,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe(
+        'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
+      );
     });
 
     it('still blocks an invalid yaml when the profiles cannot be loaded', () => {

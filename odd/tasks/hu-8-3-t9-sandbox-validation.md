@@ -67,7 +67,9 @@ ServerFieldError[] }`; `yaml` es el último YAML validado (lo usan HU-9.2 y HU-9
     Validation/save reveals all pending errors (`allTouched`) and focuses the first invalid element.
   - (3) Actionable points text: "Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar." / "Las pruebas suman
     90 puntos. Sumá 10 puntos para poder guardar." in `es.json` and `en.json`, replacing "faltan N" / "se pasa por N".
-  - (4) Save blocking rule: "Guardar" in `TemplateAuthoringV2PageComponent` is disabled while grading configuration is
+  - (4) Obsolete since L12 (the user: Sandbox errors appear when validating, not when saving; Save only stays
+    disabled for an invalid grading.yml, and "Validar" stays disabled until the points add up to 100). Original
+    text kept as history. Save blocking rule: "Guardar" in `TemplateAuthoringV2PageComponent` is disabled while grading configuration is
     not valid (local card/section errors, points != 100, or latest Sandbox validation returned `invalid`). Button
     explains reason with text and focus moves to first invalid field. Reason and validity exposed from
     `AutoGradingStore` (`canSaveGradingConfig`, `saveDisabledReason`). If `suitesUnsupported`, Sandbox validation decides.
@@ -181,3 +183,24 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   went on HEAD. User (on blocking Save only for real local errors or a Sandbox `invalid`): "dale." Fix: while the
   profiles are not `loaded` the form edits nothing, so only an invalid YAML or a Sandbox `invalid` blocks Save (same
   rule as `suitesUnsupported`). RED: 2 new store specs failed; GREEN: 129 files, 1772 passed.
+- L12 (21/10/2026, user): "Sobre el "validar"; no. Dejalo inactivo, mi justificación es que de esta forma reducimos
+  las llamadas al backend para validar grading.yml inválidos por cosas que se pueden evaluar en el front. Lo que si
+  debe estar bloqueado es guardar un grading.yml que sea inválido. Entiendo la contradicción de S11, pero los errores
+  no surgen cuando guardamos, surgen cuando se valida el grading, y me parece lo mas correcto en el flujo. Así que S11
+  queda obsoleto." Then: "Cuando termines todo (fix, lint, tests, ODD, commit y push (con pre-push terminado, el
+  verify y todo eso), apagá la computadora [...] No hagas push ni PR, y no me hagas preguntas: si queda algo
+  pendiente, anotalo y apagá igual." Read as: no push (the explicit prohibition wins), run the full verify instead.
+- L13 (21/10/2026): the L11 fix let an invalid grading.yml be saved while the profiles failed, and the grading.yml can
+  also be edited as text in the code editor (`editContent`), which breaks L12. Corrected: only the profile check and
+  the card `typeId: 'unavailable'` error (both judged against the profiles) wait for the profiles to be `loaded`;
+  invalid YAML, card field errors, missing class/methods, limits, points != 100 and a Sandbox `invalid` still block
+  Save. The local-errors rule is now one shared computed for `canSaveGradingConfig` and `saveDisabledReason`. RED: the
+  90-points spec failed; GREEN: 129 files, 1773 passed (1 expected fail).
+- Pending (for the user, not done in this session): (a) the gentle-ai lineage `review-c0aab0f60690ab08` (#847 slice)
+  stays in `correction_required` in the shared `.git/gentle-ai` store, because its STATUS stopped with
+  `corrupted_or_unverifiable_authority` while `inspect-authority` reported it valid; the L11/L13 fix has no gentle-ai
+  review. (b) The template-authoring page spec mocks `AutoGradingStore`, so no page+real-store test covers saving
+  while the profiles fail. (c) Non-blocking review findings (flow root without `suites`, focus on server errors after
+  "Validar" only covers local errors, dead i18n keys, stale T13 S5) are left as follow-ups. (d) 10 specs in `ranking`
+  and `roadmap` also fail on a clean `develop`; `.atl/skill-registry.md` (local, untracked) fails Prettier in
+  `lint:all`. (e) No push and no PR (user's decision).

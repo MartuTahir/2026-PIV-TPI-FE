@@ -342,24 +342,26 @@ export const AutoGradingStore = signalStore(
     }),
   ),
   withComputed((store, i18n = inject(I18nPort, { optional: true })) => {
-    // The form edits nothing while the profiles are loading or failed (the page shows the loading
-    // or retry state instead), so only the YAML and the Sandbox can block saving then.
-    const formCannotEdit = computed(
-      () => store.suitesUnsupported() || store.profilesStatus() !== 'loaded',
+    // The profile and the card types can only be checked once the profiles are loaded: while they
+    // load or fail, the page shows that state, and the other checks still keep an invalid
+    // grading.yml from saving.
+    const profilesKnown = computed(() => store.profilesStatus() === 'loaded');
+    const missingProfile = computed(() => profilesKnown() && store.selectedProfileId() === null);
+    const hasLocalErrors = computed(
+      () =>
+        Object.values(store.cardErrors()).some(errors => {
+          const { typeId, ...rest } = errors;
+          return countCardErrors(profilesKnown() && typeId ? errors : rest) > 0;
+        }) ||
+        totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+        store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0)),
     );
 
     const canSaveGradingConfig = computed<boolean>(() => {
-      if (formCannotEdit()) {
+      if (store.suitesUnsupported()) {
         return !store.yamlInvalid() && store.validation().status !== 'invalid';
       }
-      if (store.yamlInvalid() || store.selectedProfileId() === null) {
-        return false;
-      }
-      const hasLocalErrors =
-        Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
-        totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
-        store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0));
-      if (hasLocalErrors) {
+      if (store.yamlInvalid() || missingProfile() || hasLocalErrors()) {
         return false;
       }
       const totals = computeTotals(store.cards());
@@ -375,7 +377,7 @@ export const AutoGradingStore = signalStore(
     const saveDisabledReason = computed<string | null>(() => {
       i18n?.lang();
 
-      if (formCannotEdit()) {
+      if (store.suitesUnsupported()) {
         if (store.yamlInvalid()) {
           return i18n?.t('autoGrading.saveDisabled.yamlInvalid') ?? 'El archivo YAML no es válido.';
         }
@@ -391,15 +393,11 @@ export const AutoGradingStore = signalStore(
       if (store.yamlInvalid()) {
         return i18n?.t('autoGrading.saveDisabled.yamlInvalid') ?? 'El archivo YAML no es válido.';
       }
-      if (store.selectedProfileId() === null) {
+      if (missingProfile()) {
         return i18n?.t('autoGrading.saveDisabled.needsProfile') ?? 'Elegí un perfil de ejecución.';
       }
 
-      const hasLocalErrors =
-        Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
-        totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
-        store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0));
-      if (hasLocalErrors) {
+      if (hasLocalErrors()) {
         return (
           i18n?.t('autoGrading.saveDisabled.cardErrors') ??
           'Hay errores en las pruebas configuradas.'
