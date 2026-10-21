@@ -188,13 +188,13 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="primary" size="sm" routerLink="/courses">
+        <a genericButton action variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
-        </generic-button>
+        </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
       <generic-empty-state [title]="'worldsPage.loadError' | t">
-        <generic-button action variant="secondary" size="sm" (click)="store.reload()">
+        <generic-button action variant="ghost" size="sm" (click)="store.reload()">
           {{ 'worldsPage.retry' | t }}
         </generic-button>
       </generic-empty-state>

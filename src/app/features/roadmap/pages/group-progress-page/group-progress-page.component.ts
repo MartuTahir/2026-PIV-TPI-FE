@@ -87,7 +87,7 @@ interface ProgressLine {
           [title]="'groupProgress.groupsErrorTitle' | t"
           [description]="'groupProgress.retryHint' | t"
         >
-          <generic-button action variant="secondary" size="sm" (click)="groups.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'groupProgress.retry' | t }}
           </generic-button>
         </generic-empty-state>
@@ -125,7 +125,7 @@ interface ProgressLine {
               [title]="'groupProgress.progressErrorTitle' | t"
               [description]="'groupProgress.retryHint' | t"
             >
-              <generic-button action variant="secondary" size="sm" (click)="progress.reload()">
+              <generic-button action variant="ghost" size="sm" (click)="progress.reload()">
                 {{ 'groupProgress.retry' | t }}
               </generic-button>
             </generic-empty-state>
@@ -179,7 +179,13 @@ interface ProgressLine {
 
         <generic-callout tone="info" [title]="'groupProgress.rankingNoteTitle' | t">
           <p class="note">{{ 'groupProgress.rankingNote' | t }}</p>
-          <a class="note-link" [routerLink]="['/ranking', courseId]">
+          <a
+            class="note-link"
+            genericButton
+            variant="link"
+            size="sm"
+            [routerLink]="['/ranking', courseId]"
+          >
             {{ 'groupProgress.rankingLink' | t }}
           </a>
         </generic-callout>
@@ -225,10 +231,6 @@ interface ProgressLine {
     }
     .note {
       margin: 0 0 0.5rem;
-    }
-    .note-link {
-      color: var(--tpi-primary);
-      text-decoration: underline;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

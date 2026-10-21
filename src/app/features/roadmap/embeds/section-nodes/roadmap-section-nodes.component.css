@@ -217,14 +217,6 @@ li.empty {
 .node-title-link:active,
 .node-title-link:visited,
 .node-title-link:focus,
-.node-title-link ::ng-deep .tpi-linkbtn,
-.node-title-link ::ng-deep .tpi-linkbtn:hover,
-.node-title-link ::ng-deep .tpi-linkbtn:active,
-.node-title-link ::ng-deep .tpi-linkbtn:focus {
-  color: var(--tpi-primary);
-  text-decoration: none;
-  cursor: pointer;
-}
 
 /* Same look as the subtitle of the library's GenericCellName: small and muted under the name. */
 .node-type {

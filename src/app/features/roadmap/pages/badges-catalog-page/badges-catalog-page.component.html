@@ -9,13 +9,14 @@
       </generic-subtitle>
     }
   </div>
-  <generic-button
+  <a
+    genericButton
     variant="ghost"
     size="sm"
     [routerLink]="['/courses', courseCohortId(), 'general']"
   >
     {{ 'badges.catalog.back' | t }}
-  </generic-button>
+  </a>
 </header>
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
@@ -192,7 +193,7 @@
       [title]="'badges.catalog.loadErrorTitle' | t"
       [description]="'badges.catalog.loadErrorDescription' | t"
     >
-      <generic-button action variant="secondary" size="sm" (click)="retry()">
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'badges.catalog.retry' | t }}
       </generic-button>
     </generic-empty-state>
