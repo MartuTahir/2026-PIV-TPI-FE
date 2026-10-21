@@ -570,11 +570,20 @@ describe('TeacherPanelStudentDetailComponent', () => {
     });
     // Luciano review: submitting inline notice must NOT trigger remind event or open modal
     expect(emittedRemind).toBeNull();
+    // Draft stays open until confirmed success
+    expect(fixture.componentInstance.showNoticeForm()).toBe(true);
+    expect(fixture.componentInstance.noticeReason()).toBe('   Por favor entrega el TP 1   ');
+
+    // WHEN - confirmed success
+    fixture.componentRef.setInput('noticeSent', Date.now());
+    fixture.detectChanges();
+
+    // THEN - form resets cleanly
     expect(fixture.componentInstance.showNoticeForm()).toBe(false);
     expect(fixture.componentInstance.noticeReason()).toBe('');
   });
 
-  it('gamification_whenAllFieldsNull_rendersNotAvailableMessage', () => {
+  it('gamification_whenAllFieldsNull_doesNotRenderGamificationSection', () => {
     // GIVEN
     show(
       student({
@@ -589,7 +598,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
     );
 
     // THEN
-    expect(text()).toContain('Dato no disponible');
+    expect(dialog()?.querySelector('#detail-gamification')).toBeNull();
   });
 
   it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {
@@ -640,12 +649,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).toContain('Desafío Práctico #2');
   });
 
-  it('challengeHistory_whenStudentHasNoChallenges_rendersEmptyMessage', () => {
+  it('challengeHistory_whenStudentHasNoChallenges_doesNotRenderSection', () => {
     // GIVEN
     show(student({ challengeHistory: [] }));
 
     // THEN
-    expect(dialog()?.querySelectorAll('.challenge-tracking-card').length).toBe(0);
-    expect(text()).toContain('Sin desafíos registrados para este alumno.');
+    expect(dialog()?.querySelector('#detail-challenge-tracking')).toBeNull();
   });
 });

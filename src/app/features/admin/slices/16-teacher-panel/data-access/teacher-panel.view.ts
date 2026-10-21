@@ -247,9 +247,6 @@ export function buildStudentActions(
   studentName: string,
 ): StudentActionItem[] {
   const actions: StudentActionItem[] = [];
-  const baseTime = student.lastActivityAt
-    ? activityText(student.lastActivityAt)
-    : activityText(student.riskComputedAt);
 
   if (student.passed > 0) {
     actions.push({
@@ -257,7 +254,7 @@ export function buildStudentActions(
       action: `Aprobó ${student.passed === 1 ? '1 desafío' : `${student.passed} desafíos`}`,
       category: 'challenge',
       badgeTone: 'success',
-      timestamp: baseTime,
+      timestamp: null,
       detail: 'Suma XP y recompensas en el curso.',
     });
   }
@@ -268,7 +265,7 @@ export function buildStudentActions(
       action: `Registró ${student.failed === 1 ? '1 intento fallido' : `${student.failed} intentos fallidos`}`,
       category: 'challenge',
       badgeTone: 'danger',
-      timestamp: baseTime,
+      timestamp: null,
       detail: 'Intentos pendientes de superación.',
     });
   }
@@ -279,7 +276,7 @@ export function buildStudentActions(
       action: 'Agotó vidas en la plataforma',
       category: 'gamification',
       badgeTone: 'gold',
-      timestamp: baseTime,
+      timestamp: null,
       detail: `Se quedó sin vidas ${student.livesExhausted === 1 ? '1 vez' : `${student.livesExhausted} veces`}.`,
     });
   }

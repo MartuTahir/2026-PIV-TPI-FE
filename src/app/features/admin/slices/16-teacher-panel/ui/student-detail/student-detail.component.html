@@ -93,14 +93,16 @@
         }
       </section>
 
-      <section class="block wide" aria-labelledby="detail-gamification">
-        <h3 id="detail-gamification">{{ 'admin.teacherPanel.detail.gamificationSection' | t }}</h3>
-        @if (
-          student.level !== null ||
-          student.lives !== null ||
-          student.coins !== null ||
-          student.currentXp !== null
-        ) {
+      @if (
+        student.level !== null ||
+        student.lives !== null ||
+        student.coins !== null ||
+        student.currentXp !== null
+      ) {
+        <section class="block wide" aria-labelledby="detail-gamification">
+          <h3 id="detail-gamification">
+            {{ 'admin.teacherPanel.detail.gamificationSection' | t }}
+          </h3>
           <div class="gamification-row">
             @if (student.level !== null) {
               <generic-level-badge [level]="student.level!" size="md" />
@@ -146,10 +148,8 @@
               />
             </div>
           }
-        } @else {
-          <p class="muted">{{ 'admin.teacherPanel.gamificationNotAvailable' | t }}</p>
-        }
-      </section>
+        </section>
+      }
 
       <!-- Chronological Action History (Taiga #11597) -->
       <section class="block wide" aria-labelledby="detail-actions-history">
@@ -162,7 +162,9 @@
               <li class="action-item">
                 <div class="action-meta">
                   <generic-badge [tone]="action.badgeTone">{{ action.action }}</generic-badge>
-                  <span class="action-time">{{ action.timestamp }}</span>
+                  @if (action.timestamp) {
+                    <span class="action-time">{{ action.timestamp }}</span>
+                  }
                 </div>
                 @if (action.detail) {
                   <p class="action-detail">{{ action.detail }}</p>
@@ -176,11 +178,11 @@
       </section>
 
       <!-- Detailed Challenge Tracking (Taiga #11597) -->
-      <section class="block wide" aria-labelledby="detail-challenge-tracking">
-        <h3 id="detail-challenge-tracking">
-          {{ 'admin.teacherPanel.detail.challengesTrackingSection' | t }}
-        </h3>
-        @if (student.challengeHistory.length > 0) {
+      @if (student.challengeHistory.length > 0) {
+        <section class="block wide" aria-labelledby="detail-challenge-tracking">
+          <h3 id="detail-challenge-tracking">
+            {{ 'admin.teacherPanel.detail.challengesTrackingSection' | t }}
+          </h3>
           <div class="challenge-tracking-list">
             @for (ch of student.challengeHistory; track ch.id) {
               <article class="challenge-tracking-card">
@@ -202,10 +204,8 @@
               </article>
             }
           </div>
-        } @else {
-          <p class="muted">{{ 'admin.teacherPanel.detail.noChallengeHistory' | t }}</p>
-        }
-      </section>
+        </section>
+      }
 
       <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
       <section class="block wide notice-section" aria-labelledby="detail-notice-heading">

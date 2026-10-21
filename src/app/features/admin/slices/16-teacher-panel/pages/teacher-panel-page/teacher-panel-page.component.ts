@@ -333,6 +333,12 @@ export class TeacherPanelPageComponent {
   /** Idempotency key generated when the modal opens and kept across retries. */
   readonly remindIdempotencyKey = signal('');
 
+  /** Idempotency key generated for inline notices and kept across retries. */
+  readonly inlineNoticeIdempotencyKey = signal('');
+
+  /** Timestamp emitted when an inline notice is successfully confirmed, resetting the inline form. */
+  readonly inlineNoticeSent = signal(0);
+
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
 
@@ -619,12 +625,18 @@ export class TeacherPanelPageComponent {
       return;
     }
     this.remindSending.set(true);
-    const idempotencyKey = crypto.randomUUID();
+    let idempotencyKey = this.inlineNoticeIdempotencyKey();
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      this.inlineNoticeIdempotencyKey.set(idempotencyKey);
+    }
     this.teacherPanel
       .sendManualNotice(currentCourse, event.student.studentId, event.reason, idempotencyKey)
       .subscribe({
         next: () => {
           this.remindSending.set(false);
+          this.inlineNoticeIdempotencyKey.set('');
+          this.inlineNoticeSent.set(Date.now());
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
         },
         error: () => {

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericAvatar,
@@ -60,6 +68,10 @@ export class TeacherPanelStudentDetailComponent {
   readonly sendNotice = output<{ student: StudentRowView; reason: string }>();
 
   /** Whether the inline notice form is open. */
+  /** Notified when an inline notice is successfully confirmed, resetting the form. */
+  readonly noticeSent = input<number>(0);
+
+  /** Whether the inline notice form is open. */
   readonly showNoticeForm = signal<boolean>(false);
 
   /** Reason text typed by the teacher. */
@@ -78,6 +90,21 @@ export class TeacherPanelStudentDetailComponent {
 
   /** Remaining characters for the reason input. */
   readonly remainingChars = computed(() => 500 - this.noticeReason().length);
+
+  constructor() {
+    effect(() => {
+      if (this.noticeSent() > 0) {
+        this.noticeReason.set('');
+        this.showNoticeForm.set(false);
+      }
+    });
+
+    effect(() => {
+      this.row();
+      this.noticeReason.set('');
+      this.showNoticeForm.set(false);
+    });
+  }
 
   /** Opens or closes the inline notice form. */
   toggleNoticeForm(): void {
@@ -106,7 +133,5 @@ export class TeacherPanelStudentDetailComponent {
       return;
     }
     this.sendNotice.emit({ student, reason });
-    this.noticeReason.set('');
-    this.showNoticeForm.set(false);
   }
 }

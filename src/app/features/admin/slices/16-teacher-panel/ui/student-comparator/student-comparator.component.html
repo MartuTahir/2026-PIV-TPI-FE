@@ -154,7 +154,9 @@
                     <generic-badge [tone]="action.badgeTone" size="sm">
                       {{ action.action }}
                     </generic-badge>
-                    <span class="muted action-ts">{{ action.timestamp }}</span>
+                    @if (action.timestamp) {
+                      <span class="muted action-ts">{{ action.timestamp }}</span>
+                    }
                   </li>
                 }
               </ul>
@@ -273,7 +275,9 @@
                     <generic-badge [tone]="action.badgeTone" size="sm">
                       {{ action.action }}
                     </generic-badge>
-                    <span class="muted action-ts">{{ action.timestamp }}</span>
+                    @if (action.timestamp) {
+                      <span class="muted action-ts">{{ action.timestamp }}</span>
+                    }
                   </li>
                 }
               </ul>

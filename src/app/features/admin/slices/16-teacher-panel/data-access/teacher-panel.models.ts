@@ -290,7 +290,7 @@ export interface StudentActionItem {
   action: string;
   category: 'challenge' | 'gamification' | 'notice' | 'session';
   badgeTone: 'primary' | 'success' | 'danger' | 'gold' | 'neutral';
-  timestamp: string;
+  timestamp?: string | null;
   detail?: string;
 }
 
