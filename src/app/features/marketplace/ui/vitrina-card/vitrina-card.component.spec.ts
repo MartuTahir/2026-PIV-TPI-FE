@@ -89,6 +89,27 @@ describe('VitrinaCardComponent', () => {
     expect(tooltip.disabled()).toBe(false);
   });
 
+  it('measures the clamp again when the name changes inside the same fixed-height title', async () => {
+    const el = render(cohort());
+    const tooltip = fixture.debugElement
+      .query(By.directive(GenericTooltip))
+      .injector.get(GenericTooltip);
+    const link = el.querySelector<HTMLElement>('.vit-name a')!;
+
+    Object.defineProperty(link, 'scrollHeight', { configurable: true, value: 63 });
+    Object.defineProperty(link, 'clientHeight', { configurable: true, value: 42 });
+    render(cohort({ courseBaseName: 'Programación IV con un nombre muy largo' }));
+    await fixture.whenStable();
+
+    expect(tooltip.disabled()).toBe(false);
+
+    Object.defineProperty(link, 'scrollHeight', { configurable: true, value: 42 });
+    render(cohort({ courseBaseName: 'Programación IV' }));
+    await fixture.whenStable();
+
+    expect(tooltip.disabled()).toBe(true);
+  });
+
   it('keeps the blocks in the same order on every card', () => {
     const el = render(cohort(), {
       courseId: 'c-1',

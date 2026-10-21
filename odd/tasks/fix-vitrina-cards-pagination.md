@@ -115,6 +115,12 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
 - Taiga: US #8541 tasks #12116, #12117; US #8543 tasks #12115, #12118 (Ready for test) and
   #12119 verify + PR (In progress).
 
+- Follow-up `R3-clamp-stale-on-rename` fixed (route: inline): an `afterRenderEffect` tracks
+  `displayName()` and measures the clamp again after each rename; the `ResizeObserver` stays for
+  resizes. The new spec covers both directions (clamped and unclamped after a rename), which also
+  answers `R3-clamp-spec-one-direction`. RED observed (1 failed), GREEN 53/53 on card and page
+  specs; `check:fast` OK.
+
 ## Next step
 
 Visual check in the running app (`npm run dev`): row alignment with 1- and 2-line titles, the

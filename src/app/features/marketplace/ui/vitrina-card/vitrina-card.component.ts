@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -150,7 +151,7 @@ export class VitrinaCardComponent {
 
   private readonly titleLink = viewChild.required<ElementRef<HTMLElement>>('titleLink');
 
-  /** Whether the two-line clamp cuts the name, measured after every resize of the title. */
+  /** Whether the two-line clamp cuts the name, measured after every resize or rename of the title. */
   readonly isClamped = signal(false);
 
   readonly titleId = computed(() => `vitrina-title-${this.cohort().id}`);
@@ -224,12 +225,20 @@ export class VitrinaCardComponent {
       if (typeof ResizeObserver === 'undefined') {
         return;
       }
-      // Heights are rounded on their own, so at a fractional zoom an exact fit can read 1px over.
-      const observer = new ResizeObserver(() =>
-        this.isClamped.set(link.scrollHeight - link.clientHeight > 1),
-      );
+      const observer = new ResizeObserver(() => this.measureClamp(link));
       observer.observe(link);
       onCleanup(() => observer.disconnect());
     });
+
+    // The title keeps a fixed two-line box, so a rename does not resize it: measure it again.
+    afterRenderEffect(() => {
+      this.displayName();
+      this.measureClamp(this.titleLink().nativeElement);
+    });
+  }
+
+  private measureClamp(link: HTMLElement): void {
+    // Heights are rounded on their own, so at a fractional zoom an exact fit can read 1px over.
+    this.isClamped.set(link.scrollHeight - link.clientHeight > 1);
   }
 }
