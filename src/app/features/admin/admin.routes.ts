@@ -1,4 +1,6 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
@@ -15,6 +17,7 @@ export const ADMIN_ROUTES: Routes = [
   // the shell's wildcard child would otherwise capture their paths.
   {
     path: 'notification-triggers',
+    title: () => inject(I18nPort).t('breadcrumb.notificationTriggers'),
     loadComponent: () =>
       import('./pages/trigger-catalog-page/trigger-catalog-page.component').then(
         m => m.TriggerCatalogPageComponent,
@@ -204,7 +207,16 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Usuarios y cursos' },
       },
-      // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
+      // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
+      // of one source have their own path, so the breadcrumb is the way back to the overview.
+      {
+        path: 'ingestion/:team',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
+            m => m.IngestionMonitorPageComponent,
+          ),
+      },
       {
         path: 'ingestion',
         canMatch: [permissionGuard('editGlobalConfig')],

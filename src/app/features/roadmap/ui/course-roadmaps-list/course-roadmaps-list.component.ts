@@ -56,6 +56,8 @@ export class CourseRoadmapsListComponent {
   readonly edit = output<CourseRoadmap>();
   readonly makePrimary = output<CourseRoadmap>();
   readonly archive = output<CourseRoadmap>();
+  /** Clone it into another course; allowed even when this course is archived. */
+  readonly clone = output<CourseRoadmap>();
 
   readonly columns = computed<GenericTableColumn[]>(() => [
     { key: 'name', header: this.i18n.t('courseRoadmaps.columns.name') },

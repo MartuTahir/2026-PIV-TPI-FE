@@ -4,14 +4,20 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
+  input,
+  effect,
   linkedSignal,
   LOCALE_ID,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -24,7 +30,7 @@ import {
 import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
-export const FRESHNESS_REFRESH_MS = 60_000;
+export const FRESHNESS_REFRESH_MS = 5_000;
 
 /** A read that is done and answered fine: not loading, not failed, with a value. */
 function readFine(resource: {
@@ -36,56 +42,68 @@ function readFine(resource: {
 }
 
 /**
- * Ingestion monitor (S7, HU08/HU10) in two views: first one card per source with
- * its freshness and counters; opening a card shows that source's latest events.
- * Each block loads and fails independently. There is no refresh button: both views
- * say when they were last updated and that they update every minute.
+ * Ingestion monitor (S7, HU08/HU10/HU21, Taiga #11106): real-time dashboard of event ingestion
+ * and freshness per producer team. It provides a source overview and a drill-down into source events.
  */
 @Component({
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    TPipe,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
     SourceHealthBadgeComponent,
   ],
   template: `
     <section class="ingestion-monitor-page">
-      <!-- The tab above already names the screen: the title stays for screen readers only. -->
-      <generic-title class="visually-hidden" [level]="2">Monitor de datos</generic-title>
+      <header class="page-head">
+        <div>
+          <generic-title [level]="2">
+            {{ 'admin.backoffice.ingestion.pageTitle' | t }}
+          </generic-title>
+          <p class="page-description">
+            {{ 'admin.backoffice.ingestion.pageDescription' | t }}
+          </p>
+        </div>
+      </header>
 
       @if (refreshFailed()) {
-        <generic-callout tone="warning" [title]="'Sin actualizar'">
-          <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
+        <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
+          <p>{{ 'admin.backoffice.ingestion.freshnessFailed' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-            Reintentar
+            {{ 'admin.backoffice.ingestion.retry' | t }}
           </generic-button>
         </generic-callout>
       }
 
-      @if (selectedSourceTeam(); as team) {
+      @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <generic-button variant="ghost" size="sm" (click)="closeSource()">← Temas</generic-button>
+          <app-back-link
+            class="back-to-sources"
+            [to]="['/admin/ingestion']"
+            [label]="'admin.backoffice.ingestion.topics' | t"
+          />
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
           }
-          @if (updatedAtText(); as updated) {
-            <span class="view-updated">{{ updated }}</span>
-          }
         </div>
 
         @if (eventsRefreshFailed()) {
-          <generic-callout tone="warning" [title]="'Sin actualizar'">
-            <p>No se pudieron actualizar los eventos; se muestran los últimos recibidos.</p>
+          <generic-callout
+            tone="warning"
+            [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t"
+          >
+            <p>{{ 'admin.backoffice.ingestion.eventsFailed' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-              Reintentar
+              {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         }
@@ -93,14 +111,14 @@ function readFine(resource: {
         <!-- A background reload keeps the table: spinner and error only without events to show. -->
         @if (!hasEvents() && eventsResource.isLoading()) {
           <div role="status" aria-busy="true">
-            <span class="tpi-sr-only">Cargando eventos de ingesta...</span>
+            <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingEvents' | t }}</span>
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
           </div>
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" [title]="'Error'">
-            <p>No se pudieron cargar los eventos de ingesta.</p>
+          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+            <p>{{ 'admin.backoffice.ingestion.loadEventsError' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-              Reintentar
+              {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -109,10 +127,12 @@ function readFine(resource: {
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <h3>Temas</h3>
-          @if (updatedAtText(); as updated) {
-            <span class="view-updated">{{ updated }}</span>
-          }
+          <div>
+            <h3>{{ 'admin.backoffice.ingestion.topics' | t }}</h3>
+            <p class="view-description">
+              {{ 'admin.backoffice.ingestion.topicsDescription' | t }}
+            </p>
+          </div>
         </div>
 
         @if (hasFreshness()) {
@@ -122,14 +142,14 @@ function readFine(resource: {
           />
         } @else if (freshnessResource.isLoading()) {
           <div role="status" aria-busy="true">
-            <span class="tpi-sr-only">Cargando frescura por tema...</span>
+            <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingFreshness' | t }}</span>
             <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" [title]="'Error'">
-            <p>No se pudo cargar la frescura por tema.</p>
+          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+            <p>{{ 'admin.backoffice.ingestion.freshnessLoadError' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-              Reintentar
+              {{ 'admin.backoffice.ingestion.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -151,7 +171,21 @@ function readFine(resource: {
       .ingestion-monitor-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
+        gap: var(--page-gap, 1.5rem);
+      }
+
+      .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .page-description {
+        margin: 0.25rem 0 0;
+        font-size: 0.9375rem;
+        color: var(--tpi-text-secondary);
       }
 
       .view-head {
@@ -167,43 +201,36 @@ function readFine(resource: {
         font-size: 1.125rem;
       }
 
+      .view-description {
+        margin: 0.125rem 0 0;
+        font-size: 0.875rem;
+        color: var(--tpi-text-secondary);
+      }
+
       .view-age {
         font-size: 0.875rem;
         color: var(--tpi-text-secondary);
-      }
-
-      .view-updated {
-        margin-left: auto;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionMonitorPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly locale = inject(LOCALE_ID);
   private readonly service = inject(IngestionMonitorService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  private readonly locale = inject(LOCALE_ID);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
 
-  /** Source whose events are open; empty shows the overview of every source. */
-  readonly selectedSourceTeam = signal('');
+  /** Source from the `ingestion/:team` route; empty on `ingestion`, which shows every source. */
+  readonly team = input('', { transform: (value: string | undefined) => value ?? '' });
 
   readonly freshnessResource = this.service.freshnessResource();
-  readonly eventsResource = this.service.eventsResource(() => this.selectedSourceTeam());
+  readonly eventsResource = this.service.eventsResource(() => this.team());
 
   // Resource.value() throws while the resource is in error, and the polling
   // makes a failed reload routine: read it only through hasValue().
@@ -236,7 +263,7 @@ export class IngestionMonitorPageComponent {
     IngestedEvent[] | undefined
   >({
     source: () => ({
-      team: this.selectedSourceTeam(),
+      team: this.team(),
       loaded: this.eventsResource.hasValue() ? this.eventsResource.value() : undefined,
     }),
     computation: (current, previous) =>
@@ -252,7 +279,7 @@ export class IngestionMonitorPageComponent {
   readonly events = computed(() => this.lastEvents() ?? []);
   /** Stats of the open source, for the detail header. */
   readonly selectedStats = computed(() =>
-    this.sourceStats().find(stats => stats.sourceTeam === this.selectedSourceTeam()),
+    this.sourceStats().find(stats => stats.sourceTeam === this.team()),
   );
 
   /**
@@ -263,14 +290,17 @@ export class IngestionMonitorPageComponent {
 
   /** "Actualizado 14:05 · se actualiza cada minuto", once something loaded. */
   readonly updatedAtText = computed(() => {
+    this.i18n.lang();
     const at = this.updatedAt();
     return at
-      ? `Actualizado ${formatDate(at, 'HH:mm', this.locale)} · se actualiza cada minuto`
+      ? this.i18n.t('admin.backoffice.ingestion.updatedAtMinute', {
+          time: formatDate(at, 'HH:mm', this.locale),
+        })
       : '';
   });
 
   private readonly markUpdated = effect(() => {
-    const eventsRead = this.selectedSourceTeam() === '' || readFine(this.eventsResource);
+    const eventsRead = this.team() === '' || readFine(this.eventsResource);
     if (readFine(this.freshnessResource) && eventsRead) {
       this.updatedAt.set(new Date());
     }
@@ -278,9 +308,15 @@ export class IngestionMonitorPageComponent {
 
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
-    describeAge(stats.minutesSinceLastEvent);
+    describeAge(stats.minutesSinceLastEvent, this.i18n);
 
   constructor() {
+    // The route names no source's label: the page adds it after the "Ingestión" crumb, which then
+    // links back to the overview.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const team = this.team();
+      return team ? [{ label: sourceLabel(team) }] : [];
+    });
     this.startPolling();
     const onVisibilityChange = (): void => {
       if (this.missedWhileHidden && this.document.visibilityState === 'visible') {
@@ -295,15 +331,12 @@ export class IngestionMonitorPageComponent {
     });
   }
 
+  /**
+   * Goes to the events of a source. The route builds a new page, so the polling starts over and
+   * the next reload is a full period away.
+   */
   openSource(sourceTeam: string): void {
-    this.selectedSourceTeam.set(sourceTeam);
-    // Opening a source loads its events right away: restart the pace so the
-    // next reload is a full period away, not whatever was left of the old one.
-    this.startPolling();
-  }
-
-  closeSource(): void {
-    this.selectedSourceTeam.set('');
+    void this.router.navigate(['/admin/ingestion', sourceTeam]);
   }
 
   /**
@@ -326,7 +359,7 @@ export class IngestionMonitorPageComponent {
 
   private reloadAll(): void {
     this.freshnessResource.reload();
-    if (this.selectedSourceTeam() !== '') {
+    if (this.team() !== '') {
       this.eventsResource.reload();
     }
   }

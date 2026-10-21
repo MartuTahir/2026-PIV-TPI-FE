@@ -53,6 +53,7 @@ import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-even
 export class EvidenceTelemetryChartsComponent {
   private readonly i18n = inject(I18nPort);
   readonly data = input.required<EvidenceTelemetry>();
+  readonly compact = input(false);
   readonly recordsSelected = output<EvidenceDrilldown>();
   readonly distribution = computed(() => evidenceDistribution(this.data()));
   readonly total = computed(() => evidenceDistributionTotal(this.distribution()));

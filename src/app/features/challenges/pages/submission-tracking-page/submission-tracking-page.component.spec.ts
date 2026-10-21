@@ -371,29 +371,11 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('routes each breadcrumb to its own page and never from the current one', () => {
-    const page = render().componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    page.navigateBreadcrumb({ id: 'tracking', label: '' });
-    expect(navigate).not.toHaveBeenCalled();
-    page.navigateBreadcrumb({ id: 'challenge', label: '' });
-    expect(navigate).toHaveBeenLastCalledWith(['/challenges', 'challenge-1']);
-    page.navigateBreadcrumb({ id: 'catalog', label: '' });
-    expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
-  });
-  it('follows the back link inside the app but leaves modified clicks to the browser', () => {
-    const page = render().componentInstance;
-    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const modified = new MouseEvent('click', { ctrlKey: true, cancelable: true });
-    page.navigateBack(modified);
-    expect(modified.defaultPrevented).toBe(false);
-    expect(navigateByUrl).not.toHaveBeenCalled();
-    const plain = new MouseEvent('click', { cancelable: true });
-    page.navigateBack(plain);
-    expect(plain.defaultPrevented).toBe(true);
-    expect(navigateByUrl).toHaveBeenCalledWith(
-      '/challenges?challenge=challenge-1&cohortId=cohort-1',
-    );
+  it('links back to the catalog inside the app, keeping the challenge and cohort it came from', () => {
+    const element = render().nativeElement as HTMLElement;
+    const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
+
+    expect(back?.getAttribute('href')).toBe('/challenges?challenge=challenge-1&cohortId=cohort-1');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));

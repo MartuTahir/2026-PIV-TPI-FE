@@ -27,6 +27,8 @@ import {
   GenericModal,
   GenericRadioGroup,
   type GenericRadioOption,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSkeleton,
   GenericSwitch,
   GenericViewToggle,
@@ -35,7 +37,11 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
+  cloneErrorKey,
+  type ClonedRoadmap,
   type CourseRoadmap,
   isNameError,
   PROGRESS_SCOPES,
@@ -79,6 +85,7 @@ import { CourseRoadmapsListComponent } from '../../ui/course-roadmaps-list/cours
     GenericInput,
     GenericModal,
     GenericRadioGroup,
+    GenericSelect,
     GenericSkeleton,
     GenericSwitch,
     GenericViewToggle,
@@ -93,6 +100,7 @@ export class CourseRoadmapsPageComponent {
   private readonly service = inject(CourseRoadmapsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly courses = inject(CoursesService);
   private readonly injector = inject(Injector);
 
   readonly nameMaxLength = ROADMAP_NAME_MAX_LENGTH;
@@ -157,6 +165,30 @@ export class CourseRoadmapsPageComponent {
 
   readonly archiveOpen = signal(false);
   readonly archiving = signal<CourseRoadmap | null>(null);
+
+  readonly cloneOpen = signal(false);
+  readonly cloning = signal<CourseRoadmap | null>(null);
+  readonly cloneTarget = signal('');
+  readonly cloneName = signal('');
+  readonly cloneTargetError = signal('');
+  readonly cloneNameError = signal('');
+  /** Failure that is not about a field (not the owner, archived course...), shown in the dialog. */
+  readonly cloneError = signal('');
+  readonly cloneCoursesState = signal<'loading' | 'ready' | 'error'>('loading');
+  /** Filled when something of the copy lost its anchor to Courses: replaces the form. */
+  readonly cloneResult = signal<ClonedRoadmap | null>(null);
+  private readonly cloneCourses = signal<readonly { id: string; label: string }[]>([]);
+
+  /** Courses of the teacher that can receive the copy; the current one is marked. */
+  readonly cloneTargetOptions = computed<GenericSelectOption[]>(() =>
+    this.cloneCourses().map(course => ({
+      value: course.id,
+      label:
+        course.id === this.courseId()
+          ? this.i18n.t('courseRoadmaps.clone.thisCourse', { name: course.label })
+          : course.label,
+    })),
+  );
 
   readonly scopeOptions = computed<GenericRadioOption[]>(() =>
     PROGRESS_SCOPES.map(scope => ({
@@ -341,6 +373,85 @@ export class CourseRoadmapsPageComponent {
         this.fail(error);
       },
     });
+  }
+
+  // ── Clone ──────────────────────────────────────────────────────────────────
+
+  /** Opens the dialog; the destination is chosen on purpose, it starts empty. */
+  openClone(roadmap: CourseRoadmap): void {
+    if (this.saving()) return;
+    this.cloning.set(roadmap);
+    this.cloneTarget.set('');
+    this.cloneName.set(this.i18n.t('courseRoadmaps.clone.copyName', { name: roadmap.name }));
+    this.cloneTargetError.set('');
+    this.cloneNameError.set('');
+    this.cloneError.set('');
+    this.cloneResult.set(null);
+    this.loadCloneCourses();
+    this.cloneOpen.set(true);
+  }
+
+  closeClone(): void {
+    this.cloneOpen.set(false);
+  }
+
+  /** Courses of the teacher that are not archived (an archived course cannot receive a copy). */
+  loadCloneCourses(): void {
+    this.cloneCoursesState.set('loading');
+    this.courses.getMyCohorts().subscribe({
+      next: cohorts => {
+        this.cloneCourses.set(
+          cohorts
+            .filter(cohort => cohort.status !== 'ARCHIVED')
+            .map(cohort => ({ id: cohort.id, label: cohortDisplayName(cohort) })),
+        );
+        this.cloneCoursesState.set('ready');
+      },
+      error: () => this.cloneCoursesState.set('error'),
+    });
+  }
+
+  submitClone(event: Event): void {
+    event.preventDefault();
+    const roadmap = this.cloning();
+    if (this.saving() || !roadmap) return;
+    const target = this.cloneTarget();
+    const name = this.cloneName().trim();
+    this.cloneError.set('');
+    this.cloneTargetError.set(target ? '' : this.i18n.t('courseRoadmaps.clone.targetRequired'));
+    this.cloneNameError.set(this.validateName(name));
+    if (!target || this.cloneNameError()) return;
+    this.saving.set(true);
+    this.service.clone(roadmap.roadmapId, target, name).subscribe({
+      next: cloned => {
+        this.saving.set(false);
+        this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
+        const here = cloned.courseId === this.courseId();
+        if (here) this.list.reload();
+        if (cloned.unlinked.length > 0) {
+          this.cloneResult.set(cloned);
+          return;
+        }
+        this.cloneOpen.set(false);
+        // The row the teacher was on can be redrawn with the new list.
+        if (here) this.focusHeading();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.failClone(error);
+      },
+    });
+  }
+
+  /** A name error shows at the name field; any other one inside the dialog, so it keeps its place. */
+  private failClone(error: unknown): void {
+    const code = error instanceof RoadmapApiError ? error.code : 'unknown';
+    const message = this.i18n.t(cloneErrorKey(code));
+    if (isNameError(code)) {
+      this.cloneNameError.set(message);
+      return;
+    }
+    this.cloneError.set(message);
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────

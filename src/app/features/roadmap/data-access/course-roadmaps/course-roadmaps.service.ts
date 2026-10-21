@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { toRoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type {
+  ClonedRoadmap,
   CourseRoadmap,
   CourseRoadmapPatch,
   CourseRoadmapSettings,
@@ -90,6 +91,23 @@ export class CourseRoadmapsService {
       .pipe(
         map(response => response.data),
         catchError((error: unknown) => throwError(() => toRoadmapApiError('updateRoadmap', error))),
+      );
+  }
+
+  /**
+   * Copies it, with its structure and rules and without the progress of the students, into
+   * another course of the teacher (or this one) under a new name (T-71.3). The answer lists what
+   * lost its anchor to Courses when the target is another course.
+   */
+  clone(roadmapId: string, targetCourseId: string, name: string): Observable<ClonedRoadmap> {
+    return this.http
+      .post<ApiResponse<ClonedRoadmap>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/clone`,
+        { targetCourseId, name },
+      )
+      .pipe(
+        map(response => response.data),
+        catchError((error: unknown) => throwError(() => toRoadmapApiError('cloneRoadmap', error))),
       );
   }
 

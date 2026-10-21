@@ -103,14 +103,15 @@ While the issue is open, compose the closest existing `Generic*` components in t
 
 Detailed rules live in `docs/skills/`. Load the ones that apply **before** touching a template or stylesheet:
 
-| Skill                                                                   | Use it when                                                                                                                   |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| [`accessibility`](../skills/accessibility/SKILL.md)                     | **Always** for UI work — WCAG 2.2 AA: semantics, keyboard, ARIA, color blindness, zoom, motion, forms, i18n.                  |
-| [`nielsen-heuristics`](../skills/nielsen-heuristics/SKILL.md)           | **Always** for UI work — the 10 heuristics with project rules and a PR checklist.                                             |
-| [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md) | Before adding a modal/drawer/confirmation, or a dense screen: avoid modals (page → drawer → inline), use `GenericDisclosure`. |
-| [`list-views`](../skills/list-views/SKILL.md)                           | Any collection screen: `GenericViewToggle` (cards ↔ list), centered `GenericPagination`, loading/empty/error states.          |
-| [`help-hint`](../skills/help-hint/SKILL.md)                             | Adding the (i) help that defines a concept on a screen: the skill suggests with sources, the person writes each definition.   |
-| [`ui-review`](../skills/ui-review/SKILL.md)                             | Audit a module or a pull request: kit components, tokens and design rules, one finding per line with what to use instead.     |
+| Skill                                                                   | Use it when                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`accessibility`](../skills/accessibility/SKILL.md)                     | **Always** for UI work — WCAG 2.2 AA: semantics, keyboard, ARIA, color blindness, zoom, motion, forms, i18n.                                                                                                             |
+| [`nielsen-heuristics`](../skills/nielsen-heuristics/SKILL.md)           | **Always** for UI work — the 10 heuristics with project rules and a PR checklist.                                                                                                                                        |
+| [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md) | Before adding a modal/drawer/confirmation, or a dense screen: avoid modals (page → drawer → inline), use `GenericDisclosure`.                                                                                            |
+| [`list-views`](../skills/list-views/SKILL.md)                           | Any collection screen: `GenericViewToggle` (cards ↔ list), centered `GenericPagination`, loading/empty/error states.                                                                                                     |
+| [`ui-standardization`](../skills/ui-standardization/SKILL.md)           | Any change to an existing screen, and every task of the UI standardization plans (A, B1, B2, B3): one kit component per problem, with fixed variants, tones, sizes and states. Not for the roadmap (`features/roadmap`). |
+| [`help-hint`](../skills/help-hint/SKILL.md)                             | Adding the (i) help that defines a concept on a screen: the skill suggests with sources, the person writes each definition.                                                                                              |
+| [`ui-review`](../skills/ui-review/SKILL.md)                             | Audit a module or a pull request: kit components, tokens and design rules, one finding per line with what to use instead.                                                                                                |
 
 Priority when rules conflict: `AGENTS.md` > accessibility > these skills > Impeccable suggestions.
 

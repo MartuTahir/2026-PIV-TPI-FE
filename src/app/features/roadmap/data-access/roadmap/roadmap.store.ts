@@ -880,13 +880,14 @@ export class RoadmapStore {
     });
   }
 
-  removeActivity(sectionId: string, activityId: string): void {
+  removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeRemoved'));
+        onOk();
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeRemoveFailed'))),
@@ -1022,16 +1023,24 @@ export class RoadmapStore {
     });
   }
 
-  addConnection(nodeOriginId: string, nodeDestinationId: string): void {
+  addConnection(
+    nodeOriginId: string,
+    nodeDestinationId: string,
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+  ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.addConnection(courseCohortId, nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.connectionAdded'));
+        onOk?.();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionAddFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionAddFailed')));
+        onError?.(err);
+      },
     });
   }
 

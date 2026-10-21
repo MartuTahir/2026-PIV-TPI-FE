@@ -13,6 +13,54 @@ each event type renders, what the erasure notice shows, and which states the det
 take. It is derived from the backend read model and the shared event catalog; the frontend
 never invents payload shapes that the backend does not write.
 
+## Task-based review tabs (2026-10-20)
+
+Both roles start on Summary. Each tab explains its purpose before presenting data.
+`GenericTabs` controls associated `tabpanel` sections; inactive panels are hidden,
+not destroyed, so changing tabs preserves filters, selections and form drafts.
+Selecting another attempt resets tab state and on-demand reads.
+
+| Role      | Tab               | Content                                                                                                                      |
+| --------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Professor | Summary           | Attempt context, sessions, signal count, right-aligned review shortcuts and directly visible activity charts                 |
+| Professor | Challenge info    | Current instructions with a brief version caveat, frozen submission files and technical score cards                          |
+| Professor | Review marks      | Automatic signals, complete capture timeline and table, lazy event content, citations and teacher-authored marks             |
+| Student   | Summary           | Selected attempt result, remaining attempts and visible-mark notice; no duplicate counted grade or in-page attempt navigator |
+| Student   | Submission review | Technical feedback, grading dimensions/rubric, separately identified AI assessment and learner-safe teacher rationale        |
+| Student   | Your submission   | Frozen submitted code, delivery metadata and available test/execution resources                                              |
+
+Primary activity, review, submission and mark-form content is visible without an outer
+disclosure. Tabs provide the task boundary while preserving state. Other attempts are
+selected from the attempts page, not from inside the student's review.
+
+The professor summary is an overview dashboard: the chart occupies the main column;
+classified captures, sessions, signal-linked events, unexplained gaps, warnings and
+review shortcuts occupy a compact side column. The event legend retains named groups
+and exact type links in compact, full-height color-coded group disclosures, without
+an inner scrollbar. Primary sections are not collapsible. Presets sit above the chart; choosing a
+custom period reveals the native date/time fields directly. The default overview fits
+the reference desktop viewport without clipping; narrow screens and zoom may scroll.
+
+Professor context, submission and correction reads are route-scoped and start on the
+first visit to Challenge info. Their endpoints independently authorize the professor's
+course membership. The attempt context currently returns the **current statement**;
+it is not presented as historical attempt instructions. Professor correction details
+retain dimension score cards but omit rubric metadata, dimension weights, findings and execution telemetry. Submitted
+files retain their saved semantics. No editable workspace is read.
+
+A student's lone passing-test finding is a compact explained result, not a nested
+dimension/severity hierarchy. Other findings retain their grouping. Signal groups
+without individual event links do not create empty disclosures; interval signals
+remain counted and available in the chronology. The distribution count sits inside
+the doughnut hole rather than overlapping its bottom edge.
+
+Exact event links open Review marks before moving focus to the capture heading after
+render. They retain the full authorized timeline lookup, including events outside the
+selected chart period. The timeline and table are not reduced to flagged events.
+Student technical reads remain gated by result visibility. File content and AI
+assessment are requested on their respective tabs and retained across tab changes; professor evidence,
+author identities and citations are never added to the learner projection.
+
 ## Current local filter integration (2026-10-15)
 
 Group selections add their recorded types to one union; explicit type selections narrow
@@ -97,7 +145,7 @@ payloads remain original data, not translated labels.
   `linesRemoved`, `diff?` (unified, bounded; producers always send it, the shared fixture
   omits it). Renders the path, the localized op, the `+added/-removed` counts, and the diff
   in a code block when present.
-- `FILE_SNAPSHOT` — `path`, `contentHash`, `content?` (bounded). Renders the path, hash, and
+- `FILE_SNAPSHOT` — `path`, `contentHash`, `content?` (bounded). Renders the path and
   the bounded content in a code block when present.
 
 ### Terminal
@@ -110,10 +158,10 @@ payloads remain original data, not translated labels.
 ### AI tutor
 
 - `AI_REQUEST` — `clientRequestId`, `interactionKey`, `aiPolicy`, `message`, `contextDigest?`.
-  Renders the message text, the interaction key, and the policy/digest when present.
+  Renders the message text and policy when present, without identifiers or digests.
 - `AI_RESPONSE` — `interactionKey`, `state` (`completed`|`blocked`|`unavailable`), `message`,
   `conversationId`, `latencyMs`, `llmInteractionId?`, `model?`, `tokens?`, `guardAction?`.
-  Renders the message text, the localized state, latency/model and the remaining ids when
+  Renders the message text, the localized state, latency/model and token/guard information when
   present.
 - `AI_REJECTED` — `reasonCode` (`LIMIT`|`SESSION_NOT_ACTIVE`|`POLICY_UNKNOWN`|`UPSTREAM_ERROR`):
   generic view (no structured renderer yet).
@@ -121,7 +169,7 @@ payloads remain original data, not translated labels.
 ### Executions
 
 - `RUN_STARTED` — `runId`, `kind` (`BUILD`|`RUN`|`TEST`), `toolchainAlias`, `imageDigest`,
-  `command`. Renders the localized kind, the command in a code block, and the run metadata.
+  `command`. Renders the localized kind and command, without run identifiers or image hashes.
 - `RUN_FINISHED` — adds `exitCode`, `durationMs`, `terminatedBy`
   (`EXIT`|`TIMEOUT`|`OOM`|`CANCELLED`|`DAEMON_ERROR`), `testSummary?`
   (`passed`|`failed`|`skipped`). Renders the exit code, the duration, the localized
@@ -139,11 +187,11 @@ payloads remain original data, not translated labels.
 
 ### Everything else
 
-Any other type (`SESSION_*`, `HEARTBEAT`, `ENV_REPORTED`, `EGRESS_BLOCKED`,
-`PAYLOAD_ERASED`, `ATTEMPT_FROZEN`, `AI_REJECTED`, verdicts, unknown future types —
-CON-900) renders the **generic field list**: every top-level primitive field as
-`label: value`, nested arrays/objects as compact JSON in a code block. An unknown type must
-never break the drawer.
+Types without a structured content renderer show a localized unavailable message, not
+a dump of arbitrary keys, UUIDs or nested JSON. Their explanation and record context
+remain available. Known types retain their captured content; identifiers and hashes are
+not rendered in the professor detail. Erasure audit shows the reason and localized
+time, not the actor's identifier. These presentation rules do not change stored evidence.
 
 ## States
 
@@ -163,8 +211,8 @@ When the payload read returns the CON-008 marker, the drawer states that the con
 retired and that the academic history (identity, times, hashes, chain) is preserved. When the
 marker carries an `erasureEventId`, the detail also reads the audit event payload through the
 same authorized route and shows the permitted audit: localized `reason`
-(`CREDENTIAL_EXPOSURE`|`PERSONAL_DATA_EXPOSURE`|`SENSITIVE_DATA_EXPOSURE`), `erasedAt` and
-`actorId`. The removed content is never requested again and never rendered; if the audit read
+(`CREDENTIAL_EXPOSURE`|`PERSONAL_DATA_EXPOSURE`|`SENSITIVE_DATA_EXPOSURE`) and localized `erasedAt`,
+without `actorId`. The removed content is never requested again and never rendered; if the audit read
 fails, the notice stands alone — no invented audit data.
 
 ## Accessibility and i18n
@@ -200,7 +248,7 @@ session, gap status and severity) use closed mappings with safe fallbacks. The o
 English `summary` and `confidenceExplanation` strings are not parsed, translated by text
 replacement, or used as teacher labels. The timeline title identifies the translated
 event name, with its group and timestamp as metadata; event-specific content stays in the existing authorized, lazy detail. No eager
-payload requests were added. Unknown signed payload content remains inspectable as data.
+payload requests were added. Unknown payloads do not render arbitrary raw fields.
 
 Every event row has contextual information help using the installed `GenericPopover`.
 Its information icon is outside the row-selection button. Click/touch and keyboard
@@ -232,24 +280,61 @@ The standalone catalog disclosures are no longer mounted on the page.
 - Event help and detail actions share one centered action group at every breakpoint.
   The selected row overrides only the outline badge's inherited muted-text token to
   preserve contrast on the tinted background; the UI Kit itself is unchanged.
-- The native chart section presents a short introduction, UTC period summary and
-  collapsed period editor before the chart.
-  Technical sources and interpretation limits follow the chart in a closed disclosure.
-  Requested/applied ranges, freshness and reference navigation remain available there.
+- The native chart section presents persisted review-signal counts by type and distinct linked
+  event counts, a local-time period summary and a collapsed period editor before the chart.
+  Signal counts cover the entire attempt, explicitly not the chart range. Events shared by
+  multiple signals count once in the total; signals without event references remain visible.
+  No ordinary activity becomes suspicious by inference, and signals never prove misconduct.
+  The period editor uses `GenericInput type="time"` (the native clock picker) for each
+  local time and sends UTC instants. Its 12/24-hour presentation follows the browser locale.
+  A `GenericCallout` highlights signal volume: informational for 0–1, warning for 2–5,
+  danger for 6 or more. This prioritizes review; it is not a misconduct severity.
+  The redundant sessions/sources/interpretation disclosure is not mounted. The charts'
+  accessible text alternative retains their measurement context.
 
-### Identity integration remains incomplete
+### Authorized student identity
 
-The current evidence summary does not return student name or device metadata. The header
-accepts optional authorized presentation data but currently receives none, so it states
-that the name/device are unavailable rather than showing UUIDs or the viewing professor.
+The authorized evidence summary returns `student_id` and `course_cohort_id` from the
+persisted attempt. The page resolves the exact `userId` through the authorized Courses
+participants endpoint, reading subsequent pages until it finds the owner or exhausts the
+roster. Navigation query parameters and the viewing professor never supply that identity.
+Missing names, denied roster access and failed reads retain the unavailable placeholder;
+attempt navigation cancels the old lookup. No UUID or email is used as a display-name fallback.
 The session write model **does store `os` and `appVersion`**; its evidence read projection
 does not select/expose them. Fixing that projection is distinct from inventing a device
 name from an installation UUID or downloading signed environment payloads eagerly.
 
-The previous submission-tracking page joins Courses enrollments to the official roster
-by student number; a failed roster or unmatched number yields a missing name there.
-The local disposable gateway only mocks teaching membership, not that full roster flow.
-No authorized identity read was added in this design pass.
+Review-mark citation selection uses a searchable `GenericDrawer` with a bounded-height
+checkbox list over loaded, filtered event metadata. Choices show event names, captured
+subjects when available and local timestamps, never source provenance as their label.
+Opening it defaults to the inspected event type. Search, type filters and closing the drawer
+preserve citations; a selected-only filter also exposes citations hidden by timeline filters.
+The form displays only the selection count, not an expanding list. Additional remote pages
+and failed hydration are loaded/retried explicitly. Tutor-store interactions are not signed
+event citations. Citation and confirmation actions align to the right. Timeline summaries
+and labels both use `--font-ui`; captured payload content retains its reading/code typography.
+
+The review-marks heading has contextual help beside, not inside, its `<h2>`. Its Spanish
+and English definition was explicitly approved by the requesting user on 2026-10-20;
+test-only provenance stays in `help-sources.ts` and does not enter the runtime bundle.
+The Motive, Severity and Rationale labels have separate `GenericPopover` information
+buttons with approved bilingual explanations and no step navigation. Native labels remain
+associated with the UI-kit controls through their exposed control IDs; info buttons are
+siblings of labels, not nested interactive content.
+
+Signal groups show their exact linked events by default, using readable event names,
+local receipt timestamps and captured subjects when available. Each group can be folded;
+its event list has bounded height. Chain-link mismatches are explicitly described as
+sequence-integrity problems, never as conclusions about the event content or student.
+Links and mark citations resolve against the entire authorized metadata snapshot, not
+the filtered timeline. Unavailable metadata is labelled without exposing raw IDs.
+“View in timeline” selects the exact event even outside the current chart range and
+moves focus to the timeline heading without fetching its payload.
+
+Saved marks use a motive heading, separate labelled severity/status badges, student
+visibility text, a readable multiline rationale and collapsible citations. Transition
+actions remain right-aligned, and no saved rationale or form draft is rewritten by
+these presentation changes.
 
 The teacher page no longer mounts Grafana, opens dashboard links or accepts
 `grafana_preview` configuration. The synthetic Grafana demo remains separate local
@@ -343,9 +428,11 @@ for projection/group version `1` before rendering. Resolution is selected from 6
 300 or 600 seconds to stay within the API's 500-bucket limit, including partial edges.
 No cross-user cache, Grafana datasource fan-out or overlapping telemetry read is retained.
 
-UTC range controls apply explicitly, validate format/order/calendar dates and the 24-hour
+Local-time range controls apply explicitly, validate format/order/calendar dates and the 24-hour
 limit locally, then obtain fresh summary authorization. Invalid draft edits do not issue
-requests or replace the last applied range. The initial range covers at most two hours,
+requests or replace the last applied range. Calendar values round-trip in the user's local
+time zone; HTTP bounds remain unambiguous UTC instants. Nonexistent local times are rejected.
+The initial range covers at most two hours,
 anchored at the latest session closure for history, or now for active sessions. It is a
 session-derived starting view, **not** an authoritative attempt/flush-grace boundary;
 the applied range comes from T1. Use the controls to include a later evidence interval

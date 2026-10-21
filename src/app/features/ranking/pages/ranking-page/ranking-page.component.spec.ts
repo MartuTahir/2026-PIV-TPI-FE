@@ -16,6 +16,7 @@ import {
   spanishSubset,
 } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
@@ -38,6 +39,15 @@ const QUIET_MY_COURSES = {
   },
 };
 
+/** A no-op progress read: the page injects `RoadmapDataPort` for the streak (T-73.3). */
+const ROADMAP_DATA_STUB = {
+  provide: RoadmapDataPort,
+  useValue: {
+    getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+      of({ currentStreak: 0, maxStreak: 0 }),
+  },
+};
+
 /** The ranking of one course, as `/ranking/:courseId` opens it. */
 const IN_COURSE = [
   {
@@ -48,7 +58,15 @@ const IN_COURSE = [
     },
   },
   QUIET_MY_COURSES,
+  ROADMAP_DATA_STUB,
 ];
+
+/** Visible label of a column header, without the decorative sort icon of its sort button. */
+function headerLabel(th: Element): string {
+  const copy = th.cloneNode(true) as Element;
+  copy.querySelectorAll('.sort-icon').forEach(icon => icon.remove());
+  return copy.textContent?.trim() ?? '';
+}
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   return {
@@ -144,6 +162,16 @@ function internals(c: RankingPageComponent): {
 }
 
 describe('RankingPageComponent', () => {
+  // The page persists its view mode in localStorage; the legacy specs below assert the
+  // compact table, so every test starts with the 'list' preference already chosen
+  // (cards view has its own describe block below).
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   it('shows staff names, zone headers and the status of each row', () => {
     const rows = [row(1, { zone: 'p90' }), row(2), row(3, { zone: 'p10', mandatoryPassedPct: 50 })];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
@@ -187,7 +215,7 @@ describe('RankingPageComponent', () => {
       cutoffs: null,
       totalEnrolled: 30,
     });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(headers).toEqual([
       '#',
@@ -240,7 +268,7 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
     expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
@@ -365,11 +393,13 @@ describe('RankingPageComponent', () => {
   it('shows no zones, no state column and says why, with fewer than 10 enrolled', () => {
     const rows = [row(1), row(2), row(3)];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(el.querySelectorAll('tr.zone').length).toBe(0);
     expect(headers).not.toContain('Estado');
-    expect(el.textContent).not.toContain('Regulares');
+    // The standing filter still offers the states, but neither the columns nor the rows of the
+    // compact table carry any zone/state data (RF-RNK-09).
+    expect(el.querySelector('.table-wrap')?.textContent).not.toContain('Regulares');
     expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
@@ -548,6 +578,7 @@ describe('RankingPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
@@ -657,6 +688,7 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -685,9 +717,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
       course('c-2', 'Programación III'),
     ]);
 
+    // Each course is a card: its title and its "view ranking" CTA, linking to the course.
+    // Without start dates the default sort (newest first) falls back to the name, ascending.
     const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
-    expect(links.map(a => a.textContent?.trim())).toEqual(['Programación IV', 'Programación III']);
-    expect(links[0].getAttribute('href')).toBe('/ranking/c-1');
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
+    const titles = [...el.querySelectorAll('.course-pick .course-card-title')].map(t =>
+      t.textContent?.trim(),
+    );
+    expect(titles).toEqual(['Programación III', 'Programación IV']);
     expect(getRanking).not.toHaveBeenCalled();
   });
 
@@ -706,6 +743,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 });
 
 describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
+  beforeEach(() => {
+    // The legacy table assertions need the compact list view.
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   function createWithDetail(
     view: StaffRankingView,
     maxLives: number | null = 5,
@@ -733,6 +778,13 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
           useValue: {
             getStudentBadges: (): Observable<{ earned: never[]; pending: never[] }> =>
               of({ earned: [], pending: [] }),
+          },
+        },
+        {
+          provide: RoadmapDataPort,
+          useValue: {
+            getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+              of({ currentStreak: 0, maxStreak: 0 }),
           },
         },
       ],
@@ -802,6 +854,103 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
   });
 });
 
+describe('RankingPageComponent — streak fetch for the open row (HU-73, T-73.3)', () => {
+  // The row opener (`tbody .who-open`) only exists in the compact list view, so pick 'list'.
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
+  /**
+   * The page (a smart component) owns the streak read; the presentational detail only renders it,
+   * and only on the student's own row. Mounts the page with a spied `getProgress` and the given
+   * session, opens the first row and returns the spy.
+   */
+  function openFirstRow(
+    view: StaffRankingView | StudentRankingView,
+    currentUserId: string | null,
+    role: string,
+  ): ReturnType<typeof vi.fn> {
+    const getProgress = vi.fn((): Observable<{ currentStreak: number; maxStreak: number }> =>
+      of({ currentStreak: 4, maxStreak: 9 }),
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        ROADMAP_DATA_STUB,
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<StaffRankingView | StudentRankingView> => of(view),
+            getCurrentLives: (): Observable<number> => of(2),
+            getMaxLives: (): Observable<number | null> => of(5),
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal(
+              currentUserId ? { id: currentUserId, role, name: 'Ana', lastName: 'N1' } : null,
+            ),
+          },
+        },
+        {
+          provide: BadgesDataPort,
+          useValue: {
+            getStudentBadges: (): Observable<{ earned: unknown[]; pending: unknown[] }> =>
+              of({ earned: [], pending: [] }),
+          },
+        },
+        { provide: RoadmapDataPort, useValue: { getProgress } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('tbody .who-open')!
+      .click();
+    fixture.detectChanges();
+    return getProgress;
+  }
+
+  it('reads the progress only for the student’s own row, and hands the streak to the detail', () => {
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me: row(1),
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [row(1)],
+      totalEnrolled: 1,
+    };
+
+    const getProgress = openFirstRow(view, 's1', 'student');
+
+    expect(getProgress).toHaveBeenCalledWith('s1', 'c-1');
+  });
+
+  it('does not read the progress of another row a student opens: the streak is the student’s own', () => {
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me: row(1),
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [row(2)],
+      totalEnrolled: 2,
+    };
+
+    const getProgress = openFirstRow(view, 's1', 'student');
+
+    expect(getProgress).not.toHaveBeenCalled();
+  });
+});
+
 describe('RankingPageComponent — group filter (T-45.9)', () => {
   const GROUPS = [
     { id: 'g-1', name: 'Comisión 1K1' },
@@ -839,6 +988,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
         provideRouter([]),
         provideSpanishI18n(),
         QUIET_MY_COURSES,
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -869,12 +1019,12 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
   it('does not display the group selector when there are no available groups', () => {
     const { el } = createWithFilter({ groups: [] });
-    expect(el.querySelector('generic-select')).toBeNull();
+    expect(el.querySelector('generic-select.group-select')).toBeNull();
   });
 
   it('displays the group selector with "Todo el curso" selected by default when groups are available', () => {
     const { fixture, el } = createWithFilter({ groups: GROUPS });
-    const select = el.querySelector('generic-select');
+    const select = el.querySelector('generic-select.group-select');
     expect(select).not.toBeNull();
 
     const comp = internals(fixture.componentInstance);
@@ -934,19 +1084,19 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     // 1. Initial response brings groups
     ranking$.next({ ...staffOf(10), availableGroups: GROUPS });
     fixture.detectChanges();
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
 
     // 2. Retry triggers loading state
     internals(fixture.componentInstance).retry();
     fixture.detectChanges();
     expect(internals(fixture.componentInstance).loading()).toBe(true);
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
 
     // 3. Error arrives
     ranking$.error(new RankingLoadError('unavailable'));
     fixture.detectChanges();
     expect(el.querySelector('generic-empty-state')).not.toBeNull();
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
   });
 });
 
@@ -976,6 +1126,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1036,6 +1187,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
           useValue: {
@@ -1065,6 +1217,15 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
   });
 
   describe('order mode: SCORE vs XP (T-45.11)', () => {
+    // The column headers only exist in the table; the page defaults to the cards view.
+    beforeEach(() => {
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+    });
+
+    afterEach(() => {
+      localStorage.removeItem('tpi.view.ranking.list');
+    });
+
     it('shows XP mode by default in order chip, column header, and cells', () => {
       const el = create({
         ...staffOf(2),
@@ -1073,7 +1234,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       });
 
       expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: XP');
-      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      const ths = Array.from(el.querySelectorAll('table th')).map(headerLabel);
       expect(ths).toContain('XP');
       expect(ths).not.toContain('Nota');
     });
@@ -1094,7 +1255,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       const el = create(staffView);
 
       expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: Notas');
-      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      const ths = Array.from(el.querySelectorAll('table th')).map(headerLabel);
       expect(ths).toContain('Nota');
       expect(ths).not.toContain('XP');
 

@@ -3,7 +3,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -13,7 +13,10 @@ import { GenericButton } from '@2026-p4-fe/ui';
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { QuestionImportService } from '../../data-access/question-import';
+import { ItemCategory } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import { DraftQuestionCardComponent } from '../../ui/draft-question-card/draft-question-card.component';
+import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { DraftReviewPageComponent, filterQuestions } from './draft-review-page.component';
 
 interface FakeDraftResource {
@@ -69,8 +72,15 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let resource: FakeDraftResource;
   let generator: Record<string, Mock>;
   let importItem: Mock;
+  let categories: WritableSignal<ItemCategory[]>;
+  let reloadCategories: Mock;
 
   beforeEach(() => {
+    categories = signal<ItemCategory[]>([
+      { id: 3, name: 'Pilas', itemCount: 4 },
+      { id: 5, name: 'Colas', itemCount: 0 },
+    ]);
+    reloadCategories = vi.fn();
     const value = signal<DraftView | undefined>(undefined);
     resource = {
       value,
@@ -97,6 +107,13 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
           useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
         },
         { provide: QuestionImportService, useValue: { importItem } },
+        {
+          provide: ItemCategoryService,
+          useValue: {
+            categories: { hasValue: (): boolean => true, value: categories },
+            reload: reloadCategories,
+          },
+        },
       ],
     });
   });
@@ -322,9 +339,15 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(importItem).toHaveBeenCalledTimes(3);
     const origins = importItem.mock.calls.map(call => (call[0] as { origin: unknown }).origin);
     expect(origins).toEqual([
-      { generationRequestId: 'req-1', position: 1 },
-      { generationRequestId: 'req-1', position: 2 },
-      { generationRequestId: 'req-1', position: 3 },
+      { generationRequestId: 'req-1', position: 1, courseCohortId: 'cohort-1' },
+      { generationRequestId: 'req-1', position: 2, courseCohortId: 'cohort-1' },
+      { generationRequestId: 'req-1', position: 3, courseCohortId: 'cohort-1' },
+    ]);
+    // HU111: the bank answers 400 course_mismatch when the query and the origin name other cohorts.
+    expect(importItem.mock.calls.map(call => call[1] as unknown)).toEqual([
+      'cohort-1',
+      'cohort-1',
+      'cohort-1',
     ]);
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
@@ -352,6 +375,155 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
+  });
+
+  describe('HU110 and HU111 on import', () => {
+    const approvedDraft = (): DraftView =>
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+        ],
+        { status: 'APPROVED' },
+      );
+
+    const picker = (
+      fixture: ComponentFixture<DraftReviewPageComponent>,
+    ): ItemCategoryPickerComponent =>
+      fixture.debugElement.query(By.directive(ItemCategoryPickerComponent))
+        .componentInstance as ItemCategoryPickerComponent;
+
+    const bankLink = (
+      fixture: ComponentFixture<DraftReviewPageComponent>,
+    ): HTMLAnchorElement | undefined =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find(link =>
+        link.textContent?.includes('Ver el banco del curso'),
+      );
+
+    const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
+      click(fixture, 'Importar al banco');
+      answer(fixture, 'Importar 2');
+    };
+
+    it('imports without categories by default', () => {
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      expect(text(fixture)).toContain('Categorías (opcional)');
+      importAll(fixture);
+
+      for (const [request] of importItem.mock.calls as [object][]) {
+        expect(request).not.toHaveProperty('categoryIds');
+      }
+    });
+
+    it('sends the chosen categories with every imported question, and refreshes their counts', () => {
+      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
+      const fixture = render(approvedDraft());
+
+      picker(fixture).selected.set([5, 3]);
+      fixture.detectChanges();
+      importAll(fixture);
+
+      const sent = (importItem.mock.calls as [{ categoryIds?: number[] }][]).map(
+        ([request]) => request.categoryIds,
+      );
+      expect(sent).toEqual([
+        [5, 3],
+        [5, 3],
+      ]);
+      expect(reloadCategories).toHaveBeenCalled();
+    });
+
+    it('says which existing questions show in no course bank and which did not get the categories', () => {
+      importItem
+        .mockReturnValueOnce(of({ item: { itemId: 10 }, created: false, outsideCourse: true }))
+        .mockReturnValueOnce(
+          of({
+            item: { itemId: 11 },
+            created: false,
+            outsideCourse: false,
+            categoriesApplied: false,
+          }),
+        );
+      const fixture = render(approvedDraft());
+
+      picker(fixture).selected.set([3]);
+      fixture.detectChanges();
+      importAll(fixture);
+
+      expect(text(fixture)).toContain(
+        '1 se importaron antes de que el banco fuera por curso: no aparecen en el banco de este curso.',
+      );
+      expect(text(fixture)).toContain(
+        'A 1 de las que ya estaban importadas no les pudimos agregar las categorías elegidas.',
+      );
+    });
+
+    it('offers the course bank once questions were created', () => {
+      importItem
+        .mockReturnValueOnce(of({ item: { itemId: 10 }, created: true }))
+        .mockReturnValueOnce(of({ item: { itemId: 11 }, created: false, outsideCourse: false }));
+      const fixture = render(approvedDraft());
+
+      expect(bankLink(fixture)).toBeUndefined();
+      importAll(fixture);
+
+      expect(bankLink(fixture)?.getAttribute('href')).toBe('/courses/cohort-1/question-bank');
+    });
+
+    it('does not offer the bank when nothing was created', () => {
+      importItem.mockReturnValue(
+        of({ item: { itemId: 10 }, created: false, outsideCourse: false }),
+      );
+      const fixture = render(approvedDraft());
+
+      importAll(fixture);
+
+      expect(bankLink(fixture)).toBeUndefined();
+    });
+  });
+
+  it('approving the set freezes the draft and opens the import', () => {
+    const reviewed = [
+      question({ reviewStatus: 'APPROVED' }),
+      question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' }),
+    ];
+    generator['approveDraft'].mockReturnValue(of(draftOf(reviewed, { status: 'APPROVED' })));
+    const fixture = render(draftOf(reviewed));
+    expect(text(fixture)).not.toContain('Importar al banco');
+
+    click(fixture, 'Aprobar el conjunto');
+    answer(fixture, 'Aprobar la versión');
+
+    expect(generator['approveDraft']).toHaveBeenCalledTimes(1);
+    expect(generator['approveDraft']).toHaveBeenCalledWith('cohort-1', 'req-1', {});
+    expect(text(fixture)).toContain('Importar al banco');
+    expect(text(fixture)).not.toContain('Aprobar el conjunto');
+    expect(text(fixture)).toContain('Abrir una versión nueva');
+    expect(cards(fixture).every(card => !card.editable())).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('p[aria-live="polite"]')?.textContent,
+    ).toContain('El conjunto quedó aprobado');
+  });
+
+  it('does not import twice on a double click while importing', () => {
+    importItem.mockReturnValue(new Subject());
+    const fixture = render(
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+        ],
+        { status: 'APPROVED' },
+      ),
+    );
+
+    click(fixture, 'Importar al banco');
+    answer(fixture, 'Importar 2');
+    click(fixture, 'Importando');
+
+    expect(importItem).toHaveBeenCalledTimes(1);
   });
 
   describe('bulk and irreversible actions ask first', () => {

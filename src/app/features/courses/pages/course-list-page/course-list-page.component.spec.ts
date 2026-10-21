@@ -465,9 +465,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl
-        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="primary"]')!
-        .click();
+      studentEl.querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
     });

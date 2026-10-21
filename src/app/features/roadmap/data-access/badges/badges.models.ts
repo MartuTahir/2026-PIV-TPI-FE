@@ -19,7 +19,8 @@ export type BadgeCriterion =
   | 'SPECIFIC_MANDATORY_NODE'
   | 'OPTIONAL_NODE_COMPLETED'
   | 'SECTION_IN_ONE_DAY'
-  | 'FIRST_ON_NODE';
+  | 'FIRST_ON_NODE'
+  | 'MAX_STREAK';
 
 export const CRITERION_LABEL: Record<BadgeCriterion, string> = {
   MIN_XP: 'XP mínimo acumulado',
@@ -32,10 +33,15 @@ export const CRITERION_LABEL: Record<BadgeCriterion, string> = {
   OPTIONAL_NODE_COMPLETED: 'Nodo opcional completado',
   SECTION_IN_ONE_DAY: 'Sección completa en un día',
   FIRST_ON_NODE: 'Primero en completar un nodo',
+  MAX_STREAK: 'Racha máxima alcanzada',
 };
 
 /** Criteria that additionally require a numeric value (e.g. "Minimum XP: 500"). */
-export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>(['MIN_XP', 'LEVEL_REACHED']);
+export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>([
+  'MIN_XP',
+  'LEVEL_REACHED',
+  'MAX_STREAK',
+]);
 
 /** The only cross-cutting criterion that actually points to a specific node, not a number. */
 export const CRITERION_SPECIFIC_NODE: BadgeCriterion = 'SPECIFIC_MANDATORY_NODE';

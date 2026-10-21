@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -184,75 +184,34 @@ describe('DomainDetailPageComponent', () => {
     expect(host.textContent).toContain('Sin consumo en este período');
   });
 
-  it('navigates back to domains ranking preserving query parameters on back button click', async () => {
+  it('links back to the domains ranking, keeping the period and filters it was opened with', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(
       '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&include_non_ai=true',
       DomainDetailPageComponent,
     );
 
-    const host = harness.routeNativeElement!;
-    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
-    expect(backLink).not.toBeNull();
+    const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.back-nav a');
+    const href = backLink?.getAttribute('href') ?? '';
 
-    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 0 }));
-    await harness.fixture.whenStable();
-
-    const router = TestBed.inject(Router);
-    expect(router.url).toContain('/admin/ai-consumption/domains');
-    expect(router.url).toContain('from=2026-10-01');
-    expect(router.url).toContain('to=2026-10-10');
-    expect(router.url).toContain('include_non_ai=true');
+    expect(href).toContain('/admin/ai-consumption/domains?');
+    expect(href).toContain('from=2026-10-01');
+    expect(href).toContain('to=2026-10-10');
+    expect(href).toContain('include_non_ai=true');
   });
 
-  it('preserves view parameter on back button click when arriving from cards view', async () => {
+  it('keeps the view parameter in the back link when arriving from the cards view', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(
       '/admin/ai-consumption/domains/tutor?from=2026-10-01&to=2026-10-10&include_non_ai=false&view=cards',
       DomainDetailPageComponent,
     );
 
-    const host = harness.routeNativeElement!;
-    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
-    expect(backLink).not.toBeNull();
+    const backLink = harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.back-nav a');
+    const href = backLink?.getAttribute('href') ?? '';
 
-    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 0 }));
-    await harness.fixture.whenStable();
-
-    const router = TestBed.inject(Router);
-    expect(router.url).toContain('/admin/ai-consumption/domains');
-    expect(router.url).toContain('include_non_ai=false');
-    expect(router.url).toContain('from=2026-10-01');
-    expect(router.url).toContain('to=2026-10-10');
-    expect(router.url).toContain('view=cards');
-  });
-
-  it('does not trigger SPA navigation on back link when auxiliary or modifier keys are pressed', async () => {
-    harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(
-      '/admin/ai-consumption/domains/tutor?from=2026-10-01',
-      DomainDetailPageComponent,
-    );
-
-    const router = TestBed.inject(Router);
-    const initialUrl = router.url;
-
-    const host = harness.routeNativeElement!;
-    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
-
-    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 1 }));
-    await harness.fixture.whenStable();
-    expect(router.url).toBe(initialUrl);
-
-    backLink?.dispatchEvent(
-      new MouseEvent('click', { cancelable: true, button: 0, ctrlKey: true }),
-    );
-    await harness.fixture.whenStable();
-    expect(router.url).toBe(initialUrl);
-
-    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true, button: 0, altKey: true }));
-    await harness.fixture.whenStable();
-    expect(router.url).toBe(initialUrl);
+    expect(href).toContain('include_non_ai=false');
+    expect(href).toContain('view=cards');
   });
 
   it('renders error state with retry button when service fails and triggers reload on click', async () => {

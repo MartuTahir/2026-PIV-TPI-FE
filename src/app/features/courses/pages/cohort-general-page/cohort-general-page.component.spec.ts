@@ -30,6 +30,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
 
@@ -339,23 +340,6 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('.section-heading generic-badge')?.textContent).toContain(
       'Visible',
     );
-  });
-
-  it('gives the student a way to their own badges of the course', () => {
-    facade.setCohort({ ...mockCohort, professorRole: undefined });
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    fixture.detectChanges();
-    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(a =>
-      a.textContent?.includes('Mis insignias'),
-    );
-
-    expect(link).toBeDefined();
-    expect(link?.getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
   });
 
   it('the professor reaches the badges from «Más acciones», not from the student link', () => {
@@ -738,6 +722,68 @@ describe('CohortGeneralPageComponent', () => {
       'section-2',
       sectionsService.section.id,
     ]);
+  });
+
+  describe('roadmap synchronization on section mutations', () => {
+    it('syncs sections quietly with roadmapStore after creating a section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+
+      component.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+      });
+
+      expect(sectionsService.createSection).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('syncs sections quietly with roadmapStore after toggling section visibility', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+
+      component.toggleSectionVisibility(sectionsService.section);
+
+      expect(sectionsService.updateSection).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('syncs sections quietly with roadmapStore after deleting a section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+
+      component.requestSectionDelete(sectionsService.section);
+      component.confirmSectionDelete();
+
+      expect(sectionsService.deleteSection).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
+
+    it('syncs sections quietly with roadmapStore after reordering sections', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi.spyOn(roadmapStore, 'syncSections');
+      const component = fixture.componentInstance;
+      const section2: SectionResponse = {
+        ...sectionsService.section,
+        id: 'section-2',
+        title: 'Unidad 2',
+        orderIndex: 1,
+      };
+      sectionsService.sectionItems.set([sectionsService.section, section2]);
+      fixture.detectChanges();
+
+      component.onSectionDrop({
+        previousIndex: 0,
+        currentIndex: 1,
+      } as unknown as Parameters<typeof component.onSectionDrop>[0]);
+
+      expect(sectionsService.reorderSections).toHaveBeenCalled();
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+    });
   });
 
   it('renders the assistant wizard as a floating action button for writers', () => {

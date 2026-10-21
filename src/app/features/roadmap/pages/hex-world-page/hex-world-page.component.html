@@ -49,9 +49,38 @@
           </span>
         }
         <app-level-hud class="hud-level" [level]="level()" />
+        @if (isStudentSession()) {
+          <app-streak class="hud-streak" [current]="streak()" [max]="maxStreak()" />
+        }
       </div>
 
       <div class="hud-actions">
+        <div class="camera-btn-group" role="group" [attr.aria-label]="'hexWorld.cameraLabel' | t">
+          <generic-button
+            [variant]="view() === 'third' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.third' | t"
+            (click)="setCameraView('third')"
+          >
+            3ª
+          </generic-button>
+          <generic-button
+            [variant]="view() === 'first' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.first' | t"
+            (click)="setCameraView('first')"
+          >
+            1ª
+          </generic-button>
+          <generic-button
+            [variant]="view() === 'free' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.free' | t"
+            (click)="setCameraView('free')"
+          >
+            Libre
+          </generic-button>
+        </div>
         <generic-button
           #contentsToggle
           variant="ghost"
@@ -150,6 +179,11 @@
     @if (hintVisible()) {
       <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
     }
+    @if (opening()) {
+      <p class="hex-hint ui-font" role="status" data-testid="challenge-opening">
+        {{ 'attemptPreparing.opening' | t }}
+      </p>
+    }
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
          one takes the character to it: a content to its chest (node detail and reading), a
@@ -160,7 +194,17 @@
         class="hud-panel hud-panel-contents"
         [attr.aria-label]="'hexWorld.contents' | t"
       >
-        <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
+        <div class="hud-contents-head">
+          <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'npcDialogue.close' | t"
+            (click)="contentsOpen.set(false)"
+          >
+            ✕
+          </generic-button>
+        </div>
         @if (unitContent.isLoading()) {
           <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
         } @else if (unitContent.error()) {
@@ -211,6 +255,9 @@
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
+        [character]="talk.character"
+        [look]="currentLayout()?.mentorLook ?? null"
+        [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
@@ -228,30 +275,50 @@
                 | t: { title: title(), visited: visitedIds().length, total: total() }
             }}
           </p>
-          <a
-            genericButton
-            variant="primary"
-            size="sm"
-            class="hud-btn hud-btn-lg"
-            [routerLink]="['/roadmap/play', aid()]"
-          >
-            {{ 'hexWorld.backToArchipelago' | t }}
-          </a>
+          <div class="hud-castle-actions">
+            @if (aid()) {
+              <a
+                genericButton
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                [routerLink]="['/roadmap/play', aid()]"
+              >
+                {{ 'hexWorld.castleBackWorlds' | t }}
+              </a>
+            }
+            <a
+              genericButton
+              [variant]="aid() ? 'secondary' : 'primary'"
+              size="sm"
+              class="hud-btn"
+              routerLink="/courses"
+            >
+              {{ 'hexWorld.castleBackCourses' | t }}
+            </a>
+          </div>
         } @else {
           <p class="hud-icon">🔒</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.finalWaits' | t }}
           </generic-title>
           <p class="hud-text">{{ 'hexWorld.castleHint' | t }}</p>
-          <a
-            genericButton
-            variant="secondary"
-            size="sm"
-            class="hud-btn hud-btn-lg"
-            [routerLink]="['/roadmap/play', aid()]"
-          >
-            {{ 'hexWorld.backToArchipelago' | t }}
-          </a>
+          <div class="hud-castle-actions">
+            @if (aid()) {
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                class="hud-btn"
+                [routerLink]="['/roadmap/play', aid()]"
+              >
+                {{ 'hexWorld.castleBackWorlds' | t }}
+              </a>
+            }
+            <a genericButton variant="ghost" size="sm" class="hud-btn" routerLink="/courses">
+              {{ 'hexWorld.castleBackCourses' | t }}
+            </a>
+          </div>
         }
       </aside>
     } @else if (reading()) {
@@ -332,7 +399,7 @@
         </generic-button>
       </aside>
     } @else if (shownAnnex(); as annex) {
-      <aside class="hud-panel" aria-live="polite">
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">{{ emoji(annex.type) }}</p>
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
@@ -429,6 +496,7 @@
               variant="primary"
               size="sm"
               class="hud-btn"
+              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}

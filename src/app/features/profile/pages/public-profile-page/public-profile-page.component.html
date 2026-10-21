@@ -3,15 +3,6 @@
 
   @if (profile(); as p) {
     <div class="profile-layout">
-      <generic-breadcrumb
-        [showHome]="true"
-        [homeLabel]="'navbar.items.dashboard' | t"
-        [navLabel]="'profile.breadcrumb' | t"
-        [items]="breadcrumb()"
-        (homeClick)="goHome()"
-        (itemClick)="onBreadcrumbClick($event)"
-      />
-
       <generic-card padding="none">
         <div
           class="profile-banner"
