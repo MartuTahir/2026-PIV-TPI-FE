@@ -16,6 +16,7 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericSkeleton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -52,6 +53,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
+    GenericTitle,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -64,7 +66,9 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
-            <h1>{{ 'marketplace.goals.manage.editTitle' | t }}</h1>
+            <generic-title [level]="1">
+              {{ 'marketplace.goals.manage.editTitle' | t }}
+            </generic-title>
             <p class="subtitle">{{ subtitle() }}</p>
           </header>
         </div>

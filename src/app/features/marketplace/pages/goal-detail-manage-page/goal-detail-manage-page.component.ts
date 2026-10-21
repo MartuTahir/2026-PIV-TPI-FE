@@ -25,6 +25,7 @@ import {
   GenericConfirmModal,
   GenericProgress,
   GenericSkeleton,
+  GenericTitle,
   ItemKind,
 } from '@2026-p4-fe/ui';
 
@@ -65,6 +66,7 @@ const CLOCK_TICK_MS = 30_000;
     GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
+    GenericTitle,
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
@@ -77,10 +79,10 @@ const CLOCK_TICK_MS = 30_000;
       <section class="detail-page">
         <div class="head-block">
           <header class="page-head">
-            <div class="head-text">
-              <h1 #pageHeading tabindex="-1">
+            <div class="head-text" #pageHeading tabindex="-1">
+              <generic-title [level]="1">
                 {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
-              </h1>
+              </generic-title>
               <p class="subtitle">{{ courseName() ?? '' }}</p>
             </div>
             <div class="head-tools">

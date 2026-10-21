@@ -9,7 +9,13 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -39,6 +45,7 @@ const PERIOD_DEBOUNCE_MS = 400;
     GenericCallout,
     GenericInput,
     GenericSkeleton,
+    GenericTitle,
     TPipe,
     ManageForbiddenStateComponent,
     SalesFailuresTableComponent,
@@ -53,7 +60,7 @@ const PERIOD_DEBOUNCE_MS = 400;
         <div class="top">
           <div class="head-block">
             <header>
-              <h1>{{ 'salesSummary.title' | t }}</h1>
+              <generic-title [level]="1">{{ 'salesSummary.title' | t }}</generic-title>
               <p class="subtitle">{{ 'salesSummary.subtitle' | t }}</p>
             </header>
           </div>

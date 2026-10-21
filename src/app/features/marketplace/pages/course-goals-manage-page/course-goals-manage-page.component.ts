@@ -26,6 +26,7 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -73,6 +74,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
+    GenericTitle,
     GenericViewToggle,
     CourseClosedNoticeComponent,
     GoalCardComponent,
@@ -88,7 +90,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <h1>{{ 'marketplace.goals.manage.title' | t }}</h1>
+              <generic-title [level]="1">{{ 'marketplace.goals.manage.title' | t }}</generic-title>
               <p class="subtitle">{{ 'marketplace.goals.manage.subtitle' | t }}</p>
             </div>
             <div class="head-tools">

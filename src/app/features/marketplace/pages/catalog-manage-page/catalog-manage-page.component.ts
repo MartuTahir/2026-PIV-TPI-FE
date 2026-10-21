@@ -25,6 +25,7 @@ import {
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -85,6 +86,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
     GenericSegmented,
     GenericSkeleton,
     GenericTabs,
+    GenericTitle,
     GenericViewToggle,
     TPipe,
     CatalogOfferComponent,
@@ -99,7 +101,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <h1>{{ heading() }}</h1>
+              <generic-title [level]="1">{{ heading() }}</generic-title>
               <p class="subtitle">{{ subtitle() }}</p>
             </div>
             <div class="head-tools">
