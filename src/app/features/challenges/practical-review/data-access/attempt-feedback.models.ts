@@ -154,6 +154,8 @@ export interface MotorAttemptResult {
   challengeId: string;
   /** Course of the attempt; the history and the progress are read for this course only. */
   courseId: string | null;
+  /** Student who owns the attempt. The teacher route reads the history and progress of this student. */
+  studentId: string | null;
   attemptNumber: number | null;
   status: string;
   startedAt: string | null;
@@ -185,6 +187,23 @@ export interface ChallengeAttempt {
   verdict: string | null;
   closureReason: string | null;
   late: boolean;
+}
+
+/**
+ * One row of Motor's attempt history of a challenge for one student (`AttemptDetailResponse`).
+ * Motor sends no title and no course id in it: the list takes them from the request.
+ */
+export interface AttemptHistoryRow {
+  attemptId: string;
+  attemptNumber: number | null;
+  status: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  score: number | null;
+  effectiveScore: number | null;
+  verdict: string | null;
+  closureReason: string | null;
+  late: boolean | null;
 }
 
 export interface ChallengeAttemptList {

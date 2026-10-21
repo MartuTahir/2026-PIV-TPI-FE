@@ -35,10 +35,17 @@ const diffBody = (): Record<string, unknown> => ({
   ],
 });
 
+/** The teacher reads the history and the progress of the student who owns the attempt. */
+const TEACHER_HISTORY =
+  '/api/engine-challenge/challenges/c1/attempts?courseId=course&studentId=student-1';
+const TEACHER_PROGRESS =
+  '/api/engine-challenge/courses/course/progress?studentId=student-1&page=0&size=48';
+
 const motor = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({
   attempt_id: 'a1',
   challenge_id: 'c1',
   course_id: 'course',
+  student_id: 'student-1',
   attempt_number: 1,
   status: 'COMPLETED',
   score: 8,
@@ -101,6 +108,9 @@ describe('PracticalReviewPageComponent', () => {
   let fixture: ComponentFixture<PracticalReviewPageComponent>;
   let attemptParam: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
+  /** What Practical answers for the challenge; a test may give it a title. */
+  let challengeBody: Record<string, unknown> = { id: 'c1', language: 'JAVA' };
+
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   /** Lets effects and resources run; never waits for a pending HTTP request. */
@@ -112,7 +122,7 @@ describe('PracticalReviewPageComponent', () => {
     fixture.detectChanges();
     http
       .match('/api/practical-challenge/challenges/c1')
-      .forEach(request => request.flush({ id: 'c1', language: 'JAVA' }));
+      .forEach(request => request.flush(challengeBody));
   };
 
   const open = async (
@@ -181,7 +191,10 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
   };
 
-  afterEach(() => http.verify({ ignoreCancelled: true }));
+  afterEach(() => {
+    http.verify({ ignoreCancelled: true });
+    challengeBody = { id: 'c1', language: 'JAVA' };
+  });
 
   describe('teacher mode', () => {
     const DELIVERED = { submitted_at: '2026-10-09T10:00:00Z' };
@@ -190,7 +203,15 @@ describe('PracticalReviewPageComponent', () => {
     const openTeacher = async (patch: Record<string, unknown> = DELIVERED): Promise<void> => {
       await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
       http.expectOne(MOTOR('a1')).flush(motor(patch));
-      await answerList();
+      await answerTeacherReads();
+      await tick();
+    };
+
+    /** Answers the history and the progress of the student, the only reads of the list. */
+    const answerTeacherReads = async (rows: unknown[] = []): Promise<void> => {
+      await tick();
+      http.expectOne(TEACHER_HISTORY).flush(rows);
+      http.expectOne(TEACHER_PROGRESS).flush({ content: [], page: 0, total_pages: 1 });
       await tick();
     };
 
@@ -344,6 +365,46 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.backUrl()).toBe('/challenges/c1/tracking');
       expect(fixture.componentInstance.backQuery()).toEqual({ cohortId: 'cohort-1' });
     });
+
+    it('names the page with the challenge title, which the teacher history does not carry', async () => {
+      challengeBody = { id: 'c1', language: 'JAVA', title: 'Árbol binario' };
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(fixture.componentInstance.title()).toBe('Árbol binario');
+    });
+
+    it('reads the history and the progress of the student, never the own lists or the mark', async () => {
+      await openTeacher();
+
+      http.expectNone(
+        req =>
+          req.url.includes('/attempts/me') ||
+          req.url.includes('/review-mark') ||
+          (req.url.includes('/progress') && !req.url.includes('studentId=')),
+      );
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
+
+    it('requests no history and no progress when the result names no student', async () => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(MOTOR('a1')).flush(motor({ student_id: null }));
+      await tick();
+
+      http.expectNone(
+        req =>
+          req.url.includes('/engine-challenge/challenges/c1/attempts') ||
+          req.url.includes('/engine-challenge/courses/'),
+      );
+      expect(fixture.componentInstance.list()).toBeNull();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+    });
   });
 
   it('keeps the student tabs and no telemetry for the student route', async () => {
@@ -357,6 +418,26 @@ describe('PracticalReviewPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('[role="tab"]').length).toBe(3);
     expect(root.querySelector('app-evidence-panel-page')).toBeNull();
+  });
+
+  it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
+    await open();
+    http.expectOne(MOTOR('a1')).flush(motor());
+    await tick();
+    http
+      .expectOne(req => req.url.includes('/attempts/me?page=0'))
+      .flush({ content: [], page: 0, size: 48, total_elements: 0, total_pages: 1 });
+    http
+      .expectOne('/api/engine-challenge/courses/course/progress?page=0&size=48')
+      .flush({ content: [], page: 0, total_pages: 1 });
+    http
+      .expectOne(req => req.url.endsWith('/review-mark'))
+      .flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http
+      .expectOne(PRACTICAL('a1', 'submission'))
+      .flush({ attempt_id: 'a1', files_available: true });
+    await tick();
   });
 
   it('never reads the evidence summary or the student name in student mode', async () => {

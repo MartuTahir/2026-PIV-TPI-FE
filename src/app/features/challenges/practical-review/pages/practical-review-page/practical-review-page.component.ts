@@ -307,8 +307,11 @@ export class PracticalReviewPageComponent {
     const value = this.result.hasValue() ? this.result.value() : undefined;
     return value?.attemptId === this.attemptId() ? value : undefined;
   });
+  /** The teacher never reads the student's own review mark: the route is the student's. */
   readonly reviewMark = this.reviewMarks.myMark(
-    computed(() => (this.current() ? (this.attemptId() ?? undefined) : undefined)),
+    computed(() =>
+      !this.isTeacher && this.current() ? (this.attemptId() ?? undefined) : undefined,
+    ),
   );
   readonly reviewMarkData = computed(() =>
     this.reviewMark.hasValue() ? (this.reviewMark.value() ?? null) : null,
@@ -322,11 +325,26 @@ export class PracticalReviewPageComponent {
     const challengeId = this.challengeId();
     return courseId && challengeId ? { challengeId, courseId } : undefined;
   });
-  readonly attempts = this.service.challengeAttempts(this.scope);
-  readonly list = computed(() =>
-    this.attempts.hasValue() ? (this.attempts.value() ?? null) : null,
+  // The teacher route reads the Motor paths authorized for the assigned professor, which take the
+  // student explicitly. The student is the owner of the attempt, as Motor's result says.
+  private readonly teacherScope = computed(() => {
+    const scope = this.scope();
+    const studentId = this.current()?.studentId;
+    return scope && studentId ? { ...scope, studentId } : undefined;
+  });
+  readonly attempts = this.service.challengeAttempts(() =>
+    this.isTeacher ? undefined : this.scope(),
   );
-  readonly progress = this.service.progress(this.scope);
+  readonly teacherAttempts = this.service.studentChallengeAttempts(() =>
+    this.isTeacher ? this.teacherScope() : undefined,
+  );
+  readonly list = computed(() => {
+    const source = this.isTeacher ? this.teacherAttempts : this.attempts;
+    return source.hasValue() ? (source.value() ?? null) : null;
+  });
+  readonly progress = this.service.progress(() =>
+    this.isTeacher ? this.teacherScope() : this.scope(),
+  );
   readonly entry = computed(
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );
@@ -411,8 +429,10 @@ export class PracticalReviewPageComponent {
   );
   readonly files = this.service.files(this.filesId);
   readonly diff = this.service.diff(this.diffId);
+  // The teacher's Motor history has no challenge title, so the teacher route always reads the
+  // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() =>
-    this.codeReadable() ? (this.challengeId() ?? undefined) : undefined,
+    this.isTeacher || this.codeReadable() ? (this.challengeId() ?? undefined) : undefined,
   );
   readonly codeLanguage = computed(() =>
     this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
@@ -459,7 +479,10 @@ export class PracticalReviewPageComponent {
 
   // ---- header ----
   readonly title = computed(
-    () => this.list()?.title ?? this.i18n.t('practicalReview.fallbackTitle'),
+    () =>
+      this.list()?.title ??
+      (this.codeChallenge.hasValue() ? this.codeChallenge.value()?.title : undefined) ??
+      this.i18n.t('practicalReview.fallbackTitle'),
   );
   readonly attemptNumber = computed(
     () => this.current()?.attemptNumber ?? this.entry()?.attemptNumber ?? null,
@@ -571,6 +594,7 @@ export class PracticalReviewPageComponent {
     this.service.clearCache();
     this.result.reload();
     this.attempts.reload();
+    this.teacherAttempts.reload();
     this.progress.reload();
     this.correction.reload();
     this.submission.reload();

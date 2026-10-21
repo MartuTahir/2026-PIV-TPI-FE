@@ -62,7 +62,7 @@
           @case ('summary') {
             @if (view() === 'ready') {
               <ng-container [ngTemplateOutlet]="scoreSummary" />
-              @if (reviewMarkData()) {
+              @if (!isTeacher && reviewMarkData()) {
                 <generic-callout tone="warning" [title]="'practicalReview.tabs.markNotice' | t">
                   {{ 'practicalReview.tabs.markNoticeBody' | t }}
                 </generic-callout>
@@ -85,7 +85,9 @@
             }
           }
           @case ('review') {
-            <ng-container [ngTemplateOutlet]="teacherMark" />
+            @if (!isTeacher) {
+              <ng-container [ngTemplateOutlet]="reviewMarkContent" />
+            }
             @if (view() === 'ready') {
               <ng-container [ngTemplateOutlet]="feedbackContent" />
               <ng-container [ngTemplateOutlet]="evaluationContent" />
@@ -125,7 +127,7 @@
     }
   }
 
-  <ng-template #teacherMark>
+  <ng-template #reviewMarkContent>
     @if (reviewMark.error()) {
       <generic-callout tone="warning" [title]="'practicalReview.reviewMark.loadError' | t">
         {{ 'practicalReview.reviewMark.loadErrorBody' | t }}
