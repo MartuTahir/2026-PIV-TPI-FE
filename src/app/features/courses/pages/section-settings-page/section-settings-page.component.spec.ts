@@ -224,7 +224,6 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.textContent).toContain('Programación IV');
     expect(compiled.textContent).toContain('Configuración de la sección');
     expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.querySelector('generic-breadcrumb')).toBeTruthy();
     expect(compiled.querySelector('generic-modal')).toBeNull();
     expect(compiled.querySelector('.page-header')?.textContent).not.toContain('Restricciones');
     expect(compiled.querySelector('.restrictions-footer')?.textContent).toContain(

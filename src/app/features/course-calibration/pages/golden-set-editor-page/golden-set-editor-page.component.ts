@@ -11,7 +11,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -42,6 +41,7 @@ import {
 } from '../../data-access/course-calibration-api';
 import { PublishConfirmComponent } from '../../ui/editors/publish-confirm/publish-confirm.component';
 import { GoldenSetImportModalComponent } from '../../ui/golden-set-import-modal/golden-set-import-modal.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { GoldenSetRunsPanelComponent } from '../golden-set-runs-panel/golden-set-runs-panel.component';
 
 /** How long a case excerpt is in the list. */
@@ -57,7 +57,7 @@ const EXCERPT_LENGTH = 120;
 @Component({
   selector: 'app-golden-set-editor-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -112,6 +112,9 @@ export class GoldenSetEditorPageComponent {
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=golden-set`,
   );
+
+  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
   readonly casesBase = computed(
     () =>
       `/courses/${this.courseId() ?? ''}/settings/calibration/golden-sets/${this.versionId()}/cases`,

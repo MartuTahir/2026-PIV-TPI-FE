@@ -1,5 +1,10 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 
+import { HttpGenericService } from '../../../../../core/http';
+import { I18nPort } from '../../../../../core/i18n/i18n.port';
+import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+
+import { languageDefinition } from '../../data-access/language-registry';
 import {
   patchState,
   signalStore,
@@ -10,11 +15,6 @@ import {
   withProps,
   withState,
 } from '@ngrx/signals';
-
-import { HttpGenericService } from '../../../../../core/http';
-import { I18nPort } from '../../../../../core/i18n/i18n.port';
-import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
-
 import {
   GradingProfile,
   GradingProfilesWire,
@@ -221,6 +221,7 @@ export const AutoGradingStore = signalStore(
   { providedIn: 'root' },
   withProps((_store, httpService = inject(HttpGenericService)) => {
     const _enabled = signal(false);
+    const _language = signal('JAVA');
     const _gradingYaml = signal<string | null>(null);
     const _profilesResource = httpService.resource<GradingProfilesWire>(() =>
       _enabled()
@@ -243,7 +244,11 @@ export const AutoGradingStore = signalStore(
       try {
         return {
           status: 'loaded',
-          profiles: parseProfiles(_profilesResource.value()),
+          profiles: parseProfiles(_profilesResource.value()).filter(
+            profile =>
+              _language() === 'JAVA' ||
+              profile.id === languageDefinition(_language()).gradingProfile,
+          ),
         };
       } catch {
         return { status: 'error' };
@@ -252,6 +257,7 @@ export const AutoGradingStore = signalStore(
 
     return {
       _enabled,
+      _language,
       _gradingYaml,
       _profilesResource,
       _resourceOutcome,
@@ -434,6 +440,10 @@ export const AutoGradingStore = signalStore(
     };
   }),
   withMethods(store => ({
+    setLanguage(code: string): void {
+      store._language.set(code);
+    },
+
     markAllTouched(): void {
       patchState(store, { allTouched: true });
     },

@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -38,6 +37,7 @@ import {
   SEARCH_DEBOUNCE_MS,
 } from '../../data-access/catalogs.models';
 import { CalibrationResource, IdempotencyKeys } from '../../data-access/course-calibration-api';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Shared evaluation presets (`/courses/:cohortId/settings/calibration/presets`).
@@ -49,7 +49,7 @@ import { CalibrationResource, IdempotencyKeys } from '../../data-access/course-c
 @Component({
   selector: 'app-presets-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -87,6 +87,9 @@ export class PresetsPageComponent {
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
   );
+
+  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
 
   /** One detail per preset, read the first time its disclosure opens. */
   private readonly details = signal<Readonly<Record<string, CalibrationResource<PresetDetail>>>>(

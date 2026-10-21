@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
@@ -77,6 +78,7 @@ describe('AutoGradingPageComponent', () => {
     yamlInvalid: yamlInvalidSignal,
     cards: cardsSignal,
     suitesUnsupported: suitesUnsupportedSignal,
+    setLanguage: vi.fn(),
     loadProfiles: loadProfilesMock,
     applyGradingYaml: applyGradingYamlMock,
     selectProfile: selectProfileMock,

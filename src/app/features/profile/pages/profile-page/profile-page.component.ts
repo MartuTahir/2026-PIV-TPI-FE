@@ -24,8 +24,6 @@ import {
   AppearanceName,
   AppearanceService,
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -49,7 +47,6 @@ import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
-import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -132,7 +129,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -352,11 +348,6 @@ export class ProfilePageComponent {
     ];
   });
 
-  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'profile', label: this.i18n.t('navbar.account.profile') }];
-  });
-
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -555,13 +546,6 @@ export class ProfilePageComponent {
         this.enrollments.set(enrollments);
         this.enrollmentsLoading.set(false);
       });
-  }
-
-  /** The breadcrumb's home is the first destination of the role (its home in the shell). */
-  protected goHome(): void {
-    const current = this.me()?.role;
-    const role = primaryRole(current ? [current] : []);
-    void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
   }
 
   /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */
