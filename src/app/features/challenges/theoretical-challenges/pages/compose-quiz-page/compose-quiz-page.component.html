@@ -52,15 +52,6 @@
             <generic-button variant="primary" (click)="openNewQuestion()">
               {{ 'myQuiz.composer.newQuestion' | t }}
             </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="selected().length < 2"
-              [title]="'myQuiz.composer.shuffleTitle' | t"
-              (click)="shuffleQuestions()"
-            >
-              {{ 'myQuiz.composer.shuffle' | t }}
-            </generic-button>
           </div>
         </header>
         <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
@@ -136,12 +127,15 @@
       [navigationOptions]="navigationOptions()"
       [navigation]="navigation()"
       [navigationHint]="navigationHint()"
+      [randomOrder]="randomOrder()"
+      [randomOrderHint]="randomOrderHint()"
       [canSave]="canSave()"
       [blockedReason]="problem()?.text ?? null"
       [blockedPosition]="problem()?.position ?? null"
       [submitError]="submitError()"
       (split)="splitPointsEvenly()"
       (navigationChange)="onNavigationChange($event)"
+      (randomOrderChange)="onRandomOrderChange($event)"
       (review)="goToStep(1)"
       (jump)="jumpToQuestion($event)"
     />
@@ -150,6 +144,7 @@
     <app-quiz-review-step
       [rows]="questionRows()"
       [navigationLabel]="navigationLabel()"
+      [randomOrderLabel]="randomOrderLabel()"
       [scoreLabel]="
         'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
       "

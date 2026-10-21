@@ -33,6 +33,8 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   failureAnswer,
+  Level,
+  LEVELS,
   MIN_CASES,
   RubricAnchor,
   RubricAnchors,
@@ -46,7 +48,7 @@ import {
   RubricPackInput,
 } from '../../data-access/catalogs.models';
 import { CourseGoldenSetsService } from '../../data-access/course-calibration-api';
-import { LEVELS, Level } from '../rubric-editor-page/rubric-editor-page.component';
+import { weightError, weightTotal } from '../../data-access/rubric-weights';
 
 /** A field that failed the check, addressed as `index.field` (`0.weight`, `1.low.behavior`). */
 type FieldErrors = Readonly<Record<string, string>>;
@@ -138,13 +140,7 @@ export class RubricPackEditorPageComponent {
     () => `/courses/${this.courseId() ?? ''}/settings/calibration/rubric-packs`,
   );
 
-  readonly totalWeight = computed(
-    () =>
-      // Rounded so decimal weights (33.3 + 33.3 + 33.4) add up to exactly 100.
-      Math.round(
-        this.dimensions().reduce((total, dimension) => total + (dimension.weight ?? 0), 0) * 100,
-      ) / 100,
-  );
+  readonly totalWeight = computed(() => weightTotal(this.dimensions()).total);
   readonly goldenSetOptions = computed<GenericSelectOption[]>(() =>
     (this.goldenSets.value()?.items ?? [])
       .filter(set => set.state === 'PUBLISHED' && (set.cases?.length ?? 0) >= MIN_CASES)
@@ -458,7 +454,7 @@ export class RubricPackEditorPageComponent {
       if (!dimension.criterion.trim()) {
         errors[`${i}.criterion`] = required;
       }
-      if (!dimension.weight || dimension.weight <= 0 || dimension.weight > 100) {
+      if (weightError(dimension.weight)) {
         errors[`${i}.weight`] = this.i18n.t('courses.calibration.rubricEditor.errors.weight');
       }
       for (const level of LEVELS) {

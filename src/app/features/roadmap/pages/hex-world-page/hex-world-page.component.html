@@ -53,6 +53,7 @@
 
       <div class="hud-actions">
         <generic-button
+          #contentsToggle
           variant="ghost"
           size="sm"
           [attr.aria-expanded]="contentsOpen()"
@@ -154,7 +155,11 @@
          one takes the character to it: a content to its chest (node detail and reading), a
          challenge to its tower and, on the moon, either one to the character that has it. -->
     @if (contentsOpen()) {
-      <aside class="hud-panel hud-panel-contents" [attr.aria-label]="'hexWorld.contents' | t">
+      <aside
+        #contentsPanel
+        class="hud-panel hud-panel-contents"
+        [attr.aria-label]="'hexWorld.contents' | t"
+      >
         <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
         @if (unitContent.isLoading()) {
           <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
@@ -207,6 +212,9 @@
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
+        [character]="talk.character"
+        [look]="currentLayout()?.mentorLook ?? null"
+        [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
@@ -229,16 +237,25 @@
             variant="primary"
             size="sm"
             class="hud-btn hud-btn-lg"
-            routerLink="/courses"
+            [routerLink]="['/roadmap/play', aid()]"
           >
-            {{ 'hexWorld.backClassesCaps' | t }}
+            {{ 'hexWorld.backToArchipelago' | t }}
           </a>
         } @else {
           <p class="hud-icon">🔒</p>
           <generic-title [level]="2" class="hud-title">
-            {{ 'hexWorld.castleWaits' | t }}
+            {{ 'hexWorld.finalWaits' | t }}
           </generic-title>
           <p class="hud-text">{{ 'hexWorld.castleHint' | t }}</p>
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            class="hud-btn hud-btn-lg"
+            [routerLink]="['/roadmap/play', aid()]"
+          >
+            {{ 'hexWorld.backToArchipelago' | t }}
+          </a>
         }
       </aside>
     } @else if (reading()) {
@@ -382,7 +399,7 @@
         }
         @if (handedAnnex(); as handed) {
           <!-- Space: a character handed this annex; reading it brings the student back to them -->
-          <generic-button variant="link" size="sm" (click)="backToTalk()">
+          <generic-button variant="link" size="sm" class="hud-btn" (click)="backToTalk()">
             {{
               'hexWorld.backTo'
                 | t: { name: handed.from.character.displayName ?? (handed.from.character.name | t) }

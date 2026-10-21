@@ -60,11 +60,13 @@ interface NavTab {
     </nav>
   `,
   styles: `
+    /* Sticks right below the shell topbar and one level under it: the topbar is sticky at
+       --z-sticky too, and painting the tabs on top hid its account menu behind them. */
     :host {
       display: block;
       position: sticky;
-      top: 0;
-      z-index: 30;
+      top: var(--shell-header-height, 3.5rem);
+      z-index: calc(var(--z-sticky) - 1);
       background: var(--tpi-surface);
       border-bottom: 2px solid var(--tpi-border);
       box-shadow: 0 2px 4px rgb(0 0 0 / 6%);
@@ -219,6 +221,8 @@ export class CohortProfessorNavComponent {
     },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
+    // HU111: the professor's question bank of this course.
+    { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
     { id: 'settings', label: 'courses.nav.settings', path: 'settings', icon: 'lock' },
   ];
 

@@ -1,0 +1,100 @@
+<!-- Actions of one roadmap, the same in both views. -->
+<ng-template #rowActions let-roadmap>
+  <div class="row-actions">
+    <a
+      genericButton
+      variant="secondary"
+      size="sm"
+      [routerLink]="mapLink()"
+      [queryParams]="{ roadmap: roadmap.roadmapId }"
+      [attr.aria-label]="'courseRoadmaps.actions.openMapOf' | t: { name: roadmap.name }"
+    >
+      {{ 'courseRoadmaps.actions.openMap' | t }}
+    </a>
+    @if (!readOnly()) {
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [ariaLabel]="'courseRoadmaps.actions.editOf' | t: { name: roadmap.name }"
+        (click)="edit.emit(roadmap)"
+      >
+        {{ 'courseRoadmaps.actions.edit' | t }}
+      </generic-button>
+      @if (!roadmap.isPrimary) {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [ariaLabel]="'courseRoadmaps.actions.makePrimaryOf' | t: { name: roadmap.name }"
+          (click)="makePrimary.emit(roadmap)"
+        >
+          {{ 'courseRoadmaps.actions.makePrimary' | t }}
+        </generic-button>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          destructive
+          [ariaLabel]="'courseRoadmaps.actions.archiveOf' | t: { name: roadmap.name }"
+          (click)="archive.emit(roadmap)"
+        >
+          {{ 'courseRoadmaps.actions.archive' | t }}
+        </generic-button>
+      }
+    }
+  </div>
+</ng-template>
+
+<ng-template #primaryBadge>
+  <generic-badge tone="primary" size="sm">{{ 'courseRoadmaps.primary' | t }}</generic-badge>
+</ng-template>
+
+@if (viewMode() === 'list') {
+  <generic-table
+    rowKey="roadmapId"
+    [columns]="columns()"
+    [rows]="rows()"
+    [pageSize]="rows().length || 10"
+    [caption]="'courseRoadmaps.caption' | t"
+    [emptyMessage]="'courseRoadmaps.empty.title' | t"
+  >
+    <ng-template genericTableCell="primary" let-row>
+      @if (row['primary']) {
+        <ng-container [ngTemplateOutlet]="primaryBadge" />
+      }
+    </ng-template>
+    <ng-template genericTableCell="progressScope" let-row>
+      {{ 'courseRoadmaps.scope.' + row['progressScope'] | t }}
+    </ng-template>
+    <!-- ui-review: per-row actions; the table's [actions] are the same for every row (no per-row hidden), and the primary roadmap must not offer "Make primary" or "Archive". -->
+    <ng-template genericTableCell="actions" let-row>
+      @if (roadmapOf(row); as roadmap) {
+        <ng-container
+          [ngTemplateOutlet]="rowActions"
+          [ngTemplateOutletContext]="{ $implicit: roadmap }"
+        />
+      }
+    </ng-template>
+  </generic-table>
+} @else {
+  <ul class="cards" role="list">
+    @for (roadmap of roadmaps(); track roadmap.roadmapId) {
+      <li>
+        <generic-card padding="md">
+          <div class="card-head">
+            <h3 class="card-title">{{ roadmap.name }}</h3>
+            @if (roadmap.isPrimary) {
+              <ng-container [ngTemplateOutlet]="primaryBadge" />
+            }
+          </div>
+          <p class="card-scope">
+            <span class="card-label">{{ 'courseRoadmaps.columns.xp' | t }}:</span>
+            {{ 'courseRoadmaps.scope.' + roadmap.progressScope | t }}
+          </p>
+          <ng-container
+            [ngTemplateOutlet]="rowActions"
+            [ngTemplateOutletContext]="{ $implicit: roadmap }"
+          />
+        </generic-card>
+      </li>
+    }
+  </ul>
+}

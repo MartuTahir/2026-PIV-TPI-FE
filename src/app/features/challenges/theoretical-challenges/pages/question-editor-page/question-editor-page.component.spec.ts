@@ -1,9 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
 import { GenericButton } from '@2026-p4-fe/ui';
@@ -108,9 +114,13 @@ describe('QuestionEditorPageComponent', () => {
     fixture.detectChanges();
   };
 
+  /** The params of the course route above the editor, as the course shell mounts it. */
+  let courseParams: BehaviorSubject<ParamMap>;
+
   const sentRequest = (spy: typeof createItem): TheoryItemRequest => {
     const lastCall = spy.mock.calls.at(-1);
-    return lastCall?.at(-1) as TheoryItemRequest;
+    // createItem(request, cohortId) and updateItem(itemId, request): the request is the object.
+    return lastCall?.find(arg => typeof arg === 'object') as TheoryItemRequest;
   };
 
   beforeEach(() => {
@@ -118,12 +128,15 @@ describe('QuestionEditorPageComponent', () => {
     createItem.mockReset().mockReturnValue(of({ ...EXISTING_ITEM, itemId: 99 }));
     updateItem.mockReset();
     deleteItem.mockReset().mockReturnValue(of(undefined));
+    courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
+        // HU111: the editor is mounted inside a course, under /courses/:cohortId/question-bank.
+        { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: courseParams }] } },
       ],
     });
     navigateSpy = vi
@@ -283,9 +296,20 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank'], {
+      expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
+    });
+
+    it('HU111 - outside a course it creates nothing, since a question belongs to a course', () => {
+      courseParams.next(convertToParamMap({}));
+      render();
+      typeInto(query('generic-textarea textarea'), 'Any statement');
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
     });
   });
 
@@ -699,7 +723,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(deleteItem).toHaveBeenCalledWith(7);
       expect(dialog()).toBeNull();
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
     });
 
     it('stays on the page and shows the error when the deletion fails', () => {
