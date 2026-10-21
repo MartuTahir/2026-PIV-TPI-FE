@@ -356,6 +356,54 @@ describe('ADMIN_ROUTES', () => {
     it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {
       expect(findRoute('').canMatch).toBeUndefined();
     });
+
+    // The /admin parent already requires `manageUsers` (ADMIN and GESTOR), the same roles as
+    // `manageWhitelist`, so the account screens need no guard of their own. A new screen without
+    // one must be added here on purpose, after deciding that every /admin visitor may open it.
+    const OPEN_TO_EVERY_ADMIN_VISITOR: readonly string[] = [
+      '',
+      'users',
+      'users/:id/role',
+      'whitelist',
+    ];
+
+    it('guards every Backoffice screen except the ones listed as open to every /admin visitor', () => {
+      const unguardedScreens = BACKOFFICE_ROUTES.filter(
+        route => route.loadComponent && !route.canMatch,
+      ).map(route => route.path);
+
+      expect(unguardedScreens).toEqual(OPEN_TO_EVERY_ADMIN_VISITOR);
+    });
+
+    // Derived from the router config, so a guarded screen added later is covered without editing
+    // this list. Every capability behind a Backoffice route is ADMIN-only today.
+    const GUARDED_BACKOFFICE_PATHS: string[] = BACKOFFICE_ROUTES.filter(
+      route => route.canMatch,
+    ).map(route => route.path ?? '');
+
+    it('finds the guarded screens it is about to check', () => {
+      for (const path of ['alerts', 'legal/terms', 'settings', 'users/new', 'ingestion/:team']) {
+        expect(GUARDED_BACKOFFICE_PATHS).toContain(path);
+      }
+    });
+
+    for (const path of GUARDED_BACKOFFICE_PATHS) {
+      it(`declares a single guard on "${path}", lets an ADMIN in and sends other roles to /dashboard`, () => {
+        expect(findRoute(path).canMatch?.length).toBe(1);
+
+        signIn(['ADMIN']);
+        expect(runCanMatch(path)).toEqual([true]);
+        TestBed.resetTestingModule();
+
+        for (const role of ['GESTOR', 'PROFESSOR', 'STUDENT'] as const) {
+          signIn([role]);
+          const [result] = runCanMatch(path);
+          expect(result).toBeInstanceOf(UrlTree);
+          expect((result as UrlTree).toString()).toBe('/dashboard');
+          TestBed.resetTestingModule();
+        }
+      });
+    }
   });
 
   it('keeps every Backoffice path reachable: none is shadowed by a route outside the shell', () => {
@@ -392,6 +440,9 @@ const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'parameters', capability: 'editGlobalConfig' },
   { path: 'parameters/:key/history', capability: 'editGlobalConfig' },
   { path: 'llm/providers', capability: 'editGlobalConfig' },
+  { path: 'alerts', capability: 'editGlobalConfig' },
+  { path: 'legal/terms', capability: 'manageTerms' },
+  { path: 'ingestion/:team', capability: 'editGlobalConfig' },
 ];
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
