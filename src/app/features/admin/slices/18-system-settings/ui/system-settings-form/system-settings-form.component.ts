@@ -37,6 +37,7 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { environment } from '../../../../../../../environments/environment';
 
 import {
   MAX_PERIOD_DAYS,
@@ -178,6 +179,9 @@ export class SystemSettingsFormComponent {
 
   /** `accept` of the logo picker: SVG, PNG and WebP. */
   readonly logoAccept = ORGANIZATION_LOGO_ACCEPT;
+
+  /** The logo field is offered only when its flag is on (SYS-07). */
+  readonly logoEnabled = environment.organizationLogoEnabled;
 
   /**
    * Problem of the last picked logo, as a translation key. It resets when the draft's logo

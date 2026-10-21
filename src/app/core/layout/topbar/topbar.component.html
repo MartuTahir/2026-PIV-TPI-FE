@@ -1,5 +1,7 @@
 <generic-topbar class="topbar">
-  <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
+  @if (logoEnabled) {
+    <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
+  }
   <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
   <generic-breadcrumb
     [items]="breadcrumb.items()"

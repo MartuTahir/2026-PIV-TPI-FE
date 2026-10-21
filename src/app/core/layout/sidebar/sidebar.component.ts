@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import {
   injectCurrentUrl,
@@ -23,7 +24,11 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
-      <app-organization-brand class="brand" [homePath]="homePath()" />
+      @if (logoEnabled) {
+        <app-organization-brand class="brand" [homePath]="homePath()" />
+      } @else {
+        <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+      }
 
       <ul class="group" role="list">
         @for (item of navigation().primary; track item.path) {
@@ -77,4 +82,7 @@ export class SidebarComponent {
 
   /** The brand links to the role's first destination (its home). */
   protected readonly homePath = computed(() => this.navigation().primary[0]?.path ?? '/dashboard');
+
+  /** The organization logo replaces the text brand only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 }

@@ -24,6 +24,7 @@ import {
   GenericTopbar,
 } from '@2026-p4-fe/ui';
 
+import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
@@ -81,6 +82,8 @@ export interface TopbarUser {
 })
 export class TopbarComponent {
   protected readonly breadcrumb = inject(BreadcrumbService);
+  /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');

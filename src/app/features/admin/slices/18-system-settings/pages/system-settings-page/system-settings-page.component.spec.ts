@@ -4,8 +4,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { environment } from '../../../../../../../environments/environment';
 import {
   MAX_ORGANIZATION_LOGO_BYTES,
   SystemSettingKey,
@@ -32,6 +33,15 @@ import {
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
+  // The logo field reads its flag when the form is created, so the flag is on for the whole page.
+  beforeAll(() => {
+    environment.organizationLogoEnabled = true;
+  });
+
+  afterAll(() => {
+    environment.organizationLogoEnabled = false;
+  });
+
   let fixture: ComponentFixture<SystemSettingsPageComponent>;
   let settings: SystemSettingsStub;
   let toast: {
