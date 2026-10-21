@@ -16,6 +16,7 @@ import {
   ActiveCalibration,
   GoldenSetCase,
   GoldenSetDetail,
+  HistoryPage,
 } from '../../data-access/calibration.models';
 import {
   CourseCalibrationRunsService,
@@ -74,7 +75,16 @@ describe('GoldenSetEditorPageComponent', () => {
         },
         {
           provide: CourseCalibrationRunsService,
-          useValue: { activeResource: (): FakeResource<ActiveCalibration | undefined> => active },
+          useValue: {
+            activeResource: (): FakeResource<ActiveCalibration | undefined> => active,
+            historyResource: (): FakeResource<HistoryPage | undefined> =>
+              fakeResource<HistoryPage | undefined>({
+                items: [],
+                page: 0,
+                size: 100,
+                total_elements: 0,
+              }),
+          },
         },
         {
           provide: CohortContextFacade,

@@ -23,13 +23,30 @@ import {
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
+import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
-import { GradingYamlParseError, patchGradingExecution } from '../../data-access/grading-yaml.util';
+import { TestCard } from '../../data-access/cards/test-card.model';
+import {
+  compileGradingYaml,
+  compileSuitesYaml,
+} from '../../data-access/compile/compile-grading-yaml';
+import {
+  GradingYamlParseError,
+  patchGradingExecution,
+  patchGradingSuites,
+} from '../../data-access/grading-yaml.util';
+import { errorsForTarget } from '../../data-access/validation/field-error-map';
+import {
+  ExecutionServerErrorField,
+  ServerFieldError,
+} from '../../data-access/validation/grading-validation.models';
+import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
+import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /**
@@ -54,6 +71,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     OverlayFocusDirective,
     TestCardsSectionComponent,
     TPipe,
+    ValidationErrorsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
@@ -61,6 +79,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
 })
 export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
+  private readonly i18n = inject(I18nPort);
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly challengeId = input<string | null>(null);
@@ -77,7 +96,31 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   );
   readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
 
+  /** Sandbox errors of each control of section 1 (HU-8.3-T9). */
+  readonly executionErrors = computed(() => {
+    const errors = this.store.validation().errors;
+    const of = (field: ExecutionServerErrorField): ServerFieldError[] =>
+      errorsForTarget(errors, { kind: 'execution', field });
+    return { profile: of('profile'), timeoutSec: of('timeoutSec'), memoryMb: of('memoryMb') };
+  });
+
+  /** The same errors as text, for the controls of the limits form. */
+  readonly executionErrorTexts = computed(() => {
+    this.i18n.lang();
+    const { profile, timeoutSec, memoryMb } = this.executionErrors();
+    return {
+      profile: serverErrorsText(this.i18n, profile),
+      timeoutSec: serverErrorsText(this.i18n, timeoutSec),
+      memoryMb: serverErrorsText(this.i18n, memoryMb),
+    };
+  });
+
   private lastEmittedYaml: string | null = null;
+  /**
+   * Suites last read from or written to `gradingYaml`. A card change that leaves them equal (for
+   * example collapsing a card) is not written back.
+   */
+  private writtenSuites: string | null = null;
 
   constructor() {
     let previousId: string | null | undefined = undefined;
@@ -92,7 +135,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.patchError.set(false);
         this.store.reset();
         this.store.setChallengeId(currentId);
-        this.store.applyGradingYaml(this.gradingYaml());
+        this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();
       });
     });
@@ -110,10 +153,17 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         if (yaml !== this.lastEmittedYaml) {
           this.lastEmittedYaml = null;
           untracked(() => {
-            this.store.applyGradingYaml(yaml);
+            this.applyGradingYaml(yaml);
           });
         }
+        // Read-only: the Sandbox validation of the current text never rewrites it (HU-8.3-T9).
+        untracked(() => this.store.gradingYamlChanged(yaml));
       }
+    });
+
+    effect(() => {
+      const cards = this.store.cards();
+      untracked(() => this.emitCards(cards));
     });
   }
 
@@ -123,6 +173,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   onProfileChange(profileId: string): void {
+    this.store.clearServerErrors({ kind: 'execution', field: 'profile' });
     const previous = this.store.selectedProfileId();
     this.store.selectProfile(profileId);
     this.emitPatch(() => {
@@ -133,6 +184,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   onTimeoutChange(timeoutSec: number): void {
+    this.store.clearServerErrors({ kind: 'execution', field: 'timeoutSec' });
     const previous = this.store.timeoutSec();
     this.store.setTimeoutSec(timeoutSec);
     this.emitPatch(() => {
@@ -143,6 +195,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   onMemoryChange(memoryMb: number): void {
+    this.store.clearServerErrors({ kind: 'execution', field: 'memoryMb' });
     const previous = this.store.memoryMb();
     this.store.setMemoryMb(memoryMb);
     this.emitPatch(() => {
@@ -150,6 +203,47 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.store.setMemoryMb(previous);
       }
     });
+  }
+
+  private applyGradingYaml(yaml: string | null): void {
+    this.store.applyGradingYaml(yaml);
+    this.writtenSuites = suitesOf(this.store.cards());
+  }
+
+  /**
+   * Writes the cards to `gradingYaml`: only its `suites` when the file exists, the whole compiled file
+   * otherwise. The compiler stays the single place that writes a suite. Skipped when their suites
+   * did not change (cards just loaded, a collapsed card), before a profile is selected, and when the
+   * file is invalid or not editable as cards, so opening the tab never marks the template as modified.
+   * @param cards current cards of the store
+   */
+  private emitCards(cards: readonly TestCard[]): void {
+    const profileId = this.store.selectedProfileId();
+    const suites = suitesOf(cards);
+    if (
+      suites === this.writtenSuites ||
+      !profileId ||
+      this.isYamlInvalid() ||
+      this.store.suitesUnsupported()
+    ) {
+      return;
+    }
+    const current = this.gradingYaml();
+    const compiled =
+      current !== null && current.trim() !== ''
+        ? patchGradingSuites(current, compileSuitesYaml(cards))
+        : compileGradingYaml({
+            profileId,
+            timeoutSec: this.store.timeoutSec(),
+            memoryMb: this.store.memoryMb(),
+            cards,
+          });
+    if (compiled === current) {
+      return;
+    }
+    this.writtenSuites = suites;
+    this.lastEmittedYaml = compiled;
+    this.gradingYamlChange.emit(compiled);
   }
 
   private emitPatch(revert: () => void): void {
@@ -180,10 +274,30 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * TODO(follow-up): Wire unsaved changes tracking once saving is implemented.
-   * The form will read/write `tests/grading.yml` through G05's `template/files` and `template/sync`.
+   * Always true: every change is emitted through `gradingYamlChange` into the draft of the
+   * authoring page, whose leave guard and "Guardar" own the unsaved changes (HU-8.3-T13).
    */
   canLeave(_targetUrl?: string): boolean {
     return true;
   }
+}
+
+/**
+ * The fields of the cards that `grading.yml` stores, in card order; client-only state is left out.
+ * @param cards cards of the store
+ * @returns a comparable text of their suites
+ */
+function suitesOf(cards: readonly TestCard[]): string {
+  return JSON.stringify(
+    cards.map(card => [
+      card.typeId,
+      card.name,
+      card.id,
+      card.points,
+      card.scoring,
+      card.visibility,
+      card.className,
+      card.methods,
+    ]),
+  );
 }

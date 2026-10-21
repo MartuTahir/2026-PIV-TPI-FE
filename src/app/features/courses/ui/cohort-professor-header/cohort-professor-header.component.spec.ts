@@ -107,6 +107,20 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(mochilaLink?.getAttribute('href')).toContain('/accounting/inventory');
   });
 
+  it('puts the student badges link right under the backpack', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const links = [...compiled().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a')];
+    expect(links.map(a => a.textContent?.trim())).toEqual(['Mochila', 'Mis insignias']);
+    expect(links[1].getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
+    expect(links[1].getAttribute('title')).toBe('Ver insignias obtenidas');
+  });
+
+  it('does not show the badges link to the teaching staff', () => {
+    expect(compiled().textContent).not.toContain('Mis insignias');
+  });
+
   it('renders student stats when accounting balance is present', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.componentRef.setInput('studentStats', {

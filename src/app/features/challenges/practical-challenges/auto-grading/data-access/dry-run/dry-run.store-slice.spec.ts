@@ -24,7 +24,6 @@ import { sha256Hex } from './sha256-hex';
 const PROFILE: GradingProfile = {
   id: 'java21-junit',
   displayName: 'Java 21 + JUnit 5',
-  image: 'image@sha256:1',
   desktopToolchainImage: null,
   cardTypes: [{ id: 'class', label: 'Clase completa', selectors: [] }],
   limits: {

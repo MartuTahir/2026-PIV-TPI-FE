@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
@@ -22,6 +23,7 @@ import {
   GenericCallout,
   GenericPageLoading,
   GenericInput,
+  GenericText,
   GenericMenuItem,
   GenericConfirmModal,
   GenericSelect,
@@ -68,6 +70,7 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
 import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
@@ -93,6 +96,7 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
     GenericCallout,
     GenericPageLoading,
     GenericSpinner,
+    GenericText,
     GenericTitle,
     GenericInput,
     GenericConfirmModal,
@@ -141,6 +145,15 @@ const TEST_TEMPLATE_DIRECTORIES: Partial<Record<AuthoringTemplate, string>> = {
                 ) | t: { count: headerPending() }
               }}
             </span>
+            @if (autoGradingSaveReason(); as reason) {
+              <generic-text
+                size="sm"
+                class="save-disabled-reason"
+                data-testid="save-disabled-reason"
+              >
+                {{ reason }}
+              </generic-text>
+            }
             <generic-button
               variant="ghost"
               size="md"
@@ -508,6 +521,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
   readonly permissions = inject(PermissionsService);
+  private readonly document = inject(DOCUMENT);
+  readonly autoGrading = inject(AutoGradingStore);
 
   /** Query parameters of the entry URL, kept so context survives back and recovery. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -786,11 +801,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly headerSaving = computed(() =>
     this.onRubric() ? (this.rubricTab()?.saving() ?? false) : this.saving(),
   );
-  readonly headerCanSave = computed(() =>
-    this.onRubric()
-      ? (this.rubricTab()?.canSaveChanges() ?? false)
-      : this.isDirty() && !this.saving(),
-  );
+  readonly autoGradingSaveReason = computed(() => {
+    if (!this.gradingFile() || this.autoGrading.canSaveGradingConfig()) {
+      return null;
+    }
+    return this.autoGrading.saveDisabledReason();
+  });
+
+  readonly headerCanSave = computed(() => {
+    if (this.onRubric()) {
+      return this.rubricTab()?.canSaveChanges() ?? false;
+    }
+    if (!this.isDirty() || this.saving()) {
+      return false;
+    }
+    if (this.gradingFile() && !this.autoGrading.canSaveGradingConfig()) {
+      return false;
+    }
+    return true;
+  });
 
   readonly pendingChanges = computed(() => {
     const baselineByPath = new Map(this.baseline().map(file => [file.path, file.content]));
@@ -944,8 +973,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   saveHeader(): void {
-    if (this.onRubric()) this.rubricTab()?.saveChanges();
-    else this.save();
+    if (this.onRubric()) {
+      this.rubricTab()?.saveChanges();
+      return;
+    }
+    this.save();
   }
 
   /**

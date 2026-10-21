@@ -13,7 +13,6 @@ const EXPECTED_TITLES: Record<string, string> = {
   bank: 'Banco de preguntas',
   generator: 'Generar preguntas con IA',
   'generator/:cohortId/requests/:requestId': 'Revisar preguntas generadas',
-  'questions/new': 'Nueva pregunta',
   'questions/:itemId/edit': 'Editar pregunta',
   quizzes: 'Mis desafíos teóricos',
   'authoring/:challengeId': 'Mi cuestionario',
@@ -116,10 +115,14 @@ describe('theoretical challenge authorization', () => {
   });
 
   it('asks before leaving the question editor with unsaved edits (HU59)', () => {
-    for (const path of ['questions/new', 'questions/:itemId/edit']) {
-      const route = THEORETICAL_CHALLENGES_ROUTES.find(candidate => candidate.path === path);
+    const route = THEORETICAL_CHALLENGES_ROUTES.find(
+      candidate => candidate.path === 'questions/:itemId/edit',
+    );
 
-      expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
-    }
+    expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
+  it('HU111 - creates no question outside a course: the new question route is only in the course', () => {
+    expect(THEORETICAL_CHALLENGES_ROUTES.some(route => route.path === 'questions/new')).toBe(false);
   });
 });

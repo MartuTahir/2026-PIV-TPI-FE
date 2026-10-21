@@ -42,17 +42,25 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { DryRunSectionComponent } from '../../auto-grading/pages/dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
   AutoGradingStore,
 } from '../../auto-grading/data-access/auto-grading.store';
 import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
+import { initialGradingValidationState } from '../../auto-grading/data-access/validation/grading-validation.store-slice';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 /** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
+
+/** Stands in for the dry-run section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-dry-run-section', template: '' })
+class DryRunSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
@@ -73,7 +81,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     {
       id: 'java21-junit',
       displayName: 'Java 21 + JUnit 5',
-      image: 'ghcr.io/example/java21-runner@sha256:1234',
       desktopToolchainImage: null,
       cardTypes: [],
       limits: {
@@ -88,7 +95,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     {
       id: 'python3-pytest',
       displayName: 'Python 3 + PyTest',
-      image: 'ghcr.io/example/python3-runner@sha256:5678',
       desktopToolchainImage: null,
       cardTypes: [],
       limits: {
@@ -105,6 +111,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const autoGradingSelectedProfileIdSignal = signal<string | null>('java21-junit');
   const autoGradingTimeoutSecSignal = signal<number | null>(120);
   const autoGradingMemoryMbSignal = signal<number | null>(1024);
+  const autoGradingCanSaveSignal = signal(true);
+  const autoGradingSaveReasonSignal = signal<string | null>(null);
+  const autoGradingAllTouchedSignal = signal(false);
 
   const autoGradingStoreMock = {
     profiles: autoGradingProfilesSignal,
@@ -116,6 +125,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    cards: signal([]),
+    suitesUnsupported: signal(false),
+    canSaveGradingConfig: autoGradingCanSaveSignal,
+    saveDisabledReason: autoGradingSaveReasonSignal,
+    allTouched: autoGradingAllTouchedSignal,
+    markAllTouched: vi.fn(() => autoGradingAllTouchedSignal.set(true)),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -138,6 +153,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
+    setChallengeId: vi.fn(),
+    gradingYamlChanged: vi.fn(),
+    validation: signal(initialGradingValidationState),
+    clearServerErrors: vi.fn(),
   };
 
   const resource = (): {
@@ -287,8 +306,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent] },
+      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
     });
   });
 

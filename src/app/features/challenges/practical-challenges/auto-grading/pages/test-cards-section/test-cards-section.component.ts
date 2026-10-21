@@ -12,6 +12,7 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericDropdown,
   GenericMenuItem,
   GenericText,
@@ -22,30 +23,53 @@ import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
-import { MAX_TEST_CARDS, TestCardMove } from '../../data-access/cards/cards.store-slice';
+import {
+  MAX_TEST_CARDS,
+  TestCardMove,
+  TestCardPatch,
+} from '../../data-access/cards/cards.store-slice';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
+import { errorsForTarget } from '../../data-access/validation/field-error-map';
+import {
+  CardServerErrorField,
+  ServerFieldError,
+} from '../../data-access/validation/grading-validation.models';
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
+import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 
 let nextSectionId = 0;
+
+/** Card field whose Sandbox errors an edit of each patch key clears. */
+const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> = {
+  name: 'name',
+  id: 'id',
+  points: 'points',
+  scoring: 'scoring',
+  className: 'classes',
+  methods: 'methods',
+};
 
 /**
  * Container of the "2. Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
  * cards from `AutoGradingStore`, derives the test tree from the template files, and turns the card events into
- * store calls, announcing moves and keeping the keyboard focus on the moved card.
+ * store calls, announcing moves and keeping the keyboard focus on the moved card. When the suites of
+ * `grading.yml` cannot be cards (HU-8.3-T13) it shows a warning and offers no editing.
  */
 @Component({
   selector: 'app-test-cards-section',
   standalone: true,
   imports: [
     GenericButton,
+    GenericCallout,
     GenericDropdown,
     GenericText,
     GenericTitle,
     TestCardComponent,
     TestTotalsComponent,
     TPipe,
+    ValidationErrorsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './test-cards-section.component.html',
@@ -75,7 +99,7 @@ export class TestCardsSectionComponent {
     this.treeClasses().length > 0 ? 'tree' : 'manual',
   );
 
-  private readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
+  readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
   readonly typeLabels = computed(
     () => new Map(this.cardTypes().map(cardType => [cardType.id, cardType.label])),
@@ -94,15 +118,111 @@ export class TestCardsSectionComponent {
     return this.cardTypes().length === 0 ? this.i18n.t('autoGrading.cards.addNeedsProfile') : '';
   });
 
+  private readonly serverErrors = computed(() => this.store.validation().errors);
+
+  /** Sandbox errors of each card, by card uid. */
+  readonly cardServerErrors = computed(() => {
+    const byCard = new Map<string, ServerFieldError[]>();
+    for (const error of this.serverErrors()) {
+      if (error.target.kind === 'card') {
+        const errors = byCard.get(error.target.cardUid) ?? [];
+        errors.push(error);
+        byCard.set(error.target.cardUid, errors);
+      }
+    }
+    return byCard;
+  });
+
+  readonly totalsServerErrors = computed(() =>
+    errorsForTarget(this.serverErrors(), { kind: 'totals' }),
+  );
+
+  /**
+   * Errors without their own control. While the suites cannot be cards the counters are hidden, so
+   * their `suites` errors join this list and none is lost.
+   */
+  readonly generalServerErrors = computed(() => [
+    ...errorsForTarget(this.serverErrors(), { kind: 'general' }),
+    ...(this.store.suitesUnsupported() ? this.totalsServerErrors() : []),
+  ]);
+
+  readonly overlapCount = computed(
+    () => this.serverErrors().filter(error => error.rule === 'OVERLAP').length,
+  );
+
+  /** Errors the Sandbox counted but did not send (it sends at most 50). */
+  readonly hiddenErrorCount = computed(() =>
+    Math.max(0, this.store.validation().errorCount - this.serverErrors().length),
+  );
+
+  readonly hiddenErrorsText = computed(() => {
+    this.i18n.lang();
+    const count = this.hiddenErrorCount();
+    return count === 1
+      ? this.i18n.t('autoGrading.validation.moreErrorsOne')
+      : this.i18n.t('autoGrading.validation.moreErrors', { n: count });
+  });
+
+  /**
+   * Applies a card edit and drops the Sandbox errors of the fields it changed; an edit of the class
+   * or methods also drops the errors of the whole selection.
+   * @param uid edited card
+   * @param patch changed fields
+   */
+  onPatch(uid: string, patch: TestCardPatch): void {
+    this.store.updateCard(uid, patch);
+    const fields = new Set<CardServerErrorField>();
+    for (const key of Object.keys(patch)) {
+      const field = PATCH_FIELDS[key as keyof TestCardPatch];
+      if (field !== undefined) {
+        fields.add(field);
+      }
+      if (key === 'className' || key === 'methods') {
+        fields.add('select');
+      }
+    }
+    for (const field of fields) {
+      this.store.clearServerErrors({ kind: 'card', cardUid: uid, field });
+    }
+  }
+
   /**
    * Appends a card of the picked type, named after the new card count.
    * @param item picked card type
    */
+  onAddSingle(): void {
+    const types = this.cardTypes();
+    if (types.length === 1) {
+      const name = this.i18n.t('autoGrading.cards.defaultName', {
+        n: this.store.cards().length + 1,
+      });
+      this.store.addCard(types[0].id, name);
+    }
+  }
+
   onAdd(item: GenericMenuItem): void {
     const name = this.i18n.t('autoGrading.cards.defaultName', {
       n: this.store.cards().length + 1,
     });
     this.store.addCard(item.id, name);
+  }
+
+  onValidate(): void {
+    this.store.markAllTouched();
+    this.store.validateGradingYaml();
+    this.focusFirstInvalid();
+  }
+
+  focusFirstInvalid(): void {
+    setTimeout(() => {
+      const invalid = this.document.querySelector<HTMLElement>(
+        'app-test-cards-section generic-input:not([error=""])[error] input, ' +
+          'app-test-cards-section generic-select:not([error=""])[error] button, ' +
+          'app-test-cards-section generic-select:not([error=""])[error] select, ' +
+          'app-test-cards-section [aria-invalid="true"]',
+      );
+      invalid?.focus();
+    });
   }
 
   /**
