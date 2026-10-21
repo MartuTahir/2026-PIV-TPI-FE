@@ -12,9 +12,11 @@
     {{ 'auth.staffInvitation.continue' | t }}
   </generic-button>
 } @else if (state() === 'loading') {
-  <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
-    {{ 'auth.staffInvitation.loading' | t }}
-  </app-auth-card-head>
+  <generic-page-loading
+    [level]="1"
+    [title]="'auth.staffInvitation.title' | t"
+    [description]="'auth.staffInvitation.loading' | t"
+  />
 } @else if (state() === 'register') {
   <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
     {{ 'auth.staffInvitation.subtitle' | t }}

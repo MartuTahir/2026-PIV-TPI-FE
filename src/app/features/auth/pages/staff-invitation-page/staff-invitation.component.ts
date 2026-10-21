@@ -4,7 +4,13 @@ import { Title } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericInput,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -38,6 +44,7 @@ function passwordsMatch(group: {
     GenericButtonStyle,
     GenericCallout,
     GenericInput,
+    GenericPageLoading,
     TPipe,
     TermsAcceptanceComponent,
   ],

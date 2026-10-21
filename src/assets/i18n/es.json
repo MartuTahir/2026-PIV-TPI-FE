@@ -9095,7 +9095,8 @@
       "emptyTitle": "Sin vencimientos",
       "emptyDescription": "Tus entregas y fechas límite van a aparecer acá.",
       "noMatchTitle": "Sin actividades",
-      "noMatchDescription": "No hay actividades que coincidan con el filtro actual."
+      "noMatchDescription": "No hay actividades que coincidan con el filtro actual.",
+      "clearFilters": "Limpiar filtros"
     }
   },
   "courses": {

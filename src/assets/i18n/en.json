@@ -9095,7 +9095,8 @@
       "emptyTitle": "No deadlines",
       "emptyDescription": "Your submissions and deadlines will show up here.",
       "noMatchTitle": "No activities",
-      "noMatchDescription": "No activities match the current filter."
+      "noMatchDescription": "No activities match the current filter.",
+      "clearFilters": "Clear filters"
     }
   },
   "courses": {
