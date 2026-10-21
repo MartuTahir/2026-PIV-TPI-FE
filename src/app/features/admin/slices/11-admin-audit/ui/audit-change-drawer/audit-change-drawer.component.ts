@@ -174,13 +174,18 @@ export class AuditChangeDrawerComponent {
     ];
   });
 
-  copyTrace(trace: unknown): void {
+  /** Announces "copied" only once the clipboard took the trace; a refused write says nothing. */
+  copyTrace(trace: unknown): Promise<void> {
     if (typeof trace !== 'string' || typeof navigator === 'undefined' || !navigator.clipboard) {
-      return;
+      return Promise.resolve();
     }
-    void navigator.clipboard.writeText(trace);
-    this.copied.set(trace);
-    clearTimeout(this.copiedTimer);
-    this.copiedTimer = setTimeout(() => this.copied.set(null), COPIED_FEEDBACK_MS);
+    return navigator.clipboard.writeText(trace).then(
+      () => {
+        this.copied.set(trace);
+        clearTimeout(this.copiedTimer);
+        this.copiedTimer = setTimeout(() => this.copied.set(null), COPIED_FEEDBACK_MS);
+      },
+      () => undefined,
+    );
   }
 }

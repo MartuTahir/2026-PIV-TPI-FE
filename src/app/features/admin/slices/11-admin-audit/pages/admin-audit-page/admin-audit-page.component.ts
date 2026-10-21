@@ -22,7 +22,7 @@ import {
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
-import { I18nPort } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
@@ -81,6 +81,7 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
+    TPipe,
   ],
   // The page owns the lookup, so the names it has read live as long as the page does.
   providers: [UserLookupService],
@@ -100,6 +101,13 @@ export class AdminAuditPageComponent {
   protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  /** The headers of the loaded table, in its order, so the skeleton has its shape. */
+  readonly skeletonColumns = [
+    'admin.backoffice.audit.table.columns.occurredAt',
+    'admin.backoffice.audit.table.columns.user',
+    'admin.backoffice.audit.table.columns.event',
+    'admin.backoffice.audit.table.columns.resource',
+  ];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;

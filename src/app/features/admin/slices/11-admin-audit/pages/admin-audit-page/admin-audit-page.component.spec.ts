@@ -165,6 +165,21 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
 
+  it('init_firstLoad_showsTheTableShapeAndAnnouncesTheLoad', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN: the skeleton has the four columns of the loaded table, with no native table
+    const headers = Array.from(element().querySelectorAll('.skeleton-head span'), cell =>
+      cell.textContent?.trim(),
+    );
+    expect(headers).toEqual(['Cuándo', 'Usuario', 'Evento', 'Recurso y detalle']);
+    expect(element().querySelector('table')).toBeNull();
+    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Cargando el historial de auditoría…',
+    );
+  });
+
   describe('before/after drawer (S3-15)', () => {
     const change: AuditEntry = {
       ...entry,

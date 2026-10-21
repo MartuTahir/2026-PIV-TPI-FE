@@ -113,7 +113,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
       expect(page.textContent).toContain('Sin traza registrada');
     });
 
-    it('copyButton_click_copiesTheTraceAndAnnouncesIt', () => {
+    it('copyButton_click_copiesTheTraceAndAnnouncesIt', async () => {
       // GIVEN
       vi.useFakeTimers();
       const writeText = stubClipboard();
@@ -122,6 +122,7 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
 
       // WHEN
       button?.click();
+      await Promise.resolve();
       fixture.detectChanges();
 
       // THEN
@@ -130,12 +131,28 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
       expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('Traza copiada');
     });
 
-    it('copyButton_afterTheFeedbackTime_goesBackToCopy', () => {
+    it('copyButton_clipboardRefusesTheWrite_announcesNothing', async () => {
+      // GIVEN
+      const writeText = stubClipboard();
+      writeText.mockRejectedValue(new Error('NotAllowedError'));
+      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
+
+      // WHEN
+      await fixture.componentInstance.copyTrace(TRACEPARENT);
+      fixture.detectChanges();
+
+      // THEN: "copied" is never said for a trace the clipboard did not take
+      expect(fixture.componentInstance.copied()).toBeNull();
+      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
+    });
+
+    it('copyButton_afterTheFeedbackTime_goesBackToCopy', async () => {
       // GIVEN
       vi.useFakeTimers();
       stubClipboard();
       const page = render({ ...CHANGE, correlationId: TRACEPARENT });
       page.querySelector<HTMLButtonElement>('.trace button')?.click();
+      await Promise.resolve();
 
       // WHEN
       vi.advanceTimersByTime(COPIED_FEEDBACK_MS);
