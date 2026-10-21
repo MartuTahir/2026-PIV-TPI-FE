@@ -104,14 +104,19 @@ export class CommunityFeedComponent {
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
-  /** Set by a page change: once the new page is in, focus moves to the top of the results. */
-  private readonly focusResultsOnLoad = signal(false);
+  /**
+   * Set by a page change to the posts that are on screen at that moment. Once a different set is in
+   * and nothing is loading, focus moves to the top of the results. Waiting only for "not loading"
+   * is not enough: right after the click the container has not yet started the request, so that
+   * would focus with the old page still there.
+   */
+  private readonly postsBeforePageChange = signal<readonly FeedCard[] | null>(null);
 
   constructor() {
     effect(() => {
-      if (!this.focusResultsOnLoad() || this.isLoading()) return;
-      this.cards();
-      this.focusResultsOnLoad.set(false);
+      const before = this.postsBeforePageChange();
+      if (before === null || this.isLoading() || this.cards() === before) return;
+      this.postsBeforePageChange.set(null);
       this.results()?.nativeElement.focus({ preventScroll: false });
     });
   }
@@ -121,7 +126,7 @@ export class CommunityFeedComponent {
   }
 
   protected onPageChange(page: number): void {
-    this.focusResultsOnLoad.set(true);
+    this.postsBeforePageChange.set(this.cards());
     this.pageChange.emit(page);
   }
 }

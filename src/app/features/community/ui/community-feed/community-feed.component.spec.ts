@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import {
   GenericPagination,
@@ -261,6 +261,57 @@ describe('CommunityFeedComponent', () => {
       render({ cards: [], total: 0 });
 
       expect(fixture.debugElement.query(By.directive(GenericPagination))).toBeNull();
+    });
+  });
+
+  describe('focus after a page change', () => {
+    const spyOnResultsFocus = (host: HTMLElement): MockInstance<HTMLElement['focus']> =>
+      vi.spyOn(host.querySelector<HTMLElement>('.results')!, 'focus');
+
+    it('does not move while the page it replaces is still on screen', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      // The container has not yet told that it is loading: the old page is all there is.
+      kit(GenericPagination).page.set(1);
+      fixture.detectChanges();
+
+      expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('moves to the top of the results once the new page is in', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      kit(GenericPagination).page.set(1);
+      fixture.componentRef.setInput('isLoading', true);
+      fixture.detectChanges();
+      expect(focus).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('cards', [card('p3'), card('p4')]);
+      fixture.componentRef.setInput('isLoading', false);
+      fixture.detectChanges();
+
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves only once per page change', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      kit(GenericPagination).page.set(1);
+      fixture.componentRef.setInput('cards', [card('p3')]);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('cards', [card('p5')]);
+      fixture.detectChanges();
+
+      expect(focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays put when the posts change without the person turning the page', () => {
+      const focus = spyOnResultsFocus(render({ total: 57 }));
+
+      fixture.componentRef.setInput('cards', [card('p3')]);
+      fixture.detectChanges();
+
+      expect(focus).not.toHaveBeenCalled();
     });
   });
 });
