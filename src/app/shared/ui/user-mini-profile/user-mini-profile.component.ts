@@ -4,9 +4,11 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -33,6 +35,9 @@ function isNotFound(error: unknown): boolean {
   if (error instanceof ApiError) return error.problem.status === 404;
   return error instanceof HttpErrorResponse && error.status === 404;
 }
+
+/** How often the other person's local time is refreshed while the card is open. */
+const CLOCK_INTERVAL_MS = 60_000;
 
 /** What the open card shows. */
 type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
@@ -73,6 +78,10 @@ export class UserMiniProfileComponent {
   /** Name the person is known by on this screen; it names the trigger and the card for assistive tech. */
   readonly name = input.required<string>();
 
+  /** Whether the popover is open; the clock only runs while it is. */
+  protected readonly open = signal(false);
+  private readonly clock = signal(Date.now());
+
   protected readonly state = signal<CardState>('idle');
   protected readonly profile = signal<MiniProfile | null>(null);
   protected readonly bannerFailed = signal(false);
@@ -91,9 +100,9 @@ export class UserMiniProfileComponent {
     return [card.city?.trim(), country].filter(Boolean).join(', ') || null;
   });
 
-  /** The person's current time, read when the card loads (the card is short-lived). */
+  /** The person's current time; it follows the clock below while the card stays open. */
   protected readonly localTime = computed(() =>
-    localTimeIn(this.profile()?.timeZone, this.i18n.locale(), Date.now()),
+    localTimeIn(this.profile()?.timeZone, this.i18n.locale(), this.clock()),
   );
 
   protected readonly workplace = computed(() => {
@@ -110,6 +119,27 @@ export class UserMiniProfileComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+
+    // Ticks only while the card is open and stops when it closes or the component is destroyed.
+    effect(onCleanup => {
+      if (!this.open()) return;
+      this.clock.set(Date.now());
+      const timer = setInterval(() => this.clock.set(Date.now()), CLOCK_INTERVAL_MS);
+      onCleanup(() => clearInterval(timer));
+    });
+
+    // A recycled row can point this component at another person: drop the previous card so it
+    // never shows under the new name, and read the new one if the card is already open.
+    effect(() => {
+      this.userId();
+      untracked(() => {
+        this.request?.unsubscribe();
+        this.profile.set(null);
+        this.bannerFailed.set(false);
+        this.state.set('idle');
+        if (this.open()) this.load();
+      });
+    });
   }
 
   /** Reads the card; a card already on screen stays while the cached copy is checked. */

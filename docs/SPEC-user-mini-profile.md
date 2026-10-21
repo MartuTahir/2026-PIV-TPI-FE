@@ -50,6 +50,8 @@ El servicio vive en `core/services` y no en `features/profile` para que `shared/
 - La tarjeta se pide al abrir, nunca antes: una tabla de 50 filas no hace 50 pedidos.
 - La descripción se corta en 4 líneas con puntos suspensivos; el texto completo está en el perfil público. Así la tarjeta tiene una altura máxima conocida y el popover puede elegir de qué lado abrirse (el estado de carga reserva esa altura: 26 rem, con los datos del perfil incluidos).
 - Para que no se sature, los datos del perfil son una línea corta cada uno y las redes son íconos, no texto. La URL completa queda en el enlace y el nombre de la red en su `aria-label`.
+- La hora local se actualiza cada minuto mientras la tarjeta está abierta y deja de actualizarse al cerrarla.
+- Si el mismo componente pasa a apuntar a otra persona (una fila reutilizada), descarta la tarjeta anterior y, si está abierta, pide la nueva.
 - Los enlaces de redes se dibujan solo si son http(s); cualquier otro esquema (por ejemplo `javascript:`) se descarta.
 
 ## Dónde está integrado
@@ -82,7 +84,7 @@ El servicio vive en `core/services` y no en `features/profile` para que `shared/
 ## Pruebas
 
 - `mini-profile.service.spec.ts`: pide la ruta de esa cuenta, reutiliza la tarjeta fresca, una tarjeta por cuenta, vuelve a pedir cuando vence, y olvida un pedido fallido.
-- `user-mini-profile.component.spec.ts`: nombra el disparador, no pide nada antes de abrir, muestra la tarjeta con el enlace a `/profile/public/{id}`, "no disponible" ante 404 y reintento ante otro error. Con datos del perfil: muestra ubicación, hora local y lugar de trabajo; un enlace por red con su `aria-label`, `target` y `rel`; solo la hora si no hay lugar; omite lo vacío y los esquemas que no son http(s).
+- `user-mini-profile.component.spec.ts`: nombra el disparador, no pide nada antes de abrir, muestra la tarjeta con el enlace a `/profile/public/{id}`, "no disponible" ante 404 y reintento ante otro error y reinicio de la tarjeta cuando cambia el `userId`. Con datos del perfil: muestra ubicación, hora local (que avanza con la tarjeta abierta y se detiene al cerrarla) y lugar de trabajo; un enlace por red con su `aria-label`, `target` y `rel`; solo la hora si no hay lugar; omite lo vacío y los esquemas que no son http(s).
 - `channel-message-item.component.spec.ts`: ofrece la tarjeta desde el nombre ajeno, no cuando falta `authorId` ni en la línea propia.
 - Los specs de la tabla de participantes y de seguimiento siguen verdes.
 

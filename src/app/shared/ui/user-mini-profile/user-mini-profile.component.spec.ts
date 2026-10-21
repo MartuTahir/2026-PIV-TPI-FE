@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../core/i18n/i18n-testing';
 import { MiniProfile } from '../../../core/models/mini-profile.model';
@@ -30,6 +30,18 @@ const CARD: MiniProfile = {
   `,
 })
 class Host {}
+
+@Component({
+  imports: [UserMiniProfileComponent],
+  template: `
+    <app-user-mini-profile [userId]="userId()" name="Ana Torres">
+      <span class="visible-name">Ana Torres</span>
+    </app-user-mini-profile>
+  `,
+})
+class ChangingHost {
+  readonly userId = signal('u-1');
+}
 
 class MiniProfileServiceStub {
   requested: string[] = [];
@@ -173,6 +185,46 @@ describe('UserMiniProfileComponent', () => {
 
       expect(links().map(link => link.getAttribute('href'))).toEqual(['https://github.com/anat']);
     });
+
+    describe('local time', () => {
+      const CORDOBA: MiniProfile = { ...CARD, timeZone: 'America/Argentina/Cordoba' };
+
+      beforeEach(() => {
+        // Only the clock is faked: promises and the popover's own timers stay real.
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        vi.setSystemTime(new Date('2026-10-20T13:59:00Z')); // 10:59 in Córdoba
+      });
+
+      afterEach(() => vi.useRealTimers());
+
+      it('keeps the time moving while the card stays open', async () => {
+        await open();
+        service.response.next(CORDOBA);
+        fixture.detectChanges();
+        expect(panelText()).toContain('10:59');
+
+        // The next tick lands at 14:05Z, which is 11:05 in Córdoba.
+        vi.setSystemTime(new Date('2026-10-20T14:04:00Z'));
+        vi.advanceTimersByTime(60_000);
+        fixture.detectChanges();
+
+        expect(panelText()).toContain('11:05');
+        expect(panelText()).not.toContain('10:59');
+      });
+
+      it('stops the clock when the card closes', async () => {
+        await open();
+        service.response.next(CORDOBA);
+        fixture.detectChanges();
+        expect(vi.getTimerCount()).toBe(1);
+
+        trigger().click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(vi.getTimerCount()).toBe(0);
+      });
+    });
   });
 
   it('says the person is unavailable when the account answers 404', async () => {
@@ -214,5 +266,46 @@ describe('UserMiniProfileComponent', () => {
     fixture.detectChanges();
 
     expect(service.requested).toEqual(['u-1', 'u-1']);
+  });
+
+  describe('when the same component is pointed at another person', () => {
+    let changing: ComponentFixture<ChangingHost>;
+
+    beforeEach(() => {
+      fixture.destroy();
+      changing = TestBed.createComponent(ChangingHost);
+      changing.detectChanges();
+    });
+
+    afterEach(() => changing.destroy());
+
+    const openChanging = async (): Promise<void> => {
+      (changing.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.tpi-popover-trigger')!
+        .click();
+      changing.detectChanges();
+      await changing.whenStable();
+    };
+
+    it('drops the previous card and reads the new person while it is open', async () => {
+      await openChanging();
+      service.response.next(CARD);
+      changing.detectChanges();
+      expect(panelText()).toContain('Ana Torres');
+
+      service.response = new Subject<MiniProfile>();
+      changing.componentInstance.userId.set('u-2');
+      changing.detectChanges();
+
+      expect(service.requested).toEqual(['u-1', 'u-2']);
+      expect(panelText()).not.toContain('Me gusta el backend');
+    });
+
+    it('does not read anyone until the card opens', () => {
+      changing.componentInstance.userId.set('u-2');
+      changing.detectChanges();
+
+      expect(service.requested).toEqual([]);
+    });
   });
 });

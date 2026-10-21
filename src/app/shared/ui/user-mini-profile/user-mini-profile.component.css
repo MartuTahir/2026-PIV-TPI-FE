@@ -92,7 +92,7 @@
 
 .fact generic-icon {
   flex-shrink: 0;
-  margin-top: 0.15em;
+  margin-top: var(--space-1);
 }
 
 .muted {
