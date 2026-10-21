@@ -30,6 +30,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
+import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 
@@ -284,6 +285,15 @@ export class GoalStudentCardComponent {
     const g = this.goal();
     const date = formatGoalDate(g.closesAt, this.i18n.locale());
     if (g.status !== 'OPEN') {
+      // A goal cancelled or funded before its date never closed on that day.
+      const left = goalRemainingMs(g);
+      if (left !== undefined && left > 0) {
+        return this.i18n.t(
+          g.status === 'CANCELLED'
+            ? 'marketplace.goals.student.cancelledEarly'
+            : 'marketplace.goals.student.endedEarly',
+        );
+      }
       return this.i18n.t('marketplace.goals.student.closedAt', { date });
     }
     const label = this.i18n.t('marketplace.goals.student.closesAt', { date });

@@ -205,6 +205,7 @@
     @if (shown().length > pageSize) {
       <div class="pagination">
         <generic-pagination
+          appAnnouncePagination
           [noun]="'accounting.inventory.filters.noun' | t"
           [total]="shown().length"
           [pageSize]="pageSize"

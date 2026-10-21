@@ -30,6 +30,7 @@
     @if (totalPages() > 1) {
       <!-- The backend pages the run: the kit pager only asks for another page. -->
       <generic-pagination
+        appAnnouncePagination
         class="pager"
         [page]="response().page"
         [pageSize]="response().size"

@@ -30,7 +30,6 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
-  GenericModal,
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
@@ -135,7 +134,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
-    GenericModal,
     GenericPageLoading,
     GenericSegmented,
     GenericSpinner,
@@ -314,7 +312,8 @@ export class ProfilePageComponent {
 
   protected readonly revokeConfirmOpen = signal(false);
   protected readonly revoking = signal(false);
-  protected readonly revokeError = signal<string | null>(null);
+  protected readonly photoRemoveConfirmOpen = signal(false);
+  protected readonly bannerRemoveConfirmOpen = signal(false);
   protected readonly passwordOpen = signal(false);
   protected readonly logoutConfirmOpen = signal(false);
 
@@ -901,12 +900,7 @@ export class ProfilePageComponent {
   }
 
   protected requestRevoke(): void {
-    this.revokeError.set(null);
     this.revokeConfirmOpen.set(true);
-  }
-
-  protected cancelRevoke(): void {
-    this.revokeConfirmOpen.set(false);
   }
 
   /**
@@ -919,13 +913,12 @@ export class ProfilePageComponent {
     this.termsService.revokeTerms().subscribe({
       next: () => {
         this.revoking.set(false);
-        this.revokeConfirmOpen.set(false);
         this.authService.clearLocalSession();
         void this.router.navigateByUrl('/login');
       },
       error: () => {
         this.revoking.set(false);
-        this.revokeError.set(this.i18n.t('profile.terms.revokeFailed'));
+        this.toast.error(this.i18n.t('profile.terms.revokeFailed'));
       },
     });
   }

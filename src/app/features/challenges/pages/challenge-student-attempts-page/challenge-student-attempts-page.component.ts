@@ -42,6 +42,7 @@ import {
   StudentInfo,
 } from '../../data-access/student-attempts.models';
 import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 export type AttemptFilterOption =
   'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
@@ -50,6 +51,7 @@ export type AttemptFilterOption =
   selector: 'app-challenge-student-attempts-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericTitle,
     GenericBadge,
     GenericCallout,

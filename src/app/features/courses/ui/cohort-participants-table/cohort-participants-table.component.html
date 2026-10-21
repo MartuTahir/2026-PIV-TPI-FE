@@ -263,6 +263,7 @@
                     [canWithdraw]="canManage(participant)"
                     (toggleEdit)="toggleEditRow(participant)"
                     (withdraw)="onDeactivateClick(participant)"
+                    (reactivate)="onReactivateClick(participant)"
                   />
                 </td>
               }
@@ -275,6 +276,7 @@
     @if (totalPages() > 1) {
       <div class="table-pagination">
         <generic-pagination
+          appAnnouncePagination
           [page]="page()"
           [pageSize]="pageSize()"
           [total]="total()"

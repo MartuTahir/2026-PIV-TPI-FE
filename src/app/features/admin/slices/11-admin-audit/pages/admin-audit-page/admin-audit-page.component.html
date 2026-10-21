@@ -68,7 +68,10 @@
         [entries]="entries()"
         [names]="personNames()"
         [resolving]="userLookup.pending()"
+        (changeRequested)="showChange($event)"
       />
+      <!-- The kit pager summary is plain text, so this hidden line is the only live announcement of
+           the range: it stays outside the pager branch so a page or filter change is always read. -->
       <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
            summary left and the page numbers centred in one row, and stacks them only when its own
@@ -76,6 +79,7 @@
       @if (pagerTotal() > pageSize) {
         <div class="pager-row">
           <generic-pagination
+            appAnnouncePagination
             noun="registros"
             navLabel="Paginación de la auditoría"
             [summaryText]="rangeLabel()"
@@ -89,4 +93,12 @@
       }
     }
   }
+
+  <!-- Before/after of one change (S3-15): a drawer, so the history stays in sight -->
+  <app-audit-change-drawer
+    [entry]="openChange()"
+    [title]="openChangeTitle()"
+    [subtitle]="openChangeSubtitle()"
+    (closed)="closeChange()"
+  />
 </section>

@@ -5,10 +5,12 @@ import {
   AUDIT_CSV_COLUMNS,
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
+  csvSafe,
   formatAuditTimestamp,
   isUuid,
   personIdsOf,
   personLabel,
+  resourceKeyOf,
   resourceOf,
   toAuditExportRow,
 } from './audit-entry.view';
@@ -39,8 +41,28 @@ describe('toAuditExportRow', () => {
       resource: 'PAR-13',
       source: 'backoffice-service',
       trace: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      before: null,
+      after: null,
       detail: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
     });
+  });
+
+  it('toAuditExportRow_entryWithBeforeAndAfter_exportsBothValuesAsStored', () => {
+    // GIVEN
+    const change: AuditEntry = {
+      ...entry,
+      oldValue: { initialLives: 3, max_lives: 3 },
+      newValue: { initialLives: 3, max_lives: 5 },
+    };
+
+    // WHEN
+    const row = toAuditExportRow(change, 'en-US');
+
+    // THEN
+    expect(row.before).toEqual({ initialLives: 3, max_lives: 3 });
+    expect(row.after).toEqual({ initialLives: 3, max_lives: 5 });
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Antes');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.header)).toContain('Después');
   });
 
   it('toAuditExportRow_minimalEntry_usesPlaceholdersAndNullDetail', () => {
@@ -189,7 +211,56 @@ describe('AUDIT_CSV_COLUMNS', () => {
       'Recurso',
       'Origen',
       'Traza',
+      'Antes',
+      'Después',
       'Detalle',
     ]);
+  });
+});
+
+describe('review of Damián (#878)', () => {
+  it('formatAuditTimestamp_withTheSys02Zone_showsTheHourOfThatZone', () => {
+    // GIVEN 15:30 UTC
+    const value = '2026-10-06T15:30:00Z';
+
+    // WHEN
+    const cordoba = formatAuditTimestamp(value, 'es-AR', 'America/Argentina/Cordoba');
+    const utc = formatAuditTimestamp(value, 'es-AR', 'UTC');
+
+    // THEN: the CSV shows the hour the table shows, whatever the browser zone is
+    expect(cordoba).toBe('2026-10-06 12:30:00');
+    expect(utc).toBe('2026-10-06 15:30:00');
+  });
+
+  it('toAuditExportRow_textThatStartsAFormula_isMadeLiteral', () => {
+    // GIVEN texts an ADMIN can type, one of them a spreadsheet formula
+    const change: AuditEntry = { ...entry, oldValue: '=HYPERLINK("http://x")', newValue: '-3' };
+
+    // WHEN
+    const row = toAuditExportRow(change, 'en-US');
+
+    // THEN: the formula is text in the file; a plain negative number stays a number
+    expect(row.before).toBe(`'=HYPERLINK("http://x")`);
+    expect(row.after).toBe('-3');
+  });
+
+  it('csvSafe_anyValue_onlyChangesTextsThatStartAFormula', () => {
+    // GIVEN / WHEN / THEN
+    expect(csvSafe('+1 al total')).toBe("'+1 al total");
+    expect(csvSafe('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(csvSafe('Intentos')).toBe('Intentos');
+    expect(csvSafe('+5')).toBe('+5');
+    expect(csvSafe(5)).toBe(5);
+    expect(csvSafe(null)).toBeNull();
+  });
+
+  it('resourceKeyOf_entryTitledByItsName_answersItsKey', () => {
+    // GIVEN
+    const named: AuditEntry = { ...entry, entityKey: 'PAR-13', summaryLabel: 'Intentos' };
+
+    // WHEN / THEN: the key only when the title is not the key already
+    expect(resourceKeyOf(named)).toBe('PAR-13');
+    expect(resourceKeyOf({ ...named, summaryLabel: null })).toBe('');
+    expect(resourceKeyOf({ ...named, summaryLabel: 'PAR-13' })).toBe('');
   });
 });

@@ -29,6 +29,7 @@ import {
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortGradeBreakdownComponent } from '../../ui/cohort-grade-breakdown/cohort-grade-breakdown.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const VIEW_KEY = 'tpi.view.courses.myAttempts';
 
@@ -36,6 +37,7 @@ const VIEW_KEY = 'tpi.view.courses.myAttempts';
 @Component({
   selector: 'app-cohort-attempts-page',
   imports: [
+    AnnouncePaginationDirective,
     GenericEmptyState,
     GenericButton,
     GenericPagination,
@@ -99,6 +101,7 @@ const VIEW_KEY = 'tpi.view.courses.myAttempts';
       @if (filtered().length > pageSize()) {
         <div class="pagination">
           <generic-pagination
+            appAnnouncePagination
             [page]="page()"
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"

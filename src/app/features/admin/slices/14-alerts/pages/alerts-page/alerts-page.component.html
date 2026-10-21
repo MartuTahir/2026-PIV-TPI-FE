@@ -69,7 +69,6 @@
         <app-active-alerts-list
           [alerts]="alerts()"
           [courseNames]="courses.names()"
-          (resolve)="resolveAlert($event)"
           (notify)="openNotifyModal($event)"
         />
       }

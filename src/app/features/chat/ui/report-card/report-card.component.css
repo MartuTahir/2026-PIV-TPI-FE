@@ -1,0 +1,203 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  text-align: left;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.report-card:hover {
+  border-color: var(--tpi-primary);
+}
+
+.report-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.report-card-user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.report-card-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--tpi-primary);
+  color: var(--tpi-surface);
+  font-weight: 600;
+  font-size: var(--fs-small);
+}
+
+.report-card-author-name {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.report-card-reporter-note {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.report-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.report-card-date {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.report-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.report-card-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.report-card-section-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.report-card-status-indicator {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.report-card-indicator-danger {
+  background: var(--tpi-danger);
+}
+
+.report-card-indicator-warning {
+  background: var(--tpi-warning);
+}
+
+.report-card-reported-section {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--tpi-danger);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--tpi-surface);
+}
+
+.report-card-reported-message {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--tpi-text);
+  font-style: italic;
+}
+
+.report-card-reason-section {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--tpi-warning);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--tpi-surface);
+}
+
+.report-card-reason-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--tpi-text);
+}
+
+.report-card-context {
+  margin-top: 0.5rem;
+}
+
+.report-card-context-toggle-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.report-card-context-body {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+}
+
+.report-card-context-empty {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}
+
+.report-card-context-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px dashed var(--tpi-border);
+}
+
+.report-card-context-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.report-card-context-sender {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.report-card-context-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--tpi-text);
+}
+
+.report-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--tpi-border);
+}

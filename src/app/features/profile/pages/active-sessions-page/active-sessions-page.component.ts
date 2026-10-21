@@ -16,7 +16,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericModal,
+  GenericConfirmModal,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -25,7 +25,6 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
@@ -42,13 +41,12 @@ export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
   standalone: true,
   imports: [
     BackLinkComponent,
-    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericModal,
+    GenericConfirmModal,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -158,13 +156,20 @@ export class ActiveSessionsPageComponent {
     });
   }
 
-  protected closeDialogTitle(): string {
-    return this.i18n.t(
+  protected readonly closeDialogTitle = computed(() =>
+    this.i18n.t(
       this.closeAllRequested()
         ? 'profile.sessions.confirmAllTitle'
         : 'profile.sessions.confirmOneTitle',
-    );
-  }
+    ),
+  );
+
+  protected readonly closeDialogMessage = computed(() => {
+    const selected = this.selectedSession();
+    return selected
+      ? this.i18n.t('profile.sessions.confirmOne', { device: this.sessionLabel(selected) })
+      : this.i18n.t('profile.sessions.confirmAllDescription');
+  });
 
   protected requestClose(session: ActiveSession): void {
     if (session.current || this.closing()) return;
@@ -219,6 +224,8 @@ export class ActiveSessionsPageComponent {
         );
       },
       error: () => {
+        this.selectedSession.set(null);
+        this.closeAllRequested.set(false);
         this.closing.set(false);
         this.toast.error(
           this.i18n.t('profile.sessions.closeErrorTitle'),

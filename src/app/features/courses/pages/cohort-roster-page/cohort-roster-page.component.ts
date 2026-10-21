@@ -28,6 +28,7 @@ import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Container page to consult the official roster of a cohort.
@@ -39,6 +40,7 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
   selector: 'app-cohort-roster-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -165,6 +167,7 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
 
           @if (totalPages() > 1) {
             <generic-pagination
+              appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"

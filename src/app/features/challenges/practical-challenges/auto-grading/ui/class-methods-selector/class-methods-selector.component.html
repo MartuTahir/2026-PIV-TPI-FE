@@ -43,7 +43,9 @@
         </fieldset>
       }
       @if (selectsMethods() && shownMethodsError()) {
-        <p class="class-methods-selector-error" [id]="methodsErrorId">{{ shownMethodsError() }}</p>
+        <p role="status" class="class-methods-selector-error" [id]="methodsErrorId">
+          {{ shownMethodsError() }}
+        </p>
       }
     }
     @default {
