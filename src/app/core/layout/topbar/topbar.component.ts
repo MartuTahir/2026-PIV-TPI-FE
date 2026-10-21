@@ -17,6 +17,7 @@ import { filter, map } from 'rxjs';
 import {
   GenericBadge,
   GenericBreadcrumb,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
   GenericPopover,
@@ -58,6 +59,7 @@ export interface TopbarUser {
     CountBubbleDirective,
     GenericBadge,
     GenericBreadcrumb,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
     GenericPopover,

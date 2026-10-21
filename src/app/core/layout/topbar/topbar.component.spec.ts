@@ -352,7 +352,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    host().querySelector<HTMLButtonElement>('.signout')!.click();
     fixture.detectChanges();
 
     const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
@@ -373,7 +373,7 @@ describe('TopbarComponent', () => {
     fixture.componentInstance.signOut.subscribe(() => signedOut++);
     trigger().click();
     fixture.detectChanges();
-    host().querySelector<HTMLButtonElement>('.menu-item.danger')!.click();
+    host().querySelector<HTMLButtonElement>('.signout')!.click();
     fixture.detectChanges();
 
     host().querySelector<HTMLButtonElement>('generic-confirm-modal button')!.click();

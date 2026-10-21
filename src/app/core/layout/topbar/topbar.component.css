@@ -252,14 +252,9 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.menu-item.danger,
-.menu-item.danger .tpi-icon {
-  color: var(--urgent);
-  font-weight: 600;
-}
-
-.menu-item.danger:hover {
-  background: color-mix(in srgb, var(--accent-danger) 12%, transparent);
+.signout {
+  width: 100%;
+  justify-content: flex-start;
 }
 
 @media (width <= 820px) {
