@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
+import { gatesGuard } from './core/guards/gates.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from './core/routing/authenticated-shell.routes';
 
 /**
