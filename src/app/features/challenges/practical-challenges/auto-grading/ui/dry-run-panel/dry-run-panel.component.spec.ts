@@ -304,4 +304,11 @@ describe('DryRunPanelComponent', () => {
     expect(status?.querySelector('generic-status-icon')).not.toBeNull();
     expect(status?.textContent?.trim()).not.toBe('');
   });
+
+  it('explainsTheDryRunWithAnInfoHintBesideTheSectionTitle', () => {
+    render({});
+
+    const hint = host.querySelector('.dry-run-panel-heading app-help-hint');
+    expect(hint).not.toBeNull();
+  });
 });

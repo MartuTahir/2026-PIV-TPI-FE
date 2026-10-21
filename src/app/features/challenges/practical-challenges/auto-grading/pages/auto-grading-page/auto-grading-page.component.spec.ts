@@ -367,6 +367,22 @@ describe('AutoGradingPageComponent', () => {
     });
   });
 
+  it('explainsTheTimeAndMemoryLimitsWithAnInfoHintEach', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    selectedProfileIdSignal.set('java21-junit');
+    fixture.detectChanges();
+
+    const items = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item'),
+    );
+    expect(items.map(item => item.querySelector('app-help-hint') !== null)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it('puts the help button beside the profile term of the summary, not inside a heading', () => {
     statusSignal.set('loaded');
     profilesSignal.set([SAMPLE_PROFILE]);

@@ -14,6 +14,8 @@ import {
 import { I18nPort } from '../../../../../../core/i18n';
 import { I18nParams } from '../../../../../../core/i18n/i18n.models';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
 import { DryRunResult } from '../../data-access/dry-run/dry-run.models';
 import { DryRunDisabledReason, DryRunPhase } from '../../data-access/dry-run/dry-run.store-slice';
@@ -78,6 +80,7 @@ function validationTarget(field: string | undefined): 'gradingConfig' | 'target'
     GenericStatusIcon,
     GenericText,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +93,7 @@ export class DryRunPanelComponent {
   private readonly panelId = nextPanelId++;
   /** Id of the section title, unique per instance. */
   readonly titleId = `dry-run-panel-${this.panelId}-title`;
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
   /** Id of the disabled reason, which describes the button. */
   readonly reasonId = `dry-run-panel-${this.panelId}-reason`;
 

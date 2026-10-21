@@ -16723,6 +16723,17 @@
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
         "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+      },
+      "limits": {
+        "title": "Límites de ejecución",
+        "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
+        "step2": "Podés elegir hasta el tope que permite el perfil."
+      },
+      "dryRun": {
+        "title": "Probar con la solución modelo",
+        "step1": "Corre tu configuración contra la solución modelo, sin guardar nada ni afectar notas.",
+        "step2": "Es asincrónica: puede tardar hasta un minuto y hay un límite de pruebas por hora en cada desafío.",
+        "step3": "Para publicar, la prueba tiene que dar 100/100 con la configuración actual."
       }
     },
     "timeout": "Límite de tiempo",

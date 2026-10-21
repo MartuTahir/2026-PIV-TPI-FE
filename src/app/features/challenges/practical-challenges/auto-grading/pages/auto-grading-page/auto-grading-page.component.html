@@ -67,6 +67,7 @@
             <div class="auto-grading-summary-item">
               <div class="title-row">
                 <span class="auto-grading-summary-term">{{ 'autoGrading.timeout' | t }}</span>
+                <app-help-hint [topic]="help.limits" />
               </div>
               <p class="auto-grading-summary-value">
                 @let seconds = store.timeoutSec();
@@ -81,6 +82,7 @@
             <div class="auto-grading-summary-item">
               <div class="title-row">
                 <span class="auto-grading-summary-term">{{ 'autoGrading.memory' | t }}</span>
+                <app-help-hint [topic]="help.limits" />
               </div>
               <p class="auto-grading-summary-value">
                 @let megabytes = store.memoryMb();
