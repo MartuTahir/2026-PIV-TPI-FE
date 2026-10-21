@@ -30,7 +30,7 @@
               class="node-title-link"
               variant="link"
               size="sm"
-              [disabled]="opening()"
+              [disabled]="isChallengeLocked(node.id)"
               (click)="openChallenge(node)"
             >
               {{ node.name }}

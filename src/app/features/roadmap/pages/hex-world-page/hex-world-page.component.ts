@@ -192,6 +192,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private challengeAttempts = inject(ChallengeAttemptService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
+  /** The tower button waits, except to come back to the attempt this very tower is creating. */
+  isChallengeLocked(nodeId: string): boolean {
+    return this.challengeAttempts.isLocked(nodeId);
+  }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly document = inject(DOCUMENT);

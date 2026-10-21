@@ -14,7 +14,10 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
-import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
+import {
+  LateAttempt,
+  PracticalLaunchHandoff,
+} from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import {
   StartAttemptRequest,
   StartAttemptResponse,
@@ -97,7 +100,9 @@ function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' |
  * refuses leaves that screen with the reason; a Motor refusal is shown there, with a retry.
  * Leaving the screen never drops the request: the attempt may already exist in the Motor (and
  * have consumed a life), so when it arrives late the student is told and can open it
- * ({@link PracticalLaunchHandoff.lateAttempt}).
+ * ({@link PracticalLaunchHandoff.lateAttempt}). The same goes for an attempt whose navigation the
+ * router refuses or fails: it is handed over (and the pairing-code request armed) only once the
+ * navigation is confirmed, otherwise the late notice keeps it.
  *
  * The student comes from the existing session (`AuthService`), never from a parameter; the gate
  * reads it from the token.
@@ -115,8 +120,13 @@ export class ChallengeAttemptService {
   private readonly _opening = signal(false);
   /** True while the gate + attempt round-trip is in flight, so a double click opens one attempt. */
   readonly opening = this._opening.asReadonly();
-  /** True once the student left the preparing screen: the attempt is then announced, not opened. */
-  private detached = false;
+  /**
+   * True once the student left the preparing screen: the attempt is then announced, not opened.
+   * A signal so the controls can tell a request they may re-enter from one they must not repeat.
+   */
+  private readonly _detached = signal(false);
+  /** Node and student of the round-trip in flight, mirrored from `pending` for the controls. */
+  private readonly pendingTarget = signal<{ nodeId: string; studentId: string } | null>(null);
   /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
   private request: { challengeId: string; payload: StartAttemptRequest } | undefined;
   /**
@@ -132,10 +142,38 @@ export class ChallengeAttemptService {
    */
   private reattaching: Promise<boolean> | null = null;
 
+  /**
+   * Whether the current student may click the node again to return to the attempt that is still
+   * being created for it: they left the preparing screen, and the request in flight is theirs and
+   * names this very node. The click then re-attaches ({@link open}) without a second Motor call.
+   * @param nodeId node whose control asks
+   */
+  canReattach(nodeId: string): boolean {
+    const target = this.pendingTarget();
+    return (
+      this._opening() &&
+      this._detached() &&
+      target !== null &&
+      target.nodeId === nodeId &&
+      target.studentId === this.auth.currentUser()?.id
+    );
+  }
+
+  /**
+   * Whether the control of a node must stay disabled: a round-trip is in flight and clicking
+   * would neither be the one that started it nor re-enter it (a different node, another student,
+   * or the preparing screen is still showing it). Controls bind this, not {@link opening}, so the
+   * student can come back to the node whose attempt is being created.
+   * @param nodeId node whose control asks
+   */
+  isLocked(nodeId: string): boolean {
+    return this._opening() && !this.canReattach(nodeId);
+  }
+
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
     if (this._opening() || this.reattaching) {
-      if (this.detached) this.reattach(command);
+      if (this._detached()) this.reattach(command);
       return;
     }
     const studentId = this.auth.currentUser()?.id;
@@ -144,9 +182,9 @@ export class ChallengeAttemptService {
       return;
     }
     this._opening.set(true);
-    this.detached = false;
+    this._detached.set(false);
     this.request = undefined;
-    this.pending = { command, studentId, challengeId: command.challengeId };
+    this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
     if (practical) {
       // The screen is the answer to the click: it does not wait for the gate.
@@ -181,6 +219,15 @@ export class ChallengeAttemptService {
     );
   }
 
+  private setPending(
+    pending: { command: OpenAttemptCommand; studentId: string; challengeId: string } | undefined,
+  ): void {
+    this.pending = pending;
+    this.pendingTarget.set(
+      pending ? { nodeId: pending.command.nodeId, studentId: pending.studentId } : null,
+    );
+  }
+
   /** Subscribes to a round-trip; it always runs to its end, wherever the student is by then. */
   private run(
     source: Observable<StartAttemptResponse>,
@@ -191,7 +238,7 @@ export class ChallengeAttemptService {
       .pipe(
         finalize(() => {
           this._opening.set(false);
-          this.pending = undefined;
+          this.setPending(undefined);
         }),
       )
       .subscribe({
@@ -224,20 +271,39 @@ export class ChallengeAttemptService {
     attempt: StartAttemptResponse,
     studentId: string,
   ): void {
-    if (this.detached) {
+    const late = {
+      attemptId: attempt.attemptId,
+      queryParams: {
+        desafioId: attempt.challengeId,
+        alumnoId: studentId,
+        ...this.backParams(command),
+      },
+    };
+    if (this._detached()) {
       // The student left while the Motor was creating it: never open it behind their back.
-      this.handoff.announceLate({
-        attemptId: attempt.attemptId,
-        queryParams: {
-          desafioId: attempt.challengeId,
-          alumnoId: studentId,
-          ...this.backParams(command),
-        },
-      });
+      this.handoff.announceLate(late);
       return;
     }
-    this.handoff.finish(attempt.attemptId);
-    void this.navigate(command, attempt, studentId);
+    // The attempt already exists in the Motor and its life is spent: it is only handed over (the
+    // preparing state cleared, the automatic code request armed) once the router confirms the
+    // navigation. Otherwise it stays recoverable through the late notice, like a late attempt.
+    this.navigate(command, attempt, studentId).then(
+      opened => {
+        if (opened && this.auth.currentUser()?.id === studentId) {
+          this.handoff.finish(attempt.attemptId);
+        } else {
+          this.keepAsLate(late);
+        }
+      },
+      () => this.keepAsLate(late),
+    );
+  }
+
+  /** The navigation to a created attempt did not happen: the notice offers it instead. */
+  private keepAsLate(late: LateAttempt): void {
+    // A newer request may already own the preparing state: only clear it when none does.
+    if (!this._opening()) this.handoff.leave();
+    this.handoff.announceLate(late);
   }
 
   /**
@@ -255,12 +321,12 @@ export class ChallengeAttemptService {
         const request = this.request;
         if (this._opening() || !request) return;
         this._opening.set(true);
-        this.pending = { command, studentId, challengeId: request.challengeId };
+        this.setPending({ command, studentId, challengeId: request.challengeId });
         this.handoff.resume();
         this.run(this.startAttempt(request.challengeId, request.payload), command, studentId);
       },
       leave: () => {
-        this.detached = true;
+        this._detached.set(true);
       },
     });
     return this.router.navigate(['/challenges/practical/launch', challengeId], {
@@ -300,11 +366,11 @@ export class ChallengeAttemptService {
       opened => {
         this.reattaching = null;
         if (opened && this.auth.currentUser()?.id === pending.studentId) {
-          this.detached = false;
+          this._detached.set(false);
         } else {
           this.cancelReattach();
         }
-        return opened && !this.detached;
+        return opened && !this._detached();
       },
       () => {
         this.reattaching = null;
@@ -320,13 +386,13 @@ export class ChallengeAttemptService {
    * pending is cleared, because the student is not on it.
    */
   private cancelReattach(): void {
-    this.detached = true;
+    this._detached.set(true);
     this.handoff.leave();
   }
 
   /** The gate named another challenge than the node's own: the screen follows it. */
   private followChallenge(command: OpenAttemptCommand, challengeId: string): void {
-    if (this.detached || challengeId === command.challengeId) return;
+    if (this._detached() || challengeId === command.challengeId) return;
     this.handoff.rebind(challengeId);
     void this.router.navigate(['/challenges/practical/launch', challengeId], {
       queryParams: this.backParams(command),
@@ -336,7 +402,7 @@ export class ChallengeAttemptService {
 
   /** The gate refused: the preparing screen has nothing to wait for, so the student goes back. */
   private leavePreparing(command: OpenAttemptCommand): void {
-    if (this.detached) return;
+    if (this._detached()) return;
     this.handoff.leave();
     if (command.sectionId) {
       void this.router.navigate(['/roadmap/play', command.courseId, command.sectionId], {

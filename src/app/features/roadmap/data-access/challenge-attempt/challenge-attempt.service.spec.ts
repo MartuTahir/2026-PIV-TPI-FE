@@ -600,12 +600,15 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       httpTesting.expectOne('/api/engine-challenge/challenges/chal-2/intentos');
     });
 
-    it('replaces the preparing entry with the attempt and hands over one automatic code request', () => {
+    it('replaces the preparing entry with the attempt and hands over one automatic code request', async () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
       httpTesting
         .expectOne(intentos)
         .flush({ attempt_id: 'att-1', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      // Nothing is handed over until the router confirms the navigation.
+      expect(handoff.consumeCodeRequest('att-1')).toBe(false);
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
 
       expect(navigate).toHaveBeenLastCalledWith(['/challenges/practical/attempts', 'att-1'], {
         queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
@@ -1053,6 +1056,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
         replaceUrl: true,
       });
+      await flushMicrotasks();
       expect(navigate).toHaveBeenCalledTimes(2);
       expect(handoff.lateAttempt()).toBeNull();
       expect(handoff.progress()).toBeNull();
@@ -1134,5 +1138,98 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         expect(service.opening()).toBe(false);
       },
     );
+
+    describe('the navigation to the created attempt', () => {
+      const created = { attempt_id: 'att-nav', challenge_id: 'chal-1', status: 'IN_PROGRESS' };
+      const attemptRoute = ['/challenges/practical/attempts', 'att-nav'];
+
+      /** Opens the node and answers the Motor while the next navigation is held by the test. */
+      function createAttempt(): void {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        navigate.mockClear();
+        const navigation = deferNavigation();
+        navigateGate = navigation;
+        httpTesting.expectOne(intentos).flush(created);
+      }
+      let navigateGate: DeferredNavigation;
+
+      it('hands the attempt over and arms one code request only once the navigation resolves true', async () => {
+        createAttempt();
+
+        expect(navigate).toHaveBeenCalledWith(attemptRoute, expect.anything());
+        // The router has not answered: nothing is consumed yet.
+        expect(handoff.progress()?.phase).toBe('preparing');
+        expect(handoff.consumeCodeRequest('att-nav')).toBe(false);
+
+        navigateGate.settle(true);
+        await flushMicrotasks();
+
+        expect(handoff.progress()).toBeNull();
+        expect(handoff.lateAttempt()).toBeNull();
+        expect(handoff.consumeCodeRequest('att-nav')).toBe(true);
+        expect(handoff.consumeCodeRequest('att-nav')).toBe(false);
+      });
+
+      it.each([
+        ['resolves false', (): void => navigateGate.settle(false)],
+        ['rejects', (): void => navigateGate.reject()],
+      ] as const)(
+        'keeps the attempt recoverable through the late notice when the navigation %s',
+        async (_outcome, refuse) => {
+          createAttempt();
+
+          refuse();
+          await flushMicrotasks();
+
+          // Retained and offered, with the params the attempt page needs; no code request armed.
+          expect(handoff.lateAttempt()).toEqual({
+            attemptId: 'att-nav',
+            queryParams: {
+              desafioId: 'chal-1',
+              alumnoId: 'stu-1',
+              courseId: 'c-1',
+              sectionId: 's-1',
+            },
+          });
+          expect(handoff.progress()).toBeNull();
+          expect(handoff.consumeCodeRequest('att-nav')).toBe(false);
+          // The notice can still open it later, which is what arms the request.
+          const taken = handoff.takeLate('att-nav');
+          expect(taken?.attemptId).toBe('att-nav');
+          expect(handoff.consumeCodeRequest('att-nav')).toBe(true);
+          // No second attempt was created.
+          httpTesting.expectNone(intentos);
+          expect(service.opening()).toBe(false);
+        },
+      );
+    });
+
+    describe('re-entering the node whose attempt is still being created', () => {
+      it('lets only the same node of the same student click again once the screen was left', () => {
+        expect(service.isLocked('n-1')).toBe(false);
+
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        httpTesting.expectOne(intentos);
+
+        // The preparing screen is still showing it: nothing to re-enter, every control waits.
+        expect(service.canReattach('n-1')).toBe(false);
+        expect(service.isLocked('n-1')).toBe(true);
+
+        handoff.leave();
+
+        expect(service.canReattach('n-1')).toBe(true);
+        expect(service.isLocked('n-1')).toBe(false);
+        // A different node would create a second attempt: it stays disabled.
+        expect(service.canReattach('n-2')).toBe(false);
+        expect(service.isLocked('n-2')).toBe(true);
+
+        // Another account never re-enters the previous one's request.
+        currentUserSignal.set({ id: 'stu-2' });
+        expect(service.canReattach('n-1')).toBe(false);
+        expect(service.isLocked('n-1')).toBe(true);
+      });
+    });
   });
 });

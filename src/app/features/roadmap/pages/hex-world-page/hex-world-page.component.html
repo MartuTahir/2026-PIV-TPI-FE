@@ -493,7 +493,7 @@
               variant="primary"
               size="sm"
               class="hud-btn"
-              [disabled]="opening()"
+              [disabled]="isChallengeLocked(nearTower()!.moduleId)"
               (click)="openChallenge(nearTower()!)"
             >
               {{ 'hexWorld.challengeBtn' | t }}
