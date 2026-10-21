@@ -37,6 +37,7 @@ export enum ChallengeType {
   ArchitectureAndMicroservicesModeling = 'ARCHITECTURE_AND_MICROSERVICES_MODELING',
   CodeCompletion = 'CODE_COMPLETION',
   BugHunting = 'BUG_HUNTING',
+  BugFixing = 'BUG_FIXING',
   VirtualPeerCodeReview = 'VIRTUAL_PEER_CODE_REVIEW',
   SokobanCodeGates = 'SOKOBAN_CODE_GATES',
 }
@@ -256,7 +257,28 @@ export interface SubmitResult {
  */
 export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
+  ChallengeType.BugFixing,
 ];
+
+/**
+ * Workspace modalities a professor can create from the challenge form: both are authored as a
+ * Maven project with hidden tests. A bug-fixing challenge ships the code with the bug, and the
+ * backend runs its tests against that code to know which ones the student has to make pass.
+ */
+export const CREATABLE_WORKSPACE_TYPES: readonly ChallengeType[] = [
+  ChallengeType.AlgorithmsWithAutomaticTests,
+  ChallengeType.BugFixing,
+];
+
+/**
+ * Indicates whether a type is one the challenge form can create.
+ * @param value challenge type chosen in the form
+ * @returns whether the type is a creatable workspace type
+ */
+export const isCreatableWorkspaceType = (
+  value: string | null | undefined,
+): value is ChallengeType =>
+  typeof value === 'string' && (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
 /**
  * Indicates whether a challenge type is one the attempt workspace can host.

@@ -23,11 +23,18 @@ export interface EditorSelection {
   readonly end: number;
 }
 
+/** Tone of a marked range; the tag always names what the tone means. */
+export type LineMarkTone = 'warning' | 'success' | 'danger';
+
 /** A range of whole lines marked in the editor, with the tag shown on it. */
 export interface LineMark {
   readonly from: number;
   readonly to: number;
   readonly label: string;
+  /** Color of the range and its tag; `warning` when absent. */
+  readonly tone?: LineMarkTone;
+  /** Whether the tag is drawn on the line; when false the label only shows on hover. */
+  readonly showTag?: boolean;
 }
 
 /** A range of whole lines, from 1. */
@@ -132,6 +139,22 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         border-left: 4px solid var(--tpi-warning);
       }
 
+      :host ::ng-deep .monaco-line-mark.tone-success {
+        background: color-mix(in srgb, var(--tpi-success) 16%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-mark-gutter.tone-success {
+        border-left-color: var(--tpi-success);
+      }
+
+      :host ::ng-deep .monaco-line-mark.tone-danger {
+        background: color-mix(in srgb, var(--tpi-danger) 16%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-mark-gutter.tone-danger {
+        border-left-color: var(--tpi-danger);
+      }
+
       :host ::ng-deep .monaco-line-pending {
         background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
       }
@@ -145,6 +168,14 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         font-weight: 600;
         white-space: nowrap;
         pointer-events: none;
+      }
+
+      :host ::ng-deep .monaco-line-mark-label.tone-success {
+        background: color-mix(in srgb, var(--tpi-success) 30%, var(--tpi-surface));
+      }
+
+      :host ::ng-deep .monaco-line-mark-label.tone-danger {
+        background: color-mix(in srgb, var(--tpi-danger) 30%, var(--tpi-surface));
       }
 
       :host(.pick-lines) ::ng-deep .monaco-editor .margin-view-overlays .line-numbers {
@@ -260,6 +291,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private markTags?: monaco.editor.IEditorDecorationsCollection;
   /** One tag per line mark, at the right edge of its first line. */
   private tagWidgets: monaco.editor.IOverlayWidget[] = [];
+  /** Index of the line mark each tag belongs to: a mark without a tag has no widget. */
+  private tagMarkIndexes: number[] = [];
   private menuWidget?: monaco.editor.IContentWidget;
   private menuPosition: monaco.IPosition | null = null;
 
@@ -377,6 +410,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.markRanges = undefined;
     this.markTags = undefined;
     this.tagWidgets = [];
+    this.tagMarkIndexes = [];
     this.menuWidget = undefined;
     this.editor?.dispose();
     this.editor = monaco.editor.create(host, {
@@ -436,8 +470,9 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         range: new monaco.Range(line(mark.from), 1, line(mark.to), endOf(mark.to)),
         options: {
           isWholeLine: true,
-          className: 'monaco-line-mark',
-          linesDecorationsClassName: 'monaco-line-mark-gutter',
+          className: `monaco-line-mark tone-${mark.tone ?? 'warning'}`,
+          linesDecorationsClassName: `monaco-line-mark-gutter tone-${mark.tone ?? 'warning'}`,
+          hoverMessage: mark.showTag === false ? { value: mark.label } : undefined,
           stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges,
         },
       })),
@@ -465,9 +500,12 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    */
   private drawTags(editor: monaco.editor.IStandaloneCodeEditor, marks: readonly LineMark[]): void {
     this.tagWidgets.forEach(widget => editor.removeOverlayWidget(widget));
-    this.tagWidgets = marks.map((mark, index) => {
+    this.tagMarkIndexes = [];
+    this.tagWidgets = marks.flatMap((mark, index) => {
+      if (mark.showTag === false) return [];
+      this.tagMarkIndexes.push(index);
       const tag = document.createElement('span');
-      tag.className = 'monaco-line-mark-label';
+      tag.className = `monaco-line-mark-label tone-${mark.tone ?? 'warning'}`;
       tag.textContent = mark.label;
       const widget: monaco.editor.IOverlayWidget = {
         getId: () => LINE_MARK_TAG_ID + index,
@@ -475,7 +513,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         getPosition: () => null,
       };
       editor.addOverlayWidget(widget);
-      return widget;
+      return [widget];
     });
     this.layoutTags();
   }
@@ -510,8 +548,9 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     const layout = editor.getLayoutInfo();
     const ranges = this.markRanges?.getRanges() ?? [];
     const marks = this.lineMarks();
-    this.tagWidgets.forEach((widget, index) => {
+    this.tagWidgets.forEach((widget, position) => {
       const tag = widget.getDomNode();
+      const index = this.tagMarkIndexes[position] ?? position;
       const line = Math.min(
         ranges[index]?.startLineNumber ?? marks[index]?.from ?? 1,
         model.getLineCount(),

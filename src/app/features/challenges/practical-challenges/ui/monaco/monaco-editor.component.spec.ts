@@ -260,6 +260,62 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.lineHeight).toBe('20px');
   });
 
+  it('colors a mark and its tag by its tone, warning when it has none', () => {
+    const fixture = create();
+    const classesOf = (): { className: string; linesDecorationsClassName: string }[] =>
+      (
+        ranges.set.mock.lastCall?.[0] as {
+          options: { className: string; linesDecorationsClassName: string };
+        }[]
+      ).map(decoration => decoration.options);
+    expect(classesOf()[0].className).toBe('monaco-line-mark tone-warning');
+
+    fixture.componentRef.setInput('lineMarks', [
+      { from: 1, to: 1, label: 'Pasa', tone: 'success' },
+      { from: 2, to: 3, label: 'Falla', tone: 'danger' },
+    ]);
+    fixture.detectChanges();
+
+    expect(classesOf().map(options => options.className)).toEqual([
+      'monaco-line-mark tone-success',
+      'monaco-line-mark tone-danger',
+    ]);
+    expect(classesOf()[1].linesDecorationsClassName).toBe('monaco-line-mark-gutter tone-danger');
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.className).toBe('monaco-line-mark-label tone-danger');
+    expect(tag.textContent).toBe('Falla');
+  });
+
+  it('draws no tag for a mark without one and keeps each tag on its own mark', () => {
+    const fixture = create();
+    editor.addOverlayWidget.mockClear();
+    tracked = [
+      { startLineNumber: 1, endLineNumber: 1 },
+      { startLineNumber: 3, endLineNumber: 4 },
+    ];
+
+    fixture.componentRef.setInput('lineMarks', [
+      { from: 1, to: 1, label: 'Pasa', tone: 'success', showTag: false },
+      { from: 3, to: 4, label: 'Bug 1' },
+    ]);
+    fixture.detectChanges();
+
+    const decorations = ranges.set.mock.lastCall?.[0] as {
+      options: { hoverMessage?: { value: string } };
+    }[];
+    expect(decorations[0].options.hoverMessage).toEqual({ value: 'Pasa' });
+    expect(decorations[1].options.hoverMessage).toBeUndefined();
+    expect(editor.addOverlayWidget).toHaveBeenCalledTimes(1);
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.textContent).toBe('Bug 1');
+    // It sits on line 3, the first line of its own mark, not on line 1 of the untagged one.
+    expect(tag.style.top).toBe('40px');
+  });
+
   it('zooms the tag with the code and points at the line numbers it picks', () => {
     const fixture = create();
     const tag = (

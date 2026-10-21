@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
+  BugFixBaseline,
   ChallengeContentStatus,
   ChallengeProvisioningHint,
   ChallengeProvisioningStatusResponse,
@@ -62,6 +63,9 @@ export const templateSyncEndpoint = (challengeId: string, message?: string): str
  */
 export const contentStatusEndpoint = (challengeId: string): string =>
   `${challengeEndpoint(challengeId)}/content/status`;
+
+export const bugFixBaselineEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/bug-fix-baseline`;
 
 /**
  * Endpoint that reports the repository provisioning state of a challenge.
@@ -157,6 +161,22 @@ export class ChallengeAuthoringService {
   });
 
   /**
+   * Last run of the hidden tests against the original code of the selected challenge. Only a
+   * bug-fixing challenge has one; a `404` means it was never run (its template was never saved).
+   */
+  readonly bugFixBaseline = this.httpService.resource<BugFixBaseline>(() => {
+    const id = this.challengeId();
+    const isBugFixing =
+      this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
+    return id && isBugFixing
+      ? {
+          url: bugFixBaselineEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  /**
    * Selects the challenge to author. Repeated selections of the same identifier
    * are safe: they resolve to the same single context.
    * @param challengeId challenge identifier, or undefined to clear the selection
@@ -172,6 +192,21 @@ export class ChallengeAuthoringService {
     this.challenge.reload();
     this.templateFiles.reload();
     this.contentStatus.reload();
+    this.bugFixBaseline.reload();
+  }
+
+  /**
+   * Runs the hidden tests against the original code of the selected bug-fixing challenge again,
+   * whatever the state of the last run. Saving the template already requests one by itself; this
+   * is the way out of a run that failed or stayed pending.
+   * @returns the new run, still pending
+   */
+  rerunBugFixBaseline(): Observable<BugFixBaseline> {
+    const id = this.challengeId();
+    if (!id) {
+      return throwError(() => new Error('No challenge selected: call select() first'));
+    }
+    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {});
   }
 
   /**

@@ -56,6 +56,7 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import {
+  CREATABLE_WORKSPACE_TYPES,
   ChallengeType,
   ProgrammingLanguage,
   WorkspaceFileDto,
@@ -88,7 +89,7 @@ import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
-const SUPPORTED_TYPES: readonly ChallengeType[] = [ChallengeType.AlgorithmsWithAutomaticTests];
+const SUPPORTED_TYPES: readonly ChallengeType[] = CREATABLE_WORKSPACE_TYPES;
 
 /**
  * Kind of template file the professor can add. It decides the repository

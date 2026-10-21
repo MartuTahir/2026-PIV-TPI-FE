@@ -382,7 +382,10 @@
       "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "You passed all {{ total }} test cases.",
       "PRACTICAL_FEEDBACK_CASE_FAILED": "Case \"{{ caseName }}\" did not pass.",
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "{{ count }} more cases did not pass either.",
-      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided."
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked."
     },
     "aiEvaluation": {
       "title": "AI-use evaluation",
@@ -496,6 +499,7 @@
       "preparing": "Preparing content…",
       "retry": "Continue to content",
       "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
       "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
@@ -13674,6 +13678,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture and microservices",
       "CODE_COMPLETION": "Code completion",
       "BUG_HUNTING": "Find the bug",
+      "BUG_FIXING": "Fix the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Peer code review",
       "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
@@ -15765,6 +15770,7 @@
       "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
       "CODE_COMPLETION": "Code block completion",
       "BUG_HUNTING": "Find the bug",
+      "BUG_FIXING": "Fix the bug",
       "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation",
       "SOKOBAN_CODE_GATES": "Warehouse — Code Blocks"
     },
@@ -15965,6 +15971,25 @@
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
+    "bugFixBaseline": {
+      "title": {
+        "READY": "The tests detect the bug",
+        "INVALID": "No test detects the bug",
+        "FAILED": "The original code could not be run",
+        "LOAD_FAILED": "The status of the original code could not be read"
+      },
+      "body": {
+        "READY": "{{ passing }} test(s) pass (in green) and {{ failing }} must be fixed by the student (in red).",
+        "INVALID": "Every test passes with the original code: check that it has the bug or add a test that detects it.",
+        "FAILED": "Fix the problem and save, or run the tests again. Detail: {{ reason }}",
+        "LOAD_FAILED": "Check your connection and open the challenge again."
+      },
+      "rerun": "Run the tests again",
+      "running": "Running the tests…",
+      "rerunFailed": "A new run of the original code could not be requested. Try again.",
+      "markFailing": "✗ Detects the bug",
+      "markPassing": "✓ Already passes with the original code"
+    },
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",
     "expandExplorerShort": "Show explorer",

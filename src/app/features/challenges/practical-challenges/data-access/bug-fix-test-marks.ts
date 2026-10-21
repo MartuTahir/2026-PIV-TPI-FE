@@ -1,0 +1,110 @@
+import { BugFixBaseline } from './challenge-authoring.models';
+
+/** Lines of a test method and its outcome, ready to be drawn as an editor line mark. */
+export interface BugFixTestMark {
+  readonly from: number;
+  readonly to: number;
+  readonly label: string;
+  readonly tone: 'danger' | 'success';
+  /** The color says it all on the line: the label only shows on hover. */
+  readonly showTag: false;
+}
+
+/** Tags of the marked test methods: what each color means, so it is never conveyed by color alone. */
+export interface BugFixTestMarkLabels {
+  /** Tag of a test that fails with the original code: it detects the bug. */
+  readonly failing: string;
+  /** Tag of a test that already passes with the original code. */
+  readonly passing: string;
+}
+
+/** A test of the run, as `package.Class#method`. */
+interface TestId {
+  readonly classPath: string;
+  readonly method: string;
+}
+
+/**
+ * Marks, in an open file, the test methods of the last run against the original code: red the
+ * ones that fail there (they detect the bug), green the ones that already pass. A test belongs to
+ * the file when its class path ends the file path; the mark spans the method, from its
+ * annotations to its closing brace. Tests of other files, and methods not found, are skipped.
+ * @param path path of the open file
+ * @param content current content of the open file
+ * @param baseline last run, or null when there is none
+ * @param labels tags of each outcome
+ * @returns the marks of the tests declared in the file
+ */
+export function bugFixTestMarks(
+  path: string | null,
+  content: string,
+  baseline: BugFixBaseline | null,
+  labels: BugFixTestMarkLabels,
+): BugFixTestMark[] {
+  if (!path || !path.endsWith('.java') || !baseline) return [];
+  const lines = content.split(/\r?\n/);
+  const outcomes = [
+    ...baseline.failingTests.map(id => ({ id, tone: 'danger' as const, label: labels.failing })),
+    ...baseline.passingTests.map(id => ({ id, tone: 'success' as const, label: labels.passing })),
+  ];
+  const marks: BugFixTestMark[] = [];
+  for (const outcome of outcomes) {
+    const test = parseTestId(outcome.id);
+    if (!test || !declaredIn(path, test.classPath)) continue;
+    const span = methodSpan(lines, test.method);
+    if (span) marks.push({ ...span, label: outcome.label, tone: outcome.tone, showTag: false });
+  }
+  return marks.sort((first, second) => first.from - second.from);
+}
+
+/**
+ * Reads `package.Class#method`, dropping the parameters JUnit may append (`name()`, `name(int)[1]`)
+ * and the nested class of `Outer$Inner`, which is declared in `Outer.java`.
+ * @param id test id of the run
+ * @returns the class path and the method, or null when the id names no method
+ */
+function parseTestId(id: string): TestId | null {
+  const separator = id.lastIndexOf('#');
+  if (separator <= 0) return null;
+  const method = id.slice(separator + 1).replace(/[([].*$/, '');
+  const className = id.slice(0, separator).split('$')[0];
+  return method ? { classPath: className.replace(/\./g, '/'), method } : null;
+}
+
+function declaredIn(path: string, classPath: string): boolean {
+  const normalized = `/${path.replace(/\\/g, '/')}`;
+  return normalized.endsWith(`/${classPath}.java`);
+}
+
+/**
+ * Finds the lines of a method: its declaration, the annotations right above it and its body up to
+ * the brace that closes it.
+ * @param lines lines of the file
+ * @param method method name
+ * @returns the 1-based span, or null when the method is not declared in the file
+ */
+function methodSpan(lines: readonly string[], method: string): { from: number; to: number } | null {
+  const declaration = new RegExp(`\\b${escapeRegExp(method)}\\s*\\(`);
+  const start = lines.findIndex(line => declaration.test(line) && !/^\s*(\/\/|\*)/.test(line));
+  if (start < 0) return null;
+  let from = start;
+  while (from > 0 && /^\s*@/.test(lines[from - 1])) from -= 1;
+  let depth = 0;
+  let opened = false;
+  for (let index = start; index < lines.length; index += 1) {
+    for (const character of lines[index]) {
+      if (character === '{') {
+        depth += 1;
+        opened = true;
+      } else if (character === '}') {
+        depth -= 1;
+      }
+    }
+    if (opened && depth <= 0) return { from: from + 1, to: index + 1 };
+  }
+  return { from: from + 1, to: start + 1 };
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

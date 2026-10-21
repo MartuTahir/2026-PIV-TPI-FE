@@ -65,7 +65,7 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
-import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { ChallengeType, WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
   CHALLENGE_PROVISIONING_PROBLEM,
@@ -78,6 +78,11 @@ import {
 } from '../../data-access/challenge-authoring.service';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { isInlineType } from '../../data-access/inline-attempt.models';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  bugFixBaselineNotice,
+} from '../../data-access/bug-fix-baseline-notice';
+import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -164,6 +169,24 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               >
                 {{ reason }}
               </generic-text>
+            }
+            @if (isBugFixing()) {
+              <generic-button
+                class="rerun-baseline"
+                variant="ghost"
+                size="md"
+                [disabled]="
+                  rerunningBaseline() || bugFixBaselinePending() || bugFixBaselineNotRun()
+                "
+                (click)="rerunBugFixBaseline()"
+              >
+                {{
+                  (rerunningBaseline() || bugFixBaselinePending()
+                    ? 'practicalAuthoringV2.bugFixBaseline.running'
+                    : 'practicalAuthoringV2.bugFixBaseline.rerun'
+                  ) | t
+                }}
+              </generic-button>
             }
             <generic-button
               variant="ghost"
@@ -438,6 +461,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   [value]="selectedFile()?.content ?? ''"
                   [language]="languageForPath(selectedPath() ?? '')"
                   [readOnly]="!selectedFile() || saving()"
+                  [lineMarks]="bugFixTestMarks()"
                   (valueChange)="editContent($event)"
                 />
               </section>
@@ -787,6 +811,46 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private redirectedChallengeId: string | undefined;
   private reportedFilesError: unknown;
 
+  /** Whether the challenge is a bug-fixing one, whose tests also run against the original code. */
+  readonly isBugFixing = computed(
+    () =>
+      this.service.challenge.hasValue() &&
+      this.service.challenge.value()?.type === ChallengeType.BugFixing,
+  );
+  /** Last run against the original code, read only when the resource holds one. */
+  readonly bugFixBaseline = computed(() =>
+    this.service.bugFixBaseline.hasValue() ? this.service.bugFixBaseline.value() : null,
+  );
+  /** A `404` means the template was never saved, so the original code was never run. */
+  readonly bugFixBaselineNotRun = computed(
+    () => httpStatus(this.service.bugFixBaseline.error()) === 404,
+  );
+  readonly bugFixBaselineLoadFailed = computed(
+    () => !!this.service.bugFixBaseline.error() && !this.bugFixBaselineNotRun(),
+  );
+  readonly rerunningBaseline = signal(false);
+  /** Whether the last run against the original code is still running. */
+  readonly bugFixBaselinePending = computed(() => this.bugFixBaseline()?.status === 'PENDING');
+  /** The run and outcome last told in a toast, so each one is told once. */
+  private announcedBaseline: string | null = null;
+  /**
+   * The test methods of the open file, red when they fail with the original code (they detect the
+   * bug) and green when they already pass. They follow the edits of the file.
+   */
+  readonly bugFixTestMarks = computed(() => {
+    this.i18n.lang();
+    if (!this.isBugFixing()) return [];
+    return bugFixTestMarks(
+      this.selectedPath(),
+      this.selectedFile()?.content ?? '',
+      this.bugFixBaseline(),
+      {
+        failing: this.i18n.t('practicalAuthoringV2.bugFixBaseline.markFailing'),
+        passing: this.i18n.t('practicalAuthoringV2.bugFixBaseline.markPassing'),
+      },
+    );
+  });
+
   readonly challengeTitle = computed(() => {
     const challenge = this.service.challenge.hasValue()
       ? this.service.challenge.value()
@@ -1034,6 +1098,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (!error || error === this.reportedFilesError || httpStatus(error) === 404) return;
       this.reportedFilesError = error;
       untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
+    });
+    // A run against the original code still pending is read again until it ends.
+    effect(onCleanup => {
+      if (!this.isBugFixing() || !this.bugFixBaselinePending()) return;
+      // Each read brings a new run object, so a run still pending schedules the next read too.
+      this.bugFixBaseline();
+      const timer = setTimeout(
+        () => this.service.bugFixBaseline.reload(),
+        BUG_FIX_BASELINE_POLL_MS,
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+    // How the run ended is told once per run and outcome, in a toast.
+    effect(() => {
+      if (!this.isBugFixing()) return;
+      const notice = bugFixBaselineNotice(this.bugFixBaseline(), this.bugFixBaselineLoadFailed());
+      if (!notice || notice.key === this.announcedBaseline) return;
+      this.announcedBaseline = notice.key;
+      untracked(() =>
+        this.toast.show(
+          notice.kind,
+          this.i18n.t(notice.titleKey),
+          this.i18n.t(notice.detailKey, notice.params),
+          notice.kind === 'error' ? 8000 : 6000,
+        ),
+      );
     });
     // An inline challenge (bug hunting, code completion) is authored with its
     // answer key editor, which lives on the setup page, not as loose files.
@@ -1338,6 +1428,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
     this.saveError.set('');
   }
+  /**
+   * Runs the hidden tests against the original code of a bug-fixing challenge again, and reads
+   * the new run so the panel follows it until it ends.
+   */
+  rerunBugFixBaseline(): void {
+    if (this.rerunningBaseline()) return;
+    this.rerunningBaseline.set(true);
+    this.service.rerunBugFixBaseline().subscribe({
+      next: () => {
+        this.rerunningBaseline.set(false);
+        this.service.bugFixBaseline.reload();
+      },
+      error: () => {
+        this.rerunningBaseline.set(false);
+        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
+      },
+    });
+  }
   save(): void {
     if (!this.canSave()) return;
     this.saving.set(true);
@@ -1358,6 +1466,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.clearDraft();
           this.filesResource.reload();
           this.service.contentStatus.reload();
+          // Each save of a bug-fixing template runs its tests against the original code again.
+          this.service.bugFixBaseline.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
         },

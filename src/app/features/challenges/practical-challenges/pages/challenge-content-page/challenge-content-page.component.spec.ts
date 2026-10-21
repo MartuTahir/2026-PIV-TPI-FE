@@ -1148,7 +1148,7 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('only lists algorithms with automatic tests in the type selector', () => {
+  it('only lists the creatable workspace types in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
@@ -1156,7 +1156,10 @@ describe('ChallengeContentPageComponent', () => {
     );
     const refactoring = options.find(option => option.value === 'REFACTORING');
     expect(refactoring).toBeUndefined();
-    expect(options.map(option => option.value)).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(options.map(option => option.value)).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_FIXING',
+    ]);
   });
 
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {

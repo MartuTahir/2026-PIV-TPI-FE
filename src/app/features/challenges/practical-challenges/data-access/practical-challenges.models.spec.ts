@@ -5,7 +5,9 @@ import {
   CorrectionReason,
   EvaluationStatus,
   EvaluationVerdict,
+  CREATABLE_WORKSPACE_TYPES,
   SUPPORTED_PRACTICAL_MODALITIES,
+  isCreatableWorkspaceType,
   isSupportedModality,
 } from './practical-challenges.models';
 
@@ -18,9 +20,27 @@ describe('Practical challenge models', () => {
       'ARCHITECTURE_AND_MICROSERVICES_MODELING',
       'CODE_COMPLETION',
       'BUG_HUNTING',
+      'BUG_FIXING',
       'VIRTUAL_PEER_CODE_REVIEW',
       'SOKOBAN_CODE_GATES',
     ]);
+  });
+
+  describe('isCreatableWorkspaceType', () => {
+    it('accepts the workspace types the challenge form creates', () => {
+      expect(CREATABLE_WORKSPACE_TYPES).toEqual([
+        ChallengeType.AlgorithmsWithAutomaticTests,
+        ChallengeType.BugFixing,
+      ]);
+      expect(isCreatableWorkspaceType('BUG_FIXING')).toBe(true);
+      expect(isCreatableWorkspaceType('ALGORITHMS_WITH_AUTOMATIC_TESTS')).toBe(true);
+    });
+
+    it('rejects the inline types, the types without a flow and missing values', () => {
+      expect(isCreatableWorkspaceType('BUG_HUNTING')).toBe(false);
+      expect(isCreatableWorkspaceType('REFACTORING')).toBe(false);
+      expect(isCreatableWorkspaceType(undefined)).toBe(false);
+    });
   });
 
   it('has an end-user label for every modality', () => {
@@ -33,6 +53,7 @@ describe('Practical challenge models', () => {
     it('accepts a modality the workspace can host', () => {
       expect(SUPPORTED_PRACTICAL_MODALITIES).toContain(ChallengeType.AlgorithmsWithAutomaticTests);
       expect(isSupportedModality(ChallengeType.AlgorithmsWithAutomaticTests)).toBe(true);
+      expect(isSupportedModality(ChallengeType.BugFixing)).toBe(true);
     });
 
     it('rejects a known modality that is not hostable yet', () => {

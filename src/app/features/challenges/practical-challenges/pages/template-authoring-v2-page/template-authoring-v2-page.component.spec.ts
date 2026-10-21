@@ -71,7 +71,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
   const RETURN_URL = '/courses/12/sections/34';
   const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
-  const toast = { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+  const toast = {
+    info: vi.fn(),
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+    show: vi.fn(),
+  };
   const canConfigureAutoGrading = signal(true);
   const permissionsStub = {
     can: vi.fn((cap: string) =>
@@ -179,6 +185,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
+    bugFixBaseline: resource(),
+    rerunBugFixBaseline: vi.fn((): Observable<unknown> => of({ status: 'PENDING' })),
     select: vi.fn(),
     reload: vi.fn(),
     templateSource: (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY',
@@ -257,6 +265,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.challenge = resource();
     api.templateFiles = resource();
     api.contentStatus = resource();
+    api.bugFixBaseline = resource();
+    api.rerunBugFixBaseline.mockClear();
+    toast.error.mockClear();
+    toast.show.mockClear();
     api.syncTemplate.mockClear();
     api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
@@ -667,6 +679,189 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector('.sr-status')?.textContent).toContain(
       'No se pudieron guardar los cambios',
     );
+  });
+
+  describe('run of the tests against the original code (bug fixing)', () => {
+    const renderBugFixing = (files = [{ path: 'Main.java', content: 'class Main {}' }]): void => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, type: 'BUG_FIXING' });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => files;
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+    };
+    const givenRun = (run: Record<string, unknown>): void => {
+      api.bugFixBaseline.hasValue = (): boolean => true;
+      api.bugFixBaseline.value = (): unknown => ({
+        baselineId: 'run-1',
+        failingTests: [],
+        passingTests: [],
+        reason: null,
+        ...run,
+      });
+    };
+    const rerunButton = (): HTMLButtonElement | undefined =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.rerun-baseline button',
+      ) ?? undefined;
+
+    it('tells nothing and offers no new run for an algorithms challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+      expect(fixture.componentInstance.isBugFixing()).toBe(false);
+      expect(rerunButton()).toBeUndefined();
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('tells in a toast, once, how many tests pass and how many the student must fix', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({
+        status: 'READY',
+        failingTests: ['CalcTest#divides', 'CalcTest#averages', 'CalcTest#mins'],
+        passingTests: ['CalcTest#adds'],
+      });
+      renderBugFixing();
+      fixture.detectChanges();
+
+      expect(toast.show).toHaveBeenCalledTimes(1);
+      expect(toast.show).toHaveBeenCalledWith(
+        'success',
+        'Los tests detectan el bug',
+        '1 test/s pasan exitosamente (en verde) y 3 deben ser corregidos por el alumno (en rojo).',
+        6000,
+      );
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-callout.baseline'),
+      ).toBeNull();
+    });
+
+    it('warns when no test detects the bug', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'INVALID', passingTests: ['CalcTest#adds'] });
+      renderBugFixing();
+
+      const [kind, title, detail, timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
+      expect([kind, title, timeout]).toEqual(['warning', 'Ningún test detecta el bug', 6000]);
+      expect(String(detail)).toContain('Todos los tests pasan con el código original');
+    });
+
+    it('tells nothing while the run is pending and reads it again until it ends', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'PENDING' });
+        renderBugFixing();
+
+        expect(toast.show).not.toHaveBeenCalled();
+        expect(rerunButton()?.disabled).toBe(true);
+        expect(rerunButton()?.textContent).toContain('Corriendo los tests');
+        vi.advanceTimersByTime(4000);
+        expect(api.bugFixBaseline.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reads a 404 as a run never requested: no toast and no new run', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.bugFixBaseline.error = (): unknown => ({ status: 404 });
+      renderBugFixing();
+
+      expect(fixture.componentInstance.bugFixBaselineNotRun()).toBe(true);
+      expect(fixture.componentInstance.bugFixBaselineLoadFailed()).toBe(false);
+      expect(toast.show).not.toHaveBeenCalled();
+      expect(rerunButton()?.disabled).toBe(true);
+    });
+
+    it('reports any other read failure in an error toast', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.bugFixBaseline.error = (): unknown => ({ status: 503 });
+      renderBugFixing();
+
+      expect(fixture.componentInstance.bugFixBaselineLoadFailed()).toBe(true);
+      const [kind, title, , timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
+      expect([kind, title, timeout]).toEqual([
+        'error',
+        'No se pudo leer el estado del código original',
+        8000,
+      ]);
+    });
+
+    it('marks in the editor the tests of the open file, red the ones that detect the bug', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({
+        status: 'READY',
+        failingTests: ['ar.edu.utn.hidden.MainTest#maxOfNegativeValues'],
+        passingTests: ['ar.edu.utn.hidden.MainTest#sumAddsEveryValue'],
+      });
+      const testPath = 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java';
+      renderBugFixing([
+        { path: 'Main.java', content: 'class Main {}' },
+        {
+          path: testPath,
+          content: [
+            'class MainTest {',
+            '  @Test',
+            '  void sumAddsEveryValue() {',
+            '  }',
+            '  @Test',
+            '  void maxOfNegativeValues() {',
+            '  }',
+            '}',
+          ].join('\n'),
+        },
+      ]);
+      expect(fixture.componentInstance.bugFixTestMarks()).toEqual([]);
+
+      fixture.componentInstance.selectedPath.set(testPath);
+
+      expect(fixture.componentInstance.bugFixTestMarks()).toEqual([
+        {
+          from: 2,
+          to: 4,
+          label: '✓ Ya pasa con el código original',
+          tone: 'success',
+          showTag: false,
+        },
+        { from: 5, to: 7, label: '✗ Detecta el bug', tone: 'danger', showTag: false },
+      ]);
+    });
+
+    it('reads the run again after each save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderBugFixing();
+
+      fixture.componentInstance.editContent('class Main { int fixed; }');
+      fixture.componentInstance.save();
+
+      expect(api.bugFixBaseline.reload).toHaveBeenCalled();
+    });
+
+    it('runs the original code again from the header and reads the new run', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
+      renderBugFixing();
+
+      rerunButton()?.click();
+
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledTimes(1);
+      expect(api.bugFixBaseline.reload).toHaveBeenCalled();
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
+
+    it('tells the professor when a new run could not be requested', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
+      renderBugFixing();
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo pedir una nueva corrida del código original. Volvé a intentar.',
+      );
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
   });
 
   it('stays in the editor after successive saves when a return URL is present', () => {

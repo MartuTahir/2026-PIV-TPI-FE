@@ -39,6 +39,29 @@ export interface ChallengeContentStatus {
 }
 
 /**
+ * State of the run of the hidden tests against the original, buggy code of a bug-fixing
+ * challenge. Attempts open only when it is `READY`.
+ */
+export type BugFixBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
+
+/**
+ * Last run of the hidden tests against the original code of a bug-fixing challenge
+ * (`GET /challenges/{id}/bug-fix-baseline`). The tests that fail there are the ones the
+ * student has to make pass. Wire keys are snake_case; the case-converter interceptor maps them.
+ */
+export interface BugFixBaseline {
+  readonly baselineId: string;
+  readonly status: BugFixBaselineStatus;
+  readonly templateCommitSha: string;
+  readonly testsCommitSha: string | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/**
  * Lifecycle of the GitHub repository behind a challenge (contract C2). The
  * backend only reports it when asynchronous provisioning is enabled; a missing
  * value always means `READY`, so every consumer treats absence as READY.
