@@ -50,6 +50,13 @@ const IN_COURSE = [
   QUIET_MY_COURSES,
 ];
 
+/** Visible label of a column header, without the decorative sort icon of its sort button. */
+function headerLabel(th: Element): string {
+  const copy = th.cloneNode(true) as Element;
+  copy.querySelectorAll('.sort-icon').forEach(icon => icon.remove());
+  return copy.textContent?.trim() ?? '';
+}
+
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   return {
     studentId: `s${position}`,
@@ -197,7 +204,7 @@ describe('RankingPageComponent', () => {
       cutoffs: null,
       totalEnrolled: 30,
     });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(headers).toEqual([
       '#',
@@ -250,7 +257,7 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
     expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
@@ -375,7 +382,7 @@ describe('RankingPageComponent', () => {
   it('shows no zones, no state column and says why, with fewer than 10 enrolled', () => {
     const rows = [row(1), row(2), row(3)];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(el.querySelectorAll('tr.zone').length).toBe(0);
     expect(headers).not.toContain('Estado');
@@ -698,12 +705,13 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     ]);
 
     // Each course is a card: its title and its "view ranking" CTA, linking to the course.
+    // Without start dates the default sort (newest first) falls back to the name, ascending.
     const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
-    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-1', '/ranking/c-2']);
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
     const titles = [...el.querySelectorAll('.course-pick .course-card-title')].map(t =>
       t.textContent?.trim(),
     );
-    expect(titles).toEqual(['Programación IV', 'Programación III']);
+    expect(titles).toEqual(['Programación III', 'Programación IV']);
     expect(getRanking).not.toHaveBeenCalled();
   });
 
@@ -1089,6 +1097,15 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
   });
 
   describe('order mode: SCORE vs XP (T-45.11)', () => {
+    // The column headers only exist in the table; the page defaults to the cards view.
+    beforeEach(() => {
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+    });
+
+    afterEach(() => {
+      localStorage.removeItem('tpi.view.ranking.list');
+    });
+
     it('shows XP mode by default in order chip, column header, and cells', () => {
       const el = create({
         ...staffOf(2),
@@ -1097,7 +1114,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       });
 
       expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: XP');
-      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      const ths = Array.from(el.querySelectorAll('table th')).map(headerLabel);
       expect(ths).toContain('XP');
       expect(ths).not.toContain('Nota');
     });
@@ -1118,7 +1135,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
       const el = create(staffView);
 
       expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: Notas');
-      const ths = Array.from(el.querySelectorAll('table th')).map(t => t.textContent?.trim());
+      const ths = Array.from(el.querySelectorAll('table th')).map(headerLabel);
       expect(ths).toContain('Nota');
       expect(ths).not.toContain('XP');
 

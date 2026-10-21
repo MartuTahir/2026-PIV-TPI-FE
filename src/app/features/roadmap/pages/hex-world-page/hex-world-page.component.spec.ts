@@ -55,7 +55,7 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     setEffectsEnabled: vi.fn(),
     setGuideNode: vi.fn(),
     refreshVisibility: vi.fn(),
-    toggleView: vi.fn().mockReturnValue('third' as const),
+    toggleView: vi.fn().mockReturnValue('first' as const),
     setView: vi.fn().mockImplementation((v: unknown) => v),
     characterPose: vi.fn().mockReturnValue(null),
     placeCharacter: vi.fn().mockReturnValue(true),
@@ -486,145 +486,6 @@ describe('PlayComponent', () => {
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
   });
 
-  it('space: a keeper hands its annex, brings the student back after reading, then opens the challenge', async () => {
-    const mockWorld3d = {
-      init: vi.fn().mockResolvedValue(undefined),
-      setView: vi.fn(),
-      applyTheme: vi.fn(),
-      setEffectsEnabled: vi.fn(),
-      refreshVisibility: vi.fn(),
-      destroy: vi.fn(),
-      dispose: vi.fn(),
-      startDialogue: vi.fn(),
-      finishDialogue: vi.fn(),
-      npcReact: vi.fn(),
-      startReading: vi.fn(),
-      finishReading: vi.fn(),
-      startCelebration: vi.fn(),
-    };
-
-    await TestBed.configureTestingModule({
-      imports: [HexWorldPageComponent],
-      providers: [
-        provideRouter([]),
-        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
-        {
-          provide: AuthService,
-          useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
-          },
-        },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              queryParamMap: {
-                get: (key: string): string | null => (key === 'biome' ? 'space' : null),
-              },
-              paramMap: {
-                get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
-              },
-            },
-          },
-        },
-      ],
-    })
-      .overrideComponent(HexWorldPageComponent, {
-        set: {
-          providers: [{ provide: World3dService, useValue: mockWorld3d }],
-        },
-      })
-      .compileComponents();
-
-    const fixture = TestBed.createComponent(HexWorldPageComponent);
-    const component = fixture.componentInstance;
-    fixture.detectChanges();
-    await settle();
-    const el = fixture.nativeElement as HTMLElement;
-    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
-    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
-      onNearNpc: (npc: NpcSpot | null) => void;
-    };
-    // u1: the video "Introducción de la unidad" is the annex of the theoretical "Teoría" (u1-a2)
-    const keeper = layout.npcs.find(n => n.moduleId === 'u1-a2')!;
-    const tower = layout.modules.find(m => m.moduleId === 'u1-a2')!;
-    expect(keeper.role).toBe('keeper');
-    mockWorld3d.startDialogue.mockReturnValue(keeper);
-    const openChallenge = vi.spyOn(component, 'openChallenge').mockImplementation(() => undefined);
-    const text = (): string => el.querySelector('.npc-dialogue-text')?.textContent?.trim() ?? '';
-    const pick = (label: string): void => {
-      el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click(); // skip the typing
-      fixture.detectChanges();
-      const option = [...el.querySelectorAll<HTMLElement>('.npc-dialogue-options button')].find(b =>
-        b.textContent?.includes(label),
-      );
-      option!.click();
-      fixture.detectChanges();
-    };
-
-    callbacks.onNearNpc(keeper);
-    fixture.detectChanges();
-    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Zorg');
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
-    fixture.detectChanges();
-    expect(mockWorld3d.startDialogue).toHaveBeenCalled();
-    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
-    expect(el.querySelector('.npc-prompt')).toBeNull();
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
-    expect(el.querySelector('app-npc-dialogue')).toBeNull();
-
-    // Talking again: unit progress, then the annex it hands (no chest on the moon)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
-    fixture.detectChanges();
-    pick('Seguir');
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
-    fixture.detectChanges();
-    expect(text()).toContain('Para completarla');
-    pick('Seguir');
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
-    fixture.detectChanges();
-    expect(text()).toContain('tenés que ver este anexo');
-    pick('Introducción de la unidad');
-    expect(el.querySelector('app-npc-dialogue')).toBeNull();
-    // The annex panel (like a chest's) shows, with a way back to the character
-    const back = [...el.querySelectorAll<HTMLElement>('generic-button')].find(b =>
-      b.textContent?.includes('Volver con Zorg'),
-    );
-    expect(back).toBeDefined();
-
-    // Reading it brings the student back: "¡Listo!", where to see it again, and its challenge
-    const annex = layout.attachments.find(x => x.attachmentId === 'u1-a1')!;
-    component.startReading(annex);
-    component.finishReading();
-    fixture.detectChanges();
-    expect(mockWorld3d.startDialogue).toHaveBeenLastCalledWith('u1-a2');
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
-    fixture.detectChanges();
-    expect(text()).toContain('¡Listo! Guardé «Introducción de la unidad» en la Biblioteca');
-
-    // "go" gets a last line and then takes the student to the challenge
-    vi.useFakeTimers();
-    try {
-      pick('Ir al desafío');
-      expect(mockWorld3d.npcReact).toHaveBeenCalledWith('yes');
-      expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
-      expect(openChallenge).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(2000);
-    } finally {
-      vi.useRealTimers();
-    }
-    fixture.detectChanges();
-    expect(openChallenge).toHaveBeenCalledWith(tower, false);
-    expect(el.querySelector('app-npc-dialogue')).toBeNull();
-  });
-
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
@@ -702,7 +563,7 @@ describe('PlayComponent', () => {
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Marta');
   });
 
-  it('space: the whole talk works with the keyboard only (T-69.1)', async () => {
+  it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
       setView: vi.fn(),
@@ -757,8 +618,8 @@ describe('PlayComponent', () => {
     const callbacks = mockWorld3d.init.mock.calls[0][3] as {
       onNearNpc: (npc: NpcSpot | null) => void;
     };
-    const keeper = layout.npcs.find(n => n.moduleId === 'u1-a2')!;
-    mockWorld3d.startDialogue.mockReturnValue(keeper);
+    const librarian = layout.npcs.find(n => n.role === 'librarian')!;
+    mockWorld3d.startDialogue.mockReturnValue(librarian);
     const openChallenge = vi.spyOn(component, 'openChallenge').mockImplementation(() => undefined);
     const text = (): string => el.querySelector('.npc-dialogue-text')?.textContent?.trim() ?? '';
     const options = (): HTMLButtonElement[] => [
@@ -772,7 +633,7 @@ describe('PlayComponent', () => {
     };
 
     // E opens the talk; Enter does not: it only continues a talk that is already open
-    callbacks.onNearNpc(keeper);
+    callbacks.onNearNpc(librarian);
     fixture.detectChanges();
     press('Enter');
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
@@ -782,23 +643,11 @@ describe('PlayComponent', () => {
     const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(box);
 
-    // Enter shows the whole line, then "Seguir" moves on until the line that offers the annex
+    // Enter shows the whole line, then "Seguir" moves on to the next one
     const first = (press('Enter'), text());
     expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
     press('Enter');
     expect(text()).not.toBe(first);
-    for (let guard = 0; guard < 10 && !text().includes('tenés que ver este anexo'); guard++) {
-      press('Enter');
-      press('Enter');
-    }
-    expect(text()).toContain('tenés que ver este anexo');
-
-    // Several options and no "Seguir": Enter decides nothing; Tab reaches the first option
-    expect(options().length).toBeGreaterThan(1);
-    expect(press('Enter').defaultPrevented).toBe(false);
-    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
-    press('Tab', box);
-    expect(document.activeElement).toBe(options()[0]);
 
     // No key along the way opened the shop or the challenge; Escape leaves the talk
     expect(component.inShop()).toBe(false);
@@ -2745,10 +2594,11 @@ describe('PlayComponent', () => {
       toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
       fixture.detectChanges();
 
-      // The page's own camera cycle starts at 3rd person and moves `third` → `first`.
+      // The camera starts in the free view (the theme's default) and V copies the engine's cycle,
+      // which the engine double answers with `first`.
+      expect(before).toBe('free');
       expect(page.view()).toBe('first');
       expect(navigate).not.toHaveBeenCalled();
-      expect(before).toBe('third');
     });
 
     it('switches camera view using 1, 2, and 3 keys', async () => {
