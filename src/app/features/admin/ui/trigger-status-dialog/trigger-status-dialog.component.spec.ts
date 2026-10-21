@@ -59,7 +59,7 @@ describe('TriggerStatusDialogComponent', () => {
       expect(component.isDeactivating()).toBe(true);
       expect(component.targetStatus()).toBe('INACTIVO');
       expect(compiled.querySelector('generic-modal h2')?.textContent).toContain(
-        'Pausar Disparador',
+        '¿Pausar el disparador?',
       );
     });
 
@@ -143,7 +143,7 @@ describe('TriggerStatusDialogComponent', () => {
       expect(component.isDeactivating()).toBe(false);
       expect(component.targetStatus()).toBe('ACTIVO');
       expect(compiled.querySelector('generic-modal h2')?.textContent).toContain(
-        'Activar Disparador',
+        '¿Activar el disparador?',
       );
     });
   });
@@ -159,7 +159,7 @@ describe('TriggerStatusDialogComponent', () => {
       const dialog = compiled.querySelector('generic-modal [role="dialog"]');
       expect(dialog).not.toBeNull();
       expect(dialog?.getAttribute('aria-modal')).toBe('true');
-      expect(dialog?.getAttribute('aria-label')).toBe('Pausar Disparador');
+      expect(dialog?.getAttribute('aria-label')).toBe('¿Pausar el disparador?');
     });
 
     it('associates textarea with required and aria-invalid upon error', () => {

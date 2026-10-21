@@ -5110,6 +5110,27 @@
     "authorUnavailable": "Author unavailable right now"
   },
   "admin": {
+    "triggers": {
+      "statusDialog": {
+        "titleDeactivate": "Pause the trigger?",
+        "titleActivate": "Activate the trigger?",
+        "close": "Close status change dialog",
+        "triggerLabel": "Trigger:",
+        "transitionLabel": "Status change:",
+        "blockedTitle": "Operation not allowed",
+        "blockedBody": "This trigger is required by system policy and cannot be deactivated.",
+        "reasonLabel": "Reason for the status change (Audit)",
+        "reasonPlaceholder": "Describe why this trigger is being activated or deactivated...",
+        "reasonRequired": "The reason for the status change is required for auditing.",
+        "cancel": "Cancel",
+        "blockedAction": "Action disabled: trigger required by the system",
+        "confirmDeactivateAria": "Confirm trigger deactivation",
+        "confirmActivateAria": "Confirm trigger activation",
+        "processing": "Processing...",
+        "confirmDeactivate": "Confirm deactivation",
+        "confirmActivate": "Confirm activation"
+      }
+    },
     "alerts": { "thresholdsCaption": "Configured alert thresholds" },
     "reportBuilder": {
       "rowsNoun": "rows",
