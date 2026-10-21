@@ -18,18 +18,11 @@
   gap: var(--space-3) var(--space-5);
 }
 
+/* Page heading in the UI font in every appearance: the pixel font competed with the cards. */
 h1 {
   margin: 0;
   color: var(--text-primary);
-  font-family: var(--font-retro);
-
-  /* Mock page heading: the kit's h1 tokens. */
-  font-size: var(--fs-h1-px);
-  line-height: 1.55;
-  letter-spacing: 0.02em;
-}
-
-:host-context([data-appearance='sober']) h1 {
+  font-family: var(--font-ui);
   font-size: var(--fs-h1);
   line-height: 1.15;
 }

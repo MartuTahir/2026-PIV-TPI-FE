@@ -44,7 +44,7 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
       accent color, secondary meta line, progress bar removed or reduced to a thin
       neutral stroke, secondary CTA, whole card clickable with visible hover/focus.
       Route: delegated writer.
-- [ ] T4 — Page: heading in the UI font (no pixel font), lighter scope/view controls,
+- [x] T4 — Page: heading in the UI font (no pixel font), lighter scope/view controls,
       single accent color for actions.
       Route: delegated writer.
 
@@ -95,6 +95,18 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
   GREEN 68/68 (card, page and `core/i18n` specs incl. `dictionaries.spec.ts`); `check:fast` OK.
   Previous commit: T2 `7c965b1bd`.
 
+- T4 (route: delegated writer): `h1` uses `--font-ui` and `--fs-h1` (22/24px in the kit, not
+  28px: no larger heading token exists) in every appearance; the retro rule and its sober override
+  are gone. `generic-segmented` gets the kit `size="sm"` (26px, `--fs-micro`), close to the compact
+  `generic-view-toggle` (already the default `compact` size). The two empty-state links went from
+  `gold` to `primary` (standard: empty-state action `primary sm`; one accent for actions). Kit gap:
+  neither `GenericSegmented` nor `GenericViewToggle` has an input for a soft/tonal selected state
+  (selected is a solid `--accent-primary-fill`), so it stays as is — needs ui-kit issue (not
+  opened). Checks: RED 2 specs failed (computed `font-family` was `var(--font-retro)`, segmented
+  size `md`); GREEN 52/52 on the card and page specs; `check:fast` OK. Previous commit: T3
+  `e7e5e15fb`.
+
 ## Next step
 
-T4.
+Visual check in the running app (`npm run dev`): row alignment with 1- and 2-line titles, the
+tooltip only on clamped names, hover/focus ring, 320px and 200% zoom, list view, dark theme.
