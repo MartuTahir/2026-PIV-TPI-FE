@@ -466,6 +466,28 @@
       "binary": "BIN",
       "showMore": "Mostrar más líneas",
       "loadingLines": "Cargando las líneas…"
+    },
+    "teacher": {
+      "back": "Volver al seguimiento",
+      "openDelivery": "Ver la entrega",
+      "tabs": {
+        "summary": {
+          "title": "Resumen",
+          "description": "Consultá la nota y el resultado de este intento. La devolución, las marcas docentes y el código entregado están en las pestañas siguientes."
+        },
+        "review": {
+          "title": "Revisión de la entrega",
+          "description": "La corrección técnica, la evaluación del uso de IA y las marcas docentes se presentan por separado: no significan lo mismo."
+        },
+        "delivery": {
+          "title": "Entrega",
+          "description": "Archivos entregados por el alumno, sus cambios respecto de la plantilla y los datos de ejecución de la entrega guardada."
+        },
+        "telemetry": {
+          "title": "Telemetría",
+          "description": "Actividad registrada durante el intento, con el mismo panel de evidencia que usa el seguimiento."
+        }
+      }
     }
   },
   "challengeForm": {
@@ -1364,10 +1386,6 @@
         }
       }
     },
-    "entry": {
-      "viewEvidence": "Ver evidencia",
-      "viewEvidenceFor": "Ver evidencia de {{ label }}"
-    },
     "loading": "Cargando evidencia",
     "retry": "Reintentar",
     "states": {
@@ -1967,7 +1985,9 @@
       "abandoned": "Abandonado",
       "failed": "Cerrado sin resultado",
       "unknown": "Estado no reconocido"
-    }
+    },
+    "viewDelivery": "Ver entrega",
+    "viewDeliveryFor": "Ver entrega de {{ label }}"
   },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",

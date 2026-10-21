@@ -60,6 +60,35 @@ describe('practical challenge authorization', () => {
     }
   });
 
+  it('mounts the teacher review of an attempt on the viewAttemptEvidence capability, in teacher mode', () => {
+    const reviewRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'attempts/:attemptId/review',
+    );
+    const guards = reviewRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+    expect(reviewRoute?.data).toEqual({ reviewMode: 'teacher' });
+    expect(reviewRoute?.loadComponent).toBeTypeOf('function');
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    for (const deniedRole of ['STUDENT', 'ADMIN'] as const) {
+      role.set(deniedRole);
+      const result = runGuard(guards[0]);
+      expect(result).toBeInstanceOf(UrlTree);
+      if (!(result instanceof UrlTree)) throw new Error('Expected a dashboard redirect');
+      expect(TestBed.inject(Router).serializeUrl(result)).toBe('/dashboard');
+    }
+  });
+
+  it('keeps the evidence route working alongside the teacher review', () => {
+    const evidenceRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'attempts/:intentoId/evidence',
+    );
+    expect(evidenceRoute?.data).toBeUndefined();
+    expect(evidenceRoute?.canMatch).toHaveLength(1);
+  });
+
   it('lets anonymous visitors match the evidence route for the shell authGuard', () => {
     const evidenceRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'attempts/:intentoId/evidence',
