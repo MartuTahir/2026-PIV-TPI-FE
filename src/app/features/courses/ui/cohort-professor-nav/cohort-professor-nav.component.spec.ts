@@ -44,7 +44,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(6);
+    expect(links.length).toBe(7);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
@@ -57,6 +57,8 @@ describe('CohortProfessorNavComponent', () => {
     expect(textContent).toContain('Asistencias');
     expect(textContent).toContain('Calificaciones');
     expect(textContent).toContain('Grupos');
+    // HU111: the professor's question bank of the course.
+    expect(textContent).toContain('Banco de preguntas');
     expect(textContent).toContain('Configuración');
 
     const participantsLink = Array.from(links).find(l =>
@@ -74,6 +76,7 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/general'))).toBe(true);
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/participants'))).toBe(true);
+    expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/question-bank'))).toBe(true);
   });
 
   it('highlights the participants tab with active class when navigating to /courses/:cohortId/participants (CA-1)', async () => {

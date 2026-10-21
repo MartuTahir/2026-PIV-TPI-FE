@@ -157,14 +157,29 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 
       <!-- Action Footer: Aceptar / Rechazar -->
       <footer class="appeal-card__actions">
-        <generic-button variant="success" size="md" type="button" (click)="onAccept()">
+        <generic-button
+          variant="success"
+          size="md"
+          type="button"
+          [ariaExpanded]="activeAction() === 'ACCEPTED'"
+          (click)="onAccept()"
+        >
           Dejar pasar
         </generic-button>
 
-        <generic-button variant="danger" size="md" type="button" (click)="onReject()">
+        <generic-button
+          variant="danger"
+          size="md"
+          type="button"
+          [ariaExpanded]="activeAction() === 'REJECTED'"
+          (click)="onReject()"
+        >
           Bloquear
         </generic-button>
       </footer>
+
+      <!-- Verdict form, opened in place by the page when a verdict is picked (T06). -->
+      <ng-content />
     </article>
   `,
   styles: `
@@ -391,6 +406,9 @@ const CATEGORY_LABELS: Readonly<Record<string, string>> = {
 export class AppealCardComponent {
   /** The appeal queue item to display. */
   readonly appeal = input.required<AppealQueueItem>();
+
+  /** Verdict whose form is open inside this card, or null when none is. */
+  readonly activeAction = input<'ACCEPTED' | 'REJECTED' | null>(null);
 
   /** Emits when the professor clicks "Aceptar (Habilitar)". */
   readonly accept = output<AppealQueueItem>();

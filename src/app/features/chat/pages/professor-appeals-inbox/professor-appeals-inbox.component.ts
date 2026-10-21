@@ -2,8 +2,10 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   computed,
   inject,
+  Injector,
   input,
   signal,
   viewChild,
@@ -13,21 +15,34 @@ import { ActivatedRoute } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericSpinner,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
 import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { AppealCardComponent } from '../../ui/appeal-card/appeal-card.component';
-import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal/appeal-resolution-modal.component';
+import {
+  AppealResolutionFormComponent,
+  type AppealVerdict,
+} from '../../ui/appeal-resolution-form/appeal-resolution-form.component';
 import { ResolvedPersonNameComponent } from '../../ui/resolved-person-name/resolved-person-name.component';
 
 type AppealInboxTab = 'pending' | 'history';
+
+/** Appeal whose verdict form is open, and the verdict picked for it. */
+interface OpenVerdict {
+  readonly appeal: AppealQueueItem;
+  readonly action: AppealVerdict;
+  /** Button that asked for the form, where the focus goes back when it closes. */
+  readonly trigger?: HTMLElement | null;
+}
 
 /**
  * Smart container component displaying the teacher's pending moderation appeals queue
@@ -39,11 +54,13 @@ type AppealInboxTab = 'pending' | 'history';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericSpinner,
     GenericTabs,
+    TPipe,
     AppealCardComponent,
-    AppealResolutionModalComponent,
+    AppealResolutionFormComponent,
     ResolvedPersonNameComponent,
   ],
   template: `
@@ -180,9 +197,20 @@ type AppealInboxTab = 'pending' | 'history';
                 <li class="appeals-inbox__item">
                   <app-appeal-card
                     [appeal]="item"
+                    [activeAction]="openActionFor(item)"
                     (accept)="onAcceptAppeal(item)"
                     (reject)="onRejectAppeal(item)"
-                  />
+                  >
+                    @if (openActionFor(item); as action) {
+                      <app-appeal-resolution-form
+                        [appeal]="item"
+                        [action]="action"
+                        (resolved)="onAppealResolved($event)"
+                        (cancelled)="onResolutionCancelled()"
+                        (dirtyChange)="draftDirty.set($event)"
+                      />
+                    }
+                  </app-appeal-card>
                 </li>
               }
             </ul>
@@ -232,13 +260,16 @@ type AppealInboxTab = 'pending' | 'history';
         </div>
       }
 
-      <!-- Appeal Resolution Modal (T06) -->
-      <app-appeal-resolution-modal
-        [(open)]="isResolutionModalOpen"
-        [appeal]="selectedAppeal()"
-        [action]="selectedAction()"
-        (resolved)="onAppealResolved($event)"
-        (cancelled)="onResolutionModalCancelled()"
+      <!-- Unsaved-changes guard: opening another verdict would discard the written rationale. -->
+      <generic-confirm-modal
+        [(open)]="discardOpen"
+        destructive
+        [title]="'chat.appealResolution.discardTitle' | t"
+        [message]="'chat.appealResolution.discardMessage' | t"
+        [confirmLabel]="'chat.appealResolution.discardConfirm' | t"
+        [cancelLabel]="'chat.appealResolution.discardCancel' | t"
+        (confirmed)="discardAndOpen()"
+        (cancelled)="keepWriting()"
       />
     </section>
   `,
@@ -462,6 +493,7 @@ export class ProfessorAppealsInboxComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
   private readonly tabs = viewChild(GenericTabs);
+  private readonly injector = inject(Injector);
   private readonly pendingStatus = signal('PENDING');
   private readonly acceptedStatus = signal('ACCEPTED');
   private readonly rejectedStatus = signal('REJECTED');
@@ -593,14 +625,18 @@ export class ProfessorAppealsInboxComponent {
     return error instanceof Error ? error.message : '';
   });
 
-  /** Controls visibility of the resolution modal (T06). */
-  readonly isResolutionModalOpen = signal<boolean>(false);
+  /** Verdict form open inside a card (T06). Only one is open at a time. */
+  readonly openVerdict = signal<OpenVerdict | null>(null);
 
-  /** Currently selected appeal item to be resolved in the modal. */
-  readonly selectedAppeal = signal<AppealQueueItem | null>(null);
+  /** Whether the open form already has a rationale written. */
+  readonly draftDirty = signal(false);
 
-  /** Currently selected verdict action for the modal. */
-  readonly selectedAction = signal<'ACCEPTED' | 'REJECTED' | null>(null);
+  /** Verdict asked for while another card had a rationale written; waits for the guard. */
+  readonly queuedVerdict = signal<OpenVerdict | null>(null);
+  readonly discardOpen = signal(false);
+
+  /** Button that opened the form, where the focus goes back when it closes. */
+  private returnFocusTo: HTMLElement | null = null;
 
   /** Updates the selected course id from user input. */
   onCourseIdChange(event: Event): void {
@@ -635,29 +671,42 @@ export class ProfessorAppealsInboxComponent {
     return isPlaceholderPersonName(name);
   }
 
-  /**
-   * Action triggered when teacher selects "Aceptar (Habilitar)".
-   * Opens the resolution modal with ACCEPTED verdict.
-   */
-  onAcceptAppeal(appeal: AppealQueueItem): void {
-    this.selectedAppeal.set(appeal);
-    this.selectedAction.set('ACCEPTED');
-    this.isResolutionModalOpen.set(true);
+  /** Verdict whose form is open inside this card, or null. */
+  openActionFor(item: AppealQueueItem): AppealVerdict | null {
+    const open = this.openVerdict();
+    return open?.appeal.appealId === item.appealId ? open.action : null;
   }
 
-  /**
-   * Action triggered when teacher selects "Rechazar (Mantener bloqueo)".
-   * Opens the resolution modal with REJECTED verdict.
-   */
+  /** "Dejar pasar": opens the verdict form inside the card with ACCEPTED. */
+  onAcceptAppeal(appeal: AppealQueueItem): void {
+    this.requestVerdict({ appeal, action: 'ACCEPTED' });
+  }
+
+  /** "Bloquear": opens the verdict form inside the card with REJECTED. */
   onRejectAppeal(appeal: AppealQueueItem): void {
-    this.selectedAppeal.set(appeal);
-    this.selectedAction.set('REJECTED');
-    this.isResolutionModalOpen.set(true);
+    this.requestVerdict({ appeal, action: 'REJECTED' });
+  }
+
+  /** Confirmed in the guard: drops the written rationale and opens the requested form. */
+  discardAndOpen(): void {
+    const next = this.queuedVerdict();
+    this.queuedVerdict.set(null);
+    if (next) this.openForm(next);
+  }
+
+  /** Cancelled in the guard: the open form and its rationale stay as they were. */
+  keepWriting(): void {
+    this.queuedVerdict.set(null);
+  }
+
+  /** The teacher closed the form without sending it. */
+  onResolutionCancelled(): void {
+    this.closeForm();
   }
 
   /** Callback when appeal is successfully resolved. */
   onAppealResolved(result: AppealResolutionResult): void {
-    const appeal = this.selectedAppeal();
+    const appeal = this.openVerdict()?.appeal;
     if (appeal) {
       const closed: AppealQueueItem = {
         ...appeal,
@@ -670,8 +719,9 @@ export class ProfessorAppealsInboxComponent {
         ...list.filter(item => item.appealId !== closed.appealId),
       ]);
     }
-    this.selectedAppeal.set(null);
-    this.selectedAction.set(null);
+    this.openVerdict.set(null);
+    this.draftDirty.set(false);
+    this.returnFocusTo = null;
     // The verdict leaves the pending queue and joins one closed queue. The session list
     // already shows it, so only those two are asked again, and the other one is left alone.
     this.pendingResource.reload();
@@ -690,9 +740,38 @@ export class ProfessorAppealsInboxComponent {
     return Array.isArray(value) ? value : [];
   }
 
-  /** Callback when modal is cancelled or closed. */
-  onResolutionModalCancelled(): void {
-    this.selectedAppeal.set(null);
-    this.selectedAction.set(null);
+  /**
+   * Opens a verdict form. Switching the verdict of the open card keeps its rationale; opening
+   * another card while a rationale is written asks first, so it is not lost by accident.
+   */
+  private requestVerdict(verdict: OpenVerdict): void {
+    const active = document.activeElement;
+    const next = { ...verdict, trigger: active instanceof HTMLElement ? active : null };
+    const open = this.openVerdict();
+    if (open && open.appeal.appealId !== next.appeal.appealId && this.draftDirty()) {
+      this.queuedVerdict.set(next);
+      this.discardOpen.set(true);
+      return;
+    }
+    this.openForm(next);
+  }
+
+  private openForm(next: OpenVerdict): void {
+    const switchingCard = this.openVerdict()?.appeal.appealId !== next.appeal.appealId;
+    if (switchingCard) {
+      this.draftDirty.set(false);
+      this.returnFocusTo = next.trigger ?? null;
+    }
+    this.openVerdict.set(next);
+  }
+
+  private closeForm(): void {
+    const target = this.returnFocusTo;
+    this.openVerdict.set(null);
+    this.draftDirty.set(false);
+    this.returnFocusTo = null;
+    if (target) {
+      afterNextRender(() => target.focus(), { injector: this.injector });
+    }
   }
 }

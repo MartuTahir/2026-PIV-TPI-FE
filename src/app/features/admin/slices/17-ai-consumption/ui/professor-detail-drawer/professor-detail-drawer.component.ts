@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import {
-  GenericCallout,
-  GenericDataItem,
-  GenericDataList,
-  GenericDrawer,
-  GenericEmptyState,
-} from '@2026-p4-fe/ui';
+import { GenericDataItem, GenericDataList, GenericDrawer, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -43,7 +37,6 @@ interface CourseLine {
   standalone: true,
   imports: [
     ConsumptionStateComponent,
-    GenericCallout,
     GenericDataList,
     GenericDrawer,
     GenericEmptyState,
@@ -60,14 +53,6 @@ interface CourseLine {
       [closeLabel]="'admin.aiConsumption.users.professors.drawer.close' | t"
       (closed)="closed.emit()"
     >
-      <!-- Outside the detail on purpose: a professor past the rows one request brings may have no
-           detail at all, and the admin still has to learn that the answer was cut. -->
-      @if (partial() && !loading() && !problem()) {
-        <generic-callout class="partial" tone="info">
-          {{ 'admin.aiConsumption.users.professors.drawer.partial' | t }}
-        </generic-callout>
-      }
-
       <app-consumption-state
         [loading]="loading()"
         [problem]="problem()"
@@ -129,10 +114,6 @@ interface CourseLine {
   styles: `
     :host {
       display: contents;
-    }
-    .partial {
-      display: block;
-      margin-block-end: 1rem;
     }
     .detail {
       display: grid;
@@ -208,9 +189,6 @@ export class ProfessorDetailDrawerComponent {
 
   /** Failure of the request of the rows, when there is one. */
   readonly problem = input<ConsumptionProblem | null>(null);
-
-  /** Whether the service had more rows than one request brings, so the breakdown may miss some. */
-  readonly partial = input(false);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

@@ -157,7 +157,7 @@ describe('ArcadeWalkwayComponent', () => {
     fixture.detectChanges();
 
     expect(walkway.openIndex()).toBe(1);
-    expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Pregunta 8');
+    expect(host.querySelector('section.dialog')?.textContent).toContain('Pregunta 8');
   });
 
   it('passes the answer up and counts the character as talked to when closing', () => {
@@ -213,12 +213,15 @@ describe('ArcadeWalkwayComponent', () => {
       return host;
     };
 
+    const confirmation = (host: HTMLElement): HTMLElement | null =>
+      host.querySelector<HTMLElement>('[role="alertdialog"]');
+
     const button = (host: HTMLElement, label: string): HTMLButtonElement =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('.exit-dialog button')).find(
+      Array.from(confirmation(host)?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
         candidate => candidate.textContent?.trim() === label,
       )!;
 
-    it('asks whether to submit, in a box of the scene, before submitting', () => {
+    it('asks whether to submit, with the kit confirmation, before submitting', () => {
       const host = atDoor();
       const exit = vi.fn();
       walkway.exit.subscribe(exit);
@@ -228,9 +231,19 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
 
       expect(exit).not.toHaveBeenCalled();
-      expect(host.querySelector('.exit-dialog')?.textContent).toContain(
-        '¿Estás seguro de que querés entregar?',
-      );
+      expect(confirmation(host)?.textContent).toContain('¿Estás seguro de que querés entregar?');
+      expect(host.querySelector('[cdkTrapFocus], .cdk-focus-trap-anchor')).toBeNull();
+    });
+
+    it('names both buttons with their action and starts on the safe one', () => {
+      const host = atDoor();
+      walkway.interact();
+      fixture.detectChanges();
+
+      expect(button(host, 'Entregar')).toBeDefined();
+      expect(button(host, 'Seguir jugando')).toBeDefined();
+      expect(button(host, 'Sí')).toBeUndefined();
+      expect(button(host, 'No')).toBeUndefined();
     });
 
     it('warns how many questions are still unanswered', () => {
@@ -242,69 +255,51 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.exit-warning')?.textContent).toContain('faltan 2 preguntas');
     });
 
-    it('submits with "Sí"', () => {
+    it('submits with "Entregar"', () => {
       const host = atDoor();
       const exit = vi.fn();
       walkway.exit.subscribe(exit);
       walkway.interact();
       fixture.detectChanges();
 
-      button(host, 'Sí').click();
+      button(host, 'Entregar').click();
       fixture.detectChanges();
 
       expect(exit).toHaveBeenCalledTimes(1);
-      expect(host.querySelector('.exit-dialog')).toBeNull();
+      expect(confirmation(host)).toBeNull();
     });
 
-    it('submits with Enter on the box, without the mouse', () => {
-      const host = atDoor();
-      const exit = vi.fn();
-      walkway.exit.subscribe(exit);
+    it('ignores a held Enter or Space, so the key that opened it neither submits nor loops it', () => {
+      atDoor();
       walkway.interact();
       fixture.detectChanges();
 
-      host
-        .querySelector('.exit-dialog')!
-        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      fixture.detectChanges();
+      for (const name of ['Enter', ' ']) {
+        const held = new KeyboardEvent('keydown', { key: name, repeat: true, cancelable: true });
+        walkway.onDocumentKeyDown(held);
+        expect(held.defaultPrevented).toBe(true);
+      }
+      const fresh = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+      walkway.onDocumentKeyDown(fresh);
 
-      expect(exit).toHaveBeenCalledTimes(1);
-      expect(host.querySelector('.exit-dialog')).toBeNull();
-    });
-
-    it('leaves Enter to the focused "No", and ignores a held Enter', () => {
-      const host = atDoor();
-      const exit = vi.fn();
-      walkway.exit.subscribe(exit);
-      walkway.interact();
-      fixture.detectChanges();
-      const box = host.querySelector('.exit-dialog')!;
-
-      button(host, 'No').dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
-      );
-      box.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }),
-      );
-      fixture.detectChanges();
-
-      expect(exit).not.toHaveBeenCalled();
+      expect(fresh.defaultPrevented).toBe(false);
       expect(walkway.confirmingExit()).toBe(true);
     });
 
-    it('goes back to the walkway with "No" or Escape, without submitting', () => {
+    it('goes back to the walkway with "Seguir jugando" or Escape, without submitting', () => {
       const host = atDoor();
       const exit = vi.fn();
       walkway.exit.subscribe(exit);
       walkway.interact();
       fixture.detectChanges();
 
-      button(host, 'No').click();
+      button(host, 'Seguir jugando').click();
       fixture.detectChanges();
       expect(walkway.confirmingExit()).toBe(false);
 
       walkway.interact();
-      walkway.onKeyDown(key('Escape'));
+      fixture.detectChanges();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
 
       expect(walkway.confirmingExit()).toBe(false);
@@ -667,16 +662,18 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.question-sign')).toBeNull();
     });
 
-    it('names the dialog with the question and traps the focus inside it (a11y 1 and 9)', () => {
+    it('names the question panel and keeps it in the scene, not as a modal (a11y 1 and 9)', () => {
       const host = renderDoors();
       standAt(2);
       walkway.interact();
       fixture.detectChanges();
 
-      const dialog = host.querySelector('.dialog')!;
-      expect(dialog.getAttribute('aria-label')).toContain('Pregunta');
-      const anchors = dialog.parentElement!.querySelectorAll('.cdk-focus-trap-anchor');
-      expect(anchors.length).toBe(2);
+      const panel = host.querySelector('.dialog')!;
+      expect(panel.tagName).toBe('SECTION');
+      expect(panel.getAttribute('aria-label')).toContain('Pregunta');
+      expect(panel.getAttribute('role')).toBeNull();
+      expect(panel.getAttribute('aria-modal')).toBeNull();
+      expect(host.querySelectorAll('.cdk-focus-trap-anchor').length).toBe(0);
     });
 
     it('hides the touch arrows, inert, when the screen is not touch (a11y 8)', () => {

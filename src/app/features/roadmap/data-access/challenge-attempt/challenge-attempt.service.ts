@@ -67,6 +67,12 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
  * The student comes from the existing session (`AuthService`), never from a parameter; the gate
  * reads it from the token.
  */
+/**
+ * TEMP: remove once cached-template integration lands. Longest the loading overlay may stay up if
+ * the request or the navigation never settles: only the flags are cleared, nothing is cancelled.
+ */
+export const CREATING_REPO_MAX_MS = 60_000;
+
 @Injectable({ providedIn: 'root' })
 export class ChallengeAttemptService {
   private readonly i18n = inject(I18nPort);
@@ -79,15 +85,28 @@ export class ChallengeAttemptService {
   /** True while the gate + attempt round-trip is in flight, so a double click opens one attempt. */
   readonly opening = this._opening.asReadonly();
 
+  // TEMP: remove once cached-template integration lands
+  private readonly _creatingRepo = signal(false);
+  /**
+   * True from the moment a PRACTICAL attempt is requested (the Motor creates its GitHub repo, ~10s)
+   * until the student has moved to the attempt, or the request failed. Drives the loading overlay.
+   */
+  readonly creatingRepo = this._creatingRepo.asReadonly();
+  private creatingRepoCap: ReturnType<typeof setTimeout> | undefined;
+  private readonly _creatingRepoName = signal<string | null>(null);
+  /** Name of the challenge whose repo is being created, for the overlay (null when unknown). */
+  readonly creatingRepoName = this._creatingRepoName.asReadonly();
+
   /** Opens (or resumes) the Motor attempt of a node, pre-checked by the gate. */
   open(command: OpenAttemptCommand): void {
-    if (this._opening()) return;
+    if (this._opening() || this._creatingRepo()) return;
     const studentId = this.auth.currentUser()?.id;
     if (!studentId) {
       this.toast.error(this.i18n.t('attemptGate.sessionRequired'));
       return;
     }
     this._opening.set(true);
+    let navigating = false;
     this.evaluateGate(command.courseId, command.nodeId)
       .pipe(
         switchMap(eligibility => {
@@ -95,18 +114,39 @@ export class ChallengeAttemptService {
             this.showBlocked(eligibility.reason);
             return EMPTY;
           }
+          // TEMP: remove once cached-template integration lands
+          if (command.nodeType === 'practical-challenge') {
+            this._creatingRepo.set(true);
+            this._creatingRepoName.set(command.challengeName ?? null);
+            this.creatingRepoCap = setTimeout(() => this.stopCreatingRepo(), CREATING_REPO_MAX_MS);
+          }
           return this.startAttempt(eligibility?.challengeId ?? command.challengeId, {
             courseId: command.courseId,
             nodeId: command.nodeId,
             attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
           });
         }),
-        finalize(() => this._opening.set(false)),
+        finalize(() => {
+          this._opening.set(false);
+          // TEMP: remove once cached-template integration lands. On success the overlay stays
+          // until the navigation settles.
+          if (!navigating) this.stopCreatingRepo();
+        }),
       )
       .subscribe({
-        next: attempt => void this.navigate(command, attempt, studentId),
+        next: attempt => {
+          navigating = true;
+          void this.navigate(command, attempt, studentId).finally(() => this.stopCreatingRepo());
+        },
         error: (error: unknown) => this.showOpenFailure(error),
       });
+  }
+
+  // TEMP: remove once cached-template integration lands
+  private stopCreatingRepo(): void {
+    clearTimeout(this.creatingRepoCap);
+    this._creatingRepo.set(false);
+    this._creatingRepoName.set(null);
   }
 
   /**

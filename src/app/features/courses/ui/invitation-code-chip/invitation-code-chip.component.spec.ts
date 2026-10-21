@@ -7,7 +7,6 @@ describe('InvitationCodeChipComponent', () => {
   let fixture: ComponentFixture<InvitationCodeChipComponent>;
   let component: InvitationCodeChipComponent;
   let host: HTMLElement;
-  let clipboardDescriptor: PropertyDescriptor | undefined;
 
   function render(code: string, layout: 'inline' | 'box' = 'inline'): void {
     fixture.componentRef.setInput('code', code);
@@ -16,7 +15,6 @@ describe('InvitationCodeChipComponent', () => {
   }
 
   beforeEach(async () => {
-    clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     await TestBed.configureTestingModule({
       imports: [InvitationCodeChipComponent],
       providers: [provideSpanishI18n()],
@@ -25,14 +23,6 @@ describe('InvitationCodeChipComponent', () => {
     fixture = TestBed.createComponent(InvitationCodeChipComponent);
     component = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
-  });
-
-  afterEach(() => {
-    if (clipboardDescriptor) {
-      Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
-    } else {
-      Reflect.deleteProperty(navigator, 'clipboard');
-    }
   });
 
   it('shows the code with its caption and copy button', () => {
@@ -54,14 +44,15 @@ describe('InvitationCodeChipComponent', () => {
   it('copies the code to the clipboard', async () => {
     render('FRONT-2026');
     let copiedText = '';
+    // defineProperty and not assign: another spec of the same run may leave clipboard read-only.
     Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
       value: {
         writeText: (text: string) => {
           copiedText = text;
           return Promise.resolve();
         },
       },
+      configurable: true,
     });
 
     await component.copy();
@@ -73,8 +64,8 @@ describe('InvitationCodeChipComponent', () => {
   it('handles a clipboard failure gracefully', async () => {
     render('FRONT-2026');
     Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
       value: { writeText: () => Promise.reject(new Error('Permission denied')) },
+      configurable: true,
     });
 
     await component.copy();

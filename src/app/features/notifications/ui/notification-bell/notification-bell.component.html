@@ -69,7 +69,7 @@
     } @else {
       <ul class="bell-list">
         @for (item of visibleNotifications(); track item.id) {
-          <li>
+          <li class="bell-entry bell-list-item">
             <button
               genericButton
               variant="quiet"
@@ -77,22 +77,44 @@
               class="bell-item"
               [class.bell-item-unread]="!item.isRead"
               (click)="openItem(item)"
+              (mouseenter)="showPeek(item, $event)"
+              (mouseleave)="hidePeek(item)"
+              (focus)="showPeek(item, $event)"
+              (blur)="hidePeek(item)"
             >
               @if (!item.isRead) {
                 <span class="bell-dot" aria-hidden="true"></span>
                 <span class="tpi-sr-only">{{ 'notifications.unread' | t }}</span>
               }
-              <span class="bell-item-text">
-                <strong class="bell-item-title">{{ itemTitle(item) }}</strong>
-                <span class="bell-item-body">{{ itemBody(item) }}</span>
-                <span class="bell-item-meta">
-                  @if (itemCategory(item); as category) {
-                    <span class="bell-item-category">{{ category }}</span>
-                  }
-                  <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
-                </span>
-              </span>
+              <ng-container
+                *ngTemplateOutlet="itemText; context: { $implicit: item, clamped: true }"
+              />
             </button>
+            @if (item.isActionable) {
+              <div class="bell-item-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="isActionDisabled(item)"
+                  (click)="onExecuteAction($event, item)"
+                >
+                  @if (executingActionId() === item.id) {
+                    <generic-spinner size="sm" />
+                  }
+                  {{ getActionLabel(item) }}
+                </generic-button>
+              </div>
+            }
+            @if (peek()?.id === item.id) {
+              <!-- Visual only: the button above already carries the full text for screen readers. -->
+              <div class="bell-peek" [class.bell-peek-above]="peek()?.above" aria-hidden="true">
+                @if (!item.isRead) {
+                  <span class="bell-dot"></span>
+                }
+                <ng-container *ngTemplateOutlet="itemText; context: { $implicit: item }" />
+              </div>
+            }
           </li>
         }
       </ul>
@@ -113,6 +135,23 @@
       <generic-button variant="link" size="sm" type="button" (click)="openHistory()">
         {{ 'notifications.bell.seeAll' | t }}
       </generic-button>
+      <generic-button variant="link" size="sm" type="button" (click)="openPreferences()">
+        <generic-icon name="sliders" [size]="14" />
+        {{ 'notifications.bell.preferences' | t }}
+      </generic-button>
     </footer>
   </div>
 </generic-popover>
+
+<ng-template #itemText let-item let-clamped="clamped">
+  <span class="bell-item-text">
+    <strong class="bell-item-title" [class.bell-clamp]="clamped">{{ itemTitle(item) }}</strong>
+    <span class="bell-item-body" [class.bell-clamp]="clamped">{{ itemBody(item) }}</span>
+    <span class="bell-item-meta">
+      @if (itemCategory(item); as category) {
+        <span class="bell-item-category">{{ category }}</span>
+      }
+      <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
+    </span>
+  </span>
+</ng-template>

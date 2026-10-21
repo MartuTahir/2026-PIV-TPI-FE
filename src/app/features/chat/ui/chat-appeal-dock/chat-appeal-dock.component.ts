@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -7,21 +14,29 @@ import { AppealReviewState } from '../../data-access/appeal-review-state.service
 import { ChatService } from '../../data-access/chat.service';
 import { LocalChatMessage } from '../../data-access/chat.models';
 import {
-  ChatMessageAppealModalComponent,
+  ChatMessageAppealFormComponent,
   ChatMessageAppealPayload,
-} from '../chat-message-appeal-modal/chat-message-appeal-modal.component';
+} from '../chat-message-appeal-form/chat-message-appeal-form.component';
 
 /**
- * Opens the existing appeal modal and sends the review request.
+ * Opens the appeal form and sends the review request. The page projects it into the chat view
+ * right above the composer, so the form sits in the conversation instead of a modal.
  * The bubble only needs to hand over the blocked message id.
  */
 @Component({
   selector: 'app-chat-appeal-dock',
   standalone: true,
-  imports: [ChatMessageAppealModalComponent],
+  imports: [ChatMessageAppealFormComponent],
+  // Out of the layout while no appeal is being written, so it adds no gap above the composer.
+  host: { '[attr.hidden]': 'message() ? null : ""' },
+  styles: `
+    :host {
+      display: block;
+    }
+  `,
   template: `
     @if (message(); as current) {
-      <app-chat-message-appeal-modal
+      <app-chat-message-appeal-form
         [message]="current"
         [submitting]="submitting()"
         [requestError]="error()"
@@ -37,6 +52,10 @@ export class ChatAppealDockComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly reviews = inject(AppealReviewState);
+  private readonly injector = inject(Injector);
+
+  /** The "Apelar" action that opened the form, where the focus goes back when it closes. */
+  private returnFocusTo: HTMLElement | null = null;
 
   readonly message = signal<LocalChatMessage | null>(null);
   readonly submitting = signal(false);
@@ -56,6 +75,8 @@ export class ChatAppealDockComponent {
       return;
     }
     this.error.set('');
+    const active = document.activeElement;
+    this.returnFocusTo = active instanceof HTMLElement ? active : null;
     this.message.set({
       id: messageId,
       clientMessageId: messageId,
@@ -74,6 +95,7 @@ export class ChatAppealDockComponent {
     }
     this.message.set(null);
     this.error.set('');
+    this.restoreFocus();
   }
 
   submit(payload: ChatMessageAppealPayload): void {
@@ -88,6 +110,7 @@ export class ChatAppealDockComponent {
         this.toast.success(this.i18n.t('chat.appeal.successToast'));
         this.message.set(null);
         this.submitting.set(false);
+        this.restoreFocus();
       },
       error: (error: unknown) => {
         this.error.set(
@@ -98,5 +121,18 @@ export class ChatAppealDockComponent {
         this.submitting.set(false);
       },
     });
+  }
+
+  /** Back to the "Apelar" action, when it is still on screen after the form closes. */
+  private restoreFocus(): void {
+    const target = this.returnFocusTo;
+    this.returnFocusTo = null;
+    if (!target) return;
+    afterNextRender(
+      () => {
+        if (target.isConnected) target.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

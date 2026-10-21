@@ -213,6 +213,7 @@
 .hud-panel-contents .hud-title {
   margin: 0;
   font-size: 1.125rem;
+  text-align: center;
 }
 
 .hud-panel-reading {
@@ -224,6 +225,7 @@
 
 .hud-icon {
   font-size: 1.875rem;
+  text-align: center;
 }
 
 .hud-panel-reading > .hud-icon,
@@ -332,12 +334,16 @@
 
 .hud-btn {
   display: flex;
+  justify-content: center;
   width: 100%;
   margin-top: var(--space-2);
+  text-align: center;
 }
 
 .hud-btn ::ng-deep .btn {
   flex: 1;
+  justify-content: center;
+  text-align: center;
 }
 
 .hud-btn-lg {

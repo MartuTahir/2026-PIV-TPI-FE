@@ -141,6 +141,19 @@ describe('RubricVersionsTabComponent', () => {
     );
   });
 
+  it('previewsThePickedTemplateBeforeCreatingFromIt', () => {
+    const host = render();
+
+    expect(fixture.componentInstance.selectedTemplate()?.id).toBe('t1');
+    expect(fixture.componentInstance.previewOpen()).toBe(false);
+
+    fixture.componentInstance.previewOpen.set(true);
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('courses.calibration.rubric.preview.subtitle');
+    expect(host.textContent).toContain('courses.calibration.rubric.preview.open');
+  });
+
   it('aReadOnlyTeacherDoesNotLoadTemplatesNorSeeTheForm', () => {
     const host = render(false);
 

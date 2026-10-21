@@ -45,6 +45,7 @@ describe('CohortAiSettingsPageComponent', () => {
           useValue: {
             tutorResource: single,
             singleResource: single,
+            chatModerationResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
             overridesResource: list,

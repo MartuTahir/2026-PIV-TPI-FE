@@ -9,6 +9,7 @@ import { TPipe } from '../../../../../../core/i18n';
 import {
   ConsumptionFilters,
   normalizeConsumptionFilters,
+  withAllDomains,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
@@ -104,7 +105,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
       <app-consumption-state
         [loading]="query.isLoading()"
         [problem]="problem()"
-        [empty]="items().length === 0"
+        [empty]="usedItems().length === 0"
         [emptyTitleKey]="'admin.aiConsumption.domainsRanking.emptyTitle'"
         [emptyDescriptionKey]="'admin.aiConsumption.domainsRanking.emptyDescription'"
         (retry)="query.reload()"
@@ -229,7 +230,13 @@ export class DomainsRankingPageComponent {
 
   readonly query = this.service.domainsResource(this.filters);
 
-  readonly items = computed(() => (this.query.hasValue() ? (this.query.value()?.items ?? []) : []));
+  /** Domains with calls, as the service sent them; drives the empty state. */
+  readonly usedItems = computed(() =>
+    this.query.hasValue() ? (this.query.value()?.items ?? []) : [],
+  );
+
+  /** Every domain of the closed list: the ones without usage come in zero, after the rest. */
+  readonly items = computed(() => withAllDomains(this.usedItems()));
 
   readonly problem = computed(() => {
     const error = this.query.error();
