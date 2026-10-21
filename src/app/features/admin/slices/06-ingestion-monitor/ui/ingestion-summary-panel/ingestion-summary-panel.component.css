@@ -3,9 +3,28 @@
   gap: var(--space-3);
 }
 
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.table-source-button {
+  cursor: pointer;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.table-error-highlight {
+  color: var(--tpi-danger);
+  font-weight: 600;
+}
+
 .sources-summary {
   margin: 0;
-  font-size: var(--fs-body);
+  font-size: var(--fs-ui);
   color: var(--tpi-success);
 }
 
@@ -23,20 +42,34 @@
   list-style: none;
 }
 
-/* The item holds the stretched link, so the whole card is its click target. */
 .source-card {
   position: relative;
   display: grid;
-}
-
-.source-card > generic-card {
-  height: 100%;
-}
-
-.source-body {
-  display: grid;
   align-content: start;
   gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  color: var(--tpi-text);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.source-card.is-late {
+  border-left: 3px solid var(--tpi-warning);
+}
+
+.source-card.is-degraded {
+  border-left: 3px solid var(--tpi-danger);
+}
+
+.source-card:hover {
+  border-color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
 }
 
 .source-top {
@@ -47,15 +80,21 @@
 }
 
 .source-open {
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
-  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
+/* The whole card is the click target of its button. */
 .source-open::after {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-card, 0.5rem);
+  border-radius: var(--radius-card);
 }
 
 .source-open:focus-visible {
@@ -67,7 +106,7 @@
   outline-offset: 2px;
 }
 
-/* Above the stretched link, so its tooltip opens instead of the source. */
+/* Above the stretched button, so its tooltip opens instead of the source. */
 .source-health {
   position: relative;
   z-index: 1;
@@ -78,8 +117,11 @@
   font-weight: 700;
 }
 
-.source-card:hover .source-name {
-  text-decoration: underline;
+/* Above the stretched button too, so their exact-value titles show on hover. */
+.last-event,
+.dead-letters {
+  position: relative;
+  z-index: 1;
 }
 
 .last-event {
@@ -108,9 +150,6 @@
 }
 
 .open-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
   justify-self: end;
   font-size: var(--fs-ui);
   color: var(--tpi-primary);

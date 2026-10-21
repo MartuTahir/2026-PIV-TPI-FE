@@ -6,12 +6,16 @@
 
 .catalog {
   display: grid;
+
+  /* minmax(0, 1fr): a wide header or card never widens the page past the viewport. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--page-gap);
 }
 
 .head-block {
   /* The mock keeps the back link 10px above the heading. */
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -41,6 +45,7 @@
 
 .head-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }

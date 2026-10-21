@@ -52,6 +52,22 @@
       [value]="row().lives ?? '—'"
       [of]="row().lives === null || maxLives() === null ? '' : '/ ' + maxLives()"
     />
+    <!-- The streak is private to the student (HU-73): only their own row shows it, never staff
+         nor another student's row. -->
+    @if (isMe()) {
+      <div class="rk-detail-streak">
+        <span class="rk-detail-streak-label">{{ 'ranking.detail.streak' | t }}</span>
+        <!-- The streak is not a number when it is unknown: while it loads, or when the request
+             fails, say so instead of announcing a false "no streak". -->
+        @if (streak()?.data; as data) {
+          <app-streak [current]="data.current" [max]="data.max" />
+        } @else if (streak()?.loading) {
+          <span class="rk-detail-streak-state">{{ 'ranking.detail.streakLoading' | t }}</span>
+        } @else {
+          <span class="rk-detail-streak-state">{{ 'ranking.detail.streakUnavailable' | t }}</span>
+        }
+      </div>
+    }
   </div>
 
   @if (identified(); as f) {

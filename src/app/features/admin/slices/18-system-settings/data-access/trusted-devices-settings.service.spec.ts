@@ -1,0 +1,147 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { PARAMETERS_EDITED_IN_SETTINGS } from '../../01-parameters-catalog/data-access/global-parameter.model';
+import {
+  TRUSTED_DEVICES_PARAMETER_KEY,
+  TrustedDevicesSettingsService,
+  toTrustedDevicesSetting,
+} from './trusted-devices-settings.service';
+
+describe('TrustedDevicesSettingsService', () => {
+  let service: TrustedDevicesSettingsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(TrustedDevicesSettingsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('is the PAR-27 parameter of Users (T01)', () => {
+    expect(TRUSTED_DEVICES_PARAMETER_KEY).toBe('PAR-27');
+  });
+
+  it('is left out of the parameters catalog, which would list it twice', () => {
+    expect(PARAMETERS_EDITED_IN_SETTINGS).toContain(TRUSTED_DEVICES_PARAMETER_KEY);
+  });
+
+  it('settingResource_parameterAnswer_readsTheDevices', async () => {
+    // GIVEN
+    const resource = TestBed.runInInjectionContext(() => service.settingResource());
+    TestBed.tick();
+
+    // WHEN
+    http.expectOne('/api/backoffice/parameters/PAR-27').flush({
+      key: 'PAR-27',
+      name: 'Trusted devices',
+      value: 5,
+      version: 2,
+      status: 'CONFIRMED',
+      value_type: 'INTEGER',
+      updated_at: '2026-10-20T10:00:00Z',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.hasValue()).toBe(true);
+    expect(resource.value()).toEqual({ devices: 5 });
+  });
+
+  it('settingResource_valueOutOfRange_endsInErrorInsteadOfShowingIt', async () => {
+    // GIVEN
+    const resource = TestBed.runInInjectionContext(() => service.settingResource());
+    TestBed.tick();
+
+    // WHEN
+    http.expectOne('/api/backoffice/parameters/PAR-27').flush({
+      key: 'PAR-27',
+      value: 11,
+      version: 2,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.status()).toBe('error');
+    expect(resource.hasValue()).toBe(false);
+  });
+
+  it('update_newValue_putsItWithAnIdempotencyKeyAndReturnsTheSentValue', () => {
+    // GIVEN
+    let result: unknown;
+
+    // WHEN
+    service.update(3).subscribe(value => (result = value));
+    const req = http.expectOne('/api/backoffice/parameters/PAR-27');
+    req.flush({ key: 'PAR-27', value: 3, version: 3 });
+
+    // THEN
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ value: 3, reason: '' });
+    expect(req.request.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(result).toEqual({ devices: 3 });
+  });
+
+  it('update_unreadableSuccessBody_stillReportsTheSaveAsDone', () => {
+    // GIVEN
+    let result: unknown;
+    let failure: unknown;
+
+    // WHEN
+    service.update(7).subscribe({
+      next: value => (result = value),
+      error: (error: unknown) => (failure = error),
+    });
+    http.expectOne('/api/backoffice/parameters/PAR-27').flush('not json at all');
+
+    // THEN
+    expect(failure).toBeUndefined();
+    expect(result).toEqual({ devices: 7 });
+  });
+
+  it('update_zero_sendsZeroToTurnTheFeatureOff', () => {
+    // GIVEN
+    let result: unknown;
+
+    // WHEN
+    service.update(0).subscribe(value => (result = value));
+    const req = http.expectOne('/api/backoffice/parameters/PAR-27');
+    req.flush({ key: 'PAR-27', value: 0, version: 4 });
+
+    // THEN
+    expect(req.request.body).toEqual({ value: 0, reason: '' });
+    expect(result).toEqual({ devices: 0 });
+  });
+});
+
+describe('toTrustedDevicesSetting', () => {
+  it.each([0, 1, 5, 10])('accepts %d devices', devices => {
+    expect(toTrustedDevicesSetting({ key: 'PAR-27', value: devices, version: 1 })).toEqual({
+      devices,
+    });
+  });
+
+  it.each([
+    ['below the range', { value: -1 }],
+    ['above the range', { value: 11 }],
+    ['a fraction', { value: 5.5 }],
+    ['text', { value: '5' }],
+    ['null', { value: null }],
+    ['a missing value', { version: 1 }],
+    ['a body that is not an object', 'x'],
+    ['an empty body', null],
+  ])('rejects %s', (_label, raw) => {
+    expect(() => toTrustedDevicesSetting(raw)).toThrow();
+  });
+});

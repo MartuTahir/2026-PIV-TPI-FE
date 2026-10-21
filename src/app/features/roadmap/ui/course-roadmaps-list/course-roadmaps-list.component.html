@@ -11,6 +11,14 @@
     >
       {{ 'courseRoadmaps.actions.openMap' | t }}
     </a>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      [ariaLabel]="'courseRoadmaps.actions.cloneOf' | t: { name: roadmap.name }"
+      (click)="clone.emit(roadmap)"
+    >
+      {{ 'courseRoadmaps.actions.clone' | t }}
+    </generic-button>
     @if (!readOnly()) {
       <generic-button
         variant="ghost"

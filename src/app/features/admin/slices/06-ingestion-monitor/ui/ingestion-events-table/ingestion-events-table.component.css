@@ -3,7 +3,14 @@
    'table' in the td selector matches the kit's 'table.tpi-data td' so this padding wins.
    The kit has no row-density input yet, hence the ::ng-deep (pending a UI-kit issue). */
 :host {
+  display: block;
+
   --events-row-height: 2.75rem;
+}
+
+.events-table-wrapper {
+  display: grid;
+  gap: var(--space-4);
 }
 
 :host ::ng-deep table td {

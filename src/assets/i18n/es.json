@@ -2283,6 +2283,7 @@
       "criterion": "Criterio",
       "pickCriterion": "Elegir criterio…",
       "value": "Valor",
+      "valueStreakDays": "Días de racha (por ejemplo, 7).",
       "node": "Nodo",
       "pickNode": "Elegir nodo…",
       "creating": "creando…",
@@ -2323,7 +2324,8 @@
       "SPECIFIC_MANDATORY_NODE": "Nodo obligatorio específico completado",
       "OPTIONAL_NODE_COMPLETED": "Nodo opcional completado",
       "SECTION_IN_ONE_DAY": "Sección completa en un día",
-      "FIRST_ON_NODE": "Primero en completar un nodo"
+      "FIRST_ON_NODE": "Primero en completar un nodo",
+      "MAX_STREAK": "Racha máxima alcanzada"
     }
   },
   "navbar": {
@@ -3588,7 +3590,7 @@
       "cancelling": "Cancelando…",
       "confirmTitle": "¿Cancelar compra?",
       "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
-      "confirmButton": "Sí, cancelar",
+      "confirmButton": "Sí, cancelar compra",
       "keepOrder": "Seguir con la compra"
     },
     "orderStatus": {
@@ -4270,8 +4272,8 @@
         "activating": "Activando la oferta…",
         "expiredHint": "Publicá una oferta nueva para volver a venderla.",
         "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
-        "cancel": "Cancelar",
-        "confirm": "Sí, desactivar"
+        "cancel": "Mantener activa",
+        "confirm": "Desactivar oferta"
       },
       "templatePicker": {
         "aria": "Tipo de ítem"
@@ -6435,43 +6437,66 @@
     "backoffice": {
       "ingestion": {
         "eventsCaption": "Últimos eventos de ingesta del tema",
-        "title": "Monitor de datos",
-        "sourcesHeading": "Temas",
-        "updatedAt": "Actualizado {{ time }} · se actualiza cada minuto",
-        "staleTitle": "Sin actualizar",
-        "errorTitle": "Error",
-        "freshnessStale": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
-        "eventsStale": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
-        "freshnessLoadError": "No se pudo cargar la frescura por tema.",
-        "eventsLoadError": "No se pudieron cargar los eventos de ingesta.",
-        "loadingFreshness": "Cargando frescura por tema...",
+        "noEventsTitle": "Sin eventos de ingesta",
+        "noEventsDescription": "Todavía no se registró ningún evento para esta selección.",
+        "statusLabel": "Estado",
+        "statusProcessed": "Procesados",
+        "statusDuplicate": "Duplicados",
+        "statusError": "Con error",
+        "clearFilters": "Limpiar filtros",
+        "noFilterResultsTitle": "Sin resultados para los filtros seleccionados",
+        "noFilterResultsDescription": "Probá cambiando o limpiando los filtros de estado aplicados.",
+        "colEvent": "Evento",
+        "colStatus": "Estado",
+        "colRegisteredDate": "Fecha de Registro",
+        "noSourcesTitle": "Sin fuentes de ingesta",
+        "noSourcesDescription": "El backend no informó ninguna fuente de eventos.",
+        "summaryCaption": "Resumen de fuentes de ingesta",
+        "colTopic": "Tema",
+        "colLastEvent": "Último evento",
+        "colLastHour": "Última hora",
+        "colProcessed": "Procesados",
+        "colDuplicates": "Duplicados",
+        "colErrors": "Errores",
+        "colErrorRatio": "Tasa de error",
+        "viewEvents": "Ver eventos",
+        "viewEventsOf": "Ver eventos de {{ name }}",
+        "thresholdNote": "Atrasado: más de {{ minutes }} min sin recibir eventos.",
+        "inLastHour": "en la última hora",
+        "errorsHistorical": "de errores (histórico)",
+        "withError": "con error",
+        "unprocessedEvents": "Eventos que no se pudieron procesar",
+        "statusHealthy": "Saludable",
+        "statusDegraded": "Con errores",
+        "statusStale": "Sin actividad",
+        "ageMinutes": "hace {{ minutes }} min",
+        "ageHours": "hace {{ hours }} h",
+        "ageHoursMinutes": "hace {{ hours }} h {{ minutes }} min",
+        "ageDays": "hace {{ days }} d",
+        "ageNone": "—",
+        "summaryAllGood": "Todos al día",
+        "summaryLate": "{{ late }} de {{ total }} {{ lateWord }}",
+        "summaryDegraded": "{{ degraded }} de {{ total }} con errores",
+        "summaryBoth": "{{ late }} de {{ total }} {{ lateWord }} y {{ degraded }} con errores",
+        "delayedSingular": "atrasado",
+        "delayedPlural": "atrasados",
+        "viewCards": "Ver como tarjetas",
+        "viewList": "Ver como tabla",
+        "viewEventsOfWithStatus": "Ver eventos de {{ name }}, estado {{ status }}",
+        "pageTitle": "Monitor de datos",
+        "pageDescription": "Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y servicios.",
+        "topics": "Temas",
+        "topicsDescription": "Fuentes y servicios productores de eventos monitoreados por el administrador.",
+        "notUpdatedTitle": "Sin actualizar",
+        "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
+        "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
+        "loadEventsError": "No se pudieron cargar los eventos de ingesta.",
         "loadingEvents": "Cargando eventos de ingesta...",
-        "summary": {
-          "emptyTitle": "Sin fuentes de ingesta",
-          "emptyDescription": "El backend no informó ninguna fuente de eventos.",
-          "allOnTime": "Todos al día",
-          "lateOne": "{{ late }} de {{ total }} atrasado",
-          "lateMany": "{{ late }} de {{ total }} atrasados",
-          "degraded": "{{ degraded }} de {{ total }} con errores",
-          "lateOneAndDegraded": "{{ late }} de {{ total }} atrasado y {{ degraded }} con errores",
-          "lateManyAndDegraded": "{{ late }} de {{ total }} atrasados y {{ degraded }} con errores",
-          "openSource": "Ver eventos de {{ name }}",
-          "lastEvent": "Último evento {{ age }}",
-          "lastHour": "en la última hora",
-          "errorRatio": "de errores (histórico)",
-          "processed": "procesados",
-          "duplicates": "duplicados",
-          "deadLettered": "con error",
-          "openHint": "Ver eventos",
-          "thresholdNote": "Atrasado: más de {{ minutes }} min sin recibir eventos.",
-          "deadLetteredNote": "Con error: eventos que no se pudieron procesar."
-        },
-        "table": {
-          "eventType": "Evento",
-          "receivedAt": "Fecha de Registro",
-          "emptyTitle": "Sin eventos de ingesta",
-          "emptyDescription": "Todavía no se registró ningún evento para esta selección."
-        }
+        "loadingFreshness": "Cargando frescura por tema...",
+        "freshnessLoadError": "No se pudo cargar la frescura por tema.",
+        "error": "Error",
+        "retry": "Reintentar",
+        "updatedAtMinute": "Actualizado {{ time }} · se actualiza cada minuto"
       },
       "title": "Backoffice",
       "nav": {
@@ -7283,7 +7308,34 @@
       "restored": "{{ name }} volvió al valor del sistema."
     },
     "teacherPanel": {
+      "actions": {
+        "passedSingle": "Aprobó 1 desafío",
+        "passedPlural": "Aprobó {{ count }} desafíos",
+        "passedDetail": "Suma XP y recompensas en el curso.",
+        "failedSingle": "Registró 1 intento fallido",
+        "failedPlural": "Registró {{ count }} intentos fallidos",
+        "failedDetail": "Intentos pendientes de superación.",
+        "livesExhausted": "Agotó vidas en la plataforma",
+        "livesExhaustedDetailSingle": "Se quedó sin vidas 1 vez.",
+        "livesExhaustedDetailPlural": "Se quedó sin vidas {{ count }} veces.",
+        "lastActivity": "Última actividad en el curso",
+        "lastActivityDetail": "Registro del alumno {{ name }}."
+      },
       "tableCaption": "Alumnos del curso",
+      "attemptsPassedRatio": "{{ passed }} de {{ total }} intentos aprobados",
+      "passedSingle": "1 aprobado",
+      "passedPlural": "{{ count }} aprobados",
+      "failedSingle": "1 fallido",
+      "failedPlural": "{{ count }} fallidos",
+      "livesExhaustedSingle": "1 vez",
+      "livesExhaustedPlural": "{{ count }} veces",
+      "columns": {
+        "legajo": "Legajo",
+        "student": "Alumno",
+        "challenges": "Intentos",
+        "status": "Estado académico",
+        "gamification": "Gamificación"
+      },
       "notice": {
         "open": "Enviar recordatorio",
         "title": "Recordatorio pedagógico",
@@ -7297,6 +7349,55 @@
         "failed": "No pudimos enviar el recordatorio.",
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
+      },
+      "gamificationNotAvailable": "Dato no disponible",
+      "comparator": {
+        "title": "Comparador de Alumnos",
+        "subtitle": "Compara el rendimiento académico, nivel de gamificación y trayectoria entre dos alumnos",
+        "closeLabel": "Cerrar el comparador",
+        "selectAriaLabel": "Selección de alumnos a comparar",
+        "firstStudent": "Primer alumno",
+        "secondStudent": "Segundo alumno",
+        "swapStudents": "Intercambiar alumnos",
+        "studentAData": "Datos del primer alumno",
+        "studentBData": "Datos del segundo alumno",
+        "legajoPrefix": "Legajo: ",
+        "gamification": "Gamificación",
+        "academicPerformance": "Rendimiento Académico",
+        "recentActions": "Resumen de actividad",
+        "noRecentActions": "Sin acciones recientes.",
+        "attempts": "intentos",
+        "livesExhaustedPrefix": "Vidas agotadas: ",
+        "emptyPrompt": "Selecciona dos alumnos en los controles superiores para ver la comparación detallada."
+      },
+      "detail": {
+        "closeLabel": "Cerrar el detalle del alumno",
+        "studentSection": "Alumno",
+        "legajo": "Legajo",
+        "lastActivity": "Última actividad",
+        "noAccount": "No se encontró la cuenta de este alumno en el directorio. Identificador:",
+        "challengesSection": "Desafíos",
+        "totalAttempts": "intentos en total",
+        "livesExhaustedPrefix": "Se quedó sin vidas ",
+        "riskSection": "Riesgo y evolución",
+        "movedTo": "pasó a",
+        "comparedPrefix": "Comparado con la medición anterior. Calculado el ",
+        "noRiskFactors": "Sin motivos registrados.",
+        "gamificationSection": "Gamificación",
+        "livesSuffix": "vidas",
+        "actionsHistorySection": "Resumen de actividad",
+        "noActions": "Sin acciones recientes registradas.",
+        "challengesTrackingSection": "Seguimiento de desafíos",
+        "noChallengeHistory": "Sin desafíos registrados para este alumno.",
+        "attemptsPrefix": "Intentos: ",
+        "lastAttemptPrefix": "Último: ",
+        "noticeSection": "Recordatorio pedagógico",
+        "composeNotice": "Redactar recordatorio",
+        "noticeHelp": "Envía un aviso pedagógico o recordatorio directo al alumno sin salir de este panel.",
+        "noticeReasonLabel": "Motivo del recordatorio",
+        "cancel": "Cancelar",
+        "confirmSend": "Confirmar y enviar",
+        "sending": "Enviando..."
       }
     },
     "rubricTemplates": {
@@ -7500,9 +7601,18 @@
         "region": "Idioma y región",
         "formats": "Formatos",
         "reports": "Período de los reportes",
-        "gitLink": "Vinculación de repositorios"
+        "gitLink": "Vinculación de repositorios",
+        "trustedDevices": "Dispositivos de confianza"
       },
       "fields": {
+        "organizationLogo": {
+          "label": "Logotipo de la organización",
+          "hint": "SVG, PNG o WebP, hasta 512 KB. Se muestra en la barra lateral y en la barra superior.",
+          "upload": "Subir logotipo",
+          "change": "Cambiar logotipo",
+          "remove": "Quitar logotipo",
+          "previewAlt": "Logotipo actual de la organización"
+        },
         "institutionalDomain": {
           "label": "Dominios institucionales",
           "hint": "Podés configurar uno o varios dominios permitidos (por ejemplo institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -7529,6 +7639,13 @@
           "label": "Formato de fecha y hora",
           "hint": "Así se muestran las fechas en reportes, auditoría y paneles."
         },
+        "timeCycle": {
+          "label": "Formato de hora",
+          "hint": "Elegí si la hora se muestra en formato de 24 horas o de 12 horas con a. m./p. m. No aplica a un formato que solo muestra la fecha.",
+          "format24": "Formato 24 horas (ej: 14:30)",
+          "format12": "Formato 12 horas (ej: 02:30 p. m.)",
+          "none": "Sin hora: el formato elegido solo muestra la fecha"
+        },
         "minDays": {
           "label": "Mínimo",
           "hint": "Días del período más corto."
@@ -7544,6 +7661,10 @@
         "gitLinkRequired": {
           "label": "Exigir vincular un proveedor de repositorios",
           "hint": "Si está apagado, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil."
+        },
+        "trustedDevices": {
+          "label": "Máximo de dispositivos por usuario",
+          "hint": "Cuántos dispositivos de confianza puede tener cada usuario, entre 0 y {{ max }}. Con 0 la función se desactiva."
         }
       },
       "languages": {
@@ -7581,7 +7702,10 @@
         "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})",
         "gitLink": "Vinculación de repositorios",
         "gitLinkRequired": "Obligatoria",
-        "gitLinkOptional": "Opcional"
+        "gitLinkOptional": "Opcional",
+        "trustedDevices": "Dispositivos de confianza",
+        "trustedDevicesValue": "Hasta {{ count }} por usuario",
+        "trustedDevicesOff": "Desactivados"
       },
       "actions": {
         "save": "Guardar cambios",
@@ -7601,6 +7725,10 @@
         "failedDetail": "La plataforma sigue con la configuración anterior. Revisá los campos marcados e intentá de nuevo."
       },
       "errors": {
+        "logoFormat": "El archivo debe ser SVG, PNG o WebP.",
+        "logoTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
+        "logoEmpty": "El archivo está vacío.",
+        "logoReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
         "domainRequired": "Tenés que configurar al menos un dominio institucional.",
         "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",
         "domainAlreadyAdded": "Ese dominio ya está en la lista.",
@@ -7611,6 +7739,8 @@
         "maxBelowDefault": "El máximo no puede ser menor que el período por defecto.",
         "minAboveMax": "El mínimo no puede ser mayor que el máximo.",
         "maxBelowMin": "El máximo no puede ser menor que el mínimo.",
+        "trustedDevices": "Ingresá un número entero de dispositivos entre 0 y {{ max }}.",
+        "trustedDevicesLoad": "No se pudo cargar el máximo de dispositivos de confianza. Los demás ajustes se pueden guardar igual.",
         "rejected": "El servidor no aceptó este valor. Elegí otro e intentá de nuevo.",
         "forbidden": "Solo un administrador puede cambiar la configuración.",
         "network": "No hay conexión con el servidor. Intentá de nuevo en unos segundos.",
@@ -7638,8 +7768,8 @@
         },
         "organization": {
           "title": "Organización",
-          "step1": "Configura el dominio institucional de correo electrónico de la plataforma.",
-          "step2": "Debe ser un dominio válido (por ejemplo, institucion.edu) y solo un administrador puede modificarlo."
+          "step1": "El logotipo identifica a la organización en la barra lateral y en la barra superior; se aceptan archivos SVG, PNG o WebP de hasta 512 KB.",
+          "step2": "Los dominios institucionales son los correos que la plataforma acepta al registrarse; deben ser dominios válidos (por ejemplo, institucion.edu)."
         },
         "region": {
           "title": "Idioma y región",
@@ -8023,6 +8153,9 @@
       "openMine": "Ver mi detalle",
       "close": "Cerrar detalle",
       "nextPosition": "Próximo puesto",
+      "streak": "Racha",
+      "streakLoading": "Cargando racha…",
+      "streakUnavailable": "Racha no disponible",
       "gap": {
         "behind": "A {{ xp }} XP del puesto {{ position }}",
         "behindScore": "A {{ score }} puntos de nota del puesto {{ position }}",
@@ -9729,7 +9862,8 @@
     "contentActions": {
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
-      "challenge": "Desafío",
+      "createChallenge": "Crear desafío",
+      "addChallenge": "Agregar desafío",
       "subsection": "Subsección"
     },
     "sectionErrors": {
@@ -13622,6 +13756,7 @@
     "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
+    "loadFailedHint": "Volvé a intentarlo en unos instantes.",
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
@@ -14053,8 +14188,6 @@
         "PRACTICAL": "Práctico"
       }
     },
-    "createChallenge": "Crear un desafío nuevo",
-    "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "defaultHeading": "Editar",
@@ -14177,6 +14310,8 @@
       "needed": "Para crear otro roadmap, activá «Permitir varios roadmaps»."
     },
     "actions": {
+      "clone": "Clonar",
+      "cloneOf": "Clonar {{ name }}",
       "create": "Nuevo roadmap",
       "createFirst": "Crear el primer roadmap",
       "openMap": "Abrir mapa",
@@ -14239,12 +14374,39 @@
       "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
     },
     "feedback": {
+      "cloned": "Se clonó el roadmap como «{{ name }}».",
       "multipleOn": "Ahora el curso admite varios roadmaps.",
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
       "primary": "«{{ name }}» es ahora el roadmap principal.",
       "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
+    },
+    "clone": {
+      "title": "Clonar «{{ name }}»",
+      "lead": "Copia la estructura y las reglas del roadmap. La copia arranca sin el progreso de los alumnos.",
+      "target": "Curso destino",
+      "targetPlaceholder": "Elegí un curso",
+      "targetRequired": "Elegí el curso destino.",
+      "thisCourse": "{{ name }} (este curso)",
+      "name": "Nombre de la copia",
+      "copyName": "{{ name }} (copia)",
+      "submit": "Clonar roadmap",
+      "submitting": "Clonando…",
+      "loadingCourses": "Cargando tus cursos…",
+      "coursesError": "No pudimos cargar tus cursos. Probá de nuevo.",
+      "noCourses": "No tenés cursos activos donde clonar el roadmap.",
+      "done": "Se creó «{{ name }}».",
+      "unlinkedIntro": "Estas unidades y nodos quedaron sin vincular a Courses, porque el curso destino no los tiene. Volvé a vincularlos desde el mapa del roadmap nuevo:",
+      "unlinked": {
+        "SECTION": "Unidad",
+        "NODE": "Nodo"
+      },
+      "errors": {
+        "multipleNotAllowed": "El curso destino ya tiene un roadmap y no admite varios. Activá «Permitir varios roadmaps» en ese curso y probá de nuevo.",
+        "courseArchived": "El curso destino está archivado: no se puede clonar ahí.",
+        "notOwner": "Para clonar tenés que ser el profesor a cargo de los dos cursos."
+      }
     },
     "errors": {
       "multipleNotAllowed": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
@@ -14280,6 +14442,7 @@
     "editNodeHeading": "Editar nodo"
   },
   "roadmapNodes": {
+    "unitMissing": "Esta sección no es una unidad del roadmap del curso, así que todavía no puede tener desafíos.",
     "createdChallengeMissing": "No se encontró el desafío creado para asignarlo al nodo. Asignalo desde la lista cuando esté listo.",
     "removeResourceConfirmTitle": "¿Eliminar este material?",
     "removeResourceConfirmLead": "El material se borra del curso: los estudiantes dejan de verlo y no se puede recuperar desde acá.",
@@ -14545,6 +14708,8 @@
   },
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
+    "streakBest": "Racha máxima: {{ n }} días",
+    "streakLost": "Sin racha",
     "lives": "{{ filled }} de {{ max }} vidas",
     "desktopTitle": "Esta sección requiere una computadora",
     "desktopNote": "El editor y el mapa no funcionan en pantallas chicas."
@@ -14564,7 +14729,8 @@
     "edit": "Editar roadmap",
     "badges": "Insignias",
     "emptyTitle": "Aún no tenés asignaturas",
-    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
+    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá.",
+    "emptyAction": "Ir a mis cursos"
   },
   "attemptPreparing": {
     "statusTitle": "Estamos preparando tu intento",
@@ -16308,6 +16474,232 @@
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
         "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+      }
+    },
+    "moderation": {
+      "title": "Moderación",
+      "subtitle": "Reportes de la comunidad",
+      "subtitleNamed": "Reportes de la comunidad · {{ cohort }}",
+      "loading": "Cargando los reportes de la cohorte",
+      "readOnlyDescription": "La comunidad está archivada: vas a poder leer los reportes, pero no resolverlos.",
+      "tabs": {
+        "pending": "Pendientes",
+        "resolved": "Resueltos",
+        "dismissed": "Rechazados"
+      },
+      "column": {
+        "content": "Contenido",
+        "reason": "Motivo",
+        "reporter": "Quién reportó",
+        "date": "Fecha",
+        "actions": "Acciones"
+      },
+      "kind": {
+        "post": "Pregunta",
+        "answer": "Respuesta",
+        "comment": "Comentario"
+      },
+      "reason": {
+        "spam": "Spam",
+        "offensive": "Ofensivo",
+        "duplicate": "Duplicado",
+        "inappropriate": "Inapropiado",
+        "other": "Otro"
+      },
+      "status": {
+        "pending": "Pendiente",
+        "resolved": "Resuelto",
+        "dismissed": "Rechazado"
+      },
+      "actions": {
+        "menu": "Acciones del reporte",
+        "viewThread": "Ver hilo",
+        "hide": "Ocultar",
+        "dismiss": "Desestimar",
+        "restore": "Restaurar"
+      },
+      "table": {
+        "noContent": "El contenido ya no está disponible",
+        "notAvailable": "—",
+        "caption": "Reportes en estado {{ status }}"
+      },
+      "detail": {
+        "reportDescription": "Descripción del reporte",
+        "noDescription": "Sin descripción",
+        "state": "Estado",
+        "targetAuthor": "Autor del contenido",
+        "decision": "Motivo de la decisión",
+        "noDecision": "Todavía no hay una decisión registrada.",
+        "reviewedBy": "Revisado por",
+        "reviewedAt": "Revisado el",
+        "lastModified": "Última modificación"
+      },
+      "empty": {
+        "pending": {
+          "title": "No hay reportes pendientes",
+          "description": "Cuando alguien reporte contenido, lo vas a ver acá."
+        },
+        "resolved": {
+          "title": "No hay reportes resueltos",
+          "description": "Los reportes que resuelvas van a quedar listados acá."
+        },
+        "dismissed": {
+          "title": "No hay reportes rechazados",
+          "description": "Los reportes que desestimes van a quedar listados acá."
+        }
+      },
+      "pagination": {
+        "noun": "reportes",
+        "showing": "Mostrando",
+        "of": "de",
+        "pageSize": "Por página",
+        "nav": "Paginación de reportes",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "denied": {
+        "title": "No tenés permisos para moderar esta cohorte",
+        "description": "La bandeja de reportes está disponible para docentes y moderadores de la cohorte."
+      },
+      "load": {
+        "title": "No pudimos cargar los reportes",
+        "retry": "Reintentar"
+      },
+      "search": {
+        "label": "Buscar reportes",
+        "placeholder": "Contenido, motivo, usuario o fecha…",
+        "searching": "Buscando…",
+        "results": "Reportes encontrados: {{ count }}.",
+        "clear": "Limpiar búsqueda",
+        "noResultsTitle": "La búsqueda no encontró reportes",
+        "noResultsDescription": "Ningún reporte de esta pestaña coincide con «{{ term }}». Probá con otra palabra o limpiá la búsqueda."
+      },
+      "permissionsError": {
+        "title": "No pudimos cargar tus permisos en esta cohorte",
+        "description": "Sin ellos no sabemos si podés moderar. Revisá tu conexión y reintentá.",
+        "retry": "Reintentar"
+      },
+      "entry": {
+        "label": "Moderación"
+      },
+      "contentState": {
+        "label": "Estado del contenido",
+        "hidden": "Oculto",
+        "visible": "Visible",
+        "restored": "Restaurado",
+        "gone": "Ya no existe"
+      }
+    },
+    "decision": {
+      "title": {
+        "hide": "Ocultar contenido",
+        "restore": "Restaurar contenido",
+        "dismiss": "Desestimar reporte"
+      },
+      "subtitle": "De {{ author }} · reportado por {{ reporter }}",
+      "subtitleAuthorOnly": "De {{ author }}",
+      "subtitleReporterOnly": "Reportado por {{ reporter }}",
+      "body": {
+        "restore": "El contenido vuelve a ser visible para toda la cohorte.",
+        "dismiss": "El contenido queda visible y el reporte se cierra como desestimado."
+      },
+      "reasonLabel": "Razón de la decisión",
+      "reasonHint": "Queda registrada en el historial y la ve el autor.",
+      "reasonPlaceholder": {
+        "hide": "Explicá por qué ocultás este contenido…",
+        "restore": "Explicá por qué restaurás este contenido…",
+        "dismiss": "Explicá por qué desestimás este reporte…"
+      },
+      "reasonRequired": "La razón es obligatoria",
+      "confirm": {
+        "hide": "Ocultar contenido",
+        "restore": "Restaurar contenido",
+        "dismiss": "Desestimar reporte"
+      },
+      "cancel": "Cancelar"
+    },
+    "hidden": {
+      "badge": "Oculto",
+      "reason": "Contenido oculto por moderación",
+      "reasonWithText": "Contenido oculto por moderación · razón: «{{ reason }}»",
+      "by": "Oculto por {{ name }} · {{ date }}",
+      "byName": "Oculto por {{ name }}",
+      "byDate": "Oculto el {{ date }}",
+      "restore": "Restaurar"
+    },
+    "toast": {
+      "hidden": "Contenido oculto. El autor puede ver la razón.",
+      "dismissed": "Reporte desestimado.",
+      "restored": "Contenido restaurado."
+    },
+    "errors": {
+      "readOnly": "La comunidad está archivada",
+      "hide": {
+        "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para moderar esta cohorte; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese contenido ya no existe, así que no hace falta ocultarlo. Actualizá la bandeja.",
+        "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se puede ocultar contenido.",
+        "invalid": "No pudimos ocultar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a ocultar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue visible. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el contenido sigue visible. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede ocultar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió ocultar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "dismiss": {
+        "offline": "No pudimos desestimar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de desestimar el reporte. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para resolver reportes de esta cohorte; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese reporte ya no existe. Actualizá la bandeja.",
+        "conflict": "Otro moderador ya resolvió este reporte. Actualizá la bandeja para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se pueden resolver reportes.",
+        "invalid": "No pudimos desestimar el reporte con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a desestimar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el reporte sigue pendiente. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el reporte sigue pendiente. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede resolver reportes en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió desestimar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "restore": {
+        "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de restaurar el contenido. Iniciá sesión otra vez para seguir moderando.",
+        "forbidden": "Ya no tenés permiso para restaurar contenido en esta cohorte; puede que tu designación como moderador haya vencido.",
+        "notFound": "Ese contenido ya no existe, así que no se puede restaurar.",
+        "conflict": "Otro moderador ya cambió este contenido. Actualizá para ver cómo quedó.",
+        "readOnly": "La comunidad está archivada: no se puede restaurar contenido.",
+        "invalid": "No pudimos restaurar el contenido con esos datos. Revisá el motivo y probá de nuevo.",
+        "tooMany": "Hiciste muchas acciones seguidas. Esperá unos segundos y volvé a restaurar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue oculto. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema y el contenido sigue oculto. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede restaurar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió restaurar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
+      "load": {
+        "offline": "No pudimos cargar los reportes: no hay conexión con el servidor. Revisá tu internet y reintentá.",
+        "session": "Tu sesión terminó. Iniciá sesión otra vez para ver la bandeja.",
+        "forbidden": "No tenés permiso para ver los reportes de esta cohorte.",
+        "notFound": "Esta cohorte todavía no tiene comunidad, así que no hay reportes para mostrar.",
+        "conflict": "La bandeja cambió mientras la cargábamos. Reintentá para ver la versión actual.",
+        "readOnly": "La comunidad está archivada. Reintentá para ver sus reportes; no se pueden resolver.",
+        "invalid": "La búsqueda o la página pedida no es válida. Borrá la búsqueda y reintentá.",
+        "tooMany": "Pediste la bandeja muchas veces seguidas. Esperá unos segundos y reintentá.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Reintentá en unos minutos.",
+        "server": "El servidor tuvo un problema al leer los reportes. Reintentá en un rato.",
+        "contract": "Esta versión de la app no puede leer la bandeja del servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
+      },
+      "field": {
+        "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "reportId": "Ese reporte no corresponde a este contenido. Actualizá la bandeja y probá de nuevo.",
+        "action": "La acción elegida no es válida. Actualizá la bandeja y probá de nuevo.",
+        "status": "El estado elegido no es válido. Actualizá la bandeja y probá de nuevo.",
+        "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
+        "page": "La página pedida no existe. Volvé a la primera página.",
+        "search": "La búsqueda no es válida. Probá con otras palabras."
       }
     }
   },

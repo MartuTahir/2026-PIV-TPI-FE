@@ -863,6 +863,8 @@ describe('RoadmapStore', () => {
         courseCohortId: OTHER_COURSE,
         xpTotal: 120,
         currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
         nodes: [
           { nodeId: 'read-content', status: 'completed' },
           { nodeId: 'approved-challenge', status: 'completed' },
@@ -921,7 +923,15 @@ describe('RoadmapStore', () => {
       const getProgress = vi
         .spyOn(port, 'getProgress')
         .mockImplementation((studentId, courseCohortId) =>
-          of({ studentId, courseCohortId, xpTotal: 900, currentLives: 3, nodes: [] }),
+          of({
+            studentId,
+            courseCohortId,
+            xpTotal: 900,
+            currentLives: 3,
+            currentStreak: 0,
+            maxStreak: 0,
+            nodes: [],
+          }),
         );
       vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
       TestBed.inject(AuthService).currentUser.set({
@@ -1031,7 +1041,15 @@ describe('RoadmapStore', () => {
     const getProgress = vi
       .spyOn(port, 'getProgress')
       .mockImplementation((studentId, courseCohortId) =>
-        of({ studentId, courseCohortId, xpTotal: 0, currentLives: 3, nodes: [] }),
+        of({
+          studentId,
+          courseCohortId,
+          xpTotal: 0,
+          currentLives: 3,
+          currentStreak: 0,
+          maxStreak: 0,
+          nodes: [],
+        }),
       );
     // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
@@ -1054,6 +1072,8 @@ describe('RoadmapStore', () => {
       courseCohortId: COURSE_SEED_ID,
       xpTotal: 100,
       currentLives: 3,
+      currentStreak: 0,
+      maxStreak: 0,
       nodes: [],
     };
     const registerSpy = vi.spyOn(port, 'registerProgress').mockReturnValue(of(dummyProgress));
@@ -1136,6 +1156,8 @@ describe('RoadmapStore', () => {
         courseCohortId: OTHER_COURSE,
         xpTotal: 0,
         currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
         nodes: [],
       }),
     );

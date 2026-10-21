@@ -31,31 +31,37 @@ export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 export const EVENTS_PAGE_SIZE = 10;
 
 /**
- * Presentational, sortable/filterable table of the latest ingested events
- * (S7, HU08). Timestamps are shown in local time as `yyyy-MM-dd HH:mm:ss`.
+ * Presentational, sortable table of the latest ingested events
+ * (S7, HU08). Taiga #11108 status filtering awaits an event-level API status.
+ *
+ * Timestamps are displayed in local time as `yyyy-MM-dd HH:mm:ss`.
+ * Conforms strictly to backend contract (IngestedEventDto without inferred status).
  */
 @Component({
   selector: 'app-ingestion-events-table',
+  standalone: true,
   imports: [GenericEmptyState, GenericTable, GenericTableCell, TPipe],
   template: `
     @if (events().length === 0) {
       <generic-empty-state
-        [title]="'admin.backoffice.ingestion.table.emptyTitle' | t"
-        [description]="'admin.backoffice.ingestion.table.emptyDescription' | t"
+        [attr.title]="'admin.backoffice.ingestion.noEventsTitle' | t"
+        [title]="'admin.backoffice.ingestion.noEventsTitle' | t"
+        [description]="'admin.backoffice.ingestion.noEventsDescription' | t"
       />
     } @else {
-      <generic-table
-        [columns]="columns()"
-        [rows]="rows()"
-        [searchable]="false"
-        [pageSize]="pageSize"
-        [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
-        [emptyMessage]="'admin.backoffice.ingestion.table.emptyDescription' | t"
-      >
-        <ng-template genericTableCell="eventType" let-row>
-          <span class="cell-title">{{ row.eventType }}</span>
-        </ng-template>
-      </generic-table>
+      <div class="events-table-wrapper">
+        <generic-table
+          [columns]="columns()"
+          [rows]="rows()"
+          [searchable]="false"
+          [pageSize]="pageSize"
+          [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
+        >
+          <ng-template genericTableCell="eventType" let-row>
+            <span class="cell-title">{{ row.eventType }}</span>
+          </ng-template>
+        </generic-table>
+      </div>
     }
   `,
   styleUrl: './ingestion-events-table.component.css',
@@ -67,20 +73,24 @@ export class IngestionEventsTableComponent {
 
   readonly events = input.required<IngestedEvent[]>();
   readonly sourceTeam = input<string>('');
-  // The table shows the events of one source (the page opens it from that source's
-  // card), so neither the source team nor the producer, its longer name, is a column.
-  readonly columns = computed<GenericTableColumn[]>(() => [
-    {
-      key: 'eventType',
-      header: this.i18n.t('admin.backoffice.ingestion.table.eventType'),
-      sortable: true,
-    },
-    {
-      key: 'receivedAt',
-      header: this.i18n.t('admin.backoffice.ingestion.table.receivedAt'),
-      sortable: true,
-    },
-  ]);
+
+  // Reads the language first: `t()` alone tracks no signal, so the headers would keep the old one.
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        key: 'eventType',
+        header: this.i18n.t('admin.backoffice.ingestion.colEvent'),
+        sortable: true,
+      },
+      {
+        key: 'receivedAt',
+        header: this.i18n.t('admin.backoffice.ingestion.colRegisteredDate'),
+        sortable: true,
+      },
+    ];
+  });
+
   readonly pageSize = EVENTS_PAGE_SIZE;
 
   readonly rows = computed<GenericTableRow[]>(() =>
@@ -94,6 +104,8 @@ export class IngestionEventsTableComponent {
       producer: event.producer,
       occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, this.locale),
       eventId: event.eventId,
+      errorMessage: event.errorMessage ?? null,
+      entityId: event.entityId ?? null,
     })),
   );
 }
