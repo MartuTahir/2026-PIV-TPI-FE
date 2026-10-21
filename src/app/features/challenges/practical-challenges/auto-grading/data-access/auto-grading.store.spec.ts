@@ -950,6 +950,36 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       );
     });
 
+    it('judges a card type the profile does not offer only once the profiles are loaded', () => {
+      store.reset();
+      store.addCard('unknown-type', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, { points: 100, className: 'ar.edu.utn.FooTest' });
+      expect(store.cardErrors()[store.cards()[0].uid].typeId).toBe('unavailable');
+
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.canSaveGradingConfig()).toBe(true);
+
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe('Hay errores en las pruebas configuradas.');
+    });
+
+    it('does not ask for a profile before the profiles are requested', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 100,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      expect(store.profilesStatus()).toBe('idle');
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
     it('still blocks an invalid yaml when the profiles cannot be loaded', () => {
       store.applyGradingYaml('schemaVersion: [unclosed sequence');
       fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
