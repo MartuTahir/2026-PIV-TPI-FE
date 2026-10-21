@@ -28,6 +28,12 @@ describe('badge showcase', () => {
       );
     });
 
+    it('says the streak criterion with its value instead of the badge description', () => {
+      expect(badgeReason(i18n, badge({ criterion: 'MAX_STREAK', valueCriterion: 7 }))).toBe(
+        'Racha máxima alcanzada: 7',
+      );
+    });
+
     it('falls back to the badge description without a known criterion (system badges)', () => {
       expect(badgeReason(i18n, badge({ criterion: undefined }))).toBe('Descripción del profe');
     });
