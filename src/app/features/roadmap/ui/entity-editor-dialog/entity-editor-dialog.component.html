@@ -87,7 +87,11 @@
         <legend>{{ 'entityEditor.sections.theoryContent' | t }}</legend>
         @if (linkNotice() === 'missing') {
           <div class="field-full" aria-live="polite" role="status">
-            <generic-callout tone="warning" [title]="'entityEditor.missingResourceTitle' | t">
+            <generic-callout
+              tone="warning"
+              [live]="false"
+              [title]="'entityEditor.missingResourceTitle' | t"
+            >
               {{ 'entityEditor.missingResourceBody' | t }}
               <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
                 {{ 'entityEditor.refreshList' | t }}
@@ -176,7 +180,11 @@
             }
             @case ('error') {
               <div aria-live="polite" role="status">
-                <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
+                <generic-callout
+                  tone="danger"
+                  [live]="false"
+                  [title]="'challengePool.errorTitle' | t"
+                >
                   {{ 'challengePool.errorKeep' | t }}
                   <generic-button
                     action
@@ -191,7 +199,11 @@
             }
             @case ('empty') {
               <div aria-live="polite" role="status">
-                <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
+                <generic-callout
+                  tone="warning"
+                  [live]="false"
+                  [title]="'challengePool.emptyTitle' | t"
+                >
                   {{ 'entityEditor.challengeList.emptyBody' | t }}
                   <generic-button
                     action

@@ -10,8 +10,8 @@ import {
 import type { InventoryItemView } from '../../data-access/inventory/inventory.models';
 
 const STATUS_TONE = {
-  AVAILABLE: 'primary',
-  EQUIPPED: 'success',
+  AVAILABLE: 'success',
+  EQUIPPED: 'primary',
   RESERVED: 'gold',
   CONSUMED: 'neutral',
 } as const;

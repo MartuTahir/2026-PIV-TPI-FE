@@ -123,15 +123,18 @@ export class TeacherHomePageComponent {
     return this.i18n.has(key) ? key : status;
   }
 
-  protected statusTone(status: CohortStatus): 'green' | 'gold' | 'neutral' {
+  protected statusTone(status: CohortStatus): 'success' | 'neutral' {
     switch (status) {
       case 'ACTIVE':
-        return 'green';
+        return 'success';
       case 'DRAFT':
-        return 'gold';
       default:
         return 'neutral';
     }
+  }
+
+  protected statusAppearance(status: CohortStatus): 'outline' | 'soft' {
+    return status === 'DRAFT' ? 'outline' : 'soft';
   }
 }
 

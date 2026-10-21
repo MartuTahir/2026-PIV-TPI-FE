@@ -67,6 +67,18 @@ describe('InventoryItemCardComponent', () => {
     expect(t).toContain('LEGACY_UNKNOWN');
   });
 
+  it.each([
+    ['AVAILABLE', 'success'],
+    ['EQUIPPED', 'primary'],
+    ['RESERVED', 'gold'],
+    ['CONSUMED', 'neutral'],
+  ] as const)('maps %s status to tone "%s"', (status, expectedTone) => {
+    const fixture = render(item({ status }));
+    expect((fixture.componentInstance as unknown as { tone: () => string }).tone()).toBe(
+      expectedTone,
+    );
+  });
+
   it('renders no action button: the card is read-only', () => {
     const fixture = render(item({ status: 'AVAILABLE', remainingUses: 2 }));
     expect(buttons(fixture)).toHaveLength(0);

@@ -385,7 +385,11 @@ const NODE_NAME_MIN = 2;
               }
               @case ('error') {
                 <div aria-live="polite" role="status">
-                  <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
+                  <generic-callout
+                    tone="danger"
+                    [live]="false"
+                    [title]="'challengePool.errorTitle' | t"
+                  >
                     {{ 'challengePool.errorRetry' | t }}
                     <generic-button
                       action
@@ -400,7 +404,11 @@ const NODE_NAME_MIN = 2;
               }
               @case ('empty') {
                 <div aria-live="polite" role="status">
-                  <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
+                  <generic-callout
+                    tone="warning"
+                    [live]="false"
+                    [title]="'challengePool.emptyTitle' | t"
+                  >
                     {{ 'challengePool.emptyBody' | t }}
                     <generic-button
                       action
