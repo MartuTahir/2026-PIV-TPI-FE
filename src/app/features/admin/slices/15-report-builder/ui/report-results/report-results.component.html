@@ -1,6 +1,6 @@
 <section
   class="report-results"
-  aria-label="Resultado del reporte"
+  [attr.aria-label]="'admin.reportBuilder.results.label' | t"
   [attr.aria-busy]="loading() || null"
 >
   @if (freshnessNotice(); as notice) {
@@ -15,8 +15,8 @@
 
   @if (rows().length === 0) {
     <generic-empty-state
-      [title]="'Sin resultados'"
-      description="No hay datos para el período y los filtros elegidos."
+      [title]="'admin.reportBuilder.results.emptyTitle' | t"
+      [description]="'admin.reportBuilder.results.emptyBody' | t"
     />
   } @else {
     <generic-table
