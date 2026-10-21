@@ -179,7 +179,10 @@ export class ModeratorRevokeConfirmComponent {
     });
   }
 
-  /** Undoes the kit's self-close before the next render, so the dialog node survives. */
+  /**
+   * Undoes the kit's self-close before the next render, so the dialog node survives.
+   * TODO(ui-kit#196): replace with the kit's close veto (`closeOnConfirm` / `beforeConfirm`) once it ships.
+   */
   private keepOpen(): void {
     this.modal().open.set(true);
     this.open.set(true);
