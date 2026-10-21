@@ -7569,6 +7569,17 @@
         "student": "Your place in the course against your classmates, who show under an anonymous name.",
         "staff": "The places of the course, with the promotion and risk zones of each student."
       },
+      "shortcuts": {
+        "label": "By zone",
+        "promo": "Promotion candidates: {{ count }}",
+        "risk": "In the risk zone: {{ count }}"
+      },
+      "export": {
+        "csv": "Export CSV",
+        "position": "Place",
+        "lastName": "Last name",
+        "firstName": "First name"
+      },
       "loading": "Loading the ranking...",
       "error": {
         "forbidden": {

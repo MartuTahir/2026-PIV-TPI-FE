@@ -24,7 +24,8 @@ import type {
   StudentRankingView,
 } from '../../data-access/ranking.models';
 import { anonymousAlias } from '../../domain/anonymous-alias';
-import { RankingPageComponent } from './ranking-page.component';
+import { ExportService } from '../../../admin/slices/07-admin-dashboard-shell/services/export.service';
+import { exportFileName, RankingPageComponent } from './ranking-page.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
 const QUIET_MY_COURSES = {
@@ -448,6 +449,123 @@ describe('RankingPageComponent', () => {
 
     expect(names).toEqual(['Ana N1', 'Ana N2', 'Ana N3']);
     expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(3);
+  });
+
+  describe('staff tools: zone shortcuts and export', () => {
+    // 30 enrolled, so the zones are on: one candidate, one regular, two at risk.
+    const zoned = (): StaffRankingView => ({
+      role: 'TEACHER',
+      rows: [
+        row(1, {
+          zone: 'p90',
+          name: 'Íñigo',
+          lastName: 'Núñez',
+          fileNumber: '501',
+          avgScore: 66.7,
+        }),
+        row(2),
+        row(3, { zone: 'p10', mandatoryPassedPct: 50 }),
+        row(4, { zone: 'p10', mandatoryPassedPct: 20, lostLives: 2 }),
+      ],
+      cutoffs: null,
+      totalEnrolled: 30,
+    });
+
+    function shortcuts(el: HTMLElement): HTMLButtonElement[] {
+      return [...el.querySelectorAll<HTMLButtonElement>('.zone-shortcuts button')];
+    }
+
+    it('counts the candidates and the rows at risk, and filters the table by each zone', () => {
+      const fixture = TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StaffRankingView> => of(zoned()) },
+          },
+        ],
+      }).createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const [promo, risk] = shortcuts(el);
+      const bodyRows = (): number => el.querySelectorAll('tbody tr:not(.zone)').length;
+
+      expect(promo.textContent).toContain('Candidatos a promoción: 1');
+      expect(risk.textContent).toContain('En zona de riesgo: 2');
+      expect(bodyRows()).toBe(4);
+
+      risk.click();
+      fixture.detectChanges();
+      expect(bodyRows()).toBe(2);
+      expect(risk.getAttribute('aria-pressed')).toBe('true');
+
+      // A second click shows everyone again.
+      risk.click();
+      fixture.detectChanges();
+      expect(bodyRows()).toBe(4);
+    });
+
+    it('exports the ranking by position, readable by a Spanish Excel (; and 66,7)', async () => {
+      const el = create(zoned());
+      const save = vi
+        .spyOn(TestBed.inject(ExportService), 'saveBlob')
+        .mockImplementation(() => undefined);
+
+      el.querySelector<HTMLElement>('.export-btn button, .export-btn')!.click();
+
+      expect(save).toHaveBeenCalledTimes(1);
+      const [blob, fileName] = save.mock.calls[0];
+      expect(fileName).toMatch(/^ranking-\d{4}-\d{2}-\d{2}\.csv$/);
+      // Blob.text() drops the BOM when it decodes: the first bytes show it is there.
+      const bytes = [...new Uint8Array(await blob.arrayBuffer()).slice(0, 3)];
+      expect(bytes).toEqual([0xef, 0xbb, 0xbf]);
+      const lines = (await blob.text()).split('\r\n');
+      expect(lines[0]).toBe(
+        '"Puesto";"Apellido";"Nombre";"Legajo";"Nivel";"XP";"Nota";"Insignias";"Obligatorios";"Vidas perdidas";"Estado"',
+      );
+      expect(lines[1]).toBe('"1";"Núñez";"Íñigo";"501";"2";"999";"66,7";"0";"100";"0";"Candidato"');
+      expect(lines).toHaveLength(5);
+    });
+
+    it('offers neither to a student', () => {
+      const me = row(1, { zone: 'p90' });
+      const view: StudentRankingView = {
+        role: 'STUDENT',
+        me,
+        top3: [],
+        bottom3: [],
+        cutoffs: null,
+        list: [me],
+        totalEnrolled: 30,
+      };
+      const fixture = TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+          },
+        ],
+      }).createComponent(RankingPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.export-btn')).toBeNull();
+      expect(el.querySelector('.zone-shortcuts')).toBeNull();
+    });
+  });
+
+  it('names the export after the course and the day, without accents or symbols', () => {
+    expect(exportFileName('Programación IV — 2026', new Date(2026, 9, 21))).toBe(
+      'ranking-programacion-iv-2026-2026-10-21',
+    );
+    expect(exportFileName(null, new Date(2026, 0, 5))).toBe('ranking-2026-01-05');
   });
 
   it('keeps the search and the state filter for staff', () => {

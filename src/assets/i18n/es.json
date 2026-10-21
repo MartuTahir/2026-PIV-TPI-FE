@@ -7569,6 +7569,17 @@
         "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
       },
+      "shortcuts": {
+        "label": "Ver por zona",
+        "promo": "Candidatos a promoción: {{ count }}",
+        "risk": "En zona de riesgo: {{ count }}"
+      },
+      "export": {
+        "csv": "Exportar CSV",
+        "position": "Puesto",
+        "lastName": "Apellido",
+        "firstName": "Nombre"
+      },
       "loading": "Cargando el ranking...",
       "error": {
         "forbidden": {

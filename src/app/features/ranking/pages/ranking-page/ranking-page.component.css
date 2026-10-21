@@ -462,8 +462,18 @@
   min-width: 10rem;
 }
 
-.view-toggle {
+.toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   margin-left: auto;
+}
+
+.zone-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .podium-section {

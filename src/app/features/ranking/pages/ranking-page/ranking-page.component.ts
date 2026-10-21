@@ -49,6 +49,10 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
+import {
+  ExportService,
+  type CsvColumn,
+} from '../../../admin/slices/07-admin-dashboard-shell/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -235,6 +239,42 @@ const ME_TITLE: Record<Standing, string> = {
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
+/** Dictionary key of the state of each zone, as the table and the export write it. */
+const STATE_LABEL: Record<Standing, string> = {
+  promo: 'ranking.page.state.promo',
+  regular: 'ranking.page.state.regular',
+  risk: 'ranking.page.state.risk',
+};
+
+/** One line of the staff export, with the columns of the table. */
+interface ExportRow extends Record<string, unknown> {
+  position: number;
+  lastName: string;
+  name: string;
+  fileNumber: string;
+  level: number | '';
+  xp: number;
+  /** Written with the decimal separator of the locale ("66,7" in Spanish). */
+  score: string;
+  badges: number;
+  mandatory: number;
+  lostLives: number | '';
+  state: string;
+}
+
+/** "ranking-programacion-iv-2026-10-21": the course without accents or symbols, and the day. */
+export function exportFileName(courseName: string | null, day: Date): string {
+  const course = (courseName ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  return ['ranking', course, date].filter(Boolean).join('-');
+}
+
 /** One step of the podium: its real position, the row it shows and how many more share it. */
 interface PodiumStep {
   position: number;
@@ -319,6 +359,7 @@ export class RankingPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly exporter = inject(ExportService);
 
   /**
    * Load state of each photo url. Only the ones that loaded are drawn: a broken or expired url
@@ -580,6 +621,71 @@ export class RankingPageComponent {
   protected onStandingChange(standing: string): void {
     this.standingFilter.set(standing as 'all' | Standing);
     this.page.set(0);
+  }
+
+  /** Rows in each zone, for the staff shortcuts of the promotion card. Null without zones. */
+  protected readonly zoneCounts = computed<{ promo: number; risk: number } | null>(() => {
+    if (!this.staff() || !this.zonesActive()) return null;
+    const lines = this.lines();
+    return {
+      promo: lines.filter(l => l.standing === 'promo').length,
+      risk: lines.filter(l => l.standing === 'risk').length,
+    };
+  });
+
+  /** Staff shortcut: shows only that zone, or everyone again when it is already the one shown. */
+  protected toggleStanding(standing: 'promo' | 'risk'): void {
+    this.onStandingChange(this.standingFilter() === standing ? 'all' : standing);
+  }
+
+  /**
+   * Downloads the ranking the staff sees (the whole course, or the picked group) by position, with
+   * the columns of the table. The BOM keeps the accents of the names readable in Excel, and the
+   * locale picks the separators: a Spanish Excel splits on ';' and reads '66,7' as a number.
+   */
+  protected exportCsv(): void {
+    if (this.view()?.role !== 'TEACHER') return;
+    const t = (key: string): string => this.i18n.t(key);
+    const zones = this.zonesActive();
+    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
+      maximumFractionDigits: 2,
+      useGrouping: false,
+    });
+    const delimiter = decimals.format(1.5).includes(',') ? ';' : ',';
+    const rows: ExportRow[] = [...this.lines()]
+      .sort((a, b) => a.position - b.position)
+      .map(line => {
+        const r = line.row as RankingRow;
+        return {
+          position: line.position,
+          lastName: r.lastName,
+          name: r.name,
+          fileNumber: r.fileNumber,
+          level: line.level ?? '',
+          xp: line.xp,
+          score: line.avgScore === null ? '' : decimals.format(line.avgScore),
+          badges: line.badges,
+          mandatory: line.mandatoryPct,
+          lostLives: line.lostLives ?? '',
+          state: zones ? t(STATE_LABEL[line.standing]) : '',
+        };
+      });
+    const columns: CsvColumn<ExportRow>[] = [
+      { key: 'position', header: t('ranking.page.export.position') },
+      { key: 'lastName', header: t('ranking.page.export.lastName') },
+      { key: 'name', header: t('ranking.page.export.firstName') },
+      { key: 'fileNumber', header: t('ranking.page.col.fileNumber') },
+      { key: 'level', header: t('ranking.page.col.level') },
+      { key: 'xp', header: t('ranking.page.col.xp') },
+      { key: 'score', header: t('ranking.page.col.score') },
+      { key: 'badges', header: t('ranking.page.col.badges') },
+      { key: 'mandatory', header: t('ranking.page.col.mandatory') },
+      { key: 'lostLives', header: t('ranking.page.col.lostLives') },
+      ...(zones ? [{ key: 'state' as const, header: t('ranking.page.col.state') }] : []),
+    ];
+    const csv = this.exporter.convertToCsv(rows, columns, delimiter);
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    this.exporter.saveBlob(blob, `${exportFileName(this.courseName(), new Date())}.csv`);
   }
 
   protected clearFilters(): void {

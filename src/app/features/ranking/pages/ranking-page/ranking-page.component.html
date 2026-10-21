@@ -89,16 +89,28 @@
           </div>
         }
       </div>
-      <generic-view-toggle
-        class="view-toggle"
-        [mode]="viewMode()"
-        (modeChange)="setViewMode($event)"
-        [groupLabel]="'ranking.page.view.label' | t"
-        [cardsLabel]="'ranking.page.view.cards' | t"
-        [cardsTitle]="'ranking.page.view.cards' | t"
-        [listLabel]="'ranking.page.view.list' | t"
-        [listTitle]="'ranking.page.view.list' | t"
-      />
+      <div class="toolbar-end">
+        @if (staff()) {
+          <generic-button
+            class="export-btn"
+            variant="secondary"
+            size="sm"
+            [disabled]="lines().length === 0"
+            (click)="exportCsv()"
+          >
+            {{ 'ranking.page.export.csv' | t }}
+          </generic-button>
+        }
+        <generic-view-toggle
+          [mode]="viewMode()"
+          (modeChange)="setViewMode($event)"
+          [groupLabel]="'ranking.page.view.label' | t"
+          [cardsLabel]="'ranking.page.view.cards' | t"
+          [cardsTitle]="'ranking.page.view.cards' | t"
+          [listLabel]="'ranking.page.view.list' | t"
+          [listTitle]="'ranking.page.view.list' | t"
+        />
+      </div>
     </div>
   }
 
@@ -385,6 +397,35 @@
               [label]="'ranking.page.personalProgress' | t: { pct: m.mandatoryPct }"
               [valueText]="m.mandatoryPct + '%'"
             />
+          </div>
+        }
+        @if (zoneCounts(); as counts) {
+          <!-- Staff shortcuts: each one shows only that zone, and a second click shows everyone. -->
+          <div
+            class="zone-shortcuts"
+            role="group"
+            [attr.aria-label]="'ranking.page.shortcuts.label' | t"
+          >
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [variant]="standingFilter() === 'promo' ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="standingFilter() === 'promo'"
+              (click)="toggleStanding('promo')"
+            >
+              {{ 'ranking.page.shortcuts.promo' | t: { count: counts.promo } }}
+            </button>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [variant]="standingFilter() === 'risk' ? 'primary' : 'secondary'"
+              [attr.aria-pressed]="standingFilter() === 'risk'"
+              (click)="toggleStanding('risk')"
+            >
+              {{ 'ranking.page.shortcuts.risk' | t: { count: counts.risk } }}
+            </button>
           </div>
         }
       </div>

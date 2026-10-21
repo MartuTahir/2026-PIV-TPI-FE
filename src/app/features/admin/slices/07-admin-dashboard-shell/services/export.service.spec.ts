@@ -96,6 +96,14 @@ describe('ExportService', () => {
       expect(result).toBe(expected);
     });
 
+    it('should separate the fields with the given delimiter, keeping commas inside the values', () => {
+      const data = [{ name: 'XP base, media', score: '66,7' }];
+
+      const result = service.convertToCsv(data, undefined, ';');
+
+      expect(result).toBe('"name";"score"\r\n"XP base, media";"66,7"');
+    });
+
     it('should properly escape quotes and commas in CSV values', () => {
       const data = [{ key: 'PAR-01', description: 'XP base, con "dificultad" media' }];
 
