@@ -2108,7 +2108,8 @@
       "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
       "OPTIONAL_NODE_COMPLETED": "Optional node completed",
       "SECTION_IN_ONE_DAY": "Section completed in one day",
-      "FIRST_ON_NODE": "First to complete a node"
+      "FIRST_ON_NODE": "First to complete a node",
+      "MAX_STREAK": "Max streak reached"
     }
   },
   "navbar": {

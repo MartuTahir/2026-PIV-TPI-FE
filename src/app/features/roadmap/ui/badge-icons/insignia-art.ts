@@ -18,6 +18,9 @@ const ART: Record<string, InsigniaKind> = {
   badge_first_steps: 'flag',
   badge_explorer: 'flag',
   badge_marathon: 'bolt',
+  // TODO(ui-kit): the kit has no streak/flame art (InsigniaKind has only 8). Reusing 'bolt'
+  // until a streak kind is added to the kit, instead of growing the local badge-icons register.
+  badge_streak_flame: 'bolt',
   badge_pioneer: 'flag',
   badge_boss: 'crown',
   badge_event: 'bolt',
