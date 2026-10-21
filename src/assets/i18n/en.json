@@ -6342,7 +6342,8 @@
           "copied": "Copied",
           "unnamedPerson": "Unnamed user",
           "viewChange": "View change",
-          "viewChangeOf": "View the change of {{ name }}",
+          "viewChangeOf": "View change of {{ name }}",
+          "createdFields": "New record: {{ count }} fields",
           "changedFields": "Fields that changed: {{ count }}",
           "createdValue": "New: {{ value }}",
           "removedValue": "Removed: {{ value }}"

@@ -6343,7 +6343,8 @@
           "copied": "Copiado",
           "unnamedPerson": "Usuario sin nombre",
           "viewChange": "Ver cambio",
-          "viewChangeOf": "Ver el cambio de {{ name }}",
+          "viewChangeOf": "Ver cambio de {{ name }}",
+          "createdFields": "Nuevo registro: {{ count }} campos",
           "changedFields": "Campos que cambiaron: {{ count }}",
           "createdValue": "Nuevo: {{ value }}",
           "removedValue": "Quitado: {{ value }}"

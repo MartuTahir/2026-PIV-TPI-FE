@@ -4,6 +4,7 @@ import { AuditEntry } from './admin-audit.models';
 import {
   changeSummary,
   changedFieldCount,
+  createdFieldCount,
   diffRows,
   hasChange,
   isCreation,
@@ -73,7 +74,8 @@ describe('audit diff view (S3-15)', () => {
       const rows = diffRows(before, after);
 
       // THEN
-      expect(rows.every(row => row.before === null && row.changed)).toBe(true);
+      // Nothing existed to change: the lines show what the record starts with
+      expect(rows.every(row => row.before === null && !row.changed)).toBe(true);
       expect(rows.map(row => row.field)).toEqual(['average', 'dimension']);
     });
 
@@ -100,7 +102,7 @@ describe('audit diff view (S3-15)', () => {
       const rows = diffRows(before, after);
 
       // THEN
-      expect(rows).toEqual([{ field: null, before: null, after: '{}', changed: true }]);
+      expect(rows).toEqual([{ field: null, before: null, after: '{}', changed: false }]);
     });
 
     it('diffRows_sameValue_marksTheLineAsUnchanged', () => {
@@ -173,6 +175,19 @@ describe('audit diff view (S3-15)', () => {
 
     it('changedFieldCount_objectChange_countsTheLinesThatChanged', () => {
       expect(changedFieldCount(entry({ a: 1, b: 2 }, { a: 1, b: 3 }))).toBe(1);
+    });
+
+    it('changedFieldCount_creation_isZeroAndCreatedFieldCountCountsEveryField', () => {
+      // GIVEN a created object, one of its fields still empty
+      const created = entry(null, { param_key: 'PAR-25', name: 'Intentos', description: null });
+
+      // WHEN / THEN
+      expect(changedFieldCount(created)).toBe(0);
+      expect(createdFieldCount(created)).toBe(3);
+    });
+
+    it('diffRows_removalAgainstAPlainValue_isStillAChange', () => {
+      expect(diffRows(3, null)).toEqual([{ field: null, before: '3', after: null, changed: true }]);
     });
   });
 });

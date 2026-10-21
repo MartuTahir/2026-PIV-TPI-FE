@@ -64,8 +64,34 @@ describe('AuditDiffComponent (S3-15)', () => {
     // WHEN
     const element = render(null, 'dd/MM/yyyy');
 
+    // THEN: a value a record starts with is not a change
+    expect(cells(element)).toEqual([['— (nuevo registro)', 'dd/MM/yyyy']]);
+  });
+
+  it('definitionCreated_listsEveryFieldWithoutMarkingAnyAsChanged', () => {
+    // GIVEN the new_value of PARAMETER_DEFINITION_CREATED (BE #225), with an empty description
+    const created = {
+      param_key: 'PAR-25',
+      name: 'Intentos por desafío',
+      description: null,
+      owner_microservice: 'challenges',
+      parameter_type: 'GLOBAL',
+      value_type: 'INTEGER',
+      validation_rules: { min: 1, max: 10 },
+      default_value: 3,
+      status: 'ACTIVE',
+    };
+
+    // WHEN
+    const element = render(null, created, 'Intentos por desafío');
+
     // THEN
-    expect(cells(element)).toEqual([['— (nuevo registro)', 'dd/MM/yyyy, Cambió']]);
+    const lines = cells(element);
+    expect(lines.length).toBe(9);
+    expect(element.textContent).not.toContain('Cambió');
+    expect(lines.every(line => line[1] === '— (nuevo registro)')).toBe(true);
+    // A field the record starts without was never removed
+    expect(lines[2]).toEqual(['description', '— (nuevo registro)', '—']);
   });
 
   it('removedKey_readsRemovedAfter', () => {
