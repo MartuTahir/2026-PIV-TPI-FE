@@ -121,6 +121,12 @@ components and tokens only; any gap gets a `ui-kit#N` issue. No `Co-Authored-By`
   answers `R3-clamp-spec-one-direction`. RED observed (1 failed), GREEN 53/53 on card and page
   specs; `check:fast` OK.
 
+- Delivery: visual check approved by the human on the local front (tailnet mesh, dev server).
+  `npm run check:fast` on the 9 files changed against `develop`: ESLint, Stylelint, Prettier,
+  ui-kit and tokens OK. `npm run verify` skipped at the human's explicit request (it takes too
+  long); the push bypasses the pre-push hook, declared with a `Harness-Bypass` trailer. Taiga
+  #12115-#12118 Closed.
+
 ## Next step
 
 Visual check in the running app (`npm run dev`): row alignment with 1- and 2-line titles, the
