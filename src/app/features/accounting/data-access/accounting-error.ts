@@ -213,7 +213,16 @@ export function generalErrorMessageKey(kind: AccountingLoadErrorKind): string | 
 /** One instance the equipment save could not equip, as `PUT .../me/items/equipped` returns it. */
 interface RejectedItem {
   code?: string;
+  reason?: string;
 }
+
+/** Fallback mapping for older backend responses that only send `reason` without `code`. */
+const REASON_TO_CODE: Readonly<Record<string, string>> = {
+  ITEM_NOT_AVAILABLE: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+  ITEM_NOT_OWNED_BY_STUDENT: 'ACCOUNTING_ITEM_NOT_OWNED',
+  ITEM_NOT_OWNED: 'ACCOUNTING_ITEM_NOT_OWNED',
+  PURCHASE_NOT_CONFIRMED: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
+};
 
 /** Codes of a rejected item that have their own message (`accounting.inventory.rejected.<code>`). */
 export const ITEM_REJECTION_CODES = [
@@ -227,7 +236,9 @@ export const ITEM_REJECTION_CODES = [
  * share a known one, a general one otherwise.
  */
 export function equipmentRejectionKey(rejected: readonly RejectedItem[]): string {
-  const codes = new Set(rejected.map(item => item.code));
+  const codes = new Set(
+    rejected.map(item => item.code ?? (item.reason ? REASON_TO_CODE[item.reason] : undefined)),
+  );
   const [only] = codes;
   return codes.size === 1 &&
     (ITEM_REJECTION_CODES as readonly (string | undefined)[]).includes(only)

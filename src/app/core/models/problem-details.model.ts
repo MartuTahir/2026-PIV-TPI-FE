@@ -13,6 +13,8 @@ export interface ProblemDetails {
   currentRole?: string;
   /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */
   reason?: string;
+  /** Extra data some errors carry, e.g. `allowedDomains` on `email-not-whitelisted`. */
+  params?: Record<string, unknown>;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */

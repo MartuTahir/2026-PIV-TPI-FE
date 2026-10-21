@@ -168,12 +168,23 @@
       </generic-callout>
     }
 
-    @if (isLoading()) {
+    @if (hasReloadError()) {
+      <generic-callout tone="danger">
+        <div class="alert-row">
+          <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
+          <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
+            {{ 'courses.participants.retryReload' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    }
+
+    @if (isLoading() && paginatedParticipants().length === 0) {
       <div class="loading-state">
         <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
       </div>
-    } @else if (hasError()) {
-      <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
+    } @else if (hasError() && paginatedParticipants().length === 0) {
+      <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
     } @else {
       <app-cohort-participants-table
         [participants]="paginatedParticipants()"
@@ -202,6 +213,7 @@
         (changeRole)="onDirectRoleChange($event)"
         (toggleGroup)="onToggleParticipantGroup($event)"
         (deactivate)="openStatusModal($event)"
+        (reactivate)="openReactivateModal($event)"
       />
     }
 
@@ -244,7 +256,9 @@
               (valueChange)="onWithdrawReasonChange($event)"
             />
             @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-              <span class="reason-error-msg">{{ 'courses.participants.reasonRequired' | t }}</span>
+              <span role="alert" class="reason-error-msg">
+                {{ 'courses.participants.reasonRequired' | t }}
+              </span>
             }
           </div>
         </div>
@@ -273,6 +287,35 @@
           </generic-button>
         </div>
       </generic-modal>
+    }
+
+    <!-- Modal de confirmación para volver a activar al participante -->
+    @if (reactivateModalParticipant()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'courses.participants.reactivateTitle' | t"
+        [confirmLabel]="
+          (isSubmittingReactivation()
+            ? 'courses.settings.saving'
+            : 'courses.participants.confirmReactivate'
+          ) | t
+        "
+        [cancelLabel]="'courses.participants.cancelReactivate' | t"
+        (confirmed)="confirmReactivation()"
+        (cancelled)="closeReactivateModal()"
+      >
+        <div class="status-modal-content">
+          <app-participant-summary
+            [name]="getDisplayName(reactivateModalParticipant()!)"
+            [email]="reactivateModalParticipant()!.email"
+            [studentNumber]="reactivateModalParticipant()!.studentNumber"
+          />
+
+          <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
+            <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+          </generic-callout>
+        </div>
+      </generic-confirm-modal>
     }
   }
 

@@ -20,6 +20,7 @@
     </div>
   } @else if (rubric.error() && !rubric.value()) {
     <generic-empty-state
+      role="status"
       [title]="'courses.calibration.rubricEditor.loadError' | t"
       [description]="'courses.calibration.rubricEditor.loadErrorBody' | t"
     >

@@ -1,4 +1,9 @@
-import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
@@ -529,6 +534,35 @@ describe('IngestionSummaryPanelComponent', () => {
 
       // THEN
       expect(enFixture.componentInstance.summaryLabel()).toBe('1 of 3 delayed and 1 with errors');
+    });
+  });
+
+  describe('language switch', () => {
+    it('summaryLabel_languageChanged_translatesWithoutNewStats', async () => {
+      // GIVEN: stats rendered in Spanish
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [IngestionSummaryPanelComponent],
+        providers: [provideSwitchableI18n()],
+      }).compileComponents();
+      const switchFixture = TestBed.createComponent(IngestionSummaryPanelComponent);
+      switchFixture.componentRef.setInput('stats', [
+        buildStats({ sourceTeam: 'T03', healthStatus: 'HEALTHY' }),
+      ]);
+      switchFixture.detectChanges();
+      expect(switchFixture.componentInstance.summaryLabel()).toBe('Todos al día');
+
+      // WHEN: the language changes and the stats stay the same
+      await TestBed.inject(I18nPort).setLang('en');
+      switchFixture.detectChanges();
+
+      // THEN
+      expect(switchFixture.componentInstance.summaryLabel()).toBe('All up to date');
+
+      // AND: back to Spanish
+      await TestBed.inject(I18nPort).setLang('es');
+      switchFixture.detectChanges();
+      expect(switchFixture.componentInstance.summaryLabel()).toBe('Todos al día');
     });
   });
 });

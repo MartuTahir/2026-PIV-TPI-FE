@@ -50,6 +50,63 @@ Los tests proveen la sesión con `provideSessionRole()` (`roadmap-role.testing.t
 El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete) vive en `features/ranking/`.
 `roadmap.providers.ts` incluye `RANKING_PROVIDERS`.
 
+## Racha (HU-73)
+
+La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
+(`ui/streak/streak.component.ts`), que recibe dos números por `input()`:
+
+- **HUD del mundo** (`hex-world-page`): junto al `app-level-hud` en `.hud-progress`, con la racha del
+  alumno logueado leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma
+  carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
+  Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
+- **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha **solo en la fila
+  propia** (`@if (isMe())`). Es la racha del alumno que mira la pantalla; el staff y las filas ajenas o
+  anónimas no la ven, y en esos casos la página ni siquiera pide el progreso (ver «Privacidad (HU-73)» más
+  abajo).
+
+El componente recibe dos números por `input()`:
+
+- `current()` va al `generic-streak-flame` de la librería (`[days]` y `[active]`, apagado en 0).
+- `max()` se dibuja al lado como contador `.streak-max` (se omite cuando es 0) y se agrega al nombre accesible.
+
+El nombre accesible vive en el propio `generic-streak-flame`: el kit lo expone con `role="status"` y un `aria-label`
+que el componente alimenta desde `roadmapShell.streak` y `roadmapShell.streakBest` (`activeLabel`), o
+`roadmapShell.streakLost` cuando la racha se perdió. El `label` que trae el kit por defecto es solo en español y no
+menciona la racha máxima, así que el componente lo traduce y lo completa (`activeFlameLabel` se recalcula cuando cambia
+`i18n.lang()`). El `<span class="streak">` que envuelve el HUD **no repite** el `aria-label`: es un span genérico y
+nombrarlo otra vez sería ARIA que el lector ignora o anuncia dos veces (skill `accessibility` §1.3). La racha máxima
+también se ve como número (`.streak-max`), así que el dato no depende del color ni de la animación (§2.3).
+
+- **Estilos**: `streak.component.css`, solo con tokens (`--space-1`, `--text-muted`, `--fs-small`); sin estilos inline
+  (UI-010 del `ui:review`).
+- **Datos**: `GET /api/roadmap/courses/{courseCohortId}/students/{studentId}/progress` devuelve `current_streak` y
+  `max_streak`; el interceptor `core/interceptors/case-converter.interceptor` los pasa a camelCase y
+  `backendProgressToProgress` (`roadmap-mapper.ts`) los copia al modelo `Progress` (con `?? 0` si el back no los manda,
+  para no filtrar `undefined` a la pantalla). El HUD del mundo los lee de
+  `RoadmapStore.progress()`; el detalle del ranking los recibe como **input** desde `ranking-page`, que hace el
+  `GET` con `RoadmapDataPort.getProgress` vía `rxResource`, solo para la fila propia.
+- **Privacidad (HU-73)**: la racha es **del alumno**. En el detalle del ranking solo se muestra en la **fila propia**
+  (`@if (isMe())`); el staff y las filas ajenas o anónimas no la ven, y la página ni siquiera pide el progreso en
+  esos casos.
+- **Degradación**: el detalle del ranking modela tres estados, no un número: mientras carga (`loading`) o si el
+  request falla (`error`), la racha es **desconocida** (`data: null`) y la celda muestra «Cargando racha…» o «Racha no
+  disponible» en vez de un 0 que anunciaría una racha perdida que no ocurrió (WCAG 3.3.1). En el mundo, mientras el
+  progreso no llegó la racha es 0 y la llama queda apagada. Nunca rompe la tabla ni el mundo.
+- **Unidad en inglés (deuda del kit)**: `generic-streak-flame` imprime `día`/`días` fijo en español
+  (`{{ days() === 1 ? 'día' : 'días' }}`), sin input para localizarlo; el `activeLabel` solo arregla el nombre
+  accesible. Con el kit sin esa API, en inglés se ve «días». Va como `TODO(ui-kit#191)` en `streak.component.ts`
+  (issue del kit: <https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/191>).
+- **Flag del back**: `app.features.streak.enabled=${STREAK_ENABLED:false}` (DEC-004). Con el flag apagado la racha
+  que llega es 0 y la HUD se ve inactiva.
+- **Tests**: `ui/streak/streak.component.spec.ts` (flame, contador, i18n es/en, `role="status"` sin duplicar el nombre
+  y reactividad a los inputs), `pages/hex-world-page/hex-world-page.component.spec.ts` (racha real en el HUD del
+  mundo, llama apagada sin racha y oculto para el staff),
+  `features/ranking/ui/ranking-detail/ranking-detail.component.spec.ts` (rinde el HUD en la fila propia, **no** lo
+  rinde en una fila ajena, de staff o anónima, y los estados loading/error/«no disponible»),
+  `features/ranking/pages/ranking-page/ranking-page.component.spec.ts` (la página pide el progreso solo para la fila
+  propia y no para una ajena) y `data-access/roadmap-http/roadmap-mapper.spec.ts` (mapeo de `current_streak`/`max_streak`
+  y fallback a 0 si faltan).
+
 ## Estilos
 
 No hay Tailwind ni daisyUI: los componentes de la librería (`@2026-p4-fe/ui`: `generic-button`, `generic-badge`,

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-student.models';
@@ -74,13 +74,40 @@ describe('GoalStudentCardComponent', () => {
     expect(links[0].getAttribute('aria-label')).toBe('Ver la meta Escudo para el parcial');
   });
 
-  it('shows the closing date without time left once the goal is not open', () => {
-    fixture.componentRef.setInput('goal', { ...goal, status: 'FUNDED', remainingSeconds: 0 });
-    fixture.detectChanges();
-    const text = native().textContent ?? '';
-    expect(text).toContain('Cerró el');
-    expect(text).toContain('Cumplida');
-    expect(text).not.toContain('quedan');
+  describe('a goal that is not open (Task-11815)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // Before `goal` closes (2026-12-01).
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 15, 12, 0, 0)));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    function show(patch: Partial<GoalSummary>): string {
+      fixture.componentRef.setInput('goal', { ...goal, remainingSeconds: 0, ...patch });
+      fixture.detectChanges();
+      return native().textContent ?? '';
+    }
+
+    it('shows the closing date without time left once that date has passed', () => {
+      vi.setSystemTime(new Date(Date.UTC(2026, 11, 5, 12, 0, 0)));
+      const text = show({ status: 'FUNDED' });
+      expect(text).toContain('Cerró el');
+      expect(text).toContain('Cumplida');
+      expect(text).not.toContain('quedan');
+    });
+
+    it('does not invent a closing date for a cancelled goal whose date has not come', () => {
+      const text = show({ status: 'CANCELLED' });
+      expect(text).toContain('Se canceló antes del cierre');
+      expect(text).not.toContain('Cerró el');
+    });
+
+    it('does not invent a closing date for a funded goal that ended before its date', () => {
+      const text = show({ status: 'FUNDED' });
+      expect(text).toContain('Terminó antes del cierre');
+      expect(text).not.toContain('Cerró el');
+    });
   });
 
   it('never renders other students or their amounts (D16)', () => {

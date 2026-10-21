@@ -55,6 +55,7 @@ import { StudentCoursesComponent } from '../../ui/student-courses/student-course
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -78,6 +79,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     CohortCardComponent,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
@@ -238,8 +240,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
+            <div class="toolbar-sort">
               <generic-select
+                [ariaLabel]="'courses.list.sortAria' | t"
                 [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
@@ -311,6 +314,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
           @if (totalPages() > 1 && visibleCohorts().length > 0) {
             <generic-pagination
+              appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"

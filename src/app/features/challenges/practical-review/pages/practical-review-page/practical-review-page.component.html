@@ -145,6 +145,7 @@
     }
     @case ('error') {
       <generic-empty-state
+        role="status"
         [title]="'practicalReview.states.error.title' | t"
         [description]="'practicalReview.states.error.body' | t"
       >
@@ -272,14 +273,20 @@
         </dl>
       }
       @if (codeOpen()) {
-        <app-submitted-code
+        <app-submission-code-viewer
+          [(view)]="codeView"
           [languageCode]="codeLanguage()"
-          [state]="codeState()"
-          [failure]="codeFailure()"
+          [diff]="diffData()"
+          [changesState]="changesState()"
+          [changesFailure]="changesFailure()"
           [files]="filesList()"
+          [filesState]="codeState()"
+          [filesFailure]="codeFailure()"
           [selectedPath]="selectedPath()"
           (selected)="selectFile($event)"
-          (retry)="reloadFiles()"
+          (filesNeeded)="filesNeeded.set(true)"
+          (retryChanges)="reloadDiff()"
+          (retryFiles)="reloadFiles()"
         />
       }
     </section>

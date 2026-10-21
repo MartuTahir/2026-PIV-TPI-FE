@@ -58,6 +58,26 @@
   color: var(--text-muted);
 }
 
+/* Streak HUD (T-73.3): it is a flame plus its text, so it sits in a stat-like cell. */
+.rk-detail-streak {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.rk-detail-streak-label {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+/* Loading/error state of the streak: the same muted text as the label, so no data is faked. */
+.rk-detail-streak-state {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
 .rk-detail-closing {
   display: flex;
   flex-direction: column;

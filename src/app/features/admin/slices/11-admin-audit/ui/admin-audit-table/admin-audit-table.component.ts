@@ -1,16 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  LOCALE_ID,
   computed,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericTable,
   GenericTableCell,
@@ -18,10 +18,20 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { personLabel, resourceOf } from '../../data-access/audit-entry.view';
+import {
+  changeSummary,
+  changedFieldCount,
+  createdFieldCount,
+  hasChange,
+  isCreation,
+  isRemoval,
+  removedFieldCount,
+} from '../../data-access/audit-diff.view';
+import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
   auditSourceLabelKey,
@@ -53,7 +63,14 @@ const TRACE_PREVIEW_LENGTH = 8;
 @Component({
   selector: 'app-admin-audit-table',
   standalone: true,
-  imports: [GenericBadge, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButtonStyle,
+    GenericEmptyState,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
   // RoleLabelPipe names the person roles exactly as the rest of the app does.
   providers: [RoleLabelPipe],
   template: `
@@ -79,7 +96,29 @@ const TRACE_PREVIEW_LENGTH = 8;
         <ng-template genericTableCell="resource" let-row>
           <div class="cell-line">
             <span class="cell-title">{{ row.resource }}</span>
-            <span class="cell-sub">{{ row.source }}</span>
+            @if (row.resourceKey) {
+              <span class="cell-sub">{{ row.resourceKey }}</span>
+            }
+            @if (row.change) {
+              <span class="cell-sub change">{{ row.change }}</span>
+            } @else {
+              <span class="cell-sub">{{ row.source }}</span>
+            }
+            @if (row.hasChange) {
+              <button
+                genericButton
+                type="button"
+                variant="link"
+                size="sm"
+                class="view-change"
+                [attr.aria-label]="
+                  'admin.backoffice.audit.table.viewChangeOf' | t: { name: row.resource }
+                "
+                (click)="openChange(row.eventId, $event)"
+              >
+                {{ 'admin.backoffice.audit.table.viewChange' | t }}
+              </button>
+            }
           </div>
         </ng-template>
         <ng-template genericTableCell="trace" let-row>
@@ -162,6 +201,9 @@ const TRACE_PREVIEW_LENGTH = 8;
     .cell-title {
       font-weight: 600;
     }
+    .view-change {
+      flex-shrink: 0;
+    }
     .cell-sub {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -212,7 +254,7 @@ const TRACE_PREVIEW_LENGTH = 8;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditTableComponent {
-  private readonly locale = inject(LOCALE_ID);
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly roleLabel = inject(RoleLabelPipe);
 
@@ -222,6 +264,9 @@ export class AdminAuditTableComponent {
   /** True while those names are still being read, so a cell waits instead of saying "unnamed". */
   readonly resolving = input(false);
   readonly copiedTrace = signal<string | null>(null);
+
+  /** Emitted with the `eventId` of the entry whose before/after comparison the ADMIN opens. */
+  readonly changeRequested = output<string>();
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -239,7 +284,12 @@ export class AdminAuditTableComponent {
   protected readonly tone = (code: unknown): ReturnType<typeof eventTone> =>
     eventTone(String(code));
 
-  /** One row per entry with the visible text of every cell; `actionCode` keeps the badge tone. */
+  /**
+   * One row per entry with the visible text of every cell; `actionCode` keeps the badge tone.
+   * The resource is the current name of the entity when the backend sends it (`summaryLabel`),
+   * followed by its key (`resourceKey`), and `change` is the short form of its before/after
+   * (`3 → 5`).
+   */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const naming = {
@@ -248,19 +298,39 @@ export class AdminAuditTableComponent {
     };
     const names = this.names();
     return this.entries().map(entry => ({
-      occurredAt: this.formatTimestamp(entry.occurredAt),
+      eventId: entry.eventId,
+      occurredAt: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
         : personLabel(entry.actorId, names, naming),
       role: this.roleName(entry.role),
       action: this.named(eventLabelKey(entry.eventType), entry.eventType),
       actionCode: entry.eventType,
-      resource: personLabel(resourceOf(entry), names, naming),
+      resource: this.resourceName(entry, names, naming),
+      resourceKey: resourceKeyOf(entry),
       source: this.named(auditSourceLabelKey(entry.source), entry.source),
+      change: this.changeText(entry),
+      hasChange: hasChange(entry),
       correlationId: entry.correlationId ?? '',
       trace: traceOf(entry),
     }));
   });
+
+  /** Current name of the entity when the backend sends one, else the resource as a person or code. */
+  private resourceName(
+    entry: AuditEntry,
+    names: ReadonlyMap<string, string>,
+    naming: { unnamed: string; resolving: boolean },
+  ): string {
+    const name = entry.summaryLabel?.trim() ?? '';
+    return name !== '' ? name : personLabel(resourceOf(entry), names, naming);
+  }
+
+  /** Opens the comparison of an entry; the click must not also select the row. */
+  openChange(eventId: string, event?: Event): void {
+    event?.stopPropagation();
+    this.changeRequested.emit(eventId);
+  }
 
   copyTrace(trace: string, event?: Event): void {
     event?.stopPropagation();
@@ -292,13 +362,34 @@ export class AdminAuditTableComponent {
     return serviceKey ? this.i18n.t(serviceKey) : this.roleLabel.transform(role);
   }
 
-  private formatTimestamp(value: string): string {
-    // formatDate throws on an unparseable date: show the raw value instead.
-    try {
-      return formatDate(value, AUDIT_TIMESTAMP_FORMAT, this.locale);
-    } catch {
-      return value;
+  /**
+   * `3 → 5`, `Nuevo: 5`, `Quitado: 3`, `Campos del nuevo registro: 9` (a created object),
+   * `Campos quitados: 9` (a removed object) or `Campos que cambiaron: 2`; empty for an entry
+   * without a comparison. A removal is named in words, as the drawer does, so the row never ends
+   * in `3 →`.
+   */
+  private changeText(entry: AuditEntry): string {
+    if (!hasChange(entry)) {
+      return '';
     }
+    const summary = changeSummary(entry);
+    if (summary === null && isCreation(entry)) {
+      // A new object did not change any field: it starts with them.
+      return this.i18n.t(`${TABLE_KEYS}.createdFields`, { count: createdFieldCount(entry) });
+    }
+    if (summary === null && isRemoval(entry)) {
+      return this.i18n.t(`${TABLE_KEYS}.removedFields`, { count: removedFieldCount(entry) });
+    }
+    if (summary === null) {
+      return this.i18n.t(`${TABLE_KEYS}.changedFields`, { count: changedFieldCount(entry) });
+    }
+    if (summary.before === null) {
+      return this.i18n.t(`${TABLE_KEYS}.createdValue`, { value: summary.after ?? '' });
+    }
+    if (summary.after === null) {
+      return this.i18n.t(`${TABLE_KEYS}.removedValue`, { value: summary.before });
+    }
+    return `${summary.before} → ${summary.after}`;
   }
 }
 

@@ -39,6 +39,7 @@ import {
   SectionReorderEvent,
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
@@ -59,6 +60,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   selector: 'app-cohort-sections-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     SectionCardComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
@@ -184,6 +186,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
 
           @if (totalPages() > 1) {
             <generic-pagination
+              appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"

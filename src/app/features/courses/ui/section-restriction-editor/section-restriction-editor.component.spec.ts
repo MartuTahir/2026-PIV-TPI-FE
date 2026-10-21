@@ -276,4 +276,16 @@ describe('SectionRestrictionEditorComponent', () => {
       );
     });
   });
+
+  it('says both field errors in one polite region, not one alert per field', () => {
+    fixture.componentRef.setInput('groupsError', 'Elegí al menos un grupo.');
+    fixture.componentRef.setInput('sectionsError', 'Elegí al menos una unidad.');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    expect(summary?.textContent).toContain('Elegí al menos un grupo.');
+    expect(summary?.textContent).toContain('Elegí al menos una unidad.');
+  });
 });

@@ -91,7 +91,7 @@
               </small>
             }
             @if (job.errorMessage) {
-              <small class="job-detail job-error">{{ job.errorMessage }}</small>
+              <small role="status" class="job-detail job-error">{{ job.errorMessage }}</small>
             }
           </div>
           <div class="job-actions">

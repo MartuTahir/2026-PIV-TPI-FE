@@ -9,11 +9,29 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
 const MOTOR = (id: string): string => `/api/engine-challenge/challenges/c1/intentos/${id}`;
 const PRACTICAL = (id: string, tail: string): string =>
   `/api/practical-challenge/attempts/${id}/${tail}`;
+
+const diffBody = (): Record<string, unknown> => ({
+  attempt_id: 'a1',
+  base_sha: 'a'.repeat(40),
+  submitted_sha: 'b'.repeat(40),
+  truncated: false,
+  files: [
+    {
+      path: 'Main.java',
+      previous_path: null,
+      status: 'MODIFIED',
+      additions: 1,
+      deletions: 1,
+      patch: '@@ -1 +1 @@\n-class Main {}\n+class Main { int x; }',
+    },
+  ],
+});
 
 const motor = (patch: Record<string, unknown> = {}): Record<string, unknown> => ({
   attempt_id: 'a1',
@@ -99,6 +117,10 @@ describe('PracticalReviewPageComponent', () => {
     attemptParam = new BehaviorSubject(convertToParamMap({ attemptId: 'a1' }));
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: CODE_TOKENIZER,
+          useValue: (): Promise<() => never[][]> => Promise.resolve(() => []),
+        },
         provideFakeI18n(spanishSubset('practicalReview.help', 'core.helpHint')),
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -175,18 +197,16 @@ describe('PracticalReviewPageComponent', () => {
     const component = fixture.componentInstance;
     component.selectTab('technical');
     await tick();
-    http
-      .expectOne(PRACTICAL('a1', 'submission/files'))
-      .flush({ attempt_id: 'a1', files: [{ path: 'Main.java', content: 'class Main {}' }] });
+    http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
     await tick();
-    const code = root.querySelector('app-submitted-code');
+    const code = root.querySelector('app-submission-code-viewer');
+    expect(code).not.toBeNull();
     component.selectTab('summary');
     await tick();
     component.selectTab('technical');
     await tick();
-    expect(root.querySelector('app-submitted-code')).toBe(code);
-    expect(component.selectedPath()).toBe('Main.java');
-    http.expectNone(PRACTICAL('a1', 'submission/files'));
+    expect(root.querySelector('app-submission-code-viewer')).toBe(code);
+    http.expectNone(PRACTICAL('a1', 'submission/diff'));
     component.selectTab('review');
     await tick();
     http
@@ -465,7 +485,7 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
     expect(text()).toContain('practicalReview.technical.failed');
     expect(text()).toContain('practicalReview.delivery.elapsed');
-    http.expectNone(req => req.url.endsWith('/submission/files'));
+    http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
   });
 
   it('renders findings, breakdown, telemetry and a null rubric from the correction', async () => {
@@ -496,21 +516,31 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
     };
 
-    it('loads the files only when the section is opened', async () => {
+    it('loads the changes only when the section is opened, and the files only on request', async () => {
       await openReady();
       http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
       await tick();
+      http.expectNone(PRACTICAL('a1', 'submission/diff'));
       http.expectNone(PRACTICAL('a1', 'submission/files'));
       fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+      expect(text()).toContain('practicalReview.code.readOnly');
+      http.expectNone(PRACTICAL('a1', 'submission/files'));
+
+      fixture.componentInstance.codeView.set('files');
       await tick();
       http
         .expectOne(PRACTICAL('a1', 'submission/files'))
         .flush({ attempt_id: 'a1', files: [{ path: 'Main.java', content: 'class A {}' }] });
       await tick();
-      expect(text()).toContain('practicalReview.code.readOnly');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-view="files"]'),
+      ).not.toBeNull();
     });
 
     for (const [status, key] of [
@@ -520,9 +550,7 @@ describe('PracticalReviewPageComponent', () => {
     ] as const) {
       it(`shows its own message on ${status} and keeps the grade and the feedback`, async () => {
         await openCode();
-        http
-          .expectOne(PRACTICAL('a1', 'submission/files'))
-          .flush({}, { status, statusText: 'Err' });
+        http.expectOne(PRACTICAL('a1', 'submission/diff')).flush({}, { status, statusText: 'Err' });
         await tick();
         expect(text()).toContain(key);
         expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
