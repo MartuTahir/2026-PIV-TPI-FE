@@ -1,0 +1,79 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { Forum } from '../../data-access/community.models';
+import { CommunityForumSelectorComponent } from './community-forum-selector.component';
+
+describe('CommunityForumSelectorComponent', () => {
+  let component: CommunityForumSelectorComponent;
+  let fixture: ComponentFixture<CommunityForumSelectorComponent>;
+
+  const mockForums: Forum[] = [
+    {
+      id: 'f-1',
+      cohortId: 'cohort-1',
+      title: 'General',
+      description: 'Foro general',
+      displayOrder: 1,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
+      id: 'f-2',
+      cohortId: 'cohort-1',
+      title: 'Dudas TP',
+      description: 'Dudas sobre trabajos prácticos',
+      displayOrder: 2,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+  ];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CommunityForumSelectorComponent],
+      providers: [provideFakeI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CommunityForumSelectorComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('forums', mockForums);
+    fixture.detectChanges();
+  });
+
+  it('transforms forums into tabItems with correct titles and count', () => {
+    const tabs = component.tabItems();
+    expect(tabs.length).toBe(2);
+    expect(tabs[0].label).toBe('General');
+    expect(tabs[1].label).toBe('Dudas TP');
+  });
+
+  it('emits forumSelected when onTabChange is called', () => {
+    const spy = vi.fn();
+    component.forumSelected.subscribe(spy);
+
+    component.onTabChange({ id: 'f-2', label: 'Dudas TP' });
+
+    expect(spy).toHaveBeenCalledWith('f-2');
+  });
+
+  it('resolves activeId to selectedForumId or first forum id', () => {
+    expect(component.resolvedActiveId()).toBe('f-1');
+
+    fixture.componentRef.setInput('selectedForumId', 'f-2');
+    fixture.detectChanges();
+    expect(component.resolvedActiveId()).toBe('f-2');
+  });
+});

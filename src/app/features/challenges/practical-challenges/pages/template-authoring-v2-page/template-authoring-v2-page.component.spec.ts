@@ -20,6 +20,8 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
@@ -116,6 +118,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    setLanguage: vi.fn(),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -159,6 +162,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     contentStatus: resource(),
     select: vi.fn(),
     reload: vi.fn(),
+    templateSource: (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY',
+    provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
+    provisioningStatus: vi.fn(),
+    retryProvisioning: vi.fn(),
+    readTemplateFiles: vi.fn(),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -231,6 +239,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateFiles = resource();
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
+    api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+    api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
+    api.provisioningStatus.mockReset();
+    api.retryProvisioning.mockReset();
+    api.readTemplateFiles.mockReset();
     storage = new MemoryDraftStorage();
     originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -262,6 +275,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
@@ -894,6 +908,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.selectedPath()).toBe('Main.java');
   });
 
+  it('asks before the header Cancel discards the file changes and the local draft', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.cancelHeader();
+    expect(page.discardTarget()).toBeNull();
+
+    page.editContent('main edited');
+    page.cancelHeader();
+    fixture.detectChanges();
+
+    expect(page.discardTarget()).toBe('files');
+    expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
+      'borrador local de este navegador',
+    );
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).not.toBeNull();
+
+    page.cancelDiscard();
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+
+    page.cancelHeader();
+    page.confirmDiscard();
+
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
+  });
+
+  it('does not offer to discard while a save is in flight', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+
+    page.cancelHeader();
+
+    expect(page.discardTarget()).toBeNull();
+  });
+
   it('opens the creation menu on right click and positions it inside the viewport', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([]);
@@ -1007,6 +1065,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+    const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
 
     it('shows the header block on the rubric tab and hides it on calibration', () => {
       const host = openRubric();
@@ -1080,13 +1140,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('cancels from the header and restores the saved rubric', () => {
+    it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
       const host = openRubric();
       makeDirty();
 
       headerButtons(host)[0].click();
       fixture.detectChanges();
 
+      const dialog = host.querySelector('generic-confirm-modal');
+      expect(fixture.componentInstance.discardTarget()).toBe('rubric');
+      expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
+      expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
+      expect(editor().isDirty()).toBe(true);
+
+      confirmButtons(host)[0].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
+      expect(editor().isDirty()).toBe(true);
+    });
+
+    it('cancels from the header and restores the saved rubric once confirmed', () => {
+      const host = openRubric();
+      makeDirty();
+
+      headerButtons(host)[0].click();
+      fixture.detectChanges();
+      confirmButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
       expect(editor().isDirty()).toBe(false);
       expect(editor().draft().mode).toBe('preset');
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
@@ -1786,5 +1869,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const afterSwitchInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
       ?.componentInstance as AutoGradingPageComponent | undefined;
     expect(afterSwitchInstance).toBe(initialInstance);
+  });
+  it('opens a JavaScript template with its source selected and uses its test templates', () => {
+    challenge.language = 'JAVASCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'package.json', content: '{}' },
+        { path: 'src/index.js', content: 'export const answer = 42;' },
+        { path: 'visible/index.test.js', content: 'test' },
+        { path: 'tests/hidden/index.spec.js', content: 'test' },
+      ]);
+      const page = fixture.componentInstance;
+      expect(page.selectedPath()).toBe('src/index.js');
+      expect(page.languageForPath('src/index.js')).toBe('javascript');
+      page.beginCreation('template');
+      page.chooseTemplate('private-test');
+      page.newName.set('addition.test.js');
+      page.createEntry();
+      expect(
+        page.draftFiles().find(file => file.path === 'tests/hidden/addition.test.js')?.content,
+      ).toContain("'../../src/index.js'");
+    } finally {
+      challenge.language = 'JAVA';
+    }
   });
 });

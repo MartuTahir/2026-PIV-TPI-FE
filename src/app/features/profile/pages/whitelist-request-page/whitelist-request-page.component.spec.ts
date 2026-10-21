@@ -80,7 +80,9 @@ describe('WhitelistRequestPageComponent', () => {
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
-    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-callout[tone="danger"]',
+    );
     expect(dialog?.textContent).toContain('Ese correo ya está registrado.');
     expect(dialog?.textContent).toContain('No se pudo enviar la solicitud');
   });
@@ -100,7 +102,9 @@ describe('WhitelistRequestPageComponent', () => {
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
-    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-callout[tone="danger"]',
+    );
     expect(dialog?.textContent).toContain(
       'Ese correo ya está registrado como Gestor. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
     );

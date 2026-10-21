@@ -138,7 +138,7 @@ import { SectionResourcesContainerComponent } from './section-resources-containe
           <div class="content-actions subsection-actions">
             <generic-dropdown
               [label]="'courses.contentActions.add' | t"
-              [items]="contentActionItems(depth() < 5)"
+              [items]="contentActionItems(depth() < 5, !!subsectionResources.unit())"
               (itemSelect)="onContentAction(subsection(), $event, subsectionResources)"
             />
           </div>
@@ -446,9 +446,13 @@ export class GeneralSubsectionCardComponent {
     return visibilityConfig(section.isVisible);
   }
 
-  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+  /**
+   * A subsection is never mirrored as a roadmap unit by the Courses sync: it offers challenges only
+   * when a unit already carries its name.
+   */
+  contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
   }
 
   onContentAction(
@@ -456,6 +460,10 @@ export class GeneralSubsectionCardComponent {
     item: GenericMenuItem,
     resources: SectionResourcesContainerComponent,
   ): void {
+    if (item.id === 'create-challenge') {
+      resources.createChallenge();
+      return;
+    }
     if (item.id === 'add-challenge') {
       resources.addChallenge();
       return;

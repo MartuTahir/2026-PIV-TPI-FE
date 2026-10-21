@@ -185,10 +185,18 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     select.dispatchEvent(new Event('change'));
   }
 
+  /** Opens the searchable domain picker and clicks the option of that domain. */
   function pickDomain(value: string): void {
-    const select = filters().querySelector<HTMLSelectElement>('generic-select.domain select')!;
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+    const label = page()
+      .domainOptions()
+      .find(option => option.value === value)!.label;
+    filters().querySelector<HTMLInputElement>('app-searchable-select.domain input')!.click();
+    fixture!.detectChanges();
+    Array.from(
+      filters().querySelectorAll<HTMLElement>('app-searchable-select.domain [role="option"]'),
+    )
+      .find(option => option.textContent?.trim() === label)!
+      .click();
   }
 
   /** Types a date in "Desde" (0) or "Hasta" (1). */
@@ -196,10 +204,6 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     const input = filters().querySelectorAll<HTMLInputElement>('input[type="date"]')[field];
     input.value = value;
     input.dispatchEvent(new Event('input'));
-  }
-
-  function toggleNonAi(): void {
-    filters().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')!.click();
   }
 
   const summaryText = (): string =>
@@ -254,9 +258,18 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('shows a loading status while the first request is pending', async () => {
     await settle();
 
-    const status = host().querySelector('generic-spinner [role="status"]');
-    expect(status?.getAttribute('aria-label')).toBe('Cargando el consumo de IA…');
+    const status = host().querySelector('app-consumption-state [role="status"]');
+    expect(status?.textContent?.trim()).toBe('Cargando el consumo de IA…');
+    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
     expect(host().querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('names the page with a level 1 heading and the chart with a level 2 one', async () => {
+    await settle();
+
+    const page = host().querySelector('#h-timeseries [role="heading"]');
+    expect(page?.getAttribute('aria-level')).toBe('1');
+    expect(host().querySelectorAll('[aria-level="1"]').length).toBe(1);
   });
 
   it('leads with the totals of the range and the change against the previous one', async () => {
@@ -821,15 +834,19 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(lastRequest().request.params.get('granularity')).toBe('month');
   });
 
-  it('counts the courses without AI when the admin checks it', async () => {
-    await respond(WEEK_BODY);
+  it('query_anyFilters_alwaysLeavesTheCoursesWithoutAiOutAndOffersNoCheckbox', async () => {
+    // GIVEN: the screen as it opens
 
-    toggleNonAi();
+    // WHEN
     await settle();
+    const request = lastRequest();
 
-    expect(page().includeNonAi()).toBe(true);
-    expect(lastRequest().request.params.get('include_non_ai')).toBe('true');
-    expect(router.url).toContain('include_non_ai=true');
+    // THEN
+    expect(request.request.params.get('include_non_ai')).toBe('false');
+    expect(filters().querySelector('generic-checkbox')).toBeNull();
+    expect(text()).not.toContain('Incluir cursos sin IA');
+    request.flush(WEEK_BODY);
+    await afterResponse();
   });
 
   it('sends the dates the admin types', async () => {
@@ -880,7 +897,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(url).toContain('to=2026-10-12');
     });
 
-    it('opens with the filters of the URL', async () => {
+    it('opens with the filters of the URL and drops an old include_non_ai', async () => {
       await create(
         '/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30&include_non_ai=true',
       );
@@ -892,7 +909,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(params.get('domain')).toBe('rag');
       expect(params.get('from')).toBe('2026-01-01');
       expect(params.get('to')).toBe('2026-06-30');
-      expect(params.get('include_non_ai')).toBe('true');
+      expect(params.get('include_non_ai')).toBe('false');
+      expect(router.url).not.toContain('include_non_ai');
 
       request.flush({ ...WEEK_BODY, granularity: 'month', domain: 'rag' });
       await afterResponse();

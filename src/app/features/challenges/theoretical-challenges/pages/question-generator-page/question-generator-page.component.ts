@@ -2,17 +2,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -28,18 +32,25 @@ import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
   GenerationRequest,
+  GenerationRequestPayload,
   GenerationRequestStatus,
   isFinishedGeneration,
 } from '../../data-access/question-generator.models';
 import {
+  AdjustmentReason,
+  AdjustmentRemovals,
   DEFAULT_GENERATION_FORM,
   GenerationFormErrors,
   GenerationFormValue,
   GeneratorErrorView,
+  adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  isRetryableFailure,
   nextPollDelay,
+  toAdjustedForm,
   toGenerationPayload,
+  toRetryPayload,
   validateGenerationForm,
 } from '../../data-access/question-generator.rules';
 import {
@@ -57,12 +68,14 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
  * Says where a followed request stands, for the live region (HU85 CA1).
  * @param status the current status of the request
  * @param failureCode why it failed, when it did
+ * @param canAdjust whether the page offers "Ajustar el pedido" for this request
  * @returns the sentence the page shows and screen readers announce
  */
 export const followedStatusMessage = (
   status: GenerationRequestStatus,
   failureCode?: string,
   t: TheoryTranslate = key => key,
+  canAdjust = false,
 ): string => {
   switch (status) {
     case 'PENDING':
@@ -72,7 +85,7 @@ export const followedStatusMessage = (
     case 'READY':
       return t('theoretical.generator.followed.ready');
     case 'FAILED':
-      return failureMessage(failureCode, t);
+      return failureMessage(failureCode, t, canAdjust);
   }
 };
 
@@ -88,7 +101,6 @@ export const followedStatusMessage = (
     TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -101,14 +113,13 @@ export const followedStatusMessage = (
   template: `
     <app-theory-nav />
     <main class="generator-page">
-      <generic-back-link
-        link="/challenges/theoretical/bank"
-        [label]="'theoretical.generator.back' | t"
-      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
+
+      <!-- Always in the DOM: a live region created together with its text may not be announced. -->
+      <p id="followed-status" class="visually-hidden" aria-live="polite">{{ followedMessage() }}</p>
 
       @if (cohorts.isLoading()) {
         <div aria-busy="true">
@@ -119,6 +130,7 @@ export const followedStatusMessage = (
         </div>
       } @else if (cohorts.error()) {
         <generic-empty-state
+          role="status"
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
@@ -146,7 +158,13 @@ export const followedStatusMessage = (
         </section>
 
         <section class="section" aria-labelledby="request-heading">
-          <h2 id="request-heading" class="section-title">
+          <h2
+            #requestHeading
+            id="request-heading"
+            class="section-title"
+            tabindex="-1"
+            [attr.aria-describedby]="adjustmentNotice() ? 'adjust-notice' : null"
+          >
             {{ 'theoretical.generator.newRequest' | t }}
           </h2>
           @if (material.isLoading()) {
@@ -158,6 +176,7 @@ export const followedStatusMessage = (
             </div>
           } @else if (material.error()) {
             <generic-empty-state
+              role="status"
               [title]="'theoretical.generator.materialError' | t"
               [description]="materialErrorMessage()"
             >
@@ -171,6 +190,20 @@ export const followedStatusMessage = (
               [description]="'theoretical.generator.materialHint' | t"
             />
           } @else {
+            @if (adjustmentNotice(); as notice) {
+              <!-- Announced when the heading gets the focus (described by it), not as a live region. -->
+              <generic-callout
+                id="adjust-notice"
+                tone="info"
+                [title]="'theoretical.generator.adjust.title' | t"
+                [live]="false"
+              >
+                <p>{{ notice.hint }}</p>
+                @for (line of notice.removed; track line) {
+                  <p>{{ line }}</p>
+                }
+              </generic-callout>
+            }
             @if (submitError(); as failure) {
               <generic-callout
                 tone="danger"
@@ -191,19 +224,69 @@ export const followedStatusMessage = (
           }
         </section>
 
-        @if (followed.value(); as request) {
+        @if (followedRequest() || followedError()) {
           <section class="section" aria-labelledby="followed-heading">
             <h2 id="followed-heading" class="section-title">
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
-            <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status] | t">
-              <p aria-live="polite">{{ followedMessage() }}</p>
-              @if (request.status === 'READY') {
-                <generic-button action variant="primary" (click)="review(request)">
-                  {{ 'theoretical.generator.review' | t }}
+            @if (followedRequest(); as request) {
+              <!-- Not live: #followed-status already announces this message. -->
+              <generic-callout
+                [tone]="followedTone()"
+                [title]="statusLabels[request.status] | t"
+                [live]="false"
+              >
+                <p>{{ followedMessage() }}</p>
+                @if (request.status === 'READY') {
+                  <generic-button action variant="primary" (click)="review(request)">
+                    {{ 'theoretical.generator.review' | t }}
+                  </generic-button>
+                }
+                @if (retryPayload() && !retryError()?.rejected) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    [disabled]="submitting()"
+                    (click)="retry()"
+                  >
+                    {{ 'theoretical.generator.retryRequest' | t }}
+                  </generic-button>
+                }
+                @if (failureAdjustReason(); as reason) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    [disabled]="submitting()"
+                    (click)="adjust(reason)"
+                  >
+                    {{ 'theoretical.generator.adjustRequest' | t }}
+                  </generic-button>
+                }
+              </generic-callout>
+            }
+            @if (followedError(); as failure) {
+              <generic-callout tone="danger" [title]="'theoretical.generator.followedError' | t">
+                <p>{{ failure.message }}</p>
+                <generic-button action variant="secondary" (click)="checkAgain()">
+                  {{ 'theoretical.generator.checkAgain' | t }}
                 </generic-button>
-              }
-            </generic-callout>
+              </generic-callout>
+            }
+            @if (retryError(); as failure) {
+              <generic-callout tone="danger" [title]="'theoretical.generator.submitError' | t">
+                <p>{{ failure.message }}</p>
+                @if (failure.rejected && adjustableRequest()) {
+                  <generic-button
+                    action
+                    variant="secondary"
+                    [disabled]="submitting()"
+                    (click)="adjust('invalid')"
+                  >
+                    {{ 'theoretical.generator.adjustRequest' | t }}
+                  </generic-button>
+                }
+              </generic-callout>
+            }
           </section>
         }
 
@@ -220,6 +303,7 @@ export const followedStatusMessage = (
             </div>
           } @else if (requests.error()) {
             <generic-empty-state
+              role="status"
               [title]="'theoretical.generator.historyError' | t"
               [description]="'theoretical.generator.historyRetry' | t"
             >
@@ -267,6 +351,11 @@ export const followedStatusMessage = (
         color: var(--tpi-text);
       }
 
+      .section-title:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -288,6 +377,7 @@ export class QuestionGeneratorPageComponent {
 
   private readonly generator = inject(QuestionGeneratorService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   protected readonly statusLabels = GENERATION_STATUS_LABELS;
 
@@ -304,13 +394,19 @@ export class QuestionGeneratorPageComponent {
     })),
   );
 
-  /** The selected cohort: the first one until the professor picks another. */
+  /** HU111: the course whose bank opened the generator (`?course=`), so its questions land there. */
+  readonly course = input<string | undefined>();
+
+  /**
+   * The selected cohort: the course the bank came from, or the first one, until the professor picks
+   * another.
+   */
   protected readonly cohortId = linkedSignal<GenericSelectOption[], string | undefined>({
     source: this.cohortOptions,
-    computation: (options, previous) =>
-      options.some(option => option.value === previous?.value)
-        ? previous?.value
-        : options[0]?.value,
+    computation: (options, previous) => {
+      const wanted = previous?.value ?? this.course();
+      return options.some(option => option.value === wanted) ? wanted : options[0]?.value;
+    },
   });
 
   /** Documents the generator can read for the selected cohort (E10). */
@@ -360,17 +456,118 @@ export class QuestionGeneratorPageComponent {
     () => this.followedId(),
   );
 
+  /**
+   * The followed request, read safely: `value()` of a resource in error state
+   * throws, so a failed check (503, network, 404) must never reach the template or
+   * an effect through it. While the check fails, the last request read for the same
+   * id stays here, so the professor still sees where the request stood.
+   */
+  protected readonly followedRequest = linkedSignal<
+    { id: string | undefined; request: GenerationRequest | undefined },
+    GenerationRequest | undefined
+  >({
+    source: () => ({
+      id: this.followedId(),
+      request: this.followed.hasValue() ? this.followed.value() : undefined,
+    }),
+    computation: (source, previous) =>
+      source.request ?? (previous?.source.id === source.id ? previous?.value : undefined),
+  });
+
+  /** Why the last check of the followed request failed, shown with a way to check again. */
+  protected readonly followedError = computed<GeneratorErrorView | null>(() => {
+    const error = this.followed.error();
+    return error ? describeGeneratorError(error, this.t) : null;
+  });
+
   protected readonly followedMessage = computed(() => {
-    const request = this.followed.value();
-    return request ? followedStatusMessage(request.status, request.failureCode, this.t) : '';
+    const request = this.followedRequest();
+    return request
+      ? followedStatusMessage(
+          request.status,
+          request.failureCode,
+          this.t,
+          this.failureAdjustReason() !== undefined,
+        )
+      : '';
   });
 
   protected readonly followedTone = computed(() => {
-    const status = this.followed.value()?.status;
+    const status = this.followedRequest()?.status;
     if (status === 'READY') {
       return 'success';
     }
     return status === 'FAILED' ? 'danger' : 'info';
+  });
+
+  /**
+   * Why the last retry could not be sent, shown next to the retry button.
+   * `rejected` means the service answered 400: the request cannot be repeated as it is.
+   */
+  protected readonly retryError = signal<{ message: string; rejected: boolean } | null>(null);
+
+  /**
+   * The followed request when the professor can correct it in the form: it failed,
+   * the service returned its parameters and the form is on the page. Its server
+   * `violations` are never read: they may quote the professor's instructions.
+   */
+  protected readonly adjustableRequest = computed<GenerationRequest | undefined>(() => {
+    const request = this.followedRequest();
+    return request?.status === 'FAILED' && request.parameters && this.documents().length > 0
+      ? request
+      : undefined;
+  });
+
+  /**
+   * Why the followed request is adjusted instead of retried: its failure would
+   * happen again as it is (not enough material, or something no longer valid).
+   * Undefined when it cannot be adjusted or the plain retry is the way.
+   */
+  protected readonly failureAdjustReason = computed<AdjustmentReason | undefined>(() =>
+    adjustmentReasonOf(this.adjustableRequest()?.failureCode),
+  );
+
+  /** What "Ajustar el pedido" loaded into the form, until the adjusted request is sent. */
+  private readonly adjustment = signal<{
+    reason: AdjustmentReason;
+    removals: AdjustmentRemovals;
+  } | null>(null);
+
+  /** The hint and the removals the professor reads next to the preloaded form. */
+  protected readonly adjustmentNotice = computed<{ hint: string; removed: string[] } | null>(() => {
+    const adjustment = this.adjustment();
+    if (!adjustment) {
+      return null;
+    }
+    const { documents, pageRanges } = adjustment.removals;
+    const removed: string[] = [];
+    if (documents > 0) {
+      removed.push(
+        documents === 1
+          ? this.t('theoretical.generator.adjust.removedDocumentOne')
+          : this.t('theoretical.generator.adjust.removedDocuments', { count: documents }),
+      );
+    }
+    for (const name of pageRanges) {
+      removed.push(this.t('theoretical.generator.adjust.removedPages', { name }));
+    }
+    return { hint: this.t(`theoretical.generator.adjust.${adjustment.reason}`), removed };
+  });
+
+  private readonly requestHeading = viewChild<ElementRef<HTMLElement>>('requestHeading');
+
+  /**
+   * The body to send again when the followed request failed and retrying makes
+   * sense. It is built from what the service returned for that request, so it
+   * works for requests of earlier visits too. Without `parameters` (llm-service
+   * not upgraded yet) there is nothing to send and no retry is offered (HU92 CA4).
+   */
+  protected readonly retryPayload = computed<GenerationRequestPayload | undefined>(() => {
+    const request = this.followedRequest();
+    if (request?.status !== 'FAILED' || !isRetryableFailure(request.failureCode)) {
+      return undefined;
+    }
+    return toRetryPayload(request);
   });
 
   protected readonly materialErrorMessage = computed(
@@ -383,6 +580,13 @@ export class QuestionGeneratorPageComponent {
    */
   private submission: { form: GenerationFormValue; key: string } | null = null;
 
+  /**
+   * The key of the retry being sent, per failed request. Like `submission`, it is
+   * reused while the same retry is clicked again, so a lost answer never creates
+   * a second request.
+   */
+  private retryAttempt: { requestId: string; key: string } | null = null;
+
   /** When the professor started following the current request, for the poll rhythm. */
   private followStartedAt = 0;
 
@@ -391,10 +595,17 @@ export class QuestionGeneratorPageComponent {
 
   constructor() {
     // Check the followed request again until it is ready or failed: every 3 s
-    // for a minute, then every 10 s. Leaving the page clears the timer.
+    // for a minute, then every 10 s. Leaving the page clears the timer. While a
+    // check fails the polling stops: retrying a 404 or a dead connection by itself
+    // only hides the problem, so the professor decides with "check again".
     effect(onCleanup => {
-      const request = this.followed.value();
-      if (!request || isFinishedGeneration(request.status) || this.followed.isLoading()) {
+      const request = this.followedRequest();
+      if (
+        !request ||
+        isFinishedGeneration(request.status) ||
+        this.followed.isLoading() ||
+        this.followed.error()
+      ) {
         return;
       }
       const timer = setTimeout(
@@ -406,7 +617,7 @@ export class QuestionGeneratorPageComponent {
 
     // When the followed request changes status, the list shows the new one too.
     effect(() => {
-      const status = this.followed.value()?.status;
+      const status = this.followedRequest()?.status;
       if (status && status !== this.lastStatus) {
         this.lastStatus = status;
         untracked(() => this.requests.reload());
@@ -419,6 +630,8 @@ export class QuestionGeneratorPageComponent {
       untracked(() => {
         this.followedId.set(undefined);
         this.submitError.set(null);
+        this.retryError.set(null);
+        this.adjustment.set(null);
         this.attempted.set(false);
       });
     });
@@ -441,7 +654,14 @@ export class QuestionGeneratorPageComponent {
     }
   }
 
+  /** Asks again for the status of the followed request after a failed check. */
+  protected checkAgain(): void {
+    this.followed.reload();
+  }
+
   protected follow(request: GenerationRequest): void {
+    // What went wrong with the previous request does not belong to the one followed now.
+    this.retryError.set(null);
     this.lastStatus = undefined;
     this.followStartedAt = Date.now();
     this.followedId.set(request.id);
@@ -461,26 +681,104 @@ export class QuestionGeneratorPageComponent {
     if (this.submission?.form !== form) {
       this.submission = { form, key: crypto.randomUUID() };
     }
+    this.dispatch(cohortId, toGenerationPayload(form), this.submission.key, 'submit');
+  }
+
+  /**
+   * Sends the parameters of the failed request again as a new request: its own
+   * key, so the service creates another one and the failed one stays as it is
+   * (HU92 scenario 3). The key stays the same until the retry succeeds or the
+   * service rejects it, so clicking again after a lost answer is safe.
+   */
+  protected retry(): void {
+    const cohortId = this.cohortId();
+    const failedId = this.followedRequest()?.id;
+    const payload = this.retryPayload();
+    if (!cohortId || !failedId || !payload || this.submitting()) {
+      return;
+    }
+    if (this.retryAttempt?.requestId !== failedId) {
+      this.retryAttempt = { requestId: failedId, key: crypto.randomUUID() };
+    }
+    this.dispatch(cohortId, payload, this.retryAttempt.key, 'retry');
+  }
+
+  /**
+   * Loads the failed request into the form so the professor corrects it (HU92 CA4).
+   * Nothing is sent: the adjusted form goes through the normal submit as a new
+   * request with its own key, and the failed one stays in the history. What the
+   * material no longer has is left out and said next to the form, where the focus
+   * goes so keyboard and screen reader users start at the form. The instructions
+   * only live in the form: they are not logged nor stored.
+   * @param reason what the hint next to the form explains
+   */
+  protected adjust(reason: AdjustmentReason): void {
+    const request = this.adjustableRequest();
+    const adjusted = request ? toAdjustedForm(request, this.documents()) : undefined;
+    if (!adjusted || this.submitting()) {
+      return;
+    }
+    this.form.set(adjusted.value);
+    this.attempted.set(false);
+    this.submitError.set(null);
+    this.retryError.set(null);
+    this.adjustment.set({ reason, removals: adjusted.removals });
+    // After the render, so the heading already carries the description of the notice.
+    afterNextRender(() => this.requestHeading()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /**
+   * Asks for the generation (E1) and follows the request it creates. A failure is
+   * shown where the professor acted: next to the form, or next to the retry button.
+   */
+  private dispatch(
+    cohortId: string,
+    payload: GenerationRequestPayload,
+    key: string,
+    origin: 'submit' | 'retry',
+  ): void {
     this.submitting.set(true);
     this.submitError.set(null);
-    this.generator
-      .createRequest(cohortId, toGenerationPayload(form), this.submission.key)
-      .subscribe({
-        next: request => {
-          this.submitting.set(false);
-          this.submission = null;
-          this.attempted.set(false);
-          this.follow(request);
-          this.requests.reload();
-        },
-        error: (error: unknown) => {
-          this.submitting.set(false);
+    this.retryError.set(null);
+    // Each flow only drops its own key: the other one may belong to a send whose answer was lost.
+    const forget = (): void => {
+      if (origin === 'retry') {
+        this.retryAttempt = null;
+      } else {
+        this.submission = null;
+      }
+    };
+    this.generator.createRequest(cohortId, payload, key).subscribe({
+      next: request => {
+        this.submitting.set(false);
+        forget();
+        this.attempted.set(false);
+        this.adjustment.set(null);
+        this.follow(request);
+        this.requests.reload();
+      },
+      error: (error: unknown) => {
+        this.submitting.set(false);
+        const status = error instanceof HttpErrorResponse ? error.status : undefined;
+        if (origin === 'retry') {
+          // The service checks a retry like any request: 400 means it cannot be repeated as it is.
+          // Only the message is kept: the violations may quote the professor's instructions.
+          this.retryError.set(
+            status === 400
+              ? { message: this.t('theoretical.generator.errors.retryRejected'), rejected: true }
+              : { message: describeGeneratorError(error, this.t).message, rejected: false },
+          );
+        } else {
           this.submitError.set(describeGeneratorError(error, this.t));
-          // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
-          if (error instanceof HttpErrorResponse && error.status === 422) {
-            this.submission = null;
-          }
-        },
-      });
+        }
+        // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
+        // A rejected retry (400) created nothing and sends the same body, so it also starts over.
+        if (status === 422 || (origin === 'retry' && status === 400)) {
+          forget();
+        }
+      },
+    });
   }
 }

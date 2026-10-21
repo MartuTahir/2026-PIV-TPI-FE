@@ -43,6 +43,7 @@ import {
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationCardComponent } from '../../ui/notification-card/notification-card.component';
 import { NotificationFiltersComponent } from '../../ui/notification-filters/notification-filters.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Items per page; the backend clamps sizes above 50. */
 export const HISTORY_PAGE_SIZE = 20;
@@ -57,6 +58,7 @@ export const HISTORY_PAGE_SIZE = 20;
 @Component({
   selector: 'app-notifications-page',
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericEmptyState,
     GenericPagination,

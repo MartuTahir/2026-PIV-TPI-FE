@@ -136,6 +136,32 @@
   color: var(--tpi-text-secondary);
 }
 
+.bell-list-item {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-control);
+  transition: background-color 0.15s ease;
+}
+
+.bell-list-item.bell-item-unread {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
+.bell-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 0.75rem 0.5rem 2rem;
+}
+
+.bell-error {
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.bell-clear {
+  justify-self: center;
+}
+
 /* Full card of a clamped item, over the list while the pointer or the keyboard focus is on it.
    It lets the pointer through, so hovering it keeps the item underneath hovered. */
 .bell-peek {
@@ -173,7 +199,8 @@
 
 .bell-footer {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
+  align-items: center;
   padding-top: 0.5rem;
   border-top: 1px solid var(--tpi-border);
 }

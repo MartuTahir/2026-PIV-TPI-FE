@@ -218,7 +218,11 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           this.loading.set(false);
           this.errorMessage.set(
-            invitationErrorMessage(error, this.i18n.t('invitation.register.submitFailed')),
+            invitationErrorMessage(
+              error,
+              this.i18n.t('invitation.register.submitFailed'),
+              this.i18n,
+            ),
           );
         },
       });

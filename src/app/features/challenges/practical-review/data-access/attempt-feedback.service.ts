@@ -1,13 +1,16 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+
 import { EMPTY, Observable, expand, map, of, reduce, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { MyAttempt, MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
+import { PracticalChallengeDetail } from '../../practical-challenges/data-access/practical-challenges.models';
 import {
   ChallengeAttemptList,
   ChallengeProgress,
@@ -15,6 +18,7 @@ import {
   CourseProgressWirePage,
   MotorAttemptResult,
   ReviewRef,
+  SubmissionDiff,
   SubmissionFiles,
   SubmissionMetadata,
 } from './attempt-feedback.models';
@@ -51,6 +55,20 @@ const encode = (value: string): string => encodeURIComponent(value);
 export class AttemptFeedbackService {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  /** Optional highlighting metadata; its failure never blocks the submission. */
+  challenge(
+    challenge_id: () => string | undefined,
+  ): HttpResourceRef<PracticalChallengeDetail | undefined> {
+    return this.http.resource<PracticalChallengeDetail>(() => {
+      const id = challenge_id();
+      return id
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/challenges/${encode(id)}`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    });
+  }
   /** Page-scoped, short-lived snapshots; never persisted or shared between signed-in people. */
   private readonly cache = new Map<string, { value: unknown; expiresAt: number }>();
 
@@ -149,6 +167,19 @@ export class AttemptFeedbackService {
         this.remember(`files:${params}`, () =>
           this.http.get<SubmissionFiles>(
             `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/files`,
+          ),
+        ),
+    });
+  }
+
+  /** Changes of the frozen submission against its starting template (Practical). On demand. */
+  diff(attemptId: () => string | undefined): ResourceRef<SubmissionDiff | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.remember(`diff:${params}`, () =>
+          this.http.get<SubmissionDiff>(
+            `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/submission/diff`,
           ),
         ),
     });

@@ -16,6 +16,8 @@ import {
 } from '../../data-access/mentor/course-mentor.service';
 import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { RoadmapSelection } from '../../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../embeds/roadmap-editor.testing';
 import { CourseEditorPageComponent } from './course-editor-page.component';
@@ -29,6 +31,8 @@ const mentors = {
   fetch: vi.fn((): Observable<CourseMentor> => of(SAVED)),
   save: vi.fn((_id: string, mentor: CourseMentor): Observable<CourseMentor> => of(mentor)),
 };
+@Component({ selector: 'app-roadmaps-view-stub', template: 'roadmaps view' })
+class RoadmapsViewStub {}
 
 describe('CourseEditorPageComponent (map of the course roadmap)', () => {
   let harness: RouterTestingHarness;
@@ -54,6 +58,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
             children: [
               { path: '', pathMatch: 'full', redirectTo: 'map' },
               { path: 'map', component: MapViewStub },
+              { path: 'roadmaps', component: RoadmapsViewStub },
             ],
           },
         ]),
@@ -66,9 +71,9 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     vi.clearAllMocks();
   });
 
-  async function open(courseId: string, query = ''): Promise<HTMLElement> {
+  async function open(courseId: string, suffix = ''): Promise<HTMLElement> {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(`/teacher/course/${courseId}${query}`);
+    await harness.navigateByUrl(`/teacher/course/${courseId}${suffix}`);
     harness.detectChanges();
     const page = harness.routeNativeElement;
     if (!page) throw new Error('the editor page is not on screen');
@@ -94,13 +99,18 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       .map(el => el.injector.get(RouterLink).urlTree?.toString());
     const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
-    expect(tabs.map(t => t.textContent?.trim())).toEqual(['Vista de nodos', 'Personaje guía']);
+    expect(tabs.map(t => t.textContent?.trim())).toEqual([
+      'Vista de nodos',
+      'Personaje guía',
+      'Roadmaps',
+    ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');
     expect(page.querySelector('app-mentor-editor')).toBeNull();
     // The guide is only asked for once its tab is opened
     expect(mentors.fetch).not.toHaveBeenCalled();
     // The nodes are still edited in the course, where it leads back
+    expect(links).not.toContain(`/teacher/course/${COURSE_SEED_ID}/list`);
     expect(page.textContent).toContain('Volver a la materia');
     expect(page.textContent).toContain('Editar los nodos en la materia');
     expect(links).toContain(`/courses/${COURSE_SEED_ID}/general`);
@@ -120,12 +130,14 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(nodes?.textContent).toContain('map view');
   });
 
-  it('puts the way back to the course on the tab row, and the nodes link only on the nodes view', async () => {
+  it('puts the way back to the course above the head, and the nodes link only on the nodes view', async () => {
     const page = await open(COURSE_SEED_ID);
     const bar = (): HTMLElement => page.querySelector<HTMLElement>('.editor-tabbar')!;
+    const back = (): HTMLElement | null => page.querySelector<HTMLElement>('app-back-link');
 
     expect(bar().querySelector('[role="tablist"]')).not.toBeNull();
-    expect(bar().textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver a la materia');
+    expect(back()?.nextElementSibling?.classList.contains('editor-head')).toBe(true);
     expect(bar().textContent).toContain('Editar los nodos en la materia');
     expect(page.querySelector('.editor-head')?.textContent).not.toContain('Editar los nodos');
 
@@ -133,7 +145,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(bar().textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver a la materia');
     expect(bar().textContent).not.toContain('Editar los nodos en la materia');
   });
 
@@ -180,5 +192,83 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
     expect(page.querySelector('app-roadmap-course-status')).not.toBeNull();
     expect(page.textContent).not.toContain('Sincronizar');
+  });
+
+  it('opens the roadmaps tab on its route, marking it as the current one (T-57.3)', async () => {
+    const page = await open(COURSE_SEED_ID, '/roadmaps');
+    const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
+
+    expect(tabs[2].textContent?.trim()).toBe('Roadmaps');
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+    expect(page.querySelector('#course-editor-panel-roadmaps')?.textContent).toContain(
+      'roadmaps view',
+    );
+    // Editing the nodes in the course belongs to the nodes view only
+    expect(page.textContent).not.toContain('Editar los nodos en la materia');
+  });
+
+  it('moves between the nodes and the roadmaps tabs through their routes (T-57.3)', async () => {
+    const page = await open(COURSE_SEED_ID);
+    const router = TestBed.inject(Router);
+    const tab = (i: number): HTMLElement => page.querySelectorAll<HTMLElement>('[role="tab"]')[i];
+
+    tab(2).click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/roadmaps`);
+    expect(page.textContent).toContain('roadmaps view');
+
+    tab(0).click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(router.url).toBe(`/teacher/course/${COURSE_SEED_ID}/map`);
+    expect(page.textContent).toContain('map view');
+  });
+
+  it('leaves the guide for the roadmaps tab without keeping ?tab=guia (T-57.3)', async () => {
+    const page = await open(COURSE_SEED_ID, '?tab=guia');
+    page.querySelectorAll<HTMLElement>('[role="tab"]')[2].click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/roadmaps`);
+    expect(page.querySelector('app-mentor-editor')).toBeNull();
+  });
+
+  it('opens the primary roadmap on the map without ?roadmap=', async () => {
+    const page = await open(COURSE_SEED_ID, '/map');
+    const store = TestBed.inject(RoadmapStore);
+
+    expect(store.roadmapId()).toBeNull();
+    expect(TestBed.inject(RoadmapSelection).selected()).toBeNull();
+    expect(page.querySelector('.other-roadmap')).toBeNull();
+  });
+
+  it('opens the picked roadmap on the map with ?roadmap=, without syncing it with Courses', async () => {
+    const port = TestBed.inject(RoadmapDataPort);
+    const sync = vi.spyOn(port, 'syncSections');
+    const page = await open(COURSE_SEED_ID, '/map?roadmap=r-2');
+    await harness.fixture.whenStable();
+    const store = TestBed.inject(RoadmapStore);
+
+    expect(store.roadmapId()).toBe('r-2');
+    expect(TestBed.inject(RoadmapSelection).selected()).toEqual({
+      courseCohortId: COURSE_SEED_ID,
+      roadmapId: 'r-2',
+    });
+    expect(page.querySelector('.other-roadmap')?.textContent).toContain(
+      'Estás editando un roadmap que no es el principal',
+    );
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the primary roadmap when the map loses ?roadmap=', async () => {
+    await open(COURSE_SEED_ID, '/map?roadmap=r-2');
+    await harness.navigateByUrl(`/teacher/course/${COURSE_SEED_ID}/map`);
+    harness.detectChanges();
+
+    expect(TestBed.inject(RoadmapStore).roadmapId()).toBeNull();
+    expect(TestBed.inject(RoadmapSelection).selected()).toBeNull();
   });
 });

@@ -187,15 +187,15 @@ generic-title[tabindex='-1'] {
   }
 }
 
-/* Every library tab list spans its container and keeps its tabs centred, as in the redesign mock:
+/* Every library tab list spans its container and centres tabs when they fit:
    inside a flex parent the host would shrink to its tabs, and the rule under them would stop at the
-   last tab instead of running the full width. */
+   last tab instead of running the full width. Safe alignment keeps overflowing tabs reachable. */
 generic-tabs {
   width: 100%;
 }
 
 generic-tabs .tpi-tabs {
-  justify-content: center;
+  justify-content: safe center;
 }
 
 /* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets

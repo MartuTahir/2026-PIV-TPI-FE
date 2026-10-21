@@ -46,6 +46,7 @@ import { eventLabelKey } from '../../data-access/audit-event-types';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
@@ -70,6 +71,7 @@ export function auditExportFileName(today: Date = new Date()): string {
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericSkeleton,
     GenericCallout,
     GenericButton,

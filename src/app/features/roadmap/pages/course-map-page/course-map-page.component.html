@@ -1,25 +1,58 @@
 @if (store.roadmap(); as a) {
+  <!-- Screen reader live announcement region for keyboard & connect navigation -->
+  <p class="visually-hidden" aria-live="polite" role="status">
+    {{ liveAnnouncement() }}
+  </p>
+
   <div class="map-toolbar">
+    <a
+      genericButton
+      variant="secondary"
+      size="sm"
+      class="back-to-course-btn"
+      [routerLink]="courseLink()"
+    >
+      ← {{ 'courseEditor.backToCourse' | t }}
+    </a>
     <ul class="map-legend">
       <li class="legend-item">
-        <span class="legend-line legend-tree" aria-hidden="true"></span>
-        {{ 'courseMap.legendUnits' | t }}
+        <span class="legend-line legend-requires" aria-hidden="true"></span>
+        {{ 'courseMap.legendMandatory' | t }}
       </li>
       <li class="legend-item">
-        <span class="legend-line legend-prereq" aria-hidden="true"></span>
-        {{ 'courseMap.legendPrereq' | t }}
+        <span class="legend-line legend-recommends" aria-hidden="true"></span>
+        {{ 'courseMap.legendRecommended' | t }}
       </li>
       <li class="legend-item">
-        <span class="legend-node" aria-hidden="true"></span>
-        {{ 'courseMap.legendNode' | t }}
+        <span class="legend-line legend-belongs" aria-hidden="true"></span>
+        {{ 'courseMap.edgeTypes.BELONGS_TO' | t }}
       </li>
     </ul>
     <span class="spacer"></span>
+    @if (connectSourceId()) {
+      <div class="connect-banner" role="alert">
+        <span>{{ 'courseMap.connecting' | t }}</span>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [attr.aria-label]="'courseMap.cancelConnect' | t"
+          (click)="cancelConnectMode()"
+        >
+          ✕
+        </generic-button>
+      </div>
+    }
+    <generic-button variant="ghost" size="sm" (click)="shortcutsModalOpen.set(true)">
+      ? {{ 'courseMap.shortcutsButton' | t }}
+    </generic-button>
     <generic-button variant="primary" size="sm" (click)="openAssistant()">
       {{ 'courseBuilder.wizard' | t }}
     </generic-button>
     <generic-button variant="ghost" size="sm" (click)="toggleAll()">
       {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
+    </generic-button>
+    <generic-button variant="ghost" size="sm" (click)="toggleMinimap()">
+      {{ 'courseMap.minimap' | t }}
     </generic-button>
   </div>
 
@@ -28,13 +61,15 @@
     <div
       #wrap
       class="map-canvas"
-      tabindex="-1"
+      tabindex="0"
+      role="application"
+      [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
       (pointerdown)="startPan($event)"
       (pointermove)="doPan($event)"
       (pointerup)="endPan()"
       (pointerleave)="endPan()"
       (wheel)="onWheel($event)"
-      (keydown.escape)="select('')"
+      (keydown)="handleCanvasKey($event)"
     >
       <svg
         #svg
@@ -44,89 +79,318 @@
         role="img"
         [attr.aria-label]="'courseMap.mapOf' | t: { name: courseName() || a.name }"
       >
+        <defs>
+          <marker
+            id="map-edge-arrow"
+            markerWidth="10"
+            markerHeight="10"
+            refX="9"
+            refY="5"
+            orient="auto"
+          >
+            <path d="M0 0 L10 5 L0 10 Z" class="edge-marker-head" />
+          </marker>
+          <filter id="node-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.25" />
+          </filter>
+        </defs>
+
         <g [attr.transform]="'translate(' + pan().x + ' ' + pan().y + ') scale(' + zoom() + ')'">
-          <defs>
-            <marker
-              id="map-edge-arrow"
-              markerWidth="9"
-              markerHeight="9"
-              refX="8"
-              refY="4.5"
-              orient="auto"
-            >
-              <path d="M0 0 L9 4.5 L0 9 Z" style="fill: var(--accent-primary)" />
-            </marker>
-          </defs>
-          @for (e of edges(); track e.x1 + '-' + e.y1 + '-' + e.x2 + '-' + e.kind) {
-            <line
-              [attr.x1]="e.x1"
-              [attr.y1]="e.y1"
-              [attr.x2]="e.x2"
-              [attr.y2]="e.y2"
-              [attr.marker-end]="e.kind === 'prereq' ? 'url(#map-edge-arrow)' : null"
-              [style.stroke]="
-                e.kind === 'prereq' ? 'var(--accent-primary)' : 'var(--tpi-text-secondary)'
-              "
-              [style.stroke-width]="e.kind === 'prereq' ? '2.5' : '2'"
-              [style.stroke-dasharray]="e.kind === 'prereq' ? null : '6 4'"
-              [style.opacity]="e.kind === 'prereq' ? '1' : '0.6'"
-            />
-          }
-          @for (n of nodes(); track n.id) {
-            <g
-              [attr.transform]="'translate(' + n.x + ' ' + n.y + ')'"
-              (click)="select(n.id)"
-              (dblclick)="onDbl(n)"
-              (keydown.enter)="select(n.id)"
-              tabindex="0"
-              role="button"
-              [attr.aria-label]="n.label"
-              class="map-node-hit"
-            >
-              <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
-              <circle [attr.r]="n.r" [style.fill]="n.color" stroke="#ffffff" stroke-width="2.5" />
-              @if (n.visited) {
-                <circle
-                  [attr.r]="n.r + 4"
-                  fill="none"
-                  class="visited-ring"
-                  stroke-width="2"
-                  stroke-dasharray="4 3"
+          <!-- Inter-unit flow connections (Deep Z) -->
+          @for (flow of unitFlows(); track flow.id) {
+            <g class="unit-flow-group">
+              <path
+                [attr.d]="flow.pathD"
+                class="unit-flow-line"
+                marker-end="url(#map-edge-arrow)"
+              />
+              <g [attr.transform]="'translate(' + flow.midX + ' ' + flow.midY + ')'">
+                <rect
+                  x="-32"
+                  y="-11"
+                  width="64"
+                  height="22"
+                  rx="11"
+                  ry="11"
+                  class="unit-flow-badge-bg"
                 />
-              }
-              <text y="5" text-anchor="middle" font-size="16">{{ emojiFor(n) }}</text>
-              @if (n.passed) {
-                <text [attr.x]="n.r - 6" [attr.y]="-n.r + 2" font-size="13">✅</text>
-              }
-              @if (n.kind === 'section' && isCollapsed(n.id)) {
-                <text y="-5" text-anchor="middle" font-size="11" fill="#fff">
-                  ＋{{ hiddenCount(n.id) }}
+                <text y="4" text-anchor="middle" class="unit-flow-badge-text">
+                  {{ flow.label }}
                 </text>
-              }
-              @for (ln of lines(n.label); track $index) {
-                <text
-                  [attr.y]="n.r + 16 + $index * 14"
-                  text-anchor="middle"
-                  font-size="11"
-                  class="map-node-label"
-                >
-                  {{ ln }}
-                </text>
-              }
-              @if (selected()?.id === n.id) {
-                <circle [attr.r]="n.r + 6" fill="none" stroke="#38bdf8" stroke-width="3" />
-              }
+              </g>
             </g>
+          }
+
+          <!-- Background Groups (Units / Sections) container boxes -->
+          @for (g of groupBounds(); track g.id) {
+            <g
+              class="map-group-box"
+              [class.group-collapsed]="g.collapsed"
+              (click)="select(g.id)"
+              (dblclick)="toggleCollapse(g.id)"
+            >
+              <rect
+                [attr.x]="g.x"
+                [attr.y]="g.y"
+                [attr.width]="g.width"
+                [attr.height]="g.height"
+                rx="12"
+                ry="12"
+                class="group-rect"
+              />
+              <rect
+                [attr.x]="g.x"
+                [attr.y]="g.y"
+                [attr.width]="g.width"
+                height="44"
+                rx="12"
+                ry="12"
+                class="group-header"
+              />
+              <text [attr.x]="g.x + 18" [attr.y]="g.y + 28" class="group-title">
+                🌍 {{ g.name }}
+              </text>
+              <text
+                [attr.x]="g.x + g.width - 18"
+                [attr.y]="g.y + 28"
+                text-anchor="end"
+                class="group-badge"
+              >
+                {{
+                  g.collapsed
+                    ? ('courseMap.collapsedUnitPill' | t: { n: g.nodeCount })
+                    : ('courseEditor.nodesBadge' | t: { n: g.nodeCount })
+                }}
+              </text>
+            </g>
+          }
+          <!-- Catalog Prerequisite Edges -->
+          @for (e of edges(); track e.id) {
+            @if (e.kind === 'prereq') {
+              <g
+                class="map-edge-group"
+                [class.edge-selected]="selectedEdgeId() === e.id"
+                (click)="selectEdge(e.id); $event.stopPropagation()"
+              >
+                <path
+                  [attr.d]="e.pathD"
+                  [attr.marker-end]="e.directed ? 'url(#map-edge-arrow)' : null"
+                  class="map-edge-line"
+                  [class.edge-solid]="e.lineStyle === 'solid'"
+                  [class.edge-dashed]="e.lineStyle === 'dashed'"
+                  [class.edge-dotted]="e.lineStyle === 'dotted'"
+                  [class.edge-prereq]="true"
+                />
+                <!-- Edge Label pill for catalog relations -->
+                @if (e.label) {
+                  <g
+                    [attr.transform]="
+                      'translate(' + (e.x1 + e.x2) / 2 + ' ' + (e.y1 + e.y2) / 2 + ')'
+                    "
+                  >
+                    <rect
+                      x="-44"
+                      y="-11"
+                      width="88"
+                      height="22"
+                      rx="11"
+                      ry="11"
+                      class="edge-label-bg"
+                    />
+                    <text y="4" text-anchor="middle" class="edge-label-text">
+                      {{ e.label }}
+                    </text>
+                  </g>
+                }
+              </g>
+            }
+          }
+
+          <!-- Nodes -->
+          @for (n of nodes(); track n.id) {
+            @if (n.kind === 'node') {
+              <g
+                [id]="'node-elem-' + n.id"
+                [attr.transform]="'translate(' + (n.x - 115) + ' ' + (n.y - 37) + ')'"
+                (click)="onNodeClick(n); $event.stopPropagation()"
+                (dblclick)="onDbl(n)"
+                (keydown)="handleNodeKey(n, $event)"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="
+                  n.label + ' · ' + n.detail + (n.ruleSummary ? ' · ' + n.ruleSummary : '')
+                "
+                class="map-node-card-hit"
+                [class.node-selected]="selected()?.id === n.id"
+                [class.node-connect-source]="connectSourceId() === n.id"
+                [class.node-locked]="!n.available"
+                [class.node-passed]="n.passed"
+              >
+                <title>{{ n.label }} · {{ n.detail }}</title>
+
+                <!-- Card Background Rect -->
+                <rect
+                  width="230"
+                  height="74"
+                  rx="10"
+                  ry="10"
+                  class="node-card-rect"
+                  [style.stroke]="n.color"
+                  filter="url(#node-shadow)"
+                />
+
+                <!-- Left Type Accent Stripe -->
+                <rect
+                  x="0"
+                  y="0"
+                  width="6"
+                  height="74"
+                  rx="3"
+                  ry="3"
+                  [style.fill]="n.color"
+                  class="node-card-accent"
+                />
+
+                <!-- Inbound and Outbound Port Connection Dots -->
+                <circle cx="0" cy="37" r="4" class="node-port port-in" />
+                <circle cx="230" cy="37" r="4" class="node-port port-out" />
+
+                <!-- Icon Box -->
+                <rect
+                  x="12"
+                  y="17"
+                  width="40"
+                  height="40"
+                  rx="8"
+                  ry="8"
+                  class="node-card-icon-bg"
+                />
+                <text x="32" y="44" text-anchor="middle" font-size="20">{{ emojiFor(n) }}</text>
+
+                <!-- Node Titles -->
+                <text x="60" y="29" class="node-card-title">{{ lines(n.label)[0] }}</text>
+                @if (lines(n.label)[1]; as l2) {
+                  <text x="60" y="45" class="node-card-title secondary">{{ l2 }}</text>
+                }
+                <text x="60" [attr.y]="lines(n.label)[1] ? 62 : 49" class="node-card-subtitle">
+                  {{ n.detail }}
+                </text>
+
+                <!-- Status Badges -->
+                @if (n.passed) {
+                  <g transform="translate(208, 18)">
+                    <circle r="9" class="badge-passed-bg" />
+                    <text y="4" text-anchor="middle" class="badge-passed-check">✓</text>
+                  </g>
+                } @else if (!n.available) {
+                  <g transform="translate(208, 18)">
+                    <circle r="9" class="badge-locked-bg" />
+                    <text y="4" text-anchor="middle" font-size="10">🔒</text>
+                  </g>
+                }
+
+                <!-- Rule summary pill if present -->
+                @if (n.ruleSummary) {
+                  <g transform="translate(180, 56)">
+                    <rect
+                      x="-30"
+                      y="-8"
+                      width="60"
+                      height="16"
+                      rx="8"
+                      ry="8"
+                      class="node-rule-bg"
+                    />
+                    <text y="3" text-anchor="middle" class="node-rule-text">
+                      {{ n.ruleSummary }}
+                    </text>
+                  </g>
+                }
+
+                <!-- Selection highlight ring -->
+                @if (selected()?.id === n.id) {
+                  <rect
+                    x="-3"
+                    y="-3"
+                    width="236"
+                    height="80"
+                    rx="13"
+                    ry="13"
+                    fill="none"
+                    stroke="var(--tpi-primary)"
+                    stroke-width="3"
+                  />
+                }
+
+                <!-- Connect source highlight -->
+                @if (connectSourceId() === n.id) {
+                  <rect
+                    x="-5"
+                    y="-5"
+                    width="240"
+                    height="84"
+                    rx="15"
+                    ry="15"
+                    fill="none"
+                    stroke="var(--accent-gold-fill)"
+                    stroke-width="3"
+                    stroke-dasharray="6 3"
+                  />
+                }
+              </g>
+            }
           }
         </g>
       </svg>
 
-      <!-- Zoom and Export controls -->
+      <!-- Interactive Minimap (bottom-right) -->
+      @if (showMinimap()) {
+        <div class="map-minimap" [attr.aria-label]="'courseMap.minimap' | t">
+          <svg [attr.viewBox]="minimapViewBox()" class="minimap-svg">
+            @for (g of groupBounds(); track g.id) {
+              <rect
+                [attr.x]="g.x"
+                [attr.y]="g.y"
+                [attr.width]="g.width"
+                [attr.height]="g.height"
+                fill="var(--bg-surface-alt)"
+                stroke="var(--border-subtle)"
+                rx="4"
+              />
+            }
+            @for (e of edges(); track e.id) {
+              <line
+                [attr.x1]="e.x1"
+                [attr.y1]="e.y1"
+                [attr.x2]="e.x2"
+                [attr.y2]="e.y2"
+                stroke="var(--tpi-border)"
+                stroke-width="1.5"
+              />
+            }
+            @for (n of nodes(); track n.id) {
+              <circle [attr.cx]="n.x" [attr.cy]="n.y" [attr.r]="n.r / 2" [style.fill]="n.color" />
+            }
+            <!-- Viewport rectangle -->
+            <rect
+              [attr.x]="minimapViewport().x"
+              [attr.y]="minimapViewport().y"
+              [attr.width]="minimapViewport().width"
+              [attr.height]="minimapViewport().height"
+              fill="rgba(56, 189, 248, 0.15)"
+              stroke="var(--tpi-primary)"
+              stroke-width="2"
+            />
+          </svg>
+        </div>
+      }
+
+      <!-- Zoom, Reset, and Export controls -->
       <div class="map-zoom">
         <generic-button variant="ghost" size="sm" (click)="zoomIn()">
           {{ 'courseMap.zoomIn' | t }}
         </generic-button>
-        <generic-button variant="ghost" size="sm" (click)="zoomOut()">
+        <generic-button variant="ghost" size="sm" (click)="zoomOut()" [disabled]="zoom() <= 1">
           {{ 'courseMap.zoomOut' | t }}
         </generic-button>
         <generic-button variant="ghost" size="sm" (click)="reset()">
@@ -139,13 +403,58 @@
 
     <!-- Side Detail and Editing Panel -->
     <aside class="map-side" aria-live="polite">
-      @if (selected(); as s) {
+      @if (selectedEdge(); as edge) {
+        <div class="side-head">
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ 'courseMap.edgeDetails' | t }}
+          </generic-badge>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'courseMap.closePanel' | t"
+            (click)="selectedEdgeId.set(null)"
+          >
+            ✕
+          </generic-button>
+        </div>
+
+        <generic-title [level]="2" class="side-title">
+          {{ edge.label ?? edge.relationType }}
+        </generic-title>
+        <div class="side-box">
+          <p>
+            <strong>{{ 'courseMap.edgeType' | t }}:</strong>
+            {{ edge.relationType }}
+          </p>
+          <p>
+            <strong>{{ 'courseMap.edgeSource' | t }}:</strong>
+            {{ edge.source }}
+          </p>
+          <p>
+            <strong>{{ 'courseMap.edgeTarget' | t }}:</strong>
+            {{ edge.target }}
+          </p>
+        </div>
+
+        <div class="side-actions">
+          @if (edge.kind === 'prereq') {
+            <generic-button variant="danger" size="sm" class="wide" (click)="removeSelectedEdge()">
+              {{ 'courseMap.deleteEdge' | t }}
+            </generic-button>
+          }
+        </div>
+      } @else if (selected(); as s) {
         <div class="side-head">
           <generic-badge tone="neutral" appearance="outline" size="sm">
             {{ kindLabel[s.kind] | t }}
           </generic-badge>
-          <generic-button variant="ghost" size="sm" (click)="select('')">
-            {{ 'common.actions.close' | t }}
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'courseMap.closePanel' | t"
+            (click)="select('')"
+          >
+            ✕
           </generic-button>
         </div>
 
@@ -180,7 +489,7 @@
             <generic-button variant="primary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>
-            <generic-button variant="danger" size="sm" (click)="removeSelected()">
+            <generic-button variant="danger" size="sm" (click)="requestRemoveSelected()">
               {{ 'courseMap.delete' | t }}
             </generic-button>
             <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
@@ -188,6 +497,9 @@
             </generic-button>
             <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
               {{ 'courseMap.moveDown' | t }}
+            </generic-button>
+            <generic-button variant="secondary" size="sm" class="wide" (click)="startConnectMode()">
+              {{ 'courseMap.connect' | t }} (C)
             </generic-button>
             <generic-button variant="secondary" size="sm" class="wide" (click)="openRules(s.id)">
               {{ 'courseBuilder.rules' | t }}
@@ -213,6 +525,21 @@
           {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
         </p>
 
+        <div class="side-box">
+          <p>
+            <strong>{{ 'courseMap.shortcuts' | t }}</strong>
+          </p>
+          <button
+            type="button"
+            genericButton
+            variant="link"
+            size="sm"
+            (click)="shortcutsModalOpen.set(true)"
+          >
+            ? {{ 'courseMap.shortcutsButton' | t }}
+          </button>
+        </div>
+
         <div class="unit-list">
           @for (u of sections(); track u.id) {
             <button
@@ -224,7 +551,13 @@
             >
               <span class="unit-dot" [style.background]="sectionColor()"></span>
               <span class="unit-name">{{ u.name }}</span>
-              <span class="unit-count">{{ countsFor(u.id).nodes }}🎯</span>
+              <span class="unit-count">
+                {{
+                  countsFor(u.id).nodes > 0
+                    ? ('courseMap.nodesBadgeLabel' | t: { n: countsFor(u.id).nodes })
+                    : ('courseMap.emptyUnitNotice' | t)
+                }}
+              </span>
             </button>
           }
         </div>
@@ -232,7 +565,7 @@
     </aside>
   </div>
 
-  <!-- Unlock rules of the selected node: the same editor as the course content. -->
+  <!-- Unlock rules of the selected node -->
   @if (rulesNodeId(); as nodeId) {
     <app-rules-wizard
       kind="node"
@@ -284,8 +617,57 @@
       (sectionCompleted)="onAssistantSectionSave($event)"
     />
   }
+  @if (shortcutsModalOpen()) {
+    <generic-modal
+      [open]="true"
+      [title]="'courseMap.shortcuts' | t"
+      [closeLabel]="'courseMap.closePanel' | t"
+      (openChange)="shortcutsModalOpen.set($event)"
+    >
+      <div class="shortcuts-modal-content">
+        <p class="shortcuts-hint">{{ 'courseMap.shortcutHelp' | t }}</p>
+        <div class="shortcuts-grid">
+          <div class="shortcut-item">
+            <kbd>Tab</kbd>
+            <span>Recorrer nodos y controles</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>Flechas</kbd>
+            <span>Navegar al nodo vecino</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>Espacio</kbd>
+            <span>Seleccionar nodo</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>Enter</kbd>
+            <span>Abrir editor del nodo</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>C</kbd>
+            <span>Unir con otro nodo</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>E</kbd>
+            <span>Recorrer aristas conectadas</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>Supr</kbd>
+            <span>Eliminar elemento</span>
+          </div>
+          <div class="shortcut-item">
+            <kbd>+</kbd>
+            /
+            <kbd>-</kbd>
+            /
+            <kbd>0</kbd>
+            <span>Zoom y restablecer</span>
+          </div>
+        </div>
+      </div>
+    </generic-modal>
+  }
 } @else if (store.roadmapStatus() === 'idle' || store.roadmapStatus() === 'loading') {
-  <!-- Not found only once the backend said so: while it loads, the same spinner as the worlds. -->
   <div class="map-loading">
     <generic-spinner size="lg" [label]="'courseMap.loading' | t" />
     <p aria-hidden="true">{{ 'courseMap.loading' | t }}</p>
@@ -309,3 +691,14 @@
     </a>
   </generic-empty-state>
 }
+
+<generic-confirm-modal
+  destructive
+  [title]="'courseMap.deleteConfirmTitle' | t"
+  [message]="'courseMap.deleteConfirmMessage' | t: { name: removeTarget()?.label ?? '' }"
+  [confirmLabel]="'courseMap.delete' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [open]="removeTarget() !== null"
+  (confirmed)="confirmRemoveSelected()"
+  (cancelled)="cancelRemoveSelected()"
+/>

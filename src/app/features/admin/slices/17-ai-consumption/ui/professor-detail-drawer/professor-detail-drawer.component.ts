@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import {
-  GenericCallout,
-  GenericDataItem,
-  GenericDataList,
-  GenericDrawer,
-  GenericEmptyState,
-} from '@2026-p4-fe/ui';
+import { GenericDataItem, GenericDataList, GenericDrawer, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -43,7 +37,6 @@ interface CourseLine {
   standalone: true,
   imports: [
     ConsumptionStateComponent,
-    GenericCallout,
     GenericDataList,
     GenericDrawer,
     GenericEmptyState,
@@ -60,14 +53,6 @@ interface CourseLine {
       [closeLabel]="'admin.aiConsumption.users.professors.drawer.close' | t"
       (closed)="closed.emit()"
     >
-      <!-- Outside the detail on purpose: a professor past the rows one request brings may have no
-           detail at all, and the admin still has to learn that the answer was cut. -->
-      @if (partial() && !loading() && !problem()) {
-        <generic-callout class="partial" tone="info">
-          {{ 'admin.aiConsumption.users.professors.drawer.partial' | t }}
-        </generic-callout>
-      }
-
       <app-consumption-state
         [loading]="loading()"
         [problem]="problem()"
@@ -126,69 +111,7 @@ interface CourseLine {
       </app-consumption-state>
     </generic-drawer>
   `,
-  styles: `
-    :host {
-      display: contents;
-    }
-    .partial {
-      display: block;
-      margin-block-end: 1rem;
-    }
-    .detail {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.75rem;
-    }
-    .block {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.75rem;
-    }
-    .block-title {
-      margin: 0;
-      font-size: var(--fs-ui);
-      font-weight: 700;
-      color: var(--tpi-text);
-    }
-    .courses {
-      display: grid;
-      gap: 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-    .course {
-      display: grid;
-      gap: 0.375rem;
-    }
-    .course-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      min-width: 0;
-    }
-    .course-name {
-      min-width: 0;
-      overflow: hidden;
-      font-weight: 600;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .course-cost {
-      flex: none;
-      font-variant-numeric: tabular-nums;
-    }
-    .course-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.375rem;
-      margin: 0;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-      font-variant-numeric: tabular-nums;
-    }
-  `,
+  styleUrl: './professor-detail-drawer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorDetailDrawerComponent {
@@ -208,9 +131,6 @@ export class ProfessorDetailDrawerComponent {
 
   /** Failure of the request of the rows, when there is one. */
   readonly problem = input<ConsumptionProblem | null>(null);
-
-  /** Whether the service had more rows than one request brings, so the breakdown may miss some. */
-  readonly partial = input(false);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

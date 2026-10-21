@@ -9,6 +9,7 @@ import { ProvidersConsumption } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import {
   ConsumptionProvidersPageComponent,
+  SEARCH_DEBOUNCE_MS,
   formatDateTime,
 } from './consumption-providers-page.component';
 
@@ -62,7 +63,6 @@ describe('ConsumptionProvidersPageComponent', () => {
   let mockResource: HttpResourceRef<ProvidersConsumption | undefined> & {
     reload: ReturnType<typeof vi.fn>;
   };
-  let includeNonAiAsked: (() => boolean) | undefined;
 
   const createComponent = async (
     serviceResponse: ProvidersConsumption | null = MOCK_PROVIDERS_DATA,
@@ -71,12 +71,7 @@ describe('ConsumptionProvidersPageComponent', () => {
   ): Promise<void> => {
     mockResource = createMockResource(serviceResponse, serviceError);
     const mockService: Partial<AiConsumptionService> = {
-      providersResource: (
-        includeNonAi: () => boolean,
-      ): HttpResourceRef<ProvidersConsumption | undefined> => {
-        includeNonAiAsked = includeNonAi;
-        return mockResource;
-      },
+      providersResource: () => mockResource,
       updateProviderFunds: vi.fn(),
     };
 
@@ -101,19 +96,52 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     expect(host().textContent).toContain('Saldo por proveedor');
-    expect(host().textContent).toContain('Importes estimados');
     expect(host().querySelector('generic-table')).not.toBeNull();
     expect(host().querySelector('.cards-grid')).toBeNull();
   });
 
-  it('viewAndFilter_inTheUrl_openTheCardsAndCountCoursesWithoutAi', async () => {
-    // GIVEN / WHEN: a link to the cards, counting the courses without AI
-    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards&include_non_ai=true`);
+  it('estimatedAmounts_help_besideTheTitleNotInsideIt_andNoCalloutBanner', async () => {
+    await createComponent();
+
+    const button = host().querySelector<HTMLElement>('app-help-hint button');
+    const title = host().querySelector('#providers-page-title')!;
+
+    expect(button).not.toBeNull();
+    expect(button!.getAttribute('aria-label')).toBe('Ayuda: Importes estimados');
+    expect(title.contains(button)).toBe(false);
+    expect(button!.closest('h1, legend, label')).toBeNull();
+    expect(host().querySelector('generic-callout')).toBeNull();
+    expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
+  });
+
+  it('lastUpdate_missing_showsAPlainDashInTheTableAndInTheCards', async () => {
+    // GIVEN: Anthropic has no funds update, so it has no date to show
+    await createComponent();
+
+    // THEN: table, with no broken characters
+    const tableText = host().querySelector('generic-table')?.textContent ?? '';
+    expect(host().querySelector('.update-date')).not.toBeNull();
+    expect(host().querySelector('.muted')?.textContent?.trim()).toBe('-');
+    expect(tableText).not.toContain('â');
+
+    // WHEN: cards
+    await harness.navigateByUrl(`${PAGE_URL}?view=cards`, ConsumptionProvidersPageComponent);
+    await harness.fixture.whenStable();
+
+    // THEN
+    const cardsText = host().querySelector('.cards-grid')?.textContent ?? '';
+    expect(cardsText).not.toContain('â');
+    expect(
+      Array.from(host().querySelectorAll('.update-value')).map(el => el.textContent?.trim()),
+    ).toContain('-');
+  });
+
+  it('view_inTheUrl_opensTheCardsView', async () => {
+    // GIVEN / WHEN: a link to the cards
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
 
     // THEN
     expect(component.viewMode()).toBe('cards');
-    expect(component.includeNonAi()).toBe(true);
-    expect(includeNonAiAsked?.()).toBe(true);
     expect(host().querySelector('.cards-grid')).not.toBeNull();
     expect(host().querySelector('generic-table')).toBeNull();
   });
@@ -141,33 +169,16 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(host().querySelector('generic-table')).not.toBeNull();
   });
 
-  it('includeNonAiCheckbox_checked_keepsTheFilterInTheUrlAndAsksForIt', async () => {
-    // GIVEN
-    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
-    const router = TestBed.inject(Router);
-    const input = host().querySelector<HTMLInputElement>('input[type="checkbox"]');
-    expect(input).not.toBeNull();
-
-    // WHEN
-    input!.checked = true;
-    input!.dispatchEvent(new Event('change'));
-    await harness.fixture.whenStable();
-
-    // THEN: the filter joins the view already in the URL
-    expect(router.url).toContain('include_non_ai=true');
-    expect(router.url).toContain('view=cards');
-    expect(component.includeNonAi()).toBe(true);
-    expect(includeNonAiAsked?.()).toBe(true);
-  });
-
   it('formats rows accurately with locale currency and percentages', async () => {
     await createComponent();
 
     const rows = component.rows();
     expect(rows.length).toBe(2);
-    expect(rows[0]['provider']).toBe('OpenAI');
-    expect(rows[0]['funded']).toContain('500');
-    expect(rows[0]['consumedPct']).toContain('%');
+    const openAiRow = rows.find(r => r['provider'] === 'OpenAI');
+    expect(openAiRow).toBeDefined();
+    expect(openAiRow!['fundedLabel']).toContain('500');
+    expect(openAiRow!['consumedPctLabel']).toContain('%');
+    expect(openAiRow!['funded']).toBe(500);
   });
 
   it('cards_rendered_showTheSameFormattedValuesAsTheTable', async () => {
@@ -175,16 +186,241 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
 
     // WHEN
-    const [openai, anthropic] = component.cards();
-    const firstCard = host().querySelector('.provider-card');
+    const [anthropic, openai] = component.cards();
+    const cardsElements = host().querySelectorAll('.provider-card');
+    const firstCard = cardsElements[0];
+    const secondCard = cardsElements[1];
 
     // THEN: one formatting for both views, including the date and time of the last update
-    expect(component.rows()[0]['funded']).toBe(openai.funded);
+    expect(component.rows()[0]['fundedLabel']).toBe(anthropic.funded);
+    expect(component.rows()[1]['fundedLabel']).toBe(openai.funded);
     expect(openai.lastUpdate).toBe(formatDateTime('2026-10-01T10:00:00Z', 'es-AR'));
-    expect(firstCard?.textContent).toContain(openai.funded);
-    expect(firstCard?.textContent).toContain(openai.consumedPct);
-    expect(firstCard?.textContent).toContain(openai.lastUpdate!);
     expect(anthropic.lastUpdate).toBeNull();
+    expect(firstCard?.textContent).toContain(anthropic.funded);
+    expect(firstCard?.textContent).toContain(anthropic.consumedPct);
+    expect(secondCard?.textContent).toContain(openai.funded);
+    expect(secondCard?.textContent).toContain(openai.consumedPct);
+    expect(secondCard?.textContent).toContain(openai.lastUpdate!);
+  });
+
+  it('filters providers by search query matching name or providerKey', async () => {
+    await createComponent();
+
+    component.onSearchChange('anth');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+
+    component.onSearchChange('openai');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    component.onSearchChange('nonexistent');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(0);
+    expect(component.rows().length).toBe(0);
+  });
+
+  it('search_typedFast_keepsTheTextAndWritesTheUrlOnceAfterThePause', async () => {
+    // GIVEN
+    await createComponent();
+    const router = TestBed.inject(Router);
+
+    // WHEN: three keystrokes in a row, the last one a trailing space
+    component.onSearchChange('o');
+    component.onSearchChange('ope');
+    component.onSearchChange('ope ');
+
+    // THEN: it filters at once and the URL has not moved yet
+    expect(component.searchTerm()).toBe('ope ');
+    expect(component.filteredItems().length).toBe(1);
+    expect(router.url).not.toContain('search=');
+
+    // WHEN: the pause passes and the navigation resolves
+    await new Promise<void>(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 100));
+    await harness.fixture.whenStable();
+
+    // THEN: the URL carries the trimmed query, but the box keeps what the admin typed
+    expect(router.url).toContain('search=ope');
+    expect(component.searchTerm()).toBe('ope ');
+  });
+
+  it('search_urlChangedFromOutside_updatesTheBox', async () => {
+    await createComponent();
+
+    await harness.navigateByUrl(`${PAGE_URL}?search=anth`, ConsumptionProvidersPageComponent);
+    await harness.fixture.whenStable();
+
+    expect(component.searchTerm()).toBe('anth');
+    expect(component.filteredItems().length).toBe(1);
+  });
+
+  it('filters providers by balance status', async () => {
+    await createComponent();
+
+    component.onStatusFilterChange('LIVE');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].providerKey).toBe('anthropic');
+
+    component.onStatusFilterChange('DECLARED_ONLY');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(1);
+    expect(component.filteredItems()[0].providerKey).toBe('openai');
+
+    component.onStatusFilterChange('all');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems().length).toBe(2);
+  });
+
+  it('sorts providers according to sortBy option', async () => {
+    await createComponent();
+
+    // Default is name-asc: Anthropic, OpenAI
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+    expect(component.filteredItems()[1].displayName).toBe('OpenAI');
+
+    component.onSortChange('name-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+    expect(component.filteredItems()[1].displayName).toBe('Anthropic');
+
+    // funded-desc: OpenAI (500) > Anthropic (300)
+    component.onSortChange('funded-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    // consumed-desc: OpenAI (125.5) > Anthropic (50)
+    component.onSortChange('consumed-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    // remaining-desc: OpenAI (374.5) > Anthropic (250)
+    component.onSortChange('remaining-desc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+
+    // remaining-asc: Anthropic (250) < OpenAI (374.5)
+    component.onSortChange('remaining-asc');
+    await harness.fixture.whenStable();
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+  });
+
+  it('rowActions_rendered_asTheLibraryIconButtonWithAnAccessibleName', async () => {
+    await createComponent();
+
+    const triggers = host().querySelectorAll<HTMLElement>(
+      'generic-dropdown button.tpi-btn.tpi-btn-ghost.tpi-btn-sm.tpi-btn-icon',
+    );
+
+    expect(triggers.length).toBe(2);
+    expect(triggers[0].getAttribute('aria-label')).toBe('Acciones de Anthropic');
+    expect(host().querySelector('td generic-button')).toBeNull();
+  });
+
+  it('rowActions_setFundsSelected_opensTheDrawerForThatProvider', async () => {
+    await createComponent();
+    const open = vi.spyOn(component, 'openFundsDrawer');
+
+    (component as unknown as { onRowAction(key: string, id: string): void }).onRowAction(
+      'openai',
+      'setFunds',
+    );
+
+    expect(open).toHaveBeenCalledWith(MOCK_PROVIDERS_DATA.items[0]);
+  });
+
+  it('sortHeader_renderedForEveryDataColumn_exceptActions', async () => {
+    await createComponent();
+
+    const sortable = host().querySelectorAll('th.tpi-sortable-th');
+    const headers = host().querySelectorAll('th');
+
+    expect(sortable.length).toBe(7);
+    expect(headers.length).toBe(8);
+  });
+
+  it('sortHeader_clicked_ordersEveryProviderAndKeepsTheSortInTheUrl', async () => {
+    // GIVEN
+    await createComponent();
+    const router = TestBed.inject(Router);
+    const fundedHeader = host().querySelectorAll<HTMLElement>('th.tpi-sortable-th')[1];
+
+    // WHEN: first click is ascending (Anthropic 300 < OpenAI 500)
+    fundedHeader.querySelector('button')!.click();
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(router.url).toContain('sort=funded-asc');
+    expect(component.filteredItems()[0].displayName).toBe('Anthropic');
+    expect(host().querySelectorAll('th.tpi-sortable-th')[1].getAttribute('aria-sort')).toBe(
+      'ascending',
+    );
+
+    // WHEN: second click flips it
+    host().querySelectorAll<HTMLElement>('th.tpi-sortable-th')[1].querySelector('button')!.click();
+    await harness.fixture.whenStable();
+
+    // THEN
+    expect(router.url).toContain('sort=funded-desc');
+    expect(component.filteredItems()[0].displayName).toBe('OpenAI');
+    expect(host().querySelectorAll('th.tpi-sortable-th')[1].getAttribute('aria-sort')).toBe(
+      'descending',
+    );
+  });
+
+  it('sortSelect_changed_movesTheSortedHeader', async () => {
+    // GIVEN
+    await createComponent();
+
+    // WHEN
+    component.onSortChange('remaining-desc');
+    await harness.fixture.whenStable();
+
+    // THEN: the arrow follows the URL, not only the header clicks
+    const headers = host().querySelectorAll('th.tpi-sortable-th');
+    expect(headers[3].getAttribute('aria-sort')).toBe('descending');
+    expect(headers[0].getAttribute('aria-sort')).toBeNull();
+  });
+
+  it('onTableSortChange_columnWithoutSortField_isIgnored', async () => {
+    await createComponent();
+    const router = TestBed.inject(Router);
+
+    component.onTableSortChange({ key: 'actions', direction: 'asc' });
+    await harness.fixture.whenStable();
+
+    expect(router.url).not.toContain('sort=');
+  });
+
+  it('paginates providers and resets page when search or status filter changes', async () => {
+    await createComponent();
+
+    component.onPageSizeChange(1);
+    await harness.fixture.whenStable();
+    expect(component.paginatedItems().length).toBe(1);
+    expect(component.page()).toBe(0);
+    expect(component.paginatedItems()[0].displayName).toBe('Anthropic');
+
+    component.onPageChange(1);
+    await harness.fixture.whenStable();
+    expect(component.page()).toBe(1);
+    expect(component.paginatedItems().length).toBe(1);
+    expect(component.paginatedItems()[0].displayName).toBe('OpenAI');
+
+    // Changing search resets page to 0
+    component.onSearchChange('OpenAI');
+    await harness.fixture.whenStable();
+    expect(component.page()).toBe(0);
+    expect(component.paginatedItems().length).toBe(1);
+
+    // Changing status filter resets page to 0
+    component.onPageChange(1);
+    await harness.fixture.whenStable();
+    component.onStatusFilterChange('all');
+    await harness.fixture.whenStable();
+    expect(component.page()).toBe(0);
   });
 
   it('renders empty state when there are no provider items', async () => {

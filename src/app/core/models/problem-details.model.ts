@@ -13,10 +13,14 @@ export interface ProblemDetails {
   currentRole?: string;
   /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */
   reason?: string;
+  /** Extra data some errors carry, e.g. `allowedDomains` on `email-not-whitelisted`. */
+  params?: Record<string, unknown>;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
 export type ErrorTypeSlug =
+  | 'unsupported-language'
+  | 'workspace-not-configured'
   | 'validation'
   | 'duplicate-roster-entry'
   | 'whitelist-request-expired'
@@ -97,7 +101,8 @@ export type ErrorTypeSlug =
   | 'totp-not-active'
   | 'totp-setup-required'
   | 'totp-setup-conflict'
-  | 'trusted-device-not-found';
+  | 'trusted-device-not-found'
+  | 'community-read-only';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -118,6 +123,10 @@ export function errorMessageKey(slug: ErrorTypeSlug): string {
  * only the fallback for an `ApiError` built without the i18n layer.
  */
 export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
+  'unsupported-language':
+    'El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.',
+  'workspace-not-configured':
+    'El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.',
   'invalid-code': 'El código es incorrecto o venció.',
   'invalid-link': 'El enlace no es válido o ya venció.',
   'not-authenticated': 'Tu sesión expiró. Iniciá sesión de nuevo.',
@@ -178,6 +187,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
+  'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
 };
 
 /** Whether an error type has an agreed message, and so a translation under `errors.byType`. */

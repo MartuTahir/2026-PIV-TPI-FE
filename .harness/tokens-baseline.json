@@ -67,9 +67,6 @@
     "font-size": 2,
     "font-family": 1
   },
-  "src/app/features/admin/slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/admin/ui/otp-input/otp-input.css": {
     "font-size": 1,
     "color": 2
@@ -96,7 +93,7 @@
     "font-size": 4
   },
   "src/app/features/challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component.css": {
-    "font-size": 4
+    "font-size": 3
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/calculator-pad/calculator-pad.component.css": {
     "color": 13,

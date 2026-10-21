@@ -17,8 +17,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -68,6 +66,7 @@ import {
 } from '../../utils/marketplace-author.util';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
@@ -109,11 +108,11 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
 @Component({
   selector: 'app-challenge-marketplace-page',
   imports: [
+    AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,
     ChallengeMarketplaceCardComponent,
     ChallengeMarketplacePreviewComponent,
-    GenericBreadcrumb,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -216,13 +215,6 @@ export class ChallengeMarketplacePageComponent {
     return [
       { value: 'ALL', label: this.i18n.t('challengeMarketplace.allDifficulties') },
       ...MARKETPLACE_DIFFICULTIES.map(value => ({ value, label: this.difficultyLabel(value) })),
-    ];
-  });
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'catalog', label: this.i18n.t('challengeMarketplace.catalog') },
-      { id: 'marketplace', label: this.i18n.t('challengeMarketplace.breadcrumb') },
     ];
   });
   readonly errorKey = computed(() =>
@@ -512,12 +504,6 @@ export class ChallengeMarketplacePageComponent {
     }
     return 'challengeMarketplace.copy.generic';
   });
-
-  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'catalog') {
-      void this.router.navigate(['/challenges']);
-    }
-  }
 
   /** Opens the read-only preview for the selected marketplace item. */
   openPreview(challenge: MarketplaceChallenge): void {

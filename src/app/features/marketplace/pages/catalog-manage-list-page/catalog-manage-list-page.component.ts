@@ -22,7 +22,6 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
@@ -33,6 +32,7 @@ import { CatalogSummaryService } from '../../data-access/catalog-summary.service
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
@@ -62,7 +62,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   selector: 'app-catalog-manage-list-page',
   standalone: true,
   imports: [
-    EconomyBreadcrumbComponent,
+    AnnouncePaginationDirective,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
@@ -77,10 +77,6 @@ const SCOPE_VALUES = ['active', 'all'] as const;
   ],
   template: `
     <section class="catalog-manage-page">
-      @if (pickerMode() === 'enter') {
-        <app-economy-breadcrumb [section]="{ label: marketLabel(), href: '/marketplace' }" />
-      }
-
       <header class="page-header">
         <div class="head-text">
           <h1>{{ headingText() }}</h1>
@@ -131,6 +127,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
             </div>
           } @else if (error()) {
             <generic-empty-state
+              role="status"
               [title]="'marketplace.misc.list.loadFailedTitle' | t: { noun: noun() }"
               [description]="'marketplace.misc.list.loadFailedDescription' | t"
             >
@@ -195,6 +192,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
 
             @if (totalPages() > 1) {
               <generic-pagination
+                appAnnouncePagination
                 class="pagination"
                 [noun]="noun()"
                 [summaryText]="
@@ -250,11 +248,6 @@ export class CatalogManageListPageComponent {
   readonly subtitleText = computed(() => {
     this.i18n.lang();
     return this.i18n.t(this.subtitle() ?? DEFAULT_SUBTITLE);
-  });
-
-  protected readonly marketLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('marketplace.misc.list.market');
   });
 
   /**

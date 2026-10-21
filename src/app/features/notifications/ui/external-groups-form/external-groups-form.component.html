@@ -1,0 +1,92 @@
+<form class="groups" (submit)="$event.preventDefault(); submit()">
+  <h3 class="groups-title">{{ 'notifications.externalGroups.title' | t }}</h3>
+
+  <section class="channel-section" aria-labelledby="telegram-heading">
+    <h4 id="telegram-heading" class="channel-section-title">
+      {{ 'notifications.externalGroups.telegramSection' | t }}
+    </h4>
+    <generic-input
+      [label]="'notifications.externalGroups.telegramInvite' | t"
+      [placeholder]="'notifications.externalGroups.telegramInvitePlaceholder' | t"
+      [value]="telegramInviteUrl()"
+      (valueChange)="telegramInviteUrl.set($event)"
+      [disabled]="disabled() || saving()"
+    />
+    <div class="field-with-hint">
+      <generic-input
+        [label]="'notifications.externalGroups.telegramThreadId' | t"
+        [placeholder]="'notifications.externalGroups.telegramThreadIdPlaceholder' | t"
+        [value]="telegramThreadId()"
+        (valueChange)="telegramThreadId.set($event)"
+        [disabled]="disabled() || saving()"
+      />
+      <app-help-hint [topic]="telegramTopicTopic" />
+    </div>
+  </section>
+
+  <section class="channel-section" aria-labelledby="discord-heading">
+    <h4 id="discord-heading" class="channel-section-title">
+      {{ 'notifications.externalGroups.discordSection' | t }}
+    </h4>
+    <generic-input
+      [label]="'notifications.externalGroups.discordInvite' | t"
+      [placeholder]="'notifications.externalGroups.discordInvitePlaceholder' | t"
+      [value]="discordInviteUrl()"
+      (valueChange)="discordInviteUrl.set($event)"
+      [disabled]="disabled() || saving()"
+    />
+    <generic-input
+      [label]="'notifications.externalGroups.discordWebhook' | t"
+      [placeholder]="'notifications.externalGroups.discordWebhookPlaceholder' | t"
+      [value]="discordWebhookUrl()"
+      (valueChange)="discordWebhookUrl.set($event)"
+      [disabled]="disabled() || saving()"
+    />
+    <div class="threads-row">
+      <div class="field-with-hint">
+        <generic-input
+          [label]="'notifications.externalGroups.discordThreadId' | t"
+          [placeholder]="'notifications.externalGroups.discordThreadIdPlaceholder' | t"
+          [value]="discordThreadId()"
+          (valueChange)="discordThreadId.set($event)"
+          [disabled]="disabled() || saving()"
+        />
+        <app-help-hint [topic]="discordThreadTopic" />
+      </div>
+      <generic-input
+        [label]="'notifications.externalGroups.discordThreadName' | t"
+        [placeholder]="'notifications.externalGroups.discordThreadNamePlaceholder' | t"
+        [value]="discordThreadName()"
+        (valueChange)="discordThreadName.set($event)"
+        [disabled]="disabled() || saving()"
+      />
+    </div>
+  </section>
+
+  <div class="groups-actions">
+    <generic-button type="submit" variant="primary" size="sm" [disabled]="disabled() || saving()">
+      @if (saving()) {
+        <generic-spinner size="sm" />
+      }
+      {{ 'notifications.externalGroups.save' | t }}
+    </generic-button>
+    <generic-button
+      type="button"
+      variant="ghost"
+      size="sm"
+      [disabled]="disabled() || saving()"
+      (click)="requestBindCode.emit()"
+    >
+      {{ 'notifications.externalGroups.generateBindCode' | t }}
+    </generic-button>
+  </div>
+
+  @if (bind(); as result) {
+    <p class="groups-code" role="status" aria-live="polite">
+      <a [href]="result.deep_link" target="_blank" rel="noopener noreferrer">
+        {{ 'notifications.externalGroups.linkTelegramBot' | t }}
+      </a>
+      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
+    </p>
+  }
+</form>

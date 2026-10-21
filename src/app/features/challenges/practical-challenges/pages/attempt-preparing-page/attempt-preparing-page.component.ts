@@ -1,0 +1,219 @@
+import {
+  DestroyRef,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
+import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { ViewportService } from '../../data-access/viewport.service';
+import {
+  AttemptLaunchBriefComponent,
+  challengeBriefChips,
+} from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
+import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
+import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
+
+/**
+ * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
+ * Creating the attempt takes several seconds, so the student lands here right after the click and
+ * sees what does not need an attempt: the challenge, what to prepare and what comes next. When the
+ * attempt exists the starter replaces this screen with the real attempt page; if it is refused,
+ * the reason and a retry or a way back are shown here. Leaving the page does not drop the request: the starter keeps it and announces the attempt if it arrives later.
+ *
+ * The state lives in {@link PracticalLaunchHandoff}; a page opened directly (a reload, a copied
+ * link) has no request behind it and says so.
+ */
+@Component({
+  selector: 'app-attempt-preparing-page',
+  imports: [
+    AttemptLaunchBriefComponent,
+    DesktopOnlyNoticeComponent,
+    GenericButton,
+    GenericCallout,
+    GenericSkeleton,
+    LaunchFlowComponent,
+    TPipe,
+  ],
+  template: `
+    <section class="preparing-page">
+      <header class="preparing-head">
+        <h1 class="preparing-title">
+          @if (titleLoading()) {
+            <span class="sr-only">{{ 'attemptLaunch.title' | t }}</span>
+            <generic-skeleton variant="title" />
+          } @else {
+            {{ title() }}
+          }
+        </h1>
+        <p class="preparing-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
+      </header>
+
+      @if (roadmapLink) {
+        <generic-button variant="ghost" size="sm" (click)="back()" data-testid="preparing-back">
+          {{ 'attemptLaunch.backToRoadmap' | t }}
+        </generic-button>
+      }
+
+      @if (!isDesktop()) {
+        <app-desktop-only-notice />
+      } @else if (progress(); as current) {
+        <app-attempt-launch-brief
+          [chips]="chips()"
+          [statement]="statement()"
+          [loading]="detailLoading()"
+          [failed]="detailFailed()"
+          [chipsLoading]="detailLoading()"
+        />
+
+        @if (current.phase === 'failed') {
+          <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
+            <p data-testid="preparing-failure">{{ current.failure }}</p>
+            <generic-button
+              #retryButton
+              action
+              variant="primary"
+              size="sm"
+              (click)="retry()"
+              data-testid="preparing-retry"
+            >
+              {{ 'attemptPreparing.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else {
+          <app-launch-flow state="preparing" />
+        }
+      } @else {
+        <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
+          <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
+          <generic-button
+            action
+            variant="primary"
+            size="sm"
+            (click)="toCourses()"
+            data-testid="preparing-courses"
+          >
+            {{ 'attemptPreparing.toCourses' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+    </section>
+  `,
+  styleUrl: './attempt-preparing-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AttemptPreparingPageComponent {
+  private readonly handoff = inject(PracticalLaunchHandoff);
+  private readonly challenges = inject(PracticalChallengesService);
+  private readonly languageCatalog = inject(LanguageCatalogService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly viewport = inject(ViewportService);
+  protected readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  private readonly retryButton = viewChild<GenericButton, ElementRef<HTMLElement>>('retryButton', {
+    read: ElementRef,
+  });
+  private previousPhase: 'preparing' | 'failed' | null = null;
+
+  /** Challenge being opened, bound from the `launch/:desafioId` route parameter. */
+  readonly desafioId = input<string>();
+
+  readonly isDesktop = this.viewport.isDesktop;
+  /** The request behind this page, or null when the page was opened without one. */
+  readonly progress = computed(() => {
+    const current = this.handoff.progress();
+    return current !== null && current.challengeId === this.desafioId() ? current : null;
+  });
+
+  private readonly challengeResource = this.challenges.challengeContextResource(() =>
+    this.progress() === null || !this.isDesktop() ? undefined : this.progress()?.challengeId,
+  );
+  private readonly challengeDetail = computed(() =>
+    this.challengeResource.hasValue() ? this.challengeResource.value() : undefined,
+  );
+  readonly detailLoading = computed(
+    () =>
+      this.progress() !== null &&
+      this.challengeResource.isLoading() &&
+      this.challengeDetail() === undefined,
+  );
+  readonly detailFailed = computed(() => this.challengeResource.error() !== undefined);
+  readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
+  readonly title = computed(() => {
+    this.i18n.lang();
+    const title = this.challengeDetail()?.title?.trim();
+    return (title === '' ? undefined : title) ?? this.i18n.t('attemptLaunch.title');
+  });
+  readonly statement = computed(() => this.challengeDetail()?.statement ?? null);
+  readonly chips = computed(() => {
+    this.i18n.lang();
+    const challenge = this.challengeDetail();
+    return challenge
+      ? challengeBriefChips(
+          this.i18n,
+          challenge,
+          this.languageCatalog.definition(challenge.language).label,
+        )
+      : [];
+  });
+
+  /** Unit the attempt was opened from, when the entry point provided it. */
+  get roadmapLink(): readonly string[] | null {
+    const courseId = this.route.snapshot.queryParamMap.get('courseId');
+    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
+    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  }
+
+  constructor() {
+    // The failure replaces the preparing state under the student's hands: the callout announces
+    // it (it is a live region) and focus moves to the retry, but only on that transition, so a
+    // page opened already failed or a refresh of the state never steals the focus.
+    effect(() => {
+      const phase = this.progress()?.phase ?? null;
+      untracked(() => {
+        const swapped = this.previousPhase === 'preparing' && phase === 'failed';
+        this.previousPhase = phase;
+        if (swapped) {
+          afterNextRender(
+            () =>
+              this.retryButton()?.nativeElement.querySelector<HTMLButtonElement>('button')?.focus(),
+            { injector: this.injector },
+          );
+        }
+      });
+    });
+    // Leaving the page, by any route, tells the starter; the request keeps going.
+    inject(DestroyRef).onDestroy(() => this.handoff.leave());
+  }
+
+  /** Sends the request again after a refusal. */
+  retry(): void {
+    this.handoff.retry();
+  }
+
+  /** A reload or a copied link has no request behind it: the way out is the courses list. */
+  toCourses(): void {
+    void this.router.navigate(['/courses']);
+  }
+
+  /** Returns to the unit the challenge was opened from. */
+  back(): void {
+    const link = this.roadmapLink;
+    if (link) void this.router.navigate(link);
+  }
+}

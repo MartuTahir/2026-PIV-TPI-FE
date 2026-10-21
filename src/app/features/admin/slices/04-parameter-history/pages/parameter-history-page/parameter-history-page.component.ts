@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -25,7 +24,6 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,

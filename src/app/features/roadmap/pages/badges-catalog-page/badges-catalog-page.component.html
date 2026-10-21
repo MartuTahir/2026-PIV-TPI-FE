@@ -123,6 +123,7 @@
                       name="valor"
                       [min]="1"
                       [label]="'badges.catalog.value' | t"
+                      [hint]="valueHint()"
                       [value]="valueCriterion()?.toString() ?? ''"
                       (valueChange)="valueCriterion.set(toPositiveNumber($event))"
                     />
@@ -178,6 +179,7 @@
     <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
   } @else if (loadError()) {
     <generic-empty-state
+      role="status"
       [title]="'badges.catalog.loadErrorTitle' | t"
       [description]="'badges.catalog.loadErrorDescription' | t"
     >

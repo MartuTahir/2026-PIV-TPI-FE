@@ -5,17 +5,20 @@ import { ThemeService } from './theme.service';
 describe('Roadmap ThemeService', () => {
   const environmentStorageKey = 'educa_theme_env';
   const effectsStorageKey = 'educa_effects_on';
+  const cameraViewStorageKey = 'educa_camera_view';
 
   beforeEach(() => {
     TestBed.resetTestingModule();
     localStorage.removeItem(environmentStorageKey);
     localStorage.removeItem(effectsStorageKey);
+    localStorage.removeItem(cameraViewStorageKey);
     document.documentElement.removeAttribute('data-theme');
   });
 
   afterEach(() => {
     localStorage.removeItem(environmentStorageKey);
     localStorage.removeItem(effectsStorageKey);
+    localStorage.removeItem(cameraViewStorageKey);
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -56,5 +59,33 @@ describe('Roadmap ThemeService', () => {
     expect(service.toggleEffects()).toBe(true);
     expect(service.effects()).toBe(true);
     expect(localStorage.getItem(effectsStorageKey)).toBe('1');
+  });
+
+  it('defaults camera view to free and persists updates to storage', () => {
+    const service = TestBed.inject(ThemeService);
+
+    expect(service.cameraView()).toBe('free');
+
+    service.setCameraView('first');
+    expect(service.cameraView()).toBe('first');
+    expect(localStorage.getItem(cameraViewStorageKey)).toBe('first');
+
+    service.setCameraView('third');
+    expect(service.cameraView()).toBe('third');
+    expect(localStorage.getItem(cameraViewStorageKey)).toBe('third');
+  });
+
+  it('restores valid camera view from storage on instantiation', () => {
+    localStorage.setItem(cameraViewStorageKey, 'third');
+    const service = TestBed.inject(ThemeService);
+
+    expect(service.cameraView()).toBe('third');
+  });
+
+  it('ignores invalid camera view values in storage and keeps default free', () => {
+    localStorage.setItem(cameraViewStorageKey, 'invalid-view');
+    const service = TestBed.inject(ThemeService);
+
+    expect(service.cameraView()).toBe('free');
   });
 });
