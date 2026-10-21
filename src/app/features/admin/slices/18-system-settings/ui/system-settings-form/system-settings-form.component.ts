@@ -4,8 +4,10 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -18,6 +20,7 @@ import {
   GenericCard,
   GenericIcon,
   GenericIconButton,
+  GenericImportButton,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -26,24 +29,41 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { normalizeDomainString } from '../../../../../../core/config/system-settings';
+import {
+  ORGANIZATION_LOGO_ACCEPT,
+  normalizeDomainString,
+} from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { environment } from '../../../../../../../environments/environment';
 
 import {
   MAX_PERIOD_DAYS,
+  MAX_TRUSTED_DEVICES,
   ReportLimitField,
   SystemSettingsDraft,
   SystemSettingsErrors,
+  applyTimeCycle,
+  extractTimeCycle,
+  isSelectableTimeCycle,
+  organizationLogoType,
   parseDomainInputs,
+  readOrganizationLogo,
   validateNewDomainInput,
+  validateOrganizationLogoFile,
 } from '../../data-access/system-settings-form';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
-/** A change to one of the select-backed or text-backed settings. */
+/** A change to one of the select-backed, text-backed or file-backed settings. */
 export interface SettingFieldChange {
-  field: 'language' | 'timeZone' | 'dateTimeFormat' | 'numberLocale' | 'institutionalDomain';
+  field:
+    | 'organizationLogo'
+    | 'language'
+    | 'timeZone'
+    | 'dateTimeFormat'
+    | 'numberLocale'
+    | 'institutionalDomain';
   value: string;
 }
 
@@ -61,6 +81,8 @@ export interface SettingsPreview {
   institutionalDomain: string | null;
   /** Whether students must link a repository provider; null while it is not loaded. */
   gitLinkRequired: boolean | null;
+  /** Maximum of trusted devices per user (0 = off); null while it is not loaded or invalid. */
+  trustedDevices: number | null;
 }
 
 /**
@@ -77,6 +99,16 @@ export type GitLinkField =
       updatedByName: string | null;
       error: string | null;
     };
+
+/**
+ * The maximum of trusted devices (PAR-27). It lives in the parameters registry, not in the system
+ * settings, so it loads and fails on its own; `value` is what the field shows (text until it is
+ * saved) and `error` the translation key of its problem, if it has one to show.
+ */
+export type TrustedDevicesField =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'ready'; value: string; error: string | null };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -99,6 +131,7 @@ export interface ReportLimitChange {
     GenericCard,
     GenericIcon,
     GenericIconButton,
+    GenericImportButton,
     GenericInput,
     GenericSelect,
     GenericSkeleton,
@@ -114,6 +147,7 @@ export interface ReportLimitChange {
 export class SystemSettingsFormComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
   private readonly status = viewChild<ElementRef<HTMLElement>>('status');
   private readonly limitsError = viewChild<string, ElementRef<HTMLElement>>('limitsError', {
     read: ElementRef,
@@ -137,6 +171,50 @@ export class SystemSettingsFormComponent {
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
+  readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
+
+  /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */
+  readonly timeCycle = computed(() => extractTimeCycle(this.draft().dateTimeFormat));
+
+  /** The cycle selector only applies to a pattern that shows the time. */
+  readonly timeCycleDisabled = computed(() => this.saving() || this.timeCycle() === 'none');
+
+  /**
+   * Options to select 24-hour vs 12-hour clock format. A date-only pattern adds the `none`
+   * option, so the disabled selector says why there is no cycle to pick.
+   */
+  readonly timeCycleOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericSelectOption[] = [
+      {
+        value: '24h',
+        label: this.i18n.t('admin.settings.fields.timeCycle.format24'),
+      },
+      {
+        value: '12h',
+        label: this.i18n.t('admin.settings.fields.timeCycle.format12'),
+      },
+    ];
+    if (this.timeCycle() === 'none') {
+      options.push({ value: 'none', label: this.i18n.t('admin.settings.fields.timeCycle.none') });
+    }
+    return options;
+  });
+
+  /** `accept` of the logo picker: SVG, PNG and WebP. */
+  readonly logoAccept = ORGANIZATION_LOGO_ACCEPT;
+
+  /** The logo field is offered only when its flag is on (SYS-07). */
+  readonly logoEnabled = environment.organizationLogoEnabled;
+
+  /**
+   * Problem of the last picked logo, as a translation key. It resets when the draft's logo
+   * changes, so a kept or discarded pick never leaves a stale error behind.
+   */
+  protected readonly logoError = linkedSignal<string, string | null>({
+    source: () => this.draft().organizationLogo,
+    computation: () => null,
+  });
 
   /** Candidate domain typed into the add-domain input. */
   readonly newDomain = signal('');
@@ -145,6 +223,10 @@ export class SystemSettingsFormComponent {
   readonly fieldChange = output<SettingFieldChange>();
   readonly gitLinkChange = output<boolean>();
   readonly gitLinkRetry = output<void>();
+  readonly trustedDevicesChange = output<string>();
+  /** The field lost focus: the page starts showing its problem from then on. */
+  readonly trustedDevicesBlur = output<void>();
+  readonly trustedDevicesRetry = output<void>();
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
@@ -154,8 +236,51 @@ export class SystemSettingsFormComponent {
   readonly discard = output<void>();
 
   protected readonly maxDays = MAX_PERIOD_DAYS;
+  protected readonly maxTrustedDevices = MAX_TRUSTED_DEVICES;
   /** Help of the concepts of this screen (language, time zone, report period). */
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
+
+  protected onTimeCycleChange(newCycle: string): void {
+    if (!isSelectableTimeCycle(newCycle)) return;
+    const pattern = this.draft().dateTimeFormat;
+    const updated = applyTimeCycle(pattern, newCycle);
+    if (updated !== pattern) {
+      this.fieldChange.emit({ field: 'dateTimeFormat', value: updated });
+    }
+  }
+
+  /** Pick whose read is the latest: an older read that finishes later is dropped. */
+  private logoPick = 0;
+
+  protected onLogoSelected(files: File[]): void {
+    const file = files[0];
+    if (!file) return;
+    const pick = ++this.logoPick;
+    const type = organizationLogoType(file);
+    const error = validateOrganizationLogoFile(file);
+    if (error || !type) {
+      this.logoError.set(error ?? 'admin.settings.errors.logoFormat');
+      return;
+    }
+    this.logoError.set(null);
+    // A discard while the file is read changes the draft's logo: the read no longer applies.
+    const logoAtPick = this.draft().organizationLogo;
+    void readOrganizationLogo(file, type)
+      .then(dataUrl => {
+        if (pick === this.logoPick && this.draft().organizationLogo === logoAtPick) {
+          this.fieldChange.emit({ field: 'organizationLogo', value: dataUrl });
+        }
+      })
+      .catch(() => {
+        if (pick === this.logoPick) this.logoError.set('admin.settings.errors.logoReadFailed');
+      });
+  }
+
+  protected removeLogo(): void {
+    // A read still in flight must not bring the removed logo back.
+    this.logoPick++;
+    this.fieldChange.emit({ field: 'organizationLogo', value: '' });
+  }
 
   protected onNewDomainInput(value: string): void {
     this.newDomain.set(value);

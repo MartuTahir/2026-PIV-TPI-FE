@@ -17,6 +17,17 @@ export const COMMUNITY_ROUTES: Routes = [
     component: CommunityPageComponent,
   },
   {
+    // Moderation tray of the cohort. The access guard fills the community store with the
+    // caller's permissions; the page itself explains when the caller may not moderate,
+    // so there is no second guard hiding it behind a redirect that never says why.
+    path: 'moderation',
+    canActivate: [communityAccessGuard],
+    loadComponent: () =>
+      import('./pages/moderation-page/moderation-page.component').then(
+        m => m.ModerationPageComponent,
+      ),
+  },
+  {
     path: 'access-denied',
     title: () => inject(I18nPort).t('courses.accessDenied.title'),
     component: CommunityAccessDeniedPageComponent,

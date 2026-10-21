@@ -119,6 +119,19 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(select().label()).toBe('Mes');
   });
 
+  it('render_filtersLegend_hidesItWithTheKitScreenReaderClass', async () => {
+    // GIVEN
+    // WHEN
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN the legend is hidden on screen with the kit class, not a local copy, and still named
+    const legend = element().querySelector('fieldset.filters legend');
+    expect(legend?.classList.contains('tpi-sr-only')).toBe(true);
+    expect(legend?.classList.contains('visually-hidden')).toBe(false);
+  });
+
   it('has a single first-level heading and skips no level, since the shell brings none', async () => {
     // GIVEN the month on screen
     open();

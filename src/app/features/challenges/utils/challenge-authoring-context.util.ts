@@ -1,7 +1,6 @@
 import { DefaultUrlSerializer, ParamMap } from '@angular/router';
 
 import { safeReturnUrl } from '../../../core/utils/safe-return-url';
-import type { ChallengeType } from '../types/challenge-response';
 
 /**
  * Course context carried through challenge authoring when the professor started
@@ -93,15 +92,4 @@ export function nodeHandBackState(
 ): Record<string, CreatedChallengeForNode> | undefined {
   if (!context.nodeUnitId || !context.returnUrl || !challengeId) return undefined;
   return { [CREATED_CHALLENGE_STATE_KEY]: { nodeUnitId: context.nodeUnitId, challengeId } };
-}
-
-/** History-state key under which the node editor draft travels back when creation is cancelled. */
-export const NODE_EDITOR_DRAFT_STATE_KEY = 'reopenNodeEditor';
-
-/** What the node editor held when it opened the challenge creation, to reopen it as it was. */
-export interface NodeEditorDraft {
-  readonly nodeUnitId: string;
-  readonly title: string;
-  readonly description: string;
-  readonly type: ChallengeType;
 }

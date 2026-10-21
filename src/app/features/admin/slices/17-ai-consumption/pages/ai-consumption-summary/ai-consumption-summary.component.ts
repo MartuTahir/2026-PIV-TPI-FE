@@ -54,7 +54,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       </header>
 
       <fieldset class="filters">
-        <legend class="visually-hidden">
+        <legend class="tpi-sr-only">
           {{ 'admin.aiConsumption.summary.filters.label' | t }}
         </legend>
         <generic-select
@@ -88,47 +88,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       </app-consumption-state>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .summary,
-    .blocks {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-    .summary {
-      gap: var(--page-gap);
-    }
-    header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .description {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 1.5rem;
-      min-inline-size: 0;
-      margin: 0;
-      padding: 0;
-      border: 0;
-    }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './ai-consumption-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiConsumptionSummaryComponent {

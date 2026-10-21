@@ -489,7 +489,7 @@
             <generic-button variant="primary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>
-            <generic-button variant="danger" size="sm" (click)="removeSelected()">
+            <generic-button variant="danger" size="sm" (click)="requestRemoveSelected()">
               {{ 'courseMap.delete' | t }}
             </generic-button>
             <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
@@ -691,3 +691,14 @@
     </a>
   </generic-empty-state>
 }
+
+<generic-confirm-modal
+  destructive
+  [title]="'courseMap.deleteConfirmTitle' | t"
+  [message]="'courseMap.deleteConfirmMessage' | t: { name: removeTarget()?.label ?? '' }"
+  [confirmLabel]="'courseMap.delete' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  [open]="removeTarget() !== null"
+  (confirmed)="confirmRemoveSelected()"
+  (cancelled)="cancelRemoveSelected()"
+/>
