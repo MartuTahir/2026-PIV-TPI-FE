@@ -185,6 +185,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     expect(rows[0].studentName).toBe('Carlos Tevez');
     expect(rows[0].studentNumber).toBe('10101');
     expect(rows[0].studentEmail).toBe('carlos@boca.com');
+    expect(component.studentSub(rows[0])).toBe('Legajo: 10101 · carlos@boca.com');
     expect(component.namesUnavailable()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
       'Nombres no disponibles',

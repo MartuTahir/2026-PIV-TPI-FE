@@ -1,8 +1,6 @@
 :host {
   display: block;
   min-width: 0;
-  max-width: 75rem;
-  margin-inline: auto;
 }
 
 .toolbar {
@@ -19,7 +17,14 @@ generic-search-field {
 }
 
 .pagination {
-  display: flex;
-  justify-content: center;
+  display: block;
+  width: 100%;
   margin-block: var(--space-4);
+}
+
+/* Inline-size containment removes the kit host's intrinsic width inside a flex row. */
+.pagination > generic-pagination {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }

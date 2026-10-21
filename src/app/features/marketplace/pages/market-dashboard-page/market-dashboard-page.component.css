@@ -2,39 +2,60 @@
   display: block;
 }
 
+/* The page's own width decides the layout, so the shop never gets columns too narrow for a card. */
 .showcase {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--page-gap);
   width: 100%;
+  container-type: inline-size;
 }
 
 .resources {
   min-width: 0;
 }
 
+/* Phones and short windows (the page scrolls). Narrow: the shop on top, the three sections below
+   it, side by side while they fit. */
 .dashboard {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--space-3);
-  height: auto;
 }
 
 .dashboard > * {
   min-width: 0;
-  min-height: 0;
 }
 
-/* The shop block: the card fills its three rows and the catalog fills the card. */
 .shop-widget {
   display: block;
+  grid-column: 1 / -1;
 }
 
 .shop-widget app-catalog-page {
   display: block;
 }
 
+/* Wide enough for two offer columns beside the sections: the shop on the left, the sections in a
+   column on the right (67rem = two 22rem offer cards, the card padding and the side column). */
+@container (width >= 67rem) {
+  .dashboard {
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, auto);
+  }
+
+  .shop-widget {
+    grid-column: 1;
+    grid-row: span 3;
+  }
+}
+
+/* Desktop: a fixed screen that never scrolls, at any size. The shop always shows its six offers,
+   shrunk to fit (the catalog measures its area), and each section gets a third of the height of a
+   narrow side column, shrinking its own content to fit it. Positioned so the visually hidden texts
+   (absolute) stay inside it instead of stretching the window into a scrollbar. */
 :host-context(.market-fixed-viewport) {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -47,17 +68,17 @@
 }
 
 :host-context(.market-fixed-viewport) .dashboard {
-  display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   grid-template-rows: repeat(3, minmax(0, 1fr));
   min-height: 0;
 }
 
 :host-context(.market-fixed-viewport) .shop-widget {
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-column: 1;
   grid-row: span 3;
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
 

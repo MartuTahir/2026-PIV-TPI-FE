@@ -170,8 +170,49 @@ describe('LoginPageComponent', () => {
       channel: 'INSTITUTIONAL',
       alternateAvailable: false,
       secondFactor: 'EMAIL',
+      rememberDeviceAllowed: false,
     });
     expect(navigate).toHaveBeenCalledWith('/verify-code');
+  });
+
+  it('carries the remember-device permission to the code screen', () => {
+    create();
+    login.mockReturnValue(
+      of({
+        challengeId: 'c-2',
+        message: 'sent',
+        maskedEmail: null,
+        channel: null,
+        alternateAvailable: false,
+        rememberDeviceAllowed: true,
+      }),
+    );
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+
+    expect(TestBed.inject(LoginFlowState).pending()?.rememberDeviceAllowed).toBe(true);
+  });
+
+  it('goes straight to the return url when a trusted device skips the second factor', () => {
+    create({ returnUrl: '/courses' });
+    login.mockReturnValue(of({ expiresIn: 900, trustedDevice: true }));
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+
+    expect(navigate).toHaveBeenCalledWith('/courses');
+    expect(TestBed.inject(LoginFlowState).pending()).toBeNull();
+  });
+
+  it('falls back to the dashboard when a trusted device signs in without a return url', () => {
+    create();
+    login.mockReturnValue(of({ expiresIn: 900, trustedDevice: true }));
+    fill('ana@frc.utn.edu.ar', 'secret');
+
+    submit();
+
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
   it('keeps that the code comes from an authenticator app and that no address is shown', () => {

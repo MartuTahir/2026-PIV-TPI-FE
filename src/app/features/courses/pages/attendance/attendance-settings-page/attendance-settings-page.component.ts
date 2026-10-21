@@ -23,6 +23,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   attendanceErrorCode,
   attendanceErrorMessage,
@@ -46,6 +47,7 @@ import {
   UpdateAttendanceSettingsRequest,
 } from '../../../data-access/attendance/attendance.models';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import {
   AttendanceStatusEdit,
   AttendanceStatusesEditorComponent,
@@ -89,6 +91,7 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     GenericSwitch,
     OverlayFocusDirective,
     AttendanceStatusesEditorComponent,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -108,7 +111,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       >
         <div class="group">
           <section class="part">
-            <h3>{{ 'courses.attendance.settings.statuses.title' | t }}</h3>
+            <div class="title-row">
+              <h3>{{ 'courses.attendance.settings.statuses.title' | t }}</h3>
+              <app-help-hint [topic]="help.attendanceStatuses" />
+            </div>
             <p class="help">{{ 'courses.attendance.settings.statuses.help' | t }}</p>
             <app-attendance-statuses-editor
               [statuses]="store.statuses()"
@@ -144,7 +150,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
       >
         <div class="group">
           <section class="part">
-            <h3>{{ 'courses.attendance.settings.qr.title' | t }}</h3>
+            <div class="title-row">
+              <h3>{{ 'courses.attendance.settings.qr.title' | t }}</h3>
+              <app-help-hint [topic]="help.qrAttendance" />
+            </div>
             <p class="help">{{ 'courses.attendance.settings.qr.help' | t }}</p>
             <div class="threshold qr-seconds">
               <generic-input
@@ -160,7 +169,10 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
           </section>
 
           <section class="part">
-            <h3>{{ 'courses.attendance.settings.alerts.title' | t }}</h3>
+            <div class="title-row">
+              <h3>{{ 'courses.attendance.settings.alerts.title' | t }}</h3>
+              <app-help-hint [topic]="help.suspicionAlerts" />
+            </div>
             <p class="help">{{ 'courses.attendance.settings.alerts.help' | t }}</p>
             <ul class="rules">
               @for (type of alertTypes; track type) {
@@ -304,13 +316,26 @@ const DEFAULT_SETTINGS: UpdateAttendanceSettingsRequest = {
     .settings {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     h3 {
       margin: 0 0 0.5rem;
       font-size: 1.05rem;
       color: var(--tpi-text);
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+      margin-bottom: 0.5rem;
+    }
+
+    .title-row h3 {
+      margin: 0;
     }
 
     /* What a folded group holds: its parts one under the other. */
@@ -425,6 +450,8 @@ export class AttendanceSettingsPageComponent {
   protected readonly maxStatuses = MAX_ATTENDANCE_STATUSES;
   protected readonly alertTypes = ATTENDANCE_ALERT_TYPES;
   protected readonly canWrite = this.facade.canWrite;
+  /** Help of the statuses, the QR and the suspicion alerts, beside their headings. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   /** Settings as the professor is editing them; it follows the store whenever the store changes. */
   protected readonly draft = linkedSignal<UpdateAttendanceSettingsRequest>(() => {

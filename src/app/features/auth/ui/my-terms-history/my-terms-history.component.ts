@@ -4,6 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import {
   GenericBadge,
   GenericCallout,
+  GenericDisclosure,
   GenericEmptyState,
   GenericPagination,
   GenericSpinner,
@@ -22,6 +23,7 @@ const PAGE_SIZE = 10;
     DatePipe,
     GenericBadge,
     GenericCallout,
+    GenericDisclosure,
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,

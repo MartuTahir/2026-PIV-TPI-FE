@@ -14,6 +14,9 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+
+import { languageFailureKey, WriteHttpError } from '../../data-access/write-http-error';
+import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { EvaluationRubricRequest } from '../../data-access/rubric-authoring.models';
 import {
   RubricAuthoringService,
@@ -35,11 +38,12 @@ import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.comp
         <app-rubric-editor
           [profiles]="service.profiles.value() ?? []"
           [rubric]="service.rubric.value()!"
+          [languageDescriptor]="languageCatalog.descriptor(service.rubric.value()!.language)"
           [saving]="saving()"
           (saved)="save($event)"
         />
       } @else if (hasError()) {
-        <generic-callout tone="red" [title]="'rubricAuthoring.loadError' | t">
+        <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
           <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
           <generic-button variant="secondary" size="sm" (click)="service.reload()">
             {{ 'rubricAuthoring.retry' | t }}
@@ -76,6 +80,7 @@ export class RubricAuthoringTabComponent {
   readonly challengeId = input.required<string>();
 
   readonly service = inject(RubricAuthoringService);
+  readonly languageCatalog = inject(LanguageCatalogService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
@@ -135,7 +140,14 @@ export class RubricAuthoringTabComponent {
         // show the backend text as it comes next to the generic message.
         const detail =
           error instanceof RubricWriteError && error.status === 400 ? error.detail : undefined;
-        this.toast.error(this.i18n.t('rubricAuthoring.saveError'), detail);
+        this.toast.error(
+          this.i18n.t(
+            error instanceof WriteHttpError
+              ? (languageFailureKey(error.code ?? error.type) ?? 'rubricAuthoring.saveError')
+              : 'rubricAuthoring.saveError',
+          ),
+          detail,
+        );
       },
     });
   }

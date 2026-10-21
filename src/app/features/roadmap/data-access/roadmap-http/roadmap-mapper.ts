@@ -33,7 +33,7 @@ import {
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
-import { isRuleGroup, ruleLeaves } from '../../domain/rule-tree';
+import { isRuleGroup, isValidMinXp, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   BackendBiome,
   BackendCourseMaterials,
@@ -191,6 +191,15 @@ export function fromBackendBiome(biome: BackendBiome | null | undefined): Biome 
 
 /** Backend section -> front section (xpThreshold is front-only, D4). */
 export function backendSectionToSection(section: BackendSectionResponse): Section {
+  const rule = fromBackendRule(section.rule);
+  const tree = rule && needsRuleTree(rule) ? rule : undefined;
+  // The flat fields when the backend sends them, the leaves of the rule otherwise.
+  const mode = section.prerequisiteMode ?? rule?.op;
+  const unitIds = section.prerequisiteSectionIds?.length
+    ? section.prerequisiteSectionIds
+    : rule
+      ? ruleLeaves(rule)
+      : [];
   return {
     id: section.id,
     name: section.name,
@@ -198,10 +207,9 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
     visible: section.visible ?? true,
-    ...(section.prerequisiteMode ? { prerequisiteMode: section.prerequisiteMode } : {}),
-    ...(section.prerequisiteSectionIds?.length
-      ? { prerequisiteSectionIds: [...section.prerequisiteSectionIds] }
-      : {}),
+    ...(mode ? { prerequisiteMode: mode } : {}),
+    ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
+    ...(tree ? { rule: tree } : {}),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -241,6 +249,17 @@ export function backendRoadmapToRoadmap(
     sections,
     connections,
     archived: dto.archived,
+    ...(dto.groupSelection
+      ? {
+          groupSelection: {
+            availableGroups: dto.groupSelection.availableGroups.map(group => ({
+              id: group.id,
+              name: group.name,
+            })),
+            selectedGroupId: dto.groupSelection.selectedGroupId ?? null,
+          },
+        }
+      : {}),
   };
 }
 
@@ -328,14 +347,19 @@ export function toBackendRuleTreeBody(rule: RuleGroup): BackendRuleTreeRequest {
 /** Front rule tree -> backend rule tree (a copy: the camel-case interceptor makes it `element_id`). */
 export function toBackendRule(rule: RuleNode): BackendRuleNode {
   return isRuleGroup(rule)
-    ? { op: rule.op, operands: rule.operands.map(toBackendRule) }
+    ? {
+        op: rule.op,
+        operands: rule.operands.map(toBackendRule),
+        ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
+      }
     : { elementId: rule.elementId };
 }
 
 /**
- * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes).
- * Anything else — such as a leaf asking for XP, which belongs to unit rules — gives `undefined`
- * so the caller falls back to the flat fields instead of showing half a rule.
+ * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes or
+ * units, with an optional `min_xp` on a group). Anything else — a leaf asking for XP, a negative or
+ * fractional `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of
+ * showing half a rule.
  */
 export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGroup | undefined {
   const rule = dto ? readRule(dto) : undefined;
@@ -345,7 +369,11 @@ export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGr
 function readRule(dto: unknown): RuleNode | undefined {
   if (typeof dto !== 'object' || dto === null) return undefined;
   const candidate = dto as Record<string, unknown>;
-  if (typeof candidate['elementId'] === 'string' && !('operands' in candidate)) {
+  if (
+    typeof candidate['elementId'] === 'string' &&
+    !('operands' in candidate) &&
+    !('minXp' in candidate)
+  ) {
     return { elementId: candidate['elementId'] };
   }
   const op = candidate['op'];
@@ -353,7 +381,10 @@ function readRule(dto: unknown): RuleNode | undefined {
   if ((op !== 'AND' && op !== 'OR') || !Array.isArray(operands)) return undefined;
   const read = operands.map(readRule);
   if (read.some(operand => operand === undefined)) return undefined;
-  return { op, operands: read as RuleNode[] };
+  const minXp = candidate['minXp'];
+  if (minXp === undefined || minXp === null) return { op, operands: read as RuleNode[] };
+  if (typeof minXp !== 'number' || !isValidMinXp(minXp)) return undefined;
+  return { op, operands: read as RuleNode[], minXp };
 }
 
 /** `{ rule }` for an activity when the backend sent a readable tree, nothing otherwise. */
@@ -402,9 +433,20 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     nodes: dto.nodes.map((node): NodeProgress => {
       const blockReason =
         node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;
-      return blockReason
-        ? { nodeId: node.nodeId, status: node.status, blockReason }
-        : { nodeId: node.nodeId, status: node.status };
+      const res: NodeProgress = {
+        nodeId: node.nodeId,
+        status: node.status,
+      };
+      if (blockReason !== undefined) {
+        res.blockReason = blockReason;
+      }
+      if (node.availableAt !== null && node.availableAt !== undefined) {
+        res.availableAt = node.availableAt;
+      }
+      if (node.hidden !== null && node.hidden !== undefined) {
+        res.hidden = node.hidden;
+      }
+      return res;
     }),
   };
 }
@@ -431,6 +473,9 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',
+  'date_restricted',
+  'exam_date_restricted',
+  'group_restricted',
 ]);
 
 /** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */

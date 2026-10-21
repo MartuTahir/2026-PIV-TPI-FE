@@ -23,7 +23,13 @@ describe('shell navigation', () => {
   });
 
   it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses', '/ranking', '/accounting']);
+    expect(primaryPaths('STUDENT')).toEqual([
+      '/dashboard',
+      '/courses',
+      '/ranking',
+      '/accounting',
+      '/marketplace',
+    ]);
     // Challenges are no longer entered from the rail: students reach them from the roadmap.
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
@@ -109,5 +115,26 @@ describe('isNavItemActive', () => {
         expect(active.map(item => item.path)).toEqual([path]);
       }
     }
+  });
+
+  it('lights Monitoreo on the AI governance console, only for who can open it', () => {
+    const monitoring = (can: (capability: string) => boolean): NavItem | undefined =>
+      backofficeNavigation(can as never).primary.find(
+        item => item.labelKey === 'admin.backoffice.groups.monitoring',
+      );
+    const url = '/admin/ia-governance/calibration/c1';
+
+    expect(
+      isNavItemActive(
+        monitoring(() => true)!,
+        url,
+      ),
+    ).toBe(true);
+    expect(
+      isNavItemActive(
+        monitoring(capability => capability !== 'viewIaGovernanceAlerts')!,
+        url,
+      ),
+    ).toBe(false);
   });
 });

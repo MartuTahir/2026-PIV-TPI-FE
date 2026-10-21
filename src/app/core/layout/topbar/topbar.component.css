@@ -2,46 +2,42 @@
   display: contents;
 }
 
-.brand {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-:host-context([data-appearance='sober']) .brand {
-  font-family: var(--font-body);
-  font-size: var(--fs-h3);
-  letter-spacing: -0.01em;
-}
-
-/* The brand lives in the rail on desktop. */
-@media (width > 820px) {
-  .brand {
-    visibility: hidden;
-  }
-}
-
-/*
- * Page content (e.g. its breadcrumb) placed by the current page through TopbarSlotService.
- * Only on desktop: narrower bars have no room for it, and the page shows it itself.
- */
-.page-slot {
-  display: none;
+/* The kit bar lays out the breadcrumb and the actions; this only makes it the sticky shell bar. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 3.5rem;
+  padding-inline: var(--space-5);
+  background: var(--tpi-surface);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  display: flex;
   align-items: center;
-  min-width: 0;
-  overflow: hidden;
 }
 
-/* With page content in the bar, the hidden brand gives up its space so the content lines up with the page. */
-@media (width > 820px) {
-  .brand:has(+ .page-slot) {
-    display: none;
-  }
+/* The kit bar only sets a min-height: stretch it so its rows center on the whole bar height. */
+.topbar ::ng-deep .tpi-campus-breadcrumb {
+  /* The breadcrumb keeps a bottom margin for page flow; in the bar it would push it off the actions' center. */
+  margin: 0;
+}
 
-  /* The page content area is indented a bit more than the bar. */
-  .page-slot {
-    display: flex;
-    margin-left: var(--space-3);
-  }
+.topbar ::ng-deep .start,
+.topbar ::ng-deep .trail {
+  /* The kit lays these out as inline text, which sits on the baseline instead of the bar's center. */
+  display: flex;
+  align-items: center;
+  line-height: 1;
+}
+
+/* The kit sets `direction: rtl` on the start so a long trail clips on its left; that flips the
+   flex main axis, so the end of the line is the visual left. */
+.topbar ::ng-deep .start {
+  justify-content: flex-end;
+}
+
+.topbar ::ng-deep .bar {
+  flex: 1;
+  align-self: stretch;
 }
 
 .actions {
@@ -56,6 +52,7 @@
 }
 
 .me-chip {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -73,6 +70,17 @@
 .me-chip:hover,
 .me-chip[aria-expanded='true'] {
   background: var(--bg-surface-alt);
+}
+
+.chip-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  pointer-events: none;
+}
+
+.item-dot {
+  margin-left: auto;
 }
 
 .me-name {
@@ -244,14 +252,14 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.menu-item.danger,
-.menu-item.danger .tpi-icon {
-  color: var(--urgent);
-  font-weight: 600;
+.signout {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--tpi-danger);
 }
 
-.menu-item.danger:hover {
-  background: color-mix(in srgb, var(--accent-danger) 12%, transparent);
+.signout:hover {
+  background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
 }
 
 @media (width <= 820px) {
@@ -270,14 +278,9 @@
   height: min(640px, 70vh);
 }
 
-/* The unread badge sits on the corner of the chat icon, like the bell's. */
-.actions > generic-popover {
+/* The chat trigger wears what the bell wears: the kit ghost icon button (frame, hover and press
+   animation). The popover owns the real button, so the classes go on the element it projects. The
+   unread bubble pins on the corner of that frame. */
+.chat-trigger {
   position: relative;
-}
-
-.chat-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  pointer-events: none;
 }

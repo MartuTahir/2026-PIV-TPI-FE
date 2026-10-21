@@ -62,6 +62,7 @@
         [searchable]="false"
         [pageSize]="6"
         [emptyMessage]="'admin.calibration.runs.emptyTable' | t"
+        [caption]="'admin.calibration.runs.tableCaption' | t"
       >
         <ng-template genericTableCell="verdict" let-row>
           <app-calibration-verdict-badge [verdict]="row.verdict" />

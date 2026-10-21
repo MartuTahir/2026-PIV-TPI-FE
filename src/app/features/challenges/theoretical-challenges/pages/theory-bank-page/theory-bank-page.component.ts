@@ -8,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -16,19 +17,25 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
+  GenericDrawer,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTableAction,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+
 import {
+  BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
   BankPage,
   BankSort,
@@ -36,11 +43,24 @@ import {
   THEORY_ITEM_TYPES,
   TheoryItemSummary,
   isTheoryItemType,
+  parseBackendError,
 } from '../../data-access/theory-bank.models';
+import {
+  ALL_CATEGORIES,
+  ItemCategory,
+  UNCATEGORIZED,
+} from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { editQuestionUrl, newQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
+import {
+  CategoryRename,
+  ItemCategoriesManagerComponent,
+} from '../../ui/item-categories-manager/item-categories-manager.component';
+import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { toBankRows } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 
@@ -55,6 +75,9 @@ export const SEARCH_DELAY_MS = 500;
 
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** HU110: the row action that opens the categories of one question. */
+const CATEGORIES_ACTION = 'categories';
 
 /** Rows the table lays out on a single screen before it would paginate on its own (HU58 CA2). */
 const ROWS_PER_SCREEN = 50;
@@ -101,23 +124,31 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
+    GenericDrawer,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    ItemCategoriesManagerComponent,
+    ItemCategoryPickerComponent,
+    OverlayFocusDirective,
     TPipe,
   ],
   template: `
-    <app-theory-nav />
-    <section class="bank-page">
+    <!-- HU111: inside a course the course tabs are the navigation, not the hub of theory challenges. -->
+    @if (!cohortId()) {
+      <app-theory-nav />
+    }
+    <section class="bank-page" [attr.aria-busy]="items.isLoading()">
       <header class="bank-header">
         <div class="bank-title">
           <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
           @if (items.hasValue()) {
-            <generic-badge tone="cyan" appearance="outline">
+            <generic-badge tone="primary" appearance="outline">
               {{
                 (totalItems() === 1 ? 'theoryBankUi.countOne' : 'theoryBankUi.countMany')
                   | t: { n: totalItems() }
@@ -126,14 +157,27 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           }
         </div>
         <div class="bank-header-actions">
-          @if (generatorEnabled) {
-            <generic-button variant="secondary" (click)="goToGenerator()">
-              {{ 'theoryBankUi.generate' | t }}
-            </generic-button>
-          }
-          <generic-button variant="magenta" (click)="goToCreateQuestion()">
-            {{ 'theoryBankUi.newQuestion' | t }}
+          <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
+          <generic-button
+            variant="secondary"
+            [ariaExpanded]="managerOpen()"
+            (click)="managerOpen.set(true)"
+          >
+            {{ 'theoryBankUi.categories.manage' | t }}
           </generic-button>
+          <!-- HU111: questions are created only in the bank of a course. -->
+          @if (cohortId()) {
+            @if (generatorEnabled) {
+              <generic-button variant="secondary" (click)="goToGenerator()">
+                {{ 'theoryBankUi.generate' | t }}
+              </generic-button>
+            }
+            <generic-button variant="primary" (click)="goToCreateQuestion()">
+              {{ 'theoryBankUi.newQuestion' | t }}
+            </generic-button>
+          } @else {
+            <p class="bank-course-hint">{{ 'theoryBankUi.createInCourse' | t }}</p>
+          }
         </div>
       </header>
 
@@ -181,6 +225,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
         <div class="bank-filter">
           <generic-select
+            [label]="'theoryBankUi.categories.filterLabel' | t"
+            [options]="categoryOptions()"
+            [value]="selectedCategoryValue()"
+            (valueChange)="onCategoryChange($event)"
+          />
+        </div>
+        <div class="bank-filter">
+          <generic-select
             [label]="'theoryBankUi.sortLabel' | t"
             [options]="sortOptions()"
             [value]="selectedSortValue()"
@@ -189,10 +241,19 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
       </div>
 
+      <p class="tpi-sr-only" role="status">
+        @if (items.isLoading()) {
+          {{ 'theoryBankUi.searching' | t }}
+        }
+      </p>
       @if (items.isLoading() && !lastPage()) {
-        <generic-spinner [label]="'theoryBankUi.searching' | t" />
+        <div class="bank-skeleton" aria-hidden="true">
+          @for (row of skeletonRows; track row) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
       } @else if (items.error() && !lastPage()) {
-        <generic-callout tone="red" [title]="'theoryBankUi.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'theoryBankUi.loadFailedTitle' | t">
           <p>{{ 'theoryBankUi.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="items.reload()">
             {{ 'theoryBankUi.retry' | t }}
@@ -204,8 +265,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             <generic-button action variant="ghost" (click)="clearSearch()">
               {{ 'theoryBankUi.clearSearch' | t }}
             </generic-button>
-          } @else {
-            <generic-button action variant="magenta" (click)="goToCreateQuestion()">
+          } @else if (cohortId()) {
+            <generic-button action variant="primary" (click)="goToCreateQuestion()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </generic-button>
           }
@@ -213,7 +274,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       } @else {
         <div class="bank-table-container">
           @if (items.error()) {
-            <generic-callout tone="red" [title]="'theoryBankUi.refreshFailedTitle' | t">
+            <generic-callout tone="danger" [title]="'theoryBankUi.refreshFailedTitle' | t">
               <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="items.reload()">
                 {{ 'theoryBankUi.retry' | t }}
@@ -228,7 +289,11 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               [searchable]="false"
               [pageSize]="rowsPerScreen"
               [emptyMessage]="'theoryBankUi.table.empty' | t"
+              [actions]="rowActions()"
+              [actionsHeader]="'theoryBankUi.table.actions' | t"
+              actionsLabelKey="statement"
               (rowClick)="onRowClick($event)"
+              (actionClick)="onRowAction($event.action, $event.row)"
             >
               <ng-template genericTableCell="usage" let-row>
                 <span class="nowrap-cell">{{ row['usage'] }}</span>
@@ -247,19 +312,99 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
       }
     </section>
+
+    <!-- HU110: the professor's categories, created, renamed and deleted without leaving the bank. -->
+    <generic-drawer
+      side="right"
+      size="md"
+      [(open)]="managerOpen"
+      [title]="'theoryBankUi.categories.title' | t"
+      [subtitle]="'theoryBankUi.categories.subtitle' | t"
+      [closeLabel]="'theoryBankUi.close' | t"
+    >
+      <app-item-categories-manager
+        [categories]="categories()"
+        [loading]="categoryService.categories.isLoading() && !categoryService.categories.hasValue()"
+        [failed]="!!categoryService.categories.error()"
+        [busy]="categoryBusy()"
+        [createError]="createError()"
+        [renameError]="renameError()"
+        [status]="categoryStatus()"
+        [(newName)]="newCategoryName"
+        [(editingId)]="renamingId"
+        (create)="createCategory($event)"
+        (rename)="renameCategory($event)"
+        (remove)="deleting.set($event)"
+        (retry)="categoryService.reload()"
+      />
+    </generic-drawer>
+
+    <!-- HU110: the categories of one question, from its row; saving them creates no version. -->
+    <generic-drawer
+      side="right"
+      size="md"
+      [open]="assigning() !== null"
+      [title]="'theoryBankUi.categories.assignTitle' | t: { id: assigning()?.itemId ?? '' }"
+      [subtitle]="assigning()?.statement ?? ''"
+      [closeLabel]="'theoryBankUi.close' | t"
+      (closed)="assigning.set(null)"
+    >
+      @if (assigning()) {
+        <div class="assign-body">
+          @if (assignError()) {
+            <generic-callout tone="danger" [title]="'theoryBankUi.categories.assignFailed' | t">
+              <p>{{ assignError() }}</p>
+            </generic-callout>
+          }
+          <app-item-category-picker
+            [categories]="categories()"
+            [label]="'theoryBankUi.categories.pickerLabel' | t"
+            [(selected)]="assignedIds"
+          />
+          <div class="assign-actions">
+            <generic-button variant="ghost" (click)="assigning.set(null)">
+              {{ 'theoryBankUi.categories.cancel' | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              [disabled]="categoryBusy()"
+              (click)="saveAssignment()"
+            >
+              {{ 'theoryBankUi.categories.save' | t }}
+            </generic-button>
+          </div>
+        </div>
+      }
+    </generic-drawer>
+
+    <!-- Deleting a category leaves its questions in the bank: the confirmation says so. -->
+    <generic-confirm-modal
+      destructive
+      [open]="deleting() !== null"
+      [title]="'theoryBankUi.categories.deleteConfirm.title' | t: { name: deleting()?.name ?? '' }"
+      [message]="'theoryBankUi.categories.deleteConfirm.message' | t"
+      [confirmLabel]="'theoryBankUi.categories.deleteConfirm.confirm' | t"
+      [cancelLabel]="'theoryBankUi.categories.cancel' | t"
+      (confirmed)="deleteCategory()"
+      (cancelled)="cancelDelete()"
+    />
   `,
   styles: [
     `
       :host {
         display: block;
         min-width: 0;
-        padding: var(--space-4) var(--space-5);
+      }
+
+      .bank-skeleton {
+        display: grid;
+        gap: var(--space-2);
       }
 
       .bank-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-3);
+        gap: var(--page-gap);
         min-width: 0;
       }
 
@@ -349,16 +494,45 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       .nowrap-cell {
         white-space: nowrap;
       }
+
+      .assign-body {
+        display: grid;
+        gap: var(--space-4);
+      }
+
+      .assign-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+
+      .bank-course-hint {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankPageComponent implements OnInit {
   protected readonly service = inject(TheoryBankService);
+  protected readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
   protected readonly generatorEnabled = GENERATOR_ENABLED;
+
+  /** HU111: the course whose bank this is, or undefined for the whole bank outside a course. */
+  protected readonly cohortId = routeCohortId();
+
+  /**
+   * The listing follows the course of the route. ngOnInit sets it too: this effect first runs after
+   * the first render, too late for the reload in ngOnInit, which would list the course seen before;
+   * ngOnInit runs once, and this effect covers moving to another course, which reuses this page.
+   */
+  private readonly followCourse = effect(() => this.service.useCourse(this.cohortId()));
 
   /** Optional item ID when arriving from question-editor-page upon creation. */
   readonly created = input<string | undefined>();
@@ -366,6 +540,8 @@ export class TheoryBankPageComponent implements OnInit {
   readonly showCreatedBanner = computed(() => !!this.created() && !this.createdDismissed());
 
   ngOnInit(): void {
+    // Before the first reload, so it never lists the bank of the course seen before.
+    this.service.useCourse(this.cohortId());
     if (this.created()) {
       this.service.resetFilters();
       this.searchInput.set('');
@@ -430,8 +606,62 @@ export class TheoryBankPageComponent implements OnInit {
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);
 
+  /** HU110: the professor's categories, by name. */
+  readonly categories = computed((): readonly ItemCategory[] =>
+    this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
+  );
+
+  /** Options of the category filter: every question, the ones without a category, then each one. */
+  readonly categoryOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('theoryBankUi.categories.all') },
+      { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
+      ...this.categories().map(category => ({
+        value: String(category.id),
+        label: this.i18n.t('theoryBankUi.categories.optionWithCount', {
+          name: category.name,
+          n: category.itemCount,
+        }),
+      })),
+    ];
+  });
+
+  /** Value shown by the category filter. */
+  readonly selectedCategoryValue = computed(
+    () => this.service.selectedCategory() ?? ALL_CATEGORIES,
+  );
+
+  /** The drawer of the categories is open. */
+  readonly managerOpen = signal(false);
+  /** A create, rename, delete or assignment of categories is running. */
+  readonly categoryBusy = signal(false);
+  readonly newCategoryName = signal('');
+  readonly renamingId = signal<number | null>(null);
+  readonly createError = signal('');
+  readonly renameError = signal('');
+  /** Result of the last action on the categories, for screen readers. */
+  readonly categoryStatus = signal('');
+  /** The category waiting for its delete confirmation, or null. */
+  readonly deleting = signal<ItemCategory | null>(null);
+  /** The question whose categories are being chosen from its row, or null. */
+  readonly assigning = signal<TheoryItemSummary | null>(null);
+  readonly assignedIds = signal<number[]>([]);
+  readonly assignError = signal('');
+
+  private readonly manager = viewChild(ItemCategoriesManagerComponent);
+
+  /** HU110: one action per row to choose its categories without opening the editor. */
+  readonly rowActions = computed((): GenericTableAction[] => {
+    this.i18n.lang();
+    return [{ id: CATEGORIES_ACTION, label: this.i18n.t('theoryBankUi.categories.rowAction') }];
+  });
+
   /** Rows the table lays out before it would paginate on its own. */
   readonly rowsPerScreen = ROWS_PER_SCREEN;
+
+  /** One placeholder row per question of a page while the first page loads. */
+  readonly skeletonRows = Array.from({ length: BANK_LIST_PAGE_SIZE }, (_, index) => index);
 
   /** Columns of the bank table, without client-side sorting. */
   readonly columns = computed((): GenericTableColumn[] => {
@@ -441,6 +671,7 @@ export class TheoryBankPageComponent implements OnInit {
       { key: 'itemId', header: '#', align: 'right', width: '72px' },
       { key: 'statement', header: header('statement') },
       { key: 'type', header: header('type'), width: '200px' },
+      { key: 'categories', header: header('categories'), width: '200px' },
       { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
       { key: 'usage', header: header('usage'), width: '200px' },
       { key: 'createdAt', header: header('lastEdit'), width: '180px' },
@@ -478,6 +709,9 @@ export class TheoryBankPageComponent implements OnInit {
     if (search) {
       return this.i18n.t('theoryBankUi.emptySearch', { search });
     }
+    if (this.service.selectedCategory()) {
+      return this.i18n.t('theoryBankUi.categories.emptyFilter');
+    }
     return type
       ? this.i18n.t('theoryBankUi.emptyType', {
           type: theoryItemTypeLabel(this.i18n, type).toLowerCase(),
@@ -489,7 +723,7 @@ export class TheoryBankPageComponent implements OnInit {
   readonly emptyDescription = computed(() => {
     this.i18n.lang();
     return this.i18n.t(
-      this.service.search() || this.service.selectedType()
+      this.service.search() || this.service.selectedType() || this.service.selectedCategory()
         ? 'theoryBankUi.emptyTryOther'
         : 'theoryBankUi.emptyStart',
     );
@@ -533,6 +767,146 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
+   * HU110: applies the category chosen in the filter.
+   * @param value a category id, `NONE` for the questions without one, or `ALL`
+   */
+  onCategoryChange(value: string): void {
+    this.service.filterByCategory(value === ALL_CATEGORIES ? undefined : value);
+  }
+
+  /**
+   * HU110: creates a category. A repeated name stays on the form, with the drawer open.
+   * @param name the trimmed name
+   */
+  createCategory(name: string): void {
+    this.createError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.create(name).subscribe({
+      next: created => {
+        this.categoryBusy.set(false);
+        this.newCategoryName.set('');
+        this.categoryStatus.set(
+          this.i18n.t('theoryBankUi.categories.created', { name: created.name }),
+        );
+      },
+      error: err => {
+        this.categoryBusy.set(false);
+        this.createError.set(this.nameError(err));
+      },
+    });
+  }
+
+  /**
+   * HU110: renames a category; the rows show the new name once the bank reloads.
+   * @param rename the category and its new name
+   */
+  renameCategory({ id, name }: CategoryRename): void {
+    this.renameError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.rename(id, name).subscribe({
+      next: renamed => {
+        this.categoryBusy.set(false);
+        this.renamingId.set(null);
+        this.categoryStatus.set(
+          this.i18n.t('theoryBankUi.categories.renamed', { name: renamed.name }),
+        );
+        this.service.reload();
+      },
+      error: err => {
+        this.categoryBusy.set(false);
+        this.renameError.set(this.nameError(err));
+      },
+    });
+  }
+
+  /** HU110: the professor confirmed: the category goes, its questions stay. */
+  deleteCategory(): void {
+    const category = this.deleting();
+    if (!category) return;
+    this.deleting.set(null);
+    this.categoryBusy.set(true);
+    this.categoryService.delete(category.id).subscribe({
+      next: () => {
+        this.categoryBusy.set(false);
+        // A filter by the deleted category would list nothing: go back to every question.
+        if (this.service.selectedCategory() === String(category.id)) {
+          this.service.filterByCategory(undefined);
+        }
+        this.service.reload();
+        this.categoryStatus.set(
+          this.i18n.t('theoryBankUi.categories.deleted', { name: category.name }),
+        );
+        this.manager()?.focusList();
+      },
+      error: err => {
+        this.categoryBusy.set(false);
+        this.categoryStatus.set(
+          parseBackendError(this.i18n, err).generalError ??
+            this.i18n.t('theoryBankUi.categories.deleteFailed'),
+        );
+        this.manager()?.focusList();
+      },
+    });
+  }
+
+  /** Keeps the category and gives the focus back to the list. */
+  cancelDelete(): void {
+    this.deleting.set(null);
+    this.manager()?.focusList();
+  }
+
+  /**
+   * HU110: opens the categories of a question from its row.
+   * @param action the row action clicked
+   * @param row the row of the question
+   */
+  onRowAction(action: GenericTableAction, row: GenericTableRow): void {
+    const item = this.pageItems().find(candidate => candidate.itemId === row['itemId']);
+    if (action.id !== CATEGORIES_ACTION || !item) return;
+    this.assignError.set('');
+    this.assignedIds.set((item.categories ?? []).map(category => category.id));
+    this.assigning.set(item);
+  }
+
+  /** HU110: saves the categories of the question; its version does not change. */
+  saveAssignment(): void {
+    const item = this.assigning();
+    if (!item) return;
+    this.assignError.set('');
+    this.categoryBusy.set(true);
+    this.categoryService.assign(item.itemId, this.assignedIds()).subscribe({
+      next: () => {
+        this.categoryBusy.set(false);
+        this.assigning.set(null);
+        this.service.reload();
+      },
+      error: err => {
+        this.categoryBusy.set(false);
+        const parsed = parseBackendError(this.i18n, err);
+        this.assignError.set(
+          parsed.fieldErrors['category_ids'] ??
+            parsed.generalError ??
+            this.i18n.t('theoryBankUi.categories.assignFailed'),
+        );
+      },
+    });
+  }
+
+  /**
+   * Why a name was refused: the backend names the field `name` (a repeated name is a 409).
+   * @param err the failed create or rename
+   * @returns the message to show next to the name
+   */
+  private nameError(err: unknown): string {
+    const parsed = parseBackendError(this.i18n, err);
+    return (
+      parsed.fieldErrors['name'] ??
+      parsed.generalError ??
+      this.i18n.t('theoryBankUi.categories.saveFailed')
+    );
+  }
+
+  /**
    * Lists another page of the bank.
    * @param page zero-based page number
    */
@@ -544,7 +918,10 @@ export class TheoryBankPageComponent implements OnInit {
    * Navigates to create a new question in the bank.
    */
   goToCreateQuestion(): void {
-    void this.router.navigate(['/challenges/theoretical/questions/new']);
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate(newQuestionUrl(cohortId));
+    }
   }
 
   /**
@@ -552,7 +929,10 @@ export class TheoryBankPageComponent implements OnInit {
    * generated questions to review and import into this bank.
    */
   goToGenerator(): void {
-    void this.router.navigate(['/challenges/theoretical/generator']);
+    // HU111: the generator starts on this course, so the imported questions land in this bank.
+    void this.router.navigate(['/challenges/theoretical/generator'], {
+      queryParams: { course: this.cohortId() },
+    });
   }
 
   /**
@@ -560,7 +940,7 @@ export class TheoryBankPageComponent implements OnInit {
    */
   onRowClick(row: GenericTableRow): void {
     if (row['itemId']) {
-      void this.router.navigate(['/challenges/theoretical/questions', row['itemId'], 'edit']);
+      void this.router.navigate(editQuestionUrl(String(row['itemId']), this.cohortId()));
     }
   }
 

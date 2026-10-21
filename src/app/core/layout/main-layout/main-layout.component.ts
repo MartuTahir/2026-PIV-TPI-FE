@@ -1,13 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  afterNextRender,
   ElementRef,
   computed,
   effect,
   inject,
+  Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
@@ -15,16 +19,21 @@ import { filter, fromEvent, skip } from 'rxjs';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { AuthService } from '../../auth/auth.service';
-import { TermsService } from '../../../features/auth/data-access/terms.service';
-import { TermsNoticeBannerComponent } from '../../../features/auth/ui/terms-notice-banner/terms-notice-banner.component';
+import { RepoCreatingOverlayComponent } from '../../../features/challenges/ui/repo-creating-overlay/repo-creating-overlay.component';
+import { ChallengeAttemptService } from '../../../features/roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { TPipe } from '../../i18n';
 import { PermissionsService } from '../../services/permissions.service';
+import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import { backofficeNavigation, NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
+import { navigationFor, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
+
+/** How often the shell asks whether the terms have news; quiet, and paused while the tab is hidden. */
+const TERMS_SYNC_MS = 60_000;
 
 /**
  * Shell for every authenticated route, as in the redesign mock: full-height icon rail
@@ -45,32 +54,33 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
-    TermsNoticeBannerComponent,
+    RepoCreatingOverlayComponent,
   ],
   template: `
-    <a class="skip-link" href="#main" (click)="skipToMain($event)">
+    <a
+      class="skip-link"
+      href="#main"
+      [attr.inert]="creatingRepo() ? '' : null"
+      (click)="skipToMain($event)"
+    >
       {{ 'navbar.skipToContent' | t }}
     </a>
     <app-nav-icon-sprite />
 
-    <div class="shell" [class.market-fixed-viewport]="marketFixedViewport()">
+    <div
+      class="shell"
+      [class.market-fixed-viewport]="marketFixedViewport()"
+      [attr.inert]="creatingRepo() ? '' : null"
+    >
       <app-sidebar [navigation]="navigation()" />
       <div class="shell-col">
         <app-topbar
           #topbar
           [user]="user()"
           [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
+          [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
-        />
-        <app-terms-notice-banner
-          [visible]="termsNoticeVisible()"
-          [doc]="termsNoticeDoc()"
-          [dismissing]="termsNoticeDismissing()"
-          [accepting]="termsNoticeAccepting()"
-          [error]="termsNoticeError()"
-          (dismiss)="dismissTermsNotice()"
-          (acceptNow)="acceptTermsNoticeNow()"
         />
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
@@ -87,7 +97,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         aria-valuemin="28"
         aria-valuemax="58"
         [attr.aria-valuetext]="'navbar.panel.width' | t: { percent: panelWidthPercent() }"
-        [attr.title]="'navbar.panel.resizeHelp' | t"
+        aria-describedby="shell-panel-resize-help"
         (pointerdown)="startPanelResize($event)"
         (pointermove)="movePanelResize($event)"
         (pointerup)="stopPanelResize($event)"
@@ -95,12 +105,35 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         (lostpointercapture)="resizing = false"
         (keydown)="onPanelResizeKeydown($event)"
       ></div>
+      <!-- The keyboard help is read with the separator instead of living in a native title. -->
+      <span id="shell-panel-resize-help" class="tpi-sr-only">
+        {{ 'navbar.panel.resizeHelp' | t }}
+      </span>
     </div>
 
-    <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />
+    <!-- TEMP: remove once cached-template integration lands -->
+    @if (creatingRepo()) {
+      <div class="repo-creating-host">
+        <app-repo-creating-overlay [challengeName]="creatingRepoName()" />
+      </div>
+    }
+
+    <app-bottom-nav
+      [items]="navigation().primary"
+      [secondary]="navigation().secondary"
+      [attr.inert]="creatingRepo() ? '' : null"
+    />
   `,
   styles: [
     `
+      /* Solid layer over the whole viewport: above the shell (z 100-101), the 3D world and the bottom nav. */
+      .repo-creating-host {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        background: var(--tpi-bg);
+      }
+
       :host {
         --shell-header-height: 3.5rem;
         /* Pages that run edge to edge (the arcade attempt) cancel these instead of repeating them. */
@@ -108,6 +141,8 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         --shell-pad-top: 22px;
         --shell-pad-inline: 32px;
         --shell-pad-bottom: 32px;
+        /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
+        --page-gap: 1.25rem;
         display: block;
         min-height: 100vh;
         background-color: var(--bg-app);
@@ -193,6 +228,22 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
+      /* Challenge authoring uses the available viewport instead of the shell's reading width. */
+      .content:has(app-challenge-create-page) {
+        max-width: none;
+        margin-inline: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(
+          100dvh - var(--shell-header-height) - var(--shell-pad-top) - var(--shell-pad-bottom)
+        );
+      }
+
+      .content:has(app-challenge-create-page) > app-challenge-create-page {
+        flex: 1;
+        min-height: 0;
+      }
+
       .content:focus {
         outline: none;
       }
@@ -254,30 +305,21 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly termsService = inject(TermsService);
   private readonly permissions = inject(PermissionsService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly router = inject(Router);
+  // TEMP: remove once cached-template integration lands
+  private readonly challengeAttempts = inject(ChallengeAttemptService);
+  protected readonly creatingRepo = this.challengeAttempts.creatingRepo;
+  protected readonly creatingRepoName = this.challengeAttempts.creatingRepoName;
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
+  /** A newer terms version is waiting: the account menu points the user to the profile. */
+  protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
-
-  /** Whether the session claims call for the terms notice at all (scenarios 4a/5a). */
-  private readonly termsNoticeWanted = computed(
-    () => this.tokenStore.newerTermsAvailable() && !this.tokenStore.termsReacceptanceRequired(),
-  );
-  private readonly currentTermsResource = this.termsService.currentTermsResource(
-    this.termsNoticeWanted,
-  );
-  protected readonly termsNoticeDoc = computed(() => this.currentTermsResource.value());
-  protected readonly termsNoticeVisible = computed(
-    () => this.termsNoticeWanted() && !!this.termsNoticeDoc(),
-  );
-  protected readonly termsNoticeDismissing = signal(false);
-  protected readonly termsNoticeAccepting = signal(false);
-  protected readonly termsNoticeError = signal(false);
 
   protected startPanelResize(event: PointerEvent): void {
     if (event.button !== 0) return;
@@ -316,12 +358,9 @@ export class MainLayoutComponent {
   }
 
   /** The Backoffice roles get the groups they may open; the others, their fixed navigation. */
-  protected readonly navigation = computed(() => {
-    const role = primaryRole(this.tokenStore.roles());
-    return role === 'ADMIN' || role === 'GESTOR'
-      ? backofficeNavigation(capability => this.permissions.can(capability))
-      : NAVIGATION_BY_ROLE[role];
-  });
+  protected readonly navigation = computed(() =>
+    navigationFor(this.tokenStore.roles(), capability => this.permissions.can(capability)),
+  );
 
   protected readonly user = computed<TopbarUser | null>(() => {
     const current = this.authService.currentUser();
@@ -335,7 +374,39 @@ export class MainLayoutComponent {
     };
   });
 
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  // TEMP: remove once cached-template integration lands
+  private focusBeforeOverlay: HTMLElement | null = null;
+
   constructor() {
+    // TEMP: remove once cached-template integration lands. The shell goes inert under the
+    // overlay, so remember where the focus was and bring it back when the overlay closes.
+    effect(() => {
+      const showing = this.creatingRepo();
+      untracked(() => {
+        if (showing) {
+          const active = this.document.activeElement;
+          this.focusBeforeOverlay =
+            active instanceof HTMLElement && active !== this.document.body ? active : null;
+          return;
+        }
+        const previous = this.focusBeforeOverlay;
+        this.focusBeforeOverlay = null;
+        if (previous) {
+          afterNextRender(() => previous.isConnected && previous.focus(), {
+            injector: this.injector,
+          });
+        }
+      });
+    });
+    // An admin scheduling a version must reach people who are already inside: read the flag
+    // again, silently, so the dots show up without a reload.
+    this.termsSync.check();
+    pollEvery(() => this.termsSync.check(), {
+      intervalMs: TERMS_SYNC_MS,
+      isBusy: this.termsSync.isBusy,
+    });
     if (typeof globalThis.matchMedia === 'function') {
       const marketViewport = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
       this.marketFixedViewport.set(marketViewport.matches);
@@ -345,7 +416,7 @@ export class MainLayoutComponent {
     }
     effect(onCleanup => {
       const host = this.topbar()?.nativeElement as HTMLElement | undefined;
-      const header = host?.querySelector('header');
+      const header = host?.querySelector('generic-topbar');
       if (!header || typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() =>
         this.headerHeight.set(header.getBoundingClientRect().height),
@@ -377,44 +448,6 @@ export class MainLayoutComponent {
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       error: () => void this.router.navigateByUrl('/login'),
-    });
-  }
-
-  /** "Entendido": marks the notice seen without formally accepting it (scenarios 4a/5a). */
-  protected dismissTermsNotice(): void {
-    if (this.termsNoticeDismissing()) return;
-    this.termsNoticeDismissing.set(true);
-    this.termsNoticeError.set(false);
-    this.termsService.dismissTermsNotice().subscribe({
-      next: () => {
-        this.termsNoticeDismissing.set(false);
-        this.tokenStore.patchClaims({ newerTermsAvailable: false });
-      },
-      error: () => {
-        this.termsNoticeDismissing.set(false);
-        this.termsNoticeError.set(true);
-      },
-    });
-  }
-
-  /** "Aceptar ya mismo": accepts ahead of the enforcementDate, while there's still time. */
-  protected acceptTermsNoticeNow(): void {
-    const versionCode = this.termsNoticeDoc()?.versionCode;
-    if (!versionCode || this.termsNoticeAccepting()) return;
-    this.termsNoticeAccepting.set(true);
-    this.termsNoticeError.set(false);
-    this.termsService.acceptTerms(versionCode).subscribe({
-      next: () => {
-        this.termsNoticeAccepting.set(false);
-        this.tokenStore.patchClaims({
-          newerTermsAvailable: false,
-          termsReacceptanceRequired: false,
-        });
-      },
-      error: () => {
-        this.termsNoticeAccepting.set(false);
-        this.termsNoticeError.set(true);
-      },
     });
   }
 }

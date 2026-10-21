@@ -1,11 +1,10 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .kpi-dashboard-page {
   display: grid;
-  gap: 1rem;
+  gap: var(--page-gap);
 }
 
 .page-head {
@@ -27,7 +26,16 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The picker and the CSV of the course on screen: the "General" tab only. */
+.course-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .course-filter {
+  flex: 1 1 16rem;
   max-width: 28rem;
 }
 
@@ -47,10 +55,30 @@
   flex: 1 1 12rem;
 }
 
-.toolbar-action {
-  display: flex;
-  align-items: flex-end;
-  padding-top: 1.5rem;
+.tab-panel {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+/* Equal columns, and none can overflow. */
+.course-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* With two columns or more every row measures the same; on one column each card keeps its height. */
+@media (width >= 48rem) {
+  .course-cards {
+    grid-auto-rows: 1fr;
+  }
+}
+
+.course-card-item {
+  min-width: 0;
 }
 
 .kpi-cards {

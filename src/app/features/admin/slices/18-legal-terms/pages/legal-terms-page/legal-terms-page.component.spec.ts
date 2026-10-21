@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -222,6 +223,50 @@ describe('LegalTermsPageComponent', () => {
     expect(textOf(fixture)).toContain('Texto vigente para estudiantes');
     expect(elementOf(fixture).querySelector('generic-segmented')).toBeTruthy();
     expect(elementOf(fixture).querySelector('generic-select')).toBeTruthy();
+  });
+
+  it("names the locales like the platform's language switcher, not by their codes", async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    const instance = fixture.componentInstance as unknown as {
+      localeSelectOptions: () => { value: string; label: string }[];
+    };
+
+    expect(instance.localeSelectOptions().map(option => option.label)).toEqual([
+      'navbar.languages.es',
+      'navbar.languages.en',
+    ]);
+  });
+
+  it('names the scrolling reading page after the version and the role being read', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    const label = elementOf(fixture).querySelector('.reading-page')?.getAttribute('aria-label');
+    expect(label).toContain('admin.legalTerms.readingRegion');
+  });
+
+  it('uses the same language picker in the reading dialog and in the editor', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelectorAll('app-locale-picker').length).toBe(1);
+  });
+
+  it('reads the change summary and the role text as one scrolling page, not two sections', async () => {
+    const { fixture } = await createFixture([ACTIVE]);
+    findButton(fixture, 'admin.legalTerms.view')?.click();
+    fixture.detectChanges();
+
+    const page = elementOf(fixture).querySelector('.reading-page');
+    expect(page).toBeTruthy();
+    expect(page?.querySelector('.reading-summary')).toBeTruthy();
+    expect(page?.querySelector('.reading-text')?.textContent).toContain(
+      'Texto vigente para estudiantes',
+    );
+    // The text no longer scrolls on its own inside the page.
+    expect(elementOf(fixture).querySelectorAll('.reading-text, .reading-page').length).toBe(2);
   });
 
   it('pre-fills a patch-bumped semver code on "new version", editable by hand', async () => {
@@ -627,5 +672,24 @@ describe('LegalTermsPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.cancel).toHaveBeenCalledWith('s1');
+  });
+
+  it('closes the delete and cancel-schedule confirmations when the modal is dismissed', async () => {
+    const { fixture, service } = await createFixture([DRAFT, SCHEDULED]);
+
+    findButton(fixture, 'admin.legalTerms.delete')?.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-modal')).toBeNull();
+
+    findButton(fixture, 'admin.legalTerms.cancelSchedule')?.click();
+    fixture.detectChanges();
+    fixture.debugElement.query(By.css('generic-modal')).triggerEventHandler('closed');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-modal')).toBeNull();
+
+    expect(service.deleteDraft).not.toHaveBeenCalled();
+    expect(service.cancel).not.toHaveBeenCalled();
   });
 });

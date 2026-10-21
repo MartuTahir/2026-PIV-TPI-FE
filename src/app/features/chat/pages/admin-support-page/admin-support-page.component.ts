@@ -45,7 +45,7 @@ const REASON_MAX_LENGTH = 100;
       @if (directory.isLoading()) {
         <generic-spinner [label]="'chat.adminSupport.loadingDirectory' | t" />
       } @else if (directory.error()) {
-        <generic-callout tone="red" [title]="'chat.adminSupport.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'chat.adminSupport.errorTitle' | t">
           <p>{{ 'chat.adminSupport.loadError' | t }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="directory.reload()">
             {{ 'chat.adminSupport.retry' | t }}
@@ -99,7 +99,7 @@ const REASON_MAX_LENGTH = 100;
           <p class="support__hint">{{ 'chat.adminSupport.reasonHint' | t }}</p>
 
           @if (openError(); as message) {
-            <generic-callout tone="red" [title]="'chat.adminSupport.errorTitle' | t">
+            <generic-callout tone="danger" [title]="'chat.adminSupport.errorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }

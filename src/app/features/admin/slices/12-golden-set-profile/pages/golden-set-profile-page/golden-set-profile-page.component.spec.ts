@@ -18,6 +18,7 @@ interface ResourceState {
 
 interface FakeResource {
   value: () => unknown;
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -27,6 +28,7 @@ interface FakeResource {
 function stubResource(state: ResourceState): FakeResource {
   const fake: FakeResource = {
     value: () => state.value,
+    hasValue: () => state.value !== undefined,
     isLoading: () => state.isLoading ?? false,
     error: () => state.error,
     reload: () => {
@@ -115,10 +117,12 @@ describe('GoldenSetProfilePageComponent', () => {
     ]);
   });
 
-  it('shows a spinner and no profile while it loads, and marks the section as busy', () => {
+  it('shows the page loading and no profile while it loads, and marks the section as busy', () => {
     const { fixture } = setup({ isLoading: true });
 
-    expect(host(fixture).querySelector('generic-spinner')).not.toBeNull();
+    expect(host(fixture).querySelector('generic-page-loading')?.textContent).toContain(
+      'Cargando el perfil de calibración…',
+    );
     expect(host(fixture).querySelector('dl')).toBeNull();
     expect(host(fixture).querySelector('section')?.getAttribute('aria-busy')).toBe('true');
   });
@@ -231,6 +235,14 @@ describe('GoldenSetProfilePageComponent', () => {
     const { fixture } = setup();
 
     const link = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
+
+    expect(link).not.toBeNull();
+  });
+
+  it('links to the institutional rubric templates', () => {
+    const { fixture } = setup();
+
+    const link = host(fixture).querySelector('a[href="/admin/llm/golden-set/rubric-templates"]');
 
     expect(link).not.toBeNull();
   });

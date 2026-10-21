@@ -122,8 +122,8 @@ describe('ParameterHistoryPanelComponent', () => {
       setInputs({ versions: [], loading: true });
     });
 
-    it('shows the spinner and no version counter', () => {
-      expect(host.querySelector('generic-spinner')).not.toBeNull();
+    it('shows the skeleton and no version counter', () => {
+      expect(host.querySelector('generic-skeleton')).not.toBeNull();
       expect(subtitle()).toBe('');
       expect(host.querySelector('app-parameter-history-list')).toBeNull();
     });

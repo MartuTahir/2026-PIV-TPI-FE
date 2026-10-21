@@ -1,6 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   createParameterValueDraft,
   ParameterValueDraft,
@@ -17,6 +18,7 @@ describe('ParameterValueEditorComponent', () => {
   async function render(source: ParameterValueSource, locked = false): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ParameterValueEditorComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     showErrors = signal(false);
     draft = createParameterValueDraft(signal(source), showErrors);

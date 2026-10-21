@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
@@ -8,20 +9,26 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericDropdown,
+  GenericEmptyState,
+  GenericFilterChips,
   GenericIcon,
   GenericItemIcon,
   GenericItemSlot,
+  GenericPagination,
   GenericSearchField,
+  GenericSectionCard,
+  GenericSwitch,
 } from '@2026-p4-fe/ui';
-import type { ItemSlotState } from '@2026-p4-fe/ui';
+import type { GenericFilterChipOption, GenericMenuItem, ItemSlotState } from '@2026-p4-fe/ui';
 
-import { filterByName } from '../../data-access/accounting-stock';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
@@ -45,14 +52,34 @@ import {
   unitIds,
 } from '../../data-access/equip-layout';
 import type { BagLayout, BagRow, BagSlot } from '../../data-access/equip-layout';
+import {
+  FILTER_KINDS,
+  INVENTORY_SORTS,
+  NO_INVENTORY_FILTERS,
+  UNFILTERED_SCOPES,
+  countFreeBy,
+  filterInventory,
+  hasInventoryFilters,
+  kindOf,
+  sortInventory,
+} from '../../data-access/inventory-filters';
+import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
-/** Items shown at once in each group of available items; the arrows page the rest. */
-export const POOL_PAGE_SIZE = 10;
+/** Available items shown at once; the pager below the list shows the rest. */
+export const POOL_PAGE_SIZE = 20;
+
+/** The page size is fixed, so the pager offers no size select. */
+const NO_PAGE_SIZE_CHOICES: number[] = [];
+
+/** Types with a text of what they do, for items Accounting sends without a description. */
+const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST_COINS'];
 
 /** One item of the stock: its units and how many of them are not in the backpack. */
 interface StockEntry {
@@ -71,11 +98,12 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
 
 /**
  * Inventory screen of one course. On the left, the backpack: a row per kind of challenge with
- * three slots each, one unit of an item per slot; general items fit in any row. On the right,
- * the picked item with its "Equipar" or "Quitar" action, and the available items by scope, each
- * group with its own search and pages. Items move by dragging them between the stock and the
- * slots, by picking one and pressing a free slot, or with the action of the picked item. Every
- * change is the whole selection the page sends to Accounting.
+ * three slots each, one unit of an item per slot; general items fit in any row. In the middle,
+ * every available item in one list, narrowed by name, scope, type and room in the backpack, in
+ * the order the student picks and paged below. On the right, a card with the picked item and its
+ * "Equipar" or "Quitar" action; a free slot pressed while an item is picked also receives it.
+ * Items also move by dragging them between the list and the slots. Every change is the whole
+ * selection the page sends to Accounting.
  */
 @Component({
   selector: 'app-economy-inventory',
@@ -86,13 +114,20 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropListGroup,
     GenericBadge,
     GenericButton,
+    GenericDropdown,
+    GenericEmptyState,
+    GenericFilterChips,
     GenericIcon,
     GenericItemIcon,
     GenericItemSlot,
+    GenericPagination,
     GenericSearchField,
+    GenericSectionCard,
+    GenericSwitch,
     AccountingBackpackComponent,
     AccountingItemSlotComponent,
     HelpHintComponent,
+    MascotComponent,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -134,12 +169,24 @@ export class EconomyInventoryComponent {
   /** Scope of the item being dragged, so the slots can say whether it fits. */
   protected readonly dragging = signal<ItemScope | null>(null);
 
-  /** Search text and page of each group of available items. */
-  protected readonly queries = signal<Partial<Record<ItemScope, string>>>({});
-  protected readonly pages = linkedSignal<string, Partial<Record<ItemScope, number>>>({
+  /** What the student narrowed the available items to; cleared on another course. */
+  protected readonly filters = linkedSignal<string, InventoryFilters>({
     source: this.courseId,
-    computation: () => ({}),
+    computation: () => NO_INVENTORY_FILTERS,
   });
+  protected readonly sort = signal<InventorySort>('name');
+
+  /** Page asked for; the first one again whenever the course, the filters or the order change. */
+  private readonly requestedPage = linkedSignal({
+    source: () => [this.courseId(), this.filters(), this.sort()] as const,
+    computation: () => 0,
+  });
+
+  /** List of available items, focused after a page change so the reader starts on it. */
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+
+  protected readonly pageSize = POOL_PAGE_SIZE;
+  protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
   protected readonly backpackLabel = computed(() => {
     this.i18n.lang();
@@ -210,30 +257,81 @@ export class EconomyInventoryComponent {
     ),
   );
 
-  /** Free units by scope, narrowed by the search of each group, and the page shown. */
-  protected readonly groups = computed(() => {
-    const queries = this.queries();
-    const pages = this.pages();
-    const entries = [...this.stock().values()].filter(entry => entry.free.length > 0);
-    return this.sections().map(section => {
-      const ofScope = entries.filter(entry => entry.item.scope === section.scope);
-      const names = new Set(
-        filterByName(
-          ofScope.map(entry => entry.item),
-          queries[section.scope] ?? '',
-        ).map(item => item.id),
-      );
-      const matches = ofScope.filter(entry => names.has(entry.item.id));
-      const pageCount = Math.max(Math.ceil(matches.length / POOL_PAGE_SIZE), 1);
-      const page = Math.min(pages[section.scope] ?? 0, pageCount - 1);
+  /** Items with units outside the backpack, the ones the list can show. */
+  private readonly available = computed(() =>
+    [...this.stock().values()].filter(entry => entry.free.length > 0),
+  );
+
+  /** Available items left by the filters, in the order the student picked. */
+  protected readonly shown = computed(() => {
+    const layout = this.layout();
+    const fits = (scope: ItemScope): boolean => firstFreeSlot(layout, scope) !== null;
+    return sortInventory(filterInventory(this.available(), this.filters(), fits), this.sort());
+  });
+
+  /** The page shown: the one asked for, pulled back when the list shrinks below it. */
+  protected readonly page = computed(() => {
+    const lastPage = Math.max(0, Math.ceil(this.shown().length / POOL_PAGE_SIZE) - 1);
+    return Math.min(this.requestedPage(), lastPage);
+  });
+
+  protected readonly pageEntries = computed(() => {
+    const start = this.page() * POOL_PAGE_SIZE;
+    return this.shown().slice(start, start + POOL_PAGE_SIZE);
+  });
+
+  protected readonly hasFilters = computed(() => hasInventoryFilters(this.filters()));
+
+  /** One chip per filtered scope with its free units; an empty scope can only be turned off. */
+  protected readonly scopeOptions = computed((): GenericFilterChipOption[] => {
+    this.i18n.lang();
+    const counts = countFreeBy(this.available(), item => item.scope);
+    const picked = this.filters().scopes;
+    const offered = this.sections().filter(section => !UNFILTERED_SCOPES.includes(section.scope));
+    return offered.map(section => {
+      const count = counts.get(section.scope) ?? 0;
       return {
-        section,
-        units: ofScope.reduce((total, entry) => total + entry.free.length, 0),
-        query: queries[section.scope] ?? '',
-        page,
-        pageCount,
-        entries: matches.slice(page * POOL_PAGE_SIZE, (page + 1) * POOL_PAGE_SIZE),
+        value: section.scope,
+        label: this.i18n.t(section.labelKey),
+        count,
+        disabled: count === 0 && !picked.includes(section.scope),
       };
+    });
+  });
+
+  /** One chip per filtered type the student has, plus the picked ones, with their free units. */
+  protected readonly kindOptions = computed((): GenericFilterChipOption[] => {
+    this.i18n.lang();
+    const counts = countFreeBy(this.available(), kindOf);
+    const picked = this.filters().kinds;
+    return FILTER_KINDS.filter(kind => counts.has(kind) || picked.includes(kind)).map(kind => ({
+      value: kind,
+      label: this.i18n.t(`accounting.inventory.kinds.${kind}`),
+      count: counts.get(kind) ?? 0,
+    }));
+  });
+
+  protected readonly sortOptions = computed((): GenericMenuItem[] => {
+    this.i18n.lang();
+    return INVENTORY_SORTS.map(id => ({
+      id,
+      label: this.i18n.t(`accounting.inventory.filters.sort.${id}`),
+    }));
+  });
+
+  /** The trigger names the order in use, so the menu needs no label above it. */
+  protected readonly sortTrigger = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.inventory.filters.sortTrigger', {
+      sort: this.i18n.t(`accounting.inventory.filters.sort.${this.sort()}`),
+    });
+  });
+
+  protected readonly resultsLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.inventory.filters.results', {
+      count: this.shown().length,
+      total: this.available().length,
     });
   });
 
@@ -255,6 +353,12 @@ export class EconomyInventoryComponent {
       free: entry.free.length,
       slot: firstFreeSlot(this.layout(), entry.item.scope),
     };
+  });
+
+  /** The mascot over the suitcase is startled by a failed save and happy with a picked item. */
+  protected readonly mascotMood = computed((): MascotMood => {
+    if (this.saveError()) return 'oops';
+    return this.selected() ? 'happy' : 'idle';
   });
 
   /** Scope of the item that would go into a slot now: the dragged one or the picked one. */
@@ -355,24 +459,44 @@ export class EconomyInventoryComponent {
     if (next) this.commit(next);
   }
 
-  protected dropOnPool(event: CdkDragDrop<ItemScope, unknown, DragData>): void {
+  protected dropOnPool(event: CdkDragDrop<unknown, unknown, DragData>): void {
     const data = event.item.data;
     if (data.from === 'slot') this.remove(data.instanceId);
   }
 
-  protected search(scope: ItemScope, query: string): void {
-    this.queries.update(queries => ({ ...queries, [scope]: query }));
-    this.pages.update(pages => ({ ...pages, [scope]: 0 }));
+  protected setFilters(change: Partial<InventoryFilters>): void {
+    this.filters.update(filters => ({ ...filters, ...change }));
   }
 
-  protected turnPage(scope: ItemScope, page: number): void {
-    this.pages.update(pages => ({ ...pages, [scope]: page }));
+  protected clearFilters(): void {
+    this.filters.set(NO_INVENTORY_FILTERS);
+  }
+
+  protected setSort(id: string): void {
+    const sort = INVENTORY_SORTS.find(known => known === id);
+    if (sort) this.sort.set(sort);
+  }
+
+  /** Another page: the list takes the focus, so a keyboard or screen reader starts on it. */
+  protected changePage(page: number): void {
+    this.requestedPage.set(page);
+    this.results()?.nativeElement.focus();
   }
 
   /** Uses left of a multi-use item, e.g. 3 of 3; `null` for an item used once. */
   protected usesOf(item: AccountingItem): { left: number; max: number } | null {
     return (item.maxCharges ?? 1) > 1 && item.remainingUses !== undefined
       ? { left: item.remainingUses, max: item.maxCharges ?? 1 }
+      : null;
+  }
+
+  /** What the item does: its own text, else the one of its type; `null` when there is none. */
+  protected descriptionOf(item: AccountingItem): string | null {
+    if (item.description) return item.description;
+    this.i18n.lang();
+    const kind = kindOf(item);
+    return DESCRIBED_KINDS.includes(kind)
+      ? this.i18n.t(`accounting.inventory.kindDescriptions.${kind}`)
       : null;
   }
 

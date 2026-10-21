@@ -29,7 +29,7 @@ export function provideMarketHeaderTesting(
   return {
     provide: MarketHeaderDataService,
     useValue: {
-      assigned: { error: signal(undefined), reload: vi.fn() },
+      assigned: { error: signal(undefined), isLoading: signal(false), reload: vi.fn() },
       courses: signal([]),
       openAccount: (courseId: string | undefined) => accountCourse.set(courseId),
       walletOf: () => wallet(),

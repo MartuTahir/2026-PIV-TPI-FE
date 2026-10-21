@@ -71,7 +71,13 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
           [description]="'dashboard.recentCourses.emptyDescription' | t"
         />
       } @else {
-        <div #track class="recent-track" tabindex="0" (scroll)="onTrackScroll()">
+        <div
+          #track
+          class="recent-track"
+          [class.compact]="courses().length < 4"
+          tabindex="0"
+          (scroll)="onTrackScroll()"
+        >
           @for (course of cards(); track course.id) {
             <app-course-card
               class="recent-card"
@@ -118,6 +124,10 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
       scroll-snap-type: x mandatory;
     }
 
+    .recent-track.compact {
+      grid-auto-columns: minmax(0, 1fr);
+    }
+
     @media (width <= 1200px) {
       .recent-track {
         --recent-cols: 3;
@@ -133,6 +143,10 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
     @media (width <= 560px) {
       .recent-track {
         --recent-cols: 1;
+      }
+
+      .recent-track.compact {
+        grid-auto-columns: 100%;
       }
     }
 

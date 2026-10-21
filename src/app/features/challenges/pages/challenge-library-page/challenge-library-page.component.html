@@ -1,9 +1,4 @@
 <section class="library" aria-labelledby="library-heading">
-  <generic-breadcrumb
-    [items]="breadcrumbs()"
-    [navLabel]="'challengeLibrary.navigation' | t"
-    (itemClick)="onBreadcrumbClick($event)"
-  />
   <header>
     <generic-title id="library-heading" #heading tabindex="-1" [level]="1">
       {{ 'challengeLibrary.title' | t }}
@@ -19,9 +14,9 @@
         [placeholder]="'challengeLibrary.search' | t"
         [clearLabel]="'challengeLibrary.clearSearch' | t"
       />
-      <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search. -->
       <generic-view-toggle
         class="view-toggle"
+        size="control"
         [mode]="viewMode()"
         (modeChange)="setViewMode($event)"
         [groupLabel]="'challengeLibrary.view.label' | t"
@@ -108,12 +103,11 @@
               <ng-template genericTableCell="challenge" let-value>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let item = rowFor(value);
-                <div class="challenge-title">{{ item.title }}</div>
+                <generic-cell-name [name]="item.title" [sub]="difficultyLabel(item)" />
                 <div class="challenge-meta">
                   <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
                     {{ typeLabel(item) }}
                   </generic-badge>
-                  <span>{{ difficultyLabel(item) }}</span>
                 </div>
               </ng-template>
               <!-- ui-review: single row preview action does not need a full kebab menu -->

@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -17,6 +18,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericButton,
   GenericPagination,
+  GenericSegmented,
   GenericSegmentedOption,
   GenericSelectOption,
   GenericSpinner,
@@ -62,12 +64,17 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
 import {
   TimeseriesBar,
   TimeseriesChartComponent,
+  TimeseriesLegendItem,
 } from '../../ui/timeseries-chart/timeseries-chart.component';
 import { TimeseriesFiltersComponent } from '../../ui/timeseries-filters/timeseries-filters.component';
 import {
   TimeseriesSummaryComponent,
   TimeseriesSummaryItem,
 } from '../../ui/timeseries-summary/timeseries-summary.component';
+import {
+  TimeseriesTableComponent,
+  TimeseriesTableRow,
+} from '../../ui/timeseries-table/timeseries-table.component';
 
 /** Granularity the screen opens with: weeks read well over the default three months. */
 export const DEFAULT_GRANULARITY: Granularity = 'week';
@@ -85,7 +92,8 @@ const SHORT_USD_DIGITS = 2;
 
 /**
  * Names of the filters in the URL, so a view can be reloaded, bookmarked or shared. They are the
- * names of the contract (`include_non_ai`), as the other screens of the slice read them.
+ * names of the contract, as the other screens of the slice read them. `include_non_ai` is only
+ * cleared: the screen no longer offers it and always leaves the courses without AI out.
  */
 const QUERY_KEYS = {
   granularity: 'granularity',
@@ -119,6 +127,24 @@ function sameQuery(a: TimeseriesQuery | undefined, b: TimeseriesQuery | undefine
 /** Why a period does not count all its days, or `null` when it is complete. */
 type IncompleteReason = 'partial' | 'upcoming' | 'clipped' | null;
 
+/** How the periods are shown: as bars, or as a table with every exact figure. */
+export type TimeseriesView = 'chart' | 'table';
+
+const VIEWS: readonly TimeseriesView[] = ['chart', 'table'];
+
+/** States of a period, in the order the legend lists them. */
+const PERIOD_STATES = ['closed', 'partial', 'clipped', 'upcoming'] as const;
+
+/** One period of the page on screen, with what both the chart and the table read from it. */
+interface PagePeriod {
+  readonly point: TimeseriesPoint;
+  readonly reason: IncompleteReason;
+  /** Period label without the state suffix. */
+  readonly label: string;
+  /** Exact cost per call, already formatted, or "—" for a period without calls. */
+  readonly average: string;
+}
+
 /**
  * A running period is partial; one that starts after today has not come yet (a `to` in the future),
  * so its zero is not a closed result; a closed one that starts before `from` or ends after `to` is
@@ -145,8 +171,9 @@ function incompleteReason(
  * UTC; the server sends every period of the range, also the empty ones, so nothing is filled in or
  * dropped here. The totals of the range lead, compared with the range of the same length right
  * before. Below, one row per period ({@link PERIODS_PER_PAGE} per page) with its cost; the exact
- * figures of a period open inline under its row, on demand, instead of a second table that repeated
- * every period. The filters live in the URL, both ways: a view survives a reload, can be shared,
+ * figures of a period open inline under its row, on demand. The same page can be switched to a table
+ * with every exact figure, the text alternative of the bars: one view at a time, never the periods
+ * twice on screen. The filters live in the URL, both ways: a view survives a reload, can be shared,
  * and follows the URL when it changes under the screen (Back/Forward, a clean link of the menu).
  *
  * Built on the base of the slice: `AiConsumptionService` for the request, its models and domain
@@ -161,12 +188,14 @@ function incompleteReason(
     EstimatedAmountsNoteComponent,
     GenericButton,
     GenericPagination,
+    GenericSegmented,
     GenericSpinner,
     GenericTitle,
     TPipe,
     TimeseriesChartComponent,
     TimeseriesFiltersComponent,
     TimeseriesSummaryComponent,
+    TimeseriesTableComponent,
   ],
   templateUrl: './ai-consumption-timeseries-page.component.html',
   styleUrl: './ai-consumption-timeseries-page.component.css',
@@ -217,11 +246,6 @@ export class AiConsumptionTimeseriesPageComponent {
     computation: value => (value === null || value === '' ? defaultRange(new Date()).to : value),
   });
 
-  readonly includeNonAi = linkedSignal<string | null, boolean>({
-    source: () => this.params().get(QUERY_KEYS.includeNonAi),
-    computation: value => value === 'true',
-  });
-
   /** Problem of the range, checked before asking: an invalid range sends no request. */
   readonly rangeProblem = computed(() => validateRange(this.from(), this.to()));
 
@@ -236,7 +260,8 @@ export class AiConsumptionTimeseriesPageComponent {
         granularity: this.granularity(),
         from: this.from(),
         to: this.to(),
-        includeNonAi: this.includeNonAi(),
+        // The courses without AI consume nothing on purpose; the screen always leaves them out.
+        includeNonAi: false,
         ...(domain ? { domain } : {}),
       };
     },
@@ -359,7 +384,7 @@ export class AiConsumptionTimeseriesPageComponent {
   /** Range problem on "Hasta", or `''`. */
   readonly toError = computed(() => this.rangeErrorOn('to'));
 
-  readonly granularityOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly granularityOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return GRANULARITIES.map(value => ({
       value,
@@ -442,13 +467,63 @@ export class AiConsumptionTimeseriesPageComponent {
     () => Math.max(0, ...this.points().map(point => toChartValue(point.costUsd))) || 1,
   );
 
-  /** Some period on screen is cut by the range, so the note says what "recortado" means. */
-  readonly hasClippedPeriods = computed(() => {
+  /**
+   * Bars or table. It is the admin's choice for the visit, so new filters or another page keep it;
+   * both read the same page of periods and share the pager.
+   */
+  readonly view = signal<TimeseriesView>('chart');
+
+  readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return VIEWS.map(value => ({
+      value,
+      label: this.i18n.t(`admin.aiConsumption.timeseries.view.${value}`),
+    }));
+  });
+
+  /**
+   * One entry per state some period of the range is in, read over the whole range and not the page,
+   * so the legend does not change from page to page. Each state is named with the word its periods
+   * carry in their label, and says what it means for the amount.
+   */
+  readonly legendItems = computed<TimeseriesLegendItem[]>(() => {
+    this.i18n.lang();
     const response = this.shown();
-    return (
-      !!response &&
-      response.points.some(p => incompleteReason(p, response, this.today()) === 'clipped')
+    if (!response) {
+      return [];
+    }
+    const today = this.today();
+    const present = new Set(
+      response.points.map(point => incompleteReason(point, response, today) ?? 'closed'),
     );
+    return PERIOD_STATES.filter(state => present.has(state)).map(state => ({
+      key: state,
+      label: this.i18n.t(`admin.aiConsumption.timeseries.status.${state}`),
+      description: this.i18n.t(`admin.aiConsumption.timeseries.legend.${state}`),
+      isIncomplete: state !== 'closed',
+    }));
+  });
+
+  /**
+   * Periods of the page on screen, with their state, label and cost per call: what both the chart
+   * and the table are built from.
+   */
+  private readonly pagePeriods = computed<PagePeriod[]>(() => {
+    const response = this.shown();
+    if (!response) {
+      return [];
+    }
+    const locale = this.locale();
+    const today = this.today();
+    return this.pageOf(response.points).map(point => {
+      const average = averageUsd(point.costUsd, point.calls);
+      return {
+        point,
+        reason: incompleteReason(point, response, today),
+        label: periodLabel(point, response.granularity, locale),
+        average: average ? formatUsd(average, locale, USD_SCALE) : NO_VALUE,
+      };
+    });
   });
 
   /** Total cost of the range, or `null` when an amount of the answer cannot be read. */
@@ -504,44 +579,54 @@ export class AiConsumptionTimeseriesPageComponent {
    * its detail.
    */
   readonly pageBars = computed<TimeseriesBar[]>(() => {
-    const response = this.shown();
-    if (!response) {
-      return [];
-    }
     const locale = this.locale();
     const { count } = this.formats();
     const term = (key: string): string =>
       this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
-    return this.pageOf(response.points).map(point => {
-      const reason = incompleteReason(point, response, this.today());
-      const label = periodLabel(point, response.granularity, locale);
-      const average = averageUsd(point.costUsd, point.calls);
-      return {
-        key: point.periodStart,
-        label: reason
-          ? `${label} ${this.i18n.t(`admin.aiConsumption.timeseries.suffix.${reason}`)}`
-          : label,
-        value: toChartValue(point.costUsd),
-        amount: formatUsd(point.costUsd, locale, SHORT_USD_DIGITS),
-        isIncomplete: reason !== null,
-        details: [
-          { term: term('periodStart'), value: formatUtcDate(point.periodStart, locale) },
-          { term: term('periodEnd'), value: formatUtcDate(point.periodEnd, locale) },
-          { term: term('cost'), value: formatUsd(point.costUsd, locale, USD_SCALE) },
-          { term: term('calls'), value: count.format(point.calls) },
-          {
-            term: term('average'),
-            value: average ? formatUsd(average, locale, USD_SCALE) : NO_VALUE,
-          },
-          { term: term('tokensIn'), value: count.format(point.tokensIn) },
-          { term: term('tokensOut'), value: count.format(point.tokensOut) },
-          {
-            term: term('status'),
-            value: this.i18n.t(`admin.aiConsumption.timeseries.status.${reason ?? 'closed'}`),
-          },
-        ],
-      };
-    });
+    return this.pagePeriods().map(({ point, reason, label, average }) => ({
+      key: point.periodStart,
+      label: reason
+        ? `${label} ${this.i18n.t(`admin.aiConsumption.timeseries.suffix.${reason}`)}`
+        : label,
+      value: toChartValue(point.costUsd),
+      amount: formatUsd(point.costUsd, locale, SHORT_USD_DIGITS),
+      isIncomplete: reason !== null,
+      details: [
+        { term: term('periodStart'), value: formatUtcDate(point.periodStart, locale) },
+        { term: term('periodEnd'), value: formatUtcDate(point.periodEnd, locale) },
+        { term: term('cost'), value: formatUsd(point.costUsd, locale, USD_SCALE) },
+        { term: term('calls'), value: count.format(point.calls) },
+        { term: term('average'), value: average },
+        { term: term('tokensIn'), value: count.format(point.tokensIn) },
+        { term: term('tokensOut'), value: count.format(point.tokensOut) },
+        { term: term('status'), value: this.statusText(reason) },
+      ],
+    }));
+  });
+
+  /**
+   * The same page of periods as rows of the table, with every exact figure; the state has its own
+   * column instead of a suffix in the label.
+   */
+  readonly tableRows = computed<TimeseriesTableRow[]>(() => {
+    const locale = this.locale();
+    const { count } = this.formats();
+    return this.pagePeriods().map(({ point, reason, label, average }) => ({
+      key: point.periodStart,
+      period: label,
+      status: this.statusText(reason),
+      cost: formatUsd(point.costUsd, locale, USD_SCALE),
+      calls: count.format(point.calls),
+      average,
+      tokensIn: count.format(point.tokensIn),
+      tokensOut: count.format(point.tokensOut),
+    }));
+  });
+
+  /** Accessible name of the table: the heading of the block and the periods on screen. */
+  readonly tableCaption = computed(() => {
+    const range = this.pageRange();
+    return range ? `${this.chartCaption()}. ${range}` : this.chartCaption();
   });
 
   /**
@@ -559,7 +644,7 @@ export class AiConsumptionTimeseriesPageComponent {
       [QUERY_KEYS.domain]: query.domain ?? null,
       [QUERY_KEYS.from]: query.from ?? null,
       [QUERY_KEYS.to]: query.to ?? null,
-      [QUERY_KEYS.includeNonAi]: query.includeNonAi ? 'true' : null,
+      [QUERY_KEYS.includeNonAi]: null,
     };
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -587,8 +672,10 @@ export class AiConsumptionTimeseriesPageComponent {
     this.to.set(value);
   }
 
-  setIncludeNonAi(value: boolean): void {
-    this.includeNonAi.set(value);
+  setView(value: string): void {
+    if ((VIEWS as readonly string[]).includes(value)) {
+      this.view.set(value as TimeseriesView);
+    }
   }
 
   /**
@@ -698,6 +785,11 @@ export class AiConsumptionTimeseriesPageComponent {
       return t('noPreviousCost', { range });
     }
     return t('change', { percent: this.formats().percent.format(change), range });
+  }
+
+  /** State of a period in words: "Cerrado", or why it is incomplete. */
+  private statusText(reason: IncompleteReason): string {
+    return this.i18n.t(`admin.aiConsumption.timeseries.status.${reason ?? 'closed'}`);
   }
 
   private summaryText(key: string, params?: I18nParams): string {

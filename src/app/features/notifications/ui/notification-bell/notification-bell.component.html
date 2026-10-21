@@ -1,127 +1,157 @@
-<div class="bell">
-  <button
-    #bellButton
-    genericButton
-    variant="ghost"
-    [iconOnly]="true"
-    type="button"
-    class="bell-trigger"
-    aria-haspopup="true"
-    [attr.aria-expanded]="isPanelOpen()"
-    [attr.aria-label]="triggerLabel()"
-    (click)="toggle()"
-  >
+<generic-popover
+  class="bell"
+  [triggerLabel]="triggerLabel()"
+  [panelLabel]="'notifications.bell.panelLabel' | t"
+  placement="bottom"
+  alignment="end"
+  [width]="416"
+  [open]="service.isPanelOpen()"
+  (openChange)="onOpenChange($event)"
+>
+  <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon bell-trigger">
     <generic-icon name="bell" [size]="18" />
     @if (service.unreadCount() > 0) {
-      <generic-badge class="bell-badge" tone="red" size="sm">
+      <generic-badge tone="danger" size="sm" appCountBubble corner>
         {{ service.badgeLabel() }}
       </generic-badge>
     }
-  </button>
+  </span>
 
-  @if (service.isPanelOpen()) {
-    <div class="bell-backdrop" aria-hidden="true" (click)="service.closePanel()"></div>
-    <section
-      class="bell-panel"
-      role="dialog"
-      [attr.aria-label]="'notifications.bell.panelLabel' | t"
-      aria-live="polite"
-    >
-      <header class="bell-header">
-        <h2 class="bell-title">{{ 'notifications.title' | t }}</h2>
+  <div class="bell-panel" aria-live="polite">
+    <header class="bell-header">
+      <h2 class="bell-title">{{ 'notifications.title' | t }}</h2>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        type="button"
+        [disabled]="service.unreadCount() === 0"
+        (click)="service.markAllAsRead()"
+      >
+        {{ 'notifications.markAllRead' | t }}
+      </generic-button>
+    </header>
+
+    <app-notification-filters
+      variant="compact"
+      [filters]="service.filters()"
+      [categories]="service.categories()"
+      (filtersChange)="applyFilters($event)"
+    />
+
+    @if (service.loadError(); as message) {
+      <!-- Inside the panel's polite region, so the callout adds no live role of its own. -->
+      <generic-callout tone="danger" density="compact" [live]="false">
+        {{ message | t }}
+        <generic-button action variant="ghost" size="sm" type="button" (click)="retry()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
+    @if (service.isLoading() && service.notifications().length === 0) {
+      <generic-spinner [label]="'notifications.loading' | t" />
+    } @else if (visibleNotifications().length === 0) {
+      @if (isFiltered()) {
+        <generic-empty-state
+          [title]="'notifications.empty.filteredTitle' | t"
+          [description]="'notifications.empty.filteredDescription' | t"
+        >
+          <generic-button action variant="ghost" size="sm" type="button" (click)="clearFilters()">
+            {{ 'notifications.filters.clear' | t }}
+          </generic-button>
+        </generic-empty-state>
+      } @else {
+        <generic-empty-state
+          [title]="'notifications.empty.title' | t"
+          [description]="'notifications.empty.description' | t"
+        />
+      }
+    } @else {
+      <ul class="bell-list">
+        @for (item of visibleNotifications(); track item.id) {
+          <li class="bell-entry bell-list-item">
+            <button
+              genericButton
+              variant="quiet"
+              type="button"
+              class="bell-item"
+              [class.bell-item-unread]="!item.isRead"
+              (click)="openItem(item)"
+              (mouseenter)="showPeek(item, $event)"
+              (mouseleave)="hidePeek(item)"
+              (focus)="showPeek(item, $event)"
+              (blur)="hidePeek(item)"
+            >
+              @if (!item.isRead) {
+                <span class="bell-dot" aria-hidden="true"></span>
+                <span class="tpi-sr-only">{{ 'notifications.unread' | t }}</span>
+              }
+              <ng-container
+                *ngTemplateOutlet="itemText; context: { $implicit: item, clamped: true }"
+              />
+            </button>
+            @if (item.isActionable) {
+              <div class="bell-item-actions">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="isActionDisabled(item)"
+                  (click)="onExecuteAction($event, item)"
+                >
+                  @if (executingActionId() === item.id) {
+                    <generic-spinner size="sm" />
+                  }
+                  {{ getActionLabel(item) }}
+                </generic-button>
+              </div>
+            }
+            @if (peek()?.id === item.id) {
+              <!-- Visual only: the button above already carries the full text for screen readers. -->
+              <div class="bell-peek" [class.bell-peek-above]="peek()?.above" aria-hidden="true">
+                @if (!item.isRead) {
+                  <span class="bell-dot"></span>
+                }
+                <ng-container *ngTemplateOutlet="itemText; context: { $implicit: item }" />
+              </div>
+            }
+          </li>
+        }
+      </ul>
+      @if (service.hasMore()) {
         <generic-button
           variant="ghost"
           size="sm"
           type="button"
-          [disabled]="service.unreadCount() === 0"
-          (click)="service.markAllAsRead()"
+          [disabled]="service.isLoading()"
+          (click)="loadMore()"
         >
-          {{ 'notifications.markAllRead' | t }}
+          {{ 'notifications.loadMore' | t }}
         </generic-button>
-      </header>
-
-      <app-notification-filters
-        variant="compact"
-        [filters]="service.filters()"
-        [categories]="service.categories()"
-        (filtersChange)="applyFilters($event)"
-      />
-
-      @if (service.loadError(); as message) {
-        <p class="bell-error" role="alert">{{ message | t }}</p>
       }
+    }
 
-      @if (service.isLoading() && service.notifications().length === 0) {
-        <generic-spinner [label]="'notifications.loading' | t" />
-      } @else if (visibleNotifications().length === 0) {
-        @if (isFiltered()) {
-          <generic-empty-state
-            [title]="'notifications.empty.filteredTitle' | t"
-            [description]="'notifications.empty.filteredDescription' | t"
-          />
-          <generic-button
-            class="bell-clear"
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="clearFilters()"
-          >
-            {{ 'notifications.filters.clear' | t }}
-          </generic-button>
-        } @else {
-          <generic-empty-state
-            [title]="'notifications.empty.title' | t"
-            [description]="'notifications.empty.description' | t"
-          />
-        }
-      } @else {
-        <ul class="bell-list">
-          @for (item of visibleNotifications(); track item.id) {
-            <li>
-              <button
-                genericButton
-                variant="quiet"
-                type="button"
-                class="bell-item"
-                [class.bell-item-unread]="!item.isRead"
-                (click)="openItem(item)"
-              >
-                @if (!item.isRead) {
-                  <span class="bell-dot" aria-hidden="true"></span>
-                  <span class="tpi-sr-only">{{ 'notifications.unread' | t }}</span>
-                }
-                <span class="bell-item-text">
-                  <strong class="bell-item-title">{{ itemTitle(item) }}</strong>
-                  <span class="bell-item-body">{{ item.body }}</span>
-                  <span class="bell-item-meta">
-                    @if (itemCategory(item); as category) {
-                      <span class="bell-item-category">{{ category }}</span>
-                    }
-                    <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
-                  </span>
-                </span>
-              </button>
-            </li>
-          }
-        </ul>
-        @if (service.hasMore()) {
-          <generic-button
-            variant="ghost"
-            size="sm"
-            type="button"
-            [disabled]="service.isLoading()"
-            (click)="loadMore()"
-          >
-            {{ 'notifications.loadMore' | t }}
-          </generic-button>
-        }
+    <footer class="bell-footer">
+      <generic-button variant="link" size="sm" type="button" (click)="openHistory()">
+        {{ 'notifications.bell.seeAll' | t }}
+      </generic-button>
+      <generic-button variant="link" size="sm" type="button" (click)="openPreferences()">
+        <generic-icon name="sliders" [size]="14" />
+        {{ 'notifications.bell.preferences' | t }}
+      </generic-button>
+    </footer>
+  </div>
+</generic-popover>
+
+<ng-template #itemText let-item let-clamped="clamped">
+  <span class="bell-item-text">
+    <strong class="bell-item-title" [class.bell-clamp]="clamped">{{ itemTitle(item) }}</strong>
+    <span class="bell-item-body" [class.bell-clamp]="clamped">{{ itemBody(item) }}</span>
+    <span class="bell-item-meta">
+      @if (itemCategory(item); as category) {
+        <span class="bell-item-category">{{ category }}</span>
       }
-
-      <footer class="bell-footer">
-        <generic-button variant="link" size="sm" type="button" (click)="openHistory()">
-          {{ 'notifications.bell.seeAll' | t }}
-        </generic-button>
-      </footer>
-    </section>
-  }
-</div>
+      <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
+    </span>
+  </span>
+</ng-template>

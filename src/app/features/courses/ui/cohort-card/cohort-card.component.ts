@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -23,6 +31,8 @@ import { CourseTagsComponent } from '../course-tags/course-tags.component';
 import { CourseTeamAvatarsComponent } from '../course-team-avatars/course-team-avatars.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 import { InvitationCodeChipComponent } from '../invitation-code-chip/invitation-code-chip.component';
+
+export type CohortCardView = ViewMode | 'summary';
 
 interface StatusConfig {
   /** i18n key of the status label. */
@@ -78,7 +88,7 @@ export class CohortCardComponent {
 
   readonly cohort = input.required<CourseCohortItem>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
-  readonly view = input<ViewMode>('cards');
+  readonly view = input<CohortCardView>('cards');
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
@@ -114,6 +124,21 @@ export class CohortCardComponent {
   readonly tutorsList = computed<CohortTutorInfo[]>(() =>
     extractTutorsList(this.cohort().settings, this.currentUser()),
   );
+
+  /** Whether the row shows the whole teaching team instead of just the signed-in user. */
+  readonly teamExpanded = signal(false);
+  /** Team shown while collapsed: the signed-in professor or manager, else the first one. */
+  private readonly collapsedTeam = computed<CohortTutorInfo[]>(() => {
+    const team = this.tutorsList();
+    const mine = team.filter(member => member.isCurrentUser);
+    return mine.length > 0 ? mine : team.slice(0, 1);
+  });
+  /** Team the row shows right now. */
+  readonly rowTeam = computed<CohortTutorInfo[]>(() =>
+    this.teamExpanded() ? this.tutorsList() : this.collapsedTeam(),
+  );
+  /** Teachers hidden while collapsed, offered behind "show more". */
+  readonly extraTeamCount = computed(() => this.tutorsList().length - this.collapsedTeam().length);
 
   readonly durationLabel = computed<string>(() => {
     this.i18n.lang();
@@ -161,6 +186,10 @@ export class CohortCardComponent {
     if (event.target === event.currentTarget) {
       this.onViewCohort();
     }
+  }
+
+  toggleTeam(): void {
+    this.teamExpanded.update(expanded => !expanded);
   }
 
   onViewCohort(): void {

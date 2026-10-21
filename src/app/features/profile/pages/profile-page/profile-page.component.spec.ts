@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -9,14 +9,34 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
+import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
 import { ProfilePageComponent } from './profile-page.component';
-import { type Mock, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { GenericSwitch } from '@2026-p4-fe/ui';
+
+const personalPreferencesMock = {
+  provide: PersonalPreferencesService,
+  useValue: {
+    createPreferencesResource: () => ({
+      value: () => ({
+        telegram_linked: false,
+        discord_linked: false,
+        telegram_categories: [],
+        discord_categories: [],
+      }),
+      isLoading: () => false,
+      reload: vi.fn(),
+    }),
+    getPreferences: () => of({}),
+  },
+};
 
 /** `TermsAcceptanceComponent`/`TermsHistoryComponent`/`MyTermsHistoryComponent` have their own specs. */
 function stubTermsService(): TermsService {
@@ -139,6 +159,7 @@ describe('ProfilePageComponent logout confirmation', () => {
             },
           },
         },
+        personalPreferencesMock,
       ],
     });
 
@@ -243,20 +264,20 @@ describe('ProfilePageComponent logout confirmation', () => {
     openSecurityTab();
     clickButton('Cerrar sesión');
 
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
     expect(logoutCalls).toBe(0);
 
     clickButton('Cancelar');
 
     expect(logoutCalls).toBe(0);
-    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
   it('logs out only after the confirmation', () => {
     openSecurityTab();
     clickButton('Cerrar sesión');
 
-    const dialog = host.querySelector('[role="dialog"]');
+    const dialog = host.querySelector('[role="alertdialog"]');
     if (!dialog) {
       throw new Error('confirmation dialog was not opened');
     }
@@ -389,6 +410,12 @@ describe('ProfilePageComponent upcoming terms notice', () => {
   let dismissTermsNotice: Mock<(versionCode?: string) => Observable<void>>;
   let withdrawPreAcceptance: Mock<() => Observable<void>>;
   let profileMe: Mock<() => Observable<MeResponse>>;
+  let patchClaims: Mock<(claims: unknown) => void>;
+  let termsCheck: Mock<(options?: { own?: boolean }) => void>;
+  let termsNoticePending: WritableSignal<boolean>;
+  let serverChanges: WritableSignal<number>;
+  let reloadCurrentTerms: Mock<() => void>;
+  let reloadUpcomingDoc: Mock<() => void>;
 
   const upcomingSummary = {
     versionCode: 'v2',
@@ -426,16 +453,24 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     dismissTermsNotice = vi.fn(() => of(undefined));
     withdrawPreAcceptance = vi.fn(() => of(undefined));
     profileMe = vi.fn(() => of(meResponse));
+    patchClaims = vi.fn();
+    termsCheck = vi.fn();
+    termsNoticePending = signal(true);
+    serverChanges = signal(0);
+    reloadCurrentTerms = vi.fn();
+    reloadUpcomingDoc = vi.fn();
 
     const currentResource = {
       value: (): TermsOfServiceDocument => currentDoc,
       isLoading: (): boolean => false,
       error: (): unknown => undefined,
+      reload: (): void => reloadCurrentTerms(),
     };
     const upcomingResource = {
       value: (): TermsOfServiceDocument => fullUpcomingDoc,
       isLoading: (): boolean => false,
       error: (): unknown => undefined,
+      reload: (): void => reloadUpcomingDoc(),
     };
 
     TestBed.configureTestingModule({
@@ -477,12 +512,31 @@ describe('ProfilePageComponent upcoming terms notice', () => {
           } as unknown as TermsService,
         },
         {
+          provide: TermsNoticeSyncService,
+          useValue: {
+            serverChanges,
+            isBusy: (): boolean => false,
+            check: (options?: { own?: boolean }): void => termsCheck(options),
+          },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            termsNoticePending,
+            patchClaims: (claims: unknown): void => patchClaims(claims),
+            // PermissionsService reads these; no session claims in this spec.
+            hasAnyRole: (): boolean => false,
+            isAdmin: (): boolean => false,
+          },
+        },
+        {
           provide: AuthService,
           useValue: {
             logout: (): Observable<void> => of(undefined),
             setAvatarUrl: (): void => undefined,
           },
         },
+        personalPreferencesMock,
       ],
     });
 
@@ -499,19 +553,159 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     fixture.detectChanges();
   }
 
+  /** Opens the upcoming version's text, where accepting and withdrawing live. */
+  function readUpcoming(): void {
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+  }
+
   function findButton(text: string): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(
       button => button.textContent?.trim() === text,
     );
   }
 
+  it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
+    createFixture(me);
+    openSecurityTab();
+    const meCalls = profileMe.mock.calls.length;
+
+    expect(reloadCurrentTerms).not.toHaveBeenCalled();
+
+    serverChanges.set(1);
+    fixture.detectChanges();
+
+    expect(reloadCurrentTerms).toHaveBeenCalledTimes(1);
+    // The expanded text of a relaunched code must not stay the old one.
+    expect(reloadUpcomingDoc).toHaveBeenCalledTimes(1);
+    expect(profileMe.mock.calls.length).toBeGreaterThan(meCalls);
+  });
+
+  describe('a non-blocking version in force that the caller has not acknowledged', () => {
+    const accepted = { ...me, termsVersion: 'v0' };
+
+    it('offers to mark it as seen or accept it, since nothing else clears its dot', () => {
+      createFixture(accepted);
+      openSecurityTab();
+
+      expect(host.textContent).toContain('Nueva versión vigente (v1)');
+      expect(findButton('Entendido')).toBeTruthy();
+    });
+
+    it('marks it as seen with the version code and lets the server decide the dots', () => {
+      createFixture(accepted);
+      openSecurityTab();
+
+      findButton('Entendido')?.click();
+      fixture.detectChanges();
+
+      expect(dismissTermsNotice).toHaveBeenCalledWith('v1');
+      expect(termsCheck).toHaveBeenCalledWith({ own: true });
+      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+    });
+
+    it('accepts it from the notice', () => {
+      createFixture(accepted);
+      openSecurityTab();
+      const notice = Array.from(host.querySelectorAll('generic-callout')).find(callout =>
+        callout.textContent?.includes('Nueva versión vigente (v1)'),
+      );
+
+      Array.from(notice?.querySelectorAll('button') ?? [])
+        .find(button => button.textContent?.trim() === 'Aceptar ahora')
+        ?.click();
+
+      expect(acceptTerms).toHaveBeenCalledWith('v1');
+      expect(termsCheck).toHaveBeenCalledWith({ own: true });
+    });
+
+    it('does not show up once the caller accepted that version or marked it as seen', () => {
+      createFixture({ ...me, termsVersion: 'v1' });
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+
+      TestBed.resetTestingModule();
+      createFixture({ ...accepted, termsLastSeenVersion: 'v1' });
+      openSecurityTab();
+      expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+    });
+
+    it('stays out when the version has a deadline: the grace notice covers it', () => {
+      const withDeadline = { ...currentDoc, enforcementDate: '2099-01-01T00:00:00Z' };
+      currentDoc.enforcementDate = withDeadline.enforcementDate;
+      try {
+        createFixture(accepted);
+        openSecurityTab();
+
+        expect(host.textContent).not.toContain('Nueva versión vigente (v1)');
+      } finally {
+        currentDoc.enforcementDate = null;
+      }
+    });
+  });
+
+  it('says in the title when the upcoming version takes effect', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    const title = host.querySelector('generic-callout[tone="info"]')?.textContent ?? '';
+    expect(title).toContain('Próxima versión (v2): entra en vigencia el 01/06/2026');
+    expect(title).not.toContain('aceptala antes');
+  });
+
+  it('also names the acceptance deadline when it differs from the effective date', () => {
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-07-15T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+
+      expect(host.textContent).toContain(
+        'Próxima versión (v2): vigente desde el 01/06/2026 · aceptala antes del 15/07/2026',
+      );
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
+  it('keeps the plain title when the deadline falls on the effective date', () => {
+    currentDoc.upcoming = { ...upcomingSummary, enforcementDate: '2026-06-01T00:00:00Z' };
+    try {
+      createFixture(me);
+      openSecurityTab();
+
+      expect(host.textContent).toContain('Próxima versión (v2): entra en vigencia el 01/06/2026');
+      expect(host.textContent).not.toContain('aceptala antes');
+    } finally {
+      currentDoc.upcoming = upcomingSummary;
+    }
+  });
+
+  it('keeps the change summary out of the banner until the caller taps "Leer"', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(host.textContent).not.toContain('Resumen de la próxima versión.');
+
+    findButton('Leer')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.upcoming-summary')?.textContent).toContain(
+      'Resumen de la próxima versión.',
+    );
+  });
+
   it('shows read/accept/dismiss actions for the upcoming version', () => {
     createFixture(me);
     openSecurityTab();
 
     expect(findButton('Leer')).toBeTruthy();
-    expect(findButton('Aceptar ahora')).toBeTruthy();
     expect(findButton('Ignorar por ahora')).toBeTruthy();
+    // Accepting sits with the text, so it only shows once the caller opens it.
+    expect(findButton('Aceptar ahora')).toBeFalsy();
+
+    readUpcoming();
+
+    expect(findButton('Aceptar ahora')).toBeTruthy();
   });
 
   it('expands the full text of the upcoming version, for the caller\'s own role, on "Leer"', () => {
@@ -524,9 +718,39 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Texto completo de la próxima versión.');
   });
 
+  it('folds the text away after accepting, like tapping "Ocultar"', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+    expect(host.querySelector('.upcoming-text')).not.toBeNull();
+
+    findButton('Aceptar ahora')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.upcoming-text')).toBeNull();
+    expect(host.querySelector('.upcoming-summary')).toBeNull();
+  });
+
+  it('folds the text away after withdrawing an early acceptance', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+    readUpcoming();
+    expect(host.querySelector('.upcoming-text')).not.toBeNull();
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.trim() === 'Retirar mi aceptación')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.upcoming-text')).toBeNull();
+  });
+
   it('accepts the upcoming version ahead of time and refreshes /me', () => {
     createFixture(me);
     openSecurityTab();
+    readUpcoming();
     const callsBeforeAccepting = profileMe.mock.calls.length;
 
     findButton('Aceptar ahora')?.click();
@@ -555,6 +779,104 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(findButton('Ignorar por ahora')).toBeFalsy();
   });
 
+  it('still lets the caller read and accept the upcoming version after dismissing it', () => {
+    createFixture({ ...me, termsLastSeenVersion: 'v2' });
+    openSecurityTab();
+
+    expect(findButton('Leer')).toBeTruthy();
+    expect(findButton('Ignorar por ahora')).toBeFalsy();
+
+    readUpcoming();
+
+    expect(findButton('Aceptar ahora')).toBeTruthy();
+
+    findButton('Aceptar ahora')?.click();
+    fixture.detectChanges();
+
+    expect(acceptTerms).toHaveBeenCalledWith('v2');
+  });
+
+  // The server knows what else is still pending, so the dots follow its answer instead of being forced.
+  it('lets the server decide the dots after the notice is dismissed', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    findButton('Ignorar por ahora')?.click();
+
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
+    expect(patchClaims).not.toHaveBeenCalledWith({ newerTermsAvailable: false });
+  });
+
+  it('lets the server decide the dots after the upcoming version is accepted', () => {
+    createFixture(me);
+    openSecurityTab();
+    readUpcoming();
+
+    findButton('Aceptar ahora')?.click();
+
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
+    expect(patchClaims).not.toHaveBeenCalledWith({ newerTermsAvailable: false });
+  });
+
+  it('lets the server decide the dots after an early acceptance is withdrawn', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+    readUpcoming();
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+      .find(button => button.textContent?.trim() === 'Retirar mi aceptación')
+      ?.click();
+
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
+  });
+
+  it('tells assistive technology about the news through the security tab itself', () => {
+    createFixture(me);
+    openSecurityTab();
+    fixture.detectChanges();
+
+    const tab = host.querySelector('[data-tab-id="security"]');
+    const hint = host.querySelector('#profile-terms-news');
+    expect(hint?.textContent).toContain('Hay novedades en los Términos y Condiciones');
+    expect(tab?.getAttribute('aria-describedby')).toBe('profile-terms-news');
+
+    termsNoticePending.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('#profile-terms-news')).toBeNull();
+    expect(host.querySelector('[data-tab-id="security"]')?.hasAttribute('aria-describedby')).toBe(
+      false,
+    );
+  });
+
+  it('flags the security tab and the terms card while a notice is pending, and only then', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    expect(host.querySelector('generic-tabs.terms-pending')).not.toBeNull();
+    expect(host.querySelector('#profile-terms-title app-notice-dot')).not.toBeNull();
+
+    termsNoticePending.set(false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-tabs.terms-pending')).toBeNull();
+    expect(host.querySelector('#profile-terms-title app-notice-dot')).toBeNull();
+  });
+
+  it('keeps the withdraw-acceptance button inside the current terms disclosure', () => {
+    createFixture(me);
+    openSecurityTab();
+
+    const widget = host.querySelector('app-terms-acceptance');
+    const revoke = Array.from(widget?.querySelectorAll('generic-disclosure button') ?? []).find(
+      button => button.textContent?.trim() === 'Retirar mi aceptación',
+    );
+
+    expect(revoke).toBeTruthy();
+  });
+
   it('shows "already accepted" with a Leer button and a withdraw button once accepted', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();
@@ -575,12 +897,37 @@ describe('ProfilePageComponent upcoming terms notice', () => {
     expect(host.textContent).toContain('Texto completo de la próxima versión.');
   });
 
-  it('withdraws the early acceptance and refreshes /me without ending the session', () => {
+  it('keeps the early acceptance when the withdraw confirmation is cancelled', () => {
     createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
     openSecurityTab();
+    readUpcoming();
+
+    findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+    const cancel = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(button => button.textContent?.trim() === 'Cancelar');
+    cancel?.click();
+    fixture.detectChanges();
+
+    expect(cancel).toBeTruthy();
+    expect(withdrawPreAcceptance).not.toHaveBeenCalled();
+  });
+
+  it('withdraws the early acceptance after confirming, refreshing /me without ending the session', () => {
+    createFixture({ ...me, preAcceptedTermsVersion: 'v2' });
+    openSecurityTab();
+    readUpcoming();
     const callsBeforeWithdrawing = profileMe.mock.calls.length;
 
     findButton('Retirar mi aceptación')?.click();
+    fixture.detectChanges();
+    expect(withdrawPreAcceptance).not.toHaveBeenCalled();
+
+    const confirm = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+    ).find(button => button.textContent?.trim() === 'Retirar mi aceptación');
+    confirm?.click();
     fixture.detectChanges();
 
     expect(withdrawPreAcceptance).toHaveBeenCalled();
@@ -593,6 +940,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
   let fixture: ComponentFixture<ProfilePageComponent>;
   let host: HTMLElement;
   let dismissCancelledTermsNotice: Mock<(versionCode: string) => Observable<void>>;
+  let termsCheck: Mock<(options?: { own?: boolean }) => void>;
 
   function findButton(text: string): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(
@@ -604,6 +952,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
     meResponse: MeResponse,
     options: { dismissFails?: boolean; current?: TermsOfServiceDocument } = {},
   ): void {
+    termsCheck = vi.fn();
     dismissCancelledTermsNotice = vi.fn(() =>
       options.dismissFails ? throwError(() => new Error('boom')) : of(undefined),
     );
@@ -650,12 +999,21 @@ describe('ProfilePageComponent cancelled launch notice', () => {
           } as unknown as TermsService,
         },
         {
+          provide: TermsNoticeSyncService,
+          useValue: {
+            serverChanges: signal(0),
+            isBusy: (): boolean => false,
+            check: (options?: { own?: boolean }): void => termsCheck(options),
+          },
+        },
+        {
           provide: AuthService,
           useValue: {
             logout: (): Observable<void> => of(undefined),
             setAvatarUrl: (): void => undefined,
           },
         },
+        personalPreferencesMock,
       ],
     });
 
@@ -695,6 +1053,26 @@ describe('ProfilePageComponent cancelled launch notice', () => {
 
     expect(dismissCancelledTermsNotice).toHaveBeenCalledWith('v2');
     expect(host.textContent).not.toContain('Lanzamiento cancelado');
+  });
+
+  it('asks the server for the flag again after acknowledging, so the dots can go out', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+    expect(termsCheck).not.toHaveBeenCalled();
+
+    findButton('Entendido')?.click();
+
+    expect(termsCheck).toHaveBeenCalledTimes(1);
+    expect(termsCheck).toHaveBeenCalledWith({ own: true });
+  });
+
+  it('keeps "Entendido" on the left, next to the notice', () => {
+    createFixture({ ...me, cancelledTermsVersion: 'v2', currentTermsVersion: 'v1' });
+    openSecurityTab();
+
+    const row = findButton('Entendido')?.closest('.row');
+    expect(row?.classList.contains('start')).toBe(true);
+    expect(row?.classList.contains('end')).toBe(false);
   });
 
   it('keeps the notice and shows an error when dismissing fails', () => {

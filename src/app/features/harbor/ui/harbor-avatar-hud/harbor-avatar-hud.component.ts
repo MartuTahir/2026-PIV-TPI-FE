@@ -278,12 +278,11 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
         <generic-button
           variant="ghost"
           size="sm"
-          [iconOnly]="true"
           [ariaLabel]="'courses.harbor.hud.closeAria' | t"
           [attr.title]="'courses.harbor.hud.closeAria' | t"
           (click)="closed.emit()"
         >
-          <span aria-hidden="true">✕</span>
+          {{ 'common.actions.close' | t }}
         </generic-button>
       </div>
     </header>

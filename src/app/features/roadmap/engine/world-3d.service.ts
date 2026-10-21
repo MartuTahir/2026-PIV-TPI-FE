@@ -236,6 +236,10 @@ const SPACE_SCALE: Record<string, number> = {
   [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
   [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
   [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  // Castle and market come from free packs and are far from the hexagon pack's size: the rocket is
+  // ~24u raw and the lander ~1.2u tall, so each one gets its own factor (castle adds its 1.5x)
+  [`${SPACE}/rocket_ship.glb`]: 0.09,
+  [`${SPACE}/lander_a.glb`]: 0.8,
   [`${SPACE}/rover_1.glb`]: 0.174,
   [`${SPACE}/round_rover_1.glb`]: 0.155,
   [`${SPACE}/pickup_crate_1.glb`]: 0.45,
@@ -436,16 +440,21 @@ const MENTOR_PROP_MODELS: Record<
     at: [0, 0, 0],
     turn: [0, 0, 0],
   },
-  parrot: {
-    file: `${PIRATE}/bird.glb`,
-    hand: false,
-    share: 0.2,
-    at: [-0.17, 0.74, 0],
-    turn: [0, 0, 0],
-  },
 };
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Transform of the open spellbook so pages face upwards in the librarian's hand. */
+const LIBRARIAN_BOOK_SCALE = 0.7;
+const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI, 0, -Math.PI / 2];
+
+/** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
+const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
+  'upperarm.l': [0.7199, -0.0757, -0.0795, 0.6853],
+  'lowerarm.l': [0, 0, -0.1098, 0.994],
+  'wrist.l': [0, 0, 0.027, 0.9996],
+  'hand.l': [0, 0, 0, 1],
+};
 /** Animations of the student's avatar rig, shared by the librarian. */
 const ADVENTURER_CLIPS = [
   '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
@@ -2471,6 +2480,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
@@ -2926,9 +2936,54 @@ export class World3dService {
 
   /** Toggles first/third person / free camera (hides the body in first). */
   toggleView(): View {
-    const view = this.camController?.toggleView() ?? 'free';
-    this.charController?.setViewFirst(view === 'first');
-    return view;
+    const next = this.camController?.toggleView() ?? 'free';
+    return this.setView(next);
+  }
+
+  /** Sets a specific camera view: first, third, or free (hides the body in first). */
+  setView(view: View): View {
+    const active = this.camController?.setView(view) ?? 'free';
+    this.charController?.setViewFirst(active === 'first');
+    return active;
+  }
+
+  /** Current character position, orientation, and camera yaw. */
+  characterPose(): { x: number; z: number; rotY: number; camYaw: number } | null {
+    const char = this.charController?.char;
+    if (!char) return null;
+    return {
+      x: char.position.x,
+      z: char.position.z,
+      rotY: char.rotation.y,
+      camYaw: this.camController?.yaw ?? 0,
+    };
+  }
+
+  /**
+   * Places the character at a specific position if the tile is walkable, and immediately
+   * aligns the camera without swoop/interpolation from spawn.
+   */
+  placeCharacter(x: number, z: number, rotY: number, camYaw?: number): boolean {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return false;
+    if (!this.walk.has(ctl.hexAt(x, z))) return false;
+
+    ctl.clearTarget();
+    char.position.set(x, 0, z);
+    char.rotation.y = rotY;
+
+    if (this.guideIndicator?.group.visible) {
+      this.guideIndicator.group.position.set(x, 0.05, z);
+    }
+
+    if (this.camController) {
+      if (typeof camYaw === 'number') {
+        this.camController.yaw = camYaw;
+      }
+      this.camController.snapTo(char);
+    }
+    return true;
   }
 
   /**
@@ -3308,10 +3363,48 @@ export class World3dService {
         ? build.baseHeight
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
     const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
-    if (book && leftHand) leftHand.add(book);
+    if (book && leftHand) {
+      book.scale.setScalar(LIBRARIAN_BOOK_SCALE);
+      book.position.set(...LIBRARIAN_BOOK_POS);
+      book.rotation.set(...LIBRARIAN_BOOK_ROT);
+      leftHand.add(book);
+    }
     await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    return [g, clipSets.flat()];
+    const preparedClips = this.prepareLibrarianClips(clipSets.flat());
+    return [g, preparedClips];
+  }
+
+  /**
+   * Adapts the general adventurer rig clips for the librarian: pins the left arm bones
+   * into a forward reading pose holding the spellbook while preserving locomotion, idle body
+   * breathing and head/torso movement.
+   */
+  private prepareLibrarianClips(clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
+    return clips.map(clip => {
+      const cloned = clip.clone();
+      cloned.tracks = cloned.tracks.map(track => {
+        const trackNameLower = track.name.toLowerCase();
+        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) => {
+          const dotless = bone.replace('.', '');
+          return (
+            (trackNameLower.startsWith(bone) || trackNameLower.startsWith(dotless)) &&
+            trackNameLower.endsWith('quaternion')
+          );
+        });
+        if (!boneMatch) return track;
+        const [, quat] = boneMatch;
+        const newTrack = track.clone();
+        for (let i = 0; i < newTrack.values.length; i += 4) {
+          newTrack.values[i] = quat[0];
+          newTrack.values[i + 1] = quat[1];
+          newTrack.values[i + 2] = quat[2];
+          newTrack.values[i + 3] = quat[3];
+        }
+        return newTrack;
+      });
+      return cloned;
+    });
   }
 
   /** First part of a model whose lower-cased name matches (bones, hand slots...). */
@@ -3324,9 +3417,9 @@ export class World3dService {
   }
 
   /**
-   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand and a
-   * parrot on the right shoulder). The pirate kit has another scale than the avatar's, so each
-   * prop is sized as a share of the guide's height, measured before the guide is scaled.
+   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand). The
+   * pirate kit has another scale than the avatar's, so each prop is sized as a share of the
+   * guide's height, measured before the guide is scaled.
    * @param g the guide, still unscaled
    * @param height the guide's height in its own units
    * @param props props of the biome

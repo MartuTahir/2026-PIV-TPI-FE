@@ -187,26 +187,15 @@ generic-title[tabindex='-1'] {
   }
 }
 
-/* Every library tab list spans its container and keeps its tabs centred, as in the redesign mock:
+/* Every library tab list spans its container and centres tabs when they fit:
    inside a flex parent the host would shrink to its tabs, and the rule under them would stop at the
-   last tab instead of running the full width. */
+   last tab instead of running the full width. Safe alignment keeps overflowing tabs reachable. */
 generic-tabs {
   width: 100%;
 }
 
 generic-tabs .tpi-tabs {
-  justify-content: center;
-}
-
-/* Breadcrumb separators: the library draws a "/" glyph; swap it for a down chevron. */
-.tpi-campus-breadcrumb .tpi-sep {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  font-size: 0;
-  background-color: currentcolor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  justify-content: safe center;
 }
 
 /* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets

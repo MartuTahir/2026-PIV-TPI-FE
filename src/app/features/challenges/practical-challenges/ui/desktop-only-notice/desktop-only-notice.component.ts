@@ -13,7 +13,7 @@ import { TPipe } from '../../../../../core/i18n';
   selector: 'app-desktop-only-notice',
   imports: [GenericCallout, TPipe],
   template: `
-    <generic-callout tone="red" [title]="'desktopOnly.title' | t">
+    <generic-callout tone="danger" [title]="'desktopOnly.title' | t">
       <p>{{ 'desktopOnly.line1' | t }}</p>
       <p>{{ 'desktopOnly.line2' | t }}</p>
     </generic-callout>

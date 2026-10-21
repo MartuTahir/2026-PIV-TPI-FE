@@ -27,12 +27,14 @@
     @default {
       <div class="state">
         <h1 class="state-title">{{ 'sokoban.title' | t }}</h1>
+        <generic-page-loading
+          [title]="'sokoban.loading' | t"
+          [level]="2"
+          [loading]="store.phase() === 'loading'"
+        />
         @switch (store.phase()) {
           @case ('loading') {
-            <div class="loading" role="status">
-              <generic-spinner [label]="'sokoban.loading' | t" />
-              <p>{{ 'sokoban.loading' | t }}</p>
-            </div>
+            <!-- The page loading above covers the first load. -->
           }
           @case ('not-configured') {
             <generic-empty-state
@@ -64,29 +66,20 @@
     (cancelled)="store.cancelGate()"
   />
 
-  <generic-modal
+  <!--
+    The kit confirmation closes on confirm; the reset then runs with every move locked and a
+    failure shows in the action error callout over the board. The store never opens it while busy.
+  -->
+  <generic-confirm-modal
+    destructive
     [open]="store.resetConfirmOpen()"
     (openChange)="onResetOpenChange($event)"
-    tone="danger"
-    size="sm"
     [title]="'sokoban.resetConfirm.title' | t"
-    [closeLabel]="'sokoban.resetConfirm.close' | t"
-  >
-    <p class="confirm-body">{{ 'sokoban.resetConfirm.body' | t }}</p>
-    <div footer class="confirm-actions">
-      <generic-button variant="secondary" size="md" cdkFocusInitial (click)="store.cancelReset()">
-        {{ 'sokoban.resetConfirm.cancel' | t }}
-      </generic-button>
-      <generic-button
-        variant="danger"
-        size="md"
-        [disabled]="store.busy()"
-        (click)="store.confirmReset()"
-      >
-        {{ 'sokoban.resetConfirm.confirm' | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
+    [message]="'sokoban.resetConfirm.body' | t"
+    [confirmLabel]="'sokoban.resetConfirm.confirm' | t"
+    [cancelLabel]="'sokoban.resetConfirm.cancel' | t"
+    (confirmed)="store.confirmReset()"
+  />
 
   @if (store.justSolved()) {
     <app-sokoban-confetti />

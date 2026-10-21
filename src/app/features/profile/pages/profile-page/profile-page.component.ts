@@ -6,6 +6,7 @@ import {
   Injector,
   WritableSignal,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -23,14 +24,14 @@ import {
   AppearanceName,
   AppearanceService,
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericModal,
+  GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
@@ -46,11 +47,12 @@ import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
-import { NAVIGATION_BY_ROLE, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { NoticeDotComponent } from '../../../../core/ui/notice-dot/notice-dot.component';
 import {
   DESCRIPTION_MAX_LENGTH,
   UpdateProfileDetailsRequest,
@@ -82,14 +84,17 @@ import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profi
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
 import { TotpPanelComponent } from '../../ui/totp-card/totp-panel.component';
+import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trusted-devices-panel.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
 import { TermsAcceptanceComponent } from '../../../auth/ui/terms-acceptance/terms-acceptance.component';
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
+import { PersonalNotificationPreferencesComponent } from '../../../notifications/ui/personal-notification-preferences/personal-notification-preferences.component';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -124,13 +129,14 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericModal,
+    GenericPageLoading,
     GenericSegmented,
     GenericSpinner,
     GenericSwitch,
@@ -142,6 +148,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     GoogleAccountPanelComponent,
     SecondaryEmailPanelComponent,
     TotpPanelComponent,
+    TrustedDevicesPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
@@ -153,8 +160,10 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsAcceptanceComponent,
     TermsHistoryComponent,
     MyTermsHistoryComponent,
+    NoticeDotComponent,
     BannerCropDialogComponent,
     ChangePasswordFormComponent,
+    PersonalNotificationPreferencesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-page.component.html',
@@ -217,6 +226,10 @@ export class ProfilePageComponent {
   protected readonly bannerDraft = signal<File | null>(null);
 
   private readonly termsService = inject(TermsService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
+  /** A newer terms version is waiting: dots on the security tab and on the terms card. */
+  protected readonly termsPending = this.tokenStore.termsNoticePending;
   /** Drives the "Próxima versión" row and the shared widget's role section (DEC-T11). */
   protected readonly currentTermsResource = this.termsService.currentTermsResource();
   protected readonly upcomingTerms = computed(() => this.currentTermsResource.value()?.upcoming);
@@ -240,6 +253,24 @@ export class ProfilePageComponent {
     return current;
   });
   protected readonly currentGraceAccepting = signal(false);
+
+  /**
+   * The ACTIVE version when it carries no deadline (so it never blocks), the caller accepted an
+   * older one and has not marked this one as seen. Nothing else in the profile lets the caller
+   * clear that notice, so it gets its own callout; with a deadline the grace callout above applies.
+   */
+  protected readonly currentUnacknowledged = computed(() => {
+    const current = this.currentTermsResource.value();
+    const me = this.me();
+    if (!current || !me?.termsVersion || me.termsReacceptanceRequired) return null;
+    if (current.enforcementDate != null) return null;
+    if (me.termsVersion === current.versionCode) return null;
+    if (me.termsLastSeenVersion === current.versionCode) return null;
+    return current;
+  });
+  protected readonly currentNoticeDismissing = signal(false);
+  protected readonly currentNoticeAccepting = signal(false);
+  protected readonly currentNoticeError = signal<string | null>(null);
   protected readonly currentGraceError = signal<string | null>(null);
 
   /**
@@ -277,6 +308,8 @@ export class ProfilePageComponent {
     return !!upcoming && this.me()?.termsLastSeenVersion === upcoming.versionCode;
   });
   protected readonly upcomingWithdrawing = signal(false);
+  /** Open while the user confirms withdrawing the early acceptance. */
+  protected readonly withdrawConfirmOpen = signal(false);
   protected readonly upcomingActionError = signal<string | null>(null);
 
   protected readonly revokeConfirmOpen = signal(false);
@@ -291,6 +324,9 @@ export class ProfilePageComponent {
   protected readonly accessHistoryVisible = false;
   /** Bound to the access history panel's own `open` model; "View history" expands it. */
   protected readonly historyPanelOpen = signal(false);
+  private readonly tabsHost = viewChild<unknown, ElementRef<HTMLElement>>('tabsHost', {
+    read: ElementRef,
+  });
   private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
     read: ElementRef,
   });
@@ -311,15 +347,6 @@ export class ProfilePageComponent {
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
     ];
   });
-
-  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'profile', label: this.i18n.t('navbar.account.profile') }];
-  });
-
-  protected readonly activeTabLabel = computed(
-    () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
-  );
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -347,6 +374,32 @@ export class ProfilePageComponent {
     }
 
     this.loadNotificationPreferences();
+
+    // The dot on the security tab is drawn by CSS, which a screen reader does not announce: the
+    // tab points to a visually hidden sentence for as long as there is news.
+    afterRenderEffect(() => {
+      const pending = this.termsPending();
+      this.tabs();
+      const button = this.tabsHost()?.nativeElement.querySelector('[data-tab-id="security"]');
+      if (!button) return;
+      if (pending) button.setAttribute('aria-describedby', 'profile-terms-news');
+      else button.removeAttribute('aria-describedby');
+    });
+
+    // The shell noticed the terms changed on the server (a version was scheduled or pulled back):
+    // read the upcoming version and the caller's own flags again instead of asking for a reload.
+    let seenServerChanges = this.termsSync.serverChanges();
+    effect(() => {
+      const changes = this.termsSync.serverChanges();
+      if (changes === seenServerChanges) return;
+      seenServerChanges = changes;
+      untracked(() => {
+        this.currentTermsResource.reload();
+        // An expanded upcoming text is keyed by its code, which a relaunch keeps: read it again.
+        this.upcomingDocResource.reload();
+        this.refreshMe();
+      });
+    });
 
     // An unsaved accent preview must not outlive the appearance tab or the page.
     effect(() => {
@@ -493,13 +546,6 @@ export class ProfilePageComponent {
         this.enrollments.set(enrollments);
         this.enrollmentsLoading.set(false);
       });
-  }
-
-  /** The breadcrumb's home is the first destination of the role (its home in the shell). */
-  protected goHome(): void {
-    const current = this.me()?.role;
-    const role = primaryRole(current ? [current] : []);
-    void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
   }
 
   /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */
@@ -702,11 +748,49 @@ export class ProfilePageComponent {
       this.upcomingAccepting,
       this.upcomingActionError,
       'profile.terms.upcomingAcceptFailed',
-      () => this.refreshMe(),
+      () => {
+        // Other notices may still be waiting: the server decides whether the dots go out.
+        this.termsSync.check({ own: true });
+        // Done reading: fold the text away so the page does not stay stretched.
+        this.readingUpcoming.set(false);
+        this.refreshMe();
+      },
     );
   }
 
   /** Accepts the currently ACTIVE version early, before its grace period's deadline. */
+  /** "Entendido" on a non-blocking ACTIVE version: marks it as seen without accepting it. */
+  protected dismissCurrentNotice(): void {
+    const current = this.currentUnacknowledged();
+    if (!current || this.currentNoticeDismissing()) return;
+    this.runTermsAction(
+      this.termsService.dismissTermsNotice(current.versionCode),
+      this.currentNoticeDismissing,
+      this.currentNoticeError,
+      'profile.terms.currentNoticeFailed',
+      () => {
+        this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
+        this.termsSync.check({ own: true });
+      },
+    );
+  }
+
+  /** Accepts a non-blocking ACTIVE version the caller had not accepted. */
+  protected acceptCurrentNotice(): void {
+    const current = this.currentUnacknowledged();
+    if (!current || this.currentNoticeAccepting()) return;
+    this.runTermsAction(
+      this.termsService.acceptTerms(current.versionCode),
+      this.currentNoticeAccepting,
+      this.currentNoticeError,
+      'profile.terms.currentNoticeFailed',
+      () => {
+        this.termsSync.check({ own: true });
+        this.refreshMe();
+      },
+    );
+  }
+
   protected acceptCurrentGrace(): void {
     const current = this.currentGracePending();
     if (!current || this.currentGraceAccepting()) return;
@@ -715,7 +799,10 @@ export class ProfilePageComponent {
       this.currentGraceAccepting,
       this.currentGraceError,
       'profile.terms.graceAcceptFailed',
-      () => this.refreshMe(),
+      () => {
+        this.termsSync.check({ own: true });
+        this.refreshMe();
+      },
     );
   }
 
@@ -728,7 +815,11 @@ export class ProfilePageComponent {
       this.cancelledNoticeDismissing,
       this.cancelledNoticeError,
       'profile.terms.cancelledNoticeDismissFailed',
-      () => this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me)),
+      () => {
+        this.me.update(me => (me ? { ...me, cancelledTermsVersion: null } : me));
+        // The dots follow the server's flag: it drops now, unless other news is still waiting.
+        this.termsSync.check({ own: true });
+      },
     );
   }
 
@@ -744,9 +835,16 @@ export class ProfilePageComponent {
       () => {
         // Same value the backend just stored, without waiting for another GET /me.
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: upcoming.versionCode } : me));
+        this.termsSync.check({ own: true });
         this.readingUpcoming.set(false);
       },
     );
+  }
+
+  /** Asks before withdrawing the early acceptance, which the user has to give again later. */
+  protected requestWithdrawUpcoming(): void {
+    if (this.upcomingWithdrawing()) return;
+    this.withdrawConfirmOpen.set(true);
   }
 
   /** Withdraws an early acceptance of the upcoming version (DEC-T01), without ending the session. */
@@ -757,7 +855,12 @@ export class ProfilePageComponent {
       this.upcomingWithdrawing,
       this.upcomingActionError,
       'profile.terms.upcomingWithdrawFailed',
-      () => this.refreshMe(),
+      () => {
+        // Withdrawing makes the version news again unless the caller had also dismissed it.
+        this.termsSync.check({ own: true });
+        this.readingUpcoming.set(false);
+        this.refreshMe();
+      },
     );
   }
 
@@ -836,10 +939,6 @@ export class ProfilePageComponent {
 
   protected requestLogout(): void {
     this.logoutConfirmOpen.set(true);
-  }
-
-  protected cancelLogout(): void {
-    this.logoutConfirmOpen.set(false);
   }
 
   /** Closes the confirm dialog and ends the session. */

@@ -32,12 +32,16 @@ import {
   type Roadmap,
   type UnlockedNodeDetail,
 } from '../../data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import {
+  consumeReturnPosition,
+  saveReturnPosition,
+} from '../../data-access/roadmap/return-position';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   prerequisitesOf,
   sectionLockState,
@@ -124,6 +128,15 @@ import {
 
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
+
+const CAMERA_KEYS: Record<string, View> = {
+  Digit1: 'first',
+  Numpad1: 'first',
+  Digit2: 'third',
+  Numpad2: 'third',
+  Digit3: 'free',
+  Numpad3: 'free',
+};
 
 @Component({
   selector: 'app-hex-world-page',
@@ -255,11 +268,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const byNpc = !!this.layout?.annexesByNpc;
     // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
     // elsewhere those are chests too
-    const loose = new Set(
-      (this.layout?.modules ?? [])
+    const loose = new Set([
+      ...(this.layout?.modules ?? [])
         .filter(m => byNpc && !m.moduleId.startsWith('__') && !m.challenge)
         .map(m => m.moduleId),
-    );
+      // A unit without challenges has no tower, so no keeper: its chests are the librarian's too.
+      ...(this.layout?.attachments ?? [])
+        .filter(x => byNpc && isContentStretch(x.moduleId))
+        .map(x => x.moduleId),
+    ]);
     const all = this.annexesOf();
     const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
     return {
@@ -340,9 +357,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly nodeDetail = rxResource({
     params: () => {
-      // Students only: the detail endpoint is gated by progress and 403s for a teacher preview.
+      // Staff read it too (backend #205): the teacher preview sees the same detail and material as
+      // the student, with no enrolment or unlock. An older backend answers 403: the panel then
+      // falls back to what the roadmap knows.
       const nodeId = this.detailNodeId();
-      return this.isStudentSession() && nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -478,9 +497,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly unitContent = rxResource({
     params: () =>
       this.aid() && this.activeUnitId()
-        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId() }
+        ? {
+            courseCohortId: this.aid(),
+            sectionId: this.activeUnitId(),
+            // The group the student chose, not the backend's default: that one only shows up once
+            // the roadmap arrives, and following it would read the unit twice (T-33.1).
+            groupId: this.store.chosenGroupId() ?? undefined,
+          }
         : undefined,
-    stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
+    stream: ({ params }) =>
+      loadUnitContent(this.port, params.courseCohortId, params.sectionId, params.groupId),
   });
 
   /**
@@ -519,6 +545,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
   // `read` is required: a template ref on a component host resolves to the instance, not the node.
   protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
+  /** Same pair for the unit's node list: Enter or Esc closes it (T-05.4). */
+  protected readonly contentsPanel = viewChild<ElementRef<HTMLElement>>('contentsPanel');
+  private readonly contentsToggle = viewChild('contentsToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
@@ -619,20 +648,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
-  readonly view = signal<View>('free');
+  readonly view = signal<View>(this.theme.cameraView());
+
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    const camera = this.i18n.t(
-      this.view() === 'third'
-        ? 'hexWorld.camThird'
-        : this.view() === 'first'
-          ? 'hexWorld.camFirst'
-          : 'hexWorld.camFree',
-    );
+    const view = this.view();
     const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
     const items: GenericMenuItem[] = [
-      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      {
+        id: 'camera:first',
+        label: `${view === 'first' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam1Title')}`,
+      },
+      {
+        id: 'camera:third',
+        label: `${view === 'third' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam2Title')}`,
+      },
+      {
+        id: 'camera:free',
+        label: `${view === 'free' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam3Title')}`,
+      },
       { id: 'effects', label: `✨ ${effects}` },
     ];
     if (this.avatarName()) {
@@ -646,7 +681,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected onSetting(item: GenericMenuItem): void {
-    if (item.id === 'camera') this.toggleView();
+    if (item.id.startsWith('camera:')) {
+      const view = item.id.slice('camera:'.length) as View;
+      this.setView(view);
+    }
     if (item.id === 'effects') this.toggleEffects();
   }
 
@@ -809,6 +847,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       id = '';
     }
     const found = await this.findSection(id, sectionId);
+    // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
+    if (found === 'group-picker') return;
     if (!found) {
       this.missing.set(true);
       return;
@@ -881,6 +921,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       )
       .then(() => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.setView(this.theme.cameraView());
+        const savedPos = consumeReturnPosition(id, u.id);
+        if (savedPos) {
+          this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);
+        }
         this.loading.set(false);
         this.worldReady.set(true);
       })
@@ -894,9 +939,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     window.location.reload();
   }
 
+  /** Switches to a specific camera view and saves preference. */
+  setCameraView(nextView: View): void {
+    this.setView(nextView);
+  }
+
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
-    this.view.set(this.world3d.toggleView());
+    const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
+    this.view.set(next);
+    this.theme.setCameraView(next);
+  }
+
+  /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
+  protected setView(view: View): void {
+    const active = this.world3d.setView ? this.world3d.setView(view) : view;
+    this.view.set(active);
+    this.theme.setCameraView(active);
   }
 
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
@@ -908,8 +967,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
+      return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
@@ -917,22 +978,60 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (e.key === 'Escape') this.closeTalk();
       return;
     }
-    // Escape closes the topmost layer first: talk, then the inventory panel,
-    // then the shop. Guarded by state (not `return` unconditionally) so a
-    // closed layer falls through to the next one instead of swallowing the key.
+    // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
+    // layer and the HUD), then the inventory panel, contents, challenge, reading. Guarded by state
+    // (not `return` unconditionally) so a closed layer falls through to the next one instead of
+    // swallowing the key.
+    if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
+      return;
+    }
     if (e.key === 'Escape' && this.inventoryOpen()) {
       this.closeInventory();
       e.preventDefault();
       return;
     }
+    if (e.key === 'Escape' && this.contentsOpen()) {
+      this.contentsOpen.set(false);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.challenge()) {
+      this.challenge.set(null);
+      e.preventDefault();
+      return;
+    }
     // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
-    if (e.key === 'Escape' && this.reading()) {
+    // Enter does the same when the focus is not on one of its controls (Finalizar, Releer).
+    if (this.reading() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
       const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
       // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
       if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Enter with the market ahead opens the shop interior, whatever HUD panel sits behind it
+    // (the contents panel stays open by default); the shop overlays it.
+    if (
+      e.key === 'Enter' &&
+      !onControl &&
+      !this.inShop() &&
+      this.nearMarket() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.enterShop();
+      return;
+    }
+    // Same for the challenge panel: Esc leaves it, and so does Enter unless a control inside it
+    // has the focus (an answer option must keep its own Enter).
+    if (this.challenge() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
+      e.preventDefault();
+      this.challenge.set(null);
       return;
     }
     if (
@@ -944,22 +1043,39 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     ) {
       e.preventDefault();
       this.openTalk();
-    } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
-      this.toggleView();
-    } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
-      this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+      (e.key === 'v' || e.key === 'V') &&
       !this.inShop() &&
-      this.nearMarket() &&
-      !this.reading() &&
-      !this.challenge()
+      !(e.ctrlKey || e.metaKey || e.altKey)
+    ) {
+      this.toggleView();
+    } else {
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
+      const camView = CAMERA_KEYS[e.code];
+      if (camView && !this.inShop() && !this.reading() && !this.challenge() && !hasModifier) {
+        this.setCameraView(camView);
+      } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
+        this.toggleEffects();
+      } else if (
+        (e.key === 'e' || e.key === 'E') &&
+        !this.inShop() &&
+        this.nearMarket() &&
+        !this.reading() &&
+        !this.challenge()
+      ) {
+        e.preventDefault();
+        this.enterShop();
+      }
+    }
+    // Last, so Enter keeps its world actions (Market) and only leaves the unit's node list when
+    // nothing else took the key. A control inside the list keeps its own Enter (HU-14, T-14.3).
+    if (
+      !e.defaultPrevented &&
+      (e.key === 'Escape' || (e.key === 'Enter' && !onControl)) &&
+      this.contentsOpen()
     ) {
       e.preventDefault();
-      this.enterShop();
-    } else if (e.key === 'Escape' && this.inShop()) {
-      e.preventDefault();
-      this.closeShop();
+      this.closeContents();
     }
   }
 
@@ -970,12 +1086,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (hadFocus) this.focusInventoryToggle();
   }
 
+  /** Closes the unit's node list, returning the focus to its toggle only if the list had it. */
+  protected closeContents(): void {
+    const hadFocus = this.contentsPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.contentsOpen.set(false);
+    if (hadFocus) this.focusContentsToggle();
+  }
+
   /**
    * The toggle is a `generic-button`, so the element that can actually take the focus is the
    * native button it wraps. The world keeps the focus in every other case.
    */
   private focusInventoryToggle(): void {
     const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
+  }
+
+  /** Same, for the toggle of the unit's node list. */
+  private focusContentsToggle(): void {
+    const host = this.contentsToggle()?.nativeElement as HTMLElement | undefined;
     if (!host) return;
     if (host.tagName === 'BUTTON') host.focus();
     else host.querySelector('button')?.focus();
@@ -1035,7 +1166,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   allComplete(): boolean {
-    return this.towerIds().every(id => this.moduleComplete(id));
+    // Every chest too: a unit without challenges has none to pass, only chests to read.
+    const read = new Set(this.visitedIds());
+    const chestsRead = (this.layout?.attachments ?? []).every(x => read.has(x.attachmentId));
+    return chestsRead && this.towerIds().every(id => this.moduleComplete(id));
   }
 
   /**
@@ -1064,7 +1198,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!passed.has(towerId)) return { nodeId: towerId, status: 'ready' };
     }
 
-    const unreadOpen = attachments.find(a => open.has(a.moduleId) && !visited.has(a.attachmentId));
+    const unreadOpen = attachments.find(
+      a => (open.has(a.moduleId) || isContentStretch(a.moduleId)) && !visited.has(a.attachmentId),
+    );
     return unreadOpen ? { nodeId: unreadOpen.attachmentId, status: 'blocked' } : null;
   });
 
@@ -1134,6 +1270,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   isOpenGroup(key: string): boolean {
     if (key === '__start') return true;
     if (key === '__end') return this.allComplete();
+    // Start stretch and the chests of a unit without challenges: nothing to unlock them.
+    if (key.startsWith('__')) return true;
     return this.worldUnlock().open.has(key);
   }
 
@@ -1204,6 +1342,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   finishReading(): void {
     const m = this.reading();
+    // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
+    // say it was saved. On the moon it still brings them back to the character that handed it.
+    if (!this.isStudentSession()) {
+      this.reading.set(null);
+      this.world3d.finishReading();
+      if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk();
+      return;
+    }
     if (m && !this.visitedIds().includes(m.attachmentId)) {
       this.localVisited.set(this.visits.mark(this.aid(), m.attachmentId));
       // Chests keep the node id (worldSectionOf), so this registers the reading in the backend
@@ -1259,12 +1405,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
       activity.challengeId
     ) {
+      // Real challenge: save the character pose before opening the attempt so
+      // returning to the island places the student back at this tower.
+      const pose = this.world3d.characterPose?.();
+      if (pose) {
+        saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+      }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
         challengeId: activity.challengeId,
+        challengeName: activity.name,
         nodeType: activity.type,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,
@@ -1441,18 +1594,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private async findSection(
     courseCohortId: string,
     sectionId: string,
-  ): Promise<{ courseCohortId: string; section: WorldSection } | null> {
+  ): Promise<{ courseCohortId: string; section: WorldSection } | 'group-picker' | null> {
     const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
     const ids = [
       ...(courseCohortId ? [courseCohortId] : []),
       ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
     ];
     const roadmaps: Roadmap[] = [];
+    // Courses whose backend asked the student to pick a group first (HU-44, T-33.1). Tracked by
+    // course, not compared with `courseCohortId`: on `student/play/:sectionId` that one is empty.
+    const groupNeededIn: string[] = [];
     for (const id of ids) {
-      const roadmap = await firstValueFrom(this.port.getRoadmap(id)).catch(() => null);
+      // The unit is read with the group the student chose in the archipelago (HU-44, T-33.1).
+      const groupId =
+        this.store.courseCohortId() === id
+          ? (this.store.selectedGroupId() ?? undefined)
+          : undefined;
+      // The page explains a failure itself (the group picker, "unit not found"): no global toast.
+      const roadmap = await firstValueFrom(
+        this.port.getRoadmap(id, groupId, { quiet: true }),
+      ).catch((err: unknown) => {
+        if (groupChoicesOf(err)) groupNeededIn.push(id);
+        return null;
+      });
       if (roadmap) roadmaps.push(roadmap);
     }
+    // The course of the route needs a group: pick it in the archipelago first (a link straight to
+    // the unit, before choosing one).
+    if (courseCohortId && groupNeededIn.includes(courseCohortId)) {
+      return this.toGroupPicker(courseCohortId);
+    }
     const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
+    // Without the course in the route, a unit that is in no readable roadmap may be in the course
+    // that asked for a group: send there instead of opening some other course's first unit.
+    if (!exact && groupNeededIn.length > 0) {
+      return this.toGroupPicker(groupNeededIn[0]);
+    }
     if (exact) {
       const section = exact.sections.find(s => s.id === sectionId)!;
       return { courseCohortId: exact.courseCohortId, section: worldSectionOf(section) };
@@ -1467,6 +1644,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         : (sections.find(x => x.id.startsWith(sectionId) || sectionId.startsWith(x.id)) ??
           sections[0]);
     return { courseCohortId: fallback.courseCohortId, section: worldSectionOf(section) };
+  }
+
+  /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */
+  private toGroupPicker(courseCohortId: string): 'group-picker' {
+    void this.router.navigate(['/roadmap/play', courseCohortId], { replaceUrl: true });
+    return 'group-picker';
   }
 
   ngOnDestroy(): void {

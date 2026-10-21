@@ -35,59 +35,97 @@ describe('ChatMuteToggleComponent', () => {
     vi.restoreAllMocks();
   });
 
-  function control(): HTMLInputElement {
-    const input = element.querySelector<HTMLInputElement>('input[role="switch"]');
-    expect(input).not.toBeNull();
-    return input!;
+  function control(): HTMLButtonElement {
+    const button = element.querySelector<HTMLButtonElement>('button.chat-mute');
+    expect(button).not.toBeNull();
+    return button!;
   }
 
   function status(): HTMLElement | null {
     return element.querySelector<HTMLElement>('[role="status"]');
   }
 
-  it('is a native switch the keyboard reaches and operates on its own', () => {
-    const input = control();
-
-    expect(input.type).toBe('checkbox');
-    expect(input.disabled).toBe(false);
-    expect(input.tabIndex).not.toBe(-1);
-  });
-
-  it('names the control with the translated label', () => {
-    expect(element.textContent).toContain('Silenciar chat');
-  });
-
-  it('reports the state to assistive technology through the switch', () => {
-    expect(control().checked).toBe(false);
-
-    fixture.componentRef.setInput('muted', true);
+  function setMuted(muted: boolean): void {
+    fixture.componentRef.setInput('muted', muted);
     fixture.detectChanges();
+  }
 
-    expect(control().checked).toBe(true);
+  it('is a native button the keyboard reaches and activates on its own', () => {
+    const button = control();
+
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.type).toBe('button');
+    expect(button.disabled).toBe(false);
+    expect(button.tabIndex).not.toBe(-1);
   });
 
-  it('announces the state in a polite live region', () => {
-    expect(status()?.textContent?.trim()).toBe('Chat con avisos');
+  it('shows the icon alone, with no visible text', () => {
+    expect(control().textContent?.trim()).toBe('');
+    expect(control().querySelector('svg')).not.toBeNull();
+    expect(control().querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
 
-    fixture.componentRef.setInput('muted', true);
-    fixture.detectChanges();
+  it('names the action it performs, and repeats it as the tooltip', () => {
+    expect(control().getAttribute('aria-label')).toBe('Silenciar chat');
+    expect(control().getAttribute('title')).toBe('Silenciar chat');
+
+    setMuted(true);
+
+    expect(control().getAttribute('aria-label')).toBe('Activar el sonido del chat');
+    expect(control().getAttribute('title')).toBe('Activar el sonido del chat');
+  });
+
+  it('exposes the state as a pressed toggle', () => {
+    expect(control().getAttribute('aria-pressed')).toBe('false');
+
+    setMuted(true);
+
+    expect(control().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('swaps the icon with the state, so it is not told by colour alone', () => {
+    expect(control().querySelector('[data-icon="active"]')).not.toBeNull();
+    expect(control().querySelector('[data-icon="muted"]')).toBeNull();
+
+    setMuted(true);
+
+    expect(control().querySelector('[data-icon="muted"]')).not.toBeNull();
+    expect(control().querySelector('[data-icon="active"]')).toBeNull();
+  });
+
+  it('marks the silenced button so the fill follows the state', () => {
+    expect(control().classList.contains('chat-mute-on')).toBe(false);
+
+    setMuted(true);
+
+    expect(control().classList.contains('chat-mute-on')).toBe(true);
+  });
+
+  it('announces the state out of sight, so nothing is written on screen', () => {
+    const region = status();
+
+    expect(region?.textContent?.trim()).toBe('Chat con avisos');
+    expect(region?.classList.contains('chat-mute-sr')).toBe(true);
+    expect(element.textContent?.trim()).toBe('Chat con avisos');
+
+    setMuted(true);
 
     expect(status()?.textContent?.trim()).toBe('Chat silenciado');
   });
 
-  it('asks for the opposite state when it is toggled', () => {
+  it('asks for the opposite state when it is pressed', () => {
     const emitted = vi.fn();
     fixture.componentInstance.mutedChange.subscribe(emitted);
 
     control().click();
     fixture.detectChanges();
 
+    expect(emitted).toHaveBeenCalledTimes(1);
     expect(emitted).toHaveBeenCalledWith(true);
   });
 
-  it('asks for the alerts back when it is toggled off', () => {
-    fixture.componentRef.setInput('muted', true);
-    fixture.detectChanges();
+  it('asks for the alerts back when it is pressed while silenced', () => {
+    setMuted(true);
     const emitted = vi.fn();
     fixture.componentInstance.mutedChange.subscribe(emitted);
 
@@ -97,23 +135,16 @@ describe('ChatMuteToggleComponent', () => {
     expect(emitted).toHaveBeenCalledWith(false);
   });
 
-  it('asks once per toggle and leaves the announced state to the container', () => {
+  it('blocks a second change while the first one is in flight', () => {
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
     const emitted = vi.fn();
     fixture.componentInstance.mutedChange.subscribe(emitted);
 
     control().click();
     fixture.detectChanges();
 
-    expect(emitted).toHaveBeenCalledTimes(1);
-    expect(emitted).toHaveBeenCalledWith(true);
-    // The container has not answered, so nothing is announced as silenced yet.
-    expect(status()?.textContent?.trim()).toBe('Chat con avisos');
-  });
-
-  it('blocks a second change while the first one is in flight', () => {
-    fixture.componentRef.setInput('busy', true);
-    fixture.detectChanges();
-
     expect(control().disabled).toBe(true);
+    expect(emitted).not.toHaveBeenCalled();
   });
 });

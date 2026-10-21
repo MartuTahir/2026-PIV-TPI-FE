@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
@@ -55,7 +55,7 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 @Component({
   selector: 'app-banner-crop-dialog',
   standalone: true,
-  imports: [GenericButton, GenericDrawer, OverlayFocusDirective, TPipe],
+  imports: [GenericButton, GenericCallout, GenericDrawer, OverlayFocusDirective, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-drawer
@@ -98,7 +98,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
       </div>
 
       @if (loadFailed()) {
-        <p class="error" role="alert">{{ 'profile.banner.errors.invalid' | t }}</p>
+        <generic-callout tone="danger" density="compact">
+          {{ 'profile.banner.errors.invalid' | t }}
+        </generic-callout>
       } @else {
         <p class="hint">{{ 'profile.banner.adjust.hint' | t }}</p>
         <div class="zoom">
@@ -108,10 +110,9 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
               variant="quiet"
               size="sm"
               [disabled]="busy() || zoom() <= minZoom"
-              [attr.aria-label]="'profile.banner.adjust.zoomOut' | t"
               (click)="adjustZoom(-zoomStep)"
             >
-              −
+              {{ 'profile.banner.adjust.zoomOut' | t }}
             </generic-button>
             <output class="zoom-value" [attr.aria-label]="'profile.banner.adjust.zoomValue' | t">
               {{ zoomPercent() }}%
@@ -120,19 +121,20 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
               variant="quiet"
               size="sm"
               [disabled]="busy() || zoom() >= maxZoom"
-              [attr.aria-label]="'profile.banner.adjust.zoomIn' | t"
               (click)="adjustZoom(zoomStep)"
             >
-              +
+              {{ 'profile.banner.adjust.zoomIn' | t }}
             </generic-button>
           </div>
         </div>
       }
       @if (exportFailed()) {
-        <p class="error" role="alert">{{ 'profile.banner.errors.failed' | t }}</p>
+        <generic-callout tone="danger" density="compact">
+          {{ 'profile.banner.errors.failed' | t }}
+        </generic-callout>
       }
       @if (uploadError()) {
-        <p class="error" role="alert">{{ uploadError() }}</p>
+        <generic-callout tone="danger" density="compact">{{ uploadError() }}</generic-callout>
       }
 
       <div footer class="actions">

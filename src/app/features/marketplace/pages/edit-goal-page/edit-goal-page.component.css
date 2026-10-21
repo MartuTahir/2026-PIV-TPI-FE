@@ -1,50 +1,17 @@
 :host {
   display: block;
-  padding: var(--space-5);
   box-sizing: border-box;
   min-width: 0;
 }
 
-:host-context(main.content) {
-  padding: 0;
-}
-
 .editor-page {
   display: grid;
-  gap: var(--space-4);
-  max-width: 50rem;
-  margin-inline: auto;
+  gap: var(--page-gap);
 }
 
 .head-block {
   display: grid;
   gap: var(--space-2);
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  justify-self: start;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--text-muted);
-}
-
-.back:hover {
-  color: var(--text-primary);
-}
-
-.icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 h1 {

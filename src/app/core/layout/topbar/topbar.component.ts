@@ -10,28 +10,31 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  GenericButtonStyle,
+  GenericConfirmModal,
   GenericIcon,
-  GenericIconButton,
   GenericPopover,
-  ThemeService,
+  GenericTopbar,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
-import { TopbarSlotService } from './topbar-slot.service';
+import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -44,22 +47,26 @@ export interface TopbarUser {
 }
 
 /**
- * Top bar of the shell: brand (only where the rail is hidden), notifications and the
+ * Top bar of the shell: the breadcrumb from `BreadcrumbService`, notifications and the
  * account menu with the appearance switches, language and sign out.
  */
 @Component({
   selector: 'app-topbar',
   standalone: true,
   imports: [
-    NgTemplateOutlet,
     RouterLink,
     ChatPanelPageComponent,
+    CountBubbleDirective,
     GenericBadge,
+    GenericBreadcrumb,
+    GenericButtonStyle,
+    GenericConfirmModal,
     GenericIcon,
-    GenericIconButton,
     GenericPopover,
+    GenericTopbar,
     AccountPreferencesComponent,
     NotificationBellComponent,
+    NoticeDotComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,12 +78,12 @@ export interface TopbarUser {
   },
 })
 export class TopbarComponent {
-  private readonly themeService = inject(ThemeService);
-  /** Content the current page placed at the start of the bar. */
-  protected readonly slot = inject(TopbarSlotService);
+  protected readonly breadcrumb = inject(BreadcrumbService);
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  /** A newer terms version is waiting: dots on the account chip and on "My profile". */
+  readonly termsPending = input(false);
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
   readonly photoExpired = output<void>();
@@ -128,7 +135,8 @@ export class TopbarComponent {
   }
 
   protected readonly menuOpen = signal(false);
-  protected readonly theme = this.themeService.theme;
+  /** Open while the user confirms signing out from the account menu. */
+  protected readonly signOutConfirmOpen = signal(false);
 
   protected readonly fullName = computed(() => {
     const user = this.user();
@@ -179,8 +187,8 @@ export class TopbarComponent {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
   }
 
-  protected toggleTheme(): void {
-    this.themeService.set(this.theme() === 'dark' ? 'light' : 'dark');
+  protected goHome(): void {
+    void this.router.navigateByUrl(this.homePath());
   }
 
   /** Falls back to the initials, and asks once for a fresh url in case this one expired. */
@@ -195,8 +203,9 @@ export class TopbarComponent {
     this.photoRetried = false;
   }
 
+  /** Closes the menu and asks before ending the session; `signOut` goes out on confirm. */
   protected onSignOut(): void {
     this.closeMenu();
-    this.signOut.emit();
+    this.signOutConfirmOpen.set(true);
   }
 }

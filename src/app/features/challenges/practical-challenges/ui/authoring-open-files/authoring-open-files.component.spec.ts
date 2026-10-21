@@ -42,7 +42,11 @@ describe('AuthoringOpenFilesComponent', () => {
 
   it('renders one tab per open file with its basename', () => {
     expect(tabs().length).toBe(2);
-    expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['Main.java', 'Helper.java']);
+    expect(tabs().map(tab => selectButton(tabs().indexOf(tab)).textContent?.trim())).toEqual([
+      'Main.java',
+      'Helper.java',
+    ]);
+    expect(closeButton(0).textContent?.trim()).toBe('Cerrar');
   });
 
   it('marks the selected file as the active tab', () => {
@@ -92,7 +96,8 @@ describe('AuthoringOpenFilesComponent', () => {
 
     const toggle = host().querySelector<HTMLButtonElement>('.explorer-toggle');
     expect(toggle).not.toBeNull();
-    expect(toggle?.getAttribute('aria-label')).toBe('Expandir explorador de archivos');
+    expect(toggle?.textContent?.trim()).toBe('Mostrar explorador');
+    expect(toggle?.getAttribute('title')).toBe('Expandir explorador de archivos');
     expect(toggle?.getAttribute('aria-controls')).toBe('authoring-explorer');
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
 

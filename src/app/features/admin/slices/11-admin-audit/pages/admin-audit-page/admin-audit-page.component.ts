@@ -88,7 +88,7 @@ export class AdminAuditPageComponent {
   private readonly injector = inject(Injector);
   protected readonly userLookup = inject(UserLookupService);
 
-  readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7];
+  readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;

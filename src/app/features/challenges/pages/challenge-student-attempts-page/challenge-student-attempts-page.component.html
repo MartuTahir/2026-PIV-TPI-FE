@@ -1,13 +1,5 @@
 <section class="attempts-page" aria-labelledby="attempts-page-title">
   <div class="page-header">
-    <div class="header-nav">
-      <generic-back-link
-        href="/challenges"
-        [label]="'studentAttempts.backToCatalog' | t"
-        (click)="navigateBack($event)"
-      />
-    </div>
-
     <div class="header-main">
       @if (isLoadingTitle()) {
         <generic-skeleton variant="title" class="title-skeleton" aria-hidden="true" />
@@ -44,7 +36,7 @@
               [value]="selectedCourseId()"
               [options]="courseOptions()"
               [placeholder]="'studentAttempts.selectCoursePlaceholder' | t"
-              [attr.aria-label]="'studentAttempts.courseLabel' | t"
+              [ariaLabel]="'studentAttempts.courseLabel' | t"
               (valueChange)="onCourseChange($event)"
             />
           } @else if (assignedCourses().length === 1) {
@@ -154,19 +146,7 @@
       >
         <ng-template genericTableCell="student" let-row>
           @let item = rowFor(row);
-          <div class="student-cell">
-            <span class="student-name">{{ item.studentName }}</span>
-            <div class="student-sub">
-              @if (item.studentNumber) {
-                <span class="student-number">
-                  {{ 'studentAttempts.legajo' | t }}: {{ item.studentNumber }}
-                </span>
-              }
-              @if (item.studentEmail) {
-                <span class="student-email">{{ item.studentEmail }}</span>
-              }
-            </div>
-          </div>
+          <generic-cell-name [name]="item.studentName" [sub]="studentSub(item)" />
         </ng-template>
 
         <ng-template genericTableCell="attemptNumber" let-row>

@@ -52,6 +52,9 @@ import {
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { StudentCoursesComponent } from '../../ui/student-courses/student-courses.component';
+import { PendingSurvey } from '../../data-access/survey.models';
+import { SurveysService } from '../../data-access/surveys.service';
+import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -79,6 +82,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
     StudentCoursesComponent,
+    SurveyModalComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -93,6 +97,34 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   template: `
     @if (isStudentView()) {
       <section class="course-page">
+        @if (surveyLoadError()) {
+          <div class="pending-survey-banner">
+            <generic-callout tone="danger" [title]="'surveys.error.loadTitle' | t">
+              <div class="survey-banner-content">
+                <p>{{ 'surveys.error.loadDescription' | t }}</p>
+                <generic-button variant="primary" size="sm" (click)="checkPendingSurveys()">
+                  {{ 'surveys.error.retry' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          </div>
+        } @else if (pendingSurvey(); as survey) {
+          <div class="pending-survey-banner">
+            <generic-callout tone="warning" [title]="'surveys.banner.title' | t">
+              <div class="survey-banner-content">
+                <p>
+                  {{
+                    'surveys.banner.description' | t: { course: survey.subjectName || survey.title }
+                  }}
+                </p>
+                <generic-button variant="primary" size="sm" (click)="isSurveyModalOpen.set(true)">
+                  {{ 'surveys.banner.action' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          </div>
+        }
+
         @if (isLoading()) {
           <div
             class="state-container"
@@ -120,6 +152,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           />
         }
       </section>
+
+      <app-survey-modal
+        [(open)]="isSurveyModalOpen"
+        [survey]="pendingSurvey()"
+        (submitted)="onSurveyCompleted()"
+      />
     } @else {
       <section class="course-page">
         <header class="page-header">
@@ -319,7 +357,23 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .course-page {
       display: grid;
-      gap: 1.75rem;
+      gap: var(--page-gap);
+    }
+
+    .pending-survey-banner {
+      margin-bottom: 0.5rem;
+    }
+
+    .survey-banner-content {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .survey-banner-content p {
+      margin: 0;
     }
 
     .page-header {
@@ -460,6 +514,11 @@ export class CourseListPageComponent {
   private readonly accounting = inject(AccountingService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly surveysService = inject(SurveysService);
+
+  readonly pendingSurvey = signal<PendingSurvey | null>(null);
+  readonly isSurveyModalOpen = signal(false);
+  readonly surveyLoadError = signal(false);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -541,7 +600,31 @@ export class CourseListPageComponent {
       // load every cohort in one page instead of the board's paginated view.
       this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
       this.facade.setTab('ALL');
+      this.checkPendingSurveys();
     }
+  }
+
+  checkPendingSurveys(): void {
+    this.surveyLoadError.set(false);
+    this.surveysService.refreshPendingSurveys().subscribe({
+      next: surveys => {
+        this.surveyLoadError.set(false);
+        if (surveys && surveys.length > 0) {
+          this.pendingSurvey.set(surveys[0]);
+          this.isSurveyModalOpen.set(true);
+        } else {
+          this.pendingSurvey.set(null);
+        }
+      },
+      error: () => {
+        this.surveyLoadError.set(true);
+      },
+    });
+  }
+
+  onSurveyCompleted(): void {
+    this.isSurveyModalOpen.set(false);
+    this.checkPendingSurveys();
   }
 
   readonly selectedTab = this.facade.selectedTab;

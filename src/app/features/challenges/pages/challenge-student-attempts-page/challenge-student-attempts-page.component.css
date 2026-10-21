@@ -1,10 +1,7 @@
 .attempts-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 24px;
-  max-width: 1400px;
-  margin: 0 auto;
+  gap: var(--page-gap);
   width: 100%;
 }
 
@@ -12,11 +9,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.header-nav {
-  display: flex;
-  align-items: center;
 }
 
 .header-main {
@@ -144,25 +136,6 @@
 .table-container:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
-}
-
-.student-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.student-name {
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.student-sub {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: var(--fs-xs);
-  color: var(--tpi-text-secondary);
 }
 
 .attempt-number {

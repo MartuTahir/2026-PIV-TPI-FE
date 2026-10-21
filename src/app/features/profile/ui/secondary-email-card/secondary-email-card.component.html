@@ -49,7 +49,7 @@
           [disabled]="busy()"
           (click)="resend.emit()"
         >
-          {{ 'profile.secondaryEmail.resend' | t }}
+          {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.resend') | t }}
         </generic-button>
       }
       <div class="actions">
@@ -110,46 +110,32 @@
     </generic-button>
     @if (outcome() === 'code_required') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
-        {{ 'profile.secondaryEmail.confirm' | t }}
+        {{ (busy() ? 'profile.busy.confirming' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>
     } @else if (outcome() !== 'unchanged') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitEmail()">
-        {{ 'profile.secondaryEmail.confirm' | t }}
+        {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>
     }
   </div>
 </generic-drawer>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="confirmOpen"
   [title]="'profile.secondaryEmail.removeTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.secondaryEmail.cancel' | t"
->
-  <p>{{ 'profile.secondaryEmail.removeText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelRemove()">
-      {{ 'profile.secondaryEmail.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" size="sm" (click)="confirmRemove()">
-      {{ 'profile.secondaryEmail.remove' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.secondaryEmail.removeText' | t"
+  [confirmLabel]="'profile.secondaryEmail.remove' | t"
+  [cancelLabel]="'profile.secondaryEmail.cancel' | t"
+  destructive
+  (confirmed)="confirmRemove()"
+/>
 
-<generic-modal
+<generic-confirm-modal
   [(open)]="unlinkNoticeOpen"
   [title]="'profile.secondaryEmail.unlinkNoticeTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.secondaryEmail.cancel' | t"
->
-  <p>{{ 'profile.secondaryEmail.unlinkNoticeText' | t }}</p>
-  <div footer class="actions">
-    <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">
-      {{ 'profile.secondaryEmail.cancel' | t }}
-    </generic-button>
-    <generic-button variant="primary" size="sm" (click)="acceptUnlink()">
-      {{ 'profile.secondaryEmail.unlinkNoticeAccept' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+  [message]="'profile.secondaryEmail.unlinkNoticeText' | t"
+  [confirmLabel]="'profile.secondaryEmail.unlinkNoticeAccept' | t"
+  [cancelLabel]="'profile.secondaryEmail.cancel' | t"
+  (confirmed)="acceptUnlink()"
+  (cancelled)="cancelUnlink()"
+/>

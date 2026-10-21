@@ -120,6 +120,20 @@ describe('AttendanceSettingsPageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('explains the statuses, the QR and the suspicion alerts beside their headings', async () => {
+    await create();
+    const labels = [...dom().querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual([
+      'Ayuda: Estados de asistencia',
+      'Ayuda: Asistencia con QR',
+      'Ayuda: Alertas de sospecha',
+    ]);
+    expect(dom().querySelector('h3 app-help-hint')).toBeNull();
+  });
+
   it('lists every alert type with its level and a switch', async () => {
     await create();
 

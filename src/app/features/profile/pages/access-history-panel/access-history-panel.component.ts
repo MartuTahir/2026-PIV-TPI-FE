@@ -17,9 +17,7 @@ import {
 import {
   GenericButton,
   GenericDisclosure,
-  GenericDropdown,
   GenericEmptyState,
-  GenericMenuItem,
   GenericPagination,
   GenericSpinner,
   GenericTable,
@@ -32,7 +30,7 @@ import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
-import { pageSizeMenuItems, pickPageSize } from '../../data-access/page-size-menu';
+import { pickPageSize } from '../../data-access/page-size-menu';
 import { formatDevice } from '../../data-access/user-agent.parser';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
@@ -49,7 +47,6 @@ const DEFAULT_PAGE_SIZE = 10;
   imports: [
     GenericButton,
     GenericDisclosure,
-    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
@@ -72,26 +69,21 @@ const DEFAULT_PAGE_SIZE = 10;
       @if (loading()) {
         <generic-spinner size="sm" [label]="'profile.accessHistory.loading' | t" />
       } @else if (failed()) {
-        <generic-empty-state
-          [title]="'profile.accessHistory.errorTitle' | t"
-          [description]="'profile.accessHistory.errorDescription' | t"
-        />
-        <generic-button variant="secondary" size="sm" (click)="retry()">
-          {{ 'profile.accessHistory.retry' | t }}
-        </generic-button>
+        <div role="alert">
+          <generic-empty-state
+            [title]="'profile.accessHistory.errorTitle' | t"
+            [description]="'profile.accessHistory.errorDescription' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="retry()">
+              {{ 'profile.accessHistory.retry' | t }}
+            </generic-button>
+          </generic-empty-state>
+        </div>
       } @else if (entries().length === 0) {
         <div role="status">
           <generic-empty-state [description]="'profile.accessHistory.empty' | t" />
         </div>
       } @else {
-        <div class="toolbar">
-          <generic-dropdown
-            [label]="'profile.accessHistory.pageSizeButton' | t: { size: pageSize() }"
-            align="right"
-            [items]="sizeItems()"
-            (itemSelect)="setPageSize($event)"
-          />
-        </div>
         <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
           <generic-table
             [columns]="columns()"
@@ -107,6 +99,9 @@ const DEFAULT_PAGE_SIZE = 10;
           [page]="page()"
           (pageChange)="goTo($event)"
           [pageSize]="pageSize()"
+          (pageSizeChange)="setPageSize($event)"
+          [pageSizeOptions]="pageSizeOptions"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
           [noun]="'profile.accessHistory.noun' | t"
           [showingLabel]="'profile.accessHistory.showing' | t"
           [ofLabel]="'profile.accessHistory.of' | t"
@@ -129,14 +124,7 @@ export class AccessHistoryPanelComponent {
   });
 
   protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
-  protected readonly sizeItems = computed<GenericMenuItem[]>(() =>
-    pageSizeMenuItems(
-      this.i18n,
-      PAGE_SIZE_OPTIONS,
-      this.pageSize(),
-      'profile.accessHistory.pageSizeOption',
-    ),
-  );
+  protected readonly pageSizeOptions = [...PAGE_SIZE_OPTIONS];
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so
    * the page can expand it, e.g. when "View history" is pressed on the details card.
@@ -227,8 +215,8 @@ export class AccessHistoryPanelComponent {
   });
 
   /** A different size changes where every page starts, so it goes back to the first one. */
-  protected setPageSize(item: GenericMenuItem): void {
-    const size = pickPageSize(PAGE_SIZE_OPTIONS, this.pageSize(), item.id);
+  protected setPageSize(requested: number): void {
+    const size = pickPageSize(PAGE_SIZE_OPTIONS, this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);

@@ -177,4 +177,38 @@ describe('ParametersService wire contract', () => {
       expect(resource.value()).toEqual([]);
     });
   }
+
+  it('createParameter_validPayload_postsToBackofficeParametersAndReturnsResponse', () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    const requestPayload = {
+      param_key: 't10.unit.characters_limit',
+      name: 'Character limit',
+      description: 'Max chars',
+      owner_microservice: 'T10_ROADMAP',
+      parameter_type: 'COURSE' as const,
+      value_type: 'INTEGER' as const,
+      default_value: 50,
+      validation_rules: { min: 1, max: 100 },
+    };
+    const expectedResponse = {
+      ...requestPayload,
+      created_at: '2026-10-19T10:00:00Z',
+    };
+
+    // WHEN
+    let actualResponse: unknown;
+    service.createParameter(requestPayload).subscribe(res => {
+      actualResponse = res;
+    });
+
+    const req = httpTesting.expectOne('/api/backoffice/parameters');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(requestPayload);
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    req.flush(expectedResponse);
+
+    // THEN
+    expect(actualResponse).toEqual(expectedResponse);
+  });
 });

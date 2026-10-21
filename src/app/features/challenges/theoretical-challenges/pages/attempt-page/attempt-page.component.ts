@@ -37,8 +37,10 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
   GenericIcon,
-  GenericSpinner,
+  GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
   GenericTitle,
@@ -80,15 +82,13 @@ import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import { ChallengeWorldService, DEFAULT_WORLD } from '../../data-access/roadmap-world';
 import { StudentPetService } from '../../data-access/student-pet';
-import { ModeChoiceDialogComponent } from '../../ui/mode-choice-dialog/mode-choice-dialog.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
-import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
-import { SubmitConfirmDialogComponent } from '../../ui/attempt-delivery/submit-confirm-dialog.component';
-import { SubmitSentDialogComponent } from '../../ui/attempt-delivery/submit-sent-dialog.component';
+import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
+import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
 import {
   AttemptNavItem,
   AttemptQuestionNavComponent,
@@ -119,8 +119,11 @@ export const ARCADE_SENT_MS = 10_000;
  */
 export const DEADLINE_SAVE_MARGIN_MS = 300;
 
-/** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
-export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
+/**
+ * Where the delivery stands: nothing going on, asking, on its way, or done. Once done, the result
+ * shows in the page itself (the classic detail, or the arcade's tour back and its sign).
+ */
+export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent';
 
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -187,9 +190,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   selector: 'app-attempt-page',
   imports: [
     ArcadeWalkwayComponent,
-    ModeChoiceDialogComponent,
     AttemptResultComponent,
-    AttemptResultDialogComponent,
     AttemptLinesComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -198,14 +199,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
     GenericIcon,
     GenericSegmented,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
     GenericTooltip,
     GenericViewToggle,
-    SubmitConfirmDialogComponent,
-    SubmitSentDialogComponent,
+    PresentationModePickerComponent,
+    SentCheckComponent,
     TPipe,
     NgTemplateOutlet,
   ],
@@ -230,15 +233,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 genericButton
                 variant="quiet"
                 size="sm"
-                iconOnly
                 type="button"
                 class="eye-toggle"
                 [class.is-off]="!timerShown()"
                 [attr.aria-pressed]="timerShown()"
-                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
+                [title]="'theoretical.attempt.timer.toggle' | t"
                 (click)="timerShown.set(!timerShown())"
               >
-                <generic-icon name="eye" [size]="18" />
+                <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
+                {{ 'theoretical.attempt.timer.show' | t }}
               </button>
               <!-- Counts against the backend's deadline: a reload does not start it over. -->
               <app-attempt-timer
@@ -292,6 +295,39 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </span>
         }
       </ng-template>
+      <!-- The delivery on its way and done, in the page: a status the screen reader announces,
+           and "Ver resultado" to skip the wait. In the arcade it sits over the scene. -->
+      <ng-template #deliveryStatus>
+        @if (delivering()) {
+          <generic-callout
+            class="delivery-status"
+            [tone]="delivery() === 'sent' ? 'success' : 'info'"
+            [title]="
+              (delivery() === 'sent'
+                ? 'theoretical.attempt.sent.title'
+                : 'theoretical.attempt.sent.sendingTitle'
+              ) | t
+            "
+          >
+            <div class="delivery-stage">
+              @if (delivery() === 'sending') {
+                <svg class="plane" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                  <path d="M4 22 L44 4 L32 44 L23 28 Z M23 28 L44 4" />
+                </svg>
+                <p>{{ 'theoretical.attempt.sent.sending' | t }}</p>
+              } @else {
+                <app-sent-check size="2.5rem" />
+                <p>{{ 'theoretical.attempt.sent.text' | t }}</p>
+              }
+            </div>
+            @if (delivery() === 'sent') {
+              <generic-button action variant="primary" size="sm" (click)="showResultNow()">
+                {{ 'theoretical.attempt.sent.seeResult' | t }}
+              </generic-button>
+            }
+          </generic-callout>
+        }
+      </ng-template>
 
       @if (!arcade()) {
         <!-- No panel: one row under the navbar with the way back, the challenge's title in the middle
@@ -323,14 +359,35 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         </header>
       }
 
+      <generic-page-loading
+        [title]="'theoretical.attempt.loading' | t"
+        [level]="2"
+        [loading]="loading()"
+      />
       @if (loading()) {
-        <generic-spinner [label]="'theoretical.attempt.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'theoretical.attempt.loadErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       } @else if (needsModeChoice()) {
-        <!-- The questions wait for the choice made in the modal below. -->
+        <!-- HU97: the student picks the view in the page itself; the questions come after it. -->
+        <section class="mode-choice" aria-labelledby="mode-choice-title">
+          <generic-card padding="md">
+            <div class="mode-choice-body">
+              <h2 id="mode-choice-title" class="mode-choice-title">
+                {{ 'theoretical.attempt.modeChoice.title' | t }}
+              </h2>
+              <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
+              <app-presentation-mode-picker [(value)]="pendingMode" [world]="worlds.world()" />
+              <div class="mode-choice-actions">
+                <generic-button variant="primary" (click)="chooseMode(pendingMode())">
+                  {{ 'theoretical.attempt.modeChoice.start' | t }}
+                </generic-button>
+              </div>
+            </div>
+          </generic-card>
+        </section>
       } @else {
         <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
              so a failed request at the deadline never leaves the student without a way out. -->
@@ -346,7 +403,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </generic-callout>
         }
         @if (arcade()) {
-          <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
+          <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
           @for (run of [run()]; track run) {
             <!-- HU74: levelKind (TOWER) has no layout yet: pass [levelLayout] here when the tower exists. -->
@@ -366,7 +423,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
               (exit)="submit()"
-              (detail)="openResult()"
+              (detail)="openDetail()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
               <div sceneCorner class="scene-controls">
@@ -380,12 +437,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               <div sceneCornerEnd class="scene-controls">
                 <ng-container [ngTemplateOutlet]="status" />
               </div>
+              @if (delivering()) {
+                <div sceneCornerEnd class="scene-delivery">
+                  <ng-container [ngTemplateOutlet]="deliveryStatus" />
+                </div>
+              }
             </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
             <div #detail class="attempt-detail" tabindex="-1">
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
+              @if (attempt.items.length > 0) {
+                <div class="detail-actions">
+                  <generic-button variant="primary" (click)="openReview()">
+                    {{ 'theoretical.attempt.result.viewAnswers' | t }}
+                  </generic-button>
+                </div>
+              }
               @if (dev()) {
                 <generic-button variant="ghost" (click)="restart()">
                   {{ 'theoretical.attempt.dev.restart' | t }}
@@ -406,9 +475,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   />
                   @if (attempt.submitted && !showDetail()) {
                     <div class="detail-actions">
-                      <generic-button variant="ghost" (click)="openResult()">
-                        {{ 'theoretical.attempt.result.title' | t }}
-                      </generic-button>
                       <generic-button variant="primary" (click)="openReview()">
                         {{ 'theoretical.attempt.result.viewAnswers' | t }}
                       </generic-button>
@@ -426,11 +492,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               }
             }
           }
+          <ng-container [ngTemplateOutlet]="deliveryStatus" />
           @if (currentQuestion(); as question) {
-            <!-- HU102: while the engine closes the attempt, and once it closed it, its notice replaces the questions. -->
-            @if (
-              (!submitted() && !waitingForEngine() && !closedByEngine()) || delivery() !== 'idle'
-            ) {
+            <!-- HU102: while the engine closes the attempt, and once it closed it, its notice replaces
+                 the questions. On its way, the delivery status above takes their place. -->
+            @if (!submitted() && !waitingForEngine() && !closedByEngine() && !delivering()) {
               <!-- One question at a time in the middle of the screen, or all of them in lines (HU101). -->
               <div class="stage">
                 <!-- The questions as a left sidebar, next to the platform's own, folded to a strip. -->
@@ -444,7 +510,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     genericButton
                     variant="quiet"
                     size="sm"
-                    iconOnly
                     type="button"
                     class="side-toggle"
                     aria-controls="attempt-questions"
@@ -464,6 +529,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     >
                       <generic-icon name="chevron" [size]="16" />
                     </span>
+                    {{
+                      (sideOpen()
+                        ? 'theoretical.attempt.side.foldShort'
+                        : 'theoretical.attempt.side.unfoldShort'
+                      ) | t
+                    }}
                   </button>
                   @if (sideOpen()) {
                     <app-attempt-question-nav
@@ -520,51 +591,40 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
         <footer class="attempt-footer">
           @if (saveError(); as message) {
-            <generic-callout tone="red" [title]="'theoretical.attempt.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
           @if (submitError(); as message) {
-            <generic-callout tone="red" [title]="'theoretical.attempt.submitErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'theoretical.attempt.submitErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
         </footer>
       }
 
-      <!-- HU97: the student picks the view when the attempt opens; the professor does not. -->
-      <app-mode-choice-dialog
-        [open]="needsModeChoice()"
-        [(value)]="pendingMode"
-        [world]="worlds.world()"
-        [canLeave]="!!roadmapLink"
-        (chosen)="chooseMode($event)"
-        (left)="backToRoadmap()"
-      />
-
-      <!-- Delivery: confirm, on its way, done, and the result. The arcade uses the same ones. -->
-      <app-submit-confirm-dialog
+      <!-- Delivery: the kit's confirmation, irreversible, so the focus starts on "Seguir respondiendo".
+           It closes before the delivery runs; the arcade asks at its own door instead. -->
+      <generic-confirm-modal
+        destructive
         [open]="delivery() === 'confirm'"
-        [unanswered]="unanswered()"
-        [note]="lateNote()"
-        [busy]="submitting()"
-        (cancelled)="cancelSubmit()"
+        [title]="'theoretical.attempt.confirm.title' | t"
+        [message]="lateNote() ?? ('theoretical.attempt.confirm.note' | t)"
+        [confirmLabel]="'theoretical.attempt.confirm.confirm' | t"
+        [cancelLabel]="'theoretical.attempt.confirm.keep' | t"
         (confirmed)="submit()"
-      />
-      <app-submit-sent-dialog
-        [open]="delivery() === 'sending' || delivery() === 'sent'"
-        [phase]="delivery() === 'sent' ? 'sent' : 'sending'"
-        (skip)="showResultNow()"
-      />
-      @if (result(); as attempt) {
-        <app-attempt-result-dialog
-          [open]="delivery() === 'result'"
-          [result]="attempt"
-          (closed)="closeResult()"
-          (viewAnswers)="openReview()"
-          (viewDetail)="openDetail()"
-        />
-      }
+        (cancelled)="cancelSubmit()"
+      >
+        @if (unanswered() > 0) {
+          <p class="unanswered">
+            @if (unanswered() === 1) {
+              {{ 'theoretical.attempt.confirm.unansweredOne' | t }}
+            } @else {
+              {{ 'theoretical.attempt.confirm.unansweredMany' | t: { count: unanswered() } }}
+            }
+          </p>
+        }
+      </generic-confirm-modal>
     </section>
   `,
   styles: [
@@ -832,9 +892,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         top: calc(50% - 1.75rem);
         left: 100%;
         z-index: 1;
-        width: 1.25rem;
-        height: 3.5rem;
-        padding: 0;
+        /* Vertical text keeps the tab narrow while it names its action. */
+        writing-mode: vertical-rl;
+        gap: var(--space-1);
+        min-height: 3.5rem;
+        padding: var(--space-2) var(--space-1);
         border: 1px solid var(--tpi-border);
         border-inline-start: 0;
         border-radius: 0 var(--tpi-radius-md, 8px) var(--tpi-radius-md, 8px) 0;
@@ -865,11 +927,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       /* The eye of the time, crossed out while the time is hidden. */
-      .eye-toggle {
+      .eye-icon {
         position: relative;
+        display: inline-flex;
       }
 
-      .eye-toggle.is-off::after {
+      .eye-toggle.is-off .eye-icon::after {
         position: absolute;
         inset: 50% 15%;
         height: 2px;
@@ -929,6 +992,81 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: flex;
         flex-wrap: wrap;
         gap: 0.75rem;
+      }
+
+      /* HU97: the view picker, in the page before the questions. */
+      .mode-choice {
+        width: min(100%, 56rem);
+        justify-self: center;
+      }
+
+      .mode-choice-body {
+        display: grid;
+        gap: 1rem;
+      }
+
+      .mode-choice-title,
+      .mode-choice-hint {
+        margin: 0;
+      }
+
+      .mode-choice-hint {
+        color: var(--tpi-text-secondary);
+      }
+
+      .mode-choice-actions {
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      /* What is missing, under the delivery confirmation's warning. */
+      .unanswered {
+        margin: 0.75rem 0 0;
+        font-weight: 600;
+      }
+
+      /* The delivery on its way: a paper plane, and then the green tick. */
+      .delivery-stage {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .delivery-stage p {
+        margin: 0;
+      }
+
+      .plane {
+        flex: none;
+        width: 2.5rem;
+        height: 2.5rem;
+        fill: none;
+        stroke: var(--tpi-primary);
+        stroke-width: 3;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .plane {
+          animation: fly 0.9s ease-in-out infinite alternate;
+        }
+      }
+
+      @keyframes fly {
+        from {
+          transform: translate(-0.4rem, 0.25rem) rotate(-6deg);
+        }
+
+        to {
+          transform: translate(0.4rem, -0.25rem) rotate(6deg);
+        }
+      }
+
+      /* Over the arcade scene, under its time and save status. */
+      .scene-delivery {
+        margin-top: 0.5rem;
+        max-width: 22rem;
       }
     `,
   ],
@@ -997,7 +1135,7 @@ export class AttemptPageComponent {
   readonly chosenMode = signal<ChosenMode>(null);
 
   /**
-   * The card selected in the modal, before the student starts: it begins on the last view the
+   * The card selected in the picker, before the student starts: it begins on the last view the
    * student used in any attempt, and on the classic one the first time (HU97).
    */
   readonly pendingMode = signal<PresentationMode>('CLASSIC');
@@ -1032,8 +1170,15 @@ export class AttemptPageComponent {
       !this.loading() &&
       !this.needsModeChoice() &&
       !!this.currentQuestion() &&
-      (!this.submitted() || this.delivery() !== 'idle'),
+      !this.submitted() &&
+      !this.delivering(),
   );
+
+  /** Whether the delivery is on its way or just done, with its status on screen. */
+  readonly delivering = computed(() => {
+    const step = this.delivery();
+    return step === 'sending' || step === 'sent';
+  });
 
   private readonly linesView = viewChild(AttemptLinesComponent);
 
@@ -1084,8 +1229,8 @@ export class AttemptPageComponent {
   });
 
   /**
-   * The outcomes the walkway gets: none while the delivery dialog is up. They start its tour
-   * back, and the tour must wait until the dialog goes away by itself or with "Ver resultado".
+   * The outcomes the walkway gets: none while the delivery status is up. They start its tour
+   * back, and the tour must wait until the status goes away by itself or with "Ver resultado".
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
@@ -1263,9 +1408,9 @@ export class AttemptPageComponent {
   readonly saveTone = computed(() => {
     const state = this.saveState();
     if (state === 'error') {
-      return 'red';
+      return 'danger';
     }
-    return state === 'saved' ? 'green' : 'gold';
+    return state === 'saved' ? 'success' : 'gold';
   });
 
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -1448,7 +1593,7 @@ export class AttemptPageComponent {
 
   /**
    * HU102: asks for the result every few seconds until the engine closes the attempt: with
-   * SUBMIT it arrives graded (or under review) and the result dialog opens; with CLOSE it arrives
+   * SUBMIT it arrives graded (or under review) and the result shows in the page; with CLOSE it arrives
    * as CLOSED_BY_ENGINE. A failed request is skipped, the next one tries again. When the asking
    * runs out with the attempt still open, the page says so instead of waiting forever.
    */
@@ -1618,7 +1763,7 @@ export class AttemptPageComponent {
   }
 
   /**
-   * "Ver mis respuestas" of the result dialog: goes to the review screen of this attempt
+   * "Ver mis respuestas": goes to the review screen of this attempt
    * (`.../attempts/:attemptId/review`), which is its own page.
    */
   openReview(): void {
@@ -1626,22 +1771,18 @@ export class AttemptPageComponent {
     void this.router.navigate(['review'], { relativeTo: this.route });
   }
 
-  /** The result dialog, from the arcade sign or from the summary of the classic view. */
-  openResult(): void {
-    this.delivery.set('result');
-  }
-
-  /** The student closed the result dialog. */
-  closeResult(): void {
-    if (this.delivery() === 'result') {
-      this.delivery.set('idle');
-    }
-  }
-
-  /** Opens the inline detail from the result actions and moves focus to it (HU74). */
+  /**
+   * Opens the inline detail, from the result actions or the arcade's sign, and moves focus to it
+   * (HU74).
+   */
   openDetail(): void {
     this.showDetail.set(true);
     this.delivery.set('idle');
+    this.revealDetail();
+  }
+
+  /** Scrolls the result in the page into view and moves the focus to it, once it is rendered. */
+  private revealDetail(): void {
     afterNextRender(
       () => {
         const element = this.detailBox()?.nativeElement;
@@ -1668,9 +1809,20 @@ export class AttemptPageComponent {
    * deadline nothing is saved: the backend freezes what was saved before it.
    */
   submit(): void {
-    if (this.submitting() || this.submitted() || this.loading() || !this.view()) return;
-    // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
-    if (this.waitingForEngine() || this.closedByEngine()) return;
+    const blocked =
+      this.submitting() ||
+      this.submitted() ||
+      this.loading() ||
+      !this.view() ||
+      // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
+      this.waitingForEngine() ||
+      this.closedByEngine();
+    if (blocked) {
+      // The kit already closed the confirmation: leaving 'confirm' would hide the questions and
+      // keep the next "Entregar" from opening it again.
+      if (this.delivery() === 'confirm') this.delivery.set('idle');
+      return;
+    }
     const canSave = this.canAnswer();
     const attemptId = this.attemptId();
     this.submitting.set(true);
@@ -1753,12 +1905,16 @@ export class AttemptPageComponent {
   }
 
   /**
-   * Leaves the green tick for what comes next: the result dialog, or, in the arcade with a grade,
-   * the walkway's own tour back, which ends in its sign.
+   * Leaves the green tick for what comes next: the result in the page, which gets the focus, or,
+   * in the arcade with a grade, the walkway's own tour back, which ends in its sign.
    */
   showResultNow(): void {
     clearTimeout(this.phaseTimer);
-    this.delivery.set(this.arcadeTourNext() ? 'idle' : 'result');
+    const tourNext = this.arcadeTourNext();
+    this.delivery.set('idle');
+    if (!tourNext) {
+      this.revealDetail();
+    }
   }
 
   /** Whether the walkway's tour back comes after the green tick: the arcade, with a grade. */

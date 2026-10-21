@@ -110,7 +110,7 @@ describe('CohortGradesTableComponent', () => {
     fixture.componentInstance.selectionChange.subscribe(id => picked.push(id));
     const eye = (): HTMLButtonElement | null =>
       host.querySelector<HTMLButtonElement>('button[data-student="u2"]');
-    expect(text(eye())).toBe('');
+    expect(text(eye())).toBe('Ver desglose');
     expect(eye()?.getAttribute('aria-label')).toBe('Ver desglose de Gómez, Luis');
     expect(eye()?.getAttribute('aria-expanded')).toBe('false');
     eye()?.click();

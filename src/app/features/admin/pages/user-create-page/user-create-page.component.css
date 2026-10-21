@@ -4,24 +4,8 @@
   flex-direction: column;
 }
 
-.page {
-  width: 100%;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-.back-link {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--tpi-primary, #0056b3);
-}
-
-.back-link:hover {
-  text-decoration: underline;
-}
-
 .card {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
 }
 
 .lead {
@@ -43,14 +27,9 @@
   gap: 1rem;
 }
 
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: color-mix(in srgb, currentcolor 10%, transparent);
-}
-
-.alert-danger {
-  color: var(--tpi-danger, #b42318);
+/* Full-width page: keep the standalone form at a readable width. */
+.page .form {
+  max-width: 32rem;
 }
 
 .submit {

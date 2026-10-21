@@ -10,7 +10,6 @@ import {
   GenericInput,
   GenericSearchField,
   GenericSelect,
-  GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -123,7 +122,7 @@ describe('NotificationFiltersComponent', () => {
   it('toggles unread-only', () => {
     create('compact');
 
-    fire(GenericSwitch, 'checkedChange', true);
+    fire(GenericCheckbox, 'checkedChange', true);
 
     expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true }]);
   });

@@ -14,6 +14,7 @@ import {
   GenericAvatar,
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericCard,
   GenericDropdown,
   GenericImportButton,
@@ -43,6 +44,7 @@ interface IdentityFact {
     GenericAvatar,
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericCard,
     GenericDropdown,
     GenericImportButton,
@@ -80,7 +82,7 @@ interface IdentityFact {
 
       <div class="banner-status">
         @if (bannerError(); as message) {
-          <p class="banner-error" role="alert">{{ message }}</p>
+          <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
         } @else {
           <p class="upload-hint">{{ 'profile.banner.hint' | t }}</p>
         }
@@ -104,7 +106,7 @@ interface IdentityFact {
             />
           </div>
           @if (photoError(); as message) {
-            <p class="photo-error" role="alert">{{ message }}</p>
+            <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
           } @else {
             <p class="upload-hint">{{ 'profile.photo.hint' | t }}</p>
           }

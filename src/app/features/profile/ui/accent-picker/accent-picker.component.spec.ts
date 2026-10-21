@@ -17,7 +17,8 @@ describe('AccentPickerComponent', () => {
     if (!el) throw new Error(`Missing ${selector}`);
     return el;
   };
-  const hexInput = (): HTMLInputElement => query<HTMLInputElement>('.hex-field input');
+  const hexInput = (): HTMLInputElement =>
+    query<HTMLInputElement>('generic-color-field input[type="text"]');
   const buttons = (): NodeListOf<HTMLButtonElement> =>
     host().querySelectorAll<HTMLButtonElement>('generic-button button');
   const resetButton = (): HTMLButtonElement => buttons()[0];
@@ -50,7 +51,7 @@ describe('AccentPickerComponent', () => {
   });
 
   it('starts on the default accent and marks its preset as pressed', () => {
-    expect(hexInput().value).toBe(DEFAULT_ACCENT.slice(1).toUpperCase());
+    expect(hexInput().value).toBe(DEFAULT_ACCENT.toUpperCase());
     const pressed = host().querySelectorAll('.palette[aria-pressed="true"]');
     expect(pressed.length).toBe(1);
   });
@@ -58,7 +59,7 @@ describe('AccentPickerComponent', () => {
   it('follows the saved value', () => {
     fixture.componentRef.setInput('value', '#10b981');
     fixture.detectChanges();
-    expect(hexInput().value).toBe('10B981');
+    expect(hexInput().value).toBe('#10B981');
     expect(previews).toEqual([]);
   });
 
@@ -73,18 +74,29 @@ describe('AccentPickerComponent', () => {
 
   it('previews a valid HEX and ignores non-hex characters', () => {
     type('#ef4444zz');
-    expect(hexInput().value).toBe('EF4444');
+    expect(hexInput().value).toBe('#EF4444');
     expect(previews).toEqual(['#ef4444']);
   });
 
   it('flags an incomplete HEX as invalid and does not save it', () => {
     type('12');
     expect(previews).toEqual([]);
-    expect(query('.hex-field').classList.contains('invalid')).toBe(true);
+    expect(query('generic-color-field .tpi-err').textContent).toContain(
+      'profile.appearance.hexInvalid',
+    );
     expect(hexInput().getAttribute('aria-invalid')).toBe('true');
     expect(saveButton().disabled).toBe(true);
     saveButton().click();
     expect(saves).toEqual([]);
+  });
+
+  it('previews the colour chosen with the system picker', () => {
+    const swatch = query<HTMLInputElement>('generic-color-field input[type="color"]');
+    swatch.value = '#10b981';
+    swatch.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(previews).toEqual(['#10b981']);
+    expect(hexInput().value).toBe('#10B981');
   });
 
   it('moves the colour with the arrow keys of the spectrum', () => {

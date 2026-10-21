@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, Subject, throwError } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,8 +17,17 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 
+import {
+  GitLinkSettings,
+  GitLinkSettingsService,
+} from '../../data-access/git-link-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
 describe('SystemSettingsPageComponent', () => {
@@ -27,11 +38,37 @@ describe('SystemSettingsPageComponent', () => {
     warning: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+  let parametersService: {
+    createParameter: ReturnType<typeof vi.fn>;
+  };
   let element: HTMLElement;
+
+  /** The stored repository linking setting; `undefined` stands for a failed load. */
+  let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
+  let gitLinkReload: ReturnType<typeof vi.fn>;
+  let gitLinkUpdate: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+    parametersService = {
+      createParameter: vi.fn().mockReturnValue(of({ param_key: 'test.param' })),
+    };
+    gitLinkStored = signal<GitLinkSettings | undefined>({
+      gitLinkRequired: true,
+      updatedAt: '2026-10-19T10:00:00Z',
+      updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+      updatedByName: 'Ada Lovelace',
+    });
+    gitLinkReload = vi.fn();
+    gitLinkUpdate = vi.fn((gitLinkRequired: boolean) =>
+      of({
+        gitLinkRequired,
+        updatedAt: '2026-10-19T12:00:00Z',
+        updatedBy: '5d9e8f7a-6b5c-4d3e-8f2a-9b8c7d6e5f4a',
+        updatedByName: 'Grace Hopper',
+      }),
+    );
     TestBed.configureTestingModule({
       imports: [SystemSettingsPageComponent],
       providers: [
@@ -39,6 +76,26 @@ describe('SystemSettingsPageComponent', () => {
         provideSpanishI18n(),
         { provide: SystemSettingsService, useValue: settings },
         { provide: ToastService, useValue: toast },
+        { provide: ParametersService, useValue: parametersService },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: GitLinkSettingsService,
+          useValue: {
+            // Like a real httpResource: value() throws once the load failed.
+            settingsResource: (): unknown => ({
+              value: (): GitLinkSettings => {
+                const stored = gitLinkStored();
+                if (stored === undefined) throw new Error('Resource is in an error state');
+                return stored;
+              },
+              hasValue: (): boolean => gitLinkStored() !== undefined,
+              isLoading: (): boolean => false,
+              set: (value: GitLinkSettings): void => gitLinkStored.set(value),
+              reload: gitLinkReload,
+            }),
+            update: gitLinkUpdate,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(SystemSettingsPageComponent);
@@ -47,14 +104,24 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
-  const inputs = (): HTMLInputElement[] => Array.from(element.querySelectorAll('input'));
+  const inputs = (): HTMLInputElement[] =>
+    Array.from(element.querySelectorAll('input:not([role="switch"])'));
+  const gitLinkSwitch = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>('input[role="switch"]')!;
+  const toggleGitLink = (): void => {
+    gitLinkSwitch().click();
+    fixture.detectChanges();
+  };
   const domainInput = (): HTMLInputElement => inputs()[0];
   const limitInputs = (): HTMLInputElement[] => inputs().slice(1);
+  const domainBadges = (): HTMLElement[] =>
+    Array.from(element.querySelectorAll('.domain-badge-item'));
   const button = (text: string): HTMLButtonElement =>
     Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes(text))!;
-  const dialog = (): HTMLElement | null => element.querySelector('[role="dialog"]');
+  const dialog = (): HTMLElement | null => element.querySelector('[role="alertdialog"]');
+  /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
-    element.querySelector('generic-drawer [role="dialog"]');
+    element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -107,8 +174,8 @@ describe('SystemSettingsPageComponent', () => {
       'dd/MM/yyyy HH:mm',
       'es-AR',
     ]);
-    expect(domainInput().value).toBe('institucion.edu');
-    expect(domainInput().placeholder).toBe('institucion.edu');
+    expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
+    expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
     expect(limitInputs().map(input => input.value)).toEqual(['7', '30', '180']);
     expect(selects()[1].selectedOptions[0].textContent).toContain(
       'GMT-03:00 · Córdoba (Argentina)',
@@ -150,20 +217,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(true);
   });
 
-  it('asks in a drawer, not a modal, before a language or time zone change reaches every user', async () => {
+  it('asks for confirmation before a language or time zone change reaches every user', async () => {
     const update = vi.spyOn(settings, 'update');
     choose(selects()[0], 'en');
 
     await submit();
 
     expect(update).not.toHaveBeenCalled();
-    expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
-    expect(confirmation()?.getAttribute('aria-label')).toBe(
+    expect(confirmation()?.querySelector('h2')?.textContent?.trim()).toBe(
       '¿Aplicar el cambio a toda la plataforma?',
     );
     expect(confirmation()?.textContent).toContain('Antes: Español');
     expect(confirmation()?.textContent).toContain('Después: English');
-    expect(confirmation()!.contains(document.activeElement)).toBe(true);
+    // A global change: the focus starts on the safe button, so Enter does not apply it.
+    expect(document.activeElement).toBe(button('Seguir editando'));
 
     button('Aplicar a toda la plataforma').click();
     await settle();
@@ -194,6 +261,20 @@ describe('SystemSettingsPageComponent', () => {
     expect(confirmation()).toBeNull();
   });
 
+  it('never offers to apply the change again while a save is running', async () => {
+    const pending = new Subject<TypedSystemSetting<SystemSettingKey>>();
+    const update = vi.spyOn(settings, 'update').mockReturnValue(pending);
+    choose(selects()[0], 'en');
+    await submit();
+    button('Aplicar a toda la plataforma').click();
+    await settle();
+
+    await submit();
+
+    expect(confirmation()).toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
   it('drops the confirmation when the language or time zone change is undone', async () => {
     choose(selects()[0], 'en');
     await submit();
@@ -221,26 +302,59 @@ describe('SystemSettingsPageComponent', () => {
     expect(limitInputs()[1].getAttribute('aria-invalid')).toBeNull();
   });
 
-  it('validates institutional domain, shows error on blur and saves SYS-06', async () => {
+  it('validates institutional domains, allows adding and removing multiple domains, and saves SYS-06', async () => {
     const update = vi.spyOn(settings, 'update');
-    type(domainInput(), '');
-    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
 
-    leave(domainInput());
-    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
-    expect(element.textContent).toContain('El dominio institucional es obligatorio.');
+    // Add a second domain with leading @ and comma separated
+    type(domainInput(), '  @frc.utn.edu.ar, @gmail.com  ');
+    button('Agregar').click();
+    await settle();
 
-    type(domainInput(), 'invalid-domain');
-    expect(domainInput().getAttribute('aria-invalid')).toBe('true');
-    expect(element.textContent).toContain(
-      'Ingresá un dominio válido (por ejemplo, institucion.edu).',
+    expect(domainBadges().map(b => b.textContent?.trim())).toEqual([
+      'institucion.edu',
+      'frc.utn.edu.ar',
+      'gmail.com',
+    ]);
+
+    // Try adding duplicate domain
+    type(domainInput(), 'GMAIL.COM');
+    button('Agregar').click();
+    await settle();
+    expect(element.textContent).toContain('Ese dominio ya está en la lista.');
+
+    // Remove the original domain
+    const removeButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
+    removeButtons[0].click();
+    await settle();
 
-    type(domainInput(), '  MI-UNIVERSIDAD.EDU.AR  ');
-    expect(domainInput().getAttribute('aria-invalid')).toBeNull();
+    expect(domainBadges().map(b => b.textContent?.trim())).toEqual(['frc.utn.edu.ar', 'gmail.com']);
 
     await submit();
-    expect(update.mock.calls).toEqual([['SYS-06', 'mi-universidad.edu.ar']]);
+    expect(update.mock.calls).toEqual([['SYS-06', ['frc.utn.edu.ar', 'gmail.com']]]);
+  });
+
+  it('auto-commits pending valid domain typed in the input when submitting', async () => {
+    const update = vi.spyOn(settings, 'update');
+    type(domainInput(), '  @custom.edu.ar  ');
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
+  });
+
+  it('shows error when all institutional domains are removed', async () => {
+    const removeButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
+    );
+    removeButtons[0].click();
+    await settle();
+
+    await submit();
+    expect(element.textContent).toContain(
+      'Tenés que configurar al menos un dominio institucional.',
+    );
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('blocks the save and marks both fields of the broken rule', async () => {
@@ -371,6 +485,120 @@ describe('SystemSettingsPageComponent', () => {
     );
   });
 
+  describe('repository linking', () => {
+    const group = (): HTMLElement =>
+      element.querySelector<HTMLElement>('[aria-labelledby="h-settings-git-link"]')!;
+    const preview = (): string =>
+      (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
+
+    it('shows the stored value, who changed it last and how it reads in the preview', () => {
+      expect(group().textContent).toContain('Vinculación de repositorios');
+      expect(gitLinkSwitch().checked).toBe(true);
+      expect(group().textContent).toContain('Ada Lovelace');
+      expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
+      expect(preview()).toContain('Vinculación de repositorios Obligatoria');
+    });
+
+    it('never shows the author id when the name is missing', () => {
+      gitLinkStored.set({
+        gitLinkRequired: true,
+        updatedAt: '2026-10-19T10:00:00Z',
+        updatedBy: '0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f',
+        updatedByName: null,
+      });
+      fixture.detectChanges();
+
+      expect(group().textContent).toContain('un administrador');
+      expect(group().textContent).not.toContain('0b6f5c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f');
+    });
+
+    it('waits for the save button like every other setting', async () => {
+      const update = vi.spyOn(settings, 'update');
+      toggleGitLink();
+
+      expect(gitLinkUpdate).not.toHaveBeenCalled();
+      expect(element.textContent).toContain('Sin guardar: Vinculación de repositorios.');
+      expect(preview()).toContain('Vinculación de repositorios Opcional');
+
+      await submit();
+
+      expect(gitLinkUpdate).toHaveBeenCalledWith(false);
+      expect(update).not.toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalled();
+      expect(gitLinkSwitch().checked).toBe(false);
+      expect(group().textContent).toContain('Grace Hopper');
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('saves it together with the other changed settings', async () => {
+      const update = vi.spyOn(settings, 'update');
+      toggleGitLink();
+      choose(selects()[3], 'en-US');
+
+      expect(element.textContent).toContain(
+        'Sin guardar: Formato de números y Vinculación de repositorios.',
+      );
+
+      await submit();
+
+      expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
+      expect(gitLinkUpdate).toHaveBeenCalledWith(false);
+    });
+
+    it('goes back to the stored value when the changes are discarded', () => {
+      toggleGitLink();
+      button('Descartar cambios').click();
+      fixture.detectChanges();
+
+      expect(gitLinkSwitch().checked).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+    });
+
+    it('holds a navigation back while the switch is unsaved', () => {
+      toggleGitLink();
+
+      expect(fixture.componentInstance.canLeave('/admin/parameters')).toBe(false);
+    });
+
+    it('explains a concurrent change and shows the current value', async () => {
+      gitLinkUpdate.mockReturnValue(
+        throwError(() => new ApiError({ status: 409 } as ProblemDetails, 'conflict')),
+      );
+      toggleGitLink();
+
+      await submit();
+
+      expect(gitLinkReload).toHaveBeenCalled();
+      expect(group().textContent).toContain(
+        'Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual.',
+      );
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it('keeps the rejected value next to its error when the save fails', async () => {
+      gitLinkUpdate.mockReturnValue(throwError(() => new Error('boom')));
+      toggleGitLink();
+
+      await submit();
+
+      expect(gitLinkSwitch().checked).toBe(false);
+      expect(group().textContent).toContain('No se pudo guardar. Intentá de nuevo.');
+    });
+
+    it('offers to retry inside its group when it cannot be loaded, and the rest still works', () => {
+      gitLinkStored.set(undefined);
+      fixture.detectChanges();
+
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
+      expect(group().textContent).toContain('No se pudo cargar esta opción.');
+      expect(selects().length).toBe(4);
+      expect(preview()).toContain('Vinculación de repositorios — ');
+
+      button('Reintentar').click();
+      expect(gitLinkReload).toHaveBeenCalled();
+    });
+  });
+
   describe('help', () => {
     const triggers = (): HTMLButtonElement[] =>
       Array.from(
@@ -385,6 +613,7 @@ describe('SystemSettingsPageComponent', () => {
       expect(labels).toEqual([
         'Ayuda: Configuración del sistema',
         'Ayuda: Organización',
+        'Ayuda: Vinculación de repositorios',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -403,6 +632,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
+        'h-settings-git-link',
         'h-settings-region',
         'h-settings-formats',
         'h-settings-reports',
@@ -456,10 +686,14 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid', () => {
-      type(domainInput(), 'invalid domain');
+    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+      const removeButtons = Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
+      );
+      removeButtons[0].click();
+      await settle();
 
-      expect(preview()).toContain('Dominio institucional—');
+      expect(preview()).toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
@@ -484,5 +718,133 @@ describe('SystemSettingsPageComponent', () => {
       'admin.settings.errors.network',
     );
     expect(saveErrorKey(new Error('boom'))).toBe('admin.settings.errors.unexpected');
+  });
+
+  describe('parameter creation drawer integration', () => {
+    it('opens and closes the create parameter drawer from header action', () => {
+      // GIVEN
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      expect(createBtn).toBeDefined();
+
+      // WHEN
+      createBtn?.click();
+      fixture.detectChanges();
+
+      // THEN
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+      expect(drawerInstance.open()).toBe(true);
+
+      // WHEN: cancelled
+      drawerInstance.cancelled.emit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('submits parameter creation and displays success toast', () => {
+      // GIVEN
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.cache.timeout',
+        name: 'Cache Timeout',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 3600,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      expect(drawerDebug).toBeTruthy();
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(toast.success).toHaveBeenCalled();
+      expect(drawerInstance.open()).toBe(false);
+    });
+
+    it('handles 409 conflict error when creating parameter with duplicate key', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { message: 'Parameter definition already exists: sys.dup' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.dup',
+        name: 'Duplicate',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('Ya existe una definición');
+      expect(drawerInstance.open()).toBe(true);
+    });
+
+    it('handles 403 forbidden error when creating parameter without permissions', () => {
+      // GIVEN
+      parametersService.createParameter.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { message: 'Forbidden' },
+            }),
+        ),
+      );
+      const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
+        b => b.textContent?.includes('Crear parámetro'),
+      );
+      createBtn?.click();
+      fixture.detectChanges();
+
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'sys.forbidden',
+        name: 'Forbidden',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'SYSTEM',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      const drawerDebug = fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent));
+      const drawerInstance = drawerDebug.componentInstance as ParameterCreateDrawerComponent;
+
+      // WHEN
+      drawerInstance.created.emit(payload);
+      fixture.detectChanges();
+
+      // THEN
+      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.open()).toBe(true);
+    });
   });
 });

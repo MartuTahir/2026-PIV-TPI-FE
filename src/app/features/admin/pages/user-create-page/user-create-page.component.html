@@ -3,8 +3,8 @@
     <app-side-panel
       [heading]="'admin.userCreate.title' | t"
       [subtitle]="'admin.userCreate.subtitle' | t"
-      [closeLabel]="'admin.userCreate.closeLabel' | t"
       [closeDisabled]="loading()"
+      [closeLabel]="'admin.userCreate.closeLabel' | t"
       (closed)="cancelled.emit()"
     >
       <ng-container [ngTemplateOutlet]="intro" />
@@ -23,11 +23,7 @@
   </form>
 } @else {
   <div class="page">
-    <a routerLink="/admin/users" class="back-link">
-      &larr; {{ 'admin.userCreate.backToUsers' | t }}
-    </a>
-
-    <generic-card tone="cyan" padding="md" class="card">
+    <generic-card padding="md" class="card">
       <generic-title [level]="2">{{ 'admin.userCreate.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="intro" />
 
@@ -54,11 +50,12 @@
 </ng-template>
 
 <ng-template #fields>
-  <generic-select
+  <generic-radio-group
+    name="new-user-role"
     [label]="'admin.userCreate.roleLabel' | t"
     [options]="roleOptions()"
     [value]="role()"
-    (valueChange)="setRole($any($event))"
+    (valueChange)="setRole($event ?? '')"
   />
   <generic-input
     [label]="'admin.userCreate.fields.email' | t"
@@ -77,6 +74,6 @@
   />
 
   @if (errorMessage()) {
-    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+    <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
   }
 </ng-template>

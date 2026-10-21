@@ -25,13 +25,13 @@
             <dd>{{ view.scoreText }} / 100</dd>
           </div>
         }
-        @if (view.weightText) {
+        @if (showWeightDetails() && view.weightText) {
           <div>
             <dt>{{ 'practicalReview.breakdown.weight' | t }}</dt>
             <dd>{{ view.weightText }}</dd>
           </div>
         }
-        @if (view.contributionText) {
+        @if (showWeightDetails() && view.contributionText) {
           <div>
             <dt>{{ 'practicalReview.breakdown.contribution' | t }}</dt>
             <dd>{{ view.contributionText }}</dd>

@@ -26,7 +26,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
@@ -114,6 +114,7 @@ export const SEARCH_MIN_LENGTH = 2;
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentDetailComponent,
     ManualNoticeModalComponent,
+    TPipe,
   ],
   providers: [UserLookupService],
   templateUrl: './teacher-panel-page.component.html',

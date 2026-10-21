@@ -5,7 +5,7 @@
 
 .catalog {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--page-gap);
   min-width: 0;
   color: var(--tpi-text);
 }
@@ -40,11 +40,15 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Pinned to the end: when the heading takes the whole row the actions wrap below it and still
+   sit on the right, with "Crear desafío" last. */
 .page-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-3);
+  margin-inline-start: auto;
 }
 
 .filter-bar {

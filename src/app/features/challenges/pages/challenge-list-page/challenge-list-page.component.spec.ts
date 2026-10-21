@@ -7,7 +7,7 @@ import { ActivatedRoute, convertToParamMap, ParamMap, Router } from '@angular/ro
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -222,15 +222,22 @@ describe('ChallengeListPageComponent', () => {
     expect(input.getAttribute('placeholder')).toBe('Escribí el título del desafío');
   });
 
-  it('keeps all status tabs inside the page-owned scroll viewport', async () => {
+  it('filters by status with a segmented control inside the page-owned scroll viewport', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
 
     const root = fixture.nativeElement as HTMLElement;
     const viewport = root.querySelector('.status-tabs-viewport');
-    expect(viewport?.querySelector('generic-tabs')).not.toBeNull();
-    expect(viewport?.querySelectorAll('[role="tab"]').length).toBe(4);
-    expect(viewport?.querySelector('[role="tablist"]')).not.toBeNull();
+    // Filtering is not a tab: the options are toggle buttons with aria-pressed.
+    expect(viewport?.querySelector('generic-segmented')).not.toBeNull();
+    expect(viewport?.querySelector('[role="tablist"]')).toBeNull();
+    const options = viewport?.querySelectorAll<HTMLButtonElement>('button[aria-pressed]') ?? [];
+    expect(options.length).toBe(4);
+
+    options[1].click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeFilters().status).toBe('DRAFT');
   });
 
   it('shows the catalog subtitle in the same heading block as the title', async () => {
@@ -705,7 +712,7 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.statusOptions().map(option => option.id)).toEqual([
+    expect(page.statusOptions().map(option => option.value)).toEqual([
       'ALL',
       'DRAFT',
       'PUBLISHED',
@@ -1145,6 +1152,137 @@ describe('ChallengeListPageComponent', () => {
 
       expect(updateChallengeStatus).not.toHaveBeenCalled();
     });
+
+    it('asks for confirmation before publishing and publishes only once confirmed', () => {
+      updateChallengeStatus.mockReturnValue(of({ ...createdChallenge, status: 'PUBLISHED' }));
+
+      page.requestPublish(createdChallenge);
+
+      expect(page.publishCandidate()).toEqual(createdChallenge);
+      expect(page.isPublishConfirmOpen()).toBe(true);
+      expect(updateChallengeStatus).not.toHaveBeenCalled();
+
+      page.confirmPublish();
+
+      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(page.publishCandidate()).toBeNull();
+      expect(page.isPublishConfirmOpen()).toBe(false);
+    });
+
+    it('keeps the side panel open when Esc cancels a confirmation opened from it', async () => {
+      const fixture = TestBed.createComponent(ChallengeListPageComponent);
+      const list = fixture.componentInstance;
+      list.selectedChallengeId.set(createdChallenge.id);
+      await fixture.whenStable();
+      const drawer = (): GenericDrawer | undefined =>
+        fixture.debugElement.query(By.directive(GenericDrawer))?.componentInstance as
+          GenericDrawer | undefined;
+      expect(drawer()?.dismissable()).toBe(true);
+
+      list.requestPublish(createdChallenge);
+      await fixture.whenStable();
+      expect(drawer()?.dismissable()).toBe(false);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await fixture.whenStable();
+
+      expect(list.publishCandidate()).toBeNull();
+      expect(list.selectedChallengeId()).toBe(createdChallenge.id);
+      expect(drawer()?.dismissable()).toBe(true);
+    });
+
+    it('keeps the draft when the publication confirmation is cancelled', () => {
+      page.requestPublish(createdChallenge);
+      page.dismissPublish();
+
+      expect(page.publishCandidate()).toBeNull();
+      expect(updateChallengeStatus).not.toHaveBeenCalled();
+    });
+
+    it('does not open the publication confirmation while a publication runs or for a non-draft', () => {
+      updateChallengeStatus.mockReturnValue(new Subject<Challenge>());
+      page.publishChallenge(createdChallenge);
+
+      page.requestPublish({ ...createdChallenge, id: 'challenge-2' });
+      expect(page.publishCandidate()).toBeNull();
+
+      page.requestPublish({ ...createdChallenge, status: 'PUBLISHED' });
+      expect(page.publishCandidate()).toBeNull();
+    });
+
+    it('routes the row publish action through a confirmation that explains the consequence', async () => {
+      updateChallengeStatus.mockReturnValue(of({ ...createdChallenge, status: 'PUBLISHED' }));
+      const fixture = TestBed.createComponent(ChallengeListPageComponent);
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+
+      fixture.debugElement
+        .query(By.css('app-teacher-catalog-table'))
+        .triggerEventHandler('publish', createdChallenge);
+      await fixture.whenStable();
+
+      const dialog = root.querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]')!;
+      expect(updateChallengeStatus).not.toHaveBeenCalled();
+      expect(dialog.querySelector('h2')?.textContent).toContain('¿Publicar «Challenge»?');
+      expect(dialog.textContent).toContain('Los alumnos van a poder verlo');
+      expect(dialog.textContent).toContain('no vuelve a borrador');
+
+      const confirm = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+        button => button.textContent?.includes('Publicar desafío'),
+      )!;
+      confirm.click();
+      await fixture.whenStable();
+
+      expect(updateChallengeStatus).toHaveBeenCalledWith('challenge-1', 'PUBLISHED');
+      expect(root.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    });
+  });
+
+  describe('archiving from the catalog', () => {
+    it('announces the archived challenge and clears the pending archive', () => {
+      value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+      page.openDelete(createdChallenge);
+      page.onArchiveStarted();
+      expect(page.archivingChallengeId()).toBe('challenge-1');
+
+      page.onChallengeDeleted();
+
+      expect(page.archivingChallengeId()).toBeNull();
+      expect(page.archiveFeedback()).toEqual({
+        tone: 'success',
+        message: '«Challenge» se archivó. Lo encontrás en la pestaña Archivados.',
+      });
+    });
+
+    it('does not open a second archive confirmation while one archive is running', () => {
+      page.openDelete(createdChallenge);
+      page.onArchiveStarted();
+
+      page.openDelete({ ...createdChallenge, id: 'challenge-2' });
+
+      expect(page.selectedDeleteChallenge()?.id).toBe('challenge-1');
+    });
+
+    it('announces a failed archive and frees the action again', () => {
+      page.openDelete(createdChallenge);
+      page.onArchiveStarted();
+
+      page.onArchiveFailed('No se pudo archivar.');
+
+      expect(page.archiveFeedback()).toEqual({ tone: 'danger', message: 'No se pudo archivar.' });
+      expect(page.archivingChallengeId()).toBeNull();
+      expect(page.selectedDeleteChallenge()).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('drops the selection when the archive confirmation is cancelled', () => {
+      page.openDelete(createdChallenge);
+
+      page.onArchiveCancelled();
+
+      expect(page.isDeleteModalOpen()).toBe(false);
+      expect(page.selectedDeleteChallenge()).toBeNull();
+    });
   });
 
   describe('marketplace sharing', () => {
@@ -1233,6 +1371,54 @@ describe('ChallengeListPageComponent', () => {
       pending.next({});
       pending.complete();
       expect(page.sharingBusyId()).toBeNull();
+    });
+
+    it('asks for a destructive confirmation before withdrawing and withdraws only once confirmed', () => {
+      withdraw.mockReturnValue(of(undefined));
+
+      page.requestUnshare(theoretical);
+
+      expect(page.unshareCandidate()).toEqual(theoretical);
+      expect(page.isUnshareConfirmOpen()).toBe(true);
+      expect(withdraw).not.toHaveBeenCalled();
+
+      page.confirmUnshare();
+
+      expect(withdraw).toHaveBeenCalledWith('challenge-1');
+      expect(page.unshareCandidate()).toBeNull();
+    });
+
+    it('keeps the challenge shared when the withdrawal is cancelled or a request is running', () => {
+      page.requestUnshare(theoretical);
+      page.dismissUnshare();
+      expect(page.unshareCandidate()).toBeNull();
+
+      publish.mockReturnValue(new Subject<unknown>());
+      page.onShare(theoretical);
+      page.requestUnshare(theoretical);
+      expect(page.unshareCandidate()).toBeNull();
+      expect(withdraw).not.toHaveBeenCalled();
+    });
+
+    it('routes the row unshare action through a red confirmation that starts on cancel', async () => {
+      const fixture = TestBed.createComponent(ChallengeListPageComponent);
+      await fixture.whenStable();
+      value.set({ content: [theoretical], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+      await fixture.whenStable();
+
+      fixture.debugElement
+        .query(By.css('app-teacher-catalog-table'))
+        .triggerEventHandler('unshare', theoretical);
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const dialog = root.querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]')!;
+      expect(dialog.querySelector('h2')?.textContent).toContain('¿Dejar de compartir «Challenge»?');
+      expect(dialog.textContent).toContain('otros profesores ya no lo van a encontrar');
+      const [cancel, confirm] = Array.from(dialog.querySelectorAll<HTMLElement>('generic-button'));
+      expect(cancel.hasAttribute('autofocus')).toBe(true);
+      expect(confirm.textContent).toContain('Dejar de compartir');
+      expect(withdraw).not.toHaveBeenCalled();
     });
 
     it('announces the outcome above the catalog', async () => {

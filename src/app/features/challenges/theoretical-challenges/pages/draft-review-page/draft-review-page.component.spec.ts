@@ -126,6 +126,21 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     fixture.detectChanges();
   };
 
+  const dialog = (fixture: ComponentFixture<DraftReviewPageComponent>): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('[role="alertdialog"]');
+
+  /** Presses a button of the open confirmation. */
+  const answer = (fixture: ComponentFixture<DraftReviewPageComponent>, label: string): void => {
+    const button = Array.from(dialog(fixture)?.querySelectorAll('button') ?? []).find(
+      candidate => candidate.textContent?.trim() === label,
+    );
+    if (!button) {
+      throw new Error(`No confirmation button "${label}"`);
+    }
+    button.click();
+    fixture.detectChanges();
+  };
+
   const cards = (
     fixture: ComponentFixture<DraftReviewPageComponent>,
   ): DraftQuestionCardComponent[] =>
@@ -199,6 +214,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     click(fixture, 'Aprobar el conjunto');
+    answer(fixture, 'Aprobar la versión');
 
     expect(text(fixture)).toContain('no puede quedar ninguna pregunta pendiente');
     expect(
@@ -220,8 +236,12 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
 
     click(fixture, 'Aprobar el conjunto');
+    answer(fixture, 'Aprobar la versión');
     expect(cards(fixture)[0]?.highlighted()).toBe(true);
     click(fixture, 'Aprobar igual');
+    expect(generator['approveDraft']).toHaveBeenCalledTimes(1);
+    expect(dialog(fixture)?.textContent).toContain('material retirado');
+    answer(fixture, 'Aprobar igual');
 
     expect(generator['approveDraft']).toHaveBeenLastCalledWith('cohort-1', 'req-1', {
       acknowledgeRetiredSources: true,
@@ -242,6 +262,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     click(fixture, 'Aprobar todas las pendientes');
+    expect(dialog(fixture)?.textContent).toContain('¿Aprobar 2 preguntas pendientes?');
+    answer(fixture, 'Aprobar 2');
 
     expect(generator['reviewQuestion']).toHaveBeenCalledTimes(2);
     expect(text(fixture)).toContain('1 pendientes · 2 aprobadas');
@@ -294,6 +316,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     click(fixture, 'Importar al banco');
+    expect(dialog(fixture)?.textContent).toContain('¿Importar 3 preguntas a tu banco?');
+    answer(fixture, 'Importar 3');
 
     expect(importItem).toHaveBeenCalledTimes(3);
     const origins = importItem.mock.calls.map(call => (call[0] as { origin: unknown }).origin);
@@ -324,9 +348,79 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     click(fixture, 'Importar al banco');
+    answer(fixture, 'Importar 2');
 
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
+  });
+
+  describe('bulk and irreversible actions ask first', () => {
+    it('does not approve the pending questions when the professor cancels', () => {
+      const fixture = render(draftOf([question(), question({ id: 'q-2', position: 2 })]));
+
+      click(fixture, 'Aprobar todas las pendientes');
+      answer(fixture, 'Cancelar');
+
+      expect(dialog(fixture)).toBeNull();
+      expect(generator['reviewQuestion']).not.toHaveBeenCalled();
+    });
+
+    it('states what the approval of the set keeps before approving it', () => {
+      const fixture = render(
+        draftOf([
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' }),
+        ]),
+      );
+
+      click(fixture, 'Aprobar el conjunto');
+
+      expect(dialog(fixture)?.textContent).toContain('¿Aprobar la versión 1?');
+      expect(dialog(fixture)?.textContent).toContain('1 aprobadas y 1 descartadas');
+      expect(generator['approveDraft']).not.toHaveBeenCalled();
+      answer(fixture, 'Cancelar');
+      expect(generator['approveDraft']).not.toHaveBeenCalled();
+    });
+
+    it('marks the approval with retired sources as destructive', () => {
+      generator['approveDraft'].mockReturnValue(
+        throwError(() => conflict({ error: 'retired_sources', affectedQuestionIds: ['q-1'] })),
+      );
+      const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+      click(fixture, 'Aprobar el conjunto');
+      answer(fixture, 'Aprobar la versión');
+
+      click(fixture, 'Aprobar igual');
+
+      const confirmButton = fixture.debugElement
+        .queryAll(By.directive(GenericButton))
+        .filter(element => (element.nativeElement as HTMLElement).closest('[role="alertdialog"]'))
+        .map(element => element.componentInstance as GenericButton)
+        .find(button => button.variant() === 'danger');
+      expect(confirmButton).toBeDefined();
+    });
+
+    it('does not import when the professor cancels', () => {
+      const fixture = render(
+        draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+      );
+
+      click(fixture, 'Importar al banco');
+      answer(fixture, 'Cancelar');
+
+      expect(importItem).not.toHaveBeenCalled();
+    });
+
+    it('keeps the review of a single question one click, since it can be undone', () => {
+      generator['reviewQuestion'].mockReturnValue(of(question({ reviewStatus: 'APPROVED' })));
+      const fixture = render(draftOf([question()]));
+
+      cards(fixture)[0]?.action.emit({ kind: 'review', status: 'APPROVED' });
+      fixture.detectChanges();
+
+      expect(dialog(fixture)).toBeNull();
+      expect(generator['reviewQuestion']).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('explains a draft that is not ready yet', () => {

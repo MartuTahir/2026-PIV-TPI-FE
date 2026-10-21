@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -9,6 +10,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { WhitelistRequest } from '../../../admin/data-access/admin-users.model';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
+import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
 import { ProfilePageComponent } from './profile-page.component';
 
 const ME: MeResponse = {
@@ -62,6 +64,22 @@ describe('ProfilePageComponent pending access notice', () => {
         {
           provide: PermissionsService,
           useValue: { can: (capability: string): boolean => capability === 'manageWhitelist' },
+        },
+        {
+          provide: PersonalPreferencesService,
+          useValue: {
+            createPreferencesResource: () => ({
+              value: () => ({
+                telegram_linked: false,
+                discord_linked: false,
+                telegram_categories: [],
+                discord_categories: [],
+              }),
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+            getPreferences: () => of({}),
+          },
         },
       ],
     });

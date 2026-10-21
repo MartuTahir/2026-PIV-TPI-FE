@@ -6,9 +6,13 @@ import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
 
-/** Path (relative to /roadmap) of the home of the current mock role. */
+/**
+ * Where `/roadmap` goes: the teacher home, relative to /roadmap, or Courses for a student, whose
+ * former home only redirects there. Redirecting to the `student` path instead chains two redirects
+ * and the router leaves a blank screen.
+ */
 function homeOfCurrentRole(): string {
-  return inject(RoadmapRoleService).role() === 'TEACHER' ? 'teacher' : 'student';
+  return inject(RoadmapRoleService).role() === 'TEACHER' ? 'teacher' : '/courses';
 }
 
 /**
@@ -25,6 +29,7 @@ export const ROADMAP_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: homeOfCurrentRole },
       {
         path: 'teacher',
+        title: () => inject(I18nPort).t('teacherHome.heading'),
         loadComponent: () =>
           import('./pages/teacher-home-page/teacher-home-page.component').then(
             m => m.TeacherHomePageComponent,
@@ -33,6 +38,7 @@ export const ROADMAP_ROUTES: Routes = [
       // Map of the course roadmap. Its nodes are edited in the course content of Courses.
       {
         path: 'teacher/course/:id',
+        title: () => inject(I18nPort).t('breadcrumb.courseBuilder'),
         loadComponent: () =>
           import('./pages/course-editor-page/course-editor-page.component').then(
             m => m.CourseEditorPageComponent,
@@ -42,9 +48,18 @@ export const ROADMAP_ROUTES: Routes = [
           { path: 'list', redirectTo: 'map' },
           {
             path: 'map',
+            title: () => inject(I18nPort).t('courseMap.mapView'),
             loadComponent: () =>
               import('./pages/course-map-page/course-map-page.component').then(
                 m => m.CourseMapPageComponent,
+              ),
+          },
+          // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
+          {
+            path: 'roadmaps',
+            loadComponent: () =>
+              import('./pages/course-roadmaps-page/course-roadmaps-page.component').then(
+                m => m.CourseRoadmapsPageComponent,
               ),
           },
         ],
@@ -67,6 +82,7 @@ export const ROADMAP_ROUTES: Routes = [
       // Customization of the avatar that walks the section board.
       {
         path: 'student/avatar',
+        title: () => inject(I18nPort).t('navbar.account.character'),
         loadComponent: () =>
           import('./pages/avatar-editor-page/avatar-editor-page.component').then(
             m => m.AvatarEditorPageComponent,
@@ -75,12 +91,14 @@ export const ROADMAP_ROUTES: Routes = [
       // Worlds hub of the course
       {
         path: 'play/:id',
+        title: () => inject(I18nPort).t('hexWorld.worlds'),
         loadComponent: () =>
           import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
       },
       // 3D hexagon map per section
       {
         path: 'play/:id/:sectionId',
+        title: () => inject(I18nPort).t('hexWorld.contents'),
         loadComponent: () =>
           import('./pages/hex-world-page/hex-world-page.component').then(
             m => m.HexWorldPageComponent,
@@ -88,6 +106,7 @@ export const ROADMAP_ROUTES: Routes = [
       },
       {
         path: 'student/play/:sectionId',
+        title: () => inject(I18nPort).t('hexWorld.contents'),
         loadComponent: () =>
           import('./pages/hex-world-page/hex-world-page.component').then(
             m => m.HexWorldPageComponent,
@@ -95,6 +114,7 @@ export const ROADMAP_ROUTES: Routes = [
       },
       {
         path: 'badges/:id',
+        title: () => inject(I18nPort).t('breadcrumb.badge'),
         loadComponent: () =>
           import('./pages/badges-catalog-page/badges-catalog-page.component').then(
             m => m.BadgesCatalogPageComponent,
@@ -103,6 +123,7 @@ export const ROADMAP_ROUTES: Routes = [
       // Student inventory and equip (HU-35, T-35.4).
       {
         path: 'student/inventory',
+        title: () => inject(I18nPort).t('navbar.account.inventory'),
         loadComponent: () =>
           import('./pages/my-inventory-page/my-inventory-page.component').then(
             m => m.MyInventoryPageComponent,

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericBackLink, GenericButton, GenericEmptyState, GenericStat } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -19,6 +19,7 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainModelsTableComponent } from '../../ui/domain-models-table/domain-models-table.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Container page for the detailed consumption view of a specific AI domain (Prompt 3).
@@ -28,9 +29,10 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   selector: 'app-domain-detail-page',
   standalone: true,
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericButton,
     GenericEmptyState,
+    GenericSectionCard,
     GenericStat,
     TPipe,
     ConsumptionStateComponent,
@@ -40,10 +42,9 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   template: `
     <article class="domain-detail-page" aria-labelledby="domain-detail-title">
       <nav class="back-nav" [attr.aria-label]="'admin.aiConsumption.domainDetail.backNavAria' | t">
-        <generic-back-link
-          [href]="backUrl()"
+        <app-back-link
+          [to]="backTree()"
           [label]="'admin.aiConsumption.domainDetail.backToRanking' | t"
-          (click)="onBackClick($event)"
         />
       </nav>
 
@@ -110,10 +111,11 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
               </div>
             </section>
 
-            <section class="latency-section" aria-labelledby="latency-heading">
-              <h3 id="latency-heading" class="section-title">
-                {{ 'admin.aiConsumption.domainDetail.latencyTitle' | t }}
-              </h3>
+            <generic-section-card
+              class="latency-section"
+              [title]="'admin.aiConsumption.domainDetail.latencyTitle' | t"
+              [headingLevel]="3"
+            >
               <div class="latency-grid">
                 <div class="latency-item">
                   <span class="latency-label">
@@ -139,7 +141,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
                   </span>
                 </div>
               </div>
-            </section>
+            </generic-section-card>
 
             <app-domain-models-table [models]="data.models" />
           }
@@ -181,53 +183,8 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 1rem;
     }
-    .kpi-card {
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-    .kpi-label {
-      font-size: 0.8rem;
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .kpi-value {
-      font-size: 1.35rem;
-      font-weight: 700;
-      color: var(--tpi-text, #f8fafc);
-      font-variant-numeric: tabular-nums;
-    }
-    .kpi-value.highlight {
-      font-family: var(--font-arcade, monospace);
-      color: var(--tpi-primary, #60a5fa);
-    }
-    .kpi-value.danger {
-      color: var(--tpi-danger, #f87171);
-    }
-    .error-count {
-      font-size: 0.85rem;
-      font-weight: 400;
-      color: var(--tpi-text-secondary, #94a3b8);
-      margin-left: 0.25rem;
-    }
     .latency-section {
-      background: var(--tpi-surface, #1e1f21);
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-      padding: 1rem 1.25rem;
-      margin-bottom: 1.5rem;
-    }
-    .section-title {
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--tpi-text, #f8fafc);
-      margin: 0 0 0.75rem 0;
+      display: block;
     }
     .latency-grid {
       display: flex;
@@ -310,15 +267,12 @@ export class DomainDetailPageComponent {
     };
   });
 
-  readonly backUrl = computed(() => {
-    const params = new URLSearchParams();
-    const p = this.queryParams();
-    for (const [k, v] of Object.entries(p)) {
-      params.set(k, String(v));
-    }
-    const queryStr = params.toString();
-    return queryStr ? `/admin/ai-consumption/domains?${queryStr}` : '/admin/ai-consumption/domains';
-  });
+  /** Back to the ranking with the period, filter and view it was opened from (the crumb drops them). */
+  readonly backTree = computed(() =>
+    this.router.createUrlTree(['/admin/ai-consumption/domains'], {
+      queryParams: this.queryParams(),
+    }),
+  );
 
   readonly query = this.service.domainDetailResource(this.targetDomain, this.filters);
 
@@ -333,14 +287,6 @@ export class DomainDetailPageComponent {
     const error = this.query.error();
     return error ? toConsumptionProblem(error) : null;
   });
-
-  protected onBackClick(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    this.goToRanking();
-  }
 
   protected goToRanking(): void {
     void this.router.navigate(['/admin/ai-consumption/domains'], {

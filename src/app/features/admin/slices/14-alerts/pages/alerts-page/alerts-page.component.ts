@@ -11,8 +11,8 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericModal,
-  GenericSpinner,
+  GenericConfirmModal,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
@@ -32,7 +32,6 @@ import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-al
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -42,11 +41,10 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
-    GenericModal,
-    GenericSpinner,
+    GenericConfirmModal,
+    GenericSkeleton,
     GenericTabs,
     GenericTitle,
     ActiveAlertsListComponent,

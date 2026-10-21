@@ -5,10 +5,7 @@
 .participants-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+  gap: var(--page-gap);
 }
 
 .page-header {
@@ -22,6 +19,14 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+}
+
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .page-title {

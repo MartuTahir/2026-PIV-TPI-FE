@@ -5,7 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1085,14 +1085,6 @@ describe('ChallengeMarketplacePageComponent', () => {
   it('formats the publication date in the active language and tolerates bad values', () => {
     expect(component.sharedAtText('2026-10-11T15:00:00Z')).toMatch(/\d{2}\/10\/2026/);
     expect(component.sharedAtText('not-a-date')).toBe('—');
-    request().flush({ content: [] });
-  });
-
-  it('goes back to the challenge catalog from the breadcrumb', () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    component.onBreadcrumbClick({ id: 'catalog', label: 'Catálogo de desafíos' });
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
     request().flush({ content: [] });
   });
 });

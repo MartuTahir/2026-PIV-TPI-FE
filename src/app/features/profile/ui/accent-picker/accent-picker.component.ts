@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButton, GenericColorField } from '@2026-p4-fe/ui';
 
 import {
   ACCENT_PRESETS,
@@ -23,18 +23,16 @@ import {
 } from '../../../../core/accent/accent-color';
 import { TPipe } from '../../../../core/i18n';
 
-let nextPickerId = 0;
-
 /**
  * Accent colour picker of the appearance tab: recommended palettes, free 2D spectrum
- * with hue slider, HEX field, system colour picker and a live preview of the three
+ * with hue slider, the kit colour field (HEX text plus system picker) and a live preview of the three
  * key zones (button, sidebar, focus badge). Presentational: the parent applies,
  * saves or resets the colour.
  */
 @Component({
   selector: 'app-accent-picker',
   standalone: true,
-  imports: [GenericButton, GenericIcon, TPipe],
+  imports: [GenericButton, GenericColorField, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './accent-picker.component.html',
   styleUrl: './accent-picker.component.css',
@@ -60,7 +58,6 @@ export class AccentPickerComponent {
   protected readonly hueDegrees = computed(() => Math.round(this.hsv().h));
   protected readonly saturationPercent = computed(() => Math.round(this.hsv().s * 100));
   protected readonly hexValid = computed(() => normalizeHex(this.hexDraft()) !== null);
-  protected readonly hexErrorId = `accent-hex-error-${nextPickerId++}`;
   protected readonly spectrumBackground = computed(() => `hsl(${this.hsv().h}, 100%, 50%)`);
 
   constructor() {
@@ -80,15 +77,15 @@ export class AccentPickerComponent {
     this.setColor(hex, true);
   }
 
-  protected onHexInput(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
+  /**
+   * Text typed in the colour field, or the `#rrggbb` its system picker chose: keeps up to six
+   * hex digits as the draft and previews it once it is a full colour.
+   */
+  protected onHexText(text: string): void {
+    const raw = text.replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
     this.hexDraft.set(raw.toUpperCase());
     const hex = normalizeHex(raw.length === 3 || raw.length === 6 ? raw : null);
     if (hex) this.setColor(hex, true, false);
-  }
-
-  protected onNativePicker(event: Event): void {
-    this.setColor((event.target as HTMLInputElement).value, true);
   }
 
   protected onHue(event: Event): void {

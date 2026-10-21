@@ -49,9 +49,13 @@
               [class.conv-item-unread]="person.unread > 0"
               (click)="personSelect.emit(person)"
             >
-              <generic-avatar size="md" [name]="person.name" aria-hidden="true" />
+              <generic-avatar size="md" [name]="person.name || person.userId" aria-hidden="true" />
               <span class="conv-body">
-                <span class="conv-name">{{ person.name }}</span>
+                @if (showsResolvedName(person.name)) {
+                  <app-resolved-person-name class="conv-name" [userId]="person.userId" />
+                } @else {
+                  <span class="conv-name">{{ person.name }}</span>
+                }
                 @if (roleLabelKey(person.role); as key) {
                   <span class="visually-hidden">{{ key | t }}</span>
                 }
@@ -63,7 +67,7 @@
                 }
               </span>
               @if (person.unread > 0) {
-                <generic-badge tone="primary" size="sm">
+                <generic-badge tone="danger" size="sm" appCountBubble>
                   <span aria-hidden="true">{{ person.unread }}</span>
                   <span class="conv-unread-text">
                     {{ 'chat.panel.unreadAria' | t: { count: person.unread } }}
@@ -117,7 +121,7 @@
               }
             </span>
             @if (row.unread > 0) {
-              <generic-badge tone="primary" size="sm">
+              <generic-badge tone="danger" size="sm" appCountBubble>
                 <span aria-hidden="true">{{ row.unread }}</span>
                 <span class="conv-unread-text">
                   {{ 'chat.panel.unreadAria' | t: { count: row.unread } }}

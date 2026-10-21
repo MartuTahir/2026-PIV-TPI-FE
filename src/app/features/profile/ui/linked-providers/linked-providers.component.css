@@ -23,12 +23,6 @@ generic-card {
   gap: var(--space-3) var(--space-6);
 }
 
-.confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
 .provider-row {
   display: flex;
   align-items: center;

@@ -1,10 +1,19 @@
 <section class="settings-page" aria-labelledby="h-system-settings">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
   <header class="page-head">
-    <generic-title id="h-system-settings" [level]="2">
-      {{ 'admin.settings.title' | t }}
-    </generic-title>
-    <app-help-hint [topic]="help.overview" />
+    <div class="head-title-wrap">
+      <generic-title id="h-system-settings" [level]="2">
+        {{ 'admin.settings.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.overview" />
+    </div>
+    @if (!isReadOnly()) {
+      <div class="head-actions">
+        <generic-button variant="primary" (click)="openCreateDrawer()">
+          + {{ 'admin.backoffice.parameters.create.button' | t }}
+        </generic-button>
+      </div>
+    }
   </header>
 
   @if (isLoaded()) {
@@ -21,58 +30,51 @@
       [pendingSummary]="pendingSummary()"
       [savedNote]="savedNote()"
       [help]="help"
+      [gitLink]="gitLink()"
       (fieldChange)="onFieldChange($event)"
+      (gitLinkChange)="onGitLinkChange($event)"
+      (gitLinkRetry)="retryGitLink()"
       (limitChange)="onLimitChange($event)"
       (limitBlur)="onLimitBlur($event)"
       (domainBlur)="onDomainBlur()"
+      (domainsChange)="onDomainsChange($event)"
       (save)="save()"
       (discard)="discard()"
     />
 
-    <!-- A drawer, not a modal: the change can be undone, so asking must not block like one. It
-         used to sit inside the preview, which then scrolled on its own; the drawer keeps the
-         preview whole and has room for every change. Esc, the backdrop and the close button step
-         back to editing; focus moves in and returns to the save button (OverlayFocusDirective). -->
-    <generic-drawer
-      side="right"
-      size="sm"
+    <!-- Asked outside the preview, so the preview never scrolls on its own. Cancelling steps back
+         to editing and puts the focus on the save button; confirming applies the changes.
+         `destructive`: the change reaches every user, so the focus starts on «Seguir editando»
+         and two Enters in a row never apply it by accident. -->
+    <generic-confirm-modal
+      class="save-confirmation"
+      destructive
       [open]="showConfirmation()"
-      [dismissable]="!saving()"
       [title]="'admin.settings.confirm.title' | t"
-      [closeLabel]="'admin.settings.confirm.cancel' | t"
-      (closed)="cancelSave()"
+      [message]="'admin.settings.confirm.description' | t"
+      [confirmLabel]="'admin.settings.confirm.apply' | t"
+      [cancelLabel]="'admin.settings.confirm.cancel' | t"
+      (confirmed)="confirmSave()"
+      (cancelled)="cancelSave()"
     >
-      <div class="confirm-body">
-        <generic-callout tone="warning">
-          {{ 'admin.settings.confirm.description' | t }}
-        </generic-callout>
-        <dl class="confirm-changes">
-          @for (change of sensitiveChanges(); track change.label) {
-            <div class="confirm-change">
-              <dt>{{ change.label }}</dt>
-              <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
-              <dd class="confirm-to">
-                {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
-              </dd>
-            </div>
-          }
-        </dl>
-      </div>
-      <div footer class="confirm-actions">
-        <generic-button variant="secondary" (click)="cancelSave()" cdkFocusInitial>
-          {{ 'admin.settings.confirm.cancel' | t }}
-        </generic-button>
-        <generic-button variant="primary" [disabled]="saving()" (click)="confirmSave()">
-          {{ 'admin.settings.confirm.apply' | t }}
-        </generic-button>
-      </div>
-    </generic-drawer>
+      <dl class="confirm-changes">
+        @for (change of sensitiveChanges(); track change.label) {
+          <div class="confirm-change">
+            <dt>{{ change.label }}</dt>
+            <dd>{{ 'admin.settings.confirm.from' | t: { value: change.from } }}</dd>
+            <dd class="confirm-to">
+              {{ 'admin.settings.confirm.to' | t: { value: change.to } }}
+            </dd>
+          </div>
+        }
+      </dl>
+    </generic-confirm-modal>
   } @else if (hasLoadError()) {
     <generic-empty-state
       [title]="'admin.settings.load.errorTitle' | t"
       [description]="'admin.settings.load.errorDescription' | t"
     >
-      <generic-button action variant="secondary" size="sm" (click)="retry()">
+      <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'admin.settings.load.retry' | t }}
       </generic-button>
     </generic-empty-state>
@@ -89,23 +91,26 @@
   }
 
   @if (pendingLeave()) {
-    <generic-modal
-      size="sm"
+    <generic-confirm-modal
+      destructive
       [open]="true"
       [title]="'admin.settings.leave.title' | t"
-      [subtitle]="'admin.settings.leave.description' | t"
-      [closeLabel]="'admin.settings.leave.stay' | t"
-      (closed)="cancelLeave()"
+      [message]="'admin.settings.leave.description' | t"
+      [confirmLabel]="'admin.settings.leave.confirm' | t"
+      [cancelLabel]="'admin.settings.leave.stay' | t"
+      (confirmed)="confirmLeave()"
+      (cancelled)="cancelLeave()"
     >
       <p class="leave-pending">{{ pendingSummary() }}</p>
-      <div footer class="modal-actions">
-        <generic-button variant="quiet" (click)="cancelLeave()" cdkFocusInitial>
-          {{ 'admin.settings.leave.stay' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmLeave()">
-          {{ 'admin.settings.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    </generic-confirm-modal>
   }
+
+  <app-parameter-create-drawer
+    [open]="isCreateDrawerOpen()"
+    defaultClassification="SYSTEM"
+    [submitting]="isCreatingParameter()"
+    [requestError]="createParameterError()"
+    (created)="onCreateParameter($event)"
+    (cancelled)="closeCreateDrawer()"
+  />
 </section>

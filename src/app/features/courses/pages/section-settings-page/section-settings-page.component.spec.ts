@@ -224,12 +224,19 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.textContent).toContain('Programación IV');
     expect(compiled.textContent).toContain('Configuración de la sección');
     expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.querySelector('generic-breadcrumb')).toBeTruthy();
     expect(compiled.querySelector('generic-modal')).toBeNull();
     expect(compiled.querySelector('.page-header')?.textContent).not.toContain('Restricciones');
     expect(compiled.querySelector('.restrictions-footer')?.textContent).toContain(
       'Añadir restricción',
     );
+  });
+
+  it('explains the access restrictions next to their heading, not inside it', () => {
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('.restrictions-footer');
+    const trigger = footer?.querySelector('.title-row app-help-hint button[aria-haspopup]');
+
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Restricciones de acceso');
+    expect(footer?.querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('synchronizes the resources state from the route tab without an effect', () => {

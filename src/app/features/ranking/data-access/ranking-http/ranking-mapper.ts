@@ -37,6 +37,7 @@ const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   badges: 'badges',
   lost_lives: 'lostLives',
   completed_exercises: 'completedExercises',
+  reached_first: 'reachedFirst',
   shared: 'shared',
 };
 
@@ -54,7 +55,12 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     coins: null,
     lostLives: row.stats.lostLives,
     completedExercises: row.stats.completedExercises,
+    xpReachedAt: row.stats.xpReachedAt ?? null,
     mandatoryPassedPct: row.stats.mandatoryPassedPct,
+    mandatoryPassed: row.stats.mandatoryPassed ?? null,
+    mandatoryTotal: row.stats.mandatoryTotal ?? null,
+    avgScore:
+      typeof row.stats.avgScore === 'number' ? Math.round(row.stats.avgScore * 10) / 10 : null,
     tiebreak: row.stats.tiebreak ? TIEBREAKS[row.stats.tiebreak] : null,
   };
 }
@@ -105,6 +111,8 @@ export function toRankingView(
       dataStatus: view.dataStatus,
       generatedAt: view.generatedAt,
       availableGroups,
+      rankingOrder: view.rankingOrder ?? 'XP',
+      roadmapId: view.roadmapId,
     };
   }
   // In the student view the only identified row is the caller's own one.
@@ -122,5 +130,7 @@ export function toRankingView(
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,
     availableGroups,
+    rankingOrder: view.rankingOrder ?? 'XP',
+    roadmapId: view.roadmapId,
   };
 }

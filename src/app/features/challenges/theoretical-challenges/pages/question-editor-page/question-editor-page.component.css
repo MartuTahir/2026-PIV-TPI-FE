@@ -1,8 +1,5 @@
 :host {
   display: block;
-  padding: 0 1.5rem;
-  max-width: 80rem;
-  margin: 0 auto;
 }
 
 /* Same fixed frame as the quiz composition: the whole question fits the window. */
@@ -26,17 +23,6 @@
   border-bottom: 2px solid var(--tpi-border);
 }
 
-.back-link {
-  color: var(--accent-secondary);
-  font-size: 1.25rem;
-  line-height: 1;
-  text-decoration: none;
-}
-
-.back-link:hover {
-  opacity: 0.8;
-}
-
 .page-title {
   margin: 0;
   font-size: 1.375rem;
@@ -46,13 +32,6 @@
 
 .delete-action {
   margin-left: auto;
-}
-
-/* Loading & Alerts */
-.loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem;
 }
 
 /* Form: the two columns fill the space between the header and the actions */
@@ -67,13 +46,11 @@
 .editor-body {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
-@media (width <= 64rem) {
-  .editor-body {
-    overflow-y: auto;
-  }
+.editor-body > app-theory-item-form {
+  height: auto;
 }
 
 /* Footer Actions */
@@ -87,38 +64,27 @@
   padding-top: 0.75rem;
 }
 
-/* Modal Content */
-.modal-body-content {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-}
-
-.modal-warning {
-  margin: 0;
-  color: var(--accent-danger);
-}
-
-.modal-detail {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
-  line-height: 1.4;
-}
-
+/* Statement of the question being retired, inside the confirmation. */
 .question-preview {
-  margin: 0.5rem 0 0;
-  padding: 0.75rem 1rem;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
   background: var(--bg-app);
   border-left: 3px solid var(--accent-primary);
   font-style: italic;
-  font-size: 0.875rem;
+  font-size: var(--fs-small);
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
-.modal-footer-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
+.editor-categories {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.editor-categories-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
 }

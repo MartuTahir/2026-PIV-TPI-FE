@@ -17,6 +17,8 @@ export interface ProblemDetails {
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
 export type ErrorTypeSlug =
+  | 'unsupported-language'
+  | 'workspace-not-configured'
   | 'validation'
   | 'duplicate-roster-entry'
   | 'whitelist-request-expired'
@@ -47,6 +49,7 @@ export type ErrorTypeSlug =
   | 'service-unavailable'
   | 'validation-failed'
   | 'edit-conflict'
+  | 'conflict'
   | 'invalid-state-transition'
   | 'incomplete-challenge'
   | 'challenge-not-found'
@@ -95,7 +98,9 @@ export type ErrorTypeSlug =
   | 'totp-already-active'
   | 'totp-not-active'
   | 'totp-setup-required'
-  | 'totp-setup-conflict';
+  | 'totp-setup-conflict'
+  | 'trusted-device-not-found'
+  | 'community-read-only';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -116,6 +121,10 @@ export function errorMessageKey(slug: ErrorTypeSlug): string {
  * only the fallback for an `ApiError` built without the i18n layer.
  */
 export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
+  'unsupported-language':
+    'El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.',
+  'workspace-not-configured':
+    'El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.',
   'invalid-code': 'El código es incorrecto o venció.',
   'invalid-link': 'El enlace no es válido o ya venció.',
   'not-authenticated': 'Tu sesión expiró. Iniciá sesión de nuevo.',
@@ -145,6 +154,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'course-unavailable':
     'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
   'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  conflict: 'Otra persona cambió esto al mismo tiempo. Recargá y volvé a intentar.',
   'validation-failed': 'Revisá los datos ingresados.',
   'invalid-state-transition': 'Ese cambio de estado no está permitido.',
   'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',
@@ -175,6 +185,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
+  'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
 };
 
 /** Whether an error type has an agreed message, and so a translation under `errors.byType`. */

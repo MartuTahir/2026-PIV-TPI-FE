@@ -25,7 +25,20 @@ describe('chat bell title', () => {
 
   it('uses a neutral fallback when the sender name is unknown', () => {
     expect(chatNotificationTitle(`chat:direct:${USER_ID}`, null)).toBe(
-      'Un usuario te envió un mensaje',
+      'Alguien te envió un mensaje',
+    );
+  });
+
+  it('names an appeal without the student id', () => {
+    expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, 'Ana Paz')).toBe(
+      'Ana Paz pidió una revisión',
+    );
+    expect(chatNotificationTitle(`chat:appeals:${USER_ID}`, null)).not.toContain(USER_ID);
+  });
+
+  it('names a verdict without saying a new message arrived', () => {
+    expect(chatNotificationTitle(`chat:direct:${USER_ID}`, 'Ana Paz', 'APPEAL_RESOLUTION')).toBe(
+      'Ana Paz resolvió tu revisión',
     );
   });
 

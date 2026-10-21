@@ -21,12 +21,15 @@ import {
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPanelTab, PanelPersonRow } from '../../data-access/chat-panel.models';
+import { isPlaceholderPersonName } from '../../data-access/person-name';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
 import { PanelRow } from '../../data-access/chat-panel.logic';
 import { statusFor } from '../../data-access/presence.logic';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
+import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
 const TAB_INDIVIDUAL: ChatPanelTab = 'individual';
 const TAB_GROUP: ChatPanelTab = 'group';
@@ -49,7 +52,9 @@ const ID_PREFIX = 'chat-panel';
     GenericIcon,
     GenericSkeleton,
     GenericTabs,
+    CountBubbleDirective,
     PresenceDotComponent,
+    ResolvedPersonNameComponent,
     TPipe,
   ],
   templateUrl: './chat-panel-list.component.html',
@@ -155,6 +160,10 @@ export class ChatPanelListComponent {
 
   /** Screen-reader label of a role. The row keeps the colour cue and the name. */
   protected readonly roleLabelKey = chatRoleLabelKey;
+
+  protected showsResolvedName(name: string): boolean {
+    return isPlaceholderPersonName(name);
+  }
 
   /** Row label: the group room name, the counterpart name, or the unknown-person fallback. */
   displayName(row: PanelRow): string {

@@ -1,0 +1,11 @@
+<nav class="forum-selector-container" [attr.aria-label]="'community.forumSelector.ariaLabel' | t">
+  <div class="tabs-wrapper">
+    @if (tabItems().length > 0) {
+      <generic-tabs
+        [tabs]="tabItems()"
+        [activeId]="resolvedActiveId()"
+        (tabChange)="onTabChange($event)"
+      />
+    }
+  </div>
+</nav>

@@ -112,4 +112,14 @@ describe('TermsHistoryComponent', () => {
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Texto completo retirado para estudiantes.');
   });
+
+  it("keeps each version's change summary in its body, readable once the row is open", async () => {
+    const fixture = await createFixture(
+      fakeResource({ value: historyPage([ENTRY]) }),
+      fakeResource({ value: FULL_DOC }),
+    );
+    fixture.detectChanges();
+    const inner = elementOf(fixture).querySelector('li generic-disclosure');
+    expect(inner?.querySelector('.change-summary')?.textContent).toContain(ENTRY.changeSummary);
+  });
 });

@@ -1,38 +1,40 @@
 <section class="page">
-  <app-economy-breadcrumb
-    [section]="section()"
-    [course]="selected()?.courseName ?? null"
-    [courseId]="selected()?.courseId ?? null"
-  />
-
+  @if (isMovements()) {
+    <app-back-link
+      to="/accounting"
+      [queryParams]="movementsParams('all')"
+      [label]="'accounting.page.backToWallet' | t"
+    />
+  }
   <header class="page-header">
-    <div class="heading">
-      <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
-      <generic-subtitle>
-        @if (isInventory()) {
-          {{ 'accounting.page.inventorySubtitle' | t }}
-        } @else if (isMovements()) {
-          {{
-            (scope() === 'auctions'
-              ? 'accounting.page.auctionsSubtitle'
-              : 'accounting.page.movementsSubtitle'
-            ) | t
-          }}
-        } @else {
-          {{ 'accounting.page.walletSubtitle' | t }}
-        }
-      </generic-subtitle>
+    <!-- The course picker sits on the row of the title; the subtitle goes below both. -->
+    <div class="title-row">
+      <generic-title [level]="1">
+        {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+      </generic-title>
+      @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
+        <app-course-switcher
+          [courses]="switchableCourses()"
+          [courseId]="current.courseId"
+          [currentName]="current.courseName"
+          (courseChange)="onCourseChange($event)"
+        />
+      }
     </div>
-    @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
-      <generic-segmented
-        class="course-switch"
-        size="sm"
-        [label]="'accounting.page.course' | t"
-        [options]="courseOptions()"
-        [value]="current.courseId"
-        (valueChange)="onCourseChange($event)"
-      />
-    }
+    <generic-subtitle class="subtitle">
+      @if (isInventory()) {
+        {{ 'accounting.page.inventorySubtitle' | t }}
+      } @else if (isMovements()) {
+        {{
+          (scope() === 'auctions'
+            ? 'accounting.page.auctionsSubtitle'
+            : 'accounting.page.movementsSubtitle'
+          ) | t
+        }}
+      } @else {
+        {{ 'accounting.page.walletSubtitle' | t }}
+      }
+    </generic-subtitle>
   </header>
 
   @if (enrollments.isLoading()) {
@@ -56,19 +58,6 @@
           (selectionChange)="saveEquipment($event)"
         />
       } @else if (isMovements()) {
-        <!-- ui-kit: generic-back-link takes no queryParams, and the course of the wallet lives
-             in ?course=, so the way back is a kit-styled router link that keeps it. -->
-        <a
-          genericButton
-          variant="quiet"
-          size="sm"
-          class="back"
-          routerLink="/accounting"
-          [queryParams]="movementsParams('all')"
-        >
-          <generic-icon name="arrow-left" [size]="16" />
-          {{ 'accounting.page.backToWallet' | t }}
-        </a>
         <app-wallet-movements
           [movements]="listedMovements()"
           [loading]="movementsLoading()"

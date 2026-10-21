@@ -8,7 +8,10 @@ import {
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
+  normalizeDomainString,
 } from '../../../../../core/config/system-settings';
+
+export { normalizeDomainString };
 
 /** Longest report period the backend accepts (SystemSettingRules.MAX_PERIOD_DAYS). */
 export const MAX_PERIOD_DAYS = 366;
@@ -91,6 +94,7 @@ export interface SystemSettingsDraft {
   dateTimeFormat: string;
   numberLocale: string;
   reportLimits: ReportLimitsDraft;
+  institutionalDomains: string[];
   institutionalDomain: string;
 }
 
@@ -106,6 +110,7 @@ export type SystemSettingsErrors = Partial<Record<SystemSettingsField, string>>;
 /** Starts the form from the active settings. */
 export function toDraft(settings: SystemSettings): SystemSettingsDraft {
   const { minDays, defaultDays, maxDays } = settings.reportLimits;
+  const domains = settings.institutionalDomains.map(d => normalizeDomainString(d));
   return {
     language: settings.language,
     timeZone: settings.timeZone,
@@ -116,7 +121,8 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
       defaultDays: String(defaultDays),
       maxDays: String(maxDays),
     },
-    institutionalDomain: settings.institutionalDomain.trim().toLowerCase(),
+    institutionalDomains: domains,
+    institutionalDomain: domains[0] ?? '',
   };
 }
 
@@ -209,11 +215,67 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
   return errors;
 }
 
+/** Whether two lists of domains have the exact same normalized entries in the same order. */
+export function sameDomains(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every(
+    (domain, index) => normalizeDomainString(domain) === normalizeDomainString(b[index] ?? ''),
+  );
+}
+
 /**
- * Checks the institutional domain: mandatory, valid domain name with at least one dot.
+ * Checks the institutional domains list:
+ * - At least one domain is required.
+ * - Every domain in the list must match INSTITUTIONAL_DOMAIN_PATTERN.
+ */
+export function validateInstitutionalDomains(domains: readonly string[]): string | null {
+  if (domains.length === 0) {
+    return 'admin.settings.errors.domainRequired';
+  }
+  for (const domain of domains) {
+    const normalized = normalizeDomainString(domain);
+    if (!normalized || !INSTITUTIONAL_DOMAIN_PATTERN.test(normalized)) {
+      return 'admin.settings.errors.domainInvalid';
+    }
+  }
+  return null;
+}
+
+/**
+ * Validates a single candidate domain input to be added:
+ * - Cannot be blank.
+ * - Must match INSTITUTIONAL_DOMAIN_PATTERN after stripping leading '@'.
+ * - Must not already exist in the list.
+ */
+export function validateNewDomainInput(raw: string, existing: readonly string[]): string | null {
+  const normalized = normalizeDomainString(raw);
+  if (!normalized) {
+    return 'admin.settings.errors.domainRequired';
+  }
+  if (!INSTITUTIONAL_DOMAIN_PATTERN.test(normalized)) {
+    return 'admin.settings.errors.domainInvalid';
+  }
+  if (existing.some(d => normalizeDomainString(d) === normalized)) {
+    return 'admin.settings.errors.domainAlreadyAdded';
+  }
+  return null;
+}
+
+/**
+ * Parses domain inputs separated by commas, semicolons or whitespace.
+ */
+export function parseDomainInputs(raw: string): string[] {
+  return raw
+    .split(/[,;\s]+/)
+    .map(d => normalizeDomainString(d))
+    .filter(d => d.length > 0);
+}
+
+/**
+ * Backward compatibility check for a single domain name.
  */
 export function validateInstitutionalDomain(domain: string): string | null {
-  const trimmed = domain.trim();
+  const trimmed = normalizeDomainString(domain);
   if (!trimmed) {
     return 'admin.settings.errors.domainRequired';
   }
@@ -276,14 +338,11 @@ export function changedSettings(
   ) {
     changes.push({ key: SYSTEM_SETTING_KEYS.reportLimits, field: 'reportLimits', value: limits });
   }
-  if (
-    draft.institutionalDomain.trim().toLowerCase() !==
-    saved.institutionalDomain.trim().toLowerCase()
-  ) {
+  if (!sameDomains(draft.institutionalDomains, saved.institutionalDomains)) {
     changes.push({
       key: SYSTEM_SETTING_KEYS.institutionalDomain,
-      field: 'institutionalDomain',
-      value: draft.institutionalDomain.trim().toLowerCase(),
+      field: 'institutionalDomains',
+      value: draft.institutionalDomains.map(d => normalizeDomainString(d)),
     });
   }
   return changes;
@@ -307,11 +366,8 @@ export function dirtyFields(
   ) {
     fields.push('reportLimits');
   }
-  if (
-    draft.institutionalDomain.trim().toLowerCase() !==
-    savedDraft.institutionalDomain.trim().toLowerCase()
-  ) {
-    fields.push('institutionalDomain');
+  if (!sameDomains(draft.institutionalDomains, saved.institutionalDomains)) {
+    fields.push('institutionalDomains');
   }
   return fields;
 }

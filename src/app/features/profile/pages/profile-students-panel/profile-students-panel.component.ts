@@ -2,9 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import {
   GenericCard,
-  GenericDropdown,
   GenericEmptyState,
-  GenericMenuItem,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -23,7 +21,7 @@ import {
   RosterStudent,
   toCohortRosterPaginatedResponse,
 } from '../../../courses/data-access/roster.models';
-import { pageSizeMenuItems, pickPageSize } from '../../data-access/page-size-menu';
+import { pickPageSize } from '../../data-access/page-size-menu';
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -40,7 +38,6 @@ const PAGE_SIZES = [10, 25, 50];
   standalone: true,
   imports: [
     GenericCard,
-    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -107,21 +104,14 @@ const PAGE_SIZES = [10, 25, 50];
               [description]="'profile.students.errorDescription' | t"
             />
           } @else if (students().length === 0) {
-            <p class="empty" role="status">
-              {{
-                (search().trim() ? 'profile.students.emptySearch' : 'profile.students.empty') | t
-              }}
-            </p>
-          } @else {
-            <div class="toolbar">
-              <generic-dropdown
-                [label]="'profile.students.pageSizeButton' | t: { size: pageSize() }"
-                align="right"
-                [items]="sizeItems()"
-                (itemSelect)="setPageSize($event)"
+            <div role="status">
+              <generic-empty-state
+                [description]="
+                  (search().trim() ? 'profile.students.emptySearch' : 'profile.students.empty') | t
+                "
               />
             </div>
-
+          } @else {
             @if (mode() === 'cards') {
               <ul class="cards" role="list">
                 @for (student of students(); track student.institutionalEmail) {
@@ -152,9 +142,16 @@ const PAGE_SIZES = [10, 25, 50];
               [page]="page()"
               (pageChange)="page.set($event)"
               [pageSize]="pageSize()"
+              (pageSizeChange)="setPageSize($event)"
+              [pageSizeOptions]="pageSizeOptions"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [noun]="'profile.students.noun' | t"
               [showingLabel]="'profile.students.showing' | t"
               [ofLabel]="'profile.students.of' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
             />
           }
         }
@@ -167,9 +164,7 @@ export class ProfileStudentsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
 
-  protected readonly sizeItems = computed<GenericMenuItem[]>(() =>
-    pageSizeMenuItems(this.i18n, PAGE_SIZES, this.pageSize(), 'profile.students.pageSizeOption'),
-  );
+  protected readonly pageSizeOptions = [...PAGE_SIZES];
 
   private readonly cohortsResource = this.courses.getMyCohortsResource(
     () => 'ALL',
@@ -240,8 +235,8 @@ export class ProfileStudentsPanelComponent {
     this.page.set(0);
   }
 
-  protected setPageSize(item: GenericMenuItem): void {
-    const size = pickPageSize(PAGE_SIZES, this.pageSize(), item.id);
+  protected setPageSize(requested: number): void {
+    const size = pickPageSize(PAGE_SIZES, this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);

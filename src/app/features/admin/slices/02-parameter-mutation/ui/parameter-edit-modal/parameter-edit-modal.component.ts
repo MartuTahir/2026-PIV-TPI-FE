@@ -89,12 +89,12 @@ type PendingDialog =
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
         <div class="form-body" [attr.inert]="dialog() ? '' : null">
           @if (requestError()) {
-            <generic-callout tone="danger" title="No se pudo modificar el parámetro">
+            <generic-callout tone="danger" [title]="'No se pudo modificar el parámetro'">
               <p>{{ requestError() }}</p>
             </generic-callout>
           }
 
-          <generic-callout tone="warning" title="Este cambio no es retroactivo">
+          <generic-callout tone="warning" [title]="'Este cambio no es retroactivo'">
             <p>
               La modificación entrará en vigencia a partir de su guardado y no afectará registros
               históricos.

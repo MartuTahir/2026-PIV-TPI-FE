@@ -16,6 +16,7 @@
               [open]="openVersionCode() === entry.versionCode"
               (openChange)="toggleVersion(entry.versionCode, $event)"
             >
+              <p class="change-summary">{{ entry.changeSummary }}</p>
               @if (openVersionCode() === entry.versionCode) {
                 @if (versionResource.isLoading()) {
                   <generic-spinner size="sm" [label]="'termsHistory.loading' | t" />

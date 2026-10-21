@@ -103,6 +103,23 @@ export function sameUsdAmount(a: DecimalUsd, b: DecimalUsd): boolean {
 }
 
 /**
+ * Orders two amounts exactly, on their units and never as floating point numbers, to sort a
+ * column of money. An amount that cannot be read goes after every readable one.
+ *
+ * @param a amount as the service sends it.
+ * @param b the other amount.
+ * @returns a negative number when `a` is smaller, positive when larger, zero when equal.
+ */
+export function compareUsd(a: DecimalUsd, b: DecimalUsd): number {
+  const left = toUnits(a);
+  const right = toUnits(b);
+  if (left === null || right === null) {
+    return (left === null ? 1 : 0) - (right === null ? 1 : 0);
+  }
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
  * Average of an amount over a count (the cost per call), rounded half up to `USD_SCALE` decimals
  * on integers. As in `formatUsd`, half up applies to the magnitude: a negative amount rounds away
  * from zero like its positive, instead of being truncated toward zero.

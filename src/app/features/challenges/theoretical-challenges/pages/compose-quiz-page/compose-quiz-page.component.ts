@@ -42,7 +42,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
-  GenericModal,
+  GenericConfirmModal,
   GenericOptionCard,
   GenericOptionCards,
   GenericSelectOption,
@@ -89,6 +89,9 @@ import {
   parseBackendError,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
+import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
+import { formatCategories } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -197,7 +200,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericDrawer,
     GenericEmptyState,
     GenericIcon,
-    GenericModal,
+    GenericConfirmModal,
     GenericOptionCards,
     GenericSpinner,
     GenericStepper,
@@ -218,6 +221,7 @@ export class ComposeQuizPageComponent {
   private readonly httpService = inject(HttpGenericService);
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);
+  private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
   /** Course context of the entry link: a roadmap node editor waits for this challenge. */
   private readonly authoringContext = readChallengeAuthoringContext(
@@ -234,6 +238,8 @@ export class ComposeQuizPageComponent {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** The save in flight, kept so it can be cancelled when the composition is abandoned. */
   private saveSubscription: Subscription | undefined;
+  /** The bulk bank fetch in flight, cancelled when the composition is reset or left. */
+  private addAllSubscription: Subscription | undefined;
   /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
   private leaveConfirmed = false;
 
@@ -248,6 +254,11 @@ export class ComposeQuizPageComponent {
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
   readonly bankSearchInput = signal('');
+  /** HU110: a category id, `NONE` for the questions without one, or undefined for every question. */
+  readonly bankCategory = signal<string | undefined>(undefined);
+  /** True while every question of the filter is being fetched to add them all. */
+  readonly addingAll = signal(false);
+  readonly addAllFailed = signal(false);
   /** Bank questions ticked to be added together, kept across pages. */
   readonly bankChecked = signal<ReadonlyMap<number, TheoryItemSummary>>(new Map());
   readonly submitting = signal(false);
@@ -262,6 +273,10 @@ export class ComposeQuizPageComponent {
   readonly previewErrors = signal<PreviewErrorMap>({});
   readonly openPreviews = signal<ReadonlySet<number>>(new Set());
   readonly editor = signal<EditorState | null>(null);
+  /** Whether the editor gave way to the question asking to drop its unsaved edits. */
+  readonly editorDiscardPending = signal(false);
+  /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
+  readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
@@ -353,6 +368,8 @@ export class ComposeQuizPageComponent {
 
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
+  /** Whether each attempt draws its own question order (HU100); off keeps the professor's order. */
+  readonly randomOrder = signal(false);
   /**
    * The shape of the arcade level the composition sends (HU74). The selector is hidden for now
    * and the walkway, the only level the game builds, always goes.
@@ -381,6 +398,22 @@ export class ComposeQuizPageComponent {
     );
   });
 
+  /** What the random order does, under its switch (HU100). */
+  readonly randomOrderHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.randomOrder() ? 'myQuiz.mode.randomOrderOnHint' : 'myQuiz.mode.randomOrderOffHint',
+    );
+  });
+
+  /** The question order the student gets, for the review (HU100). */
+  readonly randomOrderLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.randomOrder() ? 'myQuiz.mode.randomOrderOn' : 'myQuiz.mode.randomOrderOff',
+    );
+  });
+
   /** The kinds of question a new one can be, as cards in the editor. */
   readonly questionTypeCards = computed<GenericOptionCard[]>(() => {
     this.i18n.lang();
@@ -399,6 +432,7 @@ export class ComposeQuizPageComponent {
           page: this.bankPage(),
           size: BANK_PAGE_SIZE,
           q: this.bankSearch(),
+          category: this.bankCategory(),
         })
       : undefined,
   );
@@ -420,6 +454,7 @@ export class ComposeQuizPageComponent {
     this.pageItems().map(summary => ({
       summary,
       typeLabel: this.typeLabel(summary.type),
+      categoriesLabel: formatCategories(this.i18n, summary),
       added: this.isSelected(summary.itemVersionId),
       checked: this.bankChecked().has(summary.itemVersionId),
       previewOpen: this.openPreviews().has(summary.itemVersionId),
@@ -430,9 +465,15 @@ export class ComposeQuizPageComponent {
   );
   readonly bankTotal = computed(() => this.lastBankPage()?.totalElements ?? 0);
   readonly bankIsEmpty = computed(
-    () => !this.bankType() && !this.bankSearch().trim() && this.lastBankPage()?.totalElements === 0,
+    () =>
+      !this.bankType() &&
+      !this.bankSearch().trim() &&
+      !this.bankCategory() &&
+      this.lastBankPage()?.totalElements === 0,
   );
-  readonly bankHasFilters = computed(() => !!this.bankSearch() || !!this.bankType());
+  readonly bankHasFilters = computed(
+    () => !!this.bankSearch() || !!this.bankType() || !!this.bankCategory(),
+  );
   readonly bankPageSize = BANK_PAGE_SIZE;
 
   readonly typeOptions = computed<GenericSelectOption[]>(() => {
@@ -443,6 +484,20 @@ export class ComposeQuizPageComponent {
     ];
   });
   readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
+
+  /** HU110: options of the category filter of the bank. */
+  readonly categoryOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const categories = this.categoryService.categories.hasValue()
+      ? this.categoryService.categories.value()
+      : [];
+    return [
+      { value: ALL_CATEGORIES, label: this.i18n.t('myQuiz.bank.allCategories') },
+      { value: UNCATEGORIZED, label: this.i18n.t('theoryBankUi.categories.none') },
+      ...categories.map(category => ({ value: String(category.id), label: category.name })),
+    ];
+  });
+  readonly selectedCategoryValue = computed(() => this.bankCategory() ?? ALL_CATEGORIES);
 
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
   readonly fullScoreLabel = computed(() => formatCents(this.fullScore()));
@@ -606,6 +661,7 @@ export class ComposeQuizPageComponent {
     });
     this.destroyRef.onDestroy(() => {
       this.cancelSave();
+      this.cancelAddAll();
       if (this.searchTimer) clearTimeout(this.searchTimer);
     });
   }
@@ -637,7 +693,43 @@ export class ComposeQuizPageComponent {
     this.bankSearchInput.set('');
     this.bankSearch.set('');
     this.bankType.set(undefined);
+    this.bankCategory.set(undefined);
     this.bankPage.set(0);
+  }
+
+  /**
+   * HU110: filters the bank of the composer by category.
+   * @param value a category id, `NONE` or `ALL`
+   */
+  onCategoryChange(value: string): void {
+    this.bankCategory.set(value === ALL_CATEGORIES ? undefined : value);
+    this.bankPage.set(0);
+  }
+
+  /**
+   * HU110 (extra): adds every question of the active filter that is not in the quiz yet, across
+   * all its pages, not only the five on screen.
+   */
+  addAllOfFilter(): void {
+    if (this.addingAll()) return;
+    const requestedChallengeId = this.challengeId();
+    this.addingAll.set(true);
+    this.addAllFailed.set(false);
+    this.cancelAddAll();
+    this.addAllSubscription = this.bankService
+      .fetchAll({ type: this.bankType(), q: this.bankSearch(), category: this.bankCategory() })
+      .subscribe({
+        next: items => {
+          this.addingAll.set(false);
+          if (this.challengeId() !== requestedChallengeId) return;
+          this.addItems(items);
+        },
+        error: () => {
+          this.addingAll.set(false);
+          if (this.challengeId() !== requestedChallengeId) return;
+          this.addAllFailed.set(true);
+        },
+      });
   }
 
   onTypeChange(value: string): void {
@@ -717,7 +809,11 @@ export class ComposeQuizPageComponent {
     this.updateSelections(list => list.map(selection => ({ ...selection, locked: false })));
   }
 
-  /** Puts the questions in a random order; each keeps its points. */
+  /**
+   * Puts the questions in a random order; each keeps its points. HU100 took its button off the
+   * composer, since the "Orden aleatorio" switch already gives each attempt its own order; the
+   * logic stays for a later use.
+   */
   shuffleQuestions(): void {
     const next = [...this.selected()];
     for (let index = next.length - 1; index > 0; index--) {
@@ -767,6 +863,11 @@ export class ComposeQuizPageComponent {
   /** Chooses how the student can move between questions (HU74). */
   onNavigationChange(value: string): void {
     this.navigation.set(value === 'FORWARD_ONLY' ? 'FORWARD_ONLY' : 'FREE');
+  }
+
+  /** Turns the random question order on or off (HU100). */
+  onRandomOrderChange(value: boolean): void {
+    this.randomOrder.set(value);
   }
   // ── Editor drawer ───────────────────────────────────────────────────
 
@@ -863,6 +964,29 @@ export class ComposeQuizPageComponent {
   closeEditor(): void {
     this.editor.set(null);
     this.editorProblems.set([]);
+    this.editorDiscardPending.set(false);
+  }
+
+  /**
+   * The drawer's close button, Esc, its backdrop or "Cancelar": with unsaved edits in the form it
+   * asks before dropping them, otherwise it closes at once.
+   */
+  requestCloseEditor(): void {
+    if (this.editor() !== null && this.editorForm()?.dirty()) {
+      this.editorDiscardPending.set(true);
+      return;
+    }
+    this.closeEditor();
+  }
+
+  /** Drops the edits of the question and closes the editor. */
+  discardEditor(): void {
+    this.closeEditor();
+  }
+
+  /** Back to the editor, with the edits as they were. */
+  keepEditing(): void {
+    this.editorDiscardPending.set(false);
   }
 
   // ── Leaving ─────────────────────────────────────────────────────────
@@ -906,16 +1030,23 @@ export class ComposeQuizPageComponent {
     const selections = this.selected().map(selection => ({ ...selection }));
     const gradeScale = this.gradeScale();
 
-    interface BankWrite {
-      kind: 'create' | 'update';
-      key: string;
-      itemId?: number;
-      request: TheoryItemRequest;
+    // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
+    const cohortId = this.authoringContext.courseCohortId;
+    if (!cohortId && selections.some(selection => selection.kind === 'draft')) {
+      this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
+      return;
     }
+
+    type BankWrite =
+      | { kind: 'create'; key: string; request: TheoryItemRequest; cohortId: string }
+      | { kind: 'update'; key: string; itemId: number; request: TheoryItemRequest };
 
     const writes: BankWrite[] = selections.flatMap((selection): BankWrite[] => {
       if (selection.kind === 'draft') {
-        return [{ kind: 'create', key: selection.key, request: selection.request }];
+        // Checked above: there is no draft without a course.
+        return cohortId
+          ? [{ kind: 'create', key: selection.key, request: selection.request, cohortId }]
+          : [];
       }
       return selection.request
         ? [
@@ -938,8 +1069,8 @@ export class ComposeQuizPageComponent {
         concatMap(write => {
           const api$ =
             write.kind === 'create'
-              ? this.bankService.createItem(write.request)
-              : this.bankService.updateItem(write.itemId!, write.request);
+              ? this.bankService.createItem(write.request, write.cohortId)
+              : this.bankService.updateItem(write.itemId, write.request);
           return api$.pipe(
             tap(item => this.replaceWithSaved(write.key, item)),
             catchError((error: unknown) =>
@@ -956,6 +1087,7 @@ export class ComposeQuizPageComponent {
             CLASSIC_PRESENTATION,
             this.navigation(),
             this.levelKind(),
+            this.randomOrder(),
           );
         }),
       )
@@ -1119,6 +1251,12 @@ export class ComposeQuizPageComponent {
     this.saveSubscription = undefined;
   }
 
+  /** Drops the bulk bank fetch in flight, so its result never lands on another challenge. */
+  private cancelAddAll(): void {
+    this.addAllSubscription?.unsubscribe();
+    this.addAllSubscription = undefined;
+  }
+
   /** Lets one navigation through the leave guard, whatever its outcome. */
   private leaveWith(navigation: Promise<boolean>): void {
     this.leaveConfirmed = true;
@@ -1127,11 +1265,15 @@ export class ComposeQuizPageComponent {
 
   private resetComposition(): void {
     this.cancelSave();
+    this.cancelAddAll();
+    this.addingAll.set(false);
+    this.addAllFailed.set(false);
     this.step.set('compose');
     this.selected.set([]);
     this.submitting.set(false);
     this.submitError.set(null);
     this.navigation.set('FREE');
+    this.randomOrder.set(false);
     this.openDetails.set(new Set());
     this.bankOpen.set(false);
     this.previewItems.set(new Map());

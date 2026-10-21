@@ -125,7 +125,7 @@ describe('StaffInvitationComponent', () => {
     continueFromLink();
     const text = (fixture.nativeElement as HTMLElement).textContent;
     expect(text).toContain('Resumen de cambios.');
-    expect(text).toContain('versión 2026-1');
+    expect(text).toContain('Ver términos vigentes (2026-1)');
   });
 
   it('shows an error instead of the terms when they cannot be loaded', () => {

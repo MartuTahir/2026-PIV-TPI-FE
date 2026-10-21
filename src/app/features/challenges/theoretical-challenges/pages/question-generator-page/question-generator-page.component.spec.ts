@@ -141,6 +141,33 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(text(fixture)).not.toContain('Redes');
   });
 
+  it('HU111 - starts on the course whose bank opened it', () => {
+    cohorts = fakeResource({
+      content: [
+        {
+          id: 'c-1',
+          courseBaseName: 'Programación IV',
+          startDate: '2026-03-01',
+          professorRole: 'PROFESSOR',
+        },
+        {
+          id: 'c-3',
+          courseBaseName: 'Sistemas',
+          startDate: '2026-03-01',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(QuestionGeneratorPageComponent);
+    fixture.componentRef.setInput('course', 'c-3');
+    fixture.detectChanges();
+
+    fillAndSubmit(fixture);
+
+    const [cohortId] = createRequest.mock.calls[0] as [string];
+    expect(cohortId).toBe('c-3');
+  });
+
   it('CA1 - sends a valid request and shows its status', () => {
     const fixture = render();
 

@@ -11,6 +11,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceClass,
@@ -19,6 +20,7 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 
 /** Today as `YYYY-MM-DD` in the local calendar of the browser. */
 function todayIso(): string {
@@ -39,6 +41,7 @@ function todayIso(): string {
     GenericInput,
     GenericModal,
     OverlayFocusDirective,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,7 +74,10 @@ function todayIso(): string {
         </generic-card>
 
         <generic-card padding="md">
-          <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
+          <div class="title-row">
+            <h2>{{ 'courses.attendance.start.qr.title' | t }}</h2>
+            <app-help-hint [topic]="help.qrAttendance" />
+          </div>
           <p>{{ 'courses.attendance.start.qr.body' | t }}</p>
           <generic-button
             variant="secondary"
@@ -118,7 +124,7 @@ function todayIso(): string {
     .start {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     .method-cards {
@@ -131,6 +137,19 @@ function todayIso(): string {
       margin: 0 0 0.5rem;
       font-size: 1.05rem;
       color: var(--tpi-text);
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+      margin-bottom: 0.5rem;
+    }
+
+    .title-row h2 {
+      margin: 0;
     }
 
     .method-title {
@@ -176,6 +195,8 @@ export class AttendanceStartPageComponent {
 
   protected readonly canWrite = this.facade.canWrite;
   protected readonly maxLabelLength = MAX_ATTENDANCE_LABEL_LENGTH;
+  /** Help of the QR attendance, beside the title of its card. */
+  protected readonly help = COURSES_HELP_TOPICS;
   protected readonly isOpening = signal(false);
   protected readonly errorMessage = signal('');
   /** Classes the cohort already has today; the dialog shows while there are any. */

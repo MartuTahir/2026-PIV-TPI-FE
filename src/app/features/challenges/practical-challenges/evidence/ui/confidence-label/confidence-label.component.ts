@@ -20,8 +20,8 @@ const CONFIDENCE_EXPLANATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
 };
 
 /** Institutional tone of a label. It is only a reinforcement, never the message (DSH-009). */
-const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neutral'>> = {
-  ATTESTED: 'green',
+const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'success' | 'gold' | 'neutral'>> = {
+  ATTESTED: 'success',
   CORROBORATED: 'gold',
   CLIENT_REPORTED: 'neutral',
 };

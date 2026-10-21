@@ -26,6 +26,13 @@
   color: var(--text-muted);
 }
 
+/* The checkbox and its help button, side by side, under the expiry counter. */
+.remember {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .countdown strong {
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;

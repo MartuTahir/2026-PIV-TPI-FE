@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { DraftQuestion } from '../../data-access/question-generator.models';
 import { DraftQuestionAction, DraftQuestionCardComponent } from './draft-question-card.component';
@@ -98,16 +98,43 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     expect(text()).toContain('Ya se usaron las 3 regeneraciones');
   });
 
+  const confirmModal = (): GenericConfirmModal =>
+    fixture.debugElement.query(By.directive(GenericConfirmModal))
+      .componentInstance as GenericConfirmModal;
+
   it('emits the review actions', () => {
     render(question());
 
     click('Aprobar');
     click('Descartar');
+    confirmModal().confirm();
 
     expect(actions).toEqual([
       { kind: 'review', status: 'APPROVED' },
       { kind: 'review', status: 'DISCARDED' },
     ]);
+  });
+
+  it('asks before discarding, as a destructive action', () => {
+    render(question());
+
+    click('Descartar');
+
+    expect(actions).toEqual([]);
+    expect(confirmModal().open()).toBe(true);
+    expect(confirmModal().destructive()).toBe(true);
+    expect(confirmModal().title()).toBe('¿Descartar la pregunta 2?');
+  });
+
+  it('keeps the question as it was when the discard is cancelled', () => {
+    render(question());
+
+    click('Descartar');
+    confirmModal().cancel();
+    fixture.detectChanges();
+
+    expect(actions).toEqual([]);
+    expect(confirmModal().open()).toBe(false);
   });
 
   it('does not save an invalid edition and says what to fix', () => {

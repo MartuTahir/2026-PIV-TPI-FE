@@ -196,99 +196,22 @@
 
 .actions {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.chip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.swatch,
-.active-swatch {
+.swatch {
   flex: none;
   width: 18px;
   height: 18px;
   border-radius: 999px;
 }
 
-.active-swatch {
-  width: 26px;
-  height: 26px;
-  border: 2px solid var(--border-subtle);
-}
-
-.hex-field {
-  display: flex;
-  align-items: center;
-  max-width: 125px;
-  padding: var(--space-1) var(--space-2);
-  font: 700 13px monospace;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.hex-field:focus-within {
-  border-color: var(--border-highlight);
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-.hex-field.invalid {
-  border-color: var(--accent-danger);
-}
-
-/* Says why the field is invalid, so the state does not rely on the red border alone. */
-.hex-error {
-  display: flex;
-  flex-basis: 100%;
-  order: 1;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  font-size: var(--fs-micro);
-  color: var(--accent-danger);
-}
-
-.hex-prefix {
-  margin-right: var(--space-1);
-  font-size: var(--fs-micro);
-  color: var(--text-muted);
-}
-
-.hex-field input {
-  width: 100%;
-  font: inherit;
-  color: var(--text-primary);
-  text-transform: uppercase;
-  background: transparent;
-  border: none;
-  outline: none;
-}
-
-.native {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.native::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.native::-webkit-color-swatch {
-  border: 2px solid var(--border-subtle);
-  border-radius: 999px;
+.color-field {
+  flex: 1 1 12rem;
+  max-width: 16rem;
 }
 
 .buttons {

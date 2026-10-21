@@ -5,8 +5,7 @@
 .history-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  padding: 1.5rem;
+  gap: var(--page-gap);
 }
 
 .context {
@@ -16,9 +15,7 @@
 }
 
 .loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem 0;
+  display: block;
 }
 
 .retry-btn {

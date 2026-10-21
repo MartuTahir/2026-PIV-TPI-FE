@@ -67,7 +67,7 @@ const MAX_QUESTION_LENGTH = 1000;
 
         @if (usageLimitReached()) {
           <div class="tutor-panel__limit" role="status" aria-live="polite">
-            <generic-callout tone="gold" [title]="'practicalUi.tutor.limitTitle' | t">
+            <generic-callout tone="warning" [title]="'practicalUi.tutor.limitTitle' | t">
               <p>{{ 'practicalUi.tutor.limitBody' | t }}</p>
             </generic-callout>
           </div>
@@ -76,7 +76,7 @@ const MAX_QUESTION_LENGTH = 1000;
 
       @if (error(); as message) {
         <div class="tutor-panel__error">
-          <generic-callout tone="red" [title]="'practicalUi.tutor.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'practicalUi.tutor.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
         </div>
@@ -98,7 +98,7 @@ const MAX_QUESTION_LENGTH = 1000;
         <div class="tutor-panel__actions">
           <p class="tutor-panel__hint">{{ composerHint() }}</p>
           <generic-button
-            variant="gold"
+            variant="primary"
             size="sm"
             [disabled]="!canSubmit()"
             (click)="submitQuestion()"

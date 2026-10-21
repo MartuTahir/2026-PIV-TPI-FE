@@ -68,6 +68,18 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedParameter()?.overridden).toBe(true);
   });
 
+  it('opens the drawer from the edit button of a row', () => {
+    const rendered = fixture.nativeElement as HTMLElement;
+    const editButton = Array.from(
+      rendered.querySelectorAll<HTMLElement>('tbody generic-button'),
+    ).find(button => button.closest('tr')?.textContent?.includes('PAR-03'));
+    editButton?.querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBe('PAR-03');
+    expect(rendered.querySelector('generic-drawer')).toBeTruthy();
+  });
+
   it('emits saveRequested when saveCurrent is invoked with valid value', () => {
     const saveSpy = vi.spyOn(component.saveRequested, 'emit');
     component.runRowAction('PAR-03', 'edit');

@@ -16,9 +16,11 @@ import {
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceRankingEntry } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 
 const PAGE_SIZE = 10;
 
@@ -49,6 +51,7 @@ function normalize(text: string): string {
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,9 +79,12 @@ function normalize(text: string): string {
           }
           <div class="head">
             <div class="head-left">
-              <generic-title [level]="2">
-                {{ 'courses.attendance.ranking.title' | t }}
-              </generic-title>
+              <div class="title-row">
+                <generic-title [level]="2">
+                  {{ 'courses.attendance.ranking.title' | t }}
+                </generic-title>
+                <app-help-hint [topic]="help.attendanceRanking" />
+              </div>
               <generic-search-field
                 class="search"
                 [placeholder]="'courses.attendance.ranking.search' | t"
@@ -129,7 +135,7 @@ function normalize(text: string): string {
   styles: `
     .ranking {
       display: grid;
-      gap: 1rem;
+      gap: var(--page-gap);
     }
 
     .head {
@@ -138,6 +144,14 @@ function normalize(text: string): string {
       align-items: stretch;
       justify-content: space-between;
       gap: 1rem;
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     /* The title stays at the top and the search at the bottom of the height of the position card. */
@@ -186,6 +200,8 @@ function normalize(text: string): string {
   `,
 })
 export class AttendanceRankingPageComponent {
+  /** Help of the ranking, the same for the teaching staff and the students. */
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly auth = inject(AuthService);

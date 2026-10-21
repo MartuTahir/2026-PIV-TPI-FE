@@ -76,7 +76,11 @@ describe('AlertNotifyModalComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const modal = root.querySelector('generic-modal');
     expect(modal).toBeTruthy();
-    expect(modal?.getAttribute('title')).toBe('Notificar alumnos en riesgo');
+    expect(modal?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      'Notificar alumnos en riesgo',
+    );
+    // Bound, not a static attribute: no native tooltip over the whole dialog.
+    expect(modal?.hasAttribute('title')).toBe(false);
   });
 
   it('shows the course of the alert by its name, never by its identifier', () => {

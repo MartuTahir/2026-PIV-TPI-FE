@@ -2,12 +2,6 @@
   display: block;
 }
 
-.page {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: var(--space-3) 1rem 4rem;
-}
-
 .page-header {
   display: flex;
   align-items: flex-end;
@@ -16,7 +10,7 @@
   margin-bottom: var(--space-5);
 }
 
-generic-back-link {
+app-back-link {
   display: block;
   margin-bottom: var(--space-3);
 }

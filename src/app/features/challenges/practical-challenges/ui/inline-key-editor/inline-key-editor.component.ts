@@ -9,7 +9,13 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericInput, GenericRadioGroup, GenericRadioOption } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -44,7 +50,14 @@ import {
  */
 @Component({
   selector: 'app-inline-key-editor',
-  imports: [GenericButton, GenericInput, GenericRadioGroup, MonacoEditorComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericInput,
+    GenericRadioGroup,
+    GenericSpinner,
+    MonacoEditorComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="editor" aria-labelledby="inline-code-title">
@@ -75,7 +88,13 @@ import {
             (lineMarksChange)="moveBugs($event)"
           />
         } @placeholder {
-          <p class="hint">{{ 'contentPage.loadingEditor' | t }}</p>
+          <div class="hint">
+            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+          </div>
+        } @loading {
+          <div class="hint">
+            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+          </div>
         }
       </div>
 

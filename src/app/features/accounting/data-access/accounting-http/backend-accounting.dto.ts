@@ -72,7 +72,12 @@ export interface BackendHistoryPage<T> {
 
 /** Kinds of coins movement (`CoinMovementType`). */
 export type BackendCoinMovementType =
-  'CHALLENGE_CREDIT' | 'DIRECT_PURCHASE_DEBIT' | 'AUCTION_WIN_DEBIT' | 'COINS_REVERSAL';
+  | 'CHALLENGE_CREDIT'
+  | 'DIRECT_PURCHASE_DEBIT'
+  | 'AUCTION_WIN_DEBIT'
+  | 'COLLECTIVE_PURCHASE_DEBIT'
+  | 'COLLECTIVE_FORFEIT_DEBIT'
+  | 'COINS_REVERSAL';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {

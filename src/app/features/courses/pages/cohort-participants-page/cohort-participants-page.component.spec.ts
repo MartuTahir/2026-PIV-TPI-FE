@@ -427,6 +427,16 @@ describe('CohortParticipantsPageComponent', () => {
     expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
   });
 
+  it('explains the participants and the invitation code next to their headings', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
+    expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
+  });
+
   it('resolves effective cohort ID from route/facade', () => {
     expect(component.effectiveCohortId()).toBe('cohort-100');
   });

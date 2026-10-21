@@ -167,20 +167,20 @@ describe('SecondaryEmailCardComponent', () => {
       trigger.click();
       await settle(fixture);
 
-      const panel = host.querySelector('generic-modal [role="dialog"]');
+      const panel = host.querySelector('generic-confirm-modal [role="alertdialog"]');
       expect(panel).not.toBeNull();
       expect(panel?.contains(document.activeElement)).toBe(true);
 
-      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
-      expect(anchors.length).toBeGreaterThan(0);
-      // Tabbing past the last control lands on the end anchor, which redirects inside.
-      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
-      expect(panel?.contains(document.activeElement)).toBe(true);
+      // Tabbing past the last control wraps to the first one inside the dialog.
+      const buttons = Array.from(panel!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].focus();
+      press('Tab');
+      expect(document.activeElement).toBe(buttons[0]);
 
       press('Escape');
       await settle(fixture);
 
-      expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(host.querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
       expect(document.activeElement).toBe(trigger);
       host.remove();
     });

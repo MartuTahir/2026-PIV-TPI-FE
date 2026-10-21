@@ -99,7 +99,7 @@ describe('WalletMovementsComponent', () => {
   it('keeps the period totals when the list is narrowed by the name search', () => {
     show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
 
-    emit(GenericSearchField, 0, 'pocion');
+    emit(GenericSearchField, 0, 'compra');
 
     expect(rows()).toBe(1);
     expect(summary()).toContain('+20');
@@ -168,7 +168,7 @@ describe('WalletMovementsComponent', () => {
       show(many(45));
       goTo(2);
 
-      emit(GenericSearchField, 0, 'quiz');
+      emit(GenericSearchField, 0, 'desafio');
 
       expect(pager()?.page()).toBe(0);
       expect(rows()).toBe(20);
@@ -312,19 +312,101 @@ describe('WalletMovementsComponent', () => {
       expect(day).toContain('−1 vida');
     });
 
-    it('opens the detail of a movement with its date and operation id', () => {
-      show([coin('mov-1', 30, 'Quiz')]);
-
+    const open = (): void => {
       more()?.click();
       fixture.detectChanges();
+    };
+    /** Value of a detail line by its label, or undefined when the detail has no such line. */
+    const field = (label: string): string | undefined =>
+      Array.from(host.querySelectorAll('.detail dt'))
+        .find(term => term.textContent?.trim() === label)
+        ?.nextElementSibling?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+
+    it('opens the detail of a movement with its date and amount', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+
+      open();
 
       expect(more()?.getAttribute('aria-expanded')).toBe('true');
-      expect(host.querySelector('.detail')?.textContent).toContain('mov-1');
+      // The title already names the kind and where it comes from ("Compra en Mercado"): the
+      // detail does not repeat them.
+      expect(field('Tipo')).toBeUndefined();
+      expect(field('Origen')).toBeUndefined();
+      expect(field('Fecha y hora')).toContain('2026');
+      expect(field('Monto')).toContain('−150');
+      expect(field('Estado')).toBeUndefined();
 
-      more()?.click();
-      fixture.detectChanges();
+      open();
 
       expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('colors the amount of the detail green for a credit', () => {
+      show([coin('credit', 30, 'Quiz')]);
+      open();
+
+      expect(host.querySelector('.detail .num')?.classList.contains('up')).toBe(true);
+    });
+
+    it('colors the amount of the detail soft red for a debit, and not the one of the row', () => {
+      show([coin('debit', -150, 'Compra')]);
+      open();
+
+      expect(host.querySelector('.detail .num')?.classList.contains('loss')).toBe(true);
+      // The amount of the row keeps the text color: only credits and lost lives are tinted there.
+      expect(Array.from(host.querySelector('li.row .amount')?.classList ?? [])).toEqual(['amount']);
+    });
+
+    it('marks the row as open, so its own amount gives way to the one in the detail', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      const row = (): Element | null => host.querySelector('li.row');
+
+      const amount = (): Element => row()!.querySelector('.amount')!;
+
+      expect(row()?.classList.contains('open')).toBe(false);
+      expect(getComputedStyle(amount()).visibility).toBe('visible');
+
+      open();
+
+      // Hidden, not removed: the line keeps its height and the detail shows the amount instead.
+      expect(row()?.classList.contains('open')).toBe(true);
+      expect(getComputedStyle(amount()).visibility).toBe('hidden');
+    });
+
+    it('shows no id and no backend description, in the row or in the detail', () => {
+      show([coin('mov-1', -150, 'Coin hold 3cd62bbc-fd1f-4ab9-abdd confirmed')]);
+      open();
+
+      const text = host.textContent ?? '';
+
+      expect(text).not.toContain('mov-1');
+      expect(text).not.toContain('3cd62bbc');
+      expect(text).not.toContain('Coin hold');
+      expect(host.querySelector('code')).toBeNull();
+    });
+
+    it('shows the state only when the movement was reverted', () => {
+      show([{ ...coin('a', -150, 'Quiz'), reversedByEntryId: 'entry-1' }]);
+      open();
+
+      expect(field('Estado')).toBe('Revertido');
+    });
+
+    it('opens the detail of the starting lives with no origin', () => {
+      show([], [{ ...life('l', 3), movementType: 'INITIAL_CREDIT' }]);
+      open();
+
+      expect(field('Origen')).toBeUndefined();
+      expect(field('Fecha y hora')).toContain('2026');
+    });
+
+    it('shows only the time under the title, since the day heads its group', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+
+      const meta = host.querySelector('li.row .meta')?.textContent?.trim() ?? '';
+      expect(meta).not.toContain('·');
+      expect(meta).toMatch(/\d{1,2}:\d{2}/);
     });
 
     it('offers to clear the filters only while a filter narrows the list', () => {

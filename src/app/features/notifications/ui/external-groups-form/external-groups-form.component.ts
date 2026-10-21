@@ -1,116 +1,71 @@
 import { ChangeDetectionStrategy, Component, input, linkedSignal, output } from '@angular/core';
 
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import type {
   TelegramBindCodeResponse,
   UpdateExternalGroupRequest,
 } from '../../data-access/external-groups.model';
 
-/** Docente form for Telegram and Discord URLs, plus the bot bind-code action. */
+/** Docente form for Telegram and Discord URLs, topics, threads, plus the bot bind-code action. */
 @Component({
   selector: 'app-external-groups-form',
   standalone: true,
-  imports: [GenericInput, GenericButton],
-  template: `
-    <form class="groups" (submit)="$event.preventDefault(); submit()">
-      <h3 class="groups__title">Grupos externos</h3>
-      <generic-input
-        label="Invitación de Telegram"
-        placeholder="https://t.me/..."
-        [value]="telegramInviteUrl()"
-        (valueChange)="telegramInviteUrl.set($event)"
-        [disabled]="saving()"
-      />
-      <generic-input
-        label="Invitación de Discord"
-        placeholder="https://discord.gg/..."
-        [value]="discordInviteUrl()"
-        (valueChange)="discordInviteUrl.set($event)"
-        [disabled]="saving()"
-      />
-      <generic-input
-        label="Webhook de Discord"
-        placeholder="https://discord.com/api/webhooks/..."
-        [value]="discordWebhookUrl()"
-        (valueChange)="discordWebhookUrl.set($event)"
-        [disabled]="saving()"
-      />
-      <div class="groups__actions">
-        <generic-button type="submit" variant="primary" size="sm" [disabled]="saving()">
-          Guardar grupos
-        </generic-button>
-        <generic-button
-          type="button"
-          variant="ghost"
-          size="sm"
-          [disabled]="saving()"
-          (click)="requestBindCode.emit()"
-        >
-          Generar bind-code
-        </generic-button>
-      </div>
-      @if (bind(); as result) {
-        <p class="groups__code" role="status" aria-live="polite">
-          <a [href]="result.deep_link" target="_blank" rel="noopener noreferrer">
-            Vincular bot de Telegram
-          </a>
-          <span>Vence: {{ result.expires_at }}</span>
-        </p>
-      }
-    </form>
-  `,
-  styles: `
-    .groups {
-      display: grid;
-      gap: 0.75rem;
-    }
-
-    .groups__title,
-    .groups__code {
-      margin: 0;
-    }
-
-    .groups__title {
-      color: var(--tpi-text, #1a1a2e);
-    }
-
-    .groups__code {
-      display: grid;
-      gap: 0.25rem;
-      color: var(--tpi-text-secondary, #4b5563);
-    }
-
-    .groups__code a {
-      color: var(--tpi-primary, #0c2e32);
-    }
-
-    .groups__actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-    }
-  `,
+  imports: [GenericInput, GenericButton, GenericSpinner, HelpHintComponent, TPipe],
+  templateUrl: './external-groups-form.component.html',
+  styleUrl: './external-groups-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExternalGroupsFormComponent {
   readonly saving = input(false);
   readonly bind = input<TelegramBindCodeResponse | null>(null);
   readonly initialTelegramUrl = input('');
+  readonly initialTelegramThreadId = input<number | null>(null);
   readonly initialDiscordUrl = input('');
   readonly initialDiscordWebhookUrl = input('');
+  readonly initialDiscordThreadId = input<string | null>(null);
+  readonly initialDiscordThreadName = input<string | null>(null);
+  readonly disabled = input(false);
+
   readonly saved = output<UpdateExternalGroupRequest>();
   readonly requestBindCode = output<void>();
 
   readonly telegramInviteUrl = linkedSignal(() => this.initialTelegramUrl());
+  readonly telegramThreadId = linkedSignal(() => this.initialTelegramThreadId()?.toString() ?? '');
   readonly discordInviteUrl = linkedSignal(() => this.initialDiscordUrl());
   readonly discordWebhookUrl = linkedSignal(() => this.initialDiscordWebhookUrl());
+  readonly discordThreadId = linkedSignal(() => this.initialDiscordThreadId() ?? '');
+  readonly discordThreadName = linkedSignal(() => this.initialDiscordThreadName() ?? '');
+
+  readonly telegramTopicTopic: HelpTopic = {
+    id: 'telegramTopic',
+    titleKey: 'notifications.help.telegramTopicTitle',
+    stepKeys: ['notifications.help.telegramTopicStep1', 'notifications.help.telegramTopicStep2'],
+  };
+
+  readonly discordThreadTopic: HelpTopic = {
+    id: 'discordThread',
+    titleKey: 'notifications.help.discordThreadTitle',
+    stepKeys: ['notifications.help.discordThreadStep1', 'notifications.help.discordThreadStep2'],
+  };
 
   submit(): void {
+    const rawTelegramThread = this.telegramThreadId().trim();
+    const telegramThreadNum =
+      rawTelegramThread.length > 0 && !isNaN(Number(rawTelegramThread))
+        ? Number(rawTelegramThread)
+        : null;
+
     this.saved.emit({
       telegram_invite_url: emptyToNull(this.telegramInviteUrl()),
+      telegram_thread_id: telegramThreadNum,
       discord_invite_url: emptyToNull(this.discordInviteUrl()),
       discord_webhook_url: emptyToNull(this.discordWebhookUrl()),
+      discord_thread_id: emptyToNull(this.discordThreadId()),
+      discord_thread_name: emptyToNull(this.discordThreadName()),
     });
   }
 }

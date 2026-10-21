@@ -1,8 +1,15 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,6 +19,9 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { ItemCategory } from '../../data-access/item-category.models';
+import { ItemCategoryService } from '../../data-access/item-category.service';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
   ALL_TYPES,
@@ -62,6 +72,35 @@ describe('TheoryBankPageComponent', () => {
   });
   const reload = vi.fn();
   const resetFilters = vi.fn();
+  const useCourse = vi.fn();
+  const selectedCategory = signal<string | undefined>(undefined);
+  const filterByCategory = vi.fn((category: string | undefined) => {
+    selectedCategory.set(category);
+    currentPage.set(0);
+  });
+
+  /** HU110: the professor's categories and the calls on them. */
+  const categories = signal<ItemCategory[] | undefined>([]);
+  const categoryStub = {
+    categories: {
+      value: categories,
+      hasValue: (): boolean => categories() !== undefined,
+      isLoading: signal(false),
+      error: signal<Error | undefined>(undefined),
+    },
+    create: vi.fn(),
+    rename: vi.fn(),
+    delete: vi.fn(),
+    assign: vi.fn(),
+    reload: vi.fn(),
+  };
+
+  /** A route whose parent carries the course, as the course shell mounts the bank. */
+  const courseRoute = (
+    cohortId: string | null,
+  ): { pathFromRoot: { paramMap: Observable<ParamMap> }[] } => ({
+    pathFromRoot: [{ paramMap: of(convertToParamMap(cohortId ? { cohortId } : {})) }],
+  });
 
   const serviceStub = {
     selectedType,
@@ -73,6 +112,10 @@ describe('TheoryBankPageComponent', () => {
     searchStatements,
     sortBy,
     resetFilters,
+    useCourse,
+    selectedCategory,
+    filterByCategory,
+    reload,
     items: {
       value,
       hasValue: (): boolean => value() !== undefined,
@@ -107,11 +150,22 @@ describe('TheoryBankPageComponent', () => {
     sortBy.mockClear();
     resetFilters.mockClear();
     reload.mockClear();
+    useCourse.mockClear();
+    selectedCategory.set(undefined);
+    filterByCategory.mockClear();
+    categories.set([]);
+    categoryStub.create.mockReset();
+    categoryStub.rename.mockReset();
+    categoryStub.delete.mockReset();
+    categoryStub.assign.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
+        { provide: ItemCategoryService, useValue: categoryStub },
+        // HU111: the bank is opened from the tab of a course.
+        { provide: ActivatedRoute, useValue: courseRoute('course-1') },
       ],
     });
   });
@@ -288,18 +342,57 @@ describe('TheoryBankPageComponent', () => {
     });
   });
 
-  it('navigates to create question and edit question routes', () => {
+  it('HU111 - lists the bank of the course and creates and edits inside it', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi
       .spyOn(router, 'navigate')
       .mockImplementation(() => Promise.resolve(true));
     const page = render();
 
+    expect(useCourse).toHaveBeenCalledWith('course-1');
+
     page.goToCreateQuestion();
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'question-bank',
+      'questions',
+      'new',
+    ]);
 
     page.onRowClick({ itemId: 42 });
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 42, 'edit']);
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'question-bank',
+      'questions',
+      '42',
+      'edit',
+    ]);
+
+    page.goToGenerator();
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/generator'], {
+      queryParams: { course: 'course-1' },
+    });
+  });
+
+  it('HU111 - outside a course it lists the whole bank and offers no way to create', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementation(() => Promise.resolve(true));
+    const page = render();
+
+    expect(useCourse).toHaveBeenCalledWith(undefined);
+    expect(pageText()).not.toContain('Nueva pregunta');
+    expect(pageText()).toContain('Las preguntas se crean desde el banco de cada curso.');
+
+    page.goToCreateQuestion();
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    page.onRowClick({ itemId: 42 });
+    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', '42', 'edit']);
   });
 
   it('keeps the header to the title, the count and the actions', () => {
@@ -341,13 +434,13 @@ describe('TheoryBankPageComponent', () => {
   });
 
   describe('stale-while-revalidate loading and error states', () => {
-    it('shows spinner on initial load when no cached data exists', () => {
+    it('shows skeleton rows on initial load when no cached data exists', () => {
       value.set(undefined);
       loading.set(true);
       render();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('.bank-skeleton')).not.toBeNull();
       expect(host.querySelector('generic-table')).toBeNull();
     });
 
@@ -363,7 +456,7 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('generic-table')).not.toBeNull();
-      expect(host.querySelector('generic-spinner')).toBeNull();
+      expect(host.querySelector('.bank-skeleton')).toBeNull();
     });
 
     it('keeps table rendered seamlessly even when httpResource temporarily resets value to undefined during refetch', () => {
@@ -380,7 +473,7 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('generic-table')).not.toBeNull();
-      expect(host.querySelector('generic-spinner')).toBeNull();
+      expect(host.querySelector('.bank-skeleton')).toBeNull();
     });
 
     it('shows update error callout while keeping stale data if re-fetching fails', () => {
@@ -404,5 +497,128 @@ describe('TheoryBankPageComponent', () => {
     );
     expect(nowrapSpans).toContain('Usada en 11 cuestionarios');
     expect(nowrapSpans.length).toBe(2);
+  });
+  describe('HU110 - categories of the bank', () => {
+    const signals: ItemCategory = { id: 7, name: 'Angular moderno – signals', itemCount: 8 };
+    const subjects: ItemCategory = { id: 8, name: 'Angular moderno – subjects', itemCount: 1 };
+
+    /** A 409 the way the interceptor hands it over. */
+    const conflict = (detail: string): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          detail,
+          instance: '/theoretical-challenge/item-categories',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    it('CA4 - filters by every question, the uncategorized ones and each category with its count', () => {
+      categories.set([signals, subjects]);
+      const page = render();
+
+      expect(page.categoryOptions().map(option => option.label)).toEqual([
+        'Todas',
+        'Sin categoría',
+        'Angular moderno – signals (8)',
+        'Angular moderno – subjects (1)',
+      ]);
+      page.onCategoryChange('7');
+      expect(filterByCategory).toHaveBeenLastCalledWith('7');
+      page.onCategoryChange('ALL');
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('CA4 - each row shows its categories as text, or "Sin categoría"', () => {
+      value.set(
+        bankPage([{ ...question(1), categories: [{ id: 7, name: signals.name }] }, question(2)]),
+      );
+      const page = render();
+
+      expect(page.tableRows().map(row => row['categories'])).toEqual([
+        signals.name,
+        'Sin categoría',
+      ]);
+    });
+
+    it('Escenario 3 - a category filter with no questions does not invite to start the bank', () => {
+      selectedCategory.set('7');
+      const page = render();
+
+      expect(page.emptyTitle()).toBe('No hay preguntas con esta categoría');
+    });
+
+    it('CA1 / Escenario 4 - a repeated name stays on the form and the drawer stays open', () => {
+      categoryStub.create.mockReturnValue(
+        throwError(() => conflict('name: item.category.name_taken')),
+      );
+      const page = render();
+      page.managerOpen.set(true);
+      page.newCategoryName.set('signals');
+
+      page.createCategory('signals');
+
+      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
+      expect(page.managerOpen()).toBe(true);
+      expect(page.newCategoryName()).toBe('signals');
+    });
+
+    it('CA1 - a created category empties the field and is announced', () => {
+      categoryStub.create.mockReturnValue(of({ id: 9, name: 'Signals', itemCount: 0 }));
+      const page = render();
+      page.newCategoryName.set('Signals');
+
+      page.createCategory('Signals');
+
+      expect(page.newCategoryName()).toBe('');
+      expect(page.categoryStatus()).toBe('Se creó la categoría Signals');
+    });
+
+    it('CA1 - a rename closes its form and reloads the rows with the new name', () => {
+      categoryStub.rename.mockReturnValue(of({ ...signals, name: 'Señales' }));
+      const page = render();
+      page.renamingId.set(7);
+
+      page.renameCategory({ id: 7, name: 'Señales' });
+
+      expect(categoryStub.rename).toHaveBeenCalledWith(7, 'Señales');
+      expect(page.renamingId()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('CA5 / Escenario 2 - deleting the filtered category goes back to every question', () => {
+      categoryStub.delete.mockReturnValue(of(undefined));
+      selectedCategory.set('8');
+      const page = render();
+      page.deleting.set(subjects);
+
+      page.deleteCategory();
+
+      expect(categoryStub.delete).toHaveBeenCalledWith(8);
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
+      expect(page.categoryStatus()).toContain('Sus preguntas siguen en el banco');
+      expect(page.deleting()).toBeNull();
+    });
+
+    it('CA2 - the categories of a row are chosen from its action and saved without the editor', () => {
+      categories.set([signals, subjects]);
+      value.set(bankPage([{ ...question(4), categories: [{ id: 7, name: signals.name }] }]));
+      categoryStub.assign.mockReturnValue(of([]));
+      const page = render();
+
+      page.onRowAction({ id: 'categories', label: 'Categorías' }, { itemId: 4 });
+      expect(page.assigning()?.itemId).toBe(4);
+      expect(page.assignedIds()).toEqual([7]);
+
+      page.assignedIds.set([7, 8]);
+      page.saveAssignment();
+
+      expect(categoryStub.assign).toHaveBeenCalledWith(4, [7, 8]);
+      expect(page.assigning()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
   });
 });

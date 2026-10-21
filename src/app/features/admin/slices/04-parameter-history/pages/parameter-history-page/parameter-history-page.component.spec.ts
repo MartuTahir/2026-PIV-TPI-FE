@@ -191,12 +191,10 @@ describe('ParameterHistoryPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should link back to the catalog', async () => {
+  it('should have no back link: the breadcrumb goes up to the catalog', async () => {
     await createFixture({ value: [] });
 
-    const back = element().querySelector('a.tpi-back');
-
-    expect(back?.getAttribute('href')).toBe('/admin/parameters');
+    expect(element().querySelector('generic-back-link')).toBeNull();
   });
 
   it('should list the newest version first and mark it as the one in force', async () => {

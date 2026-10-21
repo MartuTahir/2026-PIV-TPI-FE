@@ -6,7 +6,7 @@
 .course-market-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--page-gap);
   width: 100%;
   min-height: 0;
 }

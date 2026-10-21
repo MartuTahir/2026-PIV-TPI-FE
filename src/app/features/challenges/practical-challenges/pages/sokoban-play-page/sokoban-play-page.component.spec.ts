@@ -220,7 +220,9 @@ describe('SokobanPlayPageComponent', () => {
       store.phase.set('loading');
       render();
 
-      expect(host().querySelector('.loading')!.textContent).toContain('Cargando el depósito');
+      expect(host().querySelector('generic-page-loading')!.textContent).toContain(
+        'Cargando el depósito',
+      );
       expect(host().querySelector('app-sokoban-board')).toBeNull();
       expect(host().querySelector('.play')!.getAttribute('aria-busy')).toBe('true');
     });
@@ -298,7 +300,39 @@ describe('SokobanPlayPageComponent', () => {
     it('is closed unless asked for', () => {
       render();
 
-      expect(host().querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(host().querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('asks with the destructive kit confirmation and a verb on the confirm button', () => {
+      store.resetConfirmOpen.set(true);
+      render();
+
+      const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]')!;
+      const buttons = dialog.querySelectorAll('button');
+      expect(dialog.textContent).toContain('¿Reiniciar el nivel?');
+      expect(buttons[0].textContent).toContain('Seguir jugando');
+      expect(buttons[1].textContent).toContain('Reiniciar nivel');
+      expect(buttons[1].classList).toContain('tpi-btn-danger');
+    });
+
+    it('restarts once confirmed and closes the confirmation first', () => {
+      store.resetConfirmOpen.set(true);
+      render();
+
+      host().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')[1].click();
+
+      expect(store.cancelReset).toHaveBeenCalled();
+      expect(store.confirmReset).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the game as it is when cancelled', () => {
+      store.resetConfirmOpen.set(true);
+      render();
+
+      host().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')[0].click();
+
+      expect(store.cancelReset).toHaveBeenCalled();
+      expect(store.confirmReset).not.toHaveBeenCalled();
     });
 
     it('cancels when the modal is dismissed', () => {

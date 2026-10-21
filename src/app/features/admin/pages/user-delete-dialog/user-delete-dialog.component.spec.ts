@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -14,6 +14,7 @@ const PASSWORD = 1;
 describe('UserDeleteDialogComponent', () => {
   let fixture: ComponentFixture<UserDeleteDialogComponent>;
   const deleteUser = vi.fn(() => of(undefined));
+  const login = vi.fn((): Observable<unknown> => of({ challengeId: 'c-1', message: 'sent' }));
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const footerButton = (label: string): HTMLButtonElement =>
@@ -29,12 +30,13 @@ describe('UserDeleteDialogComponent', () => {
 
   beforeEach(() => {
     deleteUser.mockClear();
+    login.mockClear();
     TestBed.configureTestingModule({
       imports: [UserDeleteDialogComponent],
       providers: [
         {
           provide: AuthService,
-          useValue: { me: () => of({ email: 'admin@utn.edu.ar' }), login: () => of({}) },
+          useValue: { me: () => of({ email: 'admin@utn.edu.ar' }), login },
         },
         { provide: AdminUsersService, useValue: { deleteUser } },
         { provide: ToastService, useValue: { success: vi.fn() } },
@@ -47,6 +49,30 @@ describe('UserDeleteDialogComponent', () => {
       name: 'Román Pérez',
     });
     fixture.detectChanges();
+  });
+
+  it('never lets a trusted device skip the code of this step-up', () => {
+    type(PASSWORD, 'secret');
+    type(EMAIL, 'roman@frc.utn.edu.ar');
+    footerButton('Enviar código').click();
+
+    expect(login).toHaveBeenCalledWith({
+      email: 'admin@utn.edu.ar',
+      password: 'secret',
+      forceChallenge: true,
+    });
+  });
+
+  it('does not move to the code step when login answers with a session', () => {
+    login.mockReturnValueOnce(of({ expiresIn: 900, trustedDevice: true }));
+    type(PASSWORD, 'secret');
+    type(EMAIL, 'roman@frc.utn.edu.ar');
+
+    footerButton('Enviar código').click();
+    fixture.detectChanges();
+
+    expect(host().textContent).not.toContain('Confirmá con tu código');
+    expect(host().textContent).toContain('No pudimos enviar el código');
   });
 
   it('asks for the code only once the typed email matches the account', () => {

@@ -6,10 +6,7 @@
 .grades {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  max-width: 80rem;
-  margin: 0 auto;
-  padding: var(--space-5);
+  gap: var(--page-gap);
 }
 
 .page-header {

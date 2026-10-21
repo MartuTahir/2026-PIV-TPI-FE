@@ -24,6 +24,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
 import {
@@ -32,6 +33,7 @@ import {
 } from '../../data-access/cohort-groups.service';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
 import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 function groupErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -66,6 +68,7 @@ interface MembershipChangeResult {
     OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -73,7 +76,10 @@ interface MembershipChangeResult {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
-          <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
+          <div class="title-row">
+            <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
+            <app-help-hint [topic]="help.groups" />
+          </div>
           <p>{{ 'courses.groups.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
@@ -138,13 +144,7 @@ interface MembershipChangeResult {
                 </div>
                 <div class="group-actions">
                   @if (canWrite()) {
-                    <generic-button
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      [ariaLabel]="'courses.groups.edit' | t"
-                      (click)="openEditModal(group)"
-                    >
+                    <generic-button variant="quiet" size="sm" (click)="openEditModal(group)">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         viewBox="0 0 24 24"
@@ -160,13 +160,12 @@ interface MembershipChangeResult {
                         <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                         <path d="m15 5 4 4" />
                       </svg>
+                      {{ 'courses.groups.edit' | t }}
                     </generic-button>
                     <generic-button
                       variant="quiet"
                       size="sm"
-                      iconOnly
                       destructive
-                      [ariaLabel]="'courses.groups.delete' | t"
                       (click)="openDeleteModal(group)"
                     >
                       <svg
@@ -187,6 +186,7 @@ interface MembershipChangeResult {
                         <line x1="10" x2="10" y1="11" y2="17" />
                         <line x1="14" x2="14" y1="11" y2="17" />
                       </svg>
+                      {{ 'courses.groups.delete' | t }}
                     </generic-button>
                   }
                   @if (groups().length === 1) {
@@ -307,7 +307,7 @@ interface MembershipChangeResult {
   styles: `
     .groups-page {
       display: grid;
-      gap: 1.5rem;
+      gap: var(--page-gap);
     }
 
     .page-header,
@@ -322,6 +322,14 @@ interface MembershipChangeResult {
       align-items: flex-start;
       padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--tpi-border);
+    }
+
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     .page-header h2,
@@ -429,6 +437,9 @@ export class CohortGroupsPageComponent {
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
+
+  /** Help of the groups, beside the page title. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly selectedGroupId = signal('');
   readonly pendingCreatedGroupId = signal('');
   readonly search = signal('');
@@ -596,7 +607,12 @@ export class CohortGroupsPageComponent {
           this.studentsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
-          this.deleteError.set(groupErrorMessage(error, 'courses.groups.deleteError', this.i18n)),
+          this.deleteError.set(
+            // The only conflict of a delete is a group still used by an access restriction.
+            error.status === 409
+              ? this.i18n.t('courses.groups.errors.usedByRestriction')
+              : groupErrorMessage(error, 'courses.groups.deleteError', this.i18n),
+          ),
       });
   }
 

@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 /**
  * Line icons of the shell navigation, as an SVG sprite referenced with
- * `<use href="#nav-<name>">`. Same glyphs as the redesign mock.
+ * `<use href="#nav-<name>">`. Same glyphs as the redesign mock. Most are referenced dynamically
+ * (`'#nav-' + item.icon` in the sidebar and the bottom nav, from `NavItem.icon`), so a symbol
+ * with no literal `#nav-<name>` in the code may still be in use: check the navigation first.
  *
  * TODO(ui-kit#33): replace with `GenericIcon` once it ships always-visible line icons for
  * navigation (it hides "decorative" icons in Fabio mode, and has no home/book/swords/...).

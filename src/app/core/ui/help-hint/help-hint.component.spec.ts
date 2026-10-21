@@ -12,6 +12,7 @@ import { HelpSources, HelpStepKeys, HelpTopic } from './help-hint.models';
 const DICTIONARY: Record<string, string> = {
   'core.helpHint.trigger': 'Ayuda: {{ topic }}',
   'core.helpHint.close': 'Cerrar la ayuda',
+  'common.actions.close': 'Cerrar',
   'core.helpHint.previous': 'Anterior',
   'core.helpHint.next': 'Siguiente',
   'core.helpHint.done': 'Entendido',
@@ -63,10 +64,9 @@ describe('HelpHintComponent', () => {
     return panel()?.querySelector('.step')?.textContent?.trim() ?? '';
   }
 
-  /** What a user (or a screen reader) gets from a button: its text, or its aria-label. */
+  /** What a screen reader gets from a button: its aria-label, or else its text. */
   function labelOf(button: HTMLButtonElement): string {
-    const text = button.textContent?.trim();
-    return text ? text : (button.getAttribute('aria-label') ?? '');
+    return button.getAttribute('aria-label') ?? button.textContent?.trim() ?? '';
   }
 
   function buttonLabels(): string[] {

@@ -26,7 +26,10 @@
   @if (activeViewTab() === 'participants') {
     <header class="page-header">
       <div class="title-group">
-        <h2 class="page-title">{{ 'courses.participants.title' | t }}</h2>
+        <div class="title-row">
+          <h2 class="page-title">{{ 'courses.participants.title' | t }}</h2>
+          <app-help-hint [topic]="help.participants" />
+        </div>
         <p class="page-subtitle">{{ 'courses.participants.subtitle' | t }}</p>
       </div>
     </header>
@@ -38,7 +41,10 @@
       >
         <div class="invitation-heading">
           <div class="invitation-heading-text">
-            <h2 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h2>
+            <div class="title-row">
+              <h2 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h2>
+              <app-help-hint [topic]="help.invitationCode" />
+            </div>
             <p class="invitation-hint">{{ 'courses.card.invitationHint' | t }}</p>
           </div>
           @if (canWrite()) {
@@ -155,14 +161,8 @@
       <generic-callout tone="danger">
         <div class="alert-row">
           <span>{{ actionError() }}</span>
-          <generic-button
-            variant="quiet"
-            size="sm"
-            iconOnly
-            [ariaLabel]="'courses.common.close' | t"
-            (click)="dismissActionError()"
-          >
-            <generic-icon name="close" [size]="14" label="" />
+          <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
+            {{ 'common.actions.close' | t }}
           </generic-button>
         </div>
       </generic-callout>

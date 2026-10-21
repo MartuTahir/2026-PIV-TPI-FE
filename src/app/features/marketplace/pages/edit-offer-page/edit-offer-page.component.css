@@ -1,19 +1,12 @@
 :host {
   display: block;
-  padding: var(--space-5);
   box-sizing: border-box;
   min-width: 0;
 }
 
-/* ponytail: the redesigned shell's main.content already pads the page like the mock;
-   drop this and the host padding once that shell lands in core. */
-:host-context(main.content) {
-  padding: 0;
-}
-
 .editor-page {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--page-gap);
 }
 
 .loading {

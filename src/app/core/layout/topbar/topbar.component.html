@@ -1,13 +1,15 @@
-<header class="tpi-topbar topbar">
-  <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+<generic-topbar class="topbar">
+  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
+  <generic-breadcrumb
+    [items]="breadcrumb.items()"
+    [showHome]="true"
+    [homeLabel]="'navbar.breadcrumbHome' | t"
+    [navLabel]="'navbar.breadcrumb' | t"
+    (homeClick)="goHome()"
+    (itemClick)="breadcrumb.go($event)"
+  />
 
-  @if (slot.content(); as pageContent) {
-    <div class="page-slot">
-      <ng-container [ngTemplateOutlet]="pageContent" />
-    </div>
-  }
-
-  <div class="actions">
+  <div end class="actions">
     @if (hasChat()) {
       <generic-popover
         [triggerLabel]="
@@ -22,12 +24,14 @@
         [open]="chatPanel.isOpen()"
         (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <generic-icon popoverTrigger name="chat" [size]="18" />
-        @if (unreadTotal() > 0) {
-          <generic-badge popoverTrigger class="chat-badge" tone="danger" size="sm">
-            {{ unreadLabel() }}
-          </generic-badge>
-        }
+        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+          <generic-icon name="chat" [size]="18" />
+          @if (unreadTotal() > 0) {
+            <generic-badge tone="danger" size="sm" appCountBubble corner>
+              {{ unreadLabel() }}
+            </generic-badge>
+          }
+        </span>
         <div class="chat-panel-host">
           <app-chat-panel-page />
         </div>
@@ -36,19 +40,6 @@
 
     <app-notification-bell />
 
-    <button
-      genericIconButton
-      type="button"
-      [attr.aria-label]="
-        (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
-      "
-      (click)="toggleTheme()"
-    >
-      <svg class="tpi-icon" aria-hidden="true" focusable="false">
-        <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
-      </svg>
-    </button>
-
     <div class="account" #account>
       <button
         #trigger
@@ -56,9 +47,15 @@
         class="me-chip"
         aria-controls="account-menu"
         [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="'navbar.account.open' | t: { name: fullName() }"
+        [attr.aria-label]="
+          ('navbar.account.open' | t: { name: fullName() }) +
+          (termsPending() ? '. ' + ('navbar.account.termsPending' | t) : '')
+        "
         (click)="toggleMenu()"
       >
+        @if (termsPending()) {
+          <app-notice-dot class="chip-dot" />
+        }
         @if (photoUrl(); as url) {
           <img
             class="me-photo"
@@ -105,6 +102,9 @@
                   <use href="#nav-user" />
                 </svg>
                 {{ 'navbar.account.profile' | t }}
+                @if (termsPending()) {
+                  <app-notice-dot class="item-dot" [label]="'navbar.account.termsPending' | t" />
+                }
               </a>
             </li>
             @if (isStudent()) {
@@ -117,19 +117,11 @@
                 </a>
               </li>
               <li>
-                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
+                <a class="menu-item" routerLink="/accounting/inventory" (click)="closeMenu()">
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>
                   {{ 'navbar.account.inventory' | t }}
-                </a>
-              </li>
-              <li>
-                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
-                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                    <use href="#nav-coin" />
-                  </svg>
-                  {{ 'navbar.account.wallet' | t }}
                 </a>
               </li>
             }
@@ -138,7 +130,13 @@
           <app-account-preferences (navigated)="closeMenu()" />
 
           <div class="menu-foot">
-            <button type="button" class="menu-item danger" (click)="onSignOut()">
+            <button
+              genericButton
+              variant="ghost"
+              type="button"
+              class="signout"
+              (click)="onSignOut()"
+            >
               <svg class="tpi-icon" aria-hidden="true" focusable="false">
                 <use href="#nav-logout" />
               </svg>
@@ -149,4 +147,15 @@
       }
     </div>
   </div>
-</header>
+</generic-topbar>
+
+<!-- Same confirmation as signing out from the profile, so an accidental click keeps the session. -->
+<generic-confirm-modal
+  [(open)]="signOutConfirmOpen"
+  [title]="'navbar.account.signOutConfirmTitle' | t"
+  [message]="'navbar.account.signOutConfirmText' | t"
+  [confirmLabel]="'navbar.account.signOut' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="signOut.emit()"
+/>

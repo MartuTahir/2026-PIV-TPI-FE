@@ -142,17 +142,19 @@
             />
             <app-field-help class="field-help-slot" field="approvalThreshold" />
           </div>
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'challengeForm.fields.opensAt' | t"
+            [dateLabel]="'challengeForm.fields.opensDate' | t"
+            [minuteStep]="1"
             [hint]="'challengeForm.fields.opensAtHint' | t"
             [(value)]="opensAt"
             [error]="isArchived() ? '' : opensAtError()"
             [disabled]="fieldsLocked() || openingUnknown()"
           />
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'challengeForm.fields.deadline' | t"
+            [dateLabel]="'challengeForm.fields.deadlineDate' | t"
+            [minuteStep]="1"
             [hint]="'challengeForm.fields.deadlineHint' | t"
             [(value)]="deadline"
             [error]="isArchived() ? '' : deadlineError()"
@@ -207,7 +209,7 @@
                 type="button"
                 variant="primary"
                 [disabled]="!canPublish()"
-                (click)="onPublishChallenge('NOW')"
+                (click)="requestPublish('NOW')"
               >
                 {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishNow') | t }}
               </generic-button>
@@ -215,7 +217,7 @@
                 type="button"
                 variant="secondary"
                 [disabled]="!canPublish()"
-                (click)="onPublishChallenge('SCHEDULED')"
+                (click)="requestPublish('SCHEDULED')"
               >
                 {{ 'challengeForm.publishKeepOpening' | t: { date: scheduledOpeningLabel() } }}
               </generic-button>
@@ -226,7 +228,7 @@
               type="button"
               variant="primary"
               [disabled]="!canPublish()"
-              (click)="onPublishChallenge()"
+              (click)="requestPublish()"
             >
               {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
             </generic-button>
@@ -259,25 +261,31 @@
       </footer>
     </form>
 
+    @if (pendingPublish()) {
+      <generic-confirm-modal
+        [open]="true"
+        [title]="'challengeForm.publishConfirm.title' | t: { title: challengeTitle() }"
+        [message]="publishConfirmMessage()"
+        [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
+        [cancelLabel]="'challengeForm.cancel' | t"
+        (confirmed)="confirmPublish()"
+        (cancelled)="dismissPublish()"
+      />
+    }
+
     @if (pendingNavigation()) {
-      <generic-modal
-        size="sm"
+      <generic-confirm-modal
+        destructive
         [open]="true"
         [title]="'challengeForm.unsavedLeave.title' | t"
-        [subtitle]="'challengeForm.unsavedLeave.description' | t"
-        [closeLabel]="'challengeForm.unsavedLeave.stay' | t"
-        (closed)="cancelLeave()"
+        [message]="'challengeForm.unsavedLeave.description' | t"
+        [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
+        [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
+        (confirmed)="confirmLeave()"
+        (cancelled)="cancelLeave()"
       >
-        <generic-callout tone="warning" [title]="'challengeForm.unsavedLeave.warning' | t" />
-        <div footer class="modal-actions">
-          <generic-button variant="quiet" (click)="cancelLeave()">
-            {{ 'challengeForm.unsavedLeave.stay' | t }}
-          </generic-button>
-          <generic-button variant="danger" (click)="confirmLeave()">
-            {{ 'challengeForm.unsavedLeave.confirm' | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+        <p>{{ 'challengeForm.unsavedLeave.warning' | t }}</p>
+      </generic-confirm-modal>
     }
   }
 </section>

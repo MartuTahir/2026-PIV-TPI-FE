@@ -61,7 +61,8 @@ interface DayView extends MovementDayGroup {
 /**
  * Wallet movements of one course: filters (name, resource, period or a from/to range), the totals
  * of the whole period and the filtered movements grouped by day, one numbered page at a time. Each
- * movement opens a detail with its date, amount and operation id. The resource, period and range
+ * movement opens a detail with its full date and time, its amount and whether it was reverted
+ * (its title already names its kind and origin); no id is ever shown. The resource, period and range
  * are models so the page can drive them (shortcuts of the stats strip, fetch window).
  */
 @Component({

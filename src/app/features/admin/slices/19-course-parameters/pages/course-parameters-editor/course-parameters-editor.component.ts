@@ -18,7 +18,7 @@ import {
   GenericCallout,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -84,7 +84,7 @@ function hasBlankField(value: unknown): boolean {
     GenericButton,
     GenericCallout,
     GenericSegmented,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTextarea,
     ParameterValueComponent,
     ParameterValueEditorComponent,
@@ -115,10 +115,14 @@ function hasBlankField(value: unknown): boolean {
         </generic-callout>
       }
 
+      <generic-page-loading
+        [level]="3"
+        [title]="'admin.courseParameters.loading' | t"
+        [loading]="loading()"
+      />
+
       @if (loading()) {
-        <div class="state">
-          <generic-spinner size="lg" [label]="'admin.courseParameters.loading' | t" />
-        </div>
+        <!-- GenericPageLoading above says it; nothing else to show yet. -->
       } @else if (loadFailed()) {
         <generic-callout tone="danger" [title]="'admin.courseParameters.errorTitle' | t">
           <generic-button variant="ghost" size="sm" (click)="reload()">

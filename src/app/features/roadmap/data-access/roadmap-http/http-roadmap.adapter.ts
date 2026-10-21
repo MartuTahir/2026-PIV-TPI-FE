@@ -1,16 +1,22 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import {
+  HttpGenericService,
+  type RequestOptions,
+} from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   Activity,
   CONTENT_LINK_FAILED,
   Connection,
   CourseMaterials,
   CourseSummary,
+  GroupOption,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -26,9 +32,10 @@ import {
   StudentLevel,
   sortOrderOf,
 } from '../roadmap/roadmap.models';
-import { isNestedRule, ruleLeaves } from '../../domain/rule-tree';
-import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
+import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
+import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
@@ -94,6 +101,8 @@ export class RoadmapApiError extends Error {
   readonly fieldErrors: readonly RoadmapFieldError[];
   /** `trace_id` the backend stamps on the problem, to correlate a failure with its logs. */
   readonly traceId?: string;
+  /** Groups to choose from, in the 400 `group.selection-required` (HU-44, T-33.1). */
+  readonly availableGroups?: GroupOption[];
 
   constructor(
     operation: string,
@@ -105,6 +114,7 @@ export class RoadmapApiError extends Error {
       backendCode?: string;
       fieldErrors?: RoadmapFieldError[];
       traceId?: string;
+      availableGroups?: GroupOption[];
     } = {},
   ) {
     super(`Roadmap ${operation} failed: ${message}`);
@@ -115,26 +125,62 @@ export class RoadmapApiError extends Error {
     this.backendCode = extra.backendCode;
     this.fieldErrors = extra.fieldErrors ?? [];
     this.traceId = extra.traceId;
+    this.availableGroups = extra.availableGroups;
   }
+}
+
+/**
+ * Options of a read that can carry the student's group (T-33.1): the `group_id` when there is one,
+ * and `SKIP_ERROR_TOAST` when the screen explains a failure itself. Undefined when neither applies.
+ */
+function groupRequestOptions(
+  groupId: string | undefined,
+  quiet: boolean,
+): RequestOptions | undefined {
+  if (!groupId && !quiet) return undefined;
+  return {
+    ...(groupId ? { params: { group_id: groupId } } : {}),
+    ...(quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : {}),
+  };
+}
+
+/** Groups of a `group.selection-required` body, in either case the interceptor left them. */
+function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
+  const raw = body?.['availableGroups'] ?? body?.['available_groups'];
+  if (!Array.isArray(raw)) return undefined;
+  return raw
+    .filter(
+      (group): group is { id: string; name: string } =>
+        typeof group === 'object' &&
+        group !== null &&
+        typeof (group as { id?: unknown }).id === 'string' &&
+        typeof (group as { name?: unknown }).name === 'string',
+    )
+    .map(group => ({ id: group.id, name: group.name }));
 }
 
 /** Prefix of every gateway problem+json `type` (see the gateway contract skill). */
 const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
 function problemBody(error: unknown):
-  | {
+  | ({
       type?: unknown;
       title?: unknown;
       detail?: unknown;
       code?: unknown;
       errors?: unknown;
       traceId?: unknown;
-    }
+    } & Record<string, unknown>)
   | undefined {
+  // The global auth interceptor turns a problem+json error into `ApiError`, with the body in
+  // `problem`: read it there too, or the groups of a 400 never reach the store (T-33.1).
+  if (error instanceof ApiError) {
+    return error.problem as unknown as Record<string, unknown>;
+  }
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
-      return body;
+      return body as Record<string, unknown>;
     }
   }
   return undefined;
@@ -155,13 +201,18 @@ function errorCode(rawType: string, bodyCode: unknown): string {
 }
 
 /** `forcedCode` replaces the code read from the problem+json, keeping its status and message. */
-function toRoadmapApiError(
+export function toRoadmapApiError(
   operation: string,
   error: unknown,
   forcedCode?: string,
 ): RoadmapApiError {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
   const body = problemBody(error);
+  const status =
+    error instanceof HttpErrorResponse
+      ? error.status
+      : typeof body?.['status'] === 'number'
+        ? body['status']
+        : 0;
   const rawType = typeof body?.type === 'string' ? body.type : '';
   const code = forcedCode ?? errorCode(rawType, body?.code);
   const detail = typeof body?.detail === 'string' ? body.detail : undefined;
@@ -175,6 +226,7 @@ function toRoadmapApiError(
     backendCode: typeof body?.code === 'string' ? body.code : undefined,
     fieldErrors: fieldErrorsOf(body?.errors),
     traceId,
+    availableGroups: availableGroupsOf(body),
   });
 }
 
@@ -199,6 +251,19 @@ function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
 @Injectable()
 export class HttpRoadmapAdapter extends RoadmapDataPort {
   private readonly http = inject(HttpGenericService);
+  private readonly selection = inject(RoadmapSelection, { optional: true });
+
+  /**
+   * Path of the roadmap a course-scoped call works on: the one picked for the teacher map
+   * (`GET /roadmaps/{id}`, T-57.3) when it belongs to this course, else the primary one
+   * (`GET /courses/{id}`). Every mutation that re-reads the roadmap goes through `getRoadmap`.
+   */
+  private roadmapPath(courseCohortId: string): string {
+    const roadmapId = this.selection?.roadmapIdFor(courseCohortId);
+    return roadmapId
+      ? `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`
+      : `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`;
+  }
 
   /**
    * Catches HTTP failures and rethrows them as `RoadmapApiError`. An error an inner step already
@@ -239,9 +304,16 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
-  override getRoadmap(courseCohortId: string): Observable<Roadmap> {
+  override getRoadmap(
+    courseCohortId: string,
+    groupId?: string,
+    options?: RoadmapReadOptions,
+  ): Observable<Roadmap> {
     return this.http
-      .get<ApiResponse<BackendRoadmapResponse>>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}`)
+      .get<ApiResponse<BackendRoadmapResponse>>(
+        this.roadmapPath(courseCohortId),
+        groupRequestOptions(groupId, options?.quiet === true),
+      )
       .pipe(
         map((response: ApiResponse<BackendRoadmapResponse>) =>
           backendRoadmapToRoadmap(courseCohortId, response.data),
@@ -265,7 +337,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       ),
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
-          `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
+          `${this.roadmapPath(courseCohortId)}/sections`,
           toBackendSectionBody(dto.name, sortOrder ?? roadmap.sections.length + 1, dto.biome),
         ),
       ),
@@ -420,6 +492,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             livesPolicy: mergedLivesPolicy,
             iconKey: dto.iconKey ?? current.iconKey,
             difficulty: dto.difficulty ?? current.difficulty,
+            resourceUrl: dto.resourceUrl,
+            resourceType: dto.resourceType,
           }),
         );
       }),
@@ -658,7 +732,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('addConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
-        if (destination.rule && isNestedRule(destination.rule)) {
+        if (destination.rule && needsRuleTree(destination.rule)) {
           // Adding an edge rewrites the rules as a flat list, which would drop the groups.
           return throwError(
             () =>
@@ -712,7 +786,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('removeConnection', 404, 'node.not-found', nodeDestinationId),
           );
         }
-        if (destination.rule && isNestedRule(destination.rule)) {
+        if (destination.rule && needsRuleTree(destination.rule)) {
           return throwError(
             () =>
               new RoadmapApiError(
@@ -754,6 +828,24 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((): void => undefined),
         this.fail('updateSectionRules'),
+      );
+  }
+
+  /** Unit rule tree (PATCH /sections/{sectionId}/rules with `{ rule }`): units plus a minimum XP. */
+  override updateSectionRuleTree(
+    courseCohortId: string,
+    sectionId: string,
+    rule: RuleGroup,
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<unknown>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}/rules`,
+        toBackendRuleTreeBody(rule),
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('updateSectionRuleTree'),
       );
   }
 
@@ -826,10 +918,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * `studentId` must be a real backend UUID enrolled in the course (`student_course`):
    * a student with no enrollment row gets 403 `student.not-enrolled`.
    */
-  override getProgress(studentId: string, courseCohortId: string): Observable<Progress> {
+  override getProgress(
+    studentId: string,
+    courseCohortId: string,
+    groupId?: string,
+  ): Observable<Progress> {
     return this.http
       .get<ApiResponse<BackendStudentProgress>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/progress`,
+        // Only students read it, and their screens absorb a failure (the store keeps `undefined`):
+        // a 400 asking to pick a group must not also raise the global error toast (T-33.1).
+        groupRequestOptions(groupId, true),
       )
       .pipe(
         map((response: ApiResponse<BackendStudentProgress>) =>

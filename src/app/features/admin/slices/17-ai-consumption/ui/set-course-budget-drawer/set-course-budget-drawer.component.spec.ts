@@ -55,7 +55,8 @@ describe('SetCourseBudgetDrawerComponent', () => {
   it('renders the drawer open with the course and the estimated note', () => {
     // THEN
     expect(host().querySelector('generic-drawer')).not.toBeNull();
-    expect(text()).toContain('34f19b88\u2026');
+    expect(text()).toContain('Curso sin nombre');
+    expect(text()).not.toContain('34f19b88');
     expect(text()).toContain('Total del curso');
     expect(text()).toContain('Motivo');
   });

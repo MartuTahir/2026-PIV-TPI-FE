@@ -1,8 +1,9 @@
 import '@angular/compiler';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { EMPTY, Observable } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -12,6 +13,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
   ChannelMessageItemComponent,
@@ -20,6 +22,7 @@ import {
 
 describe('ChannelMessageItemComponent', () => {
   let fixture: ComponentFixture<ChannelMessageItemComponent>;
+  const toast = { success: vi.fn(), error: vi.fn() };
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -28,8 +31,11 @@ describe('ChannelMessageItemComponent', () => {
       providers: [
         provideSpanishI18n(),
         { provide: MiniProfileService, useValue: { get: (): Observable<never> => EMPTY } },
+        { provide: ToastService, useValue: toast },
       ],
     }).compileComponents();
+    toast.success.mockClear();
+    toast.error.mockClear();
 
     fixture = TestBed.createComponent(ChannelMessageItemComponent);
   });
@@ -85,8 +91,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Docente');
     expect(element.querySelector('.message--professor')).not.toBeNull();
   });
@@ -100,8 +106,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    const role = element.querySelector('.message__name');
-    expect(role?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__sr-only')?.textContent?.trim()).toBe('Alumno');
     expect(element.querySelector('.message--role-student')).not.toBeNull();
   });
@@ -115,7 +121,8 @@ describe('ChannelMessageItemComponent', () => {
       status: 'DELIVERED',
     });
 
-    expect(element.querySelector('.message__name')?.textContent?.trim()).toBe('Participante');
+    expect(element.querySelector('.message__name')).toBeNull();
+    expect(element.textContent).not.toContain('Participante');
     expect(element.querySelector('.message__meta .message__sr-only')).toBeNull();
   });
 
@@ -234,6 +241,263 @@ describe('ChannelMessageItemComponent', () => {
     it("does not offer the viewer's own line", () => {
       const element = render({ ...base, from: 'me', authorId: 'u-1' });
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
+    });
+  });
+
+  describe('quote of a reply', () => {
+    const answering = (quote: CourseChannelMessage['replyTo']): CourseChannelMessage => ({
+      id: '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30',
+      text: 'probando',
+      from: 'me',
+      authorRole: 'STUDENT',
+      authorName: 'Ana Paz',
+      status: 'DELIVERED',
+      replyTo: quote,
+    });
+
+    it('draws who is answered and what they wrote above the text', () => {
+      const element = render(
+        answering({ authorName: 'Bruno Gil', text: 'prueba', available: true }),
+      );
+
+      const quote = element.querySelector('.message__quote');
+      expect(quote?.textContent).toContain('Bruno Gil');
+      expect(quote?.textContent).toContain('prueba');
+      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe('probando');
+    });
+
+    it('says in words that it is an answer, for a screen reader', () => {
+      const element = render(
+        answering({ authorName: 'Bruno Gil', text: 'prueba', available: true }),
+      );
+
+      expect(element.querySelector('.message__quote .message__sr-only')?.textContent?.trim()).toBe(
+        'En respuesta a',
+      );
+    });
+
+    it('names an author the roster does not know as a participant', () => {
+      const element = render(answering({ authorName: null, text: 'prueba', available: true }));
+
+      expect(element.querySelector('.message__quote-name')?.textContent?.trim()).toBe(
+        'Participante',
+      );
+    });
+
+    it('says the original is not available when it is not', () => {
+      const element = render(answering({ authorName: null, text: null, available: false }));
+
+      const quote = element.querySelector('.message__quote');
+      expect(quote?.textContent).toContain('Mensaje no disponible');
+      expect(quote?.classList.contains('message__quote--unavailable')).toBe(true);
+    });
+
+    it('draws no quote for a message that answers nothing', () => {
+      const element = render(answering(undefined));
+
+      expect(element.querySelector('.message__quote')).toBeNull();
+    });
+  });
+
+  describe('actions menu', () => {
+    const SERVER_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+    const delivered = (extra: Partial<CourseChannelMessage> = {}): CourseChannelMessage => ({
+      id: SERVER_ID,
+      text: 'Hola equipo',
+      from: 'them',
+      authorRole: 'STUDENT',
+      authorName: 'Ana Paz',
+      status: 'DELIVERED',
+      ...extra,
+    });
+    const trigger = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.message__actions button');
+    const items = (): HTMLButtonElement[] =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.message-menu__item'));
+    const open = (message: CourseChannelMessage): void => {
+      render(message);
+      trigger()?.click();
+      fixture.detectChanges();
+    };
+
+    it('offers a small down arrow trigger named after the author', () => {
+      render(delivered());
+
+      expect(trigger()?.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(trigger()?.getAttribute('aria-label')).toBe('Acciones del mensaje de Ana Paz');
+    });
+
+    it('draws the trigger as a chevron icon, not as a bulky button', () => {
+      const element = render(delivered());
+
+      expect(trigger()?.querySelector('.message__chevron generic-icon')).not.toBeNull();
+      expect(element.querySelector('generic-dropdown')).toBeNull();
+    });
+
+    it('no longer draws the report button inside the bubble', () => {
+      const element = render(delivered());
+
+      expect(element.textContent).not.toContain('Reportar');
+      expect(element.querySelector('.message > generic-button')).toBeNull();
+    });
+
+    it('lists reply, copy and report for a message of someone else', () => {
+      open(delivered());
+
+      expect(items().map(item => item.textContent?.trim())).toEqual([
+        'Responder',
+        'Copiar',
+        'Reportar',
+      ]);
+    });
+
+    it('paints the report entry as the dangerous one', () => {
+      open(delivered());
+
+      const [reply, copy, report] = items();
+      expect(report.classList.contains('message-menu__item--danger')).toBe(true);
+      expect(reply.classList.contains('message-menu__item--danger')).toBe(false);
+      expect(copy.classList.contains('message-menu__item--danger')).toBe(false);
+    });
+
+    it('does not offer to report your own message', () => {
+      open(delivered({ from: 'me' }));
+
+      expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
+    });
+
+    it('does not offer to report a message that already has an appeal', () => {
+      open(delivered({ appealPending: true }));
+
+      expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
+    });
+
+    it('offers only to copy a message the server has not stored yet', () => {
+      open(delivered({ id: 'local-1' }));
+
+      expect(items().map(item => item.textContent?.trim())).toEqual(['Copiar']);
+    });
+
+    it('has no menu while the message is sending, under review or blocked', () => {
+      for (const status of ['SENDING', 'PENDING_REVIEW'] as const) {
+        render(delivered({ status }));
+        expect(trigger()).toBeNull();
+      }
+      render(delivered({ status: 'BLOCKED', from: 'me' }));
+      expect(trigger()).toBeNull();
+    });
+
+    /** The chat panel lives in the overlay of the topbar: the message is rendered inside it. */
+    const openInsideOverlay = (message: CourseChannelMessage): HTMLElement => {
+      const element = render(message);
+      TestBed.inject(OverlayContainer).getContainerElement().append(element);
+      trigger()?.click();
+      fixture.detectChanges();
+      return element;
+    };
+    const closed = async (): Promise<boolean> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return trigger()?.getAttribute('aria-expanded') === 'false';
+    };
+
+    it('closes the menu when the person clicks anywhere else in the panel', async () => {
+      const element = openInsideOverlay(delivered());
+      expect(trigger()?.getAttribute('aria-expanded')).toBe('true');
+
+      element.querySelector<HTMLElement>('.message__text')?.click();
+
+      expect(await closed()).toBe(true);
+    });
+
+    it('closes the menu on a click in another part of the same overlay', async () => {
+      const element = openInsideOverlay(delivered());
+      const sibling = document.createElement('p');
+      element.parentElement?.append(sibling);
+
+      sibling.click();
+
+      expect(await closed()).toBe(true);
+    });
+
+    it('keeps the menu open when the click lands inside it', async () => {
+      openInsideOverlay(delivered());
+
+      document.querySelector<HTMLElement>('.message-menu')?.click();
+
+      expect(await closed()).toBe(false);
+    });
+
+    it('closes the open menu when the arrow of another message is clicked', async () => {
+      openInsideOverlay(delivered());
+      const other = TestBed.createComponent(ChannelMessageItemComponent);
+      other.componentRef.setInput(
+        'message',
+        delivered({ id: '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31' }),
+      );
+      other.detectChanges();
+      const otherElement = other.nativeElement as HTMLElement;
+      TestBed.inject(OverlayContainer).getContainerElement().append(otherElement);
+      const otherTrigger = otherElement.querySelector<HTMLElement>('.message__actions button');
+
+      otherTrigger?.click();
+
+      expect(await closed()).toBe(true);
+      other.destroy();
+    });
+
+    it('still closes with a second click on the arrow', async () => {
+      openInsideOverlay(delivered());
+
+      trigger()?.click();
+
+      expect(await closed()).toBe(true);
+    });
+
+    it('reports through the same appeal flow', () => {
+      let appeals = 0;
+      fixture.componentInstance.appeal.subscribe(() => (appeals += 1));
+      open(delivered());
+
+      items()[2].click();
+      fixture.detectChanges();
+
+      expect(appeals).toBe(1);
+    });
+
+    it('emits reply, leaving the behaviour for the reply feature', () => {
+      let replies = 0;
+      fixture.componentInstance.reply.subscribe(() => (replies += 1));
+      open(delivered());
+
+      items()[0].click();
+      fixture.detectChanges();
+
+      expect(replies).toBe(1);
+    });
+
+    it('copies the text of the message and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      open(delivered());
+
+      items()[1].click();
+      await fixture.whenStable();
+
+      expect(writeText).toHaveBeenCalledWith('Hola equipo');
+      expect(toast.success).toHaveBeenCalledWith('Mensaje copiado');
+    });
+
+    it('warns when the browser refuses to copy', async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      open(delivered());
+
+      items()[1].click();
+      await fixture.whenStable();
+
+      expect(toast.error).toHaveBeenCalledWith('No se pudo copiar el mensaje');
+      expect(toast.success).not.toHaveBeenCalled();
     });
   });
 });

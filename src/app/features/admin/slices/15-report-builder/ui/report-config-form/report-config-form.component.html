@@ -70,14 +70,14 @@
         [value]="to()"
         [attr.min]="from()"
         [attr.max]="today()"
-        [attr.aria-invalid]="toError() || periodTooLong() ? 'true' : null"
-        [attr.aria-describedby]="toError() || periodTooLong() ? 'report-to-error' : null"
+        [attr.aria-invalid]="toError() || periodLengthError() ? 'true' : null"
+        [attr.aria-describedby]="toError() || periodLengthError() ? 'report-to-error' : null"
         (input)="to.set(readDate($event))"
         (focus)="refreshToday()"
       />
-      @if (toError() || periodTooLong()) {
+      @if (toError() || periodLengthError()) {
         <span id="report-to-error" class="tpi-err" role="alert">
-          {{ toError() || 'El período supera el máximo permitido.' }}
+          {{ toError() || periodLengthError() }}
         </span>
       }
     </div>
@@ -176,7 +176,7 @@
 
   @if (visibleErrors().length > 0) {
     <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
-    <generic-callout tone="danger" title="">
+    <generic-callout tone="danger" [title]="''">
       <div id="report-config-errors" role="alert">
         <p class="callout-title"><strong>Revisá la definición del reporte</strong></p>
         <ul class="errors">
@@ -215,7 +215,7 @@
 @if (saveDialogOpen()) {
   <generic-drawer
     [open]="true"
-    title="Guardar como plantilla"
+    [title]="'Guardar como plantilla'"
     subtitle="Guarda la definición actual para volver a generarla en un clic"
     size="sm"
     (closed)="closeSaveDialog()"
@@ -241,7 +241,7 @@
         [disabled]="saving()"
         (click)="saveAsTemplate()"
       >
-        Guardar plantilla
+        {{ saving() ? 'Guardando...' : 'Guardar plantilla' }}
       </generic-button>
     </div>
   </generic-drawer>

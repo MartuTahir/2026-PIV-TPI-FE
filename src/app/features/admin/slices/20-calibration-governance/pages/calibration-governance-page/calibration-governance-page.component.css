@@ -4,7 +4,7 @@
 
 .page {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--page-gap);
 }
 
 .header,

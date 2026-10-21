@@ -1,6 +1,8 @@
 import { I18nPort } from '../../../../core/i18n';
+
 import { AssessmentSessionStatus } from './assessment-pairing.models';
 import { AssessmentPairingError } from './assessment-pairing.service';
+import { languageFailureKey } from './write-http-error';
 
 /** What the launch page shows when a pairing call failed. */
 export interface PairingFailureView {
@@ -25,6 +27,8 @@ export function describePairingFailure(i18n: I18nPort, error: unknown): PairingF
   if (!(error instanceof AssessmentPairingError)) {
     return generic;
   }
+  const language_message = languageFailureKey(error.code ?? error.type);
+  if (language_message) return { message: i18n.t(language_message), canRequestCode: false };
   switch (error.type?.split('/').pop()) {
     case 'access-denied':
       return { message: i18n.t(`${KEY}.accessDenied`), canRequestCode: false };
@@ -71,7 +75,7 @@ function formatWait(i18n: I18nPort, seconds: number): string {
 /** What the launch page shows about the desktop session (SWF-005). */
 export interface SessionStatusView {
   readonly label: string;
-  readonly tone: 'neutral' | 'green' | 'gold' | 'red';
+  readonly tone: 'neutral' | 'success' | 'gold' | 'danger';
   /** True when the attempt is closed and the app cannot be opened for it anymore. */
   readonly closed: boolean;
 }
@@ -119,7 +123,7 @@ function describeConnection(
 ): SessionStatusView {
   switch (connection) {
     case 'ONLINE':
-      return view('online', 'green');
+      return view('online', 'success');
     case 'OFFLINE':
       return view('offline', 'gold');
     default:

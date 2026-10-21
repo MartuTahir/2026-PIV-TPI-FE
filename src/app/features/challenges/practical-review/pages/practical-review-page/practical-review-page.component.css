@@ -5,18 +5,45 @@
 
 .review {
   display: grid;
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
   min-width: 0;
   color: var(--tpi-text);
-  max-width: 64rem;
-  margin-inline: auto;
-  padding-block: var(--space-5);
+}
+
+.review-panel:not([hidden]) {
+  display: grid;
+  gap: var(--page-gap);
+  min-width: 0;
+}
+
+.review-panel[hidden] {
+  display: none;
+}
+
+.tab-intro h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-h2);
+}
+
+.tab-intro p {
+  margin: var(--space-2) 0 0;
+  max-width: 70ch;
+  color: var(--tpi-text-secondary);
+}
+
+.tab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 .head {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .title-row {
@@ -25,6 +52,12 @@
   gap: var(--space-1);
   min-width: 0;
   flex-shrink: 0;
+  max-width: 100%;
+}
+
+generic-tabs,
+.review-panel > * {
+  min-width: 0;
 }
 
 .title-row generic-title {

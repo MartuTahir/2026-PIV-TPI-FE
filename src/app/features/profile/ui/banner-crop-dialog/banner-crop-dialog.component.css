@@ -25,19 +25,10 @@
   pointer-events: none;
 }
 
-.hint,
-.error {
+.hint {
   margin: var(--space-2) 0 0;
   font-size: var(--fs-small);
-}
-
-.hint {
   color: var(--text-muted);
-}
-
-.error {
-  font-weight: 600;
-  color: var(--urgent);
 }
 
 .zoom {

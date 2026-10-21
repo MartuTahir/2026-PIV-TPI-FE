@@ -3,10 +3,11 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { Route, Router, provideRouter } from '@angular/router';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
 @Component({ template: '' })
@@ -35,13 +36,11 @@ describe('CourseMarketHeaderComponent', () => {
     courseName: string | null,
     inputs: Record<string, unknown> = {},
     url = '/marketplace/course/c-1',
+    routes: Route[] = [{ path: '**', component: BlankPageComponent }],
   ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseMarketHeaderComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([{ path: '**', component: BlankPageComponent }]),
-      ],
+      providers: [provideSpanishI18n(), provideRouter(routes)],
     }).compileComponents();
     await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(CourseMarketHeaderComponent);
@@ -53,16 +52,30 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('uses the new breadcrumb and course selector with the real course name', async () => {
+  it('puts the course and its section before the title of the screen that hangs from them', async () => {
+    await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', [
+      {
+        path: 'marketplace/course/:courseId/goals/:goalId',
+        title: 'Meta',
+        component: BlankPageComponent,
+      },
+    ]);
+
+    const labels = TestBed.inject(BreadcrumbService)
+      .items()
+      .map(item => item.label);
+
+    expect(labels.slice(-3)).toEqual(['Programación IV', 'Metas colaborativas', 'Meta']);
+  });
+
+  it('uses the course selector with the real course name', async () => {
     await render('Programaci\u00f3n IV');
     expect(element().querySelector('h1')?.textContent?.trim()).toBe(
       'Vitrina \u00b7 Programaci\u00f3n IV',
     );
-    expect(element().querySelector('generic-breadcrumb')?.textContent).toContain(
-      'Programaci\u00f3n IV',
+    expect(element().querySelector('app-course-switcher')?.textContent).toContain(
+      'Programación IV',
     );
-    expect(element().querySelector('generic-breadcrumb')?.textContent).toContain('Vitrina');
-    expect(element().querySelector('generic-dropdown')).not.toBeNull();
   });
 
   it('switches real courses while keeping the current market section', async () => {
@@ -100,6 +113,19 @@ describe('CourseMarketHeaderComponent', () => {
       .injector.get(GenericDropdown);
     expect(dropdown.label()).toBe('Curso uno');
     expect(dropdown.items().map(item => item.id)).toEqual(['c-2']);
+  });
+
+  it('waits for the courses before showing the course switcher', async () => {
+    await render('Curso uno', { coursesLoading: true });
+    expect(element().querySelector('app-course-switcher')).toBeNull();
+
+    fixture.componentRef.setInput('coursesLoading', false);
+    fixture.componentRef.setInput('courses', [
+      { id: 'c-1', name: 'Curso uno' },
+      { id: 'c-2', name: 'Curso dos' },
+    ]);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericDropdown))).not.toBeNull();
   });
 
   it('falls back to a generic name while the course is unknown', async () => {

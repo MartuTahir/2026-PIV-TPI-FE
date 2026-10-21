@@ -35,7 +35,7 @@
 
   @if (!course()) {
     <generic-empty-state
-      title="Elegí un curso"
+      [title]="'Elegí un curso'"
       description="Elegí un curso de la lista para ver el panel de sus alumnos."
     />
   } @else if (panelResource.isLoading() && !panel()) {
@@ -43,7 +43,7 @@
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="danger" title="">
+    <generic-callout tone="danger" [title]="''">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -58,7 +58,7 @@
       <generic-callout
         class="refresh-note"
         tone="warning"
-        title="No se pudo actualizar el panel"
+        [title]="'No se pudo actualizar el panel'"
         [live]="false"
       >
         <p>Se muestran los últimos datos.</p>
@@ -77,7 +77,7 @@
     />
 
     @if (directoryUnavailable()) {
-      <generic-callout class="names-warning" tone="warning" title="Alumnos sin nombre">
+      <generic-callout class="names-warning" tone="warning" [title]="'Alumnos sin nombre'">
         <p>
           No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su
           identificador.
@@ -88,7 +88,7 @@
 
     @if (data.students.length === 0) {
       <generic-empty-state
-        title="Sin alumnos con datos"
+        [title]="'Sin alumnos con datos'"
         description="Todavía no hay alumnos con actividad registrada en este curso."
       />
     } @else {
@@ -108,13 +108,13 @@
             (valueChange)="search.set($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Riesgo"
+            label="Riesgo"
             [options]="filterItems()"
             [selected]="filter()"
             (chosen)="onRiskFilterChange($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Evolución"
+            label="Evolución"
             [options]="trendItems()"
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"
@@ -132,7 +132,7 @@
       @if (rows().length === 0) {
         @if (searching()) {
           <generic-empty-state
-            title="Ningún alumno coincide con la búsqueda"
+            [title]="'Ningún alumno coincide con la búsqueda'"
             [description]="
               searchPending()
                 ? 'Todavía se están cargando los nombres de los alumnos.'
@@ -141,7 +141,7 @@
           />
         } @else {
           <generic-empty-state
-            title="Ningún alumno con esos filtros"
+            [title]="'Ningún alumno con esos filtros'"
             description="Elegí otras opciones o volvé a ver a todos los alumnos."
           />
         }
@@ -152,6 +152,7 @@
           [actions]="actions"
           [pageSize]="pageSize"
           [searchable]="false"
+          [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
         />
       }

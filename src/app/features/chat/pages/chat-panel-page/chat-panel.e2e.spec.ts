@@ -447,7 +447,7 @@ describe('Chat panel (student, end to end)', () => {
       state.setQuery('bruno');
       await settle();
 
-      const live = element.querySelector('[aria-live="polite"]');
+      const live = element.querySelector('.search-count[aria-live="polite"]');
       expect(live?.textContent).toContain('Resultados: 1');
     });
 

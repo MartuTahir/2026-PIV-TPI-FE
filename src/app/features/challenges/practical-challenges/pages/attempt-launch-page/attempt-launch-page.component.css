@@ -5,11 +5,8 @@
 .launch {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--page-gap);
   container-type: inline-size;
-  max-width: 70rem;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-4);
 }
 
 .launch-head {

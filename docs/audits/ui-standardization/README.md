@@ -71,26 +71,27 @@ shared texts live under `common.actions.*`, `common.states.*`, `common.forms.*`,
 
 ### Page layout
 
-- The shell (`main.content`) owns the outer padding. A page adds none, and no intermediate
-  layout adds any either. Never a `<main>` inside a feature.
-- One container: `<app-page>` (`core/layout/page`), which renders `section.page`
-  (`display: grid; gap: var(--space-4); margin-inline: auto`) with width `wide` 75rem
-  (default, lists and boards), `narrow` 64rem (detail, editors), `form` 32rem (short forms)
-  or `full` (map, IDE, 3D, together with `data-shell-mode="fullbleed"`).
+- Pages use the Ranking margins. The shell (`main.content`) owns the only outer padding,
+  `--shell-pad-*` (top/inline/bottom 22/32/32px, and 18/16/84px at 820px and below). A page adds no
+  padding, and no intermediate layout adds any either. Never a `<main>` inside a feature.
+- No page width: a page sets no `max-width` and is not centered (`margin-inline: auto`), so the
+  content uses the whole width the shell leaves. This replaces the former `wide` 75rem,
+  `narrow` 64rem and `form` 32rem widths. A standalone form may cap the form element itself
+  (not the page) at 32rem.
+- One page root (`section.page`, or `<app-page>` from `core/layout/page` once it exists) with
+  `display: grid; gap: var(--page-gap)`. `--page-gap` (1.25rem) is the core token for the gap
+  between the top-level blocks of a page, declared by the shell next to `--shell-pad-*`. Maps,
+  the IDE and 3D views run edge to edge with `data-shell-mode="fullbleed"`.
 - Header: `GenericBackLink [link]` (one parent) or `GenericBreadcrumb` (3+ levels), never
   both; `GenericTitle` level 1 (level 2 only under a layout that already has the `h1`);
   optional `GenericSubtitle`; actions on the right, wrapping with `flex-wrap`.
 - Sections: `GenericSectionCard` when they have a title, `GenericCard padding="md"` otherwise.
   Never a card made of border + radius + surface + padding in feature CSS.
-- Spacing only with `var(--space-*)`. One page breakpoint: `@media (width <= 40rem)`.
+- Spacing only with `var(--space-*)`, plus `var(--page-gap)` between the top-level blocks of a
+  page. One page breakpoint: `@media (width <= 40rem)`.
 
 ```html
-<app-page
-  width="narrow"
-  [title]="'x.title' | t"
-  [backLink]="['/courses', id()]"
-  [backLabel]="'x.back' | t"
->
+<app-page [title]="'x.title' | t" [backLink]="['/courses', id()]" [backLabel]="'x.back' | t">
   <div actions><generic-button>{{ 'x.create' | t }}</generic-button></div>
   <generic-section-card [title]="'x.section' | t" [headingLevel]="2">...</generic-section-card>
 </app-page>
@@ -482,20 +483,20 @@ Las features están ordenadas por cantidad de celdas "fuerte" de la matriz. Cada
 
 ### 3.9 Resto de las features
 
-| ID     | Feature               | Tarea                                                                                                                                                                                                                          | Temas          | Tam. | Prio. | Bloqueo             |
-| ------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ---- | ----- | ------------------- |
-| AU-01  | `auth`                | Errores y labels literales de registro, recuperación, reenvío, reset y cambio de clave a i18n; marcar los requeridos; `verify-2fa` e invitación a `GenericOtpInput`                                                            | 08             | M    | P2    | T-02                |
-| AU-02  | `auth`                | Los `.alert`, `.notice-error` y `<div class="alert">` pasan a `GenericCallout`; un solo canal de error en `forgot-password` (`forgot-password-page.component.ts:103`) y `verify-2fa`; "Reintentar" en el historial de términos | 05, 11         | M    | P2    | T-03                |
-| AU-03  | `auth`                | Unificar los 4 layouts de autenticación en un ancho único; los botones con spinner pasan a cambio de texto; `staff-invitation` a `GenericPageLoading`; `cyan` en `avatar-selection`; `destructive` en `accept-terms-page:20`   | 01, 04, 09     | M    | P3    | -                   |
-| ON-01  | `onboarding`          | Un solo contenedor; `alert alert-danger` de `github-link-page:22` a callout; texto del callback a i18n; quitar el rodeo del stepper                                                                                            | 01, 04, 05, 12 | S    | P3    | K13 (stepper)       |
-| NO-01  | `notifications`       | La campana pasa a `GenericPopover`; `bell-error` a callout con "Reintentar"; "Limpiar filtros" dentro del slot `[action]`                                                                                                      | 05, 10         | M    | P2    | -                   |
-| NO-02  | `notifications`       | Contador visible y `list-filter-bar`; `external-groups-form` a i18n con `type="url"`                                                                                                                                           | 06, 08         | S    | P3    | T-08                |
-| CHT-01 | `chat`                | Los botones de rol pasan a `GenericFilterChips` o `GenericSegmented` con estado accesible; textos de `chat-desk` y apelaciones a i18n (incluido el 403 "Acceso Denegado (BR-01)"); 14 tonos legacy                             | 05, 06, 11     | S    | P2    | -                   |
-| CHT-02 | `chat`                | Selector de curso a `GenericSelect variant="listbox"` con `badge` (cerrar el workaround de `#116`); decidir si se borran `chat-desk` y `admin-support-page`, que no tienen ruta                                                | 07, 04         | M    | P3    | -                   |
-| IG-01  | `ia-governance`       | Alertas: el `<input>` nativo pasa a `app-course-picker` con debounce; el paginador propio con texto literal a `GenericPagination`; i18n; `red` a `danger`                                                                      | 03, 05, 06     | M    | P2    | -                   |
-| AC-01  | `accounting`          | Billetera con skeleton y `aria-busy`; aviso de éxito al equipar (`accounting-page.component.ts:297-303`); `app-accounting-load-error` pasa al componente compartido; inventario con `GenericPagination` compacto               | 03, 04, 05, 11 | S    | P3    | T-11, K4            |
-| DB-01  | `dashboard`           | `home-timeline`: "Limpiar filtros" en el vacío filtrado, "Todos" como `''`, búsqueda primero; `<a genericButton>` para navegar; `‹ ›` a `generic-icon`                                                                         | 05, 06, 07, 09 | S    | P3    | -                   |
-| AS-01  | `ai-tutor`, `surveys` | Andamiajes: quitar el `padding` del `:host`, texto a i18n, `red` a `danger`; reemplazar el volcado JSON de encuestas cuando exista el contrato                                                                                 | 01, 02, 05     | S    | P3    | contrato de backend |
+| ID     | Feature               | Tarea                                                                                                                                                                                                                                                                                                                                                                                  | Temas          | Tam. | Prio. | Bloqueo             |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ---- | ----- | ------------------- |
+| AU-01  | `auth`                | Errores y labels literales de registro, recuperación, reenvío, reset y cambio de clave a i18n; marcar los requeridos; `verify-2fa` e invitación a `GenericOtpInput`                                                                                                                                                                                                                    | 08             | M    | P2    | T-02                |
+| AU-02  | `auth`                | Los `.alert`, `.notice-error` y `<div class="alert">` pasan a `GenericCallout`; un solo canal de error en `forgot-password` (`forgot-password-page.component.ts:103`) y `verify-2fa`; "Reintentar" en el historial de términos                                                                                                                                                         | 05, 11         | M    | P2    | T-03                |
+| AU-03  | `auth`                | Unificar los 4 layouts de autenticación en un ancho único; los botones con spinner pasan a cambio de texto; `staff-invitation` a `GenericPageLoading`; `cyan` en `avatar-selection`; `destructive` en `accept-terms-page:20`                                                                                                                                                           | 01, 04, 09     | M    | P3    | -                   |
+| ON-01  | `onboarding`          | Un solo contenedor; `alert alert-danger` de `github-link-page:22` a callout; texto del callback a i18n; quitar el rodeo del stepper                                                                                                                                                                                                                                                    | 01, 04, 05, 12 | S    | P3    | K13 (stepper)       |
+| NO-01  | `notifications`       | La campana pasa a `GenericPopover`; `bell-error` a callout con "Reintentar"; "Limpiar filtros" dentro del slot `[action]`                                                                                                                                                                                                                                                              | 05, 10         | M    | P2    | -                   |
+| NO-02  | `notifications`       | Contador visible y `list-filter-bar`; `external-groups-form` a i18n con `type="url"`                                                                                                                                                                                                                                                                                                   | 06, 08         | S    | P3    | T-08                |
+| CHT-01 | `chat`                | Los botones de rol pasan a `GenericFilterChips` o `GenericSegmented` con estado accesible; textos de `chat-desk` y apelaciones a i18n (incluido el 403 "Acceso Denegado (BR-01)"); 14 tonos legacy                                                                                                                                                                                     | 05, 06, 11     | S    | P2    | -                   |
+| CHT-02 | `chat`                | Selector de curso a `GenericSelect variant="listbox"` con `badge` (cerrar el workaround de `#116`); decidir si se borran `chat-desk` y `admin-support-page`, que no tienen ruta                                                                                                                                                                                                        | 07, 04         | M    | P3    | -                   |
+| IG-01  | `ia-governance`       | Alertas: el `<input>` nativo pasa a `app-course-picker` con debounce; el paginador propio con texto literal a `GenericPagination`; i18n; `red` a `danger`                                                                                                                                                                                                                              | 03, 05, 06     | M    | P2    | -                   |
+| AC-01  | `accounting`          | **No hecha; la parte de la billetera quedó obsoleta:** `develop` borró `equip-summary` y `pending-purchases` (`01835f560`), así que el skeleton con `aria-busy` de la PR #792 no llegó al resultado. Queda: aviso de éxito al equipar (`accounting-page.component.ts:297-303`); `app-accounting-load-error` pasa al componente compartido; inventario con `GenericPagination` compacto | 03, 04, 05, 11 | S    | P3    | T-11, K4            |
+| DB-01  | `dashboard`           | `home-timeline`: "Limpiar filtros" en el vacío filtrado, "Todos" como `''`, búsqueda primero; `<a genericButton>` para navegar; `‹ ›` a `generic-icon`                                                                                                                                                                                                                                 | 05, 06, 07, 09 | S    | P3    | -                   |
+| AS-01  | `ai-tutor`, `surveys` | Andamiajes: quitar el `padding` del `:host`, texto a i18n, `red` a `danger`; reemplazar el volcado JSON de encuestas cuando exista el contrato                                                                                                                                                                                                                                         | 01, 02, 05     | S    | P3    | contrato de backend |
 
 ### 3.10 Orden sugerido
 

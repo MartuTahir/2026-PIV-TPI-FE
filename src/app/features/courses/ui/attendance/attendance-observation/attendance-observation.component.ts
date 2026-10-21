@@ -9,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericIcon,
-  GenericIconButton,
-  GenericPopover,
-  GenericTextarea,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericPopover, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { MAX_ATTENDANCE_OBSERVATION_LENGTH } from '../../../data-access/attendance/attendance-marks';
@@ -31,7 +25,7 @@ const PREVIEW_LENGTH = 28;
 @Component({
   selector: 'app-attendance-observation',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericIconButton, GenericPopover, GenericTextarea, TPipe],
+  imports: [GenericButton, GenericIcon, GenericPopover, GenericTextarea, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-popover
@@ -52,16 +46,6 @@ const PREVIEW_LENGTH = 28;
         }
       </span>
       <div class="panel">
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          class="close"
-          [attr.aria-label]="'courses.attendance.observation.close' | t"
-          (click)="open.set(false)"
-        >
-          <generic-icon name="close" [size]="16" label="" />
-        </button>
         @if (editable()) {
           <generic-textarea
             [label]="'courses.attendance.observation.field' | t"
@@ -81,6 +65,11 @@ const PREVIEW_LENGTH = 28;
           </div>
         } @else {
           <p class="text">{{ value() }}</p>
+          <div class="actions">
+            <generic-button variant="secondary" size="sm" (click)="open.set(false)">
+              {{ 'common.actions.close' | t }}
+            </generic-button>
+          </div>
         }
       </div>
     </generic-popover>
@@ -117,16 +106,8 @@ const PREVIEW_LENGTH = 28;
       padding: 1rem;
     }
 
-    /* Floats over the corner, so it never pushes the note down. */
-    .close {
-      position: absolute;
-      top: 0.375rem;
-      right: 0.375rem;
-    }
-
     .text {
       margin: 0;
-      padding-right: 2rem;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }

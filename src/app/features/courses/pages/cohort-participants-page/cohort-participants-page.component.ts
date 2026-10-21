@@ -21,6 +21,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -52,6 +53,7 @@ import {
 } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import { ParticipantSummaryComponent } from '../../ui/participant-summary/participant-summary.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /** Sorting options for cohort participants. */
@@ -122,6 +124,7 @@ function safeResourceContent<T>(
     InvitationCodeChipComponent,
     InvitationCodeModalComponent,
     RosterUploadModalComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './cohort-participants-page.component.html',
@@ -290,6 +293,9 @@ export class CohortParticipantsPageComponent {
 
   /** Whether the current user is a student (hides the invitation code panel). */
   readonly isStudent = this.contextFacade.isStudent;
+
+  /** Help of the participants (roles and statuses) and of the invitation code. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   /** Current invitation code of the cohort. */
   readonly invitationCode = computed<string>(

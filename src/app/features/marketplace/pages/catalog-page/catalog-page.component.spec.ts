@@ -24,17 +24,14 @@ import { CourseWallet } from '../../data-access/market-header-data.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
+import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
-import {
-  CatalogPageComponent,
-  catalogErrorMessage,
-  normalizeCatalogSearch,
-} from './catalog-page.component';
+import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
 
 const trackingStub = {
   event: signal<OrderStatusEvent | null>(null),
@@ -285,16 +282,13 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
-    it('shows the course in the breadcrumb under the market', () => {
+    it('shows the course in the heading under the market', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
 
       const header = element().querySelector('app-course-market-header');
       expect(header?.querySelector('h1')?.textContent).toContain('Comisión 3K1');
-      expect(header?.querySelector('generic-breadcrumb')?.textContent).toContain(
-        'Comisi\u00f3n 3K1',
-      );
-      expect(header?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(header?.querySelector('app-course-switcher')).not.toBeNull();
     });
 
     it('shows the wallet chip with the coins of the course once the balance is known', () => {

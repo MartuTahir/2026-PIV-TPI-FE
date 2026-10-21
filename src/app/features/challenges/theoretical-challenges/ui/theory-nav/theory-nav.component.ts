@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 
 /**
@@ -11,23 +11,21 @@ import { GENERATOR_ENABLED } from '../../generator-flag';
  */
 @Component({
   selector: 'app-theory-nav',
-  imports: [GenericButton, RouterLink, RouterLinkActive, TPipe],
+  imports: [GenericNavTabLink, GenericNavTabs, RouterLink, RouterLinkActive, TPipe],
   template: `
-    <generic-button class="back" variant="link" size="sm" (click)="backToCatalog()">
-      <span aria-hidden="true">&larr;</span>
-      {{ 'theoryNav.back' | t }}
-    </generic-button>
-    <nav class="theory-nav" [attr.aria-label]="'theoryNav.aria' | t">
-      <!-- HU85: el generador no funciona todavia; queda oculto. -->
-      @if (generatorEnabled) {
-        <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">
-          {{ 'theoryNav.generate' | t }}
+    <generic-nav-tabs class="theory-nav" [items]="items()" [navLabel]="'theoryNav.aria' | t">
+      <ng-template genericNavTabLink let-item>
+        <a
+          class="tpi-tab"
+          [routerLink]="item.href"
+          routerLinkActive
+          #active="routerLinkActive"
+          [attr.aria-current]="active.isActive ? 'page' : null"
+        >
+          {{ item.label }}
         </a>
-      }
-      <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
-        {{ 'theoryNav.corrections' | t }}
-      </a>
-    </nav>
+      </ng-template>
+    </generic-nav-tabs>
   `,
   styles: [
     `
@@ -36,43 +34,40 @@ import { GENERATOR_ENABLED } from '../../generator-flag';
         min-width: 0;
       }
 
-      .back {
-        display: inline-block;
-        margin-bottom: var(--space-2);
-      }
-
       .theory-nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-1) var(--space-4);
-        border-bottom: 1px solid var(--tpi-border);
+        display: block;
         margin-bottom: var(--space-4);
         min-width: 0;
-      }
-
-      a {
-        padding: var(--space-2) 0;
-        color: var(--tpi-text-secondary);
-        text-decoration: none;
-        border-bottom: 2px solid transparent;
-      }
-
-      a.active {
-        color: var(--tpi-primary);
-        border-bottom-color: currentcolor;
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryNavComponent {
-  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
-  /** Whether the AI generator tab shows, like its route. */
+  /** Whether the AI generator tab shows, like its route (HU85: hidden until it works). */
   readonly generatorEnabled = GENERATOR_ENABLED;
 
-  /** Returns to the challenge catalog without reloading the page. */
-  backToCatalog(): void {
-    void this.router.navigate(['/challenges']);
-  }
+  /** The entry points, in the order the professor walks them. */
+  readonly items = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    const generator: GenericNavTabItem[] = this.generatorEnabled
+      ? [
+          {
+            id: 'generate',
+            label: this.i18n.t('theoryNav.generate'),
+            href: '/challenges/theoretical/generator',
+          },
+        ]
+      : [];
+    return [
+      ...generator,
+      {
+        id: 'corrections',
+        label: this.i18n.t('theoryNav.corrections'),
+        href: '/challenges/theoretical/corrections',
+      },
+    ];
+  });
 }

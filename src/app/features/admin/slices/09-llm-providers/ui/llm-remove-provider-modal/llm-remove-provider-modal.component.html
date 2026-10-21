@@ -3,6 +3,7 @@
   size="sm"
   [title]="'admin.llm.providers.remove.title' | t: { name: name() }"
   [subtitle]="protocolName()"
+  [dismissable]="!busy()"
   [closeLabel]="'admin.llm.common.close' | t"
   (closed)="closed.emit()"
 >
@@ -16,7 +17,7 @@
   } @else {
     <p class="text">{{ 'admin.llm.providers.remove.body' | t }}</p>
   }
-  <div class="foot">
+  <div footer class="foot">
     <generic-button variant="ghost" cdkFocusInitial (click)="closed.emit()">
       {{ 'admin.llm.common.cancel' | t }}
     </generic-button>

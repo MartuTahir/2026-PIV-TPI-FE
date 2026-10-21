@@ -15,4 +15,9 @@ export abstract class BadgesDataPort {
   abstract getStudentBadges(courseCohortId: string, studentId: string): Observable<StudentBadges>;
   /** POST /api/roadmap/courses/{courseId}/badges — PROFESOR / ADMIN only. */
   abstract create(courseCohortId: string, dto: NewBadge): Observable<BadgeCatalog>;
+  /**
+   * PUT /api/roadmap/courses/{courseId}/badges/{id} — PROFESOR / ADMIN only, and only the badges of
+   * the course: the backend answers 403 for a system badge (DEC-006). Full replacement.
+   */
+  abstract update(courseCohortId: string, badgeId: string, dto: NewBadge): Observable<BadgeCatalog>;
 }

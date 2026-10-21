@@ -425,10 +425,14 @@ describe('roadmap-mapper', () => {
       'course_archived',
       'content_not_read',
       'prerequisite_pending',
+      'unit_prerequisite_pending',
       'no_lives',
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'date_restricted',
+      'exam_date_restricted',
+      'group_restricted',
     ];
     for (const reason of known) {
       it(`keeps the known reason ${reason} on a locked node`, () => {
@@ -461,6 +465,23 @@ describe('roadmap-mapper', () => {
       expect(progressWith({ nodeId: 'n-2', status: 'completed' }).nodes[0]).toEqual({
         nodeId: 'n-2',
         status: 'completed',
+      });
+    });
+
+    it('maps availableAt and hidden from backend payload (T-49.10, T-49.12)', () => {
+      const mapped = progressWith({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
+      });
+      expect(mapped.nodes[0]).toEqual({
+        nodeId: 'n-1',
+        status: 'locked',
+        blockReason: 'date_restricted',
+        availableAt: '2026-10-24T14:30:00Z',
+        hidden: true,
       });
     });
 
@@ -739,5 +760,111 @@ describe('rule trees (HU-59)', () => {
     expect(
       'rule' in backendRulesToNodeRules('d', { mode: 'OR', prerequisiteNodeIds: ['a'] }, ['a']),
     ).toBe(false);
+  });
+});
+
+describe('unit rules with a minimum XP (HU-58)', () => {
+  const unit = { id: 's-4', name: 'Unidad 4', sortOrder: 4, nodes: [] };
+  const withXp = { op: 'AND' as const, operands: [{ elementId: 's-2' }], minXp: 500 };
+
+  it('sends min_xp on the group, and only when there is one', () => {
+    expect(toBackendRuleTreeBody(withXp)).toEqual({ rule: withXp });
+    expect(toBackendRuleTreeBody({ op: 'AND', operands: [], minXp: 0 }).rule).toEqual({
+      op: 'AND',
+      operands: [],
+      minXp: 0,
+    });
+    expect(
+      'minXp' in toBackendRuleTreeBody({ op: 'OR', operands: [{ elementId: 'a' }] }).rule,
+    ).toBe(false);
+  });
+
+  it('reads min_xp, even a zero one, and drops a rule whose minimum is not a whole number >= 0', () => {
+    expect(fromBackendRule(withXp)).toEqual(withXp);
+    expect(fromBackendRule({ op: 'AND', operands: [], minXp: 0 })).toEqual({
+      op: 'AND',
+      operands: [],
+      minXp: 0,
+    });
+    expect(fromBackendRule({ op: 'AND', operands: [], minXp: null } as never)).toEqual({
+      op: 'AND',
+      operands: [],
+    });
+    for (const minXp of [-1, 2.5, '500']) {
+      expect(fromBackendRule({ ...withXp, minXp } as never)).toBeUndefined();
+    }
+  });
+
+  it('keeps the rule on the unit and the units it names when the backend sends both', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      prerequisiteMode: 'AND',
+      prerequisiteSectionIds: ['s-2'],
+      rule: withXp,
+    });
+
+    expect(section.rule).toEqual(withXp);
+    expect(section.prerequisiteSectionIds).toEqual(['s-2']);
+    expect(section.prerequisiteMode).toBe('AND');
+  });
+
+  it('builds mode and units from the rule when the backend sends only the rule', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'OR', operands: [{ elementId: 's-1' }, { elementId: 's-2' }], minXp: 100 },
+    });
+
+    expect(section.prerequisiteMode).toBe('OR');
+    expect(section.prerequisiteSectionIds).toEqual(['s-1', 's-2']);
+    expect(section.rule?.minXp).toBe(100);
+  });
+
+  it('reads a XP-only rule: no units, but the rule is there', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'AND', operands: [], minXp: 300 },
+    });
+
+    expect(section.rule).toEqual({ op: 'AND', operands: [], minXp: 300 });
+    expect(section.prerequisiteSectionIds).toBeUndefined();
+  });
+
+  it('keeps a flat rule as mode + units only, without a tree', () => {
+    const section = backendSectionToSection({
+      ...unit,
+      rule: { op: 'AND', operands: [{ elementId: 's-1' }, { elementId: 's-2' }] },
+    });
+
+    expect(section.rule).toBeUndefined();
+    expect(section.prerequisiteSectionIds).toEqual(['s-1', 's-2']);
+  });
+
+  it('leaves a unit with no rules, or an unreadable one, as it was', () => {
+    expect(backendSectionToSection({ ...unit, rule: null }).rule).toBeUndefined();
+    expect(backendSectionToSection({ ...unit, rule: { op: 'XOR' } as never }).rule).toBeUndefined();
+  });
+});
+
+describe('rule shapes that carry XP where it does not belong (HU-58 review)', () => {
+  it('reads nothing from a leaf that asks for XP, so the XP is never dropped silently', () => {
+    expect(
+      fromBackendRule({
+        op: 'AND',
+        operands: [{ elementId: 'a', minXp: 100 }],
+      }),
+    ).toBeUndefined();
+    expect(fromBackendRule({ elementId: 'a', minXp: 100 })).toBeUndefined();
+  });
+
+  it('keeps the XP of a nested group', () => {
+    const nested = {
+      op: 'AND' as const,
+      operands: [
+        { elementId: 'a' },
+        { op: 'OR' as const, operands: [{ elementId: 'b' }], minXp: 10 },
+      ],
+    };
+
+    expect(fromBackendRule(nested)).toEqual(nested);
   });
 });

@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalContributionMode,
   GoalContributionStatus,
@@ -114,7 +115,6 @@ export class GoalContributorsTableComponent {
     this.i18n.lang();
     const cols: GenericTableColumn[] = [
       { key: 'name', header: this.i18n.t('marketplace.goals.manage.detail.table.student') },
-      { key: 'id', header: this.i18n.t('marketplace.goals.manage.detail.table.id') },
       { key: 'status', header: this.i18n.t('marketplace.goals.manage.detail.table.status') },
     ];
     if (this.contributionMode() === 'FREE') {
@@ -136,13 +136,12 @@ export class GoalContributorsTableComponent {
           'marketplace.goals.manage.detail.contributionStatus.UNKNOWN',
       );
       const row: GenericTableRow = {
-        name: c.displayName ?? c.studentId,
-        id: c.studentId,
+        name: this.studentName(c.displayName),
         status,
       };
       if (this.contributionMode() === 'FREE') {
         row['amount'] =
-          `${c.confirmedAmount ?? 0} ${this.i18n.t('marketplace.goals.manage.units.coins')}`;
+          `${formatCoinAmount(this.i18n, c.confirmedAmount ?? 0)} ${this.i18n.t('marketplace.goals.manage.units.coins')}`;
       }
       return row;
     });
@@ -150,16 +149,20 @@ export class GoalContributorsTableComponent {
 
   readonly nonContributorColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return [
-      { key: 'name', header: this.i18n.t('marketplace.goals.manage.detail.table.student') },
-      { key: 'id', header: this.i18n.t('marketplace.goals.manage.detail.table.id') },
-    ];
+    return [{ key: 'name', header: this.i18n.t('marketplace.goals.manage.detail.table.student') }];
   });
 
-  readonly nonContributorRows = computed<GenericTableRow[]>(() =>
-    this.nonContributors().map(nc => ({
-      name: nc.displayName ?? nc.studentId,
-      id: nc.studentId,
-    })),
-  );
+  readonly nonContributorRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.nonContributors().map(nc => ({ name: this.studentName(nc.displayName) }));
+  });
+
+  /** Student name for a row; a missing name reads as text, never as the raw student UUID. */
+  private studentName(displayName: string | null | undefined): string {
+    const name = displayName?.trim();
+    if (name !== undefined && name !== '') {
+      return name;
+    }
+    return this.i18n.t('marketplace.goals.manage.detail.unnamedStudent');
+  }
 }

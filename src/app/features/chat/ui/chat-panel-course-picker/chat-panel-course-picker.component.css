@@ -4,130 +4,18 @@
 }
 
 .picker {
-  position: relative;
-  min-width: 0;
-}
-
-/* The trigger spans the row and keeps the course name on the left; a long name is truncated. */
-.picker-trigger {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
+  align-items: flex-end;
   gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  min-height: 48px;
-  text-align: start;
-}
-
-.picker-swatch {
-  flex: 0 0 auto;
-  width: var(--space-3);
-  height: var(--space-3);
-  border-radius: var(--radius-control);
-}
-
-/* Label over name, as in the mock: the name gets the whole width the badge leaves free. */
-.picker-text {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
   min-width: 0;
 }
 
-.picker-label {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  line-height: 1.2;
-}
-
-.picker-value {
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picker-trigger generic-badge {
-  flex: none;
-}
-
-.picker-chevron {
-  flex: none;
-  transform: rotate(90deg);
-}
-
-/* Same width as the trigger, never wider than the panel, scrolls when there are many courses. */
-.picker-list {
-  position: absolute;
-  inset-inline: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-height: 20rem;
-  margin-top: var(--space-1);
-  padding: var(--space-2);
-  overflow: hidden auto;
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.picker-option {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  text-align: start;
-}
-
-.picker-option[aria-selected='true'] {
-  background: var(--bg-surface-alt);
-}
-
-.picker-option-name {
+.picker-select {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.picker-option generic-badge,
-.picker-check {
+.picker-other {
   flex: none;
-}
-
-.picker-check {
-  color: var(--tpi-primary);
-}
-
-.picker-option:focus-visible,
-.picker-trigger:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .picker-list,
-  .picker-option,
-  .picker-trigger {
-    transition: none;
-  }
+  margin-bottom: var(--space-2);
 }

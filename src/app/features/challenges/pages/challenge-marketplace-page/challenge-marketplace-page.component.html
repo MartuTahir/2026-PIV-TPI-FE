@@ -1,9 +1,4 @@
 <section class="marketplace" aria-labelledby="marketplace-heading">
-  <generic-breadcrumb
-    [items]="breadcrumbs()"
-    [navLabel]="'challengeMarketplace.navigation' | t"
-    (itemClick)="onBreadcrumbClick($event)"
-  />
   <header>
     <div class="title-row">
       <generic-title id="marketplace-heading" #heading tabindex="-1" [level]="1">
@@ -17,9 +12,9 @@
   <div class="data" [attr.aria-busy]="resource.isLoading()">
     <div class="toolbar">
       <div class="filters" role="search" [attr.aria-label]="'challengeMarketplace.filters' | t">
-        <!-- ui-kit#114: GenericSearchField needs an optional visible label matching GenericSelect. -->
         <generic-search-field
           class="search"
+          [showLabel]="true"
           [value]="query()"
           (valueChange)="onQueryChange($event)"
           (keydown.enter)="applySearch()"
@@ -35,9 +30,9 @@
           (valueChange)="onDifficultyChange($event)"
         />
       </div>
-      <!-- ui-kit#113: GenericViewToggle needs a toolbar-height variant matching search/select. -->
       <generic-view-toggle
         class="view-toggle"
+        size="control"
         [mode]="viewMode()"
         (modeChange)="setViewMode($event)"
         [groupLabel]="'challengeMarketplace.view.label' | t"

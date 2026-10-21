@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   untracked,
@@ -12,7 +13,6 @@ import {
 import { Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -88,7 +88,6 @@ export const followedStatusMessage = (
     TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -101,10 +100,6 @@ export const followedStatusMessage = (
   template: `
     <app-theory-nav />
     <main class="generator-page">
-      <generic-back-link
-        href="/challenges/theoretical/bank"
-        [label]="'theoretical.generator.back' | t"
-      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
@@ -248,8 +243,7 @@ export const followedStatusMessage = (
     `
       .generator-page {
         display: grid;
-        gap: 1.5rem;
-        max-width: 60rem;
+        gap: var(--page-gap);
       }
 
       .header {
@@ -305,13 +299,19 @@ export class QuestionGeneratorPageComponent {
     })),
   );
 
-  /** The selected cohort: the first one until the professor picks another. */
+  /** HU111: the course whose bank opened the generator (`?course=`), so its questions land there. */
+  readonly course = input<string | undefined>();
+
+  /**
+   * The selected cohort: the course the bank came from, or the first one, until the professor picks
+   * another.
+   */
   protected readonly cohortId = linkedSignal<GenericSelectOption[], string | undefined>({
     source: this.cohortOptions,
-    computation: (options, previous) =>
-      options.some(option => option.value === previous?.value)
-        ? previous?.value
-        : options[0]?.value,
+    computation: (options, previous) => {
+      const wanted = previous?.value ?? this.course();
+      return options.some(option => option.value === wanted) ? wanted : options[0]?.value;
+    },
   });
 
   /** Documents the generator can read for the selected cohort (E10). */

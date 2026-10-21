@@ -11,7 +11,7 @@ describe('WorkspaceDiffViewerComponent', () => {
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   const tabs = (): HTMLButtonElement[] =>
-    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.diff-viewer__tab'));
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'));
 
   const original: WorkspaceFileDto[] = [
     { path: 'src/Main.java', content: 'class Main {}' },

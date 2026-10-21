@@ -12,6 +12,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
       [courseName]="courseName()"
       [showInventory]="showInventory()"
       [courses]="data.courses()"
+      [coursesLoading]="data.assigned.isLoading()"
       [balance]="balance()"
       [reservedBalance]="reserved()"
     />

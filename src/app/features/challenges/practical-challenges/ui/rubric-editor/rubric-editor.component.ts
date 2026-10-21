@@ -12,12 +12,12 @@ import {
 import { GenericButton, GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import { JAVA_LANGUAGE, LanguageDescriptor } from '../../data-access/language-registry';
 import {
   EvaluationRubricRequest,
   EvaluationRubricResponse,
-  RUBRIC_COMMON_STYLE_CHECKS,
   RUBRIC_DIMENSIONS,
-  RUBRIC_STYLE_CHECKS,
   RubricDimension,
   RubricMode,
   RubricStyleCheck,
@@ -122,9 +122,14 @@ const sameChecks = (
           @for (dimension of dimensions; track dimension) {
             <app-rubric-weight-slider
               [label]="'rubricAuthoring.dimensions.' + dimension | t"
-              [description]="'rubricAuthoring.dimensionHints.' + dimension | t"
+              [description]="
+                (applicableDimensions().includes(dimension)
+                  ? 'rubricAuthoring.dimensionHints.' + dimension
+                  : 'rubricAuthoring.notApplicable'
+                ) | t
+              "
               [value]="displayedWeights()[dimension]"
-              [disabled]="draft().mode !== 'custom'"
+              [disabled]="draft().mode !== 'custom' || !applicableDimensions().includes(dimension)"
               (valueChange)="changeWeight(dimension, $event)"
             >
               @if (dimension === 'style') {
@@ -134,7 +139,7 @@ const sameChecks = (
                   } @else {
                     {{
                       'rubricAuthoring.style.summary'
-                        | t: { active: activeStyleChecks().length, total: allStyleChecks.length }
+                        | t: { active: activeStyleChecks().length, total: allStyleChecks().length }
                     }}
                   }
                 </span>
@@ -169,7 +174,7 @@ const sameChecks = (
         >
           @if (normalized(); as split) {
             <ul class="split">
-              @for (dimension of dimensions; track dimension) {
+              @for (dimension of applicableDimensions(); track dimension) {
                 <li>
                   {{ 'rubricAuthoring.dimensions.' + dimension | t }}
                   <strong>{{ split[dimension] }}%</strong>
@@ -180,7 +185,7 @@ const sameChecks = (
             <p>{{ 'rubricAuthoring.split.allZero' | t }}</p>
           }
         </generic-callout>
-        <generic-button type="submit" variant="gold" size="md" [disabled]="!canSave()">
+        <generic-button type="submit" variant="primary" size="md" [disabled]="!canSave()">
           {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
         </generic-button>
       </div>
@@ -189,6 +194,8 @@ const sameChecks = (
     <app-rubric-style-dialog
       [open]="styleDialogOpen()"
       [selected]="activeStyleChecks()"
+      [available]="allStyleChecks()"
+      [defaults]="defaultStyleChecks()"
       [readOnly]="styleReadOnly()"
       [styleWeight]="styleWeightPercent()"
       (applied)="applyStyleChecks($event)"
@@ -211,14 +218,36 @@ export class RubricEditorComponent {
   readonly saved = output<EvaluationRubricRequest>();
 
   readonly dimensions = RUBRIC_DIMENSIONS;
-  readonly allStyleChecks = RUBRIC_STYLE_CHECKS;
+  readonly languageDescriptor = input<LanguageDescriptor | undefined>();
+  readonly applicableDimensions = computed(
+    () =>
+      this.languageDescriptor()?.applicableDimensions ??
+      this.rubric().applicableDimensions ??
+      (this.rubric().language.toUpperCase() === 'JAVA'
+        ? JAVA_LANGUAGE.applicableDimensions
+        : (['correctness'] as const)),
+  );
+  readonly allStyleChecks = computed(
+    () =>
+      this.languageDescriptor()?.availableStyleChecks ??
+      this.rubric().availableStyleChecks ??
+      (this.rubric().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.availableStyleChecks : []),
+  );
+  readonly defaultStyleChecks = computed(
+    () =>
+      this.languageDescriptor()?.defaultStyleChecks ??
+      this.rubric().defaultStyleChecks ??
+      (this.rubric().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.defaultStyleChecks : []),
+  );
 
   /** Whether the popup with the style criteria is open. */
   readonly styleDialogOpen = signal(false);
 
   /** Presets of the catalog, plus the stored one when the catalog no longer lists it. */
   private readonly presets = computed<readonly EvaluationRubricResponse[]>(() => {
-    const catalog = this.profiles();
+    const catalog = this.profiles().filter(
+      profile => profile.language.toUpperCase() === this.rubric().language.toUpperCase(),
+    );
     const stored = this.rubric();
     return catalog.some(preset => presetKeyOf(preset) === presetKeyOf(stored))
       ? catalog
@@ -257,9 +286,10 @@ export class RubricEditorComponent {
 
   /** Criteria in force: the chosen ones in custom mode, the preset's own otherwise. */
   readonly activeStyleChecks = computed<readonly RubricStyleCheck[]>(() =>
-    this.draft().mode === 'custom'
+    (this.draft().mode === 'custom'
       ? this.draft().styleChecks
-      : (this.selectedPreset()?.styleChecks ?? this.draft().styleChecks),
+      : (this.selectedPreset()?.styleChecks ?? this.draft().styleChecks)
+    ).filter(check => this.allStyleChecks().includes(check)),
   );
 
   /** Share of the final split that Style takes, in percent. */
@@ -275,7 +305,7 @@ export class RubricEditorComponent {
   readonly styleBlocked = computed(
     () =>
       this.draft().mode === 'custom' &&
-      this.draft().styleChecks.length === 0 &&
+      this.activeStyleChecks().length === 0 &&
       this.styleWeightPercent() > 0,
   );
 
@@ -306,13 +336,22 @@ export class RubricEditorComponent {
   /** Slider positions on screen: the preset ones, rescaled, when read-only. */
   readonly displayedWeights = computed<RubricWeights>(() => {
     const preset = this.selectedPreset();
-    return this.draft().mode === 'custom' || !preset
-      ? this.draft().weights
-      : rescaleRubricWeightsForDisplay(preset.weights);
+    const weights =
+      this.draft().mode === 'custom' || !preset
+        ? this.draft().weights
+        : rescaleRubricWeightsForDisplay(preset.weights);
+    return {
+      correctness: this.applicableDimensions().includes('correctness') ? weights.correctness : 0,
+      performance: this.applicableDimensions().includes('performance') ? weights.performance : 0,
+      complexity: this.applicableDimensions().includes('complexity') ? weights.complexity : 0,
+      style: this.applicableDimensions().includes('style') ? weights.style : 0,
+    };
   });
 
   /** Split the engine will receive, or null while every slider is at 0. */
-  readonly normalized = computed(() => normalizeRubricWeights(this.displayedWeights()));
+  readonly normalized = computed(() =>
+    normalizeRubricWeights(this.displayedWeights(), this.applicableDimensions()),
+  );
 
   readonly canSave = computed(
     () =>
@@ -358,7 +397,7 @@ export class RubricEditorComponent {
   }
 
   changeWeight(dimension: RubricDimension, value: number): void {
-    if (this.draft().mode !== 'custom') return;
+    if (this.draft().mode !== 'custom' || !this.applicableDimensions().includes(dimension)) return;
     this.draft.update(draft => {
       // A rubric saved with Style at 0 has no criteria: turning Style on brings the usual ones back.
       const reviveStyle =
@@ -369,7 +408,7 @@ export class RubricEditorComponent {
       return {
         ...draft,
         weights: { ...draft.weights, [dimension]: value },
-        styleChecks: reviveStyle ? RUBRIC_COMMON_STYLE_CHECKS : draft.styleChecks,
+        styleChecks: reviveStyle ? this.defaultStyleChecks() : draft.styleChecks,
       };
     });
   }
@@ -380,7 +419,10 @@ export class RubricEditorComponent {
    */
   applyStyleChecks(styleChecks: readonly RubricStyleCheck[]): void {
     if (this.styleReadOnly()) return;
-    this.draft.update(draft => ({ ...draft, styleChecks }));
+    this.draft.update(draft => ({
+      ...draft,
+      styleChecks: styleChecks.filter(check => this.allStyleChecks().includes(check)),
+    }));
   }
 
   submit(event: Event): void {
@@ -405,7 +447,13 @@ export class RubricEditorComponent {
       presetVersion: preset.presetVersion,
       ...(mode === 'custom' && weights ? { weights } : {}),
       // Only a custom rubric sends the criteria; with no weight on Style there is nothing to choose.
-      ...(mode === 'custom' ? { styleChecks: this.styleWeightless() ? [] : styleChecks } : {}),
+      ...(mode === 'custom'
+        ? {
+            styleChecks: this.styleWeightless()
+              ? []
+              : styleChecks.filter(check => this.allStyleChecks().includes(check)),
+          }
+        : {}),
     });
   }
 

@@ -83,7 +83,7 @@ import {
           [statement]="statement()"
         />
         <div class="question-meta">
-          <generic-badge tone="cyan" appearance="outline" size="sm">
+          <generic-badge tone="primary" appearance="outline" size="sm">
             {{ typeLabel() }}
           </generic-badge>
           <generic-badge tone="gold" appearance="outline" size="sm">
@@ -93,14 +93,14 @@ import {
       </header>
 
       @if (!answerable()) {
-        <generic-callout tone="gold" [title]="'theoryQuestion.unsupportedTitle' | t">
+        <generic-callout tone="warning" [title]="'theoryQuestion.unsupportedTitle' | t">
           <p>{{ 'theoryQuestion.unsupportedBody' | t: { type: type() } }}</p>
         </generic-callout>
       } @else {
         @if (isCalculated() && calculatedValues().length > 0) {
           <div class="calculated-values">
             @for (value of calculatedValues(); track value.name) {
-              <generic-badge tone="cyan" appearance="outline" size="sm">
+              <generic-badge tone="primary" appearance="outline" size="sm">
                 {{ value.name }} = {{ value.text }}
               </generic-badge>
             }
@@ -197,7 +197,8 @@ import {
           @case ('CALCULATED_MULTIPLE_CHOICE') {
             <!-- Las opciones llegan ya sorteadas, como numeros: se muestran con dos decimales. -->
             <generic-multiple-choice
-              question=""
+              class="named-choice"
+              [question]="statement() | statementText"
               [options]="calculatedChoices()"
               [disabled]="disabled()"
               [value]="selectedChoice()"
@@ -240,6 +241,7 @@ import {
                 @if (segment.gap; as gap) {
                   <generic-select
                     [placeholder]="'theoryQuestion.choose' | t"
+                    [ariaLabel]="'theoryQuestion.gap' | t: { n: gapIndex + 1 }"
                     [options]="indexedOptions(gap.options)"
                     [disabled]="disabled()"
                     [value]="gapValue(gapIndex)"
@@ -259,7 +261,7 @@ import {
                       <generic-select
                         class="cloze-blank"
                         [placeholder]="'theoryQuestion.choose' | t"
-                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [options]="indexedOptions(blankOptions(segment.blank))"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'selectedIndex')"
@@ -270,7 +272,7 @@ import {
                       <generic-select
                         class="cloze-blank"
                         [placeholder]="'theoryQuestion.choose' | t"
-                        [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                         [options]="clozeTrueFalseOptions()"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'value')"
@@ -317,6 +319,7 @@ import {
                   <span>{{ left }}</span>
                   <generic-select
                     [placeholder]="'theoryQuestion.choosePair' | t"
+                    [ariaLabel]="'theoryQuestion.pairFor' | t: { item: left }"
                     [options]="rightOptions()"
                     [disabled]="disabled()"
                     [value]="rightFor(left)"

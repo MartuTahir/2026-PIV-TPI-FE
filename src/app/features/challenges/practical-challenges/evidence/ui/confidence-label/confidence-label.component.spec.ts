@@ -77,7 +77,7 @@ describe('ConfidenceLabelComponent', () => {
 
   it('carries a tone per label, never the only signal', () => {
     fixture.componentRef.setInput('label', 'ATTESTED');
-    expect(component.tone()).toBe('green');
+    expect(component.tone()).toBe('success');
 
     fixture.componentRef.setInput('label', 'CORROBORATED');
     expect(component.tone()).toBe('gold');

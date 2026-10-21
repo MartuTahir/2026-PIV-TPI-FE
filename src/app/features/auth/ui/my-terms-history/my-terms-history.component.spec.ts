@@ -73,4 +73,12 @@ describe('MyTermsHistoryComponent', () => {
     expect(textOf(fixture)).toContain('v1');
     expect(textOf(fixture)).toContain('v2');
   });
+
+  it('lives inside its own collapsible section, like the other term histories', async () => {
+    const fixture = await createFixture(fakeResource({ value: eventsPage([]) }));
+    fixture.detectChanges();
+    const disclosure = elementOf(fixture).querySelector('generic-disclosure');
+    expect(disclosure).toBeTruthy();
+    expect(disclosure?.querySelector('generic-empty-state')).toBeTruthy();
+  });
 });

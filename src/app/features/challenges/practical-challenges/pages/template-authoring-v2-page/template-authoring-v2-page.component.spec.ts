@@ -20,6 +20,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
@@ -116,6 +117,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     timeoutOptions: signal([30, 60, 120]),
     memoryOptions: signal([256, 512, 1024]),
     yamlInvalid: signal(false),
+    setLanguage: vi.fn(),
     loadProfiles: vi.fn(),
     applyGradingYaml: vi.fn((yaml: string | null) => {
       if (yaml?.includes('python3-pytest')) {
@@ -262,6 +264,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
@@ -858,6 +861,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.isDirty()).toBe(true);
   });
 
+  it('clears the delete target without deleting when confirmed while saving', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+    const page = fixture.componentInstance;
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    page.saving.set(true);
+    page.confirmDeletion();
+
+    expect(page.deleteTarget()).toBeNull();
+    expect(page.draftFiles().map(file => file.path)).toContain('Remove.java');
+
+    page.saving.set(false);
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    expect(page.deleteTarget()).toEqual({ path: 'Remove.java', isFolder: false });
+  });
+
   it('cancels new files and folders, preserving only the original open files', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
@@ -873,6 +895,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.folderPaths()).toEqual([]);
     expect(page.openPaths()).toEqual(['Main.java']);
     expect(page.selectedPath()).toBe('Main.java');
+  });
+
+  it('asks before the header Cancel discards the file changes and the local draft', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.cancelHeader();
+    expect(page.discardTarget()).toBeNull();
+
+    page.editContent('main edited');
+    page.cancelHeader();
+    fixture.detectChanges();
+
+    expect(page.discardTarget()).toBe('files');
+    expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
+      'borrador local de este navegador',
+    );
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).not.toBeNull();
+
+    page.cancelDiscard();
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+
+    page.cancelHeader();
+    page.confirmDiscard();
+
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
+  });
+
+  it('does not offer to discard while a save is in flight', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+
+    page.cancelHeader();
+
+    expect(page.discardTarget()).toBeNull();
   });
 
   it('opens the creation menu on right click and positions it inside the viewport', () => {
@@ -988,6 +1054,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+    const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
 
     it('shows the header block on the rubric tab and hides it on calibration', () => {
       const host = openRubric();
@@ -1061,13 +1129,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('cancels from the header and restores the saved rubric', () => {
+    it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
       const host = openRubric();
       makeDirty();
 
       headerButtons(host)[0].click();
       fixture.detectChanges();
 
+      const dialog = host.querySelector('generic-confirm-modal');
+      expect(fixture.componentInstance.discardTarget()).toBe('rubric');
+      expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
+      expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
+      expect(editor().isDirty()).toBe(true);
+
+      confirmButtons(host)[0].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
+      expect(editor().isDirty()).toBe(true);
+    });
+
+    it('cancels from the header and restores the saved rubric once confirmed', () => {
+      const host = openRubric();
+      makeDirty();
+
+      headerButtons(host)[0].click();
+      fixture.detectChanges();
+      confirmButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
       expect(editor().isDirty()).toBe(false);
       expect(editor().draft().mode).toBe('preset');
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
@@ -1125,7 +1216,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.pendingLeave()).toEqual({ url: '/courses' });
-      expect(document.body.textContent).toContain('¿Salir sin guardar la rúbrica?');
+      expect(fixture.componentInstance.leaveScope()).toBe('rubric');
+      expect(document.body.textContent).toContain('¿Salir sin guardar los cambios?');
+      expect(document.body.textContent).toContain('cambios sin guardar en la rúbrica: 2');
+      expect(document.body.textContent).not.toContain('borrador local');
       expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
     });
 
@@ -1191,16 +1285,230 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
     });
 
-    it('does not ask when only the content changed', () => {
+    it('does not ask for a tab switch when only the content changed', () => {
       openRubric();
       fixture.componentInstance.selectTab('content');
       fixture.detectChanges();
       fixture.componentInstance.editContent('class Main { int a; }');
 
       expect(fixture.componentInstance.isDirty()).toBe(true);
-      expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
       fixture.componentInstance.selectTab('rubric');
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('rubric');
+    });
+
+    describe('unsaved changes on every tab', () => {
+      const editFile = (): void => {
+        fixture.componentInstance.editContent('class Main { int a; }');
+        fixture.detectChanges();
+      };
+      const unload = (): Event => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event;
+      };
+
+      it('holds the navigation back and asks when only the files changed', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.pendingLeave()).toEqual({ url: '/courses' });
+        expect(fixture.componentInstance.leaveScope()).toBe('files');
+        const text = document.body.textContent ?? '';
+        expect(text).toContain('¿Salir sin guardar los cambios?');
+        expect(text).toContain('cambios sin guardar en los archivos: 1');
+        expect(text).toContain(
+          'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
+        );
+        expect(text).not.toContain('La rúbrica no se guarda sola');
+      });
+
+      it('tells about both when files and rubric changed', () => {
+        openRubric();
+        makeDirty();
+        editFile();
+
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.leaveScope()).toBe('both');
+        const text = document.body.textContent ?? '';
+        expect(text).toContain('en los archivos (1) y en la rúbrica (2)');
+        expect(text).toContain('La rúbrica no se guarda sola');
+        expect(text).toContain('borrador local');
+      });
+
+      it('lets the navigation go and shows nothing when nothing changed', () => {
+        openRubric();
+
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        expect(document.body.textContent).not.toContain('¿Salir sin guardar los cambios?');
+      });
+
+      it('treats a save in flight as pending changes until it ends', () => {
+        openRubric();
+        fixture.componentInstance.saving.set(true);
+
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+        expect(fixture.componentInstance.leaveScope()).toBe('saving');
+        fixture.componentInstance.cancelLeave();
+
+        fixture.componentInstance.saving.set(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      });
+
+      it('registers the browser warning with unsaved files and removes it without changes', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        expect(unload().defaultPrevented).toBe(false);
+
+        editFile();
+        expect(unload().defaultPrevented).toBe(true);
+
+        fixture.componentInstance.cancelChanges();
+        fixture.detectChanges();
+        expect(unload().defaultPrevented).toBe(false);
+      });
+
+      it('registers the browser warning with unsaved rubric changes and removes it when they go', () => {
+        openRubric();
+        makeDirty();
+        expect(unload().defaultPrevented).toBe(true);
+
+        editor().reset();
+        fixture.detectChanges();
+        expect(unload().defaultPrevented).toBe(false);
+      });
+
+      it('does not ask when switching between content, execution and calibration with file changes', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        for (const tab of ['execution', 'calibration', 'content', 'calibration', 'execution']) {
+          fixture.componentInstance.selectTab(tab);
+          expect(fixture.componentInstance.activeTab()).toBe(tab);
+          expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        }
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+      });
+
+      it('keeps asking when leaving the rubric tab and only talks about the rubric', () => {
+        openRubric();
+        makeDirty();
+        editFile();
+
+        fixture.componentInstance.selectTab('content');
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.activeTab()).toBe('rubric');
+        expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
+        expect(fixture.componentInstance.leaveScope()).toBe('rubric');
+        expect(document.body.textContent).not.toContain('borrador local');
+      });
+
+      it('completes the held navigation when the departure is confirmed', async () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+        fixture.componentInstance.canLeave('/courses');
+
+        fixture.componentInstance.confirmLeave();
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith('/courses');
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      });
+
+      it('cancels the held navigation and keeps the changes when the student keeps editing', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+        fixture.componentInstance.canLeave('/courses');
+
+        fixture.componentInstance.cancelLeave();
+        fixture.detectChanges();
+
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+        expect(document.body.textContent).not.toContain('¿Salir sin guardar los cambios?');
+      });
+
+      it('does not ask for the redirects the page starts itself', async () => {
+        openRubric();
+        fixture.componentInstance.saving.set(true);
+        const seen: boolean[] = [];
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(() => {
+          seen.push(fixture.componentInstance.canLeave('/challenges/practical/setup/other'));
+          return Promise.resolve(true);
+        });
+        api.challenge.error = (): unknown =>
+          new ApiError(
+            {
+              type: '/problems/challenge-not-found',
+              title: 'Challenge not found',
+              status: 404,
+              detail: 'The challenge has not been prepared.',
+              instance: '/practical-challenge/challenges/other',
+              requestId: 'request-2',
+            },
+            'challenge-not-found',
+          );
+
+        fixture.componentRef.setInput('challengeId', 'other');
+        fixture.detectChanges();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(seen).toEqual([true]);
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        // Once the redirect settles the guard asks again as usual.
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      });
+
+      it('leaves nothing unsaved after a successful file save', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.saving()).toBe(false);
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      });
+
+      it('leaves nothing unsaved after a successful rubric save', () => {
+        openRubric();
+        makeDirty();
+        rubricApi.rubric.set.mockImplementation((next: unknown) => {
+          rubricApi.rubric.value = (): unknown => next;
+        });
+        rubricApi.save.mockReturnValue(of({ ...storedRubric, mode: 'custom' }));
+
+        headerButtons(fixture.nativeElement as HTMLElement)[1].click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.rubricDirty()).toBe(false);
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      });
     });
 
     it('warns the browser before closing the tab with rubric changes', () => {
@@ -1550,5 +1858,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const afterSwitchInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
       ?.componentInstance as AutoGradingPageComponent | undefined;
     expect(afterSwitchInstance).toBe(initialInstance);
+  });
+  it('opens a JavaScript template with its source selected and uses its test templates', () => {
+    challenge.language = 'JAVASCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'package.json', content: '{}' },
+        { path: 'src/index.js', content: 'export const answer = 42;' },
+        { path: 'visible/index.test.js', content: 'test' },
+        { path: 'tests/hidden/index.spec.js', content: 'test' },
+      ]);
+      const page = fixture.componentInstance;
+      expect(page.selectedPath()).toBe('src/index.js');
+      expect(page.languageForPath('src/index.js')).toBe('javascript');
+      page.beginCreation('template');
+      page.chooseTemplate('private-test');
+      page.newName.set('addition.test.js');
+      page.createEntry();
+      expect(
+        page.draftFiles().find(file => file.path === 'tests/hidden/addition.test.js')?.content,
+      ).toContain("'../../src/index.js'");
+    } finally {
+      challenge.language = 'JAVA';
+    }
   });
 });

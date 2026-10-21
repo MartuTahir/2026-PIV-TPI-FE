@@ -34,6 +34,7 @@ import {
   EvidenceGroup,
   evidenceEventGroup,
   evidenceEventText,
+  evidencePreviewDetailText,
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
@@ -197,9 +198,6 @@ const PREFETCH_THRESHOLD_ROWS = 10;
           <generic-button
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'evidencePanel.timeline.zoom.out' | t"
-            [attr.title]="'evidencePanel.timeline.zoom.out' | t"
             [disabled]="chartZoom() <= minChartZoom"
             (click)="zoomChart(1 / 1.5)"
           >
@@ -212,14 +210,12 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               <circle cx="10" cy="10" r="6" />
               <path d="m15 15 5 5M7 10h6" />
             </svg>
+            {{ 'evidencePanel.timeline.zoom.out' | t }}
           </generic-button>
           <span class="timeline__zoom-value" role="status">{{ chartZoom().toFixed(1) }}×</span>
           <generic-button
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'evidencePanel.timeline.zoom.in' | t"
-            [attr.title]="'evidencePanel.timeline.zoom.in' | t"
             [disabled]="chartZoom() >= maxChartZoom"
             (click)="zoomChart(1.5)"
           >
@@ -232,13 +228,11 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               <circle cx="10" cy="10" r="6" />
               <path d="m15 15 5 5M7 10h6M10 7v6" />
             </svg>
+            {{ 'evidencePanel.timeline.zoom.in' | t }}
           </generic-button>
           <generic-button
             variant="ghost"
             size="sm"
-            [iconOnly]="true"
-            [ariaLabel]="'evidencePanel.timeline.zoom.reset' | t"
-            [attr.title]="'evidencePanel.timeline.zoom.reset' | t"
             [disabled]="chartZoom() === 1"
             (click)="resetChartZoom()"
           >
@@ -250,6 +244,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             >
               <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
             </svg>
+            {{ 'evidencePanel.timeline.zoom.reset' | t }}
           </generic-button>
         </div>
         <div
@@ -461,6 +456,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             [class.timeline__row--highlighted]="
               row.kind === 'item' && isRowHighlighted(row.item.eventId)
             "
+            [class.timeline__row--flagged]="row.kind === 'item' && row.item.flagCodes.length > 0"
           >
             @if (row.kind === 'gap') {
               <button
@@ -486,8 +482,16 @@ const PREFETCH_THRESHOLD_ROWS = 10;
                   <span class="timeline__time">{{ timestamp(row.item.serverTs) }}</span>
                   <span class="timeline__type">{{ eventGroupName(row.item.type) }}</span>
                 </span>
-                <span class="timeline__summary">{{ eventName(row.item.type) }}</span>
+                <span class="timeline__summary">
+                  <span class="timeline__subject">{{ rowSubject(row.item) }}</span>
+                  @if (rowQualifier(row.item); as qualifier) {
+                    <span class="timeline__qualifier">{{ qualifier }}</span>
+                  }
+                </span>
                 <span class="timeline__labels">
+                  @if (row.item.preview?.subject) {
+                    <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
+                  }
                   <app-confidence-label [compact]="true" [label]="row.item.confidence" />
                   @if (row.item.flagCodes.length > 0) {
                     <span class="timeline__flag">
@@ -540,12 +544,10 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             <generic-button
               variant="ghost"
               size="sm"
-              [iconOnly]="true"
-              [destructive]="true"
               [ariaLabel]="'evidencePanel.detail.drawer.close' | t"
               (click)="closeDetail()"
             >
-              <generic-icon name="close" [size]="20" aria-hidden="true" />
+              {{ 'common.actions.close' | t }}
             </generic-button>
           </header>
           <div class="timeline__detail-body">
@@ -692,7 +694,10 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       inset-block-end: 2.75rem;
       z-index: 2;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: center;
+      max-width: calc(100% - 1.5rem);
       gap: 0.25rem;
       padding: 0.25rem;
       border: 1px solid var(--tpi-border);
@@ -1051,6 +1056,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     /* The whole row is the selection control: clicking it marks its dot on the
        chart above (the mock's master-detail). */
     .timeline__row-hit {
+      font-family: var(--font-ui);
       display: flex;
       flex: 1 1 auto;
       min-width: 0;
@@ -1106,7 +1112,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       content: '';
     }
     /* Dashed frame: the shape, not only the warning color, tells it apart from the selection. */
-    .timeline__row--highlighted {
+    .timeline__row--highlighted,
+    .timeline__row--flagged {
       background: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface));
       box-shadow: inset 3px 0 0 var(--tpi-warning);
       outline: 2px dashed var(--tpi-warning);
@@ -1139,6 +1146,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       white-space: nowrap;
     }
     .timeline__summary {
+      font-family: var(--font-ui);
       margin: 0.125rem 0;
       display: -webkit-box;
       -webkit-line-clamp: 2;
@@ -1149,7 +1157,20 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       overflow-wrap: anywhere;
       font-weight: 600;
     }
+    .timeline__subject {
+      overflow-wrap: anywhere;
+    }
+    .timeline__qualifier {
+      margin-inline-start: 0.5rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .timeline__kind {
+      color: var(--text-secondary);
+      font-size: var(--fs-small);
+    }
     .timeline__labels {
+      font-family: var(--font-ui);
       display: flex;
       gap: 0.5rem;
       align-items: center;
@@ -1843,7 +1864,7 @@ export class EvidenceTimelineComponent {
           name: this.eventName(row.item.type),
           icon: TIMELINE_GROUP_ICONS[this.eventGroup(row.item.type)],
           selected: this.selectedTimelineRow() === rowIndex,
-          highlighted: this.isRowHighlighted(row.item.eventId),
+          highlighted: row.item.flagCodes.length > 0 || this.isRowHighlighted(row.item.eventId),
           ariaLabel: `${this.rowLabel(row)} · ${this.timestamp(row.item.serverTs)}`,
         };
       })
@@ -1925,7 +1946,83 @@ export class EvidenceTimelineComponent {
             status: evidenceValueText(this.i18n, 'gap', gap.status),
           });
     }
-    return `${this.eventName(row.item.type)} · ${this.confidenceName(row.item.confidence)}`;
+    const subject = row.item.preview?.subject;
+    const name = subject
+      ? `${subject} · ${this.eventName(row.item.type)}`
+      : this.eventName(row.item.type);
+    return `${name} · ${this.confidenceName(row.item.confidence)}`;
+  }
+
+  /**
+   * The primary name of a row: the subject of the fact when the record carries one
+   * (a path, a command, a ref), or the event type when it does not.
+   * @param item the timeline item
+   * @returns the name to show on the summary line
+   */
+  rowSubject(item: TimelineItem): string {
+    return item.preview?.subject ?? this.eventName(item.type);
+  }
+
+  /**
+   * The counts that tell two facts of the same subject apart on the summary line,
+   * or an empty string when the record carries none.
+   * @param item the timeline item
+   * @returns the qualifier text
+   */
+  rowQualifier(item: TimelineItem): string {
+    const preview = item.preview;
+    if (!preview) {
+      return '';
+    }
+    this.i18n.lang();
+    const parts: string[] = [];
+    if (preview.detail) {
+      parts.push(evidencePreviewDetailText(this.i18n, preview.detail));
+    }
+    const changed = this.changedLines(preview.addedLines, preview.removedLines);
+    if (changed) {
+      parts.push(changed);
+    }
+    if (preview.lines !== null && preview.lines !== undefined) {
+      parts.push(
+        this.i18n.t(
+          preview.lines === 1
+            ? 'evidencePanel.timeline.preview.linesOne'
+            : 'evidencePanel.timeline.preview.linesMany',
+          { count: preview.lines },
+        ),
+      );
+    }
+    if (preview.bytes !== null && preview.bytes !== undefined) {
+      parts.push(this.i18n.t('evidencePanel.timeline.preview.bytes', { count: preview.bytes }));
+    }
+    if (preview.applied === true) {
+      parts.push(this.i18n.t('evidencePanel.timeline.preview.applied'));
+    }
+    return parts.join(' · ');
+  }
+
+  /**
+   * The added / removed line counts of a preview, or an empty string when it has none.
+   * @param added lines added
+   * @param removed lines removed
+   * @returns the localized counts
+   */
+  private changedLines(
+    added: number | null | undefined,
+    removed: number | null | undefined,
+  ): string {
+    if (added === null && removed === null) {
+      return '';
+    }
+    if (added === undefined && removed === undefined) {
+      return '';
+    }
+    this.i18n.lang();
+    return this.i18n.t('evidencePanel.detail.values.linesChanged', {
+      added: added ?? 0,
+      removed: removed ?? 0,
+    });
   }
 
   eventName(type: string): string {
