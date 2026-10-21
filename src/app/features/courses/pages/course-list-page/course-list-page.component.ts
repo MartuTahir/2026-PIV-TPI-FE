@@ -11,6 +11,7 @@ import {
   GenericSearchField,
   GenericSelect,
   GenericSpinner,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
   GenericViewToggle,
@@ -26,6 +27,7 @@ import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
+import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
@@ -92,6 +94,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
+    GenericSwitch,
     GenericTabs,
     GenericViewToggle,
     TPipe,
@@ -249,14 +252,21 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               />
             </div>
           </div>
-          <generic-view-toggle
-            [groupLabel]="'courses.list.view.group' | t"
-            [cardsLabel]="'courses.list.view.cards' | t"
-            [cardsTitle]="'courses.list.view.cardsTitle' | t"
-            [listLabel]="'courses.list.view.list' | t"
-            [listTitle]="'courses.list.view.listTitle' | t"
-            [(mode)]="view"
-          />
+          <div class="toolbar-actions">
+            <generic-switch
+              [label]="'courses.student.cardMode.label' | t"
+              [checked]="opensAdventure()"
+              (checkedChange)="onOpensAdventureChange($event)"
+            />
+            <generic-view-toggle
+              [groupLabel]="'courses.list.view.group' | t"
+              [cardsLabel]="'courses.list.view.cards' | t"
+              [cardsTitle]="'courses.list.view.cardsTitle' | t"
+              [listLabel]="'courses.list.view.list' | t"
+              [listTitle]="'courses.list.view.listTitle' | t"
+              [(mode)]="view"
+            />
+          </div>
         </div>
 
         <!-- Cohorts Grid & UI States -->
@@ -293,6 +303,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [opensAdventure]="opensAdventure()"
                   (viewCohort)="onViewCohort($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
@@ -305,6 +316,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [opensAdventure]="opensAdventure()"
                   (viewCohort)="onViewCohort($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
@@ -461,6 +473,13 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
     .toolbar-sort {
       flex: 0 1 15rem;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
     }
 
     .cohorts-rows {
@@ -646,6 +665,13 @@ export class CourseListPageComponent {
   readonly search = signal('');
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
+  /** Same browser preference the student list uses. */
+  readonly opensAdventure = signal(loadOpensAdventure());
+
+  onOpensAdventureChange(value: boolean): void {
+    this.opensAdventure.set(value);
+    saveOpensAdventure(value);
+  }
 
   readonly sortOptions = computed(() => {
     this.i18n.lang();

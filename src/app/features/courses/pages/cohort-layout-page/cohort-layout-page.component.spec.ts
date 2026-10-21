@@ -170,6 +170,21 @@ describe('CohortLayoutPageComponent', () => {
     expect(lastNavigated).toEqual(['/courses']);
   });
 
+  it('opens Adventure Mode (the 3D roadmap) of the cohort without going back to the list', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+
+    fixture.componentInstance.openRoadmap('cohort-1');
+    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-1']);
+
+    lastNavigated = [];
+    fixture.componentInstance.openRoadmap('');
+    expect(lastNavigated).toEqual([]);
+  });
+
   describe('assignProfessor', () => {
     let coursesService: CoursesService;
 

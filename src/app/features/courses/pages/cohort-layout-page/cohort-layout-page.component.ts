@@ -100,6 +100,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
           (manageInvitations)="goToInvitations(currentCohort.id)"
+          (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
         <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
@@ -315,6 +316,12 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses', cohortId, 'participants'], {
       queryParams: { tab: 'invitations' },
     });
+  }
+
+  /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
+  openRoadmap(cohortId: string): void {
+    if (!cohortId) return;
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   openMarketplace(cohortId: string): void {
