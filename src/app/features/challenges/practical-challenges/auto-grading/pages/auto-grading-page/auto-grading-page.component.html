@@ -97,40 +97,47 @@
             <generic-button variant="secondary" (click)="yamlDrawerOpen.set(true)">
               {{ 'autoGrading.yamlPanel.open' | t }}
             </generic-button>
-            <generic-button variant="secondary" (click)="drawerOpen.set(true)">
+            <generic-button
+              variant="secondary"
+              [disabled]="editingLimits()"
+              (click)="openLimitsEditor()"
+            >
               {{ 'autoGrading.configure' | t }}
             </generic-button>
           </div>
         </section>
 
-        <generic-drawer
-          [open]="drawerOpen()"
-          side="right"
-          size="md"
-          [title]="'autoGrading.title' | t"
-          [subtitle]="'autoGrading.drawerSubtitle' | t"
-          (closed)="drawerOpen.set(false)"
-        >
-          <app-execution-limits-form
-            [profiles]="store.profiles()"
-            [selectedProfileId]="store.selectedProfileId()"
-            [timeoutSec]="store.timeoutSec()"
-            [memoryMb]="store.memoryMb()"
-            [timeoutOptions]="store.timeoutOptions()"
-            [memoryOptions]="store.memoryOptions()"
-            [profileServerError]="executionErrorTexts().profile"
-            [timeoutServerError]="executionErrorTexts().timeoutSec"
-            [memoryServerError]="executionErrorTexts().memoryMb"
-            (profileChange)="onProfileChange($event)"
-            (timeoutChange)="onTimeoutChange($event)"
-            (memoryChange)="onMemoryChange($event)"
-          />
-          <div footer>
-            <generic-button variant="primary" (click)="drawerOpen.set(false)">
-              {{ 'autoGrading.done' | t }}
-            </generic-button>
-          </div>
-        </generic-drawer>
+        @if (editingLimits()) {
+          <generic-edit-view
+            [title]="'autoGrading.title' | t"
+            [summary]="'autoGrading.drawerSubtitle' | t"
+            [dirty]="limitsDirty()"
+            [cancelLabel]="'autoGrading.limitsEdit.cancel' | t"
+            [saveLabel]="'autoGrading.limitsEdit.save' | t"
+            [dirtyLabel]="'autoGrading.limitsEdit.dirty' | t"
+            [discardTitle]="'autoGrading.limitsEdit.discardTitle' | t"
+            [discardMessage]="'autoGrading.limitsEdit.discardMessage' | t"
+            [discardLabel]="'autoGrading.limitsEdit.discard' | t"
+            [keepEditingLabel]="'autoGrading.limitsEdit.keepEditing' | t"
+            (cancelled)="cancelLimitsEditing()"
+            (save)="saveLimitsEditing()"
+          >
+            <app-execution-limits-form
+              [profiles]="store.profiles()"
+              [selectedProfileId]="store.selectedProfileId()"
+              [timeoutSec]="store.timeoutSec()"
+              [memoryMb]="store.memoryMb()"
+              [timeoutOptions]="store.timeoutOptions()"
+              [memoryOptions]="store.memoryOptions()"
+              [profileServerError]="executionErrorTexts().profile"
+              [timeoutServerError]="executionErrorTexts().timeoutSec"
+              [memoryServerError]="executionErrorTexts().memoryMb"
+              (profileChange)="onProfileChange($event)"
+              (timeoutChange)="onTimeoutChange($event)"
+              (memoryChange)="onMemoryChange($event)"
+            />
+          </generic-edit-view>
+        }
 
         <generic-drawer
           [open]="yamlDrawerOpen()"

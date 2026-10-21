@@ -131,6 +131,7 @@ describe('AutoGradingPageComponent', () => {
         { provide: AutoGradingStore, useValue: storeMock },
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
+          'autoGrading.configure': 'Configurar',
           'autoGrading.loading': 'Cargando perfiles...',
           'autoGrading.errorTitle': 'Error al cargar perfiles',
           'autoGrading.errorDescription': 'No se pudo conectar con el servicio.',
@@ -288,11 +289,82 @@ describe('AutoGradingPageComponent', () => {
     expect(host.querySelector('.auto-grading-summary')).not.toBeNull();
     expect(host.querySelector('app-execution-limits-form')).toBeNull();
 
-    fixture.componentInstance.drawerOpen.set(true);
+    fixture.componentInstance.openLimitsEditor();
     fixture.detectChanges();
 
     const formEl = host.querySelector('app-execution-limits-form');
     expect(formEl).not.toBeNull();
+  });
+
+  describe('limits edit view', () => {
+    const editView = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-edit-view');
+
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      timeoutOptionsSignal.set([30, 60, 120]);
+      memoryOptionsSignal.set([256, 512, 1024]);
+      fixture.detectChanges();
+    });
+
+    it('opensBelowTheSummaryWhenConfigureIsPressed', () => {
+      expect(editView()).toBeNull();
+      const configure = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      ).find(button => button.textContent?.includes('Configurar'));
+
+      configure?.click();
+      fixture.detectChanges();
+
+      expect(editView()).not.toBeNull();
+    });
+
+    it('isNotDirtyUntilAValueDiffersFromTheOneItOpenedWith', () => {
+      fixture.componentInstance.openLimitsEditor();
+      expect(fixture.componentInstance.limitsDirty()).toBe(false);
+
+      timeoutSecSignal.set(60);
+
+      expect(fixture.componentInstance.limitsDirty()).toBe(true);
+    });
+
+    it('putsBackTheValuesItOpenedWithWhenCancelled', () => {
+      fixture.componentInstance.openLimitsEditor();
+      timeoutSecSignal.set(60);
+      memoryMbSignal.set(512);
+      fixture.componentInstance.cancelLimitsEditing();
+
+      expect(setTimeoutSecMock).toHaveBeenCalledWith(120);
+      expect(setMemoryMbMock).toHaveBeenCalledWith(1024);
+      expect(selectProfileMock).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.editingLimits()).toBe(false);
+    });
+
+    it('restoresTheProfileBeforeTheLimits', () => {
+      fixture.componentInstance.openLimitsEditor();
+      selectedProfileIdSignal.set('python3-pytest');
+      timeoutSecSignal.set(60);
+      fixture.componentInstance.cancelLimitsEditing();
+
+      expect(selectProfileMock.mock.invocationCallOrder[0]).toBeLessThan(
+        setTimeoutSecMock.mock.invocationCallOrder[0],
+      );
+      expect(selectProfileMock).toHaveBeenCalledWith('java21-junit');
+    });
+
+    it('keepsTheAppliedValuesAndClosesWhenSaved', () => {
+      fixture.componentInstance.openLimitsEditor();
+      timeoutSecSignal.set(60);
+      fixture.componentInstance.saveLimitsEditing();
+      fixture.detectChanges();
+
+      expect(setTimeoutSecMock).not.toHaveBeenCalled();
+      expect(editView()).toBeNull();
+    });
   });
 
   it('puts the help button beside the profile term of the summary, not inside a heading', () => {
@@ -409,7 +481,7 @@ describe('AutoGradingPageComponent', () => {
     });
 
     it('passes each error to its control of the limits form', () => {
-      component.drawerOpen.set(true);
+      component.openLimitsEditor();
       fixture.detectChanges();
       const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
         .componentInstance as ExecutionLimitsFormComponent;

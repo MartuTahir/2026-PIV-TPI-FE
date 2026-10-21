@@ -15,6 +15,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericDrawer,
+  GenericEditView,
   GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
@@ -52,6 +53,13 @@ import { ValidationErrorsComponent } from '../../ui/validation-errors/validation
 import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
+/** Profile and limits of the form at the moment it was opened. */
+interface LimitsSnapshot {
+  readonly profileId: string | null;
+  readonly timeoutSec: number | null;
+  readonly memoryMb: number | null;
+}
+
 /**
  * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1).
  *
@@ -65,6 +73,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericEditView,
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
@@ -104,7 +113,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly gradingYamlChange = output<string>();
 
   readonly patchError = signal(false);
-  readonly drawerOpen = signal(false);
+  /** Values of the limits form when it was opened; `null` while the form is closed. */
+  private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
+  readonly editingLimits = computed(() => this.limitsSnapshot() !== null);
+  /** Whether the profile or a limit differs from what it was when the form was opened. */
+  readonly limitsDirty = computed(() => {
+    const snapshot = this.limitsSnapshot();
+    return (
+      snapshot !== null &&
+      (snapshot.profileId !== this.store.selectedProfileId() ||
+        snapshot.timeoutSec !== this.store.timeoutSec() ||
+        snapshot.memoryMb !== this.store.memoryMb())
+    );
+  });
   readonly yamlDrawerOpen = signal(false);
   readonly selectedProfileName = computed(
     () =>
@@ -191,6 +212,29 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.store.reset();
   }
 
+  /** Opens the limits form below the summary, remembering the values Cancel puts back. */
+  openLimitsEditor(): void {
+    this.limitsSnapshot.set({
+      profileId: this.store.selectedProfileId(),
+      timeoutSec: this.store.timeoutSec(),
+      memoryMb: this.store.memoryMb(),
+    });
+  }
+
+  /** Puts back the values the form had when it was opened and closes it. */
+  cancelLimitsEditing(): void {
+    const snapshot = this.limitsSnapshot();
+    if (snapshot !== null) {
+      this.restoreLimits(snapshot);
+    }
+    this.limitsSnapshot.set(null);
+  }
+
+  /** Closes the form: the changes were already applied to the configuration as they were made. */
+  saveLimitsEditing(): void {
+    this.limitsSnapshot.set(null);
+  }
+
   onProfileChange(profileId: string): void {
     this.store.clearServerErrors({ kind: 'execution', field: 'profile' });
     const previous = this.store.selectedProfileId();
@@ -222,6 +266,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.store.setMemoryMb(previous);
       }
     });
+  }
+
+  /** The profile goes first: choosing one resets the limits to what it allows. */
+  private restoreLimits(snapshot: LimitsSnapshot): void {
+    if (snapshot.profileId !== null && snapshot.profileId !== this.store.selectedProfileId()) {
+      this.onProfileChange(snapshot.profileId);
+    }
+    if (snapshot.timeoutSec !== null && snapshot.timeoutSec !== this.store.timeoutSec()) {
+      this.onTimeoutChange(snapshot.timeoutSec);
+    }
+    if (snapshot.memoryMb !== null && snapshot.memoryMb !== this.store.memoryMb()) {
+      this.onMemoryChange(snapshot.memoryMb);
+    }
   }
 
   private applyGradingYaml(yaml: string | null): void {

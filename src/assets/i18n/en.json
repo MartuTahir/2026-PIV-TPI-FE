@@ -16916,6 +16916,15 @@
       "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
       "neverPublishedTitle": "There is no saved version yet",
       "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
+    },
+    "limitsEdit": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "dirty": "You have unsaved changes",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
+      "discard": "Discard",
+      "keepEditing": "Keep editing"
     }
   },
   "studentAttempts": {
