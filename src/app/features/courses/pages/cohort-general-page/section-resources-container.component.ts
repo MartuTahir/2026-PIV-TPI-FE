@@ -77,6 +77,7 @@ export class SectionResourcesContainerComponent {
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly roadmapOnly = input(false);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -164,10 +165,11 @@ export class SectionResourcesContainerComponent {
     return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
   }
   readonly contentsResource = this.contentService.listSectionContents(
-    () => this.courseCohortId(),
-    () => this.courseSectionId(),
+    () => (this.roadmapOnly() ? undefined : this.courseCohortId()),
+    () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
+    if (this.roadmapOnly()) return [];
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
     return contents.filter(content => content.status === 'READY');
   });
@@ -179,6 +181,7 @@ export class SectionResourcesContainerComponent {
 
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
+    if (this.roadmapOnly()) return [];
     this.i18n.lang();
     return this.contents().map(content => ({
       id: content.id,

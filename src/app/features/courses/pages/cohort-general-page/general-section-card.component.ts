@@ -77,6 +77,7 @@ export class GeneralSectionCardComponent {
   readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
   readonly studentView = input(false);
+  readonly roadmapOnly = input(false);
   /** The section or subsection whose completion request is in flight. */
   readonly completingSectionId = input<string | null>(null);
   /** Nodes identified by the backend as completion prerequisites. */
@@ -255,6 +256,7 @@ export class GeneralSectionCardComponent {
 
   canToggleCompletion(section: SectionResponse): boolean {
     return (
+      !this.roadmapOnly() &&
       this.studentView() &&
       !this.isLocked(section) &&
       section.isCompletionPrerequisite === true &&
@@ -343,6 +345,9 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
+    if (this.roadmapOnly()) {
+      return [{ id: 'add-challenge', label: this.i18n.t('courses.contentActions.challenge') }];
+    }
     return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
@@ -381,6 +386,18 @@ export class GeneralSectionCardComponent {
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
+    if (this.roadmapOnly()) {
+      return [
+        { id: 'edit', label: this.i18n.t('courses.sectionCard.menu.edit'), disabled },
+        { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
+        {
+          id: 'delete',
+          label: this.i18n.t('courses.sectionCard.menu.delete'),
+          disabled,
+          danger: true,
+        },
+      ];
+    }
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },

@@ -1080,7 +1080,7 @@ describe('CohortGeneralPageComponent', () => {
       });
     });
 
-    it('renders the store units and not Courses sections when a non-primary roadmap is selected', async () => {
+    it('renders the store units using app-general-section-card in section-list when a non-primary roadmap is selected', async () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
       mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
@@ -1094,16 +1094,65 @@ describe('CohortGeneralPageComponent', () => {
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.querySelector('.roadmap-units-list')).toBeTruthy();
-      expect(compiled.querySelectorAll('.roadmap-unit-card').length).toBe(1);
-      expect(compiled.querySelector('.roadmap-unit-title')?.textContent).toContain(
-        'Unidad Práctica 1',
-      );
-      expect(compiled.querySelector('.roadmap-unit-card app-roadmap-section-nodes')).toBeTruthy();
+      expect(compiled.querySelector('.section-list')).toBeTruthy();
+      const cards = compiled.querySelectorAll('app-general-section-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0].querySelector('.section-title')?.textContent).toContain('Unidad Práctica 1');
+      expect(compiled.querySelector('.roadmap-units-list')).toBeNull();
+      expect(compiled.querySelector('.roadmap-unit-card')).toBeNull();
+    });
 
-      // Courses-specific elements must not be rendered in this mode
-      expect(compiled.querySelector('.section-list')).toBeNull();
-      expect(compiled.querySelector('app-general-section-card')).toBeNull();
+    it('calls roadmapStore.removeSection on delete confirmation in non-primary mode', async () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      store.addSection({ name: 'Unidad Para Borrar', xpThreshold: 0 });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const unit = store.sections().find(s => s.name === 'Unidad Para Borrar');
+      expect(unit).toBeTruthy();
+
+      const removeSpy = vi.spyOn(store, 'removeSection');
+      const component = fixture.componentInstance;
+      const targetSection = component.cardSections().find(s => s.id === unit?.id);
+      expect(targetSection).toBeTruthy();
+
+      component.requestSectionDelete(targetSection!);
+      expect(component.deleteSectionTarget()).toBe(targetSection);
+
+      component.confirmSectionDelete();
+      expect(removeSpy).toHaveBeenCalledWith(unit!.id);
+      expect(sectionsService.deleteSection).not.toHaveBeenCalled();
+    });
+
+    it('ignores drag-and-drop reordering when in non-primary roadmap mode', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      expect(component.isNonPrimaryRoadmap()).toBe(true);
+
+      component.onSectionDrop({
+        previousIndex: 0,
+        currentIndex: 1,
+        item: {} as never,
+        container: {} as never,
+        previousContainer: {} as never,
+        isPointerOverContainer: true,
+        distance: { x: 0, y: 10 },
+        dropPoint: { x: 0, y: 10 },
+        event: {} as never,
+      });
+
+      expect(sectionsService.reorderSections).not.toHaveBeenCalled();
     });
 
     it('calls roadmapStore.addSection and not sectionsService.createSection on "Nueva sección" in non-primary mode', () => {

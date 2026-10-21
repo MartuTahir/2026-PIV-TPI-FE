@@ -560,4 +560,40 @@ describe('GeneralSectionCardComponent', () => {
     const stats = text('.section-stats');
     expect(stats).toContain('2 subsecciones');
   });
+
+  describe('roadmapOnly mode', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('roadmapOnly', true);
+      fixture.componentRef.setInput('canWrite', true);
+    });
+
+    it('hides the visibility badge and drag handle', () => {
+      fixture.detectChanges();
+
+      expect(host().querySelector('.section-heading generic-badge')).toBeNull();
+      expect(host().querySelector('.drag-handle')).toBeNull();
+      expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(false);
+    });
+
+    it('limits section actions to edit, unit-rules, and delete', () => {
+      const items = fixture.componentInstance.sectionActionItems(SECTION);
+      expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'delete']);
+    });
+
+    it('limits content actions to challenge only', () => {
+      const items = fixture.componentInstance.contentActionItems(true);
+      expect(items.map(item => item.id)).toEqual(['add-challenge']);
+    });
+
+    it('disables student completion toggle in roadmapOnly mode', () => {
+      fixture.componentRef.setInput('studentView', true);
+      fixture.componentRef.setInput('completionEligibleSectionIds', new Set([SECTION.id]));
+      expect(
+        fixture.componentInstance.canToggleCompletion({
+          ...SECTION,
+          isCompletionPrerequisite: true,
+        }),
+      ).toBe(false);
+    });
+  });
 });

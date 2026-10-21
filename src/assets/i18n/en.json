@@ -12751,6 +12751,7 @@
       "created": "The {{ entity }} “{{ title }}” was created successfully.",
       "createdStatus": "The {{ entity }} {{ title }} was created.",
       "createError": "Couldn't create the section. Try again.",
+      "saved": "Changes to section “{{ title }}” were saved.",
       "visibleStatus": "Section {{ title }} visible to students.",
       "hiddenStatus": "Section {{ title }} hidden from students.",
       "visibilityError": "Couldn't change the section visibility. Check your connection or try again.",
@@ -12808,6 +12809,7 @@
       "menu": {
         "view": "View",
         "settings": "Settings",
+        "edit": "Edit",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",

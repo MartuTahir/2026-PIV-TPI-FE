@@ -72,7 +72,7 @@
       <p class="locked-message">
         {{ lockedMessage(section()) }}
       </p>
-      @if (subsections().length > 0) {
+      @if (!roadmapOnly() && subsections().length > 0) {
         <section
           class="locked-subsections"
           [attr.aria-label]="'courses.sectionCard.subsections' | t"
@@ -109,10 +109,7 @@
     >
       <summary
         class="section-summary"
-        [attr.aria-keyshortcuts]="
-          canWrite() && !section().parentSectionId ? 'Alt+ArrowUp Alt+ArrowDown' : null
-        "
-        [class.can-drag]="canWrite()"
+        [class.can-drag]="canWrite() && !roadmapOnly()"
         [class.has-menu]="canWrite()"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
@@ -120,8 +117,8 @@
         (pointercancel)="onSummaryPointerUp()"
         (click)="onSummaryClick($event)"
       >
-        @if (canWrite()) {
-          <span class="drag-handle" cdkDragHandle aria-hidden="true">
+        @if (canWrite() && !roadmapOnly()) {
+          <span class="drag-handle" aria-hidden="true">
             <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="6" r="1.7" />
@@ -142,12 +139,12 @@
             <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
-            @if (!studentView()) {
+            @if (!studentView() && !roadmapOnly()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}
               </generic-badge>
             }
-            @if (!section().settings.navigation.displayInCourseIndex) {
+            @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
               <generic-badge tone="gold" appearance="outline" size="sm">
                 {{ 'courses.sectionCard.outOfIndex' | t }}
               </generic-badge>
@@ -157,7 +154,7 @@
             class="section-description"
             [html]="section().description || ('courses.sectionCard.noDescription' | t)"
           />
-          @if (restrictionsOf(section()).length > 0) {
+          @if (!roadmapOnly() && restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
               [attr.aria-label]="
@@ -258,6 +255,7 @@
                 #rootResources
                 [courseCohortId]="section().courseCohortId"
                 [courseSectionId]="section().id"
+                [roadmapOnly]="roadmapOnly()"
                 [editNodes]="canWrite()"
                 [sectionTitle]="section().title"
                 [showCompletion]="canToggleCompletion(section())"
@@ -277,7 +275,7 @@
                 </div>
               }
             }
-            @if (subsections().length > 0) {
+            @if (!roadmapOnly() && subsections().length > 0) {
               <section
                 class="subsections"
                 [attr.aria-label]="

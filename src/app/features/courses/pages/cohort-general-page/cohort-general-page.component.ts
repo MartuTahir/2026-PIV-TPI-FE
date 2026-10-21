@@ -26,7 +26,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericDropdown,
   GenericEmptyState,
   GenericIcon,
@@ -52,6 +51,7 @@ import {
 } from '../../data-access/course-section.models';
 import {
   CreateSectionRequest,
+  DEFAULT_SECTION_SETTINGS_RESPONSE,
   SECTIONS_PAGE_SIZE,
   SectionBlockedBy,
   SectionResponse,
@@ -66,10 +66,7 @@ import {
 } from '../../ui/section-form-modal/section-form-modal.component';
 import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
-import {
-  RoadmapCourseStatusComponent,
-  RoadmapSectionNodesComponent,
-} from '../../../roadmap/embeds';
+import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import type { MaterialChoices } from '../../../roadmap/data-access/roadmap/roadmap.models';
@@ -107,7 +104,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericDropdown,
     GenericEmptyState,
     GenericIcon,
@@ -118,7 +114,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
-    RoadmapSectionNodesComponent,
     NodeCreationWizardComponent,
     HelpHintComponent,
     TPipe,
@@ -209,104 +204,67 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-      @if (isNonPrimaryRoadmap()) {
-        @if (roadmapStore.roadmapStatus() === 'loading' && roadmapStore.sections().length === 0) {
-          <div class="loading-state">
-            <generic-spinner [label]="'courses.general.loading' | t" />
-          </div>
-        } @else if (roadmapStore.roadmapStatus() === 'error') {
-          <div class="workspace-message">
-            <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
-              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
-              <generic-button variant="ghost" size="sm" (click)="roadmapStore.reload()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          </div>
-        } @else if (roadmapStore.sections().length === 0) {
-          <generic-empty-state
-            [title]="'courses.general.emptyTitle' | t"
-            [description]="'courses.general.emptyDescription' | t"
-          >
+      @if (isContentLoading()) {
+        <div class="loading-state">
+          <generic-spinner [label]="'courses.general.loading' | t" />
+        </div>
+      } @else if (contentError()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+            <p>{{ 'courses.general.loadErrorBody' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="reloadContent()">
+              {{ 'courses.common.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      } @else if (cardSections().length === 0) {
+        <generic-empty-state
+          [title]="'courses.general.emptyTitle' | t"
+          [description]="'courses.general.emptyDescription' | t"
+        >
+          @if (canWrite()) {
             <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
               {{ 'courses.general.newSection' | t }}
             </generic-button>
-          </generic-empty-state>
-        } @else {
-          <div class="roadmap-units-list">
-            @for (unit of roadmapStore.sections(); track unit.id; let index = $index) {
-              <generic-card padding="md" class="roadmap-unit-card">
-                <header class="roadmap-unit-header">
-                  <span class="roadmap-unit-index">{{ index + 1 }}</span>
-                  <h3 class="roadmap-unit-title">{{ unit.name }}</h3>
-                </header>
-                <app-roadmap-section-nodes [sectionTitle]="unit.name" [canWrite]="true" />
-              </generic-card>
-            }
-          </div>
-        }
+          }
+        </generic-empty-state>
       } @else {
-        @if (sectionsResource.isLoading() && allSections().length === 0) {
-          <div class="loading-state">
-            <generic-spinner [label]="'courses.general.loading' | t" />
-          </div>
-        } @else if (sectionsResource.error()) {
-          <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
-              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
-              <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-                {{ 'courses.common.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          </div>
-        } @else if (sections().length === 0) {
-          <generic-empty-state
-            [title]="'courses.general.emptyTitle' | t"
-            [description]="'courses.general.emptyDescription' | t"
-          >
-            @if (canWrite()) {
-              <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-                {{ 'courses.general.newSection' | t }}
-              </generic-button>
-            }
-          </generic-empty-state>
-        } @else {
-          <div
-            class="section-list"
-            cdkDropList
-            [cdkDropListDisabled]="!canWrite() || isReordering()"
-            (cdkDropListDropped)="onSectionDrop($event)"
-          >
-            @for (section of sections(); track section.id; let position = $index) {
-              <div
-                class="section-item"
-                cdkDrag
-                cdkDragLockAxis="y"
-                [cdkDragDisabled]="!canWrite() || isReordering()"
-                (cdkDragStarted)="onSectionDragStarted()"
-                (cdkDragEnded)="onSectionDragEnded()"
-              >
-                <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
-                <app-general-section-card
-                  [section]="section"
-                  [position]="position"
-                  [subsections]="subsectionsFor(section.id)"
-                  [subsectionsByParent]="subsectionsFor"
-                  [canWrite]="canWrite()"
-                  [studentView]="isStudent()"
-                  [completingSectionId]="completingSectionId()"
-                  [blockedBy]="blockedByById()"
-                  [completionEligibleSectionIds]="completionEligibleSectionIds()"
-                  [restrictions]="restrictionSummariesById()"
-                  [mutatingId]="mutatingSectionId()"
-                  [isDragging]="isDraggingSection()"
-                  (action)="handleSectionAction($event.section, $event.item)"
-                  (completionRequested)="toggleSectionCompletion($event)"
-                />
-              </div>
-            }
-          </div>
-        }
+        <div
+          class="section-list"
+          cdkDropList
+          [cdkDropListDisabled]="!canWrite() || isReordering() || isNonPrimaryRoadmap()"
+          (cdkDropListDropped)="onSectionDrop($event)"
+        >
+          @for (section of cardSections(); track section.id; let position = $index) {
+            <div
+              class="section-item"
+              cdkDrag
+              cdkDragLockAxis="y"
+              [cdkDragDisabled]="!canWrite() || isReordering() || isNonPrimaryRoadmap()"
+              (cdkDragStarted)="onSectionDragStarted()"
+              (cdkDragEnded)="onSectionDragEnded()"
+            >
+              <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
+              <app-general-section-card
+                [section]="section"
+                [position]="position"
+                [roadmapOnly]="isNonPrimaryRoadmap()"
+                [subsections]="subsectionsFor(section.id)"
+                [subsectionsByParent]="subsectionsFor"
+                [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [blockedBy]="blockedByById()"
+                [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                [restrictions]="restrictionSummariesById()"
+                [mutatingId]="mutatingSectionId()"
+                [isDragging]="isDraggingSection()"
+                (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
+              />
+            </div>
+          }
+        </div>
       }
     </section>
 
@@ -333,6 +291,16 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         [requestError]="sectionCreateError()"
         (submitted)="createSection($event)"
         (cancelled)="closeCreateSection()"
+      />
+    }
+    @if (editingSection(); as section) {
+      <app-section-form-modal
+        mode="edit"
+        [section]="section"
+        [submitting]="isEditingSection()"
+        [requestError]="sectionEditError()"
+        (submitted)="updateSection($event)"
+        (cancelled)="closeEditSection()"
       />
     }
     @if (deleteSectionTarget(); as section) {
@@ -367,43 +335,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     }
     .roadmap-select {
       min-width: 14rem;
-    }
-    .roadmap-units-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }
-    .roadmap-unit-card {
-      display: block;
-      border-radius: 9px;
-    }
-    .roadmap-unit-header {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 0.75rem;
-      padding-bottom: 0.5rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    .roadmap-unit-index {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 1.75rem;
-      height: 1.75rem;
-      border-radius: 9999px;
-      background: var(--tpi-primary);
-      color: var(--tpi-bg);
-      font-size: var(--fs-small);
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-    .roadmap-unit-title {
-      margin: 0;
-      font-size: var(--fs-h3);
-      font-weight: 600;
-      color: var(--tpi-text);
-      letter-spacing: -0.01em;
     }
     .workspace-message {
       padding: 0.5rem 0;
@@ -609,6 +540,46 @@ export class CohortGeneralPageComponent {
   });
 
   /**
+   * Root sections rendered on the card list: when a non-primary roadmap is open, its units are
+   * mapped to the SectionResponse shape so the cards, statistics and node editor render identically.
+   */
+  readonly cardSections = computed<SectionResponse[]>(() => {
+    if (this.isNonPrimaryRoadmap()) {
+      const cohortId = this.cohortId() ?? '';
+      return this.roadmapStore.sections().map((unit, index) => ({
+        id: unit.id,
+        courseCohortId: cohortId,
+        title: unit.name,
+        description: (unit as { description?: string }).description ?? '',
+        orderIndex: index,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: unit.activities.length,
+        settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+        createdAt: '',
+        updatedAt: '',
+      }));
+    }
+    return this.sections();
+  });
+
+  readonly isContentLoading = computed(() => {
+    if (this.isNonPrimaryRoadmap()) {
+      return (
+        this.roadmapStore.roadmapStatus() === 'loading' && this.roadmapStore.sections().length === 0
+      );
+    }
+    return this.sectionsResource.isLoading() && this.allSections().length === 0;
+  });
+
+  readonly contentError = computed(() => {
+    if (this.isNonPrimaryRoadmap()) {
+      return this.roadmapStore.roadmapStatus() === 'error';
+    }
+    return !!this.sectionsResource.error();
+  });
+
+  /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
    * the roadmap nodes living inside the units (Courses no longer counts them per section, since the
    * content of a unit is its roadmap nodes).
@@ -660,6 +631,9 @@ export class CohortGeneralPageComponent {
   readonly isCreateSectionOpen = signal(false);
   readonly isCreatingSection = signal(false);
   readonly sectionCreateError = signal('');
+  readonly editingSection = signal<SectionResponse | null>(null);
+  readonly isEditingSection = signal(false);
+  readonly sectionEditError = signal('');
   readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
   /** A student completion mutation currently in flight. */
@@ -809,7 +783,31 @@ export class CohortGeneralPageComponent {
   readonly subsectionsFor = (sectionId: string): readonly SectionResponse[] =>
     this.subsectionsByParent().get(sectionId) ?? [];
 
+  reloadContent(): void {
+    if (this.isNonPrimaryRoadmap()) {
+      this.roadmapStore.reload();
+    } else {
+      this.sectionsResource.reload();
+    }
+  }
+
+  openEditSection(section: SectionResponse): void {
+    if (!this.canWrite()) return;
+    this.sectionEditError.set('');
+    this.editingSection.set(section);
+  }
+
+  closeEditSection(): void {
+    if (!this.isEditingSection()) {
+      this.editingSection.set(null);
+    }
+  }
+
   handleSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'edit') {
+      this.openEditSection(section);
+      return;
+    }
     if (item.id === 'view') {
       this.openSectionView(section);
       return;
@@ -983,21 +981,28 @@ export class CohortGeneralPageComponent {
     if (!this.canWrite() || !cohortId || this.isCreatingSection()) return;
 
     if (this.isNonPrimaryRoadmap()) {
+      this.isCreatingSection.set(true);
       this.sectionCreateError.set('');
-      this.roadmapStore.addSection(
-        { name: value.title, description: value.description, xpThreshold: 0 },
-        '__end',
-        () => {
-          this.isCreateSectionOpen.set(false);
-          const entity = this.i18n.t('courses.general.entity.section');
-          this.sectionSuccess.set(
-            this.i18n.t('courses.general.created', { entity, title: value.title }),
-          );
-          this.sectionStatus.set(
-            this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
-          );
-        },
-      );
+      try {
+        this.roadmapStore.addSection(
+          { name: value.title, description: value.description, xpThreshold: 0 },
+          '__end',
+          () => {
+            this.isCreatingSection.set(false);
+            this.isCreateSectionOpen.set(false);
+            const entity = this.i18n.t('courses.general.entity.section');
+            this.sectionSuccess.set(
+              this.i18n.t('courses.general.created', { entity, title: value.title }),
+            );
+            this.sectionStatus.set(
+              this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
+            );
+          },
+        );
+      } catch {
+        this.isCreatingSection.set(false);
+        this.sectionCreateError.set(this.i18n.t('courses.general.createError'));
+      }
       return;
     }
 
@@ -1035,6 +1040,37 @@ export class CohortGeneralPageComponent {
             requestErrorMessage(error, 'courses.general.createError', this.i18n),
           ),
       });
+  }
+
+  updateSection(value: SectionFormValue): void {
+    const section = this.editingSection();
+    if (!this.canWrite() || !section || this.isEditingSection()) return;
+
+    if (this.isNonPrimaryRoadmap()) {
+      this.isEditingSection.set(true);
+      this.sectionEditError.set('');
+      const unit = this.roadmapStore.sectionById(section.id);
+      try {
+        this.roadmapStore.editSection(
+          section.id,
+          {
+            name: value.title,
+            description: value.description,
+            xpThreshold: unit?.xpThreshold ?? 0,
+            biome: unit?.biome,
+          },
+          () => {
+            this.isEditingSection.set(false);
+            this.editingSection.set(null);
+            this.sectionSuccess.set(this.i18n.t('courses.general.saved', { title: value.title }));
+            this.sectionStatus.set(this.i18n.t('courses.general.saved', { title: value.title }));
+          },
+        );
+      } catch {
+        this.isEditingSection.set(false);
+        this.sectionEditError.set(this.i18n.t('courses.general.createError'));
+      }
+    }
   }
 
   openSectionSettings(section: SectionResponse): void {
@@ -1118,6 +1154,17 @@ export class CohortGeneralPageComponent {
   confirmSectionDelete(): void {
     const section = this.deleteSectionTarget();
     if (!this.canWrite() || !section || this.isDeletingSection()) return;
+
+    if (this.isNonPrimaryRoadmap()) {
+      this.roadmapStore.removeSection(section.id);
+      this.deleteSectionTarget.set(null);
+      this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
+      this.sectionStatus.set(
+        this.i18n.t('courses.general.deletedStatus', { title: section.title }),
+      );
+      return;
+    }
+
     this.isDeletingSection.set(true);
     this.sectionDeleteError.set('');
     this.sectionsService
@@ -1174,8 +1221,9 @@ export class CohortGeneralPageComponent {
 
   private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canWrite()) return;
-    if (from === to || from < 0 || to < 0 || to >= this.sections().length) return;
+    // ponytail: backend/port lacks batch reorder; sequential moves with HttpRoadmapAdapter risk order collision
+    if (!cohortId || !this.canWrite() || this.isReordering() || this.isNonPrimaryRoadmap()) return;
+    if (event.previousIndex === event.currentIndex) return;
 
     const currentSections = [...this.sections()];
     moveItemInArray(currentSections, from, to);

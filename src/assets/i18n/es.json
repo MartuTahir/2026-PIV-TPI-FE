@@ -12751,6 +12751,7 @@
       "created": "La {{ entity }} “{{ title }}” se creó correctamente.",
       "createdStatus": "Se creó la {{ entity }} {{ title }}.",
       "createError": "No se pudo crear la sección. Intentá nuevamente.",
+      "saved": "Se guardaron los cambios de la sección “{{ title }}”.",
       "visibleStatus": "Sección {{ title }} visible para estudiantes.",
       "hiddenStatus": "Sección {{ title }} oculta para estudiantes.",
       "visibilityError": "No se pudo modificar la visibilidad de la sección. Comprobá tu conexión o reintentá.",
@@ -12808,6 +12809,7 @@
       "menu": {
         "view": "Ver",
         "settings": "Configuración",
+        "edit": "Editar",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
