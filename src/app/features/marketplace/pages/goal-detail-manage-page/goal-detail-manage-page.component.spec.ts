@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
@@ -129,6 +129,26 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('Alice');
   });
 
+  it.each([
+    [{ minContribution: 1000, maxPerStudent: 2000000 }, ['Mín: 1.000', 'Máx: 2.000.000']],
+    [{ contributionMode: 'FIXED', fixedAmount: 5000 } as const, ['Cuota: 5.000']],
+  ])('groups the thousands of every amount (G11)', async (amounts, lines) => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush({
+      ...sampleGoal,
+      confirmedAmount: 123456789,
+      targetAmount: 987654321,
+      committedAmount: 1234567,
+      ...amounts,
+    });
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    for (const text of ['123.456.789', '/ 987.654.321', '(1.234.567', ...lines]) {
+      expect(textOf(fixture)).toContain(text);
+    }
+  });
+
   it('reads a closing date without offset as UTC (issue #11155)', async () => {
     await renderAs('PROFESSOR');
 
@@ -174,7 +194,7 @@ describe('GoalDetailManagePageComponent', () => {
     await settle();
   });
 
-  it('publishes a DRAFT goal directly', async () => {
+  it('publishes a DRAFT goal', async () => {
     await renderAs('PROFESSOR');
 
     http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status: 'DRAFT' });
@@ -331,5 +351,311 @@ describe('GoalDetailManagePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-goal-contributors-table'),
     ).toBeNull();
+  });
+
+  describe('time left (issue #11153)', () => {
+    /** Five days before `sampleGoal` closes. */
+    const FIVE_DAYS_BEFORE = new Date(Date.UTC(2026, 10, 15, 12, 0, 0));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(FIVE_DAYS_BEFORE);
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    function remainingText(): string | undefined {
+      const root = fixture.nativeElement as HTMLElement;
+      return root.querySelector('.remaining-time')?.textContent?.trim();
+    }
+
+    async function showGoal(goal: Partial<GoalProfessorView> = {}): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, ...goal });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    }
+
+    it('shows the time left in words, measured on the local clock like the goal card', async () => {
+      await showGoal({ remainingSeconds: 432000 });
+
+      expect(remainingText()).toBe('quedan 5 días');
+      expect(textOf(fixture)).not.toContain('432000');
+    });
+
+    it('updates the time left as the clock ticks', async () => {
+      await showGoal();
+
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 20, 11, 30, 0)));
+      vi.advanceTimersByTime(30_000);
+      fixture.detectChanges();
+
+      expect(remainingText()).toBe('queda menos de 1 hora');
+    });
+
+    it('shows no time left once the goal is not OPEN', async () => {
+      await showGoal({ status: 'FUNDED', remainingSeconds: 0 });
+
+      expect(remainingText()).toBeUndefined();
+    });
+
+    it('shows no time left nor raw seconds for an OPEN goal past its closing date', async () => {
+      await showGoal({ closesAt: '2026-11-10T12:00:00Z', remainingSeconds: 7200 });
+
+      expect(remainingText()).toBeUndefined();
+      expect(textOf(fixture)).not.toContain('7200');
+    });
+
+    it('shows no time left when the closing date cannot be read', async () => {
+      await showGoal({ closesAt: 'not-a-date' });
+
+      expect(remainingText()).toBeUndefined();
+    });
+
+    it('stops its clock when the page is destroyed', async () => {
+      await showGoal();
+      expect(vi.getTimerCount()).toBe(1);
+
+      fixture.destroy();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('confirmation dialogs (US-11555)', () => {
+    async function loadGoal(status: 'DRAFT' | 'OPEN'): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    }
+
+    function buttonIn(scope: string, label: string): HTMLButtonElement {
+      const found = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          `${scope} button`,
+        ),
+      ).find(b => b.textContent?.trim() === label);
+      expect(found).toBeDefined();
+      return found!;
+    }
+
+    function dialog(): Element | null {
+      return (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+    }
+
+    function pressEscape(): void {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+    }
+
+    it('asks before publishing and sends nothing until confirmed', async () => {
+      await loadGoal('DRAFT');
+
+      buttonIn('.head-tools', 'Publicar meta').click();
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Publicar la meta?');
+      http.expectNone(`${GOAL_DETAIL_URL}/publish`);
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+
+      http.expectOne(`${GOAL_DETAIL_URL}/publish`).flush({});
+      fixture.detectChanges();
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status: 'OPEN' });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    });
+
+    it('does not publish when the dialog is cancelled, and it can be reopened', async () => {
+      await loadGoal('DRAFT');
+
+      buttonIn('.head-tools', 'Publicar meta').click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      http.expectNone(`${GOAL_DETAIL_URL}/publish`);
+
+      buttonIn('.head-tools', 'Publicar meta').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('closes the cancel dialog with Esc without a request and lets it open again', async () => {
+      await loadGoal('OPEN');
+
+      buttonIn('.head-tools', 'Cancelar meta').click();
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Cancelar la meta?');
+
+      pressEscape();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.cancelModalOpen()).toBe(false);
+      http.expectNone(`${GOAL_DETAIL_URL}/cancel`);
+
+      buttonIn('.head-tools', 'Cancelar meta').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+
+    it('closes the discard dialog with its cancel button and lets it open again', async () => {
+      await loadGoal('DRAFT');
+
+      buttonIn('.head-tools', 'Descartar borrador').click();
+      fixture.detectChanges();
+      expect(dialog()?.textContent).toContain('¿Descartar el borrador?');
+
+      buttonIn('generic-confirm-modal', 'Conservar borrador').click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.discardModalOpen()).toBe(false);
+      http.expectNone(GOAL_DETAIL_URL);
+
+      buttonIn('.head-tools', 'Descartar borrador').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+    });
+    it('cannot open another dialog while a mutation is pending', async () => {
+      await loadGoal('DRAFT');
+      buttonIn('.head-tools', 'Publicar meta').click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      const pending = http.expectOne(`${GOAL_DETAIL_URL}/publish`);
+
+      fixture.componentInstance.openCancelModal();
+      fixture.componentInstance.openDiscardModal();
+      fixture.componentInstance.openPublishModal();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(buttonIn('.head-tools', 'Publicar meta').disabled).toBe(true);
+      expect(buttonIn('.head-tools', 'Descartar borrador').disabled).toBe(true);
+
+      pending.flush({});
+      fixture.detectChanges();
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status: 'OPEN' });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    });
+
+    it('returns focus to the trigger when the request fails', async () => {
+      await loadGoal('DRAFT');
+      const trigger = buttonIn('.head-tools', 'Publicar meta');
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      http
+        .expectOne(`${GOAL_DETAIL_URL}/publish`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(trigger.disabled).toBe(false);
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('moves focus to the page heading when the trigger is gone after success', async () => {
+      await loadGoal('DRAFT');
+      const trigger = buttonIn('.head-tools', 'Publicar meta');
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      http.expectOne(`${GOAL_DETAIL_URL}/publish`).flush({});
+      fixture.detectChanges();
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status: 'OPEN' });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+
+      expect(document.activeElement).toBe(
+        (fixture.nativeElement as HTMLElement).querySelector('h1'),
+      );
+    });
+    it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
+      await loadGoal('DRAFT');
+      const successSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+      buttonIn('.head-tools', 'Publicar meta').click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      fixture.detectChanges();
+      const pending = http.expectOne(`${GOAL_DETAIL_URL}/publish`);
+
+      fixture.destroy();
+      expect(() => pending.flush({})).not.toThrow();
+
+      expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
+    });
+
+    it('records the trigger from the pointer even when the browser never focused it', async () => {
+      await loadGoal('DRAFT');
+      const trigger = buttonIn('.head-tools', 'Publicar meta');
+      expect(document.activeElement).not.toBe(trigger);
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Volver').click();
+      await settle();
+
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('returns focus to the trigger when the dialog is closed with Esc', async () => {
+      await loadGoal('OPEN');
+      const trigger = buttonIn('.head-tools', 'Cancelar meta');
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      pressEscape();
+      await settle();
+
+      expect(document.activeElement).toBe(trigger);
+    });
+    it('keeps focus on the heading while the confirmed request is pending', async () => {
+      await loadGoal('DRAFT');
+      const trigger = buttonIn('.head-tools', 'Publicar meta');
+      trigger.focus();
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      trigger.click();
+      fixture.detectChanges();
+
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      await settle();
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+      expect(trigger.disabled).toBe(true);
+      expect(document.activeElement).toBe(heading);
+
+      http
+        .expectOne(`${GOAL_DETAIL_URL}/publish`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('leaves focus on the heading when the pending request succeeds', async () => {
+      await loadGoal('DRAFT');
+      buttonIn('.head-tools', 'Publicar meta').click();
+      fixture.detectChanges();
+      buttonIn('generic-confirm-modal', 'Publicar meta').click();
+      await settle();
+      const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+      expect(document.activeElement).toBe(heading);
+
+      http.expectOne(`${GOAL_DETAIL_URL}/publish`).flush({});
+      fixture.detectChanges();
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status: 'OPEN' });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+      expect(document.activeElement).toBe(heading);
+    });
   });
 });

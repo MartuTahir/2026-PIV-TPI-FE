@@ -100,6 +100,15 @@ mínimo explícito.
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.
 
+- **Roadmaps del curso (HU-57, T-57.3)**: la solapa `/roadmap/teacher/course/:id/roadmaps`
+  (`CourseRoadmapsPageComponent`) lista los roadmaps del curso y permite habilitar varios, crear, renombrar, elegir
+  el principal, el modo de XP (`COURSE`/`ROADMAP`) y archivar. Lee con `httpResource`
+  (`CourseRoadmapsService`) y recarga la lista después de cada cambio.
+- **Mapa de otro roadmap**: `/roadmap/teacher/course/:id/map?roadmap=<id>` abre un roadmap que no es el
+  principal. `RoadmapStore.open(courseId, roadmapId)` lo anota en `RoadmapSelection` y `HttpRoadmapAdapter` lee
+  `GET /roadmaps/{id}` y crea unidades con `POST /roadmaps/{id}/sections`. Ese roadmap no se sincroniza con
+  Cursos (la sincronización es del principal). Sin el parámetro, todo sigue igual (`GET /courses/{id}`).
+
 - **Pendiente — id de la sección**: sección y unidad se emparejan por nombre. Cuando `Section` traiga
   `course_section_id` (HU-36) el emparejamiento debe ser por id.
 - **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se

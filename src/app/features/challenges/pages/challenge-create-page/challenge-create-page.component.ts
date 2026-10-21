@@ -39,7 +39,6 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
   languageFailureKey,
@@ -61,7 +60,6 @@ import { TeachingDestinationPickerComponent } from '../../practical-challenges/u
 import { ChallengesService } from '../../data-access/challenges.service';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
-import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
   ChallengeSettings,
@@ -127,7 +125,6 @@ const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coi
     GenericEmptyState,
     GenericSkeleton,
     FieldHelpComponent,
-    HelpHintComponent,
     TeachingDestinationPickerComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
@@ -135,8 +132,6 @@ const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coi
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCreatePageComponent implements LeaveConfirmable {
-  protected readonly help = CHALLENGES_HELP_TOPICS;
-
   private readonly activatedRoute = inject(ActivatedRoute, { optional: true });
   private readonly location = inject(Location, { optional: true });
   /** Query params, kept live so a reused create page follows the entry context. */

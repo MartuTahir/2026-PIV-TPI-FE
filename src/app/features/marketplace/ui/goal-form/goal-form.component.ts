@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -33,6 +34,7 @@ import {
   CourseCatalogManageOffer,
   ItemType,
 } from '../../data-access/catalog-manage.models';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalBenefitType,
   GoalContributionMode,
@@ -43,21 +45,28 @@ import {
   GoalUpdateRequest,
 } from '../../data-access/course-goals-manage.models';
 import {
+  CLOSES_AT_DURATION_EXCEEDED_KEY,
   GoalFormErrors,
+  goalMaxClosesAt,
   isRewardItemAllowed,
+  MAX_GOAL_COIN_AMOUNT,
+  parseGoalAmountText,
+  toDateTimeLocalValue,
   validateGoalCreate,
   validateGoalUpdate,
 } from '../../data-access/course-goals-manage-rules';
 import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.service';
+import { publicationState } from '../../data-access/offer-publication';
 
 let nextGoalFormId = 0;
 
-/** A typed amount, or undefined while the field is empty or not a number yet. */
+/** How often the offers' expiry is re-evaluated while the form stays open. */
+const OFFER_CLOCK_TICK_MS = 30000;
+
+/** A typed amount to clamp, or undefined while empty or invalid: validation flags that text. */
 function parseAmount(raw: string): number | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  const value = Number(trimmed);
-  return Number.isNaN(value) ? undefined : value;
+  const value = parseGoalAmountText(raw);
+  return value === undefined || Number.isNaN(value) ? undefined : value;
 }
 
 /**
@@ -112,7 +121,9 @@ function parseAmount(raw: string): number | undefined {
           />
 
           <generic-input
-            type="number"
+            type="text"
+            inputmode="numeric"
+            class="tpi-num"
             [label]="'marketplace.goals.manage.form.targetAmount' | t"
             [placeholder]="'marketplace.goals.manage.form.targetAmountPlaceholder' | t"
             [error]="fieldError('targetAmount')"
@@ -120,11 +131,12 @@ function parseAmount(raw: string): number | undefined {
               hasContributions() ? ('marketplace.goals.manage.form.studentFavorHelp' | t) : ''
             "
             [disabled]="submitting()"
-            [min]="minTargetAmount()"
-            [max]="maxTargetAmount()"
             [value]="targetAmountStr()"
             (valueChange)="onTargetAmountChange($event)"
             (focusout)="clampTargetAmount()"
+            (keydown)="rejectNonDigits($event)"
+            (paste)="rejectNonDigits($event)"
+            (beforeinput)="rejectNonDigits($event)"
           />
         </fieldset>
       </generic-card>
@@ -188,7 +200,7 @@ function parseAmount(raw: string): number | undefined {
               </div>
 
               @if (rewardItemSource() === 'offer') {
-                @if (eligibleOffers().length === 0) {
+                @if (offerSelectOptions().length === 0) {
                   <generic-callout
                     tone="warning"
                     [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
@@ -197,14 +209,18 @@ function parseAmount(raw: string): number | undefined {
                   <generic-select
                     [label]="'marketplace.goals.manage.form.selectOffer' | t"
                     [options]="offerSelectOptions()"
-                    [hint]="
-                      hasContributions()
-                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
-                    "
+                    [hint]="offerSelectHint()"
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="selectedOfferIdStr"
                   />
+                  @if (offerStatusNotice()) {
+                    <generic-callout
+                      tone="danger"
+                      density="compact"
+                      [live]="true"
+                      [title]="offerStatusNotice()"
+                    />
+                  }
                 }
               } @else {
                 <generic-select
@@ -358,7 +374,9 @@ function parseAmount(raw: string): number | undefined {
             <div class="fields-row">
               <div class="field-container">
                 <generic-input
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
                   [label]="'marketplace.goals.manage.form.minContribution' | t"
                   [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
                   [error]="fieldError('minContribution')"
@@ -372,16 +390,20 @@ function parseAmount(raw: string): number | undefined {
                   [disabled]="
                     submitting() || (hasContributions() && initialMinContribution() === undefined)
                   "
-                  [max]="maxMinContribution()"
                   [value]="minContributionStr()"
                   (valueChange)="onMinContributionChange($event)"
                   (focusout)="clampMinContribution()"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
                 />
               </div>
 
               <div class="field-container">
                 <generic-input
-                  type="number"
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
                   [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
                   [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
                   [error]="fieldError('maxPerStudent')"
@@ -395,17 +417,21 @@ function parseAmount(raw: string): number | undefined {
                   [disabled]="
                     submitting() || (hasContributions() && initialMaxPerStudent() === undefined)
                   "
-                  [min]="minMaxPerStudent()"
                   [value]="maxPerStudentStr()"
                   (valueChange)="onMaxPerStudentChange($event)"
                   (focusout)="clampMaxPerStudent()"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
                 />
               </div>
             </div>
           } @else {
             <p class="help-text">{{ 'marketplace.goals.manage.form.modeFixedDesc' | t }}</p>
             <generic-input
-              type="number"
+              type="text"
+              inputmode="numeric"
+              class="tpi-num"
               [label]="'marketplace.goals.manage.form.fixedAmount' | t"
               [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
               [error]="fieldError('fixedAmount')"
@@ -414,6 +440,9 @@ function parseAmount(raw: string): number | undefined {
               "
               [disabled]="submitting() || hasContributions()"
               [(value)]="fixedAmountStr"
+              (keydown)="rejectNonDigits($event)"
+              (paste)="rejectNonDigits($event)"
+              (beforeinput)="rejectNonDigits($event)"
             />
           }
 
@@ -464,6 +493,7 @@ function parseAmount(raw: string): number | undefined {
                 : ('marketplace.goals.manage.form.closesAtHelp' | t)
             "
             [disabled]="submitting() || hasContributions()"
+            [max]="maxClosesAtValue()"
             [(value)]="closesAt"
           />
         </fieldset>
@@ -572,23 +602,28 @@ export class GoalFormComponent {
   readonly initialTargetAmount = computed(() => this.initialGoal()?.targetAmount ?? undefined);
   readonly committedAmount = computed(() => this.initialGoal()?.committedAmount ?? 0);
 
-  readonly minTargetAmount = computed(() =>
-    this.hasContributions() ? (this.committedAmount() > 0 ? this.committedAmount() : 1) : 1,
-  );
-  readonly maxTargetAmount = computed(() =>
-    this.hasContributions() ? this.initialTargetAmount() : undefined,
-  );
-  readonly maxMinContribution = computed(() =>
-    this.hasContributions() ? this.initialMinContribution() : undefined,
-  );
-  readonly minMaxPerStudent = computed(() =>
-    this.hasContributions() ? this.initialMaxPerStudent() : undefined,
-  );
-
   // Restricted edit clamps (D12) run when the field loses focus, once the number is
   // complete: clamping per keystroke would rewrite the first digit of "400" into the
   // committed amount, and a value clamped back to the last rendered one would never
   // reach the kit control. While typing, the validation error explains the bound.
+
+  /**
+   * Refuses a typed character, an inserted text (IME, drop, browsers that skip keydown) or
+   * a paste that is not digits, so "e", signs and decimal separators never reach an amount.
+   * Editing keys and shortcuts pass; whatever still gets in is flagged by validation, not coerced.
+   */
+  rejectNonDigits(event: KeyboardEvent | ClipboardEvent | InputEvent): void {
+    let inserted = '';
+    if (event instanceof InputEvent) {
+      inserted = event.data ?? '';
+    } else if (event instanceof KeyboardEvent) {
+      const plainKey = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      inserted = plainKey ? event.key : '';
+    } else {
+      inserted = event.clipboardData?.getData('text').trim() ?? '';
+    }
+    if (/[^0-9]/.test(inserted)) event.preventDefault();
+  }
 
   onTargetAmountChange(val: string): void {
     this.targetAmountStr.set(val);
@@ -662,6 +697,36 @@ export class GoalFormComponent {
 
   readonly touched = signal(false);
 
+  /** Every editable field, to tell whether the form differs from how it started. */
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.title(),
+      this.description(),
+      this.targetAmountStr(),
+      this.benefitType(),
+      this.rewardItemSource(),
+      this.selectedOfferIdStr(),
+      this.selectedTemplateId(),
+      this.rewardCustomName(),
+      this.rewardCustomDescription(),
+      this.rewardChargesStr(),
+      this.rewardMultiplierStr(),
+      this.rewardAttemptsStr(),
+      this.externalBenefitTitle(),
+      this.externalBenefitDescription(),
+      this.contributionMode(),
+      this.minContributionStr(),
+      this.maxPerStudentStr(),
+      this.fixedAmountStr(),
+      this.onFailure(),
+      this.closesAt(),
+    ]),
+  );
+  /** The snapshot the form started with: the defaults, or the loaded goal. */
+  private readonly pristine = signal(this.snapshot());
+  /** True while the form differs from its initial value (the loaded goal when editing). */
+  readonly isDirty = computed(() => this.snapshot() !== this.pristine());
+
   /**
    * Moves focus to the first control with an error, in document order. It waits for the
    * next render: the errors of the submit that just failed are not in the DOM yet.
@@ -682,6 +747,8 @@ export class GoalFormComponent {
   }
 
   constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), OFFER_CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     effect(() => {
       const serverErrors = this.serverFieldErrors();
       if (Object.keys(serverErrors).length > 0) {
@@ -742,6 +809,7 @@ export class GoalFormComponent {
           this.externalBenefitTitle.set(goal.externalBenefit.title);
           this.externalBenefitDescription.set(goal.externalBenefit.description ?? '');
         }
+        this.pristine.set(this.snapshot());
       });
     });
   }
@@ -785,12 +853,86 @@ export class GoalFormComponent {
     ];
   });
 
+  /**
+   * Publication state of every eligible offer. A paused or expired offer stays
+   * selectable (the goal stores a copy, D27) but is labelled and listed last.
+   * Expired wins over paused, as in `publicationState`.
+   */
+  /** Ticking clock so an offer that expires while the form is open is relabelled. */
+  readonly now = signal(new Date());
+
+  private readonly offerStates = computed(() => {
+    const now = this.now();
+    return new Map(this.eligibleOffers().map(offer => [offer.id, publicationState(offer, now)]));
+  });
+
+  /**
+   * Offer the stored reward points at when it is no longer in the course catalog.
+   * Derived from the goal, not from the selection, so it stays pickable.
+   */
+  private readonly missingStoredOfferId = computed(() => {
+    const id = this.initialGoal()?.rewardItem?.sourceOfferId;
+    if (!id || this.eligibleOffers().some(offer => offer.id === id)) return undefined;
+    return id;
+  });
+
   readonly offerSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return this.eligibleOffers().map(offer => ({
+    const states = this.offerStates();
+    const coins = this.i18n.t('marketplace.goals.manage.units.coins');
+    const label = (offer: CourseCatalogManageOffer): string => {
+      const state = states.get(offer.id);
+      const suffix =
+        state && state !== 'ACTIVE'
+          ? ` (${this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`)})`
+          : '';
+      return `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins})${suffix}`;
+    };
+    const eligible = this.eligibleOffers();
+    // Stable partition: active offers first, the rest keep the catalog order.
+    const ordered = [
+      ...eligible.filter(offer => states.get(offer.id) === 'ACTIVE'),
+      ...eligible.filter(offer => states.get(offer.id) !== 'ACTIVE'),
+    ];
+    const options: GenericSelectOption[] = ordered.map(offer => ({
       value: String(offer.id),
-      label: `${offer.customName} (${offer.coinPrice} ${this.i18n.t('marketplace.goals.manage.units.coins')})`,
+      label: label(offer),
     }));
+    const missingId = this.missingStoredOfferId();
+    if (missingId !== undefined) {
+      const name = this.initialGoal()?.rewardItem?.customName ?? `#${missingId}`;
+      options.push({
+        value: String(missingId),
+        label: `${name} (${this.i18n.t('marketplace.goals.manage.form.offerStatus.missing')})`,
+      });
+    }
+    return options;
+  });
+
+  /** Locked-policy help plus the explanation for a paused, expired or missing selected offer. */
+  readonly offerSelectHint = computed(() => {
+    this.i18n.lang();
+    return this.hasContributions()
+      ? this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp')
+      : '';
+  });
+
+  /** Status of the selected reward offer (paused, expired or gone), shown as a danger notice under the select. */
+  readonly offerStatusNotice = computed(() => {
+    this.i18n.lang();
+    const parts: string[] = [];
+    const selectedId = Number(this.selectedOfferIdStr());
+    const state = this.offerStates().get(selectedId);
+    if (state && state !== 'ACTIVE') {
+      parts.push(
+        this.i18n.t('marketplace.goals.manage.form.offerStatusHint', {
+          status: this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`),
+        }),
+      );
+    } else if (selectedId === this.missingStoredOfferId()) {
+      parts.push(this.i18n.t('marketplace.goals.manage.form.offerMissingHint'));
+    }
+    return parts.join(' ');
   });
 
   readonly templateSelectOptions = computed<GenericSelectOption[]>(() => {
@@ -927,14 +1069,11 @@ export class GoalFormComponent {
   }
 
   readonly currentCreatePayload = computed((): Partial<GoalCreateRequest> => {
-    const rawTarget = this.targetAmountStr().trim();
-    const target = rawTarget ? Number(rawTarget) : undefined;
-    const rawMin = this.minContributionStr().trim();
-    const minC = rawMin ? Number(rawMin) : undefined;
-    const rawMax = this.maxPerStudentStr().trim();
-    const maxP = rawMax ? Number(rawMax) : undefined;
-    const rawFixed = this.fixedAmountStr().trim();
-    const fixed = rawFixed ? Number(rawFixed) : undefined;
+    // The raw text is validated, never coerced: Number() would read "1e3" as 1000.
+    const target = parseGoalAmountText(this.targetAmountStr());
+    const minC = parseGoalAmountText(this.minContributionStr());
+    const maxP = parseGoalAmountText(this.maxPerStudentStr());
+    const fixed = parseGoalAmountText(this.fixedAmountStr());
     const mode = this.contributionMode() as GoalContributionMode;
 
     return {
@@ -959,8 +1098,27 @@ export class GoalFormComponent {
     };
   });
 
+  /**
+   * The time the form is validated at, read again whenever an answer changes. The validation
+   * and the max closing date both read it, so the picker limit and the error message never
+   * drift from the boundary that is checked.
+   */
+  private readonly validationNow = computed(() => {
+    this.currentCreatePayload();
+    this.initialGoal();
+    this.touched();
+    return new Date();
+  });
+
+  /** Latest closing date accepted, the one the validation checks against. */
+  readonly maxClosesAt = computed(() =>
+    goalMaxClosesAt(this.initialGoal()?.publishedAt, this.validationNow()),
+  );
+  readonly maxClosesAtValue = computed(() => toDateTimeLocalValue(this.maxClosesAt()));
+
   readonly validationErrors = computed((): GoalFormErrors => {
     if (!this.touched()) return {};
+    const now = this.validationNow();
     const payload = this.currentCreatePayload();
     const initial = this.initialGoal();
     if (initial) {
@@ -984,9 +1142,9 @@ export class GoalFormComponent {
         fixedAmount:
           !hasContribs && payload.contributionMode === 'FIXED' ? payload.fixedAmount : undefined,
       };
-      return validateGoalUpdate(initial, patch);
+      return validateGoalUpdate(initial, patch, now);
     }
-    return validateGoalCreate(payload);
+    return validateGoalCreate(payload, now);
   });
 
   fieldError(field: string): string {
@@ -1082,8 +1240,25 @@ export class GoalFormComponent {
 
     const validation = this.validationErrors();
     const clientKey = validation[field];
-    if (clientKey) return this.i18n.t(clientKey);
+    if (clientKey === CLOSES_AT_DURATION_EXCEEDED_KEY) {
+      return this.i18n.t(clientKey, { date: this.formattedMaxClosesAt() });
+    }
+    if (clientKey) {
+      return this.i18n.t(clientKey, { max: formatCoinAmount(this.i18n, MAX_GOAL_COIN_AMOUNT) });
+    }
     return '';
+  }
+
+  /** The max closing date as dd/mm/yyyy hh:mm, in the order of the active locale. */
+  private formattedMaxClosesAt(): string {
+    return this.maxClosesAt().toLocaleString(this.i18n.locale(), {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
   }
 
   submitCreate(publish: boolean): void {

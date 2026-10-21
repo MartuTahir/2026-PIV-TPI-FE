@@ -47,7 +47,10 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-interface N {
+export type CatalogRelationType =
+  'REQUIRES' | 'RECOMMENDS' | 'BELONGS_TO' | 'PART_OF' | 'RELATED_TO';
+
+export interface N {
   id: string;
   label: string;
   kind: 'course' | 'section' | 'node';
@@ -63,18 +66,37 @@ interface N {
   challengeUnavailable?: boolean;
   visited?: boolean;
   passed?: boolean;
+  ruleSummary?: string;
 }
 
-interface E {
+export interface E {
+  id: string;
+  source: string;
+  target: string;
   x1: number;
   y1: number;
   x2: number;
   y2: number;
-  /** `tree` is the course→unit→node containment; `prereq` is a node prerequisite (`connections`). */
   kind: 'tree' | 'prereq';
+  relationType: CatalogRelationType;
+  label?: string;
+  lineStyle: 'solid' | 'dashed' | 'dotted';
+  directed: boolean;
+  variant: 'default' | 'accent' | 'muted';
 }
 
-/** Node dialog of the map: units are managed in Courses, so it never edits one (T-37.1). */
+export interface SectionGroupBounds {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  collapsed: boolean;
+  nodeCount: number;
+  biome?: string;
+}
+
 interface Dlg {
   isNew: boolean;
   sectionId: string;
@@ -94,8 +116,8 @@ interface Dlg {
   difficulty?: Difficulty;
 }
 
-const DX = 220;
-const DY = 150;
+const DX = 230;
+const DY = 160;
 
 const SECTION_COLOR = '#6366f1';
 
@@ -116,9 +138,9 @@ const NODE_EMOJI: Record<NodeType, string> = {
 };
 
 function nodeRadius(type: NodeType): number {
-  if (type === 'theory') return 15;
-  if (type === 'boss') return 22;
-  return 18;
+  if (type === 'theory') return 18;
+  if (type === 'boss') return 24;
+  return 20;
 }
 
 function linesFor(s: string, untitled: string): string[] {
@@ -138,12 +160,6 @@ function linesFor(s: string, untitled: string): string[] {
   return [l1.join(' '), rest.length > 17 ? rest.slice(0, 16) + '…' : rest];
 }
 
-/**
- * Map view of the course editor (`teacher/course/:id/map`): the roadmap of the open course drawn
- * as a tree (course, units, nodes and prerequisites) on the `RoadmapStore` the editor page opened.
- * Nodes are edited, moved and given rules from the side panel; units are managed in Courses, so
- * here they can only be selected and collapsed (HU-37, T-37.1).
- */
 @Component({
   selector: 'app-course-map-page',
   standalone: true,
@@ -168,24 +184,24 @@ export class CourseMapPageComponent {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
 
-  /** Files and links of a unit, read from Courses: a reading node links to one of them. */
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.store.materialChoicesOf(sectionId);
-  /** Name of the course for the root node, from Courses (the roadmap only carries the id). */
   protected readonly courseName = injectCourseName(() => this.store.roadmap()?.courseCohortId);
-  /** Motor challenge pool (HU-47) read for the node dialog. */
   readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
-  /** Zoom limits: `1` is the whole graph fitting the canvas, `4` the closest the map goes. */
-  private static readonly MIN_ZOOM = 1;
+  private static readonly MIN_ZOOM = 0.5;
   private static readonly MAX_ZOOM = 4;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
+  readonly selectedEdgeId = signal<string | null>(null);
   readonly collapsed = signal<string[]>([]);
-  /** Nodes visited and passed in the open course, as the role switch left them in this browser. */
+  readonly showMinimap = signal(true);
+  readonly connectSourceId = signal<string | null>(null);
+  readonly liveAnnouncement = signal('');
+
   readonly visitedIds = computed(() => {
     const id = this.store.courseCohortId();
     return id ? this.visits.list(id) : [];
@@ -211,9 +227,9 @@ export class CourseMapPageComponent {
     const passed = new Set(this.passedIds());
     void this.collapsed();
     const hide = new Set(this.collapsed());
-    // Blank while Courses answers (the title above shows a placeholder); a fallback only if it fails.
     const name = this.courseName();
     const courseName = name === undefined ? '' : name || this.i18n.t('courseEditor.newCourse');
+
     const ns: N[] = [
       {
         id: roadmap.courseCohortId,
@@ -226,6 +242,7 @@ export class CourseMapPageComponent {
         r: 34,
       },
     ];
+
     let ux = 0;
     for (const u of roadmap.sections) {
       const uNode: N = {
@@ -246,6 +263,11 @@ export class CourseMapPageComponent {
       const leafCount = Math.max(1, u.activities.length);
       let nx = ux - ((leafCount - 1) * DX) / 2;
       for (const a of u.activities) {
+        const ruleNode = combinedRuleOf(a);
+        const ruleSummary = ruleNode
+          ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
+          : undefined;
+
         ns.push({
           id: a.id,
           label: a.name,
@@ -262,6 +284,7 @@ export class CourseMapPageComponent {
           challengeUnavailable: a.challengeUnavailable ?? false,
           visited: done.has(a.id),
           passed: passed.has(a.id),
+          ruleSummary,
         });
         nx += DX;
       }
@@ -272,38 +295,164 @@ export class CourseMapPageComponent {
     return ns;
   });
 
+  readonly groupBounds = computed<SectionGroupBounds[]>(() => {
+    const roadmap = this.store.roadmap();
+    if (!roadmap) return [];
+    const hide = new Set(this.collapsed());
+    const ns = this.nodes();
+    const bySection = new Map<string, N[]>();
+    for (const n of ns) {
+      if (n.kind === 'node' && n.sectionId) {
+        const list = bySection.get(n.sectionId) ?? [];
+        list.push(n);
+        bySection.set(n.sectionId, list);
+      }
+    }
+
+    return roadmap.sections.map(section => {
+      const sectionNode = ns.find(n => n.id === section.id);
+      const isCollapsed = hide.has(section.id);
+      const childNodes = bySection.get(section.id) ?? [];
+      const sx = sectionNode ? sectionNode.x : 0;
+      const sy = sectionNode ? sectionNode.y : 0;
+
+      if (isCollapsed || childNodes.length === 0) {
+        return {
+          id: section.id,
+          name: section.name,
+          x: sx - 100,
+          y: sy - 40,
+          width: 200,
+          height: 80,
+          collapsed: isCollapsed,
+          nodeCount: section.activities.length,
+          biome: section.biome,
+        };
+      }
+
+      const xs = [sx, ...childNodes.map(c => c.x)];
+      const ys = [sy, ...childNodes.map(c => c.y)];
+      const minX = Math.min(...xs) - 80;
+      const maxX = Math.max(...xs) + 80;
+      const minY = Math.min(...ys) - 50;
+      const maxY = Math.max(...ys) + 70;
+
+      return {
+        id: section.id,
+        name: section.name,
+        x: minX,
+        y: minY,
+        width: Math.max(220, maxX - minX),
+        height: Math.max(120, maxY - minY),
+        collapsed: false,
+        nodeCount: section.activities.length,
+        biome: section.biome,
+      };
+    });
+  });
+
   readonly edges = computed<E[]>(() => {
     const roadmap = this.store.roadmap();
     if (!roadmap) return [];
+    this.i18n.lang();
     const byId = new Map(this.nodes().map(n => [n.id, n]));
+    const hide = new Set(this.collapsed());
     const es: E[] = [];
-    const link = (f: string, t: string, kind: E['kind']): void => {
+
+    const link = (
+      id: string,
+      f: string,
+      t: string,
+      kind: E['kind'],
+      relType: CatalogRelationType,
+      label?: string,
+    ): void => {
       const p = byId.get(f);
       const q = byId.get(t);
-      if (p && q) es.push({ x1: p.x, y1: p.y, x2: q.x, y2: q.y, kind });
+      if (p && q) {
+        let x1 = p.x;
+        let y1 = p.y;
+        let x2 = q.x;
+        let y2 = q.y;
+
+        if (kind === 'prereq') {
+          if (p.kind === 'node' && p.sectionId && hide.has(p.sectionId)) {
+            const groupNode = byId.get(p.sectionId);
+            if (groupNode) {
+              x1 = groupNode.x;
+              y1 = groupNode.y;
+            }
+          }
+          if (q.kind === 'node' && q.sectionId && hide.has(q.sectionId)) {
+            const groupNode = byId.get(q.sectionId);
+            if (groupNode) {
+              x2 = groupNode.x;
+              y2 = groupNode.y;
+            }
+          }
+        }
+
+        const lineStyle =
+          relType === 'REQUIRES' ? 'solid' : relType === 'RECOMMENDS' ? 'dashed' : 'dotted';
+        const directed = relType !== 'RELATED_TO';
+        const defaultLabel = this.i18n.t(`courseMap.edgeTypes.${relType}`);
+
+        es.push({
+          id,
+          source: f,
+          target: t,
+          x1,
+          y1,
+          x2,
+          y2,
+          kind,
+          relationType: relType,
+          label: label ?? defaultLabel,
+          lineStyle,
+          directed,
+          variant: 'default',
+        });
+      }
     };
+
     for (const u of roadmap.sections) {
-      link(roadmap.courseCohortId, u.id, 'tree');
-      for (const a of u.activities) link(u.id, a.id, 'tree');
+      link(
+        `tree-${roadmap.courseCohortId}-${u.id}`,
+        roadmap.courseCohortId,
+        u.id,
+        'tree',
+        'PART_OF',
+      );
+      for (const a of u.activities) {
+        link(`tree-${u.id}-${a.id}`, u.id, a.id, 'tree', 'PART_OF');
+      }
     }
-    for (const c of roadmap.connections) link(c.nodeOriginId, c.nodeDestinationId, 'prereq');
+
+    for (const c of roadmap.connections) {
+      link(c.id, c.nodeOriginId, c.nodeDestinationId, 'prereq', 'REQUIRES');
+    }
     return es;
   });
 
   readonly selected = computed(() => this.nodes().find(n => n.id === this.selId()) ?? null);
-  /** Roadmap node behind the selection, when a node (not a section or the course) is selected. */
   readonly selectedActivity = computed<Activity | null>(() => {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return null;
     return this.store.sectionById(s.sectionId)?.activities.find(a => a.id === s.id) ?? null;
   });
-  /** Node whose unlock rules are open (HU-13), or null. */
+
+  readonly selectedEdge = computed<E | null>(() => {
+    const id = this.selectedEdgeId();
+    if (!id) return null;
+    return this.edges().find(e => e.id === id) ?? null;
+  });
+
   readonly rulesNodeId = signal<string | null>(null);
   readonly allCollapsed = computed(() => {
     const sections = this.store.sections();
     return !!sections.length && sections.every(u => this.collapsed().includes(u.id));
   });
-  /** Frame that contains the whole graph, in SVG units; `zoom = 1` draws it fitting the canvas. */
+
   readonly frame = computed(() => {
     const ns = this.nodes();
     if (!ns.length) return { minX: 0, minY: 0, w: 900, h: 760 };
@@ -315,9 +464,23 @@ export class CourseMapPageComponent {
     const h = Math.max(Math.max(...ys) - Math.min(...ys) + 340, 760);
     return { minX, minY, w, h };
   });
+
   readonly viewBox = computed(() => {
     const f = this.frame();
     return `${f.minX} ${f.minY} ${f.w} ${f.h}`;
+  });
+
+  readonly minimapViewBox = computed(() => this.viewBox());
+
+  readonly minimapViewport = computed(() => {
+    const f = this.frame();
+    const p = this.pan();
+    const z = this.zoom();
+    const curW = f.w / z;
+    const curH = f.h / z;
+    const curX = f.minX - p.x / z;
+    const curY = f.minY - p.y / z;
+    return { x: curX, y: curY, width: curW, height: curH };
   });
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
@@ -354,30 +517,52 @@ export class CourseMapPageComponent {
     else this.collapsed.set(this.store.sections().map(u => u.id));
   }
 
+  toggleMinimap(): void {
+    this.showMinimap.update(v => !v);
+  }
+
   onDbl(n: N): void {
-    if (n.kind === 'section') this.toggleCollapse(n.id);
+    if (n.kind === 'section') {
+      this.toggleCollapse(n.id);
+    } else if (n.kind === 'node') {
+      this.openEdit();
+    }
   }
 
   select(id: string): void {
     this.selId.set(id);
+    this.selectedEdgeId.set(null);
+    if (id) {
+      const node = this.nodes().find(n => n.id === id);
+      if (node) {
+        this.liveAnnouncement.set(`${node.label} (${node.kind})`);
+      }
+    }
   }
 
-  /** Opens the unlock rules of a node: the same editor as the course content. */
+  selectEdge(id: string): void {
+    this.selectedEdgeId.set(id);
+    this.selId.set('');
+    const edge = this.edges().find(e => e.id === id);
+    if (edge) {
+      this.liveAnnouncement.set(
+        `${edge.source} -> ${edge.label ?? edge.relationType} -> ${edge.target}`,
+      );
+    }
+  }
+
   openRules(nodeId: string): void {
     this.rulesNodeId.set(nodeId);
   }
 
-  /** Saves the rules; the map redraws its edges from the store. On error the editor stays open. */
   onRulesSave(nodeId: string, choice: RulesChoice): void {
     this.store.saveRules(nodeId, choice, () => this.rulesNodeId.set(null));
   }
 
-  /** Name of a node, for the title of its rules. */
   nodeNameOf(nodeId: string): string {
     return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
   }
 
-  /** What the rule of a node can require: the nodes above it in its unit. */
   nodeCandidates(nodeId: string): RuleCandidate[] {
     return nodeRuleCandidates(this.sections(), this.store.connections(), nodeId);
   }
@@ -386,7 +571,6 @@ export class CourseMapPageComponent {
     return prerequisitesOf(this.store.connections(), nodeId);
   }
 
-  /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
   savedRuleOf(nodeId: string): RuleGroup | undefined {
     const node = this.allActivities().find(candidate => candidate.id === nodeId);
     return node ? combinedRuleOf(node) : undefined;
@@ -402,7 +586,7 @@ export class CourseMapPageComponent {
   }
 
   reset(): void {
-    this.zoom.set(CourseMapPageComponent.MIN_ZOOM);
+    this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
   }
 
@@ -419,7 +603,6 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Node assistant of the map toolbar: the unit is chosen in its stepper, outside the units. */
   readonly assistantOpen = signal(false);
   readonly assistantSaving = signal(false);
 
@@ -444,7 +627,6 @@ export class CourseMapPageComponent {
     );
   }
 
-  /** Saves the unit (section) the assistant asked for, then its prerequisites; closes on success. */
   onAssistantSectionSave(result: SectionWizardResult): void {
     this.store.addSection(result.section, result.position, created => {
       if (result.ruleIds.length === 0) {
@@ -457,7 +639,6 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Opens the dialog of the selected node; units and the course have nothing to edit here. */
   openEdit(): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return;
@@ -483,7 +664,6 @@ export class CourseMapPageComponent {
     });
   }
 
-  /** Saves the node dialog; it only closes once the store confirms, so an error keeps the input. */
   onSave(r: EditorResult): void {
     const d = this.dlg();
     if (!d) return;
@@ -500,8 +680,6 @@ export class CourseMapPageComponent {
     const nodeId = d.nodeId;
     const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
     if (!nodeId || !current) return;
-    // Availability travels on its own endpoint (PATCH /nodes/{id}/availability), chained after the
-    // edit like in the course nodes list: the node PUT does not carry it (T-32.2).
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
@@ -521,10 +699,199 @@ export class CourseMapPageComponent {
     this.selId.set('');
   }
 
+  removeSelectedEdge(): void {
+    const edge = this.selectedEdge();
+    if (edge?.kind !== 'prereq') return;
+    this.store.removeConnection(edge.id);
+    this.selectedEdgeId.set(null);
+  }
+
   moveSelected(dir: -1 | 1): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return;
     this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
+  }
+
+  canConnect(sourceId: string, targetId: string): boolean {
+    if (sourceId === targetId) return false;
+    const all = this.nodes();
+    const src = all.find(n => n.id === sourceId);
+    const dst = all.find(n => n.id === targetId);
+    if (!src || !dst) return false;
+    if (src.kind !== 'node' || dst.kind !== 'node') return false;
+    const existing = this.store.connections();
+    if (existing.some(c => c.nodeOriginId === sourceId && c.nodeDestinationId === targetId)) {
+      return false;
+    }
+    if (this.reaches(targetId, sourceId)) {
+      return false;
+    }
+    return true;
+  }
+
+  private reaches(fromId: string, toId: string): boolean {
+    if (fromId === toId) return true;
+    const visited = new Set<string>();
+    const queue = [fromId];
+    visited.add(fromId);
+    const conns = this.store.connections();
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const c of conns) {
+        if (c.nodeOriginId === curr) {
+          if (c.nodeDestinationId === toId) return true;
+          if (!visited.has(c.nodeDestinationId)) {
+            visited.add(c.nodeDestinationId);
+            queue.push(c.nodeDestinationId);
+          }
+        }
+      }
+    }
+    return false;
+  }
+
+  startConnectMode(): void {
+    const cur = this.selected();
+    if (cur?.kind !== 'node') return;
+    this.connectSourceId.set(cur.id);
+    this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
+  }
+
+  cancelConnectMode(): void {
+    this.connectSourceId.set(null);
+  }
+
+  confirmConnect(targetId: string): void {
+    const srcId = this.connectSourceId();
+    if (!srcId) return;
+    if (!this.canConnect(srcId, targetId)) {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+      this.connectSourceId.set(null);
+      return;
+    }
+    this.connectSourceId.set(null);
+    this.store.addConnection(
+      srcId,
+      targetId,
+      () => {
+        this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+      },
+      () => {
+        this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+      },
+    );
+  }
+
+  onNodeClick(n: N): void {
+    if (this.connectSourceId()) {
+      if (this.connectSourceId() === n.id) {
+        this.cancelConnectMode();
+      } else {
+        this.confirmConnect(n.id);
+      }
+      return;
+    }
+    this.select(n.id);
+  }
+
+  cycleNodeEdges(nodeId: string): void {
+    const related = this.edges().filter(e => e.source === nodeId || e.target === nodeId);
+    if (!related.length) return;
+    const curIndex = related.findIndex(e => e.id === this.selectedEdgeId());
+    const nextEdge = related[(curIndex + 1) % related.length];
+    this.selectEdge(nextEdge.id);
+  }
+
+  handleCanvasKey(e: KeyboardEvent): void {
+    if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      this.zoomIn();
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      this.zoomOut();
+    } else if (e.key === '0') {
+      e.preventDefault();
+      this.reset();
+    } else if (e.key === 'Escape') {
+      if (this.connectSourceId()) {
+        this.cancelConnectMode();
+      } else {
+        this.select('');
+        this.selectedEdgeId.set(null);
+      }
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (this.selectedEdgeId()) {
+        this.removeSelectedEdge();
+      } else if (this.selected()?.kind === 'node') {
+        this.removeSelected();
+      }
+    }
+  }
+
+  handleNodeKey(n: N, e: KeyboardEvent): void {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (this.connectSourceId()) {
+        this.confirmConnect(n.id);
+      } else {
+        this.onDbl(n);
+      }
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      this.select(n.id);
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      if (n.kind === 'node') {
+        this.select(n.id);
+        this.startConnectMode();
+      }
+    } else if (e.key === 'e' || e.key === 'E') {
+      e.preventDefault();
+      this.cycleNodeEdges(n.id);
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault();
+      this.navigateSpatial(n, e.key as 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight');
+    }
+  }
+
+  private navigateSpatial(
+    from: N,
+    dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight',
+  ): void {
+    const candidates = this.nodes().filter(n => n.id !== from.id);
+    let best: N | null = null;
+    let bestDist = Infinity;
+
+    for (const c of candidates) {
+      const dx = c.x - from.x;
+      const dy = c.y - from.y;
+      let matches = false;
+      if (dir === 'ArrowUp' && dy < -10) matches = true;
+      if (dir === 'ArrowDown' && dy > 10) matches = true;
+      if (dir === 'ArrowLeft' && dx < -10) matches = true;
+      if (dir === 'ArrowRight' && dx > 10) matches = true;
+
+      if (matches) {
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = c;
+        }
+      }
+    }
+
+    if (best) {
+      this.select(best.id);
+      const el = document.getElementById(`node-elem-${best.id}`);
+      el?.focus();
+    }
   }
 
   startPan(e: PointerEvent): void {
@@ -538,7 +905,6 @@ export class CourseMapPageComponent {
     const dx = e.clientX - this.last.x;
     const dy = e.clientY - this.last.y;
     this.last = { x: e.clientX, y: e.clientY };
-    // `pan` lives in SVG (viewBox) units, so the pointer delta is converted to keep the drag 1:1.
     const p = this.pan();
     const k = this.viewBoxPerScreenPixel();
     this.pan.set({ x: p.x + dx * k, y: p.y + dy * k });
@@ -550,7 +916,6 @@ export class CourseMapPageComponent {
 
   onWheel(e: WheelEvent): void {
     e.preventDefault();
-    // A gentle, pointer-centred zoom: the point under the cursor stays put.
     this.zoomTowards(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY);
   }
 
@@ -562,7 +927,6 @@ export class CourseMapPageComponent {
     this.zoomTowards(1 / 1.25);
   }
 
-  /** Applies a zoom step, clamped to the fit..closest range, keeping a screen point fixed. */
   private zoomTowards(factor: number, screenX?: number, screenY?: number): void {
     const current = this.zoom();
     const next = Math.min(
@@ -588,7 +952,6 @@ export class CourseMapPageComponent {
     this.zoom.set(next);
   }
 
-  /** SVG (viewBox) units the pointer travels per screen pixel, so panning matches the cursor. */
   private viewBoxPerScreenPixel(): number {
     const svg = this.svgRef()?.nativeElement;
     const f = this.frame();

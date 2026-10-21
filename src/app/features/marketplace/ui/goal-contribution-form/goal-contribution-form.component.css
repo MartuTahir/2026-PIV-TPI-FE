@@ -4,6 +4,10 @@
   container-type: inline-size;
 }
 
+:host([hidden]) {
+  display: none;
+}
+
 .contribution {
   display: flex;
   flex-wrap: wrap;

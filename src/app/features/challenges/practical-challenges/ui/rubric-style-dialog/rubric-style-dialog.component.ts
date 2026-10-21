@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericCodeBlock,
-  GenericModal,
+  GenericDrawer,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -33,7 +33,7 @@ interface StyleGroup {
 }
 
 /**
- * Popup that explains what the Style dimension evaluates and lets the professor
+ * Right drawer that explains what the Style dimension evaluates and lets the professor
  * choose which criteria apply. The criteria come in two groups (the usual ones
  * and the optional ones) with a checkbox each. The title, description, points
  * and the bad and good example of every criterion are read from the dictionary
@@ -44,9 +44,8 @@ interface StyleGroup {
  * shows what the scheme uses. While the Style dimension weighs something at
  * least one criterion is required.
  *
- * Presentational: it holds no state of the rubric. A modal is justified because
- * it is a focused explanation with a decision, opened on demand from a dense
- * screen.
+ * Presentational: it holds no state of the rubric. It is a configuration form, so it opens as a
+ * drawer (overlays rule: forms go to a page or a drawer) and keeps the rubric in sight.
  */
 @Component({
   selector: 'app-rubric-style-dialog',
@@ -55,7 +54,7 @@ interface StyleGroup {
     GenericCallout,
     GenericCheckbox,
     GenericCodeBlock,
-    GenericModal,
+    GenericDrawer,
     OverlayFocusDirective,
     TPipe,
   ],

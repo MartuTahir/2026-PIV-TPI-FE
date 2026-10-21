@@ -54,7 +54,7 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(2);
+    expect(element().querySelectorAll('.row-action generic-button').length).toBe(2);
   });
 
   it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {

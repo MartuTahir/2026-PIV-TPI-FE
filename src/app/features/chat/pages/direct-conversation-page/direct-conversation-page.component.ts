@@ -66,8 +66,9 @@ const PRESENCE_OWNER = 'direct-conversation';
       (retry)="reload()"
       (appeal)="appeals.open($event.id)"
       (mutedChange)="setMuted($event)"
-    />
-    <app-chat-appeal-dock #appeals />
+    >
+      <app-chat-appeal-dock #appeals chatComposerTop />
+    </app-direct-conversation-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

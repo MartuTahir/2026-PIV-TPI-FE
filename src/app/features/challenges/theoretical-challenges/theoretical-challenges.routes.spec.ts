@@ -6,13 +6,13 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 const EXPECTED_TITLES: Record<string, string> = {
   bank: 'Banco de preguntas',
   generator: 'Generar preguntas con IA',
   'generator/:cohortId/requests/:requestId': 'Revisar preguntas generadas',
-  'questions/new': 'Nueva pregunta',
   'questions/:itemId/edit': 'Editar pregunta',
   quizzes: 'Mis desafíos teóricos',
   'authoring/:challengeId': 'Mi cuestionario',
@@ -112,5 +112,17 @@ describe('theoretical challenge authorization', () => {
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
     expect(authoring?.canActivate?.length).toBe(1);
+  });
+
+  it('asks before leaving the question editor with unsaved edits (HU59)', () => {
+    const route = THEORETICAL_CHALLENGES_ROUTES.find(
+      candidate => candidate.path === 'questions/:itemId/edit',
+    );
+
+    expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
+  });
+
+  it('HU111 - creates no question outside a course: the new question route is only in the course', () => {
+    expect(THEORETICAL_CHALLENGES_ROUTES.some(route => route.path === 'questions/new')).toBe(false);
   });
 });

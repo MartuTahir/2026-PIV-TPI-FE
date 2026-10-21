@@ -24,7 +24,6 @@ import type { Section } from '../../domain/world-gen/world-types';
         <div class="hover-body">
           <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
-            <generic-badge tone="gold" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
               <generic-badge tone="success" size="sm">
                 {{ 'islandCard.completeShort' | t }}
@@ -187,7 +186,6 @@ export class IslandHoverCardComponent {
     () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
   );
   readonly emoji = input.required<string>();
-  readonly biomeLabel = input.required<string>();
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
