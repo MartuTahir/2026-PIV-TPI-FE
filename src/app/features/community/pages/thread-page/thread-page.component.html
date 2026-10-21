@@ -92,10 +92,9 @@
           <app-vote-buttons
             [score]="postData.score"
             [myVote]="postData.myVote"
-            targetType="post"
-            [targetId]="postData.id"
             [disabled]="postData.status === 'LOCKED' || store.isReadOnly()"
-            (voteChange)="onPostVoteChanged($event)"
+            [isVoting]="isVotingPost()"
+            (vote)="onVotePost($event)"
           />
           <span class="action-item comment-count">
             <generic-icon name="chat" [size]="16" />
@@ -128,6 +127,7 @@
               [class.is-accepted]="answer.isAccepted"
               [class.is-deleted]="answer.isDeleted"
               [attr.id]="'answer-' + answer.id"
+              tabindex="-1"
             >
               <header class="card-header">
                 <div class="author-info">
@@ -174,10 +174,9 @@
                   <app-vote-buttons
                     [score]="answer.score"
                     [myVote]="answer.myVote"
-                    targetType="answer"
-                    [targetId]="answer.id"
                     [disabled]="postData.status === 'LOCKED' || store.isReadOnly()"
-                    (voteChange)="onAnswerVoteChanged(answer.id, $event)"
+                    [isVoting]="isVotingAnswer(answer.id)"
+                    (vote)="onVoteAnswer(answer.id, $event)"
                   />
                 </div>
 

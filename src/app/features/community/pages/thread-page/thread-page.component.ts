@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,13 +21,15 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   PostDetail,
   PostStatus,
   ThreadAnswer,
-  VoteResponse,
+  UserVote,
+  VoteValue,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -39,10 +41,9 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
  */
 @Component({
   selector: 'app-thread-page',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
+    DatePipe,
     RouterLink,
     TPipe,
     GenericAvatar,
@@ -63,6 +64,7 @@ export class ThreadPageComponent implements OnInit {
   readonly store = inject(CommunityStore);
   private readonly communityService = inject(CommunityService);
   private readonly toastService = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
 
   /** Active thread detail. */
@@ -80,11 +82,17 @@ export class ThreadPageComponent implements OnInit {
   /** Error state message. */
   readonly error = signal<string | null>(null);
 
-  /** Bound value for the new answer textarea. */
-  answerText = '';
+  /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
+  readonly answerText = signal('');
 
   /** Validation error for the new answer textarea. */
   readonly answerError = signal('');
+
+  /** Tracks in-flight vote on the main post. */
+  readonly isVotingPost = signal(false);
+
+  /** Tracks in-flight votes on answers by their ID. */
+  readonly votingAnswerIds = signal<Set<string>>(new Set());
 
   /** Current cohort ID resolved from store or route tree. */
   readonly cohortId = computed(
@@ -146,10 +154,10 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /**
-   * Submits a new answer to the thread.
+   * Submits a new answer to the thread and focuses the created element.
    */
   onSubmitAnswer(): void {
-    const content = this.answerText.trim();
+    const content = this.answerText().trim();
     if (!content) {
       this.answerError.set('community.thread.answerRequired');
       return;
@@ -161,13 +169,21 @@ export class ThreadPageComponent implements OnInit {
     this.communityService.createAnswer(this.postId(), content).subscribe({
       next: created => {
         this.answers.update(list => [...list, created]);
-        this.answerText = '';
+        this.answerText.set('');
         this.isSubmitting.set(false);
         this.post.update(p => (p ? { ...p, answersCount: p.answersCount + 1 } : null));
+        setTimeout(() => {
+          const el = document.getElementById(`answer-${created.id}`);
+          el?.focus();
+        });
       },
-      error: () => {
+      error: err => {
         this.isSubmitting.set(false);
-        this.toastService.error('error');
+        const msg =
+          err instanceof ApiError && err.problem.detail
+            ? err.problem.detail
+            : this.i18n.t('community.thread.errors.submitFailed');
+        this.toastService.error(msg);
       },
     });
   }
@@ -181,26 +197,120 @@ export class ThreadPageComponent implements OnInit {
         this.post.set(updatedThread);
         this.answers.set(updatedThread.answers ?? []);
       },
-      error: () => {
-        this.toastService.error('error');
+      error: err => {
+        const msg =
+          err instanceof ApiError && err.problem.detail
+            ? err.problem.detail
+            : this.i18n.t('community.thread.errors.acceptFailed');
+        this.toastService.error(msg);
       },
     });
   }
 
   /**
-   * Synchronizes post score and user vote from VoteButtonsComponent.
+   * Returns whether a vote request is currently in flight for a given answer ID.
    */
-  onPostVoteChanged(res: VoteResponse): void {
-    this.post.update(p => (p ? { ...p, score: res.score, myVote: res.myVote } : null));
+  isVotingAnswer(answerId: string): boolean {
+    return this.votingAnswerIds().has(answerId);
   }
 
   /**
-   * Synchronizes answer score and user vote from VoteButtonsComponent.
+   * Orchestrates voting on the main post with optimistic update and rollback.
    */
-  onAnswerVoteChanged(answerId: string, res: VoteResponse): void {
+  onVotePost(value: VoteValue): void {
+    const post = this.post();
+    if (!post || this.isVotingPost()) {
+      return;
+    }
+
+    const previousScore = post.score;
+    const previousVote = post.myVote;
+
+    const newVote: UserVote = previousVote === value ? 0 : value;
+    const delta = previousVote === value ? -value : previousVote === -value ? 2 * value : value;
+
+    this.post.update(p => (p ? { ...p, score: previousScore + delta, myVote: newVote } : null));
+    this.isVotingPost.set(true);
+
+    this.communityService.votePost(post.id, value).subscribe({
+      next: res => {
+        this.post.update(p => (p ? { ...p, score: res.score, myVote: res.myVote } : null));
+        this.isVotingPost.set(false);
+      },
+      error: err => {
+        this.post.update(p => (p ? { ...p, score: previousScore, myVote: previousVote } : null));
+        this.isVotingPost.set(false);
+        this.toastService.error(this.resolveVoteError(err));
+      },
+    });
+  }
+
+  /**
+   * Orchestrates voting on an answer with optimistic update and rollback.
+   */
+  onVoteAnswer(answerId: string, value: VoteValue): void {
+    const answer = this.answers().find(a => a.id === answerId);
+    if (!answer || this.isVotingAnswer(answerId)) {
+      return;
+    }
+
+    const previousScore = answer.score;
+    const previousVote = answer.myVote;
+
+    const newVote: UserVote = previousVote === value ? 0 : value;
+    const delta = previousVote === value ? -value : previousVote === -value ? 2 * value : value;
+
     this.answers.update(list =>
-      list.map(a => (a.id === answerId ? { ...a, score: res.score, myVote: res.myVote } : a)),
+      list.map(a =>
+        a.id === answerId ? { ...a, score: previousScore + delta, myVote: newVote } : a,
+      ),
     );
+    this.votingAnswerIds.update(ids => new Set(ids).add(answerId));
+
+    this.communityService.voteAnswer(answerId, value).subscribe({
+      next: res => {
+        this.answers.update(list =>
+          list.map(a => (a.id === answerId ? { ...a, score: res.score, myVote: res.myVote } : a)),
+        );
+        this.votingAnswerIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(answerId);
+          return next;
+        });
+      },
+      error: err => {
+        this.answers.update(list =>
+          list.map(a =>
+            a.id === answerId ? { ...a, score: previousScore, myVote: previousVote } : a,
+          ),
+        );
+        this.votingAnswerIds.update(ids => {
+          const next = new Set(ids);
+          next.delete(answerId);
+          return next;
+        });
+        this.toastService.error(this.resolveVoteError(err));
+      },
+    });
+  }
+
+  /**
+   * Resolves a user-facing error message for failed vote operations.
+   */
+  private resolveVoteError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const rawSlug = error.problem.type?.split('/').pop();
+      if (rawSlug === 'self-vote' || error.problem.type?.includes('self-vote')) {
+        return this.i18n.t('community.votes.errors.selfVote');
+      }
+      if (rawSlug === 'invalid-transition' || error.problem.status === 409) {
+        return this.i18n.t('community.votes.errors.locked');
+      }
+      if (error.problem.detail) {
+        return error.problem.detail;
+      }
+    }
+    return this.i18n.t('community.votes.errors.generic');
   }
 
   /**

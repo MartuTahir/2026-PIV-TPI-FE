@@ -16769,7 +16769,12 @@
       "downvote": "Votar en contra",
       "cancelUpvote": "Quitar voto a favor",
       "cancelDownvote": "Quitar voto en contra",
-      "score": "Puntuación de la publicación: {{ score }}"
+      "score": "Puntuación de la publicación: {{ score }}",
+      "errors": {
+        "selfVote": "No podés votar tu propio contenido.",
+        "locked": "Esta publicación está cerrada y no acepta votos.",
+        "generic": "No se pudo registrar tu voto. Intenta de nuevo más tarde."
+      }
     }
   },
   "homeSummary": {

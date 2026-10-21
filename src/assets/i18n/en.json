@@ -16769,7 +16769,12 @@
       "downvote": "Downvote",
       "cancelUpvote": "Remove upvote",
       "cancelDownvote": "Remove downvote",
-      "score": "Post score: {{ score }}"
+      "score": "Post score: {{ score }}",
+      "errors": {
+        "selfVote": "You cannot vote on your own content.",
+        "locked": "This post is locked and does not accept votes.",
+        "generic": "Could not register your vote. Please try again later."
+      }
     }
   },
   "homeSummary": {
