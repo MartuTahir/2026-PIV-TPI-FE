@@ -12,6 +12,7 @@ import { TPipe } from '../../../../core/i18n';
 import { Role } from '../../../../core/models/auth.model';
 import { PAGE_SIZE } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * Public, discreet, collapsed-by-default list of every retired terms version
@@ -22,6 +23,7 @@ import { TermsService } from '../../data-access/terms.service';
   selector: 'app-terms-history',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,

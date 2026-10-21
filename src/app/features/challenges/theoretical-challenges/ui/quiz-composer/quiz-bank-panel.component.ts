@@ -19,6 +19,7 @@ import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { StatementTextPipe } from '../statement-view/statement-view.component';
 import { TheoryQuestionViewComponent } from '../theory-question-view/theory-question-view.component';
 import { QuizBankRow } from './quiz-composer.models';
+import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 
 /**
  * The professor's bank, inside the side drawer of the composer: search as you type, filter by
@@ -28,6 +29,7 @@ import { QuizBankRow } from './quiz-composer.models';
 @Component({
   selector: 'app-quiz-bank-panel',
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
