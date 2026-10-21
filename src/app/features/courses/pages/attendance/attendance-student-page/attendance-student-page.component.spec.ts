@@ -112,16 +112,66 @@ describe('AttendanceStudentPageComponent', () => {
     expect(host().textContent).toContain('Mis faltas');
   });
 
-  it('draws one column per class with present or absent, and the tags of the class', () => {
-    expect(host().textContent).toContain('13/10');
-    expect(host().textContent).toContain('14/10 · Tarde');
+  it('shows only the date, the type and the status of each class', () => {
+    const headers = Array.from(host().querySelectorAll('thead th')).map(th =>
+      th.textContent?.trim(),
+    );
+
+    expect(headers).toEqual(['Fecha', 'Tipo', 'Estado']);
+  });
+
+  it('draws one row per class, the newest first, with present or absent and the tags', () => {
+    const rows = host().querySelectorAll('tbody tr');
+
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('14/10 · Tarde');
+    expect(rows[0].textContent).toContain('Manual');
+    expect(rows[1].textContent).toContain('13/10');
     const cells = host().querySelectorAll('tbody .cell');
-    expect(cells.length).toBe(2);
-    expect(cells[0].textContent).toContain('P');
-    expect(cells[0].textContent).toContain('T');
     // A class without a saved mark is absent, never "unmarked".
-    expect(cells[1].textContent).toContain('A');
-    expect(cells[1].textContent).not.toContain('–');
+    expect(cells[0].textContent).toContain('A');
+    expect(cells[0].textContent).not.toContain('–');
+    expect(cells[1].textContent).toContain('P');
+    expect(cells[1].textContent).toContain('T');
+  });
+
+  it('shows the QR classes with their type, without repeating it next to the date', () => {
+    value.set({
+      ...history,
+      classes: [{ ...history.classes[0], method: 'QR', label: 'QR' }],
+    });
+    fixture.detectChanges();
+    const row = host().querySelector('tbody tr')!;
+
+    expect(row.textContent).toContain('QR');
+    expect(row.textContent).not.toContain('· QR');
+  });
+
+  it('keeps the label the professor wrote on a QR class', () => {
+    value.set({
+      ...history,
+      classes: [{ ...history.classes[0], method: 'QR', label: 'Tarde' }],
+    });
+    fixture.detectChanges();
+
+    expect(host().querySelector('tbody tr')?.textContent).toContain('13/10 · Tarde');
+  });
+
+  it('pages the classes ten at a time', () => {
+    const classes = Array.from({ length: 11 }, (_, index) => ({
+      ...history.classes[0],
+      id: `c${index}`,
+      classDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
+    }));
+    value.set({ ...history, classes, statusByClass: {}, tagsByClass: {} });
+    fixture.detectChanges();
+
+    expect(host().querySelectorAll('tbody tr').length).toBe(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('shows the pagination even when every class fits in one page', () => {
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('lists present, absent and the tags in the legend, without an unmarked state', () => {

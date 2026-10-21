@@ -11263,14 +11263,23 @@
         "observationOf": "Observación de la clase del {{ date }}",
         "alert": "Estás en alerta por faltas",
         "alertObservations": "Observaciones de tus profesores",
-        "me": "Mi asistencia",
         "emptyTitle": "Todavía no hay clases registradas.",
         "emptyBody": "Cuando tus profesores tomen asistencia, vas a ver tus estados acá.",
         "cellAria": "Tu estado en la clase del {{ date }}: {{ status }}",
         "stats": {
           "attendance": "Mi asistencia",
           "absences": "Mis faltas"
-        }
+        },
+        "columns": {
+          "date": "Fecha",
+          "method": "Tipo",
+          "status": "Estado"
+        },
+        "method": {
+          "MANUAL": "Manual",
+          "QR": "QR"
+        },
+        "noun": "clases"
       },
       "settings": {
         "saved": "Cambios guardados. Se aplican a todo el curso.",
