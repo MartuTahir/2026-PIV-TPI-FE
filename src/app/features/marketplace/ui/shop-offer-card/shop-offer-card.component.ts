@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericIcon,
   GenericItemIcon,
   ViewMode,
@@ -20,7 +22,15 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
  */
 @Component({
   selector: 'app-shop-offer-card',
-  imports: [GenericBadge, GenericButton, GenericIcon, GenericItemIcon, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericItemIcon,
+    TPipe,
+  ],
   template: `
     <article
       [class]="'tpi-card tpi-studs tpi-offer-card card tone-' + offer().tone"
@@ -54,7 +64,16 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             }
           </div>
         }
-        <h3 class="tpi-offer-name" [title]="offer().name">{{ offer().name }}</h3>
+        <!-- The name is the way to the offer's detail page: it adds no line to the dense card. -->
+        <h3 class="tpi-offer-name" [title]="offer().name">
+          @if (detailLink(); as link) {
+            <a genericButton variant="link" [routerLink]="link">
+              {{ offer().name }}
+            </a>
+          } @else {
+            {{ offer().name }}
+          }
+        </h3>
         <p class="tpi-offer-effect" [title]="offer().effect">{{ offer().effect }}</p>
 
         <div class="bottom">
@@ -152,6 +171,8 @@ export class ShopOfferCardComponent {
   readonly unavailable = input(false);
   /** The course is archived, so nothing can be bought. */
   readonly courseClosed = input(false);
+  /** Route of the offer's detail page; without it the name is plain text. */
+  readonly detailLink = input<readonly (string | number)[] | null>(null);
   readonly buy = output();
 
   protected readonly isCompact = computed(() => this.compact() && this.view() === 'cards');

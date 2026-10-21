@@ -23,6 +23,8 @@ import {
 import type { GenericTabItem } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { I18nPort } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
@@ -206,6 +208,8 @@ interface OpenVerdict {
                         [appeal]="item"
                         [action]="action"
                         (resolved)="onAppealResolved($event)"
+                        (alreadyResolved)="onAppealAlreadyResolved()"
+                        (noAnswer)="onAppealNoAnswer()"
                         (cancelled)="onResolutionCancelled()"
                         (dirtyChange)="draftDirty.set($event)"
                       />
@@ -490,6 +494,8 @@ interface OpenVerdict {
 })
 export class ProfessorAppealsInboxComponent {
   private readonly appealsService = inject(AppealsService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
   private readonly tabs = viewChild(GenericTabs);
@@ -702,6 +708,24 @@ export class ProfessorAppealsInboxComponent {
   /** The teacher closed the form without sending it. */
   onResolutionCancelled(): void {
     this.closeForm();
+  }
+
+  /**
+   * Somebody resolved this appeal first, or an earlier click of this teacher did and its answer was
+   * lost. The card on screen is stale: the form closes, the queue is read again and the teacher is told.
+   */
+  onAppealAlreadyResolved(): void {
+    this.closeForm();
+    this.refreshAppeals();
+    this.toast.warning(this.i18n.t('chat.appealResolution.errorAlreadyResolved'));
+  }
+
+  /**
+   * The request got no answer in time. The verdict may have been stored, so the queue is read again:
+   * if it was, the card leaves by itself. The form stays open with its rationale so it can be sent again.
+   */
+  onAppealNoAnswer(): void {
+    this.refreshAppeals();
   }
 
   /** Callback when appeal is successfully resolved. */

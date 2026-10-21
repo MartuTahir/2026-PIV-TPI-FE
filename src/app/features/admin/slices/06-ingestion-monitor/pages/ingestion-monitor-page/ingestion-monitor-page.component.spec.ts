@@ -104,8 +104,8 @@ describe('IngestionMonitorPageComponent', () => {
       imports: [IngestionMonitorPageComponent],
       providers: [
         { provide: IngestionMonitorService, useValue: serviceStub },
-        provideSpanishI18n(),
         provideRouter([]),
+        provideSpanishI18n(),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
@@ -449,16 +449,19 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('.view-updated')).toBeNull();
   });
 
-  it('detailView_rendersTheBackLink_toTheSourcesOverview', async () => {
-    // GIVEN / WHEN
+  it('detailView_rendersAppBackLink_pointingAtTheOverview', async () => {
+    // GIVEN
     await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
     openSource();
 
-    // THEN
-    const backLink = element().querySelector<HTMLAnchorElement>('app-back-link a');
-    expect(backLink).not.toBeNull();
-    expect(backLink?.textContent).toContain('Temas');
-    expect(backLink?.getAttribute('href')).toBe('/admin/ingestion');
+    // THEN: a real link to the overview, not the kit one whose href reloaded the whole app
+    expect(element().querySelector('generic-back-link')).toBeNull();
+    const link = element().querySelector('app-back-link a');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('Temas');
+    expect(link?.getAttribute('href')).toBe('/admin/ingestion');
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {

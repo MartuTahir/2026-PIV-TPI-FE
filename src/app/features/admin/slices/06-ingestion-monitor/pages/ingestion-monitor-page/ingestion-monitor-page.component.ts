@@ -15,9 +15,9 @@ import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -84,7 +84,11 @@ function readFine(resource: {
       @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <app-back-link to="/admin/ingestion" [label]="'admin.backoffice.ingestion.topics' | t" />
+          <app-back-link
+            class="back-to-sources"
+            [to]="['/admin/ingestion']"
+            [label]="'admin.backoffice.ingestion.topics' | t"
+          />
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
