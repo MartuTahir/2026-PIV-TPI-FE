@@ -42,10 +42,11 @@ describe('status-tone', () => {
     }
   });
 
-  it('maps each family to a status label tone', () => {
+  it('maps each family to a distinct status label tone, with idle as null', () => {
     expect(statusView('done').labelTone).toBe('success');
     expect(statusView('running').labelTone).toBe('info');
     expect(statusView('attention').labelTone).toBe('warning');
     expect(statusView('failed').labelTone).toBe('danger');
+    expect(statusView('idle').labelTone).toBeNull();
   });
 });

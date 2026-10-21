@@ -73,8 +73,10 @@ export function toUrlPage(pageIndex: number): number {
  * @returns the zero-based page; a missing, non-numeric or lower-than-1 value is the first page
  */
 export function fromUrlPage(raw: string | number | null | undefined): number {
-  const page = typeof raw === 'number' ? raw : Number.parseInt(raw ?? '', 10);
-  return Number.isInteger(page) && page >= 1 ? page - 1 : 0;
+  if (raw === null || raw === undefined) return 0;
+  if (typeof raw === 'string' && raw.trim() === '') return 0;
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  return Number.isInteger(num) && num >= 1 ? num - 1 : 0;
 }
 
 /** Page and size of a paginated list, as signals a screen can bind to `GenericPagination`. */

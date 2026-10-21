@@ -38,7 +38,22 @@ describe('URL page', () => {
   });
 
   it('falls back to the first page for a missing or invalid value', () => {
-    for (const raw of [null, undefined, '', 'abc', '0', '-2', 0, -1, 1.5, Number.NaN]) {
+    for (const raw of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'abc',
+      '3abc',
+      '2.5',
+      '0',
+      '-2',
+      0,
+      -1,
+      1.5,
+      2.5,
+      Number.NaN,
+    ]) {
       expect(fromUrlPage(raw)).toBe(0);
     }
   });

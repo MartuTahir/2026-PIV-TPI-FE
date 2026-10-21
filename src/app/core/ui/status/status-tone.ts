@@ -12,8 +12,8 @@ export interface StatusView {
   readonly appearance: 'soft' | 'outline';
   /** Icon projected inside the badge, so the state is not told by color alone. */
   readonly icon: GenericIconName | null;
-  /** `GenericStatusLabel` tone. */
-  readonly labelTone: GenericStatusTone;
+  /** `GenericStatusLabel` tone, or `null` for `idle` as the kit has no neutral status tone. */
+  readonly labelTone: GenericStatusTone | null;
 }
 
 export const STATUS_VIEW: Readonly<Record<StatusFamily, StatusView>> = {
@@ -21,8 +21,8 @@ export const STATUS_VIEW: Readonly<Record<StatusFamily, StatusView>> = {
   running: { tone: 'primary', appearance: 'soft', icon: 'clock', labelTone: 'info' },
   attention: { tone: 'gold', appearance: 'soft', icon: 'alert', labelTone: 'warning' },
   failed: { tone: 'danger', appearance: 'soft', icon: 'close', labelTone: 'danger' },
-  // The kit has no neutral `GenericStatusLabel` tone yet, so `info` stands in.
-  idle: { tone: 'neutral', appearance: 'outline', icon: null, labelTone: 'info' },
+  // The kit has no neutral `GenericStatusLabel` tone yet, so idle uses null to avoid colliding with running.
+  idle: { tone: 'neutral', appearance: 'outline', icon: null, labelTone: null },
 };
 
 export function statusView(family: StatusFamily): StatusView {

@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { errorOf, focusFirstInvalid } from './index';
 
-function field(touched: boolean, kinds: string[]) {
-  return { touched: () => touched, errors: () => kinds.map(kind => ({ kind })) };
+function field(
+  touched: boolean,
+  kinds: string[],
+): { touched: () => boolean; errors: () => { kind: string }[] } {
+  return {
+    touched: (): boolean => touched,
+    errors: (): { kind: string }[] => kinds.map(kind => ({ kind })),
+  };
 }
 
 const translate = (key: string): string => `t:${key}`;
@@ -34,7 +40,7 @@ describe('focusFirstInvalid', () => {
     document.body.appendChild(host);
 
     focusFirstInvalid(host);
-    await Promise.resolve();
+    await new Promise(resolve => setTimeout(resolve, 50));
 
     expect(document.activeElement?.id).toBe('first');
     host.remove();
@@ -45,10 +51,11 @@ describe('focusFirstInvalid', () => {
     host.innerHTML = '<input id="ok" />';
     document.body.appendChild(host);
 
+    const previousActive = document.activeElement;
     focusFirstInvalid(host);
-    await Promise.resolve();
+    await new Promise(resolve => setTimeout(resolve, 50));
 
-    expect(document.activeElement?.id).not.toBe('ok');
+    expect(document.activeElement).toBe(previousActive);
     host.remove();
   });
 });

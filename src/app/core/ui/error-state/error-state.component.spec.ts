@@ -66,6 +66,18 @@ describe('ErrorStateComponent', () => {
     expect(retryButton()?.querySelector('button')?.disabled).toBe(true);
   });
 
+  it('does not emit retry when clicked while retry is disabled', () => {
+    fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.retryDisabled = true;
+    fixture.detectChanges();
+    host = fixture.nativeElement as HTMLElement;
+
+    retryButton()?.click();
+    retryButton()?.querySelector('button')?.click();
+
+    expect(fixture.componentInstance.retries).toBe(0);
+  });
+
   it('projects the way out and the extra content', () => {
     expect(host.querySelector('a[href="/back"]')?.textContent).toContain('Volver');
     expect(host.querySelector('.reference')?.textContent).toContain('Ref 123');

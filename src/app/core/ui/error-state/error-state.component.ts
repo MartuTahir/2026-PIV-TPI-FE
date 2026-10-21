@@ -43,7 +43,7 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
               variant="ghost"
               size="sm"
               [disabled]="retryDisabled()"
-              (click)="retry.emit()"
+              (click)="!retryDisabled() && retry.emit()"
             >
               {{ label }}
             </generic-button>
@@ -54,21 +54,7 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
       <ng-content />
     </div>
   `,
-  styles: [
-    `
-      .error-state {
-        display: grid;
-        gap: var(--space-3);
-        justify-items: center;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: var(--space-2);
-      }
-    `,
-  ],
+  styleUrl: './error-state.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ErrorStateComponent {
