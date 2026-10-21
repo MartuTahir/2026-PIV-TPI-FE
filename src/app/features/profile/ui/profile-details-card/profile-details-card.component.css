@@ -146,8 +146,7 @@
 }
 
 /* Each fact as wide as its text, with the same gap between all of them; wraps when it runs out of room. */
-.details-rows,
-.social-list {
+.details-rows {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-6);
@@ -155,6 +154,26 @@
 
   /* The profile facts and the networks spread across the whole row, lined up the same way. */
   justify-content: space-between;
+}
+
+/* The networks sit in four equal columns, each one starting at the left of its column. */
+.social-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+@media (width <= 56rem) {
+  .social-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 32rem) {
+  .social-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .visually-hidden {

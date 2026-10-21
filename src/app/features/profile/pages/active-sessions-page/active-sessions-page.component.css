@@ -10,7 +10,7 @@
   margin-bottom: var(--space-5);
 }
 
-generic-back-link {
+app-back-link {
   display: block;
   margin-bottom: var(--space-3);
 }

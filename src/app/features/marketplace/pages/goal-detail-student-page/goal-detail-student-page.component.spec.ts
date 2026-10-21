@@ -112,7 +112,7 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(native().querySelector('.page-title')?.textContent).toContain('Escudo para el parcial');
     expect(text()).toContain('Escudo dorado');
     expect(text()).toContain('3 cargas');
-    expect(text()).toContain('400 de 1000 monedas');
+    expect(text()).toContain('400 de 1.000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
     expect(text()).toContain('quedan 2 horas');
@@ -143,12 +143,20 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('cada alumno aporta 50 monedas, una sola vez');
   });
 
-  it('shows the own contribution, in flight amount and allowance', () => {
+  it('shows the coins in flight in place of the confirmed ones, and the allowance', () => {
     const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
-    expect(stats).toHaveLength(3);
+    expect(stats).toHaveLength(2);
+    expect(stats[0]).toContain('En proceso');
+    expect(stats[0]).toContain('20 monedas');
+    expect(stats[1]).toContain('130 monedas');
+  });
+
+  it('shows the confirmed coins when nothing is in flight', () => {
+    show({ myContribution: { ...baseGoal.myContribution, pendingAmount: 0 } });
+    const stats = Array.from(native().querySelectorAll('generic-stat')).map(s => s.textContent);
+    expect(stats).toHaveLength(2);
+    expect(stats[0]).toContain('Confirmado');
     expect(stats[0]).toContain('50 monedas');
-    expect(stats[1]).toContain('20 monedas');
-    expect(stats[2]).toContain('130 monedas');
   });
 
   it('shows the allowance even without a per-student cap', () => {
@@ -264,7 +272,7 @@ describe('GoalDetailStudentPageComponent', () => {
   it('explains a goal that is being charged', () => {
     show({ status: 'SETTLING', remainingSeconds: 0 });
     expect(text()).toContain('Estamos confirmando el cobro');
-    expect(native().querySelectorAll('generic-stat')).toHaveLength(2);
+    expect(native().querySelectorAll('generic-stat')).toHaveLength(1);
   });
 
   it('shows skeletons while loading', () => {
@@ -355,15 +363,15 @@ describe('GoalDetailStudentPageComponent', () => {
       expect(text()).toContain('Enviando tu aporte');
     });
 
-    it('disables the form while the contribution is in flight and shows the real amount', () => {
+    it('puts the status where the form was while the contribution is in flight', () => {
       show(openGoal);
       type('500');
       submit();
       confirm();
-      const button = native().querySelector<HTMLButtonElement>(
-        'app-goal-contribution-form generic-button button',
+      expect(native().querySelector('app-goal-contribution-form')?.hasAttribute('hidden')).toBe(
+        true,
       );
-      expect(button?.disabled).toBe(true);
+      expect(native().querySelector('app-goal-contribution-status')).not.toBeNull();
 
       contributions[0].next({
         contributionId: 1,
@@ -387,6 +395,29 @@ describe('GoalDetailStudentPageComponent', () => {
         },
       });
       expect(text()).toContain('Aportaste 90 monedas a la meta.');
+    });
+
+    it('moves the focus to the status, and back to the amount field once it is closed', async () => {
+      show(openGoal);
+      type('60');
+      submit();
+      confirm();
+      await fixture.whenStable();
+      expect(document.activeElement?.tagName.toLowerCase()).toBe('app-goal-contribution-status');
+
+      contributions[0].error(new HttpErrorResponse({ status: 400, error: {} }));
+      fixture.detectChanges();
+      const close = Array.from(
+        native().querySelectorAll<HTMLButtonElement>('app-goal-contribution-status button'),
+      ).at(-1);
+      close?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(native().querySelector('app-goal-contribution-form')).not.toBeNull();
+      expect(
+        native().querySelector<HTMLInputElement>('app-goal-contribution-form input')?.value,
+      ).toBe('60');
+      expect(document.activeElement?.closest('app-goal-contribution-form')).not.toBeNull();
     });
 
     it('explains a backend rejection', () => {
@@ -445,7 +476,6 @@ describe('GoalDetailStudentPageComponent', () => {
         confirm();
         expect(formButton()?.disabled).toBe(true);
 
-        formButton()?.click();
         fixture.componentInstance.askConfirmation(60);
         fixture.detectChanges();
         expect(dialog()).toBeNull();
@@ -479,7 +509,7 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(bar?.getAttribute('aria-valuenow')).toBe('40');
     expect(bar?.getAttribute('aria-valuemin')).toBe('0');
     expect(bar?.getAttribute('aria-valuemax')).toBe('100');
-    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1000 monedas (40%)');
+    expect(bar?.getAttribute('aria-valuetext')).toBe('400 de 1.000 monedas (40%)');
     expect(bar?.getAttribute('aria-label')).toBe('Progreso de la meta');
   });
 

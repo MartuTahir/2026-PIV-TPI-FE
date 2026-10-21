@@ -1,6 +1,6 @@
 <section class="page" aria-labelledby="calibration-run-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.runDetail.back' | t" />
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.runDetail.back' | t" />
     <div class="title-row">
       <h2 id="calibration-run-title">{{ 'courses.calibration.runDetail.title' | t }}</h2>
       @if (current()) {
@@ -72,6 +72,20 @@
         <generic-callout tone="warning">
           {{ 'courses.calibration.run.expired' | t }}
         </generic-callout>
+      }
+      @if (recalibrateParams(); as params) {
+        <div class="recalibrate">
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'new']"
+            [queryParams]="params"
+          >
+            {{ 'courses.calibration.wizard.recalibrate' | t }}
+          </a>
+          <span class="hint">{{ 'courses.calibration.wizard.recalibrateHint' | t }}</span>
+        </div>
       }
     </section>
 

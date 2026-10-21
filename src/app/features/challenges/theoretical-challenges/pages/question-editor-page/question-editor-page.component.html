@@ -1,14 +1,6 @@
 <section class="question-editor-container">
   <!-- One line: back, title, version and the delete action. -->
   <header class="editor-header">
-    <a
-      routerLink="/challenges/theoretical/bank"
-      class="back-link"
-      [attr.aria-label]="'theoryBankUi.editor.backToBank' | t"
-      [title]="'theoryBankUi.editor.backToBank' | t"
-    >
-      ←
-    </a>
     <h1 class="page-title">
       @if (isEditMode()) {
         {{ 'theoryBankUi.editor.editTitle' | t }}
@@ -80,11 +72,23 @@
             [error]="fieldErrors()['type'] ?? ''"
           />
         </app-theory-item-form>
+
+        <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
+        <section class="editor-categories" aria-labelledby="editor-categories-title">
+          <h2 id="editor-categories-title" class="editor-categories-title">
+            {{ 'theoryBankUi.categories.editorTitle' | t }}
+          </h2>
+          <app-item-category-picker
+            [categories]="categories()"
+            [label]="'theoryBankUi.categories.pickerLabel' | t"
+            [(selected)]="selectedCategoryIds"
+          />
+        </section>
       </div>
 
       <!-- Form Submission Controls -->
       <footer class="form-actions-footer">
-        <generic-button variant="ghost" size="md" routerLink="/challenges/theoretical/bank">
+        <generic-button variant="ghost" size="md" [routerLink]="bankLink()">
           {{ 'theoryBankUi.editor.cancel' | t }}
         </generic-button>
 

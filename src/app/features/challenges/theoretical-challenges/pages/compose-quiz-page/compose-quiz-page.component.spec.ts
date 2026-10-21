@@ -17,6 +17,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
   TheoryItem,
   TheoryItemImpact,
@@ -33,6 +34,8 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
+/** HU111: the course the challenge is opened from, where new questions of the bank land. */
+const courseCohortId = '22222222-2222-4222-8222-222222222222';
 const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
@@ -99,6 +102,7 @@ describe('ComposeQuizPageComponent', () => {
     requeuedAnswers: 0,
     affectedContents: [],
   };
+  let fetchAll: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -109,6 +113,7 @@ describe('ComposeQuizPageComponent', () => {
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
+    fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -121,14 +126,21 @@ describe('ComposeQuizPageComponent', () => {
         { provide: ContentCatalogService, useValue: { compose, reload } },
         {
           provide: TheoryBankService,
-          useValue: { getItem, createItem, updateItem, previewImpact },
+          useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
         },
         { provide: ActivatedRoute, useValue: route },
+        {
+          provide: ItemCategoryService,
+          useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
+        },
       ],
     }).compileComponents();
-    route.snapshot = { queryParamMap: convertToParamMap({}) };
+    // The roadmap of a course opens the composer with the course in the query (HU111).
+    route.snapshot = { queryParamMap: convertToParamMap({ courseCohortId }) };
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
+    // The roadmap of a course opens the composer with the course in the query (HU111).
+    await router.navigateByUrl(`/challenges/theoretical/quizzes?courseCohortId=${courseCohortId}`);
     fixture = TestBed.createComponent(ComposeQuizPageComponent);
     page = fixture.componentInstance;
     element = fixture.nativeElement as HTMLElement;
@@ -240,7 +252,8 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
     });
 
@@ -813,7 +826,8 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
     });
 
@@ -835,7 +849,8 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
     });
 
@@ -1019,6 +1034,21 @@ describe('ComposeQuizPageComponent', () => {
       page.confirmEditor();
     }
 
+    it('composes with the options chosen when saving, not with one toggled while the impact loads', async () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      await start();
+      editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+      page.onRandomOrderChange(true);
+      pending.next(erratum);
+      pending.complete();
+
+      expect(compose).toHaveBeenCalledTimes(1);
+      expect(compose.mock.calls[0][5]).toBe(false);
+    });
+
     it('asks for the impact of every bank edit before writing anything', async () => {
       await start();
       editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
@@ -1108,12 +1138,13 @@ describe('ComposeQuizPageComponent', () => {
     });
 
     it('without a course in the authoring context the composition carries no course', async () => {
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
       await start();
       page.addItem(firstQuestion);
 
       page.save();
 
-      expect(compose.mock.calls[0][5]).toBeUndefined();
+      expect(compose.mock.calls[0][6]).toBeUndefined();
     });
 
     it('an archived course stops the save before any write and names the question', async () => {
@@ -1229,7 +1260,7 @@ describe('ComposeQuizPageComponent', () => {
       await start();
       page.addItem(firstQuestion);
       page.save();
-      expect(compose.mock.calls[0][5]).toBe('786b5411-3abe-42a7-a49d-f42f64d6d001');
+      expect(compose.mock.calls[0][6]).toBe('786b5411-3abe-42a7-a49d-f42f64d6d001');
 
       route.snapshot = {
         queryParamMap: convertToParamMap({
@@ -1240,14 +1271,14 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
       page.addItem(secondQuestion);
       page.save();
-      expect(compose.mock.calls[1][5]).toBe('99999999-3abe-42a7-a49d-f42f64d6d001');
+      expect(compose.mock.calls[1][6]).toBe('99999999-3abe-42a7-a49d-f42f64d6d001');
 
       route.snapshot = { queryParamMap: convertToParamMap({}) };
       fixture.componentRef.setInput('challengeId', challengeId);
       fixture.detectChanges();
       page.addItem(thirdQuestion);
       page.save();
-      expect(compose.mock.calls[2][5]).toBeUndefined();
+      expect(compose.mock.calls[2][6]).toBeUndefined();
     });
 
     it('takes the course and the way back from the same authoring link, read when saving', async () => {
@@ -1267,7 +1298,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(compose.mock.calls[0][5]).toBe('786b5411-3abe-42a7-a49d-f42f64d6d001');
+      expect(compose.mock.calls[0][6]).toBe('786b5411-3abe-42a7-a49d-f42f64d6d001');
       expect(navigateByUrl).toHaveBeenCalledWith(
         '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
         { state: { createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId } } },
@@ -1320,7 +1351,8 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
       expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
@@ -1336,6 +1368,7 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
+        courseCohortId,
       );
       expect(compose).toHaveBeenCalledWith(
         challengeId,
@@ -1347,8 +1380,25 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
+    });
+
+    it('HU111 - opened without a course, it creates no question and says why', async () => {
+      await router.navigateByUrl('/challenges/theoretical/quizzes');
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      await start();
+      page.addItem(firstQuestion);
+      createOpenAnswer('HTTP no guarda estado.');
+
+      page.save();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toContain('abrí el desafío desde su curso');
     });
 
     it('keeps a question the bank rejected, opens it, and never creates the saved ones twice', async () => {
@@ -1392,7 +1442,8 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
     });
 
@@ -1542,6 +1593,28 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.openDetails().size).toBe(0);
       expect(page.bankOpen()).toBe(false);
     });
+
+    it('HU110 - cancels a bulk category fetch in flight so its questions never land on the next challenge', async () => {
+      const pendingFetchAll = new Subject<TheoryItemSummary[]>();
+      fetchAll.mockReturnValue(pendingFetchAll);
+      await start();
+      page.onCategoryChange('7');
+      TestBed.tick();
+      flushBank([firstQuestion]);
+
+      page.addAllOfFilter();
+      expect(page.addingAll()).toBe(true);
+      expect(pendingFetchAll.observed).toBe(true);
+
+      fixture.componentRef.setInput('challengeId', otherChallengeId);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(pendingFetchAll.observed).toBe(false);
+      expect(page.addingAll()).toBe(false);
+      pendingFetchAll.next([firstQuestion]);
+      expect(page.selected()).toEqual([]);
+    });
   });
 
   describe('navigation (HU74)', () => {
@@ -1559,8 +1632,48 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FORWARD_ONLY',
         'WALKWAY',
-        undefined,
+        false,
+        courseCohortId,
       );
+    });
+  });
+
+  describe('random question order (HU100)', () => {
+    it('composes with the random order when the professor turns it on (CA1)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.onRandomOrderChange(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+        courseCohortId,
+      );
+    });
+
+    it('turns the random order on from the switch in the footer', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      const toggle = element.querySelector<HTMLInputElement>(
+        'app-quiz-score-footer generic-switch input[role="switch"]',
+      );
+      expect(toggle?.checked).toBe(false);
+      toggle?.click();
+      fixture.detectChanges();
+
+      expect(page.randomOrder()).toBe(true);
+      const field = element.querySelector('app-quiz-score-footer .random-order-field');
+      expect(field?.textContent).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
     });
   });
 });

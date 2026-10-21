@@ -2,15 +2,19 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { expect } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { expect, Mock, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import {
   FakeResource,
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { HistoryPage, HistoryRun } from '../../data-access/calibration.models';
+import { llmProblem } from '../../data-access/calibration-error.testing';
+import { ActiveCalibration, HistoryPage, HistoryRun } from '../../data-access/calibration.models';
+import { CourseCalibrationVerificationService } from '../../data-access/calibration-verification-api';
 import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
 import { CalibrationHistoryPageComponent } from './calibration-history-page.component';
 
@@ -30,10 +34,20 @@ describe('CalibrationHistoryPageComponent', () => {
   let page: CalibrationHistoryPageComponent;
   let resource: FakeResource<HistoryPage | undefined>;
   let asked: () => unknown;
+  let active: FakeResource<ActiveCalibration | undefined>;
+  let verification: { reactivate: Mock };
+  let toast: { success: Mock; error: Mock };
 
-  function render(history: HistoryPage | undefined): HTMLElement {
+  function render(history: HistoryPage | undefined, canWrite = true): HTMLElement {
     resource = fakeResource<HistoryPage | undefined>(history);
     asked = (): unknown => undefined;
+    active = fakeResource<ActiveCalibration | undefined>({
+      course_id: 'c1',
+      calibration_run_id: 'run-active',
+      activated_at: '2026-10-18T10:00:00Z',
+    });
+    verification = { reactivate: vi.fn(() => of(active.value())) };
+    toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       imports: [CalibrationHistoryPageComponent],
       providers: [
@@ -46,9 +60,15 @@ describe('CalibrationHistoryPageComponent', () => {
               asked = query;
               return resource;
             },
+            activeResource: (): FakeResource<ActiveCalibration | undefined> => active,
           },
         },
-        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'c1' }) } },
+        { provide: CourseCalibrationVerificationService, useValue: verification },
+        { provide: ToastService, useValue: toast },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(canWrite) },
+        },
       ],
     });
     fixture = TestBed.createComponent(CalibrationHistoryPageComponent);
@@ -119,5 +139,69 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(element.textContent).toContain('courses.calibration.history.loadError');
     element.querySelector<HTMLButtonElement>('generic-empty-state generic-button button')?.click();
     expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('offers to reactivate only an approved run that is not the active one', () => {
+    render({
+      ...PAGE,
+      items: [
+        ...PAGE.items,
+        run('run-active', 'PASSED', { mae_final: 2, max_individual_error: 5 }),
+      ],
+    });
+
+    const reactivatable = page.rows().filter(row => page.canReactivate(row));
+    expect(reactivatable.map(row => row['id'])).toEqual(['run-aaaa1111']);
+  });
+
+  it('a read-only teacher cannot reactivate', () => {
+    render(PAGE, false);
+
+    expect(page.rows().some(row => page.canReactivate(row))).toBe(false);
+  });
+
+  it('reactivates with the reason, then reloads the active calibration and the history', () => {
+    render(PAGE);
+    page.openReactivate(page.rows()[0]);
+
+    page.reactivate('Volvemos a la calibración anterior');
+
+    expect(verification.reactivate).toHaveBeenCalledWith(
+      'c1',
+      'run-aaaa1111',
+      'Volvemos a la calibración anterior',
+      expect.any(String),
+    );
+    expect(toast.success).toHaveBeenCalledWith('courses.calibration.reactivation.done');
+    expect(active.reload).toHaveBeenCalled();
+    expect(resource.reload).toHaveBeenCalled();
+    expect(page.reactivating()).toBeNull();
+  });
+
+  it('explains why a run cannot be reactivated and keeps the panel open', () => {
+    render(PAGE);
+    verification.reactivate.mockReturnValue(
+      throwError(() => llmProblem(409, { code: 'REACTIVATION_PRECONDITION_FAILED' })),
+    );
+    page.openReactivate(page.rows()[0]);
+
+    page.reactivate('Motivo');
+
+    expect(page.reactivateError()).toBe(
+      'courses.calibration.verification.errors.REACTIVATION_PRECONDITION_FAILED',
+    );
+    expect(page.reactivating()).toBe('run-aaaa1111');
+  });
+
+  it('a failure without a known code says it generically', () => {
+    render(PAGE);
+    verification.reactivate.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    page.openReactivate(page.rows()[0]);
+
+    page.reactivate('Motivo');
+
+    expect(page.reactivateError()).toBe('courses.calibration.verification.errors.generic');
   });
 });

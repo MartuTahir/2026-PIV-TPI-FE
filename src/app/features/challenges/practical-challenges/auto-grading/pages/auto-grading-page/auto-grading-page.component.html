@@ -121,7 +121,11 @@
             </generic-button>
           </div>
         </generic-drawer>
-        <app-test-cards-section [testFiles]="testFiles()" />
+        @if (javaTestSelectors()) {
+          <app-test-cards-section [testFiles]="testFiles()" />
+        } @else {
+          <p>{{ 'autoGrading.languageFileTests' | t }}</p>
+        }
       }
     }
   }

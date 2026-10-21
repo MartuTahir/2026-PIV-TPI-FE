@@ -156,8 +156,10 @@ describe('TheoryBankService', () => {
     service.getItem(42).subscribe();
     expect(httpStub.get).toHaveBeenCalledWith('/theoretical-challenge/items/42');
 
-    service.createItem(request).subscribe();
-    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request);
+    service.createItem(request, 'course-1').subscribe();
+    expect(httpStub.post).toHaveBeenCalledWith('/theoretical-challenge/items', request, {
+      params: { cohortId: 'course-1' },
+    });
 
     service.updateItem(42, request).subscribe();
     expect(httpStub.put).toHaveBeenCalledWith(

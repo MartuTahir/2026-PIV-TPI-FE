@@ -78,6 +78,22 @@ describe('sortCohort', () => {
     expect(byExercises[0].studentId).toBe('mas');
   });
 
+  it('then puts first who reached that XP first, to the second; never earned XP goes last', () => {
+    const tied = { xpTotal: 1000, badges: 3, lostLives: 1, completedExercises: 10 };
+    const r = sortCohort([
+      row({ studentId: 'nunca', ...tied, xpReachedAt: null }),
+      row({ studentId: 'tarde', ...tied, xpReachedAt: '2026-10-20T14:03:28.200Z' }),
+      row({ studentId: 'antes', ...tied, xpReachedAt: '2026-10-20T14:03:27.900Z' }),
+    ]);
+    expect(r.map(x => x.studentId)).toEqual(['antes', 'tarde', 'nunca']);
+
+    const sameSecond = sortCohort([
+      row({ studentId: 'a', ...tied, xpReachedAt: '2026-10-20T14:03:27.900Z' }),
+      row({ studentId: 'b', ...tied, xpReachedAt: '2026-10-20T14:03:27.100Z' }),
+    ]);
+    expect(sameSecond.map(x => x.studentId)).toEqual(['a', 'b']);
+  });
+
   it('does not mutate the input array', () => {
     const entry = [row({ xpTotal: 1 }), row({ xpTotal: 2 })];
     const copy = [...entry];
@@ -123,6 +139,18 @@ describe('sortCohort', () => {
         'SCORE',
       );
       expect(r[0].studentId).toBe('less-xp-more-badges');
+    });
+
+    it('breaks a full tie by who reached their XP first too', () => {
+      const tied = { avgScore: 90, badges: 3, lostLives: 1, completedExercises: 10 };
+      const r = sortCohort(
+        [
+          row({ studentId: 'later', ...tied, xpReachedAt: '2026-10-20T14:03:28.000Z' }),
+          row({ studentId: 'earlier', ...tied, xpReachedAt: '2026-10-20T14:00:00.000Z' }),
+        ],
+        'SCORE',
+      );
+      expect(r.map(f => f.studentId)).toEqual(['earlier', 'later']);
     });
   });
 });

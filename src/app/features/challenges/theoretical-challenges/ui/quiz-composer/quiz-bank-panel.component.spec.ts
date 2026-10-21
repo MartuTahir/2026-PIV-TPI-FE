@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { expect, vi } from 'vitest';
+
+import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
@@ -21,6 +24,7 @@ const summary: TheoryItemSummary = {
 const row = (overrides: Partial<QuizBankRow> = {}): QuizBankRow => ({
   summary,
   typeLabel: 'Opción múltiple',
+  categoriesLabel: 'Sin categoría',
   added: false,
   checked: false,
   previewOpen: false,
@@ -46,6 +50,12 @@ describe('QuizBankPanelComponent', () => {
     fixture.componentRef.setInput('rows', [row()]);
     fixture.componentRef.setInput('typeOptions', [{ value: 'ALL', label: 'Todos los tipos' }]);
     fixture.componentRef.setInput('typeValue', 'ALL');
+    fixture.componentRef.setInput('categoryOptions', [
+      { value: 'ALL', label: 'Todas' },
+      { value: 'NONE', label: 'Sin categoría' },
+      { value: '7', label: 'Signals' },
+    ]);
+    fixture.componentRef.setInput('categoryValue', 'ALL');
     fixture.componentRef.setInput('pageSize', 10);
     fixture.componentRef.setInput('total', 1);
     fixture.componentRef.setInput('gradeScale', 100);
@@ -206,5 +216,48 @@ describe('QuizBankPanelComponent', () => {
     set('refreshing', true);
 
     expect(element.querySelector('.bank-results')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('HU110 CA4 - filters the bank by category, with every option and the uncategorized one', () => {
+    const categoryChange = vi.fn();
+    panel.categoryChange.subscribe(categoryChange);
+    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
+
+    expect(selects.length).toBe(2);
+    const categorySelect = selects[1].componentInstance as GenericSelect;
+    expect(categorySelect.options().map(option => option.label)).toEqual([
+      'Todas',
+      'Sin categoría',
+      'Signals',
+    ]);
+    categorySelect.value.set('7');
+
+    expect(categoryChange).toHaveBeenCalledWith('7');
+  });
+
+  it('HU110 CA4 - shows the categories of each question as text', () => {
+    set('rows', [row({ categoriesLabel: 'Signals, Subjects' })]);
+
+    expect(element.querySelector('.bank-row .row-categories')?.textContent).toContain(
+      'Signals, Subjects',
+    );
+  });
+
+  it('HU110 extra - adds every question of the filter only while a category is chosen', () => {
+    const addAll = vi.fn();
+    panel.addAll.subscribe(addAll);
+    expect(buttonByText('Agregar todas las de este filtro')).toBeUndefined();
+
+    set('canAddAll', true);
+    buttonByText('Agregar todas las de este filtro')?.click();
+    expect(addAll).toHaveBeenCalledTimes(1);
+
+    set('addingAll', true);
+    expect(buttonByText('Agregando')?.disabled).toBe(true);
+
+    set('addAllFailed', true);
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'No se pudieron traer las preguntas del filtro',
+    );
   });
 });

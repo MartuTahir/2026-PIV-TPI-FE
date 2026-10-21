@@ -2,6 +2,8 @@ import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
+import { ItemCategorySummary } from './item-category.models';
+
 /**
  * Question types of the theory bank, as the theoretical-challenge service
  * names them (`ItemType`).
@@ -53,6 +55,8 @@ export interface TheoryItemBase {
   authorId: string;
   totalVersions: number;
   createdAt: string;
+  /** HU110: the professor's categories the question is in, by name; empty when it has none. */
+  categories?: ItemCategorySummary[];
 }
 
 /**
@@ -86,6 +90,9 @@ export const BANK_PAGE_SIZE = 5;
 
 /** Questions per page of the bank page: eight rows fit the screen without scrolling. */
 export const BANK_LIST_PAGE_SIZE = 8;
+
+/** Largest page the service serves for the bank (`size` up to 50). */
+export const BANK_MAX_PAGE_SIZE = 50;
 
 /** Longest search text the service accepts for the bank (`q`). */
 export const BANK_SEARCH_MAX_LENGTH = 100;
@@ -418,6 +425,11 @@ export interface TheoryItemRequest {
   recalculationConfirmed?: boolean;
   /** HU48/HU51: why the question changed, travels with the recalculation (optional, max 500). */
   reason?: string;
+  /**
+   * HU110: the categories of a new question. Only the creation reads it: an edit ignores it, and
+   * the categories of an existing question change through their own endpoint, without a version.
+   */
+  categoryIds?: number[];
 }
 
 /** HU48: how the backend classified an edit. Only the backend decides it (CI-17). */
@@ -657,6 +669,12 @@ export const ERROR_CODES: readonly string[] = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  'item.category.name.required',
+  'item.category.name.too_long',
+  'item.category.name_taken',
+  'item.category.limit_reached',
+  'item.category.too_many',
+  'item.category_ids.required',
 ];
 
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);

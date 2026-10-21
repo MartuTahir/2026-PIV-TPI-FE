@@ -5,6 +5,7 @@ import { AuthoringParametersService } from './authoring-parameters.service';
 
 /** Every field that explains itself: the basic ones and each advanced option. */
 export type HelpField =
+  | 'type'
   | 'retries'
   | 'approvalThreshold'
   | 'difficulty'
@@ -31,6 +32,7 @@ export type HelpField =
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
+  type: 'challengeForm.fields.type',
   retries: 'challengeForm.fields.retries',
   approvalThreshold: 'challengeHelp.names.approvalThreshold',
   difficulty: 'challengeForm.fields.difficulty',
@@ -76,8 +78,8 @@ export class FieldHelpService {
   }
 
   /**
-   * The help text cut into steps, one per section ("Qué hace:", "Cuándo:", "Ojo:"): a line break,
-   * or a sentence end followed by a short capitalized label and a colon, starts a new step.
+   * The help text cut into steps, one per idea: a line break, or a sentence end followed by a
+   * short capitalized label and a colon, starts a new step.
    */
   steps(field: HelpField): string[] {
     return this.text(field)

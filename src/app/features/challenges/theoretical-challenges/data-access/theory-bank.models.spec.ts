@@ -135,6 +135,13 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  // HU110: the categories of the bank.
+  'item.category.name.required',
+  'item.category.name.too_long',
+  'item.category.name_taken',
+  'item.category.limit_reached',
+  'item.category.too_many',
+  'item.category_ids.required',
 ];
 
 const i18n = spanishI18n();

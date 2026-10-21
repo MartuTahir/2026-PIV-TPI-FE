@@ -34,6 +34,10 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import {
+  consumeReturnPosition,
+  saveReturnPosition,
+} from '../../data-access/roadmap/return-position';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -186,6 +190,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
+  readonly opening = this.challengeAttempts.opening;
+  /** The tower button waits, except to come back to the attempt this very tower is creating. */
+  isChallengeLocked(nodeId: string): boolean {
+    return this.challengeAttempts.isLocked(nodeId);
+  }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly document = inject(DOCUMENT);
@@ -644,7 +654,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
-  readonly view = signal<View>('free');
+  readonly view = signal<View>(this.theme.cameraView());
 
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
@@ -917,6 +927,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       )
       .then(() => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.setView(this.theme.cameraView());
+        const savedPos = consumeReturnPosition(id, u.id);
+        if (savedPos) {
+          this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);
+        }
         this.loading.set(false);
         this.worldReady.set(true);
       })
@@ -930,14 +945,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     window.location.reload();
   }
 
+  /** Switches to a specific camera view and saves preference. */
+  setCameraView(nextView: View): void {
+    this.setView(nextView);
+  }
+
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
-    this.view.set(this.world3d.toggleView());
+    const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
+    this.view.set(next);
+    this.theme.setCameraView(next);
   }
 
   /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
   protected setView(view: View): void {
-    this.view.set(this.world3d.setView(view));
+    const active = this.world3d.setView ? this.world3d.setView(view) : view;
+    this.view.set(active);
+    this.theme.setCameraView(active);
   }
 
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
@@ -960,11 +984,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (e.key === 'Escape') this.closeTalk();
       return;
     }
-    // Escape closes the topmost layer first: talk, then the inventory panel,
-    // then the shop. Guarded by state (not `return` unconditionally) so a
-    // closed layer falls through to the next one instead of swallowing the key.
+    // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
+    // layer and the HUD), then the inventory panel, contents, challenge, reading. Guarded by state
+    // (not `return` unconditionally) so a closed layer falls through to the next one instead of
+    // swallowing the key.
+    if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
+      return;
+    }
     if (e.key === 'Escape' && this.inventoryOpen()) {
       this.closeInventory();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.contentsOpen()) {
+      this.contentsOpen.set(false);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.challenge()) {
+      this.challenge.set(null);
       e.preventDefault();
       return;
     }
@@ -977,6 +1017,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Enter with the market ahead opens the shop interior, whatever HUD panel sits behind it
+    // (the contents panel stays open by default); the shop overlays it.
+    if (
+      e.key === 'Enter' &&
+      !onControl &&
+      !this.inShop() &&
+      this.nearMarket() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.enterShop();
       return;
     }
     // Same for the challenge panel: Esc leaves it, and so does Enter unless a control inside it
@@ -1005,11 +1059,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const hasModifier = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
       const camView = CAMERA_KEYS[e.code];
       if (camView && !this.inShop() && !this.reading() && !this.challenge() && !hasModifier) {
-        this.setView(camView);
+        this.setCameraView(camView);
       } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
         this.toggleEffects();
       } else if (
-        (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+        (e.key === 'e' || e.key === 'E') &&
         !this.inShop() &&
         this.nearMarket() &&
         !this.reading() &&
@@ -1017,9 +1071,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ) {
         e.preventDefault();
         this.enterShop();
-      } else if (e.key === 'Escape' && this.inShop()) {
-        e.preventDefault();
-        this.closeShop();
       }
     }
     // Last, so Enter keeps its world actions (Market) and only leaves the unit's node list when
@@ -1360,6 +1411,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
       activity.challengeId
     ) {
+      // Real challenge: save the character pose before opening the attempt so
+      // returning to the island places the student back at this tower.
+      const pose = this.world3d.characterPose?.();
+      if (pose) {
+        saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+      }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
       this.challengeAttempts.open({

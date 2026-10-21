@@ -60,6 +60,7 @@ export class ContentCatalogService {
    * @param presentationMode how the student sees it (HU74)
    * @param navigation whether the student can go back to answered questions (HU74)
    * @param levelKind the shape of the arcade level (HU74)
+   * @param shuffleQuestions whether each attempt draws its own question order (HU100)
    * @param courseCohortId HU51: the course cohort of the authoring context, if any
    * @returns the created content
    */
@@ -69,6 +70,7 @@ export class ContentCatalogService {
     presentationMode: PresentationMode = 'CLASSIC',
     navigation: NavigationMode = 'FREE',
     levelKind: LevelKind = 'WALKWAY',
+    shuffleQuestions = false,
     courseCohortId?: string,
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
@@ -77,6 +79,7 @@ export class ContentCatalogService {
       presentationMode,
       navigation,
       levelKind,
+      shuffleQuestions,
       // HU51: the course the challenge is published in; the backend validates it with Cursos.
       ...(courseCohortId ? { courseCohortId } : {}),
     };
