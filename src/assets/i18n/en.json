@@ -15646,6 +15646,7 @@
         "yamlInvalid": "Fix the grading.yml file to try.",
         "noCards": "Add at least one test to try.",
         "cardErrors": "Fix the errors of the tests to try.",
+        "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
         "noTarget": "The challenge has no model solution yet."
       },
       "status": {

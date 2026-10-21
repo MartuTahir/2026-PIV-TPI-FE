@@ -63,7 +63,13 @@ export type DryRunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed' 
  * Why the dry-run button is disabled, as a code the UI translates.
  */
 export type DryRunDisabledReason =
-  'noProfile' | 'yamlInvalid' | 'noCards' | 'cardErrors' | 'noTarget' | 'inFlight';
+  | 'noProfile'
+  | 'yamlInvalid'
+  | 'noCards'
+  | 'cardErrors'
+  | 'sandboxInvalid'
+  | 'noTarget'
+  | 'inFlight';
 
 /**
  * State of the dry-run of the current form.
@@ -101,6 +107,8 @@ export interface DryRunDependencies {
   readonly yamlInvalid: Signal<boolean>;
   readonly cards: Signal<TestCard[]>;
   readonly cardErrors: Signal<CardErrorsByUid>;
+  /** The last Sandbox validation (HU-8.3-T9) answered `invalid`. */
+  readonly sandboxInvalid: Signal<boolean>;
   /** Challenge being edited, used to resolve the model solution (`DRY_RUN_TARGET`). */
   readonly challengeId: Signal<string | null>;
 }
@@ -145,6 +153,9 @@ export function withDryRun(deps: DryRunDependencies) {
         }
         if (Object.values(deps.cardErrors()).some(errors => Object.keys(errors).length > 0)) {
           return 'cardErrors';
+        }
+        if (deps.sandboxInvalid()) {
+          return 'sandboxInvalid';
         }
         const challengeId = deps.challengeId();
         return challengeId !== null && target(challengeId) !== null ? null : 'noTarget';

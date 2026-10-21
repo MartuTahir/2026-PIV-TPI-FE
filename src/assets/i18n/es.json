@@ -15646,6 +15646,7 @@
         "yamlInvalid": "Corregí el archivo grading.yml para probar.",
         "noCards": "Agregá al menos una prueba para probar.",
         "cardErrors": "Corregí los errores de las pruebas para probar.",
+        "sandboxInvalid": "Corregí los errores que marcó la validación del Sandbox para probar.",
         "noTarget": "Falta la solución modelo del desafío."
       },
       "status": {

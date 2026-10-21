@@ -177,6 +177,15 @@ describe('DryRunSectionComponent', () => {
     expect(host.textContent).not.toContain('Falta la solución modelo');
   });
 
+  it('showsACardErrorBeforeTheSandboxRejection', () => {
+    disabledReason.set('sandboxInvalid');
+    cards.set([{ ...CARD, className: '' }]);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Corregí los errores de las pruebas');
+    expect(host.textContent).not.toContain('validación del Sandbox');
+  });
+
   it('keepsTheStoreReasonWhenItComesFirst', () => {
     disabledReason.set('noProfile');
     cards.set([{ ...CARD, className: '' }]);

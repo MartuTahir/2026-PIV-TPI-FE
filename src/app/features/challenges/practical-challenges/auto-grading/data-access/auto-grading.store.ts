@@ -444,6 +444,8 @@ export const AutoGradingStore = signalStore(
       yamlInvalid: store.yamlInvalid,
       cards: store.cards,
       cardErrors: store.cardErrors,
+      // Same rule as saving: the last Sandbox answer blocks while it is `invalid`.
+      sandboxInvalid: computed(() => store.validation().status === 'invalid'),
       challengeId: store._challengeId,
     }),
   ),

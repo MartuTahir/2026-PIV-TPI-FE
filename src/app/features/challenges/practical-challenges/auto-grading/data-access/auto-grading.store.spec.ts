@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injector, ResourceStatus, computed, signal, untracked } from '@angular/core';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -863,6 +863,33 @@ limits:
       wired.setPoints([100]);
 
       expect(wired.dryRunDisabledReason()).toBe('noTarget');
+    });
+
+    it('doesNotStartWhileTheSandboxRejectsTheConfig', () => {
+      const pointsSum = {
+        errors: [
+          {
+            field: 'suites',
+            code: 'VALIDATION_INVALID_VALUE',
+            params: { rule: 'POINTS_SUM', expected: 100, actual: 90 },
+          },
+        ],
+      };
+      const post = vi.fn((endpoint: string) =>
+        endpoint.endsWith('/grading/config/validate')
+          ? throwError(() => new HttpErrorResponse({ status: 422, error: pointsSum }))
+          : of({ dry_run_id: 'run-1', status: 'QUEUED', config_sha256: 'hash' }),
+      );
+      const wired = storeWithATarget(post);
+      wired.loadProfiles();
+      wired.setChallengeId('challenge-1');
+      wired.applyGradingYaml(ONE_SUITE_YAML);
+      expect(wired.canStartDryRun()).toBe(true);
+
+      wired.validateGradingYaml();
+
+      expect(wired.validation().status).toBe('invalid');
+      expect(wired.dryRunDisabledReason()).toBe('sandboxInvalid');
     });
   });
 });

@@ -126,6 +126,7 @@ describe('DryRunPanelComponent', () => {
     ['yamlInvalid', 'Corregí el archivo grading.yml'],
     ['noCards', 'Agregá al menos una prueba'],
     ['cardErrors', 'Corregí los errores de las pruebas'],
+    ['sandboxInvalid', 'Corregí los errores que marcó la validación'],
     ['noTarget', 'Falta la solución modelo del desafío.'],
   ])('disablesTheButtonAndShowsTheReasonAsText (%s)', (reason, expected) => {
     render({ disabledReason: reason });

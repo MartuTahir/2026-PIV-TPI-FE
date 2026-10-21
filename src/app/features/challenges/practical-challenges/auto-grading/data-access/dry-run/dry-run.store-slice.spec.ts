@@ -82,6 +82,7 @@ describe('withDryRun (without TestBed)', () => {
     yamlInvalid: signal(false),
     cards: signal<TestCard[]>([CARD]),
     cardErrors: signal<CardErrorsByUid>({}),
+    sandboxInvalid: signal(false),
     challengeId: signal<string | null>('challenge-1'),
   };
   const HostStore = signalStore(withDryRun(deps));
@@ -122,6 +123,7 @@ describe('withDryRun (without TestBed)', () => {
     deps.yamlInvalid.set(false);
     deps.cards.set([CARD]);
     deps.cardErrors.set({});
+    deps.sandboxInvalid.set(false);
     deps.challengeId.set('challenge-1');
     target = TARGET;
     service = new FakeDryRunService();
@@ -173,6 +175,26 @@ describe('withDryRun (without TestBed)', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(service.start).not.toHaveBeenCalled();
     expect(store.dryRun().phase).toBe('idle');
+  });
+
+  it('startDoesNotSendWhileTheSandboxRejectsTheConfig', async () => {
+    deps.sandboxInvalid.set(true);
+    store.start();
+
+    expect(store.dryRunDisabledReason()).toBe('sandboxInvalid');
+    expect(store.canStartDryRun()).toBe(false);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(service.start).not.toHaveBeenCalled();
+
+    deps.sandboxInvalid.set(false);
+    expect(store.dryRunDisabledReason()).toBeNull();
+  });
+
+  it('localCardErrorsComeBeforeTheSandboxRejection', () => {
+    deps.sandboxInvalid.set(true);
+    deps.cardErrors.set({ 'uid-1': { points: 'required' } });
+
+    expect(store.dryRunDisabledReason()).toBe('cardErrors');
   });
 
   it('startDoesNotSendWithoutATarget', async () => {

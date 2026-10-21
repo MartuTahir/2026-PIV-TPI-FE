@@ -44,7 +44,8 @@ export class DryRunSectionComponent {
   /** The store reason, with the class and methods errors in the place of the card errors. */
   readonly disabledReason = computed((): DryRunDisabledReason | null => {
     const reason = this.store.dryRunDisabledReason();
-    return (reason === null || reason === 'noTarget') && this.hasClassMethodsErrors()
+    return (reason === null || reason === 'sandboxInvalid' || reason === 'noTarget') &&
+      this.hasClassMethodsErrors()
       ? 'cardErrors'
       : reason;
   });
