@@ -12,7 +12,13 @@ import { Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericConfirmModal, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
