@@ -67,6 +67,7 @@ describe('AdminAuditTableComponent', () => {
         action: 'Cambio de parámetro',
         actionCode: 'PARAMETER_CHANGED',
         resource: 'PAR-13',
+        resourceKey: '',
         source: 'Backoffice',
         change: '',
         hasChange: false,
@@ -339,8 +340,10 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     const element = render([created]);
 
     // THEN: nothing existed to change, so the row does not count changed fields
-    expect(fixture.componentInstance.rows()[0]['change']).toBe('Nuevo registro: 9 campos');
-    expect(element.querySelector('.change')?.textContent?.trim()).toBe('Nuevo registro: 9 campos');
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Campos del nuevo registro: 9');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe(
+      'Campos del nuevo registro: 9',
+    );
   });
 
   it('removal_namesTheRemovalInsteadOfAnEmptyArrow', () => {
@@ -368,6 +371,45 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
 
     // THEN
     expect(fixture.componentInstance.rows()[0]['change']).toBe('Campos que cambiaron: 1');
+  });
+
+  it('removedObject_countsItsRemovedFieldsInsteadOfOneChange', () => {
+    // GIVEN an object value that was there and is gone
+    const removed: AuditEntry = {
+      ...change,
+      oldValue: { initialLives: 3, maxLives: 5 },
+      newValue: null,
+    };
+
+    // WHEN
+    const element = render([removed]);
+
+    // THEN
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('Campos quitados: 2');
+  });
+
+  it('entryTitledByItsName_showsItsKeyBesideTheName', () => {
+    // GIVEN an entry with a name (summaryLabel) and a key (entityKey)
+    const named: AuditEntry = { ...change };
+
+    // WHEN
+    const element = render([named]);
+
+    // THEN: the key the "Recurso" filter and the CSV use is on screen too
+    expect(fixture.componentInstance.rows()[0]['resourceKey']).toBe('PAR-13');
+    expect(element.querySelector('.cell-title')?.textContent?.trim()).toBe('Intentos por desafío');
+    expect(subLines(fixture)).toContain('PAR-13');
+  });
+
+  it('entryWithoutAMoment_showsTheMissingValueInsteadOfAnEmptyCell', () => {
+    // GIVEN an entry the backend sent without occurred_at
+    const undated: AuditEntry = { ...entry, occurredAt: '' };
+
+    // WHEN
+    render([undated]);
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['occurredAt']).toBe(MISSING_VALUE);
   });
 
   it('nullFieldPresenceChange_countsOneChangedFieldInEitherDirection', () => {

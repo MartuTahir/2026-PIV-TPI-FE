@@ -5,6 +5,8 @@
   gap: var(--space-1);
 }
 
+/* Compact JSON has no spaces to break at: every column wraps it, so a long value never pushes
+   the drawer sideways. */
 .value {
   overflow-wrap: anywhere;
 }

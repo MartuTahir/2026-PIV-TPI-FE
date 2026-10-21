@@ -20,6 +20,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -35,15 +36,17 @@ import {
 import { AdminAuditService } from '../../data-access/admin-audit.service';
 import {
   AUDIT_CSV_COLUMNS,
+  MISSING_VALUE,
   personIdsOf,
+  resourceKeyOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
 import { eventLabelKey } from '../../data-access/audit-event-types';
-import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
+import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
@@ -91,6 +94,7 @@ export class AdminAuditPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -143,7 +147,10 @@ export class AdminAuditPageComponent {
     return name !== '' ? name : (entry?.entityKey?.trim() ?? '');
   });
 
-  /** Drawer subtitle: the event by its name and the moment, in the SYS-03 format. */
+  /**
+   * Drawer subtitle: the key of what changed when the title is its name (`PAR-13`), the event by
+   * its name and the moment, in the SYS-03 format.
+   */
   readonly openChangeSubtitle = computed(() => {
     this.i18n.lang();
     const entry = this.openChange();
@@ -151,8 +158,9 @@ export class AdminAuditPageComponent {
       return '';
     }
     const labelKey = eventLabelKey(entry.eventType);
-    const event = labelKey ? this.i18n.t(labelKey) : entry.eventType;
-    return `${event} · ${this.format.dateTime(entry.occurredAt)}`;
+    const event = labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
+    const moment = this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
+    return [resourceKeyOf(entry), event, moment].filter(part => part !== '').join(' · ');
   });
 
   showChange(eventId: string): void {
@@ -229,8 +237,10 @@ export class AdminAuditPageComponent {
 
   /**
    * Downloads every record that matches the applied filters, not only the
-   * page on screen, as JSON (the records as the front reads them, with
-   * camelCase keys) or CSV (the table columns plus the trace and the payload).
+   * page on screen, as JSON (the records as the front reads them: camelCase
+   * field names, with `payload`, `oldValue` and `newValue` keeping their keys
+   * as stored) or CSV ({@link AUDIT_CSV_COLUMNS}: who, what, the full trace,
+   * Antes, Después and the payload, with the hour in the SYS-02 zone).
    */
   exportHistory(format: AuditExportFormat): void {
     if (this.exporting() || this.exportDisabled()) {
@@ -296,7 +306,10 @@ export class AdminAuditPageComponent {
       names: this.personNames(),
       unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
     };
-    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale, naming));
+    const { timeZone } = this.systemSettings.settings();
+    const rows = result.entries.map(entry =>
+      toAuditExportRow(entry, this.locale, naming, timeZone),
+    );
     this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
   }
 }

@@ -28,8 +28,10 @@ import {
   createdFieldCount,
   hasChange,
   isCreation,
+  isRemoval,
+  removedFieldCount,
 } from '../../data-access/audit-diff.view';
-import { personLabel, resourceOf } from '../../data-access/audit-entry.view';
+import { personLabel, resourceKeyOf, resourceOf } from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
   auditSourceLabelKey,
@@ -94,6 +96,9 @@ const TRACE_PREVIEW_LENGTH = 8;
         <ng-template genericTableCell="resource" let-row>
           <div class="cell-line">
             <span class="cell-title">{{ row.resource }}</span>
+            @if (row.resourceKey) {
+              <span class="cell-sub">{{ row.resourceKey }}</span>
+            }
             @if (row.change) {
               <span class="cell-sub change">{{ row.change }}</span>
             } @else {
@@ -282,7 +287,8 @@ export class AdminAuditTableComponent {
   /**
    * One row per entry with the visible text of every cell; `actionCode` keeps the badge tone.
    * The resource is the current name of the entity when the backend sends it (`summaryLabel`),
-   * and `change` is the short form of its before/after (`3 → 5`).
+   * followed by its key (`resourceKey`), and `change` is the short form of its before/after
+   * (`3 → 5`).
    */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
@@ -293,7 +299,7 @@ export class AdminAuditTableComponent {
     const names = this.names();
     return this.entries().map(entry => ({
       eventId: entry.eventId,
-      occurredAt: this.format.dateTime(entry.occurredAt),
+      occurredAt: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
         : personLabel(entry.actorId, names, naming),
@@ -301,6 +307,7 @@ export class AdminAuditTableComponent {
       action: this.named(eventLabelKey(entry.eventType), entry.eventType),
       actionCode: entry.eventType,
       resource: this.resourceName(entry, names, naming),
+      resourceKey: resourceKeyOf(entry),
       source: this.named(auditSourceLabelKey(entry.source), entry.source),
       change: this.changeText(entry),
       hasChange: hasChange(entry),
@@ -356,9 +363,10 @@ export class AdminAuditTableComponent {
   }
 
   /**
-   * `3 → 5`, `Nuevo: 5`, `Quitado: 3`, `Nuevo registro: 9 campos` (a created object) or
-   * `Campos que cambiaron: 2`; empty for an entry without a
-   * comparison. A removal is named in words, as the drawer does, so the row never ends in `3 →`.
+   * `3 → 5`, `Nuevo: 5`, `Quitado: 3`, `Campos del nuevo registro: 9` (a created object),
+   * `Campos quitados: 9` (a removed object) or `Campos que cambiaron: 2`; empty for an entry
+   * without a comparison. A removal is named in words, as the drawer does, so the row never ends
+   * in `3 →`.
    */
   private changeText(entry: AuditEntry): string {
     if (!hasChange(entry)) {
@@ -368,6 +376,9 @@ export class AdminAuditTableComponent {
     if (summary === null && isCreation(entry)) {
       // A new object did not change any field: it starts with them.
       return this.i18n.t(`${TABLE_KEYS}.createdFields`, { count: createdFieldCount(entry) });
+    }
+    if (summary === null && isRemoval(entry)) {
+      return this.i18n.t(`${TABLE_KEYS}.removedFields`, { count: removedFieldCount(entry) });
     }
     if (summary === null) {
       return this.i18n.t(`${TABLE_KEYS}.changedFields`, { count: changedFieldCount(entry) });

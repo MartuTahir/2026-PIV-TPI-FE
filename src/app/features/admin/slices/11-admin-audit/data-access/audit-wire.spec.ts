@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AuditEntryWire } from './admin-audit.models';
-import { toAuditEntry, toAuditPage } from './audit-wire';
+import { UNIDENTIFIED_ENTRY_PREFIX, toAuditEntry, toAuditPage } from './audit-wire';
 
 describe('audit wire mapping (S3-17)', () => {
   it('toAuditEntry_everyWireField_mapsItToItsFrontName', () => {
@@ -140,5 +140,33 @@ describe('audit wire mapping (S3-17)', () => {
 
     // THEN
     expect(page.items?.map(entry => entry.eventId)).toEqual(['evt-1']);
+  });
+
+  it('toAuditPage_entryWithoutIdTypeOrMoment_isKeptWithARowIdAndEmptyTexts', () => {
+    // GIVEN what the backend mapper sends when those columns are null, and an entry with them
+    const body = {
+      items: [
+        {
+          event_id: '0d8f3a52-1c1e-4b7a-9f00-2a6f1c9e4b11',
+          event_type: 'PARAMETER_CHANGED',
+          occurred_at: '2026-10-20T17:30:00Z',
+        },
+        { event_id: null, event_type: null, occurred_at: null, entity_key: 'PAR-13' },
+      ],
+    };
+
+    // WHEN
+    const page = toAuditPage(body);
+
+    // THEN: an audit trail never drops an entry; it gets an id of its position on the page
+    expect(page.items?.[1]).toEqual(
+      expect.objectContaining({
+        eventId: `${UNIDENTIFIED_ENTRY_PREFIX}1`,
+        eventType: '',
+        occurredAt: '',
+        entityKey: 'PAR-13',
+      }),
+    );
+    expect(page.items?.[0].eventId).toBe('0d8f3a52-1c1e-4b7a-9f00-2a6f1c9e4b11');
   });
 });

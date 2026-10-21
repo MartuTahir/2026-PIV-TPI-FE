@@ -126,6 +126,42 @@ describe('AuditDiffComponent (S3-15)', () => {
     expect(cells(element)).toEqual([['a', '—', '—, Cambió']]);
   });
 
+  it('removedObject_listsEveryFieldAsRemovedAndChanged', () => {
+    // GIVEN an object value that was there and is gone
+
+    // WHEN
+    const element = render({ initialLives: 3, maxLives: 5 }, null);
+
+    // THEN
+    expect(headers(element)).toEqual(['Campo', 'Antes', 'Después']);
+    expect(cells(element)).toEqual([
+      ['initialLives', '3', '— (quitado), Cambió'],
+      ['maxLives', '5', '— (quitado), Cambió'],
+    ]);
+  });
+
+  it('typeChange_showsTheQuotesThatTellTheValuesApart', () => {
+    // GIVEN 3 against "3"
+
+    // WHEN
+    const element = render(3, '3');
+
+    // THEN
+    expect(cells(element)).toEqual([['3', '"3", Cambió']]);
+  });
+
+  it('objectChange_everyColumnHoldsItsValueInAWrappingSpan', () => {
+    // GIVEN a long compact JSON, which has no spaces to break at
+    const before = { rules: { min: 1, max: 10, allowed: ['recursion', 'iteration', 'arrays'] } };
+
+    // WHEN
+    const element = render(before, { rules: null });
+
+    // THEN: Campo, Antes and Después wrap it, not only Después
+    const firstRow = element.querySelector('tbody tr');
+    expect(firstRow?.querySelectorAll('td .value').length).toBe(3);
+  });
+
   it('withoutSubject_usesTheGenericCaption', () => {
     // GIVEN no name for what changed
 

@@ -7,17 +7,11 @@ export const AUDIT_EXPORT_PAGE_SIZE = 100;
 /** Most records one export downloads, so a broad filter cannot flood the browser. */
 export const MAX_EXPORT_ROWS = 1000;
 
-/** Kind of entity an entry is about, as the backend names it (`AuditEntityTypes`, BE #215). */
-export const AUDIT_ENTITY_TYPES = {
-  globalParameter: 'GLOBAL_PARAMETER',
-  parameterDefinition: 'PARAMETER_DEFINITION',
-  systemSetting: 'SYSTEM_SETTING',
-} as const;
-
 /**
  * One record of the administrative audit history, as returned by the
- * Backoffice from its own history (FX-03). Only `eventId`, `eventType` and
- * `occurredAt` are always present.
+ * Backoffice from its own history (FX-03). `eventId`, `eventType` and
+ * `occurredAt` are always set: an entry the backend sent without them gets a
+ * row id from its position and empty texts (`toAuditEntry`).
  *
  * `payload`, `oldValue` and `newValue` are data, not wire fields: their keys arrive exactly as
  * the backend stored them (`param_key`, `initialLives`...) and are never renamed (S3-17).
@@ -32,7 +26,7 @@ export interface AuditEntry {
   role?: string | null;
   source?: string | null;
   payload?: Record<string, unknown> | null;
-  /** Kind of entity, one of {@link AUDIT_ENTITY_TYPES}; null when the backend predates S3-13. */
+  /** Kind of entity (`AuditEntityTypes` of BE #215, e.g. `GLOBAL_PARAMETER`); null before S3-13. */
   entityType?: string | null;
   /** Readable key of the entity (e.g. `PAR-13`), never a UUID. */
   entityKey?: string | null;
@@ -59,9 +53,10 @@ export interface AuditPage {
  * {@link toAuditEntry} maps the wire names explicitly instead.
  */
 export interface AuditEntryWire {
-  event_id: string;
-  event_type: string;
-  occurred_at: string;
+  /** The backend mapper may leave these three null; `toAuditEntry` gives them a value. */
+  event_id?: string | null;
+  event_type?: string | null;
+  occurred_at?: string | null;
   correlation_id?: string | null;
   actor_id?: string | null;
   role?: string | null;
