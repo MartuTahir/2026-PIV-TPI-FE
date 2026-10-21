@@ -10187,7 +10187,8 @@
         "export": "Error exporting participants to CSV.",
         "template": "Couldn't generate the CSV template.",
         "import": "Error importing the CSV file.",
-        "reactivate": "Could not reactivate participant."
+        "reactivate": "Could not reactivate participant.",
+        "reloadWarning": "Could not refresh the participants list. Displayed data might be outdated."
       },
       "toasts": {
         "withdrawn": "Participant withdrawn successfully.",
@@ -10201,7 +10202,9 @@
       },
       "reactivateTitle": "Reactivate participant",
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
-      "confirmReactivate": "Confirm reactivation"
+      "confirmReactivate": "Confirm reactivation",
+      "cancelReactivate": "Cancel",
+      "retryReload": "Retry"
     },
     "participantsTable": {
       "aria": "Participants roster",

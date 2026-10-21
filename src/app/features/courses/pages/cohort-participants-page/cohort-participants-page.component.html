@@ -168,6 +168,17 @@
       </generic-callout>
     }
 
+    @if (hasReloadError()) {
+      <generic-callout tone="danger">
+        <div class="alert-row">
+          <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
+          <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
+            {{ 'courses.participants.retryReload' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    }
+
     @if (isLoading() && paginatedParticipants().length === 0) {
       <div class="loading-state">
         <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
@@ -278,13 +289,18 @@
 
     <!-- Modal de confirmación para volver a activar al participante -->
     @if (reactivateModalParticipant()) {
-      <generic-modal
+      <generic-confirm-modal
         [open]="true"
         [title]="'courses.participants.reactivateTitle' | t"
-        tone="info"
-        size="md"
-        [dismissable]="!isSubmittingReactivation()"
-        (closed)="closeReactivateModal()"
+        [confirmLabel]="
+          (isSubmittingReactivation()
+            ? 'courses.settings.saving'
+            : 'courses.participants.confirmReactivate'
+          ) | t
+        "
+        [cancelLabel]="'courses.participants.cancelReactivate' | t"
+        (confirmed)="confirmReactivation()"
+        (cancelled)="closeReactivateModal()"
       >
         <div class="status-modal-content">
           <app-participant-summary
@@ -297,31 +313,7 @@
             <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
           </generic-callout>
         </div>
-
-        <div class="modal-actions" footer>
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="isSubmittingReactivation()"
-            (click)="closeReactivateModal()"
-          >
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            type="button"
-            variant="primary"
-            [disabled]="isSubmittingReactivation()"
-            (click)="confirmReactivation()"
-          >
-            {{
-              (isSubmittingReactivation()
-                ? 'courses.settings.saving'
-                : 'courses.participants.confirmReactivate'
-              ) | t
-            }}
-          </generic-button>
-        </div>
-      </generic-modal>
+      </generic-confirm-modal>
     }
   }
 

@@ -10,6 +10,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
+  GenericConfirmModal,
   GenericModal,
   GenericSearchField,
   GenericSelect,
@@ -67,29 +68,28 @@ function safeResourceContent<T>(
   resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
 ): T[] {
   try {
+    const val = resource.value();
+    if (val) {
+      if (Array.isArray(val)) {
+        return val;
+      }
+      if ('content' in val && Array.isArray(val.content)) {
+        return val.content;
+      }
+      const raw = val as unknown as Record<string, unknown>;
+      if (Array.isArray(raw['data'])) {
+        return raw['data'] as T[];
+      }
+      if (
+        raw['data'] &&
+        typeof raw['data'] === 'object' &&
+        Array.isArray((raw['data'] as Record<string, unknown>)['content'])
+      ) {
+        return (raw['data'] as Record<string, unknown>)['content'] as T[];
+      }
+    }
     if (resource.status?.() === 'error') {
       return [];
-    }
-    const val = resource.value();
-    if (!val) {
-      return [];
-    }
-    if (Array.isArray(val)) {
-      return val;
-    }
-    if ('content' in val && Array.isArray(val.content)) {
-      return val.content;
-    }
-    const raw = val as unknown as Record<string, unknown>;
-    if (Array.isArray(raw['data'])) {
-      return raw['data'] as T[];
-    }
-    if (
-      raw['data'] &&
-      typeof raw['data'] === 'object' &&
-      Array.isArray((raw['data'] as Record<string, unknown>)['content'])
-    ) {
-      return (raw['data'] as Record<string, unknown>)['content'] as T[];
     }
     return [];
   } catch {
@@ -111,6 +111,7 @@ function safeResourceContent<T>(
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
+    GenericConfirmModal,
     GenericModal,
     GenericSearchField,
     GenericSelect,
@@ -658,6 +659,18 @@ export class CohortParticipantsPageComponent {
   readonly isLoading = computed<boolean>(() => this.participantsResource.isLoading());
 
   /** Error state flag (only if query failed and no participants are present). */
+  /** Error state flag when reloading failed while previously cached participants exist. */
+  readonly hasReloadError = computed<boolean>(() => {
+    const status = this.participantsResource.status?.();
+    const error = this.participantsResource.error?.();
+    return (status === 'error' || !!error) && this.combinedParticipants().length > 0;
+  });
+
+  /** Retries reloading the participants resource. */
+  reloadParticipants(): void {
+    this.participantsResource.reload();
+  }
+
   readonly hasError = computed<boolean>(() => {
     const status = this.participantsResource.status?.();
     const error = this.participantsResource.error?.();

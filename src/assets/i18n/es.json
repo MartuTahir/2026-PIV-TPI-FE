@@ -10187,7 +10187,8 @@
         "export": "Error al exportar participantes a CSV.",
         "template": "No se pudo generar la plantilla CSV.",
         "import": "Error al importar archivo CSV.",
-        "reactivate": "No se pudo volver a activar al participante."
+        "reactivate": "No se pudo volver a activar al participante.",
+        "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
@@ -10201,7 +10202,9 @@
       },
       "reactivateTitle": "Volver a activar al participante",
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
-      "confirmReactivate": "Confirmar reactivación"
+      "confirmReactivate": "Confirmar reactivación",
+      "cancelReactivate": "Cancelar",
+      "retryReload": "Reintentar"
     },
     "participantsTable": {
       "aria": "Nómina de participantes",
