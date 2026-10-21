@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
 
-import { GenericButtonStyle, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericIcon,
+  GenericSelect,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 import { ParameterValueDraft } from '../../data-access/parameter-value-draft';
@@ -25,11 +30,11 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 @Component({
   selector: 'app-parameter-value-editor',
   standalone: true,
-  imports: [GenericButtonStyle, GenericSelect, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, GenericSelect, TPipe],
   template: `
     @if (draft().isPar15()) {
       <generic-select
-        label="Frecuencia de actualización"
+        [label]="'admin.parameterEditor.frequencyLabel' | t"
         [options]="par15Options"
         [disabled]="locked()"
         [value]="draft().stringScalarValue()"
@@ -83,7 +88,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 
       @if (draft().isLevelCurve()) {
         <div class="field-hint level-curve-hint">
-          La curva debe tener exactamente {{ minLevelCount }} niveles.
+          {{ 'admin.parameterEditor.levelCurveHint' | t: { count: minLevelCount } }}
         </div>
       }
 
@@ -98,8 +103,8 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
                 <input
                   type="text"
                   class="field-input"
-                  aria-label="Nombre de la opción nueva"
-                  placeholder="Nombre, ej. Muy fácil"
+                  [attr.aria-label]="'admin.parameterEditor.newOptionNameLabel' | t"
+                  [placeholder]="'admin.parameterEditor.newOptionNamePlaceholder' | t"
                   maxlength="40"
                   [value]="row.name"
                   [disabled]="locked()"
@@ -115,7 +120,10 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               <input
                 type="number"
                 class="field-input"
-                [attr.aria-label]="'Valor de ' + (row.label || 'la opción nueva')"
+                [attr.aria-label]="
+                  'admin.parameterEditor.optionValue'
+                    | t: { name: row.label || ('admin.parameterEditor.newOption' | t) }
+                "
                 [value]="row.value ?? ''"
                 [disabled]="locked()"
                 (input)="onExtraValue(row.id, $event)"
@@ -150,10 +158,8 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
           [disabled]="locked() || draft().isAddLevelsDisabled()"
           (click)="draft().addOption()"
         >
-          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Agregar opción
+          <generic-icon name="plus" [size]="14" />
+          {{ 'admin.parameterEditor.addOption' | t }}
         </button>
       }
     } @else if (draft().isNumericScalar()) {
@@ -166,13 +172,13 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
           <input
             type="number"
             class="field-input"
-            aria-label="Nuevo valor numérico"
+            [attr.aria-label]="'admin.parameterEditor.newNumericValueLabel' | t"
             [value]="draft().numericScalarValue()"
             [disabled]="locked()"
             [attr.aria-invalid]="draft().valueError() ? true : null"
             [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
             (input)="onNumericChange($event)"
-            placeholder="Ingrese el nuevo valor numérico"
+            [placeholder]="'admin.parameterEditor.newNumericValuePlaceholder' | t"
           />
           @if (draft().unitLabel()) {
             <span class="unit-badge">{{ draft().unitLabel() }}</span>
@@ -185,7 +191,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
         <input
           type="text"
           class="field-input text-field"
-          aria-label="Nuevo valor de texto"
+          [attr.aria-label]="'admin.parameterEditor.newTextValueLabel' | t"
           [value]="draft().stringScalarValue()"
           [disabled]="locked()"
           [attr.aria-invalid]="draft().valueError() ? true : null"
