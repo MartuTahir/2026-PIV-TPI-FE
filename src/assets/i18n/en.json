@@ -16765,6 +16765,9 @@
     }
   },
   "community": {
+    "markdown": {
+      "opensInNewTab": "(opens in a new tab)"
+    },
     "title": "Community",
     "backToCohort": "Back to cohort",
     "askQuestion": "Ask question",

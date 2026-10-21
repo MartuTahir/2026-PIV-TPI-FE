@@ -1,8 +1,8 @@
 // marked and dompurify are not declared in package.json: they are the copies monaco-editor already
-// installs (marked@14.0.0, dompurify@3.4.8), so the feature adds no dependency. If monaco stops
-// shipping them, the build fails here and they have to be declared.
-import { Lexer, Marked, Token, Tokens } from 'marked';
-import DOMPurify, { Config } from 'dompurify';
+// installs (marked@14.0.0, dompurify@3.4.8), so the feature adds no dependency. The team has agreed
+// to retain Monaco and reuse these transitives; changing this strategy requires team agreement.
+import { Lexer, Marked, type Token, type Tokens } from 'marked';
+import DOMPurify, { type Config } from 'dompurify';
 
 /**
  * Level a Markdown `#` takes in the page. Never 1: the page title keeps the only `h1`, and the
@@ -40,6 +40,13 @@ export type MarkdownSegment = MarkdownHtmlSegment | MarkdownCodeSegment | Markdo
 export interface MarkdownRenderOptions {
   /** Level of a Markdown `#`. Deeper headings follow it and stop at `h6`. Defaults to 2. */
   readonly topHeadingLevel?: MarkdownHeadingLevel;
+  /** Browsing context and localized warning supplied by the consuming view. */
+  readonly links?: MarkdownLinkContext;
+}
+
+export interface MarkdownLinkContext {
+  readonly baseUrl: string;
+  readonly newTabLabel: string;
 }
 
 const DEFAULT_TOP_HEADING_LEVEL: MarkdownHeadingLevel = 2;
@@ -128,7 +135,7 @@ const SANITIZE_CONFIG: Config = {
     'li',
     'a',
   ],
-  ALLOWED_ATTR: ['href', 'title', 'start'],
+  ALLOWED_ATTR: ['href', 'title', 'start', 'target', 'rel'],
   ALLOW_DATA_ATTR: false,
   ALLOW_ARIA_ATTR: false,
 };
@@ -138,6 +145,7 @@ const purifier = DOMPurify();
 
 const isCode = (token: Token): token is Tokens.Code => token.type === 'code';
 const isHeading = (token: Token): token is Tokens.Heading => token.type === 'heading';
+const isLink = (token: Token): token is Tokens.Link => token.type === 'link';
 
 /**
  * Turns a Markdown post into segments ready to show: sanitized HTML, and code blocks apart so the
@@ -150,7 +158,7 @@ const isHeading = (token: Token): token is Tokens.Heading => token.type === 'hea
  * Bind the HTML with `[innerHTML]` as it comes. Angular sanitizes it again, which is the third
  * layer; never mark it as trusted with `bypassSecurityTrustHtml`.
  * @param source the Markdown the backend stores, possibly empty
- * @param options how the headings fit the page
+ * @param options how headings and link navigation fit the page
  * @returns the segments in reading order; none when there is nothing to show
  */
 export function renderMarkdown(
@@ -170,12 +178,12 @@ export function renderMarkdown(
 
 function toSegments(source: string, options: MarkdownRenderOptions): MarkdownSegment[] {
   const tokens = markdown.lexer(source);
-  shiftHeadings(tokens, options.topHeadingLevel ?? DEFAULT_TOP_HEADING_LEVEL);
+  prepareTokens(tokens, options.topHeadingLevel ?? DEFAULT_TOP_HEADING_LEVEL);
 
   const segments: MarkdownSegment[] = [];
   let pending: Token[] = [];
   const flushPending = (): void => {
-    const html = toSafeHtml(pending);
+    const html = toSafeHtml(pending, options.links);
     if (html) segments.push({ kind: 'html', html });
     pending = [];
   };
@@ -255,18 +263,61 @@ function indentColumns(prefix: string): number {
   return columns;
 }
 
-function shiftHeadings(tokens: Token[], topLevel: MarkdownHeadingLevel): void {
+function prepareTokens(tokens: Token[], topLevel: MarkdownHeadingLevel): void {
   // walkTokens returns what the callback returns; this one returns nothing, so nothing is awaited.
   void markdown.walkTokens(tokens, token => {
     if (isHeading(token)) {
       token.depth = Math.min(token.depth + topLevel - 1, DEEPEST_HEADING_LEVEL);
+    } else if (isLink(token)) {
+      // A linked image names the outer link; it must not become another anchor inside it.
+      token.tokens = imagesAsLinkText(token.tokens);
     }
   });
 }
 
-function toSafeHtml(tokens: Token[]): string {
+/** Keeps formatting in link labels while turning their images into inert, already escaped text. */
+function imagesAsLinkText(tokens: Token[]): Token[] {
+  return tokens.map(token => {
+    if (token.type === 'image') {
+      const image = token as Tokens.Image;
+      const label = image.text || escapeHtml(image.href);
+      return { type: 'text', raw: label, text: label };
+    }
+    if ('tokens' in token && Array.isArray(token.tokens)) {
+      return { ...token, tokens: imagesAsLinkText(token.tokens) };
+    }
+    return token;
+  });
+}
+
+function toSafeHtml(tokens: Token[], links?: MarkdownLinkContext): string {
   if (tokens.length === 0) return '';
-  return purifier.sanitize(markdown.parser(tokens), SANITIZE_CONFIG).trim();
+  const html = purifier.sanitize(markdown.parser(tokens), SANITIZE_CONFIG).trim();
+  return links ? applyLinkPolicy(html, links) : html;
+}
+
+/** Processes inert, sanitized markup and sanitizes again after adding navigation attributes. */
+function applyLinkPolicy(html: string, context: MarkdownLinkContext): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const origin = new URL(context.baseUrl).origin;
+  for (const link of Array.from(doc.querySelectorAll('a[href]'))) {
+    const href = link.getAttribute('href');
+    if (!href) continue;
+    let destination: URL;
+    try {
+      destination = new URL(href, context.baseUrl);
+    } catch {
+      // Leave malformed destinations unchanged; never give them a new browsing context.
+      continue;
+    }
+    if (!['http:', 'https:'].includes(destination.protocol) || destination.origin === origin) {
+      continue;
+    }
+    link.setAttribute('target', '_blank');
+    link.setAttribute('rel', 'noopener noreferrer');
+    link.append(doc.createTextNode(` ${context.newTabLabel}`));
+  }
+  return purifier.sanitize(doc.body.innerHTML, SANITIZE_CONFIG);
 }
 
 function escapeHtml(value: string): string {

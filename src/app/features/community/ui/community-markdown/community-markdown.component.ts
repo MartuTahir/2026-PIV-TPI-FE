@@ -1,14 +1,18 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ViewEncapsulation,
   computed,
+  inject,
   input,
 } from '@angular/core';
 
 import { GenericCodeBlock } from '@2026-p4-fe/ui';
 
-import { MarkdownHeadingLevel, renderMarkdown } from '../../data-access/markdown-renderer';
+import { I18nPort } from '../../../../core/i18n';
+
+import { type MarkdownHeadingLevel, renderMarkdown } from '../../data-access/markdown-renderer';
 
 /**
  * Shows a post body written in Markdown (a question, an answer, the preview of the editor). Raw
@@ -31,6 +35,9 @@ import { MarkdownHeadingLevel, renderMarkdown } from '../../data-access/markdown
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityMarkdownComponent {
+  private readonly document = inject(DOCUMENT);
+  private readonly newTabLabel = inject(I18nPort).translate('community.markdown.opensInNewTab');
+
   /** The Markdown as the backend stores it. Empty or missing shows nothing. */
   readonly source = input<string | null | undefined>('');
 
@@ -41,6 +48,9 @@ export class CommunityMarkdownComponent {
   readonly topHeadingLevel = input<MarkdownHeadingLevel>(2);
 
   protected readonly segments = computed(() =>
-    renderMarkdown(this.source(), { topHeadingLevel: this.topHeadingLevel() }),
+    renderMarkdown(this.source(), {
+      topHeadingLevel: this.topHeadingLevel(),
+      links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
+    }),
   );
 }

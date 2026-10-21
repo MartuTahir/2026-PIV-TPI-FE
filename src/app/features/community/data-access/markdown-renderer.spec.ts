@@ -249,7 +249,148 @@ describe('renderMarkdown', () => {
     });
   });
 
+  describe('external link policy', () => {
+    const options = {
+      topHeadingLevel: 2 as const,
+      links: { baseUrl: 'https://app.example/community', newTabLabel: '(opens in a new tab)' },
+    };
+
+    it.each([
+      ['https://other.example/guide', true],
+      ['http://other.example/guide', true],
+      ['//other.example/guide', true],
+      ['http://app.example/guide', true],
+      ['/community', false],
+      ['answers/42', false],
+      ['#answer', false],
+      ['https://app.example/guide', false],
+      ['//app.example/guide', false],
+      ['mailto:a@example.com', false],
+      ['tel:+5412345678', false],
+    ])('applies the expected browsing policy to %s', (href, external) => {
+      const doc = renderHtml(`[**guide**](${href} "Documentation")`, options);
+      const link = doc.querySelector('a');
+
+      expect(link?.getAttribute('href')).toBe(href);
+      expect(link?.getAttribute('target')).toBe(external ? '_blank' : null);
+      expect(link?.getAttribute('rel')).toBe(external ? 'noopener noreferrer' : null);
+      expect(link?.textContent).toBe(external ? 'guide (opens in a new tab)' : 'guide');
+      expect(link?.getAttribute('title')).toBe('Documentation');
+      expect(link?.querySelector('strong')?.textContent).toBe('guide');
+    });
+
+    it('does not open a new context for a malformed host after Markdown URL encoding', () => {
+      const doc = renderHtml('[guide](https://[invalid)', options);
+      const link = doc.querySelector('a');
+
+      expect(link?.getAttribute('href')).toBe('https://%5Binvalid');
+      expect(link?.getAttribute('target')).toBeNull();
+      expect(link?.getAttribute('rel')).toBeNull();
+      expect(link?.textContent).toBe('guide');
+    });
+
+    it.each([
+      '[x](javascript:alert(1))',
+      '[x](javascript&colon;alert(1))',
+      '[x](data:text/html;base64,PHNjcmlwdD4=)',
+      '[![x](https://other.example/status.svg)](javascript:alert(1))',
+    ])('never enables a new context for unsafe destinations: %s', source => {
+      const doc = renderHtml(source, options);
+      const link = doc.querySelector('a');
+
+      expect(doc.querySelectorAll('a')).toHaveLength(1);
+      expect(link?.hasAttribute('href')).toBe(false);
+      expect(link?.hasAttribute('target')).toBe(false);
+      expect(link?.hasAttribute('rel')).toBe(false);
+      expect(link?.textContent).toBe('x');
+      expect(activeContent(doc)).toEqual([]);
+    });
+
+    it.each([
+      '[![CI](https://other.example/status.svg)](https://other.example/build)',
+      '![CI](https://other.example/build)',
+    ])('applies the external policy exactly once to image links', source => {
+      const doc = renderHtml(source, options);
+      const link = doc.querySelector('a');
+
+      expect(doc.querySelectorAll('a')).toHaveLength(1);
+      expect(link?.getAttribute('href')).toBe('https://other.example/build');
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link?.textContent).toBe('CI (opens in a new tab)');
+      expect(doc.querySelector('img')).toBeNull();
+    });
+
+    it('appends translated markup characters as text', () => {
+      const translatedOptions = {
+        ...options,
+        links: { ...options.links, newTabLabel: '<img src=x onerror=alert(1)> & "new tab"' },
+      };
+      const doc = renderHtml('[&lt;guide&gt;](https://other.example)', translatedOptions);
+
+      expect(doc.querySelector('a')?.textContent).toBe(
+        '<guide> <img src=x onerror=alert(1)> & "new tab"',
+      );
+      expect(doc.querySelector('img')).toBeNull();
+      expect(activeContent(doc)).toEqual([]);
+    });
+
+    it('keeps the costly-input fallback before external-link processing', () => {
+      const source = '>'.repeat(5000) + ' [x](https://other.example)';
+      const started = performance.now();
+
+      expect(renderMarkdown(source, options)).toEqual([{ kind: 'text', text: source }]);
+      expect(performance.now() - started).toBeLessThan(200);
+    });
+  });
+
   describe('images', () => {
+    it.each([
+      ['inline', '[![CI](https://example.com/status.svg)](https://example.com/build)', 'CI'],
+      [
+        'reference',
+        '[![CI][badge]][build]\n\n[badge]: https://example.com/status.svg\n[build]: https://example.com/build',
+        'CI',
+      ],
+      [
+        'multiple formatted images',
+        '[**![CI](https://example.com/status.svg)** and *![Docs](https://example.com/docs.svg)*](https://example.com/build)',
+        'CI and Docs',
+      ],
+      [
+        'empty alt',
+        '[![](https://example.com/status.svg)](https://example.com/build)',
+        'https://example.com/status.svg',
+      ],
+      [
+        'escaped HTML and entities',
+        '[![<img src=x onerror=alert(1)> &quot;CI&quot; &amp;](https://example.com/status.svg)](https://example.com/build)',
+        '<img src=x onerror=alert(1)> "CI" &',
+      ],
+    ])('preserves the outer destination for %s linked images', (_name, source, label) => {
+      const doc = renderHtml(source);
+
+      expect(doc.querySelectorAll('a')).toHaveLength(1);
+      expect(doc.querySelector('a')?.getAttribute('href')).toBe('https://example.com/build');
+      expect(doc.querySelector('a')?.textContent).toBe(label);
+      expect(doc.querySelector('img')).toBeNull();
+      expect(activeContent(doc)).toEqual([]);
+      if (_name === 'multiple formatted images') {
+        expect(doc.querySelector('strong')?.textContent).toBe('CI');
+        expect(doc.querySelector('em')?.textContent).toBe('Docs');
+      }
+    });
+
+    it('keeps the label inert when a safe image has an unsafe outer destination', () => {
+      const doc = renderHtml('[![CI](https://example.com/status.svg)](javascript&colon;alert(1))');
+
+      expect(doc.querySelectorAll('a')).toHaveLength(1);
+      expect(doc.querySelector('a')?.hasAttribute('href')).toBe(false);
+      expect(doc.body.textContent).toBe('CI');
+      expect(doc.querySelector('img')).toBeNull();
+      expect(activeContent(doc)).toEqual([]);
+    });
+
     it('turns an image into a link to it, so it never loads by itself', () => {
       const doc = renderHtml('![diagrama](https://example.com/a.png "Clases")');
 

@@ -1,7 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
 import { GenericCodeBlock } from '@2026-p4-fe/ui';
-import { describe, expect, it } from 'vitest';
+
+import { I18nPort } from '../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 
 import { CommunityMarkdownComponent } from './community-markdown.component';
 
@@ -26,6 +31,63 @@ const hostOf = (fixture: ComponentFixture<CommunityMarkdownComponent>): HTMLElem
   fixture.nativeElement as HTMLElement;
 
 describe('CommunityMarkdownComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [CommunityMarkdownComponent],
+      providers: [provideSwitchableI18n()],
+    });
+  });
+
+  it('opens external links with protected navigation and an accessible warning', () => {
+    const host = hostOf(render('[**guía**](https://other.example/guide "Documentación")'));
+    const link = host.querySelector('a');
+
+    expect(link?.getAttribute('href')).toBe('https://other.example/guide');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link?.textContent).toBe('guía (se abre en una pestaña nueva)');
+    expect(link?.getAttribute('title')).toBe('Documentación');
+    expect(link?.querySelector('strong')?.textContent).toBe('guía');
+  });
+
+  it('keeps internal navigation in the current tab', () => {
+    const host = hostOf(render('[foro](/community) [respuesta](#answer)'));
+
+    expect(Array.from(host.querySelectorAll('a')).map(link => link.textContent)).toEqual([
+      'foro',
+      'respuesta',
+    ]);
+    expect(host.querySelector('[target], [rel]')).toBeNull();
+  });
+
+  it('reacts to language changes without losing the source, headings or code block', async () => {
+    const fixture = render('# Answer\n\n[guide](https://other.example)\n\n```java\nrun();\n```', 3);
+    expect(hostOf(fixture).querySelector('a')?.textContent).toBe(
+      'guide (se abre en una pestaña nueva)',
+    );
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    const host = hostOf(fixture);
+    expect(host.querySelector('a')?.textContent).toBe('guide (opens in a new tab)');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('https://other.example');
+    expect(host.querySelector('h3')?.textContent).toBe('Answer');
+    expect(codeBlocks(fixture)[0]?.code()).toBe('run();');
+    expect(codeBlocks(fixture)[0]?.showCopyButton()).toBe(true);
+  });
+
+  it('preserves one named outer destination for a linked image after Angular sanitization', () => {
+    const host = hostOf(
+      render('[![CI](https://example.com/status.svg)](https://example.com/build)'),
+    );
+
+    expect(host.querySelectorAll('a')).toHaveLength(1);
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('https://example.com/build');
+    expect(host.querySelector('a')?.textContent).toContain('CI');
+    expect(host.querySelector('img')).toBeNull();
+  });
+
   it('renders the Markdown as HTML, with a # under the page title as h2', () => {
     const host = hostOf(render('# Hola\n\nUn **texto** con [enlace](https://example.com).'));
 
