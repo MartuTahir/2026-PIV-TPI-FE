@@ -112,6 +112,11 @@ export interface ReportItem extends ReportResponse {
   /** Excerpt of the reported content, or `null` when it no longer exists. */
   readonly targetExcerpt: string | null;
   readonly targetPostId: string | null;
+  /**
+   * Whether moderation hides the reported content right now, or `null` when it no longer
+   * exists. It is not the report status: restoring leaves a resolved report `RESOLVED`.
+   */
+  readonly targetHidden: boolean | null;
 }
 
 /** One page of the moderation tray. */

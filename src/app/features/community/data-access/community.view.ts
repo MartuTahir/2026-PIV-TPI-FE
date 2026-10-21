@@ -73,14 +73,47 @@ export function statusLabelKey(status: ReportStatus): string {
   return `community.moderation.status.${status.toLowerCase()}`;
 }
 
+/** Moderation action that changes whether the reported content is shown. */
+export type ContentAction = 'hide' | 'restore';
+
 /**
- * Whether the tray can offer to restore the content behind a report. A hide closes the
- * report as `RESOLVED`, and hiding is the only way this screen resolves one as such, so
- * `RESOLVED` means the content is hidden.
+ * Visibility action the tray offers on the content behind a report. It follows the current
+ * state of the content, not the report status: a restore leaves a resolved report
+ * `RESOLVED`, so the status alone cannot tell whether the content is still hidden.
+ *
+ * @param targetHidden Whether the content is hidden now, or `null` when it no longer exists.
+ * @returns `restore` while hidden, `hide` while shown, `null` when there is nothing to act on.
+ */
+export function contentAction(targetHidden: boolean | null): ContentAction | null {
+  if (targetHidden === null) return null;
+  return targetHidden ? 'restore' : 'hide';
+}
+
+/**
+ * i18n key of the current state of the reported content.
  *
  * @param status Status of the report.
- * @returns True when the row should offer "Restaurar".
+ * @param targetHidden Whether the content is hidden now, or `null` when it no longer exists.
+ * @returns Key under `community.moderation.contentState`.
  */
-export function canRestoreContent(status: ReportStatus): boolean {
-  return status === 'RESOLVED';
+export function contentStateKey(status: ReportStatus, targetHidden: boolean | null): string {
+  if (targetHidden === null) return 'community.moderation.contentState.gone';
+  if (targetHidden) return 'community.moderation.contentState.hidden';
+  return status === 'RESOLVED'
+    ? 'community.moderation.contentState.restored'
+    : 'community.moderation.contentState.visible';
+}
+
+/**
+ * Whether the state of the content departs from what the tab implies, so the row should say
+ * it: a resolved report whose content was restored, or an open or dismissed one whose
+ * content another decision hid.
+ *
+ * @param status Status of the report.
+ * @param targetHidden Whether the content is hidden now, or `null` when it no longer exists.
+ * @returns True when the row should show the content state next to the reason.
+ */
+export function contentStateStandsOut(status: ReportStatus, targetHidden: boolean | null): boolean {
+  if (targetHidden === null) return false;
+  return status === 'RESOLVED' ? !targetHidden : targetHidden;
 }

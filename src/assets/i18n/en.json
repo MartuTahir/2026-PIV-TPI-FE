@@ -15960,6 +15960,13 @@
       },
       "entry": {
         "label": "Moderation"
+      },
+      "contentState": {
+        "label": "Content status",
+        "hidden": "Hidden",
+        "visible": "Visible",
+        "restored": "Restored",
+        "gone": "No longer exists"
       }
     },
     "decision": {

@@ -86,6 +86,7 @@ const report = (id: string, status: ReportItem['status'] = 'PENDING'): ReportIte
   targetAuthorAvatarUrl: null,
   targetExcerpt: 'texto reportado',
   targetPostId: `post-${id}`,
+  targetHidden: status === 'RESOLVED',
 });
 
 const page = (items: ReportItem[], total = items.length): ReportPage => ({

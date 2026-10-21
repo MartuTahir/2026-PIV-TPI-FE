@@ -27,7 +27,9 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { ReportItem, ReportStatus } from '../../data-access/community.models';
 import {
-  canRestoreContent,
+  contentAction,
+  contentStateKey,
+  contentStateStandsOut,
   kindLabelKey,
   reasonLabelKey,
   reasonTone,
@@ -101,9 +103,17 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
         </ng-template>
 
         <ng-template genericTableCell="reason" let-row>
-          <generic-badge [tone]="toneOf(row['reasonTone'])">
-            {{ text(row['reasonLabel']) }}
-          </generic-badge>
+          <div class="badges">
+            <generic-badge [tone]="toneOf(row['reasonTone'])">
+              {{ text(row['reasonLabel']) }}
+            </generic-badge>
+            @if (row['contentStateStandsOut']) {
+              <!-- The content no longer matches the tab (e.g. restored after a hide): say so. -->
+              <generic-badge [tone]="toneOf(row['contentStateTone'])">
+                {{ text(row['contentState']) }}
+              </generic-badge>
+            }
+          </div>
         </ng-template>
 
         <ng-template genericTableCell="reporter" let-row>
@@ -151,6 +161,8 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
                   {{ text(row['statusLabel']) }}
                 </generic-badge>
               </dd>
+              <dt>{{ 'community.moderation.contentState.label' | t }}</dt>
+              <dd class="detail-content-state">{{ text(row['contentState']) }}</dd>
               <dt>{{ 'community.moderation.detail.targetAuthor' | t }}</dt>
               <dd>
                 <span class="person">
@@ -248,6 +260,10 @@ export class ModerationTableComponent {
         status: item.status,
         statusLabel: this.i18n.t(statusLabelKey(item.status)),
         statusTone: statusTone(item.status),
+        targetHidden: item.targetHidden,
+        contentState: this.i18n.t(contentStateKey(item.status, item.targetHidden)),
+        contentStateTone: item.targetHidden ? 'neutral' : 'primary',
+        contentStateStandsOut: contentStateStandsOut(item.status, item.targetHidden),
         description: item.description ?? '',
         hasDescription: (item.description ?? '').trim().length > 0,
         resolutionNotes: item.resolutionNotes ?? '',
@@ -291,20 +307,30 @@ export class ModerationTableComponent {
     return typeof value === 'string' && BADGE_TONES.has(value) ? (value as Tone) : 'neutral';
   }
 
-  /** Menu of one row: only the actions the report status and the reader allow. */
+  /**
+   * Menu of one row: only the actions the report status, the current state of the content
+   * and the reader allow. Hide and restore follow the content, so a restored report offers
+   * to hide again instead of a restore the backend would refuse.
+   */
   protected actionsFor(row: GenericTableRow): GenericMenuItem[] {
     const status = this.text(row['status']) as ReportStatus | '';
+    const hidden = row['targetHidden'];
+    const visibility = contentAction(typeof hidden === 'boolean' ? hidden : null);
     const items: GenericMenuItem[] = [
       { id: 'view', label: this.message('community.moderation.actions.viewThread') },
     ];
     if (!this.canDecide()) return items;
-    if (status === 'PENDING') {
-      items.push(
-        { id: 'hide', label: this.message('community.moderation.actions.hide'), danger: true },
-        { id: 'dismiss', label: this.message('community.moderation.actions.dismiss') },
-      );
+    if (visibility === 'hide') {
+      items.push({
+        id: 'hide',
+        label: this.message('community.moderation.actions.hide'),
+        danger: true,
+      });
     }
-    if (status !== '' && canRestoreContent(status)) {
+    if (status === 'PENDING') {
+      items.push({ id: 'dismiss', label: this.message('community.moderation.actions.dismiss') });
+    }
+    if (visibility === 'restore') {
       items.push({ id: 'restore', label: this.message('community.moderation.actions.restore') });
     }
     return items;

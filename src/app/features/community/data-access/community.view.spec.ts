@@ -1,5 +1,7 @@
 import {
-  canRestoreContent,
+  contentAction,
+  contentStateKey,
+  contentStateStandsOut,
   kindLabelKey,
   reasonLabelKey,
   reasonTone,
@@ -59,11 +61,30 @@ describe('community.view', () => {
     });
   });
 
-  describe('canRestoreContent', () => {
-    it('offers restore only for a resolved report, which is how a hide closes one', () => {
-      expect(canRestoreContent('RESOLVED')).toBe(true);
-      expect(canRestoreContent('PENDING')).toBe(false);
-      expect(canRestoreContent('DISMISSED')).toBe(false);
+  describe('contentAction', () => {
+    it('follows the current state of the content, not the report status', () => {
+      expect(contentAction(true)).toBe('restore');
+      expect(contentAction(false)).toBe('hide');
+      expect(contentAction(null)).toBeNull();
+    });
+  });
+
+  describe('contentStateKey', () => {
+    it('names a restored content apart from one that was never hidden', () => {
+      expect(contentStateKey('RESOLVED', false)).toBe('community.moderation.contentState.restored');
+      expect(contentStateKey('PENDING', false)).toBe('community.moderation.contentState.visible');
+      expect(contentStateKey('RESOLVED', true)).toBe('community.moderation.contentState.hidden');
+      expect(contentStateKey('DISMISSED', null)).toBe('community.moderation.contentState.gone');
+    });
+  });
+
+  describe('contentStateStandsOut', () => {
+    it('flags only the content that departs from what the tab implies', () => {
+      expect(contentStateStandsOut('RESOLVED', false)).toBe(true);
+      expect(contentStateStandsOut('RESOLVED', true)).toBe(false);
+      expect(contentStateStandsOut('PENDING', true)).toBe(true);
+      expect(contentStateStandsOut('PENDING', false)).toBe(false);
+      expect(contentStateStandsOut('DISMISSED', null)).toBe(false);
     });
   });
 });

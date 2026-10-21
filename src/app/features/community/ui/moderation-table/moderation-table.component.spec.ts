@@ -28,6 +28,7 @@ function report(overrides: Partial<ReportItem> = {}): ReportItem {
     targetAuthorAvatarUrl: null,
     targetExcerpt: 'texto reportado',
     targetPostId: 'post-1',
+    targetHidden: false,
     ...overrides,
   };
 }
@@ -138,7 +139,12 @@ describe('ModerationTableComponent', () => {
   it('paints the status badge with the tone of each status, green for resolved', () => {
     show(
       [
-        report({ id: 'report-1', status: 'RESOLVED', targetExcerpt: 'resuelto' }),
+        report({
+          id: 'report-1',
+          status: 'RESOLVED',
+          targetHidden: true,
+          targetExcerpt: 'resuelto',
+        }),
         report({ id: 'report-2', status: 'PENDING', targetExcerpt: 'pendiente' }),
         report({ id: 'report-3', status: 'DISMISSED', targetExcerpt: 'desestimado' }),
       ],
@@ -201,16 +207,60 @@ describe('ModerationTableComponent', () => {
     expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Ocultar', 'Desestimar']);
   });
 
-  it('offers restore on a resolved report, so a wrong hide can be undone', () => {
-    show([report({ status: 'RESOLVED' })], 'RESOLVED');
+  it('offers restore on a resolved report whose content is hidden, so a wrong hide can be undone', () => {
+    show([report({ status: 'RESOLVED', targetHidden: true })], 'RESOLVED');
 
     expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Restaurar']);
   });
 
-  it('offers no decision on a dismissed report, only the thread', () => {
+  it('offers to hide again, not to restore, once the content of a resolved report was restored', () => {
+    show([report({ status: 'RESOLVED', targetHidden: false })], 'RESOLVED');
+
+    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Ocultar']);
+  });
+
+  it('marks a resolved report whose content was restored, so the row tells it apart', () => {
+    show(
+      [
+        report({
+          id: 'report-1',
+          status: 'RESOLVED',
+          targetHidden: false,
+          targetExcerpt: 'vuelto',
+        }),
+        report({ id: 'report-2', status: 'RESOLVED', targetHidden: true, targetExcerpt: 'oculto' }),
+      ],
+      'RESOLVED',
+    );
+
+    const rows = Array.from(host.querySelectorAll('tbody tr'));
+    expect(rows[0].textContent).toContain('Restaurado');
+    expect(rows[1].textContent).not.toContain('Restaurado');
+    expect(openDetail()?.querySelector('.detail-content-state')?.textContent).toContain(
+      'Restaurado',
+    );
+  });
+
+  it('offers to dismiss and to restore a pending report whose content another decision hid', () => {
+    show([report({ status: 'PENDING', targetHidden: true })]);
+
+    expect(host.querySelector('tbody tr')?.textContent).toContain('Oculto');
+    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Desestimar', 'Restaurar']);
+  });
+
+  it('offers neither hide nor restore when the content no longer exists', () => {
+    show([report({ status: 'PENDING', targetHidden: null, targetExcerpt: null })]);
+
+    expect(openDetail()?.querySelector('.detail-content-state')?.textContent).toContain(
+      'Ya no existe',
+    );
+    expect(openMenu('El contenido ya no está disponible')).toEqual(['Ver hilo', 'Desestimar']);
+  });
+
+  it('offers hide on a dismissed report whose content is shown, and no dismiss', () => {
     show([report({ status: 'DISMISSED' })], 'DISMISSED');
 
-    expect(openMenu('texto reportado')).toEqual(['Ver hilo']);
+    expect(openMenu('texto reportado')).toEqual(['Ver hilo', 'Ocultar']);
   });
 
   it('keeps only the thread action when the reader may not decide', () => {

@@ -9,6 +9,12 @@
   min-width: 0;
 }
 
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
 .detail {
   display: grid;
   gap: var(--space-3);

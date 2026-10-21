@@ -80,6 +80,7 @@ const report = (overrides: Partial<ReportItem> = {}): ReportItem => ({
   targetAuthorAvatarUrl: null,
   targetExcerpt: 'texto reportado',
   targetPostId: 'post-1',
+  targetHidden: false,
   ...overrides,
 });
 
