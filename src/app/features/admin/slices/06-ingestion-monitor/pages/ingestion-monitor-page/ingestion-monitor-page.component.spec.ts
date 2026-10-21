@@ -421,38 +421,49 @@ describe('IngestionMonitorPageComponent', () => {
     }
   });
 
-  it('bothViews_loaded_sayWhenTheyWereUpdatedAndThatTheyUpdateEveryMinute', async () => {
+  it('pollingInterval_isConfiguredToFiveSeconds', () => {
+    // GIVEN / WHEN / THEN
+    expect(FRESHNESS_REFRESH_MS).toBe(5_000);
+  });
+
+  it('pageHead_rendersTitleAndDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const overview = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
-    openSource();
-    const detail = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
 
     // THEN
-    expect(overview).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
-    expect(detail).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+    const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
+    const description = element().querySelector('.page-description')?.textContent?.trim();
+    expect(title).toBe('Monitor de datos');
+    expect(description).toContain('Monitoreo en tiempo real');
   });
 
-  it('reloadFails_keepsTheTimeOfTheLastGoodRead', async () => {
-    // GIVEN: the freshness read fine
+  it('bothViews_loaded_doNotRenderUpdatedText', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const before = fixture.componentInstance.updatedAt();
-    expect(before).not.toBeNull();
-
-    // WHEN: a later reload fails
-    freshness.set({ error: new Error('503') });
-    fixture.detectChanges();
-
-    // THEN: "Actualizado" stays where it was
-    expect(fixture.componentInstance.updatedAt()).toBe(before);
-  });
-
-  it('nothingLoadedYet_saysNoTime', async () => {
-    // GIVEN / WHEN: the first read is still on its way
-    await createFixture({ isLoading: true }, { isLoading: true });
 
     // THEN
     expect(element().querySelector('.view-updated')).toBeNull();
+
+    openSource();
+    expect(element().querySelector('.view-updated')).toBeNull();
+  });
+
+  it('detailView_rendersGenericBackLink_andClickingItClosesDetail', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    openSource();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const backLink = element().querySelector('generic-back-link');
+    expect(backLink).not.toBeNull();
+    expect(backLink?.textContent).toContain('Temas');
+
+    // WHEN
+    backLink?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(navigate).toHaveBeenCalledWith(['/admin/ingestion']);
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {
