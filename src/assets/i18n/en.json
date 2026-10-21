@@ -7555,7 +7555,19 @@
       "retry": "Retry",
       "emptyTitle": "You are not in any course yet",
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
-      "choose": "Pick a course to see its ranking."
+      "choose": "Pick a course to see its ranking.",
+      "viewRanking": "View ranking",
+      "studentsCount": "{{ count }} students",
+      "searchLabel": "Search courses",
+      "searchPlaceholder": "Filter by name or cohort...",
+      "sortLabel": "Sort by",
+      "showArchived": "Show archived courses",
+      "emptySearchTitle": "No matches found",
+      "emptySearchBody": "No courses found matching that criteria.",
+      "clearSearch": "Clear search",
+      "sortYearDesc": "Most recent year",
+      "sortName": "Name (A-Z)",
+      "noYear": "Other"
     },
     "page": {
       "title": "Ranking",
@@ -7656,7 +7668,60 @@
       "group": {
         "label": "Group",
         "all": "Whole course"
-      }
+      },
+      "view": {
+        "label": "View mode",
+        "cards": "Cards",
+        "list": "Table"
+      },
+      "filter": {
+        "searchPlaceholder": "Search student or file number...",
+        "searchLabel": "Search student",
+        "standingLabel": "Status",
+        "standingAll": "All statuses",
+        "standingPromo": "Promoted",
+        "standingRegular": "Regular",
+        "standingRisk": "At risk"
+      },
+      "emptyFiltered": {
+        "title": "No students found",
+        "description": "Try changing your search query or status filter.",
+        "clear": "Clear filters"
+      },
+      "topThree": {
+        "title": "Honor podium",
+        "first": "1st place · Gold",
+        "second": "2nd place · Silver",
+        "third": "3rd place · Bronze"
+      },
+      "card": {
+        "xp": "{{ xp }} XP",
+        "level": "Level {{ level }}",
+        "badges": "{{ count }} badges",
+        "mandatory": "{{ pct }}% mandatory",
+        "livesLost": "{{ count }} lost lives",
+        "fileNumber": "File {{ fileNumber }}",
+        "openDetail": "View detail",
+        "medalGold": "Gold medal",
+        "medalSilver": "Silver medal",
+        "medalBronze": "Bronze medal"
+      },
+      "promoRequirement": "Promotion requirement: Top 10% (P90), 100% mandatory items passed, and 0 lost lives.",
+      "personalProgress": "Your mandatory progress: {{ pct }}% completed",
+      "scopeFull": "Full ranking",
+      "scopeNearby": "My nearby peers",
+      "howPromoSummaryBlock": "Promotion rewards academic consistency: it requires placing in the top decile of XP (P90), passing all mandatory activities, and having 0 lost lives.",
+      "metricTooltip": {
+        "xp": "Experience points earned by completing activities and challenges.",
+        "mandatory": "Percentage of mandatory course activities completed.",
+        "lostLives": "Number of lives lost in challenges with limited attempts.",
+        "badges": "Special badges and achievements earned in the course.",
+        "level": "Level reached based on total experience points."
+      },
+      "zoneBadgePromo": "{{ count }} top performing students",
+      "zoneBadgeRisk": "⚠️ {{ count }} at risk",
+      "zoneBadgeRegular": "{{ count }} students",
+      "promoSummary": "Requirements to achieve promotion standing."
     },
     "detail": {
       "title": "Ranking detail",
@@ -7706,6 +7771,14 @@
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
+      }
+    },
+    "help": {
+      "promo": {
+        "title": "Promotion requirements",
+        "step1": "Be in the top XP decile of the course (P90 zone).",
+        "step2": "Have 100% of the assigned mandatory activities completed.",
+        "step3": "Have 0 lost lives in challenges with attempt limits."
       }
     }
   },
@@ -12050,6 +12123,9 @@
       "name": "Group name",
       "saving": "Saving...",
       "save": "Save changes"
+    },
+    "tabs": {
+      "ARCHIVED": "Archived"
     }
   },
   "attemptLaunch": {
@@ -13374,7 +13450,15 @@
     },
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
-    "pageHeading": "Roadmap unit"
+    "pageHeading": "Roadmap unit",
+    "cameraModes": {
+      "third": "3rd Person",
+      "first": "1st Person",
+      "free": "Free"
+    },
+    "cameraLabel": "Camera",
+    "castleBackWorlds": "Back to Archipelago",
+    "castleBackCourses": "Back to My Courses"
   },
   "roadmapLabels": {
     "biome": {
@@ -13597,8 +13681,12 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "courseOverviewSub": "Course structure and curriculum graph",
+    "collapsedUnitPill": "＋{{ n }} nodes (Collapsed)",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
+    "cancelConnect": "Cancel connect mode",
+    "closePanel": "Close the panel",
     "mapOf": "Map of {{ name }}",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
@@ -13652,7 +13740,25 @@
     "edgeType": "Relationship type",
     "edgeLabel": "Label",
     "shortcuts": "Keyboard shortcuts",
-    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom"
+    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom",
+    "viewPath": "Learning path",
+    "viewGraph": "Author graph",
+    "nextStepTitle": "Your next step",
+    "continueButton": "Continue",
+    "startActivity": "Start activity",
+    "statusLocked": "Locked",
+    "statusAvailable": "Available",
+    "statusInProgress": "In progress",
+    "statusCompleted": "Completed",
+    "requiresPrefix": "Requires:",
+    "emptyUnitNotice": "No nodes yet",
+    "emptyUnitStudent": "You haven't started this unit yet · Start",
+    "shortcutsButton": "Keyboard shortcuts",
+    "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
+    "legendMandatory": "Mandatory",
+    "legendRecommended": "Recommended",
+    "nodesBadgeLabel": "{{ n }} nodes",
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -16021,5 +16127,9 @@
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
     }
+  },
+  "npcDialogue": {
+    "talkWith": "Talk with {{ name }}",
+    "close": "Esc ✕"
   }
 }
