@@ -5813,7 +5813,7 @@
           "funded": "Aportado",
           "consumed": "Consumido",
           "remaining": "Restante",
-          "noFunds": "Sin aporte declarado"
+          "noFunds": "Sin fondos aportados"
         },
         "empty": {
           "title": "Sin consumo en este mes",

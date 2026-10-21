@@ -5813,7 +5813,7 @@
           "funded": "Funded",
           "consumed": "Consumed",
           "remaining": "Remaining",
-          "noFunds": "No funds declared"
+          "noFunds": "No funds provided"
         },
         "empty": {
           "title": "No usage in this month",
