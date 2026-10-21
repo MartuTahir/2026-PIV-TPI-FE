@@ -293,15 +293,3 @@ export interface StudentActionItem {
   timestamp?: string | null;
   detail?: string;
 }
-
-/** Tracking of a specific challenge attempted by a student (Taiga #11597). */
-export interface StudentChallengeHistoryItem {
-  id: string;
-  title: string;
-  status: 'COMPLETED' | 'IN_PROGRESS' | 'FAILED';
-  statusLabel: string;
-  statusTone: 'success' | 'gold' | 'danger';
-  attempts: number;
-  lastAttemptAt: string;
-  xpEarned: number;
-}

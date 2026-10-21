@@ -7260,7 +7260,20 @@
         "lastActivityDetail": "Registro del alumno {{ name }}."
       },
       "tableCaption": "Alumnos del curso",
-      "challengesPassedRatio": "{{ passed }} de {{ total }} aprobados",
+      "attemptsPassedRatio": "{{ passed }} de {{ total }} intentos aprobados",
+      "passedSingle": "1 aprobado",
+      "passedPlural": "{{ count }} aprobados",
+      "failedSingle": "1 fallido",
+      "failedPlural": "{{ count }} fallidos",
+      "livesExhaustedSingle": "1 vez",
+      "livesExhaustedPlural": "{{ count }} veces",
+      "columns": {
+        "legajo": "Legajo",
+        "student": "Alumno",
+        "challenges": "Intentos",
+        "status": "Estado académico",
+        "gamification": "Gamificación"
+      },
       "notice": {
         "open": "Enviar recordatorio",
         "title": "Recordatorio pedagógico",

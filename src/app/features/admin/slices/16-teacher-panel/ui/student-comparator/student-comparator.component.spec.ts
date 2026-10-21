@@ -2,7 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { GenericProgress } from '@2026-p4-fe/ui';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { TeacherPanelStudentComparatorComponent } from './student-comparator.component';
 
@@ -61,18 +63,6 @@ describe('TeacherPanelStudentComparatorComponent', () => {
         category: 'challenge',
         badgeTone: 'success',
         timestamp: '2026-10-20 12:00',
-      },
-    ],
-    challengeHistory: [
-      {
-        id: `ch-${id}-1`,
-        title: 'Desafío #1',
-        status: 'COMPLETED',
-        statusLabel: 'Aprobado',
-        statusTone: 'success',
-        attempts: 1,
-        lastAttemptAt: '2026-10-20 12:00',
-        xpEarned: 100,
       },
     ],
     ...overrides,
@@ -204,5 +194,60 @@ describe('TeacherPanelStudentComparatorComponent', () => {
 
     // THEN
     expect(emitted).toBe(true);
+  });
+
+  it('comparator_whenEnglishLocaleActive_rendersLocalizedAttemptsPassedRatio', () => {
+    // GIVEN
+    TestBed.resetTestingModule();
+    const fakeEn = new FakeI18nPort({
+      'admin.teacherPanel.attemptsPassedRatio': '{{ passed }} of {{ total }} attempts passed',
+      'admin.teacherPanel.comparator.title': 'Student Comparator',
+      'admin.teacherPanel.comparator.subtitle': 'Compare students',
+      'admin.teacherPanel.comparator.closeLabel': 'Close comparator',
+      'admin.teacherPanel.comparator.selectAriaLabel': 'Select students',
+      'admin.teacherPanel.comparator.firstStudent': 'First student',
+      'admin.teacherPanel.comparator.secondStudent': 'Second student',
+      'admin.teacherPanel.comparator.swapStudents': 'Swap students',
+      'admin.teacherPanel.comparator.studentAData': 'First student data',
+      'admin.teacherPanel.comparator.studentBData': 'Second student data',
+      'admin.teacherPanel.comparator.legajoPrefix': 'File ID: ',
+      'admin.teacherPanel.comparator.gamification': 'Gamification',
+      'admin.teacherPanel.comparator.academicPerformance': 'Academic Performance',
+      'admin.teacherPanel.comparator.recentActions': 'Activity summary',
+      'admin.teacherPanel.comparator.noRecentActions': 'No recent actions.',
+      'admin.teacherPanel.comparator.attempts': 'attempts',
+      'admin.teacherPanel.comparator.livesExhaustedPrefix': 'Exhausted lives: ',
+      'admin.teacherPanel.detail.livesSuffix': 'lives',
+    });
+    TestBed.configureTestingModule({
+      imports: [TeacherPanelStudentComparatorComponent],
+      providers: [{ provide: I18nPort, useValue: fakeEn }],
+    });
+    const enFixture = TestBed.createComponent(TeacherPanelStudentComparatorComponent);
+    enFixture.componentRef.setInput('open', true);
+    enFixture.componentRef.setInput('students', [
+      mockStudent('stu-1', 'Ana', {
+        passed: 1,
+        attempts: 3,
+        passedText: '1 passed',
+        failedText: '2 failed',
+      }),
+      mockStudent('stu-2', 'Carlos', {
+        passed: 4,
+        attempts: 5,
+        passedText: '4 passed',
+        failedText: '1 failed',
+      }),
+    ]);
+
+    // WHEN
+    enFixture.detectChanges();
+
+    // THEN
+    const progressLabels = enFixture.debugElement
+      .queryAll(By.directive(GenericProgress))
+      .map(el => (el.componentInstance as GenericProgress).label());
+    expect(progressLabels).toContain('1 of 3 attempts passed');
+    expect(progressLabels).toContain('4 of 5 attempts passed');
   });
 });

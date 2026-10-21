@@ -35,6 +35,7 @@ import {
   toRiskFilter,
   toStudentRows,
   buildStudentActions,
+  buildStudentTableColumns,
   toTableRows,
   toTrendFilter,
   trendFilterItems,
@@ -372,7 +373,6 @@ describe('toStudentRows', () => {
     expect(row.lives).toBeNull();
     expect(row.coins).toBeNull();
     expect(row.livesHearts).toEqual([]);
-    expect(row.challengeHistory).toEqual([]);
   });
 
   it('toStudentRows_gamification_doesNotDeriveOrDefault_whenLevelOrMaxLivesOmitted', () => {
@@ -710,6 +710,74 @@ describe('toTableRows', () => {
 
     // THEN
     expect(row['gamification']).toBe('—');
+  });
+
+  it('toTableRows_student_whenGamificationPartiallyProvided_omitsNullSegments', () => {
+    // GIVEN: only level is present, XP/lives/coins are omitted
+    const [levelOnly] = toTableRows(
+      rowOf({
+        level: 2,
+        currentXp: null,
+        levelXp: null,
+        lives: null,
+        maxLives: null,
+        coins: null,
+      }),
+    );
+    // GIVEN: lives is present without maxLives, coins is present
+    const [partialLivesAndCoins] = toTableRows(
+      rowOf({
+        level: null,
+        currentXp: 150,
+        levelXp: null,
+        lives: 3,
+        maxLives: null,
+        coins: 40,
+      }),
+    );
+
+    // THEN: never prints literal "null"
+    expect(levelOnly['gamification']).toBe('Nivel 2');
+    expect(partialLivesAndCoins['gamification']).toBe('40 monedas');
+  });
+
+  it('toStudentRows_andBuildStudentTableColumns_withEnglishI18n_localizesTextsAndHeaders', () => {
+    // GIVEN: 1 challenge passed in 3 attempts (1 passed attempt, 2 failed attempts)
+    const fakeEn = new FakeI18nPort({
+      'admin.teacherPanel.passedSingle': '1 passed',
+      'admin.teacherPanel.passedPlural': '{{ count }} passed',
+      'admin.teacherPanel.failedSingle': '1 failed',
+      'admin.teacherPanel.failedPlural': '{{ count }} failed',
+      'admin.teacherPanel.livesExhaustedSingle': '1 time',
+      'admin.teacherPanel.livesExhaustedPlural': '{{ count }} times',
+      'admin.teacherPanel.columns.legajo': 'File ID',
+      'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.status': 'Academic status',
+      'admin.teacherPanel.columns.gamification': 'Gamification',
+    });
+
+    // WHEN
+    const [row] = toStudentRows(
+      [student({ attempts: 3, passed: 1, failed: 2, challenges_passed: 1, livesExhausted: 2 })],
+      identities([['stu-1', identity()]]),
+      fakeEn,
+    );
+    const columns = buildStudentTableColumns(fakeEn);
+    const [tableRow] = toTableRows([row]);
+
+    // THEN
+    expect(row.passedText).toBe('1 passed');
+    expect(row.failedText).toBe('2 failed');
+    expect(row.livesExhaustedText).toBe('2 times');
+    expect(tableRow['challenges']).toBe('1/3 · 1 passed · 2 failed');
+    expect(columns.map(col => col.header)).toEqual([
+      'File ID',
+      'Student',
+      'Attempts',
+      'Academic status',
+      'Gamification',
+    ]);
   });
 
   it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {

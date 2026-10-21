@@ -56,8 +56,8 @@ import {
   DETAIL_ACTION,
   STUDENT_PAGE_SIZE,
   STUDENT_TABLE_ACTIONS,
-  STUDENT_TABLE_COLUMNS,
   StudentRowView,
+  buildStudentTableColumns,
   describePanelFailure,
   isAccessDenied,
   riskFilterItems,
@@ -351,7 +351,10 @@ export class TeacherPanelPageComponent {
     return this.rows().find(r => r.studentId === id);
   }
 
-  readonly columns = STUDENT_TABLE_COLUMNS;
+  readonly columns = computed(() => {
+    this.i18n.lang();
+    return buildStudentTableColumns(this.i18n);
+  });
   readonly actions = STUDENT_TABLE_ACTIONS;
   readonly pageSize = STUDENT_PAGE_SIZE;
 

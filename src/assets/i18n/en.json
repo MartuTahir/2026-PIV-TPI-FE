@@ -7260,7 +7260,20 @@
         "lastActivityDetail": "Record for student {{ name }}."
       },
       "tableCaption": "Students of the course",
-      "challengesPassedRatio": "{{ passed }} of {{ total }} passed",
+      "attemptsPassedRatio": "{{ passed }} of {{ total }} attempts passed",
+      "passedSingle": "1 passed",
+      "passedPlural": "{{ count }} passed",
+      "failedSingle": "1 failed",
+      "failedPlural": "{{ count }} failed",
+      "livesExhaustedSingle": "1 time",
+      "livesExhaustedPlural": "{{ count }} times",
+      "columns": {
+        "legajo": "File ID",
+        "student": "Student",
+        "challenges": "Attempts",
+        "status": "Academic status",
+        "gamification": "Gamification"
+      },
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",

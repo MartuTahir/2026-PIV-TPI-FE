@@ -17,7 +17,12 @@ import {
 } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
-import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import {
+  FakeI18nPort,
+  provideFakeI18n,
+  spanishSubset,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -2692,7 +2697,6 @@ describe('TeacherPanelPageComponent', () => {
       ],
       coins: 125,
       actions: [],
-      challengeHistory: [],
       ...overrides,
     });
 
@@ -3032,6 +3036,57 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(comp.comparatorOpen()).toBe(false);
+    });
+
+    it('table_inEnglishLocale_rendersLocalizedHeadersAndAttemptsRatioWhenChallengePassedInMultipleAttempts', async () => {
+      // GIVEN: English i18n dictionary and a student who passed 1 challenge in 3 attempts (2 passed attempts, 1 failed)
+      const i18n = TestBed.inject(I18nPort) as FakeI18nPort;
+      const dict = (i18n as unknown as { dictionary: Record<string, string> }).dictionary;
+      dict['admin.teacherPanel.columns.legajo'] = 'File ID';
+      dict['admin.teacherPanel.columns.student'] = 'Student';
+      dict['admin.teacherPanel.columns.challenges'] = 'Attempts';
+      dict['admin.teacherPanel.columns.status'] = 'Academic status';
+      dict['admin.teacherPanel.columns.gamification'] = 'Gamification';
+      dict['admin.teacherPanel.attemptsPassedRatio'] =
+        '{{ passed }} of {{ total }} attempts passed';
+      dict['admin.teacherPanel.passedSingle'] = '1 passed';
+      dict['admin.teacherPanel.passedPlural'] = '{{ count }} passed';
+      dict['admin.teacherPanel.failedSingle'] = '1 failed';
+      dict['admin.teacherPanel.failedPlural'] = '{{ count }} failed';
+      await i18n.setLang('en');
+
+      openCourse();
+      await answer(
+        panel({
+          students: [
+            student({
+              studentId: 'green-01',
+              riskLevel: 'GREEN',
+              attempts: 3,
+              passed: 2,
+              failed: 1,
+              challenges_passed: 1,
+            }),
+          ],
+        }),
+      );
+
+      // THEN: table headers and progress bar label are in English and describe attempts
+      const headers = Array.from(element().querySelectorAll('generic-table thead th')).map(th =>
+        (th.textContent ?? '').trim(),
+      );
+      expect(headers).toContain('File ID');
+      expect(headers).toContain('Student');
+      expect(headers).toContain('Attempts');
+      expect(headers).toContain('Academic status');
+      expect(headers).toContain('Gamification');
+
+      const progress = fixture.debugElement.query(By.directive(GenericProgress))
+        .componentInstance as GenericProgress;
+      expect(progress.label()).toBe('2 of 3 attempts passed');
+      expect(fixture.componentInstance.tableRows()[0]['challenges']).toBe(
+        '2/3 · 2 passed · 1 failed',
+      );
     });
   });
 });

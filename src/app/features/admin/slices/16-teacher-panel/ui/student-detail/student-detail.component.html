@@ -40,7 +40,10 @@
           [value]="student.passed"
           [max]="student.progressMax"
           [tone]="student.progressTone"
-          [label]="student.passed + ' de ' + student.attempts + ' aprobados'"
+          [label]="
+            'admin.teacherPanel.attemptsPassedRatio'
+              | t: { passed: student.passed, total: student.attempts }
+          "
           [showPercent]="true"
         />
         <p class="chips">
@@ -151,7 +154,7 @@
         </section>
       }
 
-      <!-- Chronological Action History (Taiga #11597) -->
+      <!-- Activity Summary -->
       <section class="block wide" aria-labelledby="detail-actions-history">
         <h3 id="detail-actions-history">
           {{ 'admin.teacherPanel.detail.actionsHistorySection' | t }}
@@ -176,36 +179,6 @@
           <p class="muted">{{ 'admin.teacherPanel.detail.noActions' | t }}</p>
         }
       </section>
-
-      <!-- Detailed Challenge Tracking (Taiga #11597) -->
-      @if (student.challengeHistory.length > 0) {
-        <section class="block wide" aria-labelledby="detail-challenge-tracking">
-          <h3 id="detail-challenge-tracking">
-            {{ 'admin.teacherPanel.detail.challengesTrackingSection' | t }}
-          </h3>
-          <div class="challenge-tracking-list">
-            @for (ch of student.challengeHistory; track ch.id) {
-              <article class="challenge-tracking-card">
-                <div class="challenge-tracking-head">
-                  <span class="challenge-title">{{ ch.title }}</span>
-                  <generic-badge [tone]="ch.statusTone">{{ ch.statusLabel }}</generic-badge>
-                </div>
-                <div class="challenge-tracking-body">
-                  <span class="muted">
-                    {{ 'admin.teacherPanel.detail.attemptsPrefix' | t }}{{ ch.attempts }}
-                  </span>
-                  <span class="muted">
-                    {{ 'admin.teacherPanel.detail.lastAttemptPrefix' | t }}{{ ch.lastAttemptAt }}
-                  </span>
-                  @if (ch.xpEarned > 0) {
-                    <span class="challenge-xp">+{{ ch.xpEarned }} XP</span>
-                  }
-                </div>
-              </article>
-            }
-          </div>
-        </section>
-      }
 
       <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
       <section class="block wide notice-section" aria-labelledby="detail-notice-heading">

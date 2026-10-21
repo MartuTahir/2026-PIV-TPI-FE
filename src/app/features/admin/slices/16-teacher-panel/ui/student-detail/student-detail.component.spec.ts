@@ -73,28 +73,6 @@ const student = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
       detail: 'Intentos pendientes de superación.',
     },
   ],
-  challengeHistory: [
-    {
-      id: 'ch-1',
-      title: 'Desafío Práctico #1',
-      status: 'COMPLETED',
-      statusLabel: 'Aprobado',
-      statusTone: 'success',
-      attempts: 1,
-      lastAttemptAt: '01/10/2026 10:00',
-      xpEarned: 100,
-    },
-    {
-      id: 'ch-2',
-      title: 'Desafío Práctico #2',
-      status: 'FAILED',
-      statusLabel: 'Fallido',
-      statusTone: 'danger',
-      attempts: 2,
-      lastAttemptAt: '01/10/2026 10:00',
-      xpEarned: 0,
-    },
-  ],
   ...overrides,
 });
 
@@ -312,7 +290,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('should name the progress bar with how many challenges were passed', () => {
     show(student());
 
-    expect(progressBar()?.getAttribute('aria-label')).toBe('4 de 10 aprobados');
+    expect(progressBar()?.getAttribute('aria-label')).toBe('4 de 10 intentos aprobados');
   });
 
   it('should show an empty bar, not a broken one, for a student without attempts', () => {
@@ -330,7 +308,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     expect(progressBar()?.getAttribute('aria-valuenow')).toBe('0');
     expect(progressBar()?.getAttribute('aria-valuemax')).toBe('1');
-    expect(progressBar()?.getAttribute('aria-label')).toBe('0 de 0 aprobados');
+    expect(progressBar()?.getAttribute('aria-label')).toBe('0 de 0 intentos aprobados');
     expect(text()).toContain('0 intentos en total');
     expect(text()).toContain('Se quedó sin vidas 0 veces.');
   });
@@ -348,7 +326,6 @@ describe('TeacherPanelStudentDetailComponent', () => {
       'Riesgo y evolución',
       'Gamificación',
       'Resumen de actividad',
-      'Seguimiento de desafíos',
       'Recordatorio pedagógico',
     ]);
   });
@@ -651,25 +628,5 @@ describe('TeacherPanelStudentDetailComponent', () => {
     // THEN
     expect(dialog()?.querySelectorAll('.action-item').length).toBe(0);
     expect(text()).toContain('Sin acciones recientes registradas.');
-  });
-
-  it('challengeHistory_whenStudentHasChallenges_rendersTrackingCards', () => {
-    // GIVEN
-    show(student());
-
-    // THEN
-    const cards = dialog()?.querySelectorAll('.challenge-tracking-card');
-    expect(cards?.length).toBe(2);
-    expect(text()).toContain('Desafío Práctico #1');
-    expect(text()).toContain('+100 XP');
-    expect(text()).toContain('Desafío Práctico #2');
-  });
-
-  it('challengeHistory_whenStudentHasNoChallenges_doesNotRenderSection', () => {
-    // GIVEN
-    show(student({ challengeHistory: [] }));
-
-    // THEN
-    expect(dialog()?.querySelector('#detail-challenge-tracking')).toBeNull();
   });
 });

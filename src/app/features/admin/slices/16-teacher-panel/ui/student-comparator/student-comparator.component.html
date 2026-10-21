@@ -130,7 +130,10 @@
               [value]="studentA()!.passed"
               [max]="studentA()!.progressMax"
               [tone]="studentA()!.progressTone"
-              [label]="studentA()!.passed + ' de ' + studentA()!.attempts + ' aprobados'"
+              [label]="
+                'admin.teacherPanel.attemptsPassedRatio'
+                  | t: { passed: studentA()!.passed, total: studentA()!.attempts }
+              "
               [showPercent]="true"
             />
             <p class="chips">
@@ -253,7 +256,10 @@
               [value]="studentB()!.passed"
               [max]="studentB()!.progressMax"
               [tone]="studentB()!.progressTone"
-              [label]="studentB()!.passed + ' de ' + studentB()!.attempts + ' aprobados'"
+              [label]="
+                'admin.teacherPanel.attemptsPassedRatio'
+                  | t: { passed: studentB()!.passed, total: studentB()!.attempts }
+              "
               [showPercent]="true"
             />
             <p class="chips">

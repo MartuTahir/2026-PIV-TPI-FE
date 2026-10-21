@@ -25,7 +25,6 @@ import {
   RiskFilter,
   RiskTrend,
   StudentActionItem,
-  StudentChallengeHistoryItem,
   StudentIdentity,
   TrendFilter,
   countTrends,
@@ -200,7 +199,6 @@ export interface StudentRowView {
   livesHearts: HeartLifeView[];
   coins: number | null;
   actions: StudentActionItem[];
-  challengeHistory: StudentChallengeHistoryItem[];
 }
 
 /**
@@ -309,15 +307,6 @@ export function buildStudentActions(
   return actions;
 }
 
-/** Generates challenge tracking history for the student (Taiga #11597). */
-export function buildStudentChallenges(
-  student: StudentActivitySummary,
-): StudentChallengeHistoryItem[] {
-  // If the backend report provides detailed challenge tracking, use it;
-  // otherwise do not fabricate synthetic numbered challenges (#1, #2) from aggregate counts.
-  return (student as { challenges?: StudentChallengeHistoryItem[] }).challenges ?? [];
-}
-
 export function toStudentRows(
   students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
@@ -339,7 +328,21 @@ export function toStudentRows(
 
     const coins = student.coins ?? null;
     const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name, i18n);
-    const challengeHistory = buildStudentChallenges(student);
+    const passedText = i18n?.has('admin.teacherPanel.passedPlural')
+      ? student.passed === 1
+        ? i18n.t('admin.teacherPanel.passedSingle')
+        : i18n.t('admin.teacherPanel.passedPlural', { count: student.passed })
+      : countedText(student.passed, 'aprobado', 'aprobados');
+    const failedText = i18n?.has('admin.teacherPanel.failedPlural')
+      ? student.failed === 1
+        ? i18n.t('admin.teacherPanel.failedSingle')
+        : i18n.t('admin.teacherPanel.failedPlural', { count: student.failed })
+      : countedText(student.failed, 'fallido', 'fallidos');
+    const livesExhaustedText = i18n?.has('admin.teacherPanel.livesExhaustedPlural')
+      ? student.livesExhausted === 1
+        ? i18n.t('admin.teacherPanel.livesExhaustedSingle')
+        : i18n.t('admin.teacherPanel.livesExhaustedPlural', { count: student.livesExhausted })
+      : countedText(student.livesExhausted, 'vez', 'veces');
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
@@ -357,12 +360,12 @@ export function toStudentRows(
       lastActivity: activityText(student.lastActivityAt),
       attempts: student.attempts,
       passed: student.passed,
-      passedText: countedText(student.passed, 'aprobado', 'aprobados'),
+      passedText,
       progressMax: Math.max(student.attempts, 1),
       failed: student.failed,
-      failedText: countedText(student.failed, 'fallido', 'fallidos'),
+      failedText,
       livesExhausted: student.livesExhausted,
-      livesExhaustedText: countedText(student.livesExhausted, 'vez', 'veces'),
+      livesExhaustedText,
       level,
       currentXp,
       levelXp,
@@ -371,7 +374,6 @@ export function toStudentRows(
       livesHearts,
       coins,
       actions,
-      challengeHistory,
     };
   });
 }
@@ -442,10 +444,24 @@ export function pageWindow(page: number, pageSize: number, total: number): PageW
 export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'legajo', header: 'Legajo' },
   { key: 'student', header: 'Alumno' },
-  { key: 'challenges', header: 'Desafíos' },
+  { key: 'challenges', header: 'Intentos' },
   { key: 'status', header: 'Estado académico' },
   { key: 'gamification', header: 'Gamificación' },
 ];
+
+/** Returns localized student table columns when an i18n dictionary is active. */
+export function buildStudentTableColumns(i18n?: I18nPort): GenericTableColumn[] {
+  if (!i18n?.has('admin.teacherPanel.columns.challenges')) {
+    return STUDENT_TABLE_COLUMNS;
+  }
+  return [
+    { key: 'legajo', header: i18n.t('admin.teacherPanel.columns.legajo') },
+    { key: 'student', header: i18n.t('admin.teacherPanel.columns.student') },
+    { key: 'challenges', header: i18n.t('admin.teacherPanel.columns.challenges') },
+    { key: 'status', header: i18n.t('admin.teacherPanel.columns.status') },
+    { key: 'gamification', header: i18n.t('admin.teacherPanel.columns.gamification') },
+  ];
+}
 
 /** Id of the row action that opens the detail of a student. */
 export const DETAIL_ACTION = 'detail';
@@ -457,21 +473,31 @@ export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
 
 /**
  * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
- * which student it was asked for; the rest is text: who, challenges passed and failed, and the
+ * which student it was asked for; the rest is text: who, attempts passed and failed, and the
  * risk. The reasons, how the risk moved and the last activity live in the detail.
  */
 export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] {
   return rows.map(row => {
+    const gamificationSegments: string[] = [];
+    if (row.level !== null) {
+      gamificationSegments.push(`Nivel ${row.level}`);
+    }
+    if (row.currentXp !== null && row.levelXp !== null) {
+      gamificationSegments.push(`${row.currentXp}/${row.levelXp} XP`);
+    }
+    if (row.lives !== null && row.maxLives !== null) {
+      gamificationSegments.push(`${row.lives}/${row.maxLives} vidas`);
+    }
+    if (row.coins !== null) {
+      gamificationSegments.push(`${row.coins} monedas`);
+    }
     return {
       id: row.studentId,
       legajo: row.legajo,
       student: `${row.name} · ${row.email}`,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
-      gamification:
-        row.level !== null
-          ? `Nivel ${row.level} · ${row.currentXp}/${row.levelXp} XP · ${row.lives}/${row.maxLives} vidas · ${row.coins} monedas`
-          : '—',
+      gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
     };
   });
 }
