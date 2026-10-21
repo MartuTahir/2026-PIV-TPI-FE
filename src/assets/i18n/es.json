@@ -8227,6 +8227,19 @@
       "password": "Contraseña",
       "passwordRequirements": "La contraseña no cumple los requisitos de abajo.",
       "passwordHint": "Mínimo 12 caracteres, con mayúscula, minúscula y número.",
+      "strength": {
+        "veryWeak": "Muy débil",
+        "weak": "Débil",
+        "fair": "Media",
+        "strong": "Fuerte",
+        "veryStrong": "Muy fuerte",
+        "predictable": {
+          "sequence": "Esta contraseña es fácil de adivinar: contiene una secuencia (como 123456 o abcdef).",
+          "repeat": "Esta contraseña es fácil de adivinar: repite el mismo carácter.",
+          "keyboard": "Esta contraseña es fácil de adivinar: sigue el orden del teclado (como qwerty).",
+          "keepAnyway": "Podés usarla igual, pero te recomendamos elegir otra."
+        }
+      },
       "confirmPassword": "Confirmar contraseña",
       "passwordMismatch": "Las contraseñas no coinciden.",
       "photoLegend": "Foto de perfil (opcional)",

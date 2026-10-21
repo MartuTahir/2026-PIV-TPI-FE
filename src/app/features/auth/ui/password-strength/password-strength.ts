@@ -1,17 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-const LEVELS = ['Muy débil', 'Débil', 'Media', 'Fuerte', 'Muy fuerte'] as const;
+import { TPipe } from '../../../../core/i18n';
+import { findPredictablePattern } from './password-predictability';
 
-/** Visual meter for the password policy checked by PASSWORD_VALIDATORS in the registration forms. */
+const LEVEL_KEYS = ['veryWeak', 'weak', 'fair', 'strong', 'veryStrong'] as const;
+/** A predictable password never reads above "weak", whatever character classes it mixes. */
+const PREDICTABLE_MAX_SCORE = 1;
+
+/**
+ * Visual meter for the password policy checked by PASSWORD_VALIDATORS in the registration forms.
+ * It also warns about easy-to-guess passwords, but never blocks them: the user may keep theirs.
+ */
 @Component({
   selector: 'app-password-strength',
   standalone: true,
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './password-strength.html',
   styleUrl: './password-strength.css',
 })
 export class PasswordStrength {
   readonly password = input('');
+
+  protected readonly predictableReason = computed(() => findPredictablePattern(this.password()));
 
   protected readonly score = computed(() => {
     const value = this.password();
@@ -20,8 +31,10 @@ export class PasswordStrength {
     if (/[a-z]/.test(value)) score++;
     if (/[A-Z]/.test(value)) score++;
     if (/\d/.test(value)) score++;
-    return score;
+    return this.predictableReason() ? Math.min(score, PREDICTABLE_MAX_SCORE) : score;
   });
 
-  protected readonly label = computed(() => LEVELS[this.score()]);
+  protected readonly levelKey = computed(
+    () => `invitation.register.strength.${LEVEL_KEYS[this.score()]}`,
+  );
 }
