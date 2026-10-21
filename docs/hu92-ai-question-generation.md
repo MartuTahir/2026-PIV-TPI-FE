@@ -100,8 +100,13 @@ retryable: no change to the request makes the course use AI.
 
 ## Security
 
-- Instructions, answers and source fragments are never logged to the console nor stored in
-  `localStorage`/`sessionStorage`; prefilled instructions only live in the form. A spec checks it.
+- The generator pages never log instructions, answers or source fragments to the console nor store
+  them in `localStorage`/`sessionStorage`; prefilled instructions only live in the form. A spec
+  checks it.
+- **Known gap:** the global `loggingInterceptor` logs every failed `HttpErrorResponse` with its
+  body, also in production. `LoggerService` only redacts keys like `password` or `token`, so the
+  `violations` of a 400, which may quote the instructions, reach the console. Fixing it changes
+  `core/`, which every team uses, so it goes in its own PR.
 - llm-service returns `parameters` only to the author of the request (E2/E3 filter by requester),
   never logs `instructions`, and revalidates every re-sent request through E1, including the
   prompt-injection screen.

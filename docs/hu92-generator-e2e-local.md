@@ -25,8 +25,9 @@ The front calls all of them through `proxy.conf.json`, without the API Gateway.
 | Theoretical challenges | 8088 | Question bank                             | `./mvnw spring-boot:run` (`dev` profile, H2, no Docker)                         |
 | Courses (Tema 02)      | 8080 | The professor's cohorts                   | **Separate repo, not in this workspace.** Without it the front shows no cohorts |
 
-> Without the courses service the front has no cohort to choose and the flow does not start.
-> The courses team runs that service.
+> Without the courses service the front has no cohort to choose and the flow does not start, and
+> the bank rejects every import with 403 (or 503 if it does not answer). The courses team runs that
+> service.
 
 ## 3. LLM configuration for the demo
 
@@ -100,7 +101,10 @@ The LLM gets no Gateway locally, so the proxy sends a fixed identity. It is alre
 
 - `/api/llm`: user `3f0c2a7e-6d1b-4b8e-9a52-1c7d4e9f0a11` with role `PROFESSOR`. The generator
   requires a UUID and the professor role.
-- `/api/theoretical-challenge`: user `dev-professor-1` with role `PROFESSOR`.
+- `/api/theoretical-challenge`: the same user, with role `PROFESSOR`. The bank (HU111) answers 403
+  `item.course.not_teacher` to a user id that is not a UUID, and to a user who is not a teacher
+  with write access of the cohort. So importing locally needs the courses service (Tema 02)
+  running, with this user as `PROFESSOR` or `GESTOR` with write access of the cohort.
 
 ## 5. Test walkthrough
 
