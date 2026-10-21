@@ -7555,7 +7555,17 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
-      "studentsCount": "{{ count }} estudiantes"
+      "studentsCount": "{{ count }} estudiantes",
+      "searchLabel": "Buscar cursos",
+      "searchPlaceholder": "Filtrar por nombre o comisión...",
+      "sortLabel": "Ordenar por",
+      "showArchived": "Mostrar cursos archivados",
+      "emptySearchTitle": "Sin coincidencias",
+      "emptySearchBody": "No encontramos cursos con ese criterio.",
+      "clearSearch": "Limpiar búsqueda",
+      "sortYearDesc": "Año más reciente",
+      "sortName": "Nombre (A-Z)",
+      "noYear": "Otros"
     },
     "page": {
       "title": "Ranking",
@@ -7708,7 +7718,8 @@
       "scopeFull": "Ranking completo",
       "zoneBadgePromo": "{{ count }} estudiantes destacados",
       "zoneBadgeRisk": "⚠️ {{ count }} en riesgo",
-      "zoneBadgeRegular": "{{ count }} estudiantes"
+      "zoneBadgeRegular": "{{ count }} estudiantes",
+      "promoSummary": "Requisitos para acceder a la condición de promoción."
     },
     "detail": {
       "title": "Detalle del ranking",
@@ -7758,6 +7769,14 @@
         "ok": "Cumplido",
         "pending": "Pendiente",
         "unknown": "Sin dato"
+      }
+    },
+    "help": {
+      "promo": {
+        "title": "Requisitos de promoción",
+        "step1": "Requiere ubicarse en el decil superior de XP (P90) o entre los primeros puestos del curso.",
+        "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
+        "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }
     }
   },
@@ -12102,6 +12121,9 @@
       "name": "Nombre del grupo",
       "saving": "Guardando...",
       "save": "Guardar cambios"
+    },
+    "tabs": {
+      "ARCHIVED": "Archivados"
     }
   },
   "attemptLaunch": {
@@ -16094,5 +16116,9 @@
       "loadDescription": "No pudimos comprobar el estado de tus evaluaciones académicas pendientes. Por favor reintenta para verificar si tienes encuestas requeridas.",
       "retry": "Reintentar verificación"
     }
+  },
+  "npcDialogue": {
+    "talkWith": "Charla con {{ name }}",
+    "close": "Esc ✕"
   }
 }

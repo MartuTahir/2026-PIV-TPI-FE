@@ -7555,7 +7555,17 @@
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
       "choose": "Pick a course to see its ranking.",
       "viewRanking": "View ranking",
-      "studentsCount": "{{ count }} students"
+      "studentsCount": "{{ count }} students",
+      "searchLabel": "Search courses",
+      "searchPlaceholder": "Filter by name or cohort...",
+      "sortLabel": "Sort by",
+      "showArchived": "Show archived courses",
+      "emptySearchTitle": "No matches found",
+      "emptySearchBody": "No courses found matching that criteria.",
+      "clearSearch": "Clear search",
+      "sortYearDesc": "Most recent year",
+      "sortName": "Name (A-Z)",
+      "noYear": "Other"
     },
     "page": {
       "title": "Ranking",
@@ -7708,7 +7718,8 @@
       },
       "zoneBadgePromo": "{{ count }} top performing students",
       "zoneBadgeRisk": "⚠️ {{ count }} at risk",
-      "zoneBadgeRegular": "{{ count }} students"
+      "zoneBadgeRegular": "{{ count }} students",
+      "promoSummary": "Requirements to achieve promotion standing."
     },
     "detail": {
       "title": "Ranking detail",
@@ -7758,6 +7769,14 @@
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
+      }
+    },
+    "help": {
+      "promo": {
+        "title": "Promotion requirements",
+        "step1": "Requires being in the top XP decile (P90) or among the top positions of the course.",
+        "step2": "Have 100% of the assigned mandatory activities completed.",
+        "step3": "Have 0 lost lives in challenges with attempt limits."
       }
     }
   },
@@ -12102,6 +12121,9 @@
       "name": "Group name",
       "saving": "Saving...",
       "save": "Save changes"
+    },
+    "tabs": {
+      "ARCHIVED": "Archived"
     }
   },
   "attemptLaunch": {
@@ -16094,5 +16116,9 @@
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
     }
+  },
+  "npcDialogue": {
+    "talkWith": "Talk with {{ name }}",
+    "close": "Esc ✕"
   }
 }

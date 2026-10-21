@@ -940,7 +940,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.theme.environment(),
       )
       .then(() => {
-        this.world3d.setView(this.view());
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
@@ -971,6 +970,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
     this.view.set(next);
     this.theme.setCameraView(next);
+    storeCameraView(next);
   }
 
   /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
