@@ -4386,6 +4386,7 @@
           "coins": "monedas",
           "charges": "cargas",
           "chargesCount": "{{ count }} cargas",
+          "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Cierra el {{ date }}"
@@ -4560,7 +4561,7 @@
           "targetAmountPlaceholder": "Ej. 500",
           "contributionMode": "Modalidad de aporte",
           "modeFree": "Aporte libre",
-          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que desesen.",
+          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que deseen.",
           "modeFixed": "Cuota fija",
           "modeFixedDesc": "Todos los alumnos que participen deben aportar la misma cantidad exacta.",
           "fixedAmount": "Monto fijo por alumno",
@@ -4613,7 +4614,10 @@
           "next": "Página siguiente",
           "page": "Página",
           "range": "Mostrando {{ from }}–{{ to }} de {{ total }} metas"
-        }
+        },
+        "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
@@ -4736,8 +4740,11 @@
         "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
         "progressLabel": "Progreso de la meta",
         "contributors": "{{ count }} aportantes",
+        "contributorsOne": "{{ count }} aportante",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre",
         "table": {
           "title": "Meta",
           "status": "Estado",
