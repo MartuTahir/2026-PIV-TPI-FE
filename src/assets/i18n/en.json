@@ -10281,6 +10281,11 @@
       }
     },
     "resources": {
+      "confirmDelete": {
+        "title": "Delete resource",
+        "body": "Do you want to delete “{{ title }}” from the section?",
+        "confirm": "Delete"
+      },
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
@@ -11323,8 +11328,13 @@
           "percent": "Percentage of absences (1 to 100)",
           "range": "Enter a whole number between {{ min }} and {{ max }}."
         },
-        "confirmRemove": {
+        "confirmDelete": {
           "title": "Remove status",
+          "body": "Do you want to remove the status “{{ name }}”?",
+          "confirm": "Remove"
+        },
+        "confirmRemove": {
+          "title": "This status has attendance records",
           "body": "There are attendances with this status. If you remove it, it disappears from all of them. If you only want to stop seeing it, you can deactivate it. Are you sure you want to remove it?",
           "confirm": "Remove"
         },

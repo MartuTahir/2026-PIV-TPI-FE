@@ -10281,6 +10281,11 @@
       }
     },
     "resources": {
+      "confirmDelete": {
+        "title": "Eliminar recurso",
+        "body": "¿Querés eliminar «{{ title }}» de la sección?",
+        "confirm": "Eliminar"
+      },
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
@@ -11323,8 +11328,13 @@
           "percent": "Porcentaje de faltas (de 1 a 100)",
           "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
         },
-        "confirmRemove": {
+        "confirmDelete": {
           "title": "Quitar estado",
+          "body": "¿Querés quitar el estado «{{ name }}»?",
+          "confirm": "Quitar"
+        },
+        "confirmRemove": {
+          "title": "Este estado tiene registros",
           "body": "Hay asistencias con este estado. Si lo quitás, desaparece de todas ellas. Si solo querés dejar de verlo, podés desactivarlo. ¿Seguro que querés quitarlo?",
           "confirm": "Quitar"
         },
