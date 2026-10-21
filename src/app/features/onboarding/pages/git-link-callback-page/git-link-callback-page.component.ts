@@ -118,7 +118,7 @@ export class GitLinkCallbackPageComponent {
         if (error instanceof ApiError && error.slug && SESSION_ENDED.has(error.slug)) return;
         if (error instanceof ApiError && error.slug === GITHUB_EMAIL_MISMATCH_SLUG) {
           this.mismatchMessage.set(
-            githubEmailMismatchMessage(githubEmailMismatchOf(error.problem)),
+            githubEmailMismatchMessage(githubEmailMismatchOf(error.problem), this.providerLabel),
           );
           return;
         }

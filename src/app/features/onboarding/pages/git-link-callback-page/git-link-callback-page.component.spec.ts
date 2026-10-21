@@ -191,6 +191,39 @@ describe('GitLinkCallbackPageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('names GitLab in the mismatch message', () => {
+    callback = vi.fn((): Observable<never> =>
+      throwError(() =>
+        apiError('github-email-mismatch', {
+          provider: 'GITLAB',
+          providerUsername: 'ada',
+          providerEmail: 'p***@gmail.com',
+          accountEmail: 'a***@frc.utn.edu.ar',
+        }),
+      ),
+    );
+    const fixture = create('abc.GITLAB');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('El GitLab @ada tiene el mail p***@gmail.com');
+    expect(host.textContent).toContain(
+      'Cambiá el mail principal verificado de tu GitLab (o usá otra cuenta de GitLab) y reintentá',
+    );
+    expect(buttonByText(host, 'Reintentar')).toBeDefined();
+    expect(rememberNotice).not.toHaveBeenCalled();
+  });
+
+  it('names Bitbucket in the generic mismatch message', () => {
+    callback = vi.fn((): Observable<never> => throwError(() => apiError('github-email-mismatch')));
+    const fixture = create('abc.BITBUCKET');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El mail de tu Bitbucket no coincide con el de tu cuenta',
+    );
+  });
+
   it('falls back to the generic mismatch message when the extensions are missing', () => {
     callback = vi.fn((): Observable<never> => throwError(() => apiError('github-email-mismatch')));
     const fixture = create('abc.GITHUB');
