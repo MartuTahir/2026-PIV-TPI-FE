@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { notWhitelistedError } from '../../data-access/invitation-errors.testing';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
   InvitationPeek,
@@ -79,19 +80,6 @@ function duplicateLegajoError(): ApiError {
     requestId: 'req-2',
   };
   return new ApiError(problem, 'duplicate-legajo');
-}
-
-function notWhitelistedError(params?: Record<string, unknown>): ApiError {
-  const problem: ProblemDetails = {
-    type: 'https://tpi.utn.frc/errors/email-not-whitelisted',
-    title: 'E-mail not whitelisted',
-    status: 403,
-    detail: 'Registration accepts only institutional e-mails.',
-    instance: '',
-    requestId: 'req-3',
-    ...(params ? { params } : {}),
-  };
-  return new ApiError(problem, 'email-not-whitelisted');
 }
 
 describe('InvitationRegisterPageComponent', () => {
@@ -240,7 +228,7 @@ describe('InvitationRegisterPageComponent', () => {
     submitButton(host)?.click();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('frc.utn.edu.ar, gmail.com');
+    expect(host.textContent).toContain('frc.utn.edu.ar y gmail.com');
   });
 
   it('keeps the agreed message when the not-whitelisted error carries no domains', () => {
