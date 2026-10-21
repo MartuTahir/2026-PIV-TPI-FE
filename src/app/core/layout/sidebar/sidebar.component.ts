@@ -27,6 +27,7 @@ import { OrganizationBrandComponent } from '../organization-brand/organization-b
       @if (logoEnabled) {
         <app-organization-brand class="brand" [homePath]="homePath()" />
       } @else {
+        <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
         <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
       }
 
