@@ -33,14 +33,13 @@
   } @else if (current(); as item) {
     <section class="block" aria-labelledby="run-progress-title">
       <h3 id="run-progress-title">{{ 'courses.calibration.runDetail.progress' | t }}</h3>
-      <generic-stepper [steps]="steps()" [currentIndex]="stepIndex()" />
+      <generic-progress
+        [value]="item.state === 'RUNNING' || item.state === 'QUEUED' ? (item.progress ?? 0) : 100"
+        [max]="100"
+        [label]="'courses.calibration.runDetail.progress' | t"
+        [valueText]="stateText()"
+      />
       @if (item.state === 'RUNNING' || item.state === 'QUEUED') {
-        <generic-progress
-          [value]="item.progress ?? 0"
-          [max]="100"
-          [label]="'courses.calibration.runDetail.progress' | t"
-          [valueText]="stateText()"
-        />
         <p class="hint" aria-live="polite">{{ 'courses.calibration.runDetail.following' | t }}</p>
       }
       <dl class="facts">

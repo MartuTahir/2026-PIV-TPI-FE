@@ -190,7 +190,11 @@
 
     <div class="feedback" aria-live="polite">
       @if (saveError()) {
-        <generic-callout tone="danger" [title]="'courses.calibration.caseEditor.errors.title' | t">
+        <generic-callout
+          tone="danger"
+          [live]="false"
+          [title]="'courses.calibration.caseEditor.errors.title' | t"
+        >
           {{ 'courses.calibration.caseEditor.errors.generic' | t }}
         </generic-callout>
       }

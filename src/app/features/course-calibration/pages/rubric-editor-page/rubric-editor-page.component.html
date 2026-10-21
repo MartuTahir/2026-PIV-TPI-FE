@@ -9,7 +9,7 @@
     <div class="title-row">
       <h2 id="rubric-editor-title">{{ 'courses.calibration.rubricEditor.title' | t }}</h2>
       @if (rubric.value(); as version) {
-        <generic-badge [tone]="state() === 'DRAFT' ? 'secondary' : 'success'">
+        <generic-badge [tone]="state() === 'DRAFT' ? 'neutral' : 'success'">
           {{ 'courses.calibration.states.' + state() | t }} ·
           {{ 'courses.calibration.rubricEditor.version' | t: { version: version.version } }}
         </generic-badge>
@@ -80,7 +80,11 @@
 
     <div class="feedback" aria-live="polite">
       @if (stale()) {
-        <generic-callout tone="warning" [title]="'courses.calibration.rubricEditor.staleTitle' | t">
+        <generic-callout
+          tone="warning"
+          [live]="false"
+          [title]="'courses.calibration.rubricEditor.staleTitle' | t"
+        >
           <p>{{ 'courses.calibration.rubricEditor.staleBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="reload()">
             {{ 'courses.calibration.rubricEditor.reload' | t }}
@@ -90,6 +94,7 @@
       @if (notDraft()) {
         <generic-callout
           tone="warning"
+          [live]="false"
           [title]="'courses.calibration.rubricEditor.errors.title' | t"
         >
           <p>{{ 'courses.calibration.rubricEditor.errors.notDraft' | t }}</p>
@@ -101,6 +106,7 @@
       @if (publishError()) {
         <generic-callout
           tone="danger"
+          [live]="false"
           [title]="'courses.calibration.rubricEditor.errors.publishTitle' | t"
         >
           {{ 'courses.calibration.rubricEditor.errors.publishFailed' | t }}
@@ -109,6 +115,7 @@
       @if (saveError()) {
         <generic-callout
           tone="danger"
+          [live]="false"
           [title]="'courses.calibration.rubricEditor.errors.title' | t"
         >
           {{ 'courses.calibration.rubricEditor.errors.generic' | t }}

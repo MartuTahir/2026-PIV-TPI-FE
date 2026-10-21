@@ -22,7 +22,6 @@ import {
   GenericProgress,
   GenericSkeleton,
   GenericStep,
-  GenericStepper,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -95,7 +94,7 @@ export interface PendingCorrection extends ScoreCorrection {
     GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
-    GenericStepper,
+
     GenericTable,
     GenericTableCell,
     RouterLink,

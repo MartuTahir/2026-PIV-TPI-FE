@@ -9,7 +9,7 @@
     @if (detail.value(); as version) {
       <div class="title-row">
         <h2 id="golden-set-editor-title">{{ version.name }}</h2>
-        <generic-badge [tone]="state() === 'DRAFT' ? 'secondary' : 'success'">
+        <generic-badge [tone]="state() === 'DRAFT' ? 'neutral' : 'success'">
           {{ 'courses.calibration.states.' + state() | t }} ·
           {{ 'courses.calibration.goldenSetEditor.version' | t: { version: version.version } }}
         </generic-badge>
@@ -149,6 +149,7 @@
       @if (problem(); as message) {
         <generic-callout
           tone="danger"
+          [live]="false"
           [title]="'courses.calibration.goldenSetEditor.errors.title' | t"
         >
           <p>{{ message }}</p>

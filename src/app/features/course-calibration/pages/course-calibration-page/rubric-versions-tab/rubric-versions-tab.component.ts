@@ -35,8 +35,8 @@ import { CourseRubricsService, IdempotencyKeys } from '../../../data-access/cour
 import { RubricTemplatePreviewComponent } from '../../../ui/rubric-template-preview/rubric-template-preview.component';
 
 /** @param state a version state @returns the badge tone that goes with its text */
-export function versionTone(state: VersionState): 'success' | 'neutral' | 'secondary' {
-  return state === 'PUBLISHED' ? 'success' : state === 'DRAFT' ? 'secondary' : 'neutral';
+export function versionTone(state: VersionState): 'success' | 'neutral' {
+  return state === 'PUBLISHED' ? 'success' : 'neutral';
 }
 
 /**
