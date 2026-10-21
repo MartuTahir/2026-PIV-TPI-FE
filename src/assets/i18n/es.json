@@ -89,7 +89,9 @@
       "provider-account-taken": "Ese proveedor ya está usado por otra cuenta.",
       "provider-not-linked": "No tenés una cuenta vinculada con ese proveedor.",
       "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde.",
-      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura."
+      "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
+      "not-found": "No encontramos lo que buscabas.",
+      "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
     }
   },
   "core": {
@@ -17490,6 +17492,107 @@
         "server": "El servidor tuvo un problema y la designación sigue activa. Probá de nuevo en un rato.",
         "contract": "Esta versión de la app no puede revocar moderadores en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
         "unexpected": "Algo inesperado impidió revocar la designación. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Revisá los datos del foro e intentá de nuevo.",
+        "field": {
+          "title": "Revisá el título: tiene que tener entre 1 y 150 caracteres y algún contenido.",
+          "description": "Revisá la descripción: tiene caracteres que no se pueden guardar.",
+          "displayOrder": "Revisá el orden: tiene que ser un número entero igual o mayor a 0."
+        },
+        "readOnly": "Esta comunidad está archivada y en modo solo lectura: no se pueden crear ni editar foros.",
+        "forbidden": "No tenés permisos para crear o editar foros en esta cohorte.",
+        "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
+        "unknown": "No pudimos guardar el foro. Intentá de nuevo."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Título",
+            "hint": "Obligatorio. Hasta {{ max }} caracteres."
+          },
+          "description": {
+            "label": "Descripción (opcional)"
+          },
+          "displayOrder": {
+            "label": "Orden",
+            "hint": "Se muestran de menor a mayor. Si dos foros tienen el mismo número, van por orden alfabético."
+          }
+        },
+        "order": {
+          "decrease": "Bajar el número de orden: el foro pasa antes",
+          "increase": "Subir el número de orden: el foro pasa después"
+        },
+        "preview": {
+          "title": "Así se verá el selector",
+          "position": "Posición {{ position }} de {{ total }}",
+          "thisForum": "Este foro",
+          "archived": "Archivado",
+          "untitled": "Sin título",
+          "moreBefore": "… {{ count }} más antes",
+          "moreAfter": "… {{ count }} más después"
+        },
+        "summary": {
+          "title": "Revisá estos campos para poder guardar"
+        },
+        "actions": {
+          "cancel": "Cancelar",
+          "create": "Crear foro",
+          "creating": "Creando…",
+          "save": "Guardar cambios",
+          "saving": "Guardando…"
+        },
+        "errors": {
+          "title": {
+            "required": "Ingresá un título para el foro.",
+            "tooLong": "El título puede tener hasta {{ max }} caracteres. Acortalo para continuar.",
+            "invalidCharacter": "El título tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "description": {
+            "tooLong": "La descripción puede tener hasta {{ max }} caracteres. Acortala para continuar.",
+            "invalidCharacter": "La descripción tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "displayOrder": {
+            "invalid": "Ingresá un número entero, 0 o mayor. Si lo dejás vacío se usa 0."
+          }
+        }
+      },
+      "selector": {
+        "archivedTab": "{{ title }} (archivado)"
+      },
+      "actions": {
+        "create": "Nuevo foro",
+        "menuLabel": "Acciones del foro {{ title }}",
+        "edit": "Editar",
+        "archive": "Archivar",
+        "restore": "Restaurar",
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+      },
+      "sectionLabel": "Foros de la comunidad",
+      "archivedBadge": "Archivado",
+      "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
+      "emptyManageDescription": "Todavía no hay foros en esta comunidad. Creá el primero con «Nuevo foro».",
+      "toast": {
+        "created": "Foro «{{ title }}» creado.",
+        "updated": "Foro «{{ title }}» actualizado.",
+        "archived": "Foro «{{ title }}» archivado.",
+        "restored": "Foro «{{ title }}» restaurado."
+      },
+      "drawer": {
+        "createTitle": "Nuevo foro",
+        "createSubtitle": "Los foros agrupan las preguntas de la cohorte.",
+        "editTitle": "Editar foro",
+        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en el selector.",
+        "close": "Cerrar sin guardar"
+      },
+      "archiveConfirm": {
+        "title": "¿Archivar este foro?",
+        "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
+        "confirm": "Archivar",
+        "cancel": "Cancelar"
       }
     }
   },
