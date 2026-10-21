@@ -1,4 +1,4 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,6 +11,7 @@ import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import { PublishState } from '../../data-access/publish-state';
 import {
   compileGradingYaml,
   compileSuitesYaml,
@@ -20,6 +21,7 @@ import {
   initialGradingValidationState,
 } from '../../data-access/validation/grading-validation.store-slice';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 import { AutoGradingPageComponent } from './auto-grading-page.component';
 
@@ -33,6 +35,15 @@ class TestCardsSectionStubComponent {
 @Component({ selector: 'app-dry-run-section', template: '' })
 class DryRunSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly publishState = input<PublishState>('idle');
+  readonly publish = output<void>();
+}
+
+/** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
+@Component({ selector: 'app-grading-yaml-panel', template: '' })
+class GradingYamlPanelStubComponent {
+  readonly compiledYaml = input.required<string>();
+  readonly publishedYaml = input<string | null>(null);
 }
 
 const SAMPLE_PROFILE: GradingProfile = {
@@ -65,6 +76,7 @@ describe('AutoGradingPageComponent', () => {
   const cardsSignal = signal<TestCard[]>([]);
   const suitesUnsupportedSignal = signal<boolean>(false);
   const validationSignal = signal<GradingValidationState>(initialGradingValidationState);
+  const compiledYamlSignal = signal<string>('schemaVersion: 1\nprofile: java21-junit\n');
 
   const loadProfilesMock = vi.fn();
   const applyGradingYamlMock = vi.fn();
@@ -88,6 +100,7 @@ describe('AutoGradingPageComponent', () => {
     cards: cardsSignal,
     suitesUnsupported: suitesUnsupportedSignal,
     setLanguage: vi.fn(),
+    compiledYaml: compiledYamlSignal,
     loadProfiles: loadProfilesMock,
     applyGradingYaml: applyGradingYamlMock,
     selectProfile: selectProfileMock,
@@ -113,6 +126,7 @@ describe('AutoGradingPageComponent', () => {
     cardsSignal.set([]);
     suitesUnsupportedSignal.set(false);
     validationSignal.set(initialGradingValidationState);
+    compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\n');
 
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
@@ -131,12 +145,24 @@ describe('AutoGradingPageComponent', () => {
             'El archivo tests/grading.yml contiene errores o no es un mapeo válido.',
           'grading.errors.UNSUPPORTED_PROFILE': 'El perfil no está disponible en el Sandbox.',
           'grading.errors.LIMIT_EXCEEDED': 'Supera el máximo de {{ max }}.',
+          'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
+          'autoGrading.yamlPanel.title': 'YAML y cambios',
+          'autoGrading.yamlPanel.subtitle':
+            'Mirá el YAML que se guardaría y qué cambia respecto de lo publicado.',
         }),
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
+      remove: {
+        imports: [TestCardsSectionComponent, DryRunSectionComponent, GradingYamlPanelComponent],
+      },
+      add: {
+        imports: [
+          TestCardsSectionStubComponent,
+          DryRunSectionStubComponent,
+          GradingYamlPanelStubComponent,
+        ],
+      },
     });
 
     fixture = TestBed.createComponent(AutoGradingPageComponent);
@@ -860,5 +886,95 @@ suites: []
       element => element.componentInstance instanceof DryRunSectionStubComponent,
     );
     expect((section.componentInstance as DryRunSectionStubComponent).testFiles()).toEqual(files);
+  });
+
+  describe('yaml panel (HU-9.3-T3)', () => {
+    it('shows the "Ver YAML y cambios" button once the profiles are loaded', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const actions = host.querySelector('.auto-grading-summary-actions');
+      expect(actions).not.toBeNull();
+      expect(actions?.textContent).toContain('Ver YAML y cambios');
+    });
+
+    it('keeps the YAML panel closed until the button is pressed', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-grading-yaml-panel')).toBeNull();
+    });
+
+    it('opens the panel with the compiled YAML when the button is pressed', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\nsuites: []\n');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const button = Array.from(host.querySelectorAll('button')).find(element =>
+        element.textContent?.includes('Ver YAML y cambios'),
+      );
+      button?.click();
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect(panel).not.toBeNull();
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).compiledYaml()).toBe(
+        'schemaVersion: 1\nprofile: java21-junit\nsuites: []\n',
+      );
+    });
+
+    it('passes no published YAML while the challenge has never been published', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).publishedYaml()).toBeNull();
+    });
+
+    it('passes the published YAML down when the host provides one', () => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      fixture.componentRef.setInput('publishedGradingYaml', 'schemaVersion: 1\nprofile: old\n');
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      const panel = fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      );
+      expect((panel.componentInstance as GradingYamlPanelStubComponent).publishedYaml()).toBe(
+        'schemaVersion: 1\nprofile: old\n',
+      );
+    });
+  });
+
+  it('passesThePublishStateToTheSectionAndForwardsItsPublishRequest', () => {
+    let emitted = 0;
+    fixture.componentInstance.publish.subscribe(() => emitted++);
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('publishState', 'publishing');
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof DryRunSectionStubComponent,
+    );
+    const stub = section.componentInstance as DryRunSectionStubComponent;
+    expect(stub.publishState()).toBe('publishing');
+
+    stub.publish.emit();
+
+    expect(emitted).toBe(1);
   });
 });

@@ -50,34 +50,7 @@ let nextBodyId = 0;
       </generic-callout>
     </section>
   `,
-  styles: `
-    /* Same side padding as the form body and the buttons of the panel it sits in. */
-    :host {
-      display: block;
-      flex: none;
-      max-height: 14rem;
-      padding: 0 1.25rem 0.75rem;
-      overflow-y: auto;
-    }
-
-    .inline-confirm-body {
-      display: grid;
-      gap: 0.5rem;
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      padding-top: 0.75rem;
-    }
-
-    @media (max-width: 32rem) {
-      .actions {
-        flex-direction: column-reverse;
-      }
-    }
-  `,
+  styleUrl: './parameter-confirm-dialog.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterConfirmDialogComponent {

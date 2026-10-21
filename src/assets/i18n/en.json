@@ -2317,7 +2317,11 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
         "genericEdit": "Something went wrong while saving the badge. Try again in a few seconds.",
-        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds.",
+        "deleteTitle": "The badge could not be removed",
+        "deleteGeneric": "Something went wrong while removing the badge. Try again in a few seconds.",
+        "notFound": "The badge is no longer in the catalog: the list was reloaded.",
+        "notFoundTitle": "The badge is no longer in the catalog"
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
@@ -2327,6 +2331,11 @@
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
       "editBlocked": "It cannot be edited: its rule has no criterion.",
+      "delete": "Remove",
+      "deleteAria": "Remove the badge {{ name }}",
+      "deleteDialogTitle": "Remove this badge?",
+      "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
+      "deleteConfirm": "Remove",
       "description": "Description",
       "save": "save changes",
       "saving": "saving…",
@@ -4254,7 +4263,6 @@
         "pausedMany": "paused or expired",
         "noOffers": "You have not published any offers yet",
         "summaryUnavailable": "Summary not available",
-        "progressAria": "Course progress",
         "build": "Build storefront",
         "manage": "Manage storefront",
         "view": "View storefront",
@@ -6052,11 +6060,63 @@
     },
     "reportBuilder": {
       "rowsNoun": "rows",
-      "resultsCaption": "Report results"
+      "resultsCaption": "Report results",
+      "page": {
+        "titleBuilder": "Dynamic reports",
+        "titleExport": "Export reports",
+        "loadingMetrics": "Loading the metrics catalog…",
+        "metricsError": "The metrics catalog could not be loaded.",
+        "noMetricsTitle": "No metrics available",
+        "noMetricsBody": "The backend did not report any metric to build reports with.",
+        "templateSaved": "Template saved",
+        "saveErrorPrefix": "The template could not be saved:",
+        "runErrorPrefix": "The report could not be generated:",
+        "running": "Generating the report…"
+      },
+      "results": {
+        "label": "Report result",
+        "emptyTitle": "No results",
+        "emptyBody": "There is no data for the chosen period and filters."
+      },
+      "form": {
+        "label": "Report definition",
+        "template": "Saved template",
+        "templatePromptNone": "No saved templates",
+        "templatePrompt": "Pick one to load it",
+        "templatesError": "Your templates could not be loaded.",
+        "course": "Course",
+        "from": "From",
+        "to": "To",
+        "metricsLegend": "Metrics (report columns)",
+        "unavailableMetrics": "Not available yet",
+        "groupByLegend": "Group by",
+        "riskLegend": "Filter by risk level",
+        "riskHint": "With no selection, every level is included.",
+        "errorsTitle": "Review the report definition",
+        "summary": "Summary:",
+        "saveAsTemplate": "Save as template",
+        "run": "Generate report",
+        "running": "Generating…",
+        "saveTemplateTitle": "Save as template",
+        "saveTemplateSubtitle": "Saves the current definition so you can generate it again in one click",
+        "templateName": "Template name",
+        "templateNamePlaceholder": "E.g.: Weekly course pass rate",
+        "favorite": "Mark as favorite",
+        "saveTemplate": "Save template"
+      }
     },
     "parameterEditor": {
       "removeAria": "Delete {{ name }}",
-      "newOption": "the new option"
+      "newOption": "the new option",
+      "frequencyLabel": "Update frequency",
+      "levelCurveHint": "The curve must have exactly {{ count }} levels.",
+      "newOptionNameLabel": "Name of the new option",
+      "newOptionNamePlaceholder": "Name, e.g. Very easy",
+      "optionValue": "Value of {{ name }}",
+      "addOption": "Add option",
+      "newNumericValueLabel": "New numeric value",
+      "newNumericValuePlaceholder": "Enter the new numeric value",
+      "newTextValueLabel": "New text value"
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
@@ -6874,7 +6934,26 @@
         "export": "Export",
         "edit": {
           "title": "Edit parameter",
-          "close": "Close editing"
+          "close": "Close editing",
+          "requestErrorTitle": "The parameter could not be changed",
+          "notRetroactiveTitle": "This change is not retroactive",
+          "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
+          "currentValue": "Current value in force (v{{ version }})",
+          "newValue": "New value to apply",
+          "reasonLabel": "Reason for the change",
+          "reasonPlaceholder": "Explain why this parameter is being changed",
+          "lowXp": {
+            "title": "Less XP than other difficulties",
+            "confirm": "Confirm and save",
+            "cancel": "Review the value",
+            "question": "A new difficulty usually grants more XP than the existing ones. Do you confirm the value is correct?"
+          },
+          "discard": {
+            "title": "You have unsaved changes",
+            "confirm": "Leave without saving",
+            "cancel": "Keep editing"
+          },
+          "submit": "Save change"
         },
         "history": {
           "title": "History of {{ key }}",
@@ -7212,6 +7291,11 @@
           "entity": "Entity / Topic",
           "allEntities": "All topics"
         }
+      },
+      "notifications": {
+        "region": "Administrative notifications",
+        "dismiss": "Dismiss",
+        "dismissNamed": "Dismiss {{ title }}"
       }
     },
     "llm": {
@@ -7750,6 +7834,41 @@
         "cancel": "Cancel",
         "confirmSend": "Confirm and send",
         "sending": "Sending..."
+      },
+      "page": {
+        "title": "Teacher panel",
+        "context": "The students of the course with their risk level, to know who to support first.",
+        "freshnessUnknown": "Freshness not reported",
+        "pickCourseTitle": "Pick a course",
+        "pickCourseBody": "Pick a course from the list to see the panel of its students.",
+        "refreshFailedTitle": "The panel could not be updated",
+        "refreshFailedBody": "The latest data is shown.",
+        "namesWarningTitle": "Students without a name",
+        "namesWarningBody": "The user directory could not be read, so students are shown by their identifier.",
+        "noStudentsTitle": "No students with data",
+        "noStudentsBody": "There are no students with recorded activity in this course yet.",
+        "orderNote": "Sorted by urgency: highest risk first and, within each level, whoever has been inactive the longest.",
+        "searchLabel": "Search student",
+        "searchPlaceholder": "First or last name",
+        "filterRisk": "Risk",
+        "filterTrend": "Trend",
+        "searchTooShort": "Type at least 2 letters to search.",
+        "noMatchTitle": "No student matches the search",
+        "noMatchPending": "The names of the students are still loading.",
+        "noMatchHint": "Try another name or adjust the filters.",
+        "noFilterMatchTitle": "No student with those filters",
+        "noFilterMatchBody": "Pick other options or go back to seeing all students.",
+        "compare": "Compare students"
+      },
+      "courseForm": {
+        "course": "Course"
+      },
+      "summary": {
+        "label": "Course summary",
+        "students": "Students",
+        "approvalRate": "Pass rate",
+        "worsened": "Got worse",
+        "improved": "Improved"
       }
     },
     "rubricTemplates": {
@@ -16715,6 +16834,15 @@
         "FAILED": "Failed",
         "ERROR": "Errored",
         "SKIPPED": "Skipped"
+      },
+      "publish": {
+        "action": "Publish correction",
+        "publishing": "Publishing…",
+        "published": "Correction published",
+        "blocked": "To publish, the dry-run against the model solution must score 100/100 with the current configuration.",
+        "successTitle": "The correction was published",
+        "failedTitle": "The correction could not be published",
+        "failedBody": "Your changes are still a draft. Try again in a moment."
       }
     },
     "testTree": {
@@ -16795,6 +16923,18 @@
       "cardErrors": "There are errors in the configured tests.",
       "sandboxInvalid": "The configuration has errors according to Sandbox validation.",
       "sandboxValidating": "Validating configuration against Sandbox…"
+    },
+    "yamlPanel": {
+      "open": "View YAML and changes",
+      "title": "YAML and changes",
+      "subtitle": "See the YAML that would be saved and what changes against the saved version.",
+      "compiledTitle": "YAML of this version",
+      "diffTitle": "Changes against the saved version",
+      "diffLoading": "Loading the change viewer...",
+      "noChanges": "There are no changes against the saved version.",
+      "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
+      "neverPublishedTitle": "There is no saved version yet",
+      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
     }
   },
   "studentAttempts": {
@@ -16925,6 +17065,94 @@
     }
   },
   "community": {
+    "moderators": {
+      "status": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "table": {
+        "caption": "Cohort moderators history",
+        "student": "Student",
+        "assignedBy": "Assigned by",
+        "assignedAt": "Assigned at",
+        "expiresAt": "Expires at",
+        "status": "Status",
+        "reason": "Reason",
+        "actions": "Actions",
+        "actionsFor": "Actions for {{ name }}",
+        "revoke": "Revoke",
+        "unknownStudent": "Student name unavailable",
+        "noExpiry": "No expiry",
+        "revocationReasonLabel": "Revocation reason:",
+        "revokedByLabel": "Revoked by",
+        "loading": "Loading moderators history",
+        "emptyTitle": "No moderators yet",
+        "emptyDescription": "When you assign a student as moderator, they will show up here with their history.",
+        "noun": "assignments"
+      },
+      "assign": {
+        "title": "Assign moderator",
+        "subtitle": "The student will be able to moderate this cohort's community.",
+        "closeLabel": "Close assign moderator panel",
+        "requiredText": "Fields marked as required must be completed.",
+        "studentLabel": "Student (required)",
+        "studentHint": "Only students who are not already active moderators are listed.",
+        "studentPlaceholder": "Select a student",
+        "reasonLabel": "Reason (optional)",
+        "reasonHint": "Why this student is being assigned. Up to 1000 characters.",
+        "reasonPlaceholder": "For example: active and helpful in the forums",
+        "expiresAtLabel": "Expires at (optional)",
+        "expiresAtHint": "Leave empty for no end date. It must be in the future.",
+        "submit": "Assign moderator",
+        "submitting": "Assigning...",
+        "cancel": "Cancel",
+        "errors": {
+          "studentRequired": "Select a student.",
+          "reasonTooLong": "The reason can have at most 1000 characters.",
+          "expiresAtPast": "The expiration must be a future date and time."
+        }
+      },
+      "revoke": {
+        "title": "Revoke {{ name }}",
+        "message": "They will stop being a moderator of this cohort. This action is recorded in the history.",
+        "unknownStudent": "this student",
+        "requiredText": "The reason is required.",
+        "reasonLabel": "Revocation reason (required)",
+        "reasonHint": "It is saved in the moderators history.",
+        "reasonPlaceholder": "For example: did not follow the community guidelines",
+        "confirm": "Revoke",
+        "confirming": "Revoking...",
+        "cancel": "Cancel",
+        "errors": {
+          "reasonRequired": "Write the reason for the revocation."
+        }
+      },
+      "page": {
+        "title": "Moderators",
+        "subtitle": "Assign students as moderators of the cohort and review the assignment history.",
+        "assignButton": "Assign moderator",
+        "loading": "Loading the moderators of the cohort",
+        "loadError": {
+          "title": "We could not load the moderators",
+          "description": "We could not load the moderators. Try again in a moment."
+        },
+        "retry": "Try again",
+        "denied": {
+          "title": "You cannot manage moderators",
+          "description": "Only the teaching team of the cohort can assign and revoke moderators."
+        },
+        "permissionsError": {
+          "title": "We could not load your permissions in this cohort",
+          "description": "Without your permissions we cannot tell whether you can manage moderators. Try again in a few seconds."
+        },
+        "toast": {
+          "assigned": "Moderator assigned.",
+          "revoked": "Assignment revoked."
+        },
+        "entryLink": "Manage moderators"
+      }
+    },
     "markdown": {
       "opensInNewTab": "(opens in a new tab)"
     },
@@ -16962,6 +17190,12 @@
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
         "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+      },
+      "moderators": {
+        "title": "Moderators",
+        "step1": "A moderator is a student of the cohort to whom the teaching team gives permissions to help look after the community.",
+        "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
+        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history."
       }
     },
     "moderation": {
@@ -17181,13 +17415,45 @@
       },
       "field": {
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
+        "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
         "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
         "reportId": "That report does not belong to this content. Refresh the tray and try again.",
         "action": "The chosen action is not valid. Refresh the tray and try again.",
         "status": "The chosen status is not valid. Refresh the tray and try again.",
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
-        "search": "The search is not valid. Try other words."
+        "search": "The search is not valid. Try other words.",
+        "student": "Only students of this cohort can be assigned. Pick someone else from the list.",
+        "expiresAt": "The expiry must be a future date. Pick another date or time.",
+        "revocationReason": "Write the reason for the revocation to continue."
+      },
+      "assign": {
+        "offline": "We could not assign the moderator: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before assigning the moderator. Sign in again to continue.",
+        "forbidden": "You can no longer assign moderators in this cohort. Go back to the tray or ask the teaching team.",
+        "notFound": "We could not find that student in this cohort. Reload the page and pick someone else.",
+        "conflict": "That student is already an active moderator. To change it, revoke the current assignment first.",
+        "readOnly": "The community is archived: moderators cannot be assigned.",
+        "invalid": "We could not assign the moderator with that data. Check the student, the reason and the expiry, and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and assign again.",
+        "unavailable": "The community service is not available right now and nobody was assigned. Try again in a few minutes.",
+        "server": "The server had a problem and nobody was assigned. Try again in a while.",
+        "contract": "This version of the app cannot assign moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped assigning the moderator. Reload the page and try again; if it keeps happening, tell the team."
+      },
+      "revoke": {
+        "offline": "We could not revoke the assignment: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before revoking the assignment. Sign in again to continue.",
+        "forbidden": "You can no longer revoke moderators in this cohort. Go back to the tray or ask the teaching team.",
+        "notFound": "That assignment is no longer active, so there is nothing to revoke. Close this notice and reload the page.",
+        "conflict": "Someone else already changed this assignment. Reload the page to see the outcome.",
+        "readOnly": "The community is archived: moderators cannot be revoked.",
+        "invalid": "We could not revoke the assignment with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and revoke again.",
+        "unavailable": "The community service is not available right now and the assignment is still active. Try again in a few minutes.",
+        "server": "The server had a problem and the assignment is still active. Try again in a while.",
+        "contract": "This version of the app cannot revoke moderators on the server. Reload the page; if it keeps happening, tell the team.",
+        "unexpected": "Something unexpected stopped revoking the assignment. Reload the page and try again; if it keeps happening, tell the team."
       }
     },
     "forums": {

@@ -165,6 +165,24 @@ export function withDryRun(deps: DryRunDependencies) {
         dryRunYaml,
         dryRunDisabledReason,
         canStartDryRun: computed(() => dryRunDisabledReason() === null),
+        /**
+         * The correction can be published (HU-9.3-T4): the last dry-run finished with full marks
+         * on the `grading.yml` that is in the form now, so a perfect run of an older draft never
+         * unlocks it.
+         */
+        canPublishCorrection: computed(() => {
+          const { phase, result, sentYaml } = store.dryRun();
+          const score = result?.score;
+          return (
+            phase === 'done' &&
+            result?.status === 'COMPLETED' &&
+            sentYaml !== null &&
+            sentYaml === dryRunYaml() &&
+            score !== undefined &&
+            score.max > 0 &&
+            score.earned === score.max
+          );
+        }),
         /** The result belongs to a `grading.yml` other than the one in the form now. */
         isDryRunStale: computed(() => {
           const sent = store.dryRun().sentYaml;
