@@ -1,0 +1,35 @@
+:host {
+  display: block;
+}
+
+.history-loading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.reason {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.revocation {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

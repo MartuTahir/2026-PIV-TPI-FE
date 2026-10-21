@@ -16441,6 +16441,32 @@
   },
   "community": {
     "moderators": {
+      "status": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "table": {
+        "caption": "Cohort moderators history",
+        "student": "Student",
+        "assignedBy": "Assigned by",
+        "assignedAt": "Assigned at",
+        "expiresAt": "Expires at",
+        "status": "Status",
+        "reason": "Reason",
+        "actions": "Actions",
+        "actionsFor": "Actions for {{ name }}",
+        "revoke": "Revoke",
+        "unknownStudent": "Student name unavailable",
+        "unknownTeacher": "Teacher",
+        "noExpiry": "No expiry",
+        "revocationReasonLabel": "Revocation reason:",
+        "revokedByLabel": "Revoked by",
+        "loading": "Loading moderators history",
+        "emptyTitle": "No moderators yet",
+        "emptyDescription": "When you assign a student as moderator, they will show up here with their history.",
+        "noun": "assignments"
+      },
       "assign": {
         "title": "Assign moderator",
         "subtitle": "The student will be able to moderate this cohort's community.",

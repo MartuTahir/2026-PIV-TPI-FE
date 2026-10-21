@@ -16441,6 +16441,32 @@
   },
   "community": {
     "moderators": {
+      "status": {
+        "active": "Activo",
+        "revoked": "Revocado",
+        "expired": "Vencido"
+      },
+      "table": {
+        "caption": "Historial de moderadores de la cohorte",
+        "student": "Estudiante",
+        "assignedBy": "Asignado por",
+        "assignedAt": "Asignado el",
+        "expiresAt": "Vence el",
+        "status": "Estado",
+        "reason": "Motivo",
+        "actions": "Acciones",
+        "actionsFor": "Acciones para {{ name }}",
+        "revoke": "Revocar",
+        "unknownStudent": "Estudiante sin nombre disponible",
+        "unknownTeacher": "Docente",
+        "noExpiry": "Sin vencimiento",
+        "revocationReasonLabel": "Motivo de la revocación:",
+        "revokedByLabel": "Revocado por",
+        "loading": "Cargando historial de moderadores",
+        "emptyTitle": "Todavía no hay moderadores",
+        "emptyDescription": "Cuando asignes a un estudiante como moderador, va a aparecer acá con su historial.",
+        "noun": "asignaciones"
+      },
       "assign": {
         "title": "Asignar moderador",
         "subtitle": "El estudiante va a poder moderar la comunidad de esta cohorte.",
