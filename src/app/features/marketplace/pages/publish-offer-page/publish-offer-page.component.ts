@@ -68,11 +68,8 @@ import {
     } @else {
       <section class="editor-page">
         <app-offer-editor-head
-          [courseId]="courseId()"
-          [cohortName]="courseName()"
           [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
-          [disabled]="isSubmitting()"
         />
 
         @if (errorDetail(); as message) {

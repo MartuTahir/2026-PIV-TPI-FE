@@ -26,6 +26,7 @@ import {
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 interface State {
@@ -187,8 +188,11 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 describe('AccountingPageComponent', () => {
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    const crumb = (host: HTMLElement): string =>
-      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const crumb = (_host: HTMLElement): string =>
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(crumb => crumb.label)
+        .join(' / ');
     const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
       Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
         a.textContent?.includes(label),
@@ -297,18 +301,11 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Billetera and Inventario tabs of the nav and breadcrumb', async () => {
+    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
       expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
-
-      const crumbLinks = host.querySelectorAll<HTMLAnchorElement>(
-        'app-economy-breadcrumb generic-breadcrumb a',
-      );
-      for (const a of crumbLinks) {
-        expect(a.getAttribute('href')).toContain(`course=${second.courseId}`);
-      }
     });
   });
 
@@ -336,8 +333,11 @@ describe('AccountingPageComponent', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const daysAgo = (iso: string | undefined): number =>
       (Date.now() - new Date(iso ?? '').getTime()) / DAY;
-    const crumbText = (host: HTMLElement): string =>
-      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const crumbText = (_host: HTMLElement): string =>
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(crumb => crumb.label)
+        .join(' / ');
     const button = (root: HTMLElement, label: string): HTMLElement | undefined =>
       Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(b =>
         b.textContent?.includes(label),
@@ -381,7 +381,7 @@ describe('AccountingPageComponent', () => {
 
     it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
-      const back = host.querySelector<HTMLAnchorElement>('a.back');
+      const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
       expect(back?.textContent).toContain('Volver a la billetera');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);

@@ -174,6 +174,35 @@
     }
   },
   "practicalReview": {
+    "tabs": {
+      "summary": {
+        "title": "Resumen",
+        "description": "Consultá la nota y el resultado de este intento. En Revisión de la entrega encontrás la devolución; en Tu entrega, el código enviado y su ejecución."
+      },
+      "review": {
+        "title": "Revisión de la entrega",
+        "description": "Entendé qué se corrigió y qué podés mejorar. La corrección técnica, la evaluación del uso de IA y las marcas docentes se presentan por separado: no significan lo mismo."
+      },
+      "technical": {
+        "title": "Tu entrega",
+        "description": "Consultá los archivos que enviaste y los datos de ejecución disponibles. Este código corresponde a la entrega guardada, no a cambios posteriores del espacio de trabajo."
+      },
+      "openReview": "Ver devolución",
+      "openTechnical": "Ver tu entrega",
+      "markNotice": "Hay una marca docente para consultar",
+      "markNoticeBody": "Encontrá el fundamento y el estado en Revisión de la entrega. La marca no modifica tu nota.",
+      "runScope": "Estos datos describen las pruebas y los recursos de ejecución disponibles; no miden cuánto trabajaste ni demuestran autoría.",
+      "noRun": "No hay datos de ejecución publicados para este intento. Eso no significa que las pruebas hayan fallado."
+    },
+    "reviewMark": {
+      "loadError": "No pudimos consultar la revisión docente",
+      "loadErrorBody": "Esto no indica que tengas una marca ni que no la tengas. La nota y la corrección técnica se consultan por separado.",
+      "title": "La cátedra marcó este intento",
+      "body": "La cátedra marcó este intento por {{ motive }}.",
+      "grade": "La nota del intento no cambió.",
+      "rationaleTitle": "Fundamento de la cátedra",
+      "next": "La cátedra te va a indicar cómo dar tu versión."
+    },
     "help": {
       "grade": {
         "title": "Cómo interpretar tu nota",
@@ -291,7 +320,7 @@
       "unavailable": "Feedback técnico no disponible",
       "unavailableBody": "No hay feedback técnico para este intento.",
       "failed": "No pudimos cargar el feedback técnico",
-      "failedBody": "La nota de arriba sigue siendo válida. Probá de nuevo en unos instantes.",
+      "failedBody": "Este problema no modifica la nota publicada en Resumen. Probá de nuevo en unos instantes.",
       "pending": "La corrección técnica está pendiente",
       "pendingBody": "Todavía no hay calidad técnica ni desglose por dimensión. Si el corrector ya detectó observaciones, aparecen abajo.",
       "noCompile": "El código no compiló",
@@ -342,6 +371,8 @@
     },
     "findings": {
       "title": "Hallazgos",
+      "singleCasePassed": "El caso de prueba registrado aprobó",
+      "passedScope": "Este resultado corresponde a las pruebas registradas por el corrector; no es una revisión docente ni una nota adicional.",
       "noText": "Observación sin descripción.",
       "line": "línea {{ line }}"
     },
@@ -351,7 +382,7 @@
       "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "Pasaste los {{ total }} casos de prueba.",
       "PRACTICAL_FEEDBACK_CASE_FAILED": "No pasó el caso «{{ caseName }}».",
       "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otros {{ count }} casos tampoco pasaron.",
-      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms."
+      "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar."
     },
     "aiEvaluation": {
       "title": "Evaluación del uso de IA",
@@ -394,7 +425,7 @@
       "title": "Código no disponible",
       "loading": "Cargando el código entregado",
       "file": "Archivo",
-      "readOnly": "Solo lectura: es el código congelado de tu entrega.",
+      "readOnly": "Solo lectura: es el código guardado con la entrega.",
       "empty": "La entrega no tiene archivos para mostrar.",
       "noSubmission": "Este intento no tiene una entrega guardada.",
       "tooLarge": "La entrega es demasiado grande para mostrarla acá.",
@@ -565,7 +596,76 @@
     }
   },
   "evidencePanel": {
+    "tabs": {
+      "overview": {
+        "title": "De un vistazo",
+        "sessions": "Sesiones registradas",
+        "captures": "Capturas clasificadas",
+        "linked": "Eventos con señales",
+        "gaps": "Intervalos sin explicar"
+      },
+      "summary": {
+        "title": "Resumen",
+        "description": "Explorá la actividad registrada y las señales de este intento. Las señales orientan la revisión; no son decisiones docentes."
+      },
+      "challenge": {
+        "title": "Info del desafío",
+        "description": "Compará lo solicitado con la entrega guardada. La consigna disponible y los criterios usados para corregir indican su alcance para no confundir versiones."
+      },
+      "marks": {
+        "title": "Marcas a revisar",
+        "description": "Revisá las señales, recorré la línea de tiempo y la tabla completa de capturas, y registrá una decisión con fundamento y citas. Los eventos sin señales también están disponibles."
+      },
+      "signalSummary": "Señales automáticas del intento: {{ count }}",
+      "signalScope": "Las señales indican dónde mirar, no prueban una conducta indebida. Las marcas docentes se consultan y gestionan por separado en Marcas a revisar.",
+      "openMarks": "Revisar señales, capturas y marcas",
+      "openChallenge": "Consultar desafío y entrega",
+      "activity": "Explorar actividad registrada",
+      "activityHint": "Gráficos por período de archivos, ejecuciones, tutor y continuidad de captura",
+      "captureScope": "La línea de tiempo y la tabla representan los mismos registros autorizados. Los filtros acotan lo que ves; no eliminan capturas. Abrí un registro para consultar su contenido y citarlo en una marca.",
+      "info": {
+        "attemptResult": "Resultado del intento",
+        "notSubmitted": "Todavía no hay una entrega registrada.",
+        "loadFailed": "No se pudo cargar esta información",
+        "loadFailedBody": "Falló la consulta, no la entrega del alumno. Reintentá para conocer el estado real.",
+        "status": {
+          "completed": "La corrección técnica terminó.",
+          "pending": "La corrección técnica sigue pendiente.",
+          "noCompile": "La entrega no pudo compilarse. Consultá las observaciones para conocer la causa.",
+          "error": "Hubo un problema técnico durante la evaluación; no equivale a una respuesta incorrecta del alumno.",
+          "unknown": "El servicio informó un estado de corrección que todavía no se puede interpretar."
+        },
+        "summaryUnavailable": "No hay un resultado técnico disponible todavía. En Info del desafío podés consultar su estado y reintentar la carga.",
+        "gradeScope": "Este es el resultado técnico de la entrega. La nota académica que cuenta se consulta en el desglose de calificaciones del curso.",
+        "requested": "Lo solicitado",
+        "currentStatement": "Consigna disponible actualmente",
+        "statementScope": "Consigna actual; puede diferir de la que estaba disponible durante este intento.",
+        "noStatement": "No hay una consigna disponible.",
+        "contextError": "No se pudo consultar el desafío",
+        "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",
+        "delivered": "La entrega",
+        "submissionScope": "Los archivos se leen de la entrega guardada, nunca del espacio de trabajo actual del alumno.",
+        "submissionError": "Entrega no disponible",
+        "submissionErrorBody": "No hay una entrega disponible para consultar con tu acceso actual.",
+        "correction": "Puntaje técnico",
+        "correctionScope": "El puntaje técnico describe la calidad de esta entrega; no reemplaza la nota académica que cuenta en el curso. Una falla técnica no significa necesariamente que el alumno resolvió mal el desafío.",
+        "correctionError": "Corrección no disponible",
+        "correctionErrorBody": "Todavía no hay una corrección disponible para consultar con tu acceso actual. Esto no indica que el alumno haya fallado.",
+        "technicalQuality": "Puntaje técnico sobre 100",
+        "pending": "Sin resultado publicado",
+        "rubricScope": "Criterios guardados con esta corrección, no la configuración actual del desafío"
+      }
+    },
     "help": {
+      "reviewMarks": {
+        "step1": "Una marca documenta una revisión docente con motivo, gravedad y fundamento.",
+        "step2": "Al confirmarla, el alumno puede leer el fundamento; no modifica su nota."
+      },
+      "reviewFields": {
+        "motive": "La situación que querés documentar con la marca; la elegís vos, no el sistema.",
+        "severity": "El nivel de la marca: observación, presunción o grave. Presunción y grave requieren al menos dos eventos distintos.",
+        "rationale": "Tu explicación de la revisión y los hechos citados, entre 20 y 2000 caracteres. El alumno la lee cuando confirmás la marca."
+      },
       "capture": {
         "title": "Qué registra la evidencia",
         "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
@@ -798,6 +898,14 @@
         }
       }
     },
+    "linkedEvents": {
+      "selection": "Evento vinculado: {{ name }}",
+      "title": "Eventos vinculados",
+      "open": "Ver en cronología",
+      "openNamed": "Ver en cronología: {{ name }} · {{ time }}",
+      "empty": "No hay eventos individuales vinculados.",
+      "unavailable": "Registro vinculado sin detalle disponible"
+    },
     "charts": {
       "title": "Resumen de evidencias",
       "intro": "Una vista general para orientar la revisión del intento.",
@@ -853,10 +961,11 @@
       "refresh": "Actualizar gráficos",
       "changeRange": "Filtrar toda la página por fecha y hora",
       "rangeScope": "Este rango se aplica a los gráficos, la cronología y los eventos.",
-      "rangeTitle": "Rango temporal UTC",
-      "from": "Desde (UTC)",
-      "to": "Hasta (UTC)",
-      "rangeHint": "Elegí fechas y horas en UTC, o un rango rápido relativo al final del intento. Máximo: 24 horas.",
+      "rangeTitle": "Rango temporal (hora local)",
+      "localRangeTitle": "Período en tu zona horaria ({{ zone }})",
+      "from": "Desde (hora local)",
+      "to": "Hasta (hora local)",
+      "rangeHint": "Elegí fechas y horas en tu zona horaria, o un rango rápido relativo al final del intento. Máximo: 24 horas.",
       "rangeError": "Seleccioná ambas fechas y horas, con el inicio anterior al final y un rango máximo de 24 horas.",
       "presets": "Rangos rápidos del intento",
       "entireAttempt": "Todo el intento",
@@ -864,9 +973,35 @@
       "lastHour": "Última hora del intento",
       "customRange": "Rango personalizado",
       "autoRefresh": "Los gráficos se actualizan cada 30 segundos mientras esta pestaña está visible.",
-      "hour": "Hora (UTC)",
+      "hour": "Hora local",
       "minute": "Minutos",
       "hourHint": "0–23, formato de 24 horas",
+      "localTime": "Horario local",
+      "timeHint": "Elegí el horario en tu zona horaria. El formato depende de tu navegador.",
+      "reviewSignals": {
+        "priority": {
+          "info": "Señales automáticas del intento",
+          "warning": "Atención: varias señales para revisar",
+          "danger": "Priorizar la revisión: más de 5 señales"
+        },
+        "found": "Señales para revisar en este intento: {{ count }} · Eventos vinculados: {{ events }}",
+        "empty": "No se detectaron señales automáticas para revisar en este intento.",
+        "counts": "Señales: {{ count }} · Eventos: {{ events }}",
+        "chainReason": "En estos registros, el enlace de continuidad no coincide con el esperado. Es un problema de integridad de la secuencia, no una conclusión sobre el contenido ni sobre la conducta del alumno.",
+        "notice": "Resumen de todo el intento, no solo del período elegido. Estas señales pueden orientar una revisión de posible copia o uso no permitido; no prueban plagio ni trampa. Un evento puede aparecer en varios tipos de señal.",
+        "types": {
+          "chainBreak": "Inconsistencia en la secuencia de eventos",
+          "unexplainedGap": "Tramo sin registros explicativos",
+          "pushWithoutTelemetry": "Entrega sin actividad previa registrada",
+          "pasteBurstVsAi": "Pegado grande cercano a una respuesta de IA",
+          "clockSkew": "Diferencia entre hora de envío y registro",
+          "unexplainedDiffLines": "Cambios sin edición registrada",
+          "imageDigestMismatch": "Entorno distinto del configurado",
+          "deviceChanged": "Cambio de equipo",
+          "egressBlocked": "Conexión no permitida bloqueada",
+          "unknown": "Otra señal para revisar"
+        }
+      },
       "minuteHint": "0–59",
       "chooseDate": "Elegir fecha",
       "applyRange": "Aplicar a toda la página",
@@ -877,6 +1012,70 @@
       "errorDetail": "Revisa el rango temporal. Los gráficos se reintentan cada 30 segundos mientras esta pestaña está visible; la cronología de evidencia sigue disponible.",
       "contextTitle": "Sesiones, fuentes e interpretación",
       "contextHint": "Resumen de sesiones, origen de los datos y posibles interrupciones."
+    },
+    "review": {
+      "title": "Revisión de la cátedra",
+      "marks": {
+        "title": "Marcas de revisión",
+        "notice": "Una marca es una decisión firmada por una persona, no una señal automática. No modifica la nota del intento.",
+        "formTitle": "Marcar el intento",
+        "formSummary": "Motivo, gravedad y fundamento.",
+        "motive": "Motivo",
+        "severity": "Gravedad",
+        "rationale": "Fundamento",
+        "stateLabel": "Estado",
+        "visibleToStudent": "Visible para el alumno",
+        "teacherOnly": "Solo visible para docentes",
+        "citedEventsHint": "Consultar los eventos que fundamentan esta marca",
+        "rationaleHint": "Entre 20 y 2000 caracteres. El alumno lo va a leer.",
+        "cite": "Seleccionar eventos ({{ count }})",
+        "pickerTitle": "Eventos para fundamentar la marca",
+        "search": "Buscar por evento o contenido",
+        "clearSearch": "Borrar búsqueda",
+        "selectedOnly": "Solo seleccionados",
+        "selectedCount": "Eventos seleccionados: {{ count }} de 100 como máximo",
+        "matchCount": "Eventos que coinciden: {{ count }}",
+        "done": "Listo",
+        "loadMore": "Cargar más eventos de la cronología",
+        "eventType": "Tipo de evento",
+        "allEventTypes": "Todos los tipos",
+        "pickerHint": "Buscá entre los eventos cargados con los filtros de la cronología. Las citas se conservan al buscar, filtrar o cerrar el panel. Usá Solo seleccionados para revisarlas o quitarlas.",
+        "noCandidates": "No hay eventos que coincidan. Revisá la búsqueda y los filtros; si quedan registros por cargar, cargá más eventos.",
+        "events": "hechos",
+        "citeHint": "Una presunción o una marca grave necesita al menos dos hechos citados.",
+        "removeFact": "Quitar cita",
+        "validationHint": "Elegí motivo y gravedad y escribí entre 20 y 2000 caracteres. Por encima de una observación, citá dos hechos distintos. Al confirmar, el alumno verá el fundamento.",
+        "error": "No se pudo guardar la marca",
+        "errorDetail": "Revisá el fundamento y los hechos citados, y volvé a intentar.",
+        "submit": "Marcar y afirmar",
+        "saving": "Guardando la marca",
+        "loading": "Cargando las marcas de revisión",
+        "emptyTitle": "Todavía no hay marcas",
+        "emptyBody": "Las señales automáticas no son marcas: una marca la escribe y la firma un docente.",
+        "factOne": "{{ count }} hecho citado",
+        "factMany": "{{ count }} hechos citados",
+        "confirm": "Afirmar",
+        "appeal": "Marcar apelada",
+        "discard": "Descartar"
+      },
+      "motive": {
+        "EXTERNAL_COPY": "Copia desde fuera del entorno",
+        "UNDECLARED_AI_USE": "Uso de IA no declarado",
+        "IMPERSONATION": "Suplantación",
+        "INCOMPLETE_EVIDENCE": "Trabajo no observado",
+        "OTHER": "Otro motivo"
+      },
+      "severity": {
+        "OBSERVATION": "Observación",
+        "SUSPICION": "Presunción",
+        "SERIOUS": "Grave"
+      },
+      "state": {
+        "OPEN": "Abierta",
+        "CONFIRMED": "Afirmada",
+        "DISMISSED": "Descartada",
+        "APPEALED": "Apelada"
+      }
     },
     "catalog": {
       "sectionCount": "{{ title }} · {{ count }}",
@@ -1306,6 +1505,12 @@
       "flagCountMany": "{{ count }} señales",
       "payloadErased": "Contenido borrado",
       "payloadAvailable": "Contenido disponible",
+      "preview": {
+        "linesOne": "{{ count }} línea copiada",
+        "linesMany": "{{ count }} líneas copiadas",
+        "bytes": "{{ count }} B",
+        "applied": "aplicado en el editor"
+      },
       "paging": {
         "failedTitle": "No se pudo cargar más",
         "failedDescription": "Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.",
@@ -1315,6 +1520,7 @@
       }
     },
     "detail": {
+      "unclassifiedContent": "Este tipo de registro todavía no tiene una vista de contenido disponible. Los campos técnicos sin interpretar no se muestran.",
       "ariaAvailable": "Ver el detalle del hecho",
       "ariaErased": "Ver el aviso de contenido retirado",
       "ariaUnavailable": "Detalle no disponible",
@@ -1327,6 +1533,10 @@
         "source": "Origen del registro",
         "serverTime": "Recepción en el servidor",
         "clientTime": "Hora declarada por el equipo"
+      },
+      "technical": {
+        "title": "Detalles técnicos",
+        "summary": "Identificadores y hashes para verificar el registro."
       },
       "drawer": {
         "title": "Hecho: {{ type }} · {{ timestamp }}",
@@ -1433,11 +1643,25 @@
         },
         "fields": {
           "payload": "Contenido"
+        },
+        "clipboard": {
+          "file": "Archivo",
+          "range": "Rango",
+          "lines": "Líneas copiadas",
+          "characters": "Caracteres copiados",
+          "content": "Texto pegado",
+          "applied": "Aplicado en el editor",
+          "bytes": "Tamaño registrado",
+          "textHash": "Hash del texto",
+          "copyNote": "La copia conserva el archivo, el rango y el tamaño; no guarda el texto copiado.",
+          "truncatedNote": "El texto guardado está truncado: se conservó solo una parte."
         }
       },
       "values": {
         "linesChanged": "+{{ added }} / −{{ removed }}",
         "milliseconds": "{{ value }} ms",
+        "yes": "Sí",
+        "no": "No",
         "op": {
           "create": "Creación",
           "modify": "Modificación",
@@ -2142,6 +2366,8 @@
     "more": "Más",
     "secondaryNav": "Más secciones",
     "home": "TUP, ir al inicio",
+    "breadcrumb": "Miga de pan",
+    "breadcrumbHome": "Inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
       "themeLightShort": "Tema claro",
@@ -3833,7 +4059,6 @@
       "readOnlySubtitle": "Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.",
       "closedSubtitle": "Estás viendo la vitrina de una cursada terminada, en solo lectura.",
       "heading": "Catálogo",
-      "backToShowcases": "Vitrinas",
       "publish": "Publicar oferta",
       "loadingOffers": "Cargando ofertas...",
       "loadFailedTitle": "No pudimos cargar el catálogo",
@@ -4153,8 +4378,6 @@
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
         "subtitle": "Objetivos grupales donde los alumnos colaboran juntando monedas.",
-        "backToCatalog": "Volver a la gestión de la vitrina",
-        "backToGoals": "Volver a metas",
         "create": "Nueva meta",
         "createFirst": "Crear la primera meta",
         "loading": "Cargando metas...",
@@ -4490,7 +4713,6 @@
           "noResultsTitle": "Ninguna meta coincide",
           "noResultsDescription": "Probá con otra búsqueda o limpiá los filtros."
         },
-        "backToGoals": "Volver a las metas",
         "loading": "Cargando las metas...",
         "loadingDetail": "Cargando la meta...",
         "loadFailedTitle": "No pudimos cargar las metas",
@@ -5117,7 +5339,6 @@
         "failed": "El banco no pudo guardarla. Volvé a importar para reintentar.",
         "unsupported": "Tipo de pregunta no soportado por el banco."
       },
-      "back": "Volver a tus pedidos",
       "title": "Revisar preguntas generadas",
       "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden importar a tu banco.",
       "loading": "Cargando el borrador…",
@@ -5239,7 +5460,6 @@
         "type": "tipo",
         "difficulty": "dificultad"
       },
-      "back": "Volver al banco de preguntas",
       "title": "Generar preguntas con IA",
       "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
       "cohortsLoading": "Cargando tus cursos…",
@@ -5683,7 +5903,6 @@
       "invitationSentTitle": "Invitación enviada",
       "cancel": "Cancelar",
       "closeLabel": "Cerrar alta de usuario",
-      "backToUsers": "Volver a usuarios",
       "fields": {
         "email": "Email",
         "emailPlaceholder": "nombre@frc.utn.edu.ar"
@@ -6222,6 +6441,7 @@
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
+        "iaGovernance": "Alertas de IA",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
@@ -6242,6 +6462,7 @@
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
+        "goldenSetGovernance": "Gobierno de la calibración",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
@@ -7467,7 +7688,6 @@
     "open": "Resumen de ventas",
     "title": "Resumen de ventas",
     "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "back": "Volver a la gestión",
     "loading": "Cargando resumen de ventas...",
     "period": {
       "legend": "Período",
@@ -8786,7 +9006,10 @@
       "searchLabel": "Buscar materia",
       "searchPlaceholder": "Buscar materia...",
       "emptyTitle": "Sin materias",
-      "emptyDescription": "No se encontraron materias con el criterio ingresado."
+      "emptyDescription": "No se encontraron materias con el criterio ingresado.",
+      "cardMode": {
+        "label": "Abrir cursos en Modo Aventura"
+      }
     },
     "studentCard": {
       "currentCohort": "Estás acá",
@@ -9044,7 +9267,6 @@
       "setCodeError": "No se pudo guardar el código de invitación."
     },
     "header": {
-      "backAria": "Volver al listado de Mis Cursos",
       "assignAria": "Asignar profesores a este curso",
       "assign": "Asignar profesores",
       "vitrinaAria": "Gestionar vitrina de recompensas del curso",
@@ -9579,7 +9801,6 @@
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
-      "back": "← Volver a General",
       "roadmapAria": "Abrir esta sección en el Roadmap 3D",
       "roadmap": "Ver en Roadmap 3D",
       "loadingAria": "Cargando sección",
@@ -10997,7 +11218,6 @@
     "aiSettings": {
       "title": "IA del curso",
       "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
-      "back": "Volver a la configuración",
       "loading": "Cargando el curso…"
     },
     "grades": {
@@ -11336,7 +11556,6 @@
       },
       "caseEditor": {
         "addMessage": "Agregar mensaje",
-        "back": "Volver al Golden Set",
         "content": "Mensaje {{ position }}",
         "context": "Contexto del desafío",
         "contextEmpty": "Sin contexto",
@@ -11518,7 +11737,6 @@
       },
       "title": "Calibración del evaluador",
       "intro": "Antes de que la IA corrija en este curso, el evaluador se compara con notas que pusieron docentes. Se necesita una rúbrica publicada y un Golden Set publicado; después se calibra y se activa.",
-      "back": "Volver a la configuración del curso",
       "readOnly": "Tenés acceso de solo lectura: podés ver la calibración, pero no cambiarla.",
       "loading": "Cargando la calibración del curso",
       "retry": "Reintentar",
@@ -11528,6 +11746,9 @@
       "creating": "Creando…",
       "settingsLink": "Calibración del evaluador",
       "goFromEvaluator": "Ir a la calibración del curso",
+      "aiStatusLink": "Estado de calibración de IA",
+      "aiAlertsLink": "Alertas de IA",
+      "aiLinksAria": "Gobierno de IA del curso",
       "tabs": {
         "calibration": "Calibración",
         "rubric": "Rúbrica",
@@ -11993,7 +12214,6 @@
         "link": "Packs de rúbrica",
         "title": "Packs de rúbrica",
         "intro": "Un pack es una rúbrica con dimensiones propias en lugar de las cinco institucionales. Se publica junto con un Golden Set que puntúe cada dimensión.",
-        "back": "Volver a los packs",
         "createTitle": "Nuevo pack",
         "create": "Crear pack",
         "listTitle": "Packs del curso",
@@ -14585,7 +14805,6 @@
       "status": "Página {{ page }} de {{ total }}"
     },
     "editor": {
-      "backToBank": "Volver al banco de preguntas",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
       "version": "v{{ number }} de {{ total }}",
@@ -14802,8 +15021,7 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "generate": "Generar con IA",
-    "corrections": "Corrección pendiente",
-    "back": "Catálogo de desafíos"
+    "corrections": "Corrección pendiente"
   },
   "desktopOnly": {
     "title": "Requiere una computadora",
@@ -15820,7 +16038,6 @@
     "noun": "intentos",
     "loadingAttempts": "Cargando intentos de los alumnos...",
     "filterResultsAnnouncement": "{{ count }} intentos encontrados",
-    "backToCatalog": "Volver al catálogo",
     "courseLabel": "Curso",
     "challengeIdLabel": "ID del desafío",
     "filtersLabel": "Filtros y búsqueda de intentos",
@@ -16035,6 +16252,21 @@
     "alerts": {
       "noun": "alertas"
     }
+  },
+  "breadcrumb": {
+    "profile": "Perfil",
+    "attendanceQr": "Código QR",
+    "attendanceHistory": "Historial",
+    "manage": "Gestión",
+    "offer": "Oferta",
+    "goal": "Meta",
+    "courseBuilder": "Constructor del curso",
+    "badge": "Insignia",
+    "whitelistRequest": "Solicitar lista blanca",
+    "survey": "Responder encuesta",
+    "iaAlerts": "Alertas de IA",
+    "iaCalibration": "Calibración del curso",
+    "notificationTriggers": "Disparadores de notificaciones"
   },
   "surveys": {
     "header": {

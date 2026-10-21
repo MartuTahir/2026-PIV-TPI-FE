@@ -31,6 +31,7 @@ export class DimensionBreakdownComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly rows = input.required<readonly DimensionRow[]>();
+  readonly showWeightDetails = input(true);
 
   readonly views = computed<DimensionView[]>(() => {
     this.i18n.lang();

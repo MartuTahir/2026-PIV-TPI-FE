@@ -13,7 +13,6 @@ import { Router } from '@angular/router';
 import { catchError, map, Observable, of, switchMap } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -85,7 +84,6 @@ function editable(dimension: PackDimension): PackDimension {
 @Component({
   selector: 'app-rubric-pack-editor-page',
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
