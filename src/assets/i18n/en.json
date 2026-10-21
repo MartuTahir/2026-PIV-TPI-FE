@@ -15164,22 +15164,17 @@
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "createdNumbered": "Question #{{ id }} created",
-    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
-    "search": "Search",
-    "clear": "Clear",
     "typeLabel": "Question type",
     "sortLabel": "Sort by",
     "searching": "Looking for your questions...",
     "loadFailedTitle": "We could not load the bank",
     "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
     "retry": "Retry",
-    "clearSearch": "Clear search",
     "refreshFailedTitle": "We could not update the questions",
     "refreshFailedBody": "The service did not respond while filtering. Try again in a few seconds.",
-    "pagerLabel": "Bank pagination",
     "allTypes": "All types",
     "emptySearch": "No question matches «{{ search }}»",
     "emptyType": "You have no {{ type }} questions",
@@ -15191,10 +15186,7 @@
       "newest": "Newest first",
       "oldest": "Oldest first",
       "recentlyEdited": "Most recently edited",
-      "leastRecentlyEdited": "Edited longest ago",
-      "statementAsc": "Statement A to Z",
-      "statementDesc": "Statement Z to A",
-      "mostVersions": "Most versions first"
+      "statementAsc": "Statement A to Z"
     },
     "table": {
       "unused": "Unused",
@@ -15208,13 +15200,8 @@
       "usage": "Usage",
       "lastEdit": "Last edit",
       "categories": "Categories",
-      "actions": "Actions"
-    },
-    "pager": {
-      "defaultLabel": "Pagination",
-      "previous": "‹ Previous",
-      "next": "Next ›",
-      "status": "Page {{ page }} of {{ total }}"
+      "actions": "Actions",
+      "versionLatest": "v{{ number }}"
     },
     "editor": {
       "editTitle": "Edit question",
@@ -15222,8 +15209,7 @@
       "version": "v{{ number }} of {{ total }}",
       "discard": "Retire",
       "loading": "Loading the question data...",
-      "attention": "Attention",
-      "success": "Success",
+      "attention": "Check the question",
       "typeLabel": "Question type",
       "cancel": "Cancel",
       "saving": "Saving...",
@@ -15237,8 +15223,12 @@
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
-      "updated": "Question updated successfully. New version created: v{{ number }}.",
-      "discardFailed": "The question could not be retired"
+      "updated": "Question #{{ id }} saved as v{{ number }}",
+      "discardFailed": "The question could not be retired",
+      "createAnother": "Create and add another",
+      "typeLocked": "The type of a saved question cannot be changed.",
+      "copyOf": "Copy of question #{{ id }}: change what you need before creating it.",
+      "copyFailed": "We could not load the question to duplicate. You can start from scratch."
     },
     "impact": {
       "title": "Confirm the recalculation",
@@ -15306,6 +15296,21 @@
       "chosenMany": "{{ n }} categories chosen out of {{ max }}",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."
+    },
+    "questionsNoun": "questions",
+    "clearSearchLabel": "Clear the search",
+    "discarded": "Question #{{ id }} retired",
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "discard": "Retire"
+    },
+    "preview": {
+      "title": "Question #{{ id }}",
+      "studentView": "How the student sees it",
+      "loading": "Loading the question...",
+      "failed": "We could not load the question"
     }
   },
   "theoryQuestion": {

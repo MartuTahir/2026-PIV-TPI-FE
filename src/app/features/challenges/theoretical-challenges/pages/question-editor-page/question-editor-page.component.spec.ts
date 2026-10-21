@@ -24,6 +24,7 @@ import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
@@ -49,6 +50,10 @@ describe('QuestionEditorPageComponent', () => {
     assign,
     reload: reloadCategories,
   };
+
+  /** What a save confirms: the editor says it in a toast and goes back to the bank. */
+  const toastSuccess = vi.fn();
+  const toastStub = { success: toastSuccess, error: vi.fn() };
 
   let fixture: ComponentFixture<QuestionEditorPageComponent>;
   let navigateSpy: MockInstance<Router['navigate']>;
@@ -89,10 +94,13 @@ describe('QuestionEditorPageComponent', () => {
   const badRequest = (message: string): HttpErrorResponse =>
     new HttpErrorResponse({ status: 400, error: { status: 400, message } });
 
-  const render = (itemId?: string): QuestionEditorPageComponent => {
+  const render = (itemId?: string, from?: string): QuestionEditorPageComponent => {
     fixture = TestBed.createComponent(QuestionEditorPageComponent);
     if (itemId) {
       fixture.componentRef.setInput('itemId', itemId);
+    }
+    if (from) {
+      fixture.componentRef.setInput('from', from);
     }
     fixture.detectChanges();
     return fixture.componentInstance;
@@ -177,6 +185,7 @@ describe('QuestionEditorPageComponent', () => {
         of(CATEGORIES.filter(category => ids.includes(category.id))),
       );
     reloadCategories.mockReset();
+    toastSuccess.mockReset();
     courseParams = new BehaviorSubject(convertToParamMap({ cohortId: 'course-1' }));
 
     TestBed.configureTestingModule({
@@ -185,6 +194,7 @@ describe('QuestionEditorPageComponent', () => {
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
+        { provide: ToastService, useValue: toastStub },
         // HU111: the editor is mounted inside a course, under /courses/:cohortId/question-bank.
         { provide: ActivatedRoute, useValue: { pathFromRoot: [{ paramMap: courseParams }] } },
       ],
@@ -347,9 +357,63 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #99 creada');
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
+    });
+
+    it('"Crear y cargar otra" creates the question and stays with a blank form of the same type', () => {
+      const page = render();
+      chooseType('TRUE_FALSE');
+      page.selectedCategoryIds.set([7]);
+      form().statement.set('First statement');
+      fixture.detectChanges();
+
+      clickButton('Crear y cargar otra');
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #99 creada');
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(form().statement()).toBe('');
+      expect(page.selectedType()).toBe('TRUE_FALSE');
+      expect(page.selectedCategoryIds()).toEqual([7]);
+      expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('does not offer "Crear y cargar otra" when editing a question', () => {
+      render('7');
+
+      expect(buttonsWithText('Crear y cargar otra')).toHaveLength(0);
+    });
+
+    it('starts a new question as a copy of another one, which is not an unsaved change', () => {
+      getItem.mockReturnValue(
+        of({ ...EXISTING_ITEM, categories: [{ id: 8, name: CATEGORIES[1].name }] }),
+      );
+      const page = render(undefined, '7');
+
+      expect(getItem).toHaveBeenCalledWith(7);
+      expect(form().statement()).toBe('What does HTTP stand for?');
+      expect(page.selectedCategoryIds()).toEqual([8]);
+      expect(pageText()).toContain('Copia de la pregunta #7');
+      expect(page.hasUnsavedChanges()).toBe(false);
+
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledWith(
+        expect.objectContaining({ statement: 'What does HTTP stand for?', categoryIds: [8] }),
+        'course-1',
+      );
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('starts from scratch, and says so, when the question to copy cannot be loaded', () => {
+      getItem.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      render(undefined, '7');
+
+      expect(pageText()).toContain('No pudimos cargar la pregunta a duplicar');
+      expect(form().statement()).toBe('');
     });
 
     it('HU111 - outside a course it creates nothing, since a question belongs to a course', () => {
@@ -421,6 +485,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(form().mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
       expect(query<HTMLSelectElement>('generic-select select').disabled).toBe(true);
+      expect(pageText()).toContain('El tipo de una pregunta guardada no se puede cambiar.');
       expect(pageText()).toContain('v1 de 1');
     });
 
@@ -446,8 +511,10 @@ describe('QuestionEditorPageComponent', () => {
         criterion: { correctIndex: 0 },
       });
       expect(createItem).not.toHaveBeenCalled();
-      expect(pageText()).toContain('v2 de 2');
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { highlight: '7' },
+      });
     });
 
     it('loads the key of an ordering question from its criterion', () => {
@@ -774,7 +841,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(sentRequest(updateItem).recalculationConfirmed).toBeUndefined();
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
     });
 
     it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
@@ -841,7 +908,7 @@ describe('QuestionEditorPageComponent', () => {
         reason: 'la correcta era la B',
       });
       expect(dialog()).toBeNull();
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
     });
 
     it('confirming without a reason sends no reason', () => {
@@ -1553,7 +1620,7 @@ describe('QuestionEditorPageComponent', () => {
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
       });
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
     });
 
     it('shows a missing instructions error from the backend under the instructions', () => {
@@ -1881,7 +1948,9 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(assign).toHaveBeenCalledWith(7, [7, 8]);
       expect(updateItem).not.toHaveBeenCalled();
-      expect(pageText()).toContain('La pregunta sigue en la versión 1');
+      expect(toastSuccess).toHaveBeenCalledWith(
+        expect.stringContaining('La pregunta sigue en la versión 1'),
+      );
       expect(page.hasUnsavedChanges()).toBe(false);
     });
 
@@ -1938,7 +2007,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(updateItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(updateItem)).not.toHaveProperty('categoryIds');
       expect(assign).toHaveBeenCalledWith(7, [7]);
-      expect(pageText()).toContain('Nueva versión creada: v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
     });
   });
 });

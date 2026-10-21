@@ -61,7 +61,7 @@
     "button": 7
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.html": {
-    "button": 6
+    "button": 4
   },
   "src/app/features/challenges/theoretical-challenges/ui/presentation-mode-picker/presentation-mode-picker.component.ts": {
     "input": 1
@@ -95,9 +95,6 @@
   },
   "src/app/features/chat/pages/professor-appeals-inbox/professor-appeals-inbox.component.ts": {
     "input": 1
-  },
-  "src/app/features/chat/ui/appeal-resolution-modal/appeal-resolution-modal.component.ts": {
-    "textarea": 1
   },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.html": {
     "table": 1

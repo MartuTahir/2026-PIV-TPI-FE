@@ -15164,22 +15164,17 @@
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
     "createdNumbered": "Pregunta #{{ id }} creada",
-    "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
-    "search": "Buscar",
-    "clear": "Limpiar",
     "typeLabel": "Tipo de pregunta",
     "sortLabel": "Ordenar por",
     "searching": "Buscando tus preguntas...",
     "loadFailedTitle": "No pudimos traer el banco",
     "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
-    "clearSearch": "Limpiar búsqueda",
     "refreshFailedTitle": "No pudimos actualizar las preguntas",
     "refreshFailedBody": "El servicio no respondió al filtrar. Probá de nuevo en unos segundos.",
-    "pagerLabel": "Paginación del banco",
     "allTypes": "Todos los tipos",
     "emptySearch": "Ninguna pregunta coincide con «{{ search }}»",
     "emptyType": "No tenés preguntas de tipo {{ type }}",
@@ -15191,10 +15186,7 @@
       "newest": "Más nuevas primero",
       "oldest": "Más antiguas primero",
       "recentlyEdited": "Editadas más recientemente",
-      "leastRecentlyEdited": "Editadas hace más tiempo",
-      "statementAsc": "Enunciado de la A a la Z",
-      "statementDesc": "Enunciado de la Z a la A",
-      "mostVersions": "Con más versiones primero"
+      "statementAsc": "Enunciado de la A a la Z"
     },
     "table": {
       "unused": "Sin usar",
@@ -15208,13 +15200,8 @@
       "usage": "Uso",
       "lastEdit": "Última edición",
       "categories": "Categorías",
-      "actions": "Acciones"
-    },
-    "pager": {
-      "defaultLabel": "Paginación",
-      "previous": "‹ Anterior",
-      "next": "Siguiente ›",
-      "status": "Página {{ page }} de {{ total }}"
+      "actions": "Acciones",
+      "versionLatest": "v{{ number }}"
     },
     "editor": {
       "editTitle": "Editar pregunta",
@@ -15222,8 +15209,7 @@
       "version": "v{{ number }} de {{ total }}",
       "discard": "Dar de baja",
       "loading": "Cargando datos de la pregunta...",
-      "attention": "Atención",
-      "success": "Éxito",
+      "attention": "Revisá la pregunta",
       "typeLabel": "Tipo de pregunta",
       "cancel": "Cancelar",
       "saving": "Guardando...",
@@ -15237,8 +15223,12 @@
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
-      "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
-      "discardFailed": "No se pudo dar de baja la pregunta"
+      "updated": "Pregunta #{{ id }} guardada como v{{ number }}",
+      "discardFailed": "No se pudo dar de baja la pregunta",
+      "createAnother": "Crear y cargar otra",
+      "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
+      "copyOf": "Copia de la pregunta #{{ id }}: cambiá lo que necesites antes de crearla.",
+      "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
     },
     "impact": {
       "title": "Confirmar el recálculo",
@@ -15306,6 +15296,21 @@
       "chosenMany": "{{ n }} categorías elegidas de {{ max }} posibles",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
+    },
+    "questionsNoun": "preguntas",
+    "clearSearchLabel": "Borrar la búsqueda",
+    "discarded": "Pregunta #{{ id }} dada de baja",
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "duplicate": "Duplicar",
+      "discard": "Dar de baja"
+    },
+    "preview": {
+      "title": "Pregunta #{{ id }}",
+      "studentView": "Así la ve el alumno",
+      "loading": "Cargando la pregunta...",
+      "failed": "No pudimos cargar la pregunta"
     }
   },
   "theoryQuestion": {

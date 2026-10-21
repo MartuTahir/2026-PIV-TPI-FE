@@ -64,6 +64,28 @@
   padding-top: 0.75rem;
 }
 
+/* Cancel on the left, the saving actions on the right. */
+.cancel-action {
+  margin-right: auto;
+}
+
+/* The error takes the focus programmatically; the callout itself shows where it is. */
+.alert-container:focus {
+  outline: none;
+}
+
+.alert-container:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.copy-note {
+  flex: none;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 /* Statement of the question being retired, inside the confirmation. */
 .question-preview {
   margin: var(--space-3) 0 0;

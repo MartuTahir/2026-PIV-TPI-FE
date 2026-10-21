@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+import {
+  GenericCard,
+  GenericTable,
+  GenericTableAction,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
@@ -59,7 +66,23 @@ export const formatCategories = (i18n: I18nPort, item: TheoryItemSummary): strin
     : i18n.t('theoryBankUi.categories.none');
 
 /**
- * Maps bank questions to table rows.
+ * The version of a question as the listing names it: only its number when it is the latest one,
+ * which is what the bank lists, and "v2 de 3" otherwise.
+ * @param i18n translation port, read in the active language
+ * @param item the question
+ * @returns the text of the version column
+ */
+export const formatVersion = (i18n: I18nPort, item: TheoryItemSummary): string =>
+  item.versionNumber >= item.totalVersions
+    ? i18n.t('theoryBankUi.table.versionLatest', { number: item.versionNumber })
+    : i18n.t('theoryBankUi.table.version', {
+        number: item.versionNumber,
+        total: item.totalVersions,
+      });
+
+/**
+ * Maps bank questions to table rows. The id travels in the row to tell the rows apart, but no
+ * column shows it: the professor recognizes a question by its statement.
  * @param i18n translation port, read in the active language
  * @param items the questions to show
  * @returns one row per question
@@ -72,36 +95,72 @@ export const toBankRows = (
     itemId: item.itemId,
     statement: statementText(item.statement),
     type: theoryItemTypeLabel(i18n, item.type),
-    version: i18n.t('theoryBankUi.table.version', {
-      number: item.versionNumber,
-      total: item.totalVersions,
-    }),
+    version: formatVersion(i18n, item),
     categories: formatCategories(i18n, item),
     usage: formatUsage(i18n, item.usedInContents),
     createdAt: formatBankDate(item.createdAt, i18n.locale()),
   }));
 
+/** One action chosen on the row of a question. */
+export interface BankRowAction {
+  /** The `id` of the action. */
+  id: string;
+  /** The question of the row. */
+  item: TheoryItemSummary;
+}
+
 /**
  * Table of the professor's theory bank. Presentational: it receives one page of
  * questions already loaded and only lays them out. Paging, filtering and
  * ordering happen on the server, so the table neither searches nor sorts: it
- * would only reach the rows of the current page.
+ * would only reach the rows of the current page. A click on a row opens the
+ * question; the other actions live in the menu of the row.
  */
 @Component({
   selector: 'app-theory-bank-table',
-  imports: [GenericCard, GenericTable, TPipe],
+  imports: [GenericCard, GenericTable, GenericTableCell, TPipe],
   template: `
     <generic-card padding="none">
       <generic-table
+        rowKey="itemId"
+        actionsMode="menu"
+        actionsLabelKey="statement"
+        [caption]="caption()"
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="rowsPerScreen"
         [emptyMessage]="'theoryBankUi.table.empty' | t"
+        [actions]="actions()"
+        [actionsHeader]="'theoryBankUi.table.actions' | t"
+        [selectedRowKey]="selectedKey()"
         (rowClick)="onRowClick($event)"
-      />
+        (actionClick)="onAction($event.action, $event.row)"
+      >
+        <ng-template genericTableCell="usage" let-row>
+          <span class="nowrap-cell">{{ row['usage'] }}</span>
+        </ng-template>
+        <ng-template genericTableCell="createdAt" let-row>
+          <span class="nowrap-cell">{{ row['createdAt'] }}</span>
+        </ng-template>
+      </generic-table>
     </generic-card>
   `,
+  styles: [
+    `
+      :host,
+      generic-card,
+      generic-table {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .nowrap-cell {
+        white-space: nowrap;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankTableComponent {
@@ -110,24 +169,41 @@ export class TheoryBankTableComponent {
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
 
-  /** Emitted when a question row is clicked. */
-  readonly rowClick = output<GenericTableRow>();
+  /** Accessible name of the table. */
+  readonly caption = input('');
+
+  /** Actions of the menu of each row. */
+  readonly actions = input<GenericTableAction[]>([]);
+
+  /** The question to mark as the current one (open, or just saved), or null. */
+  readonly selectedId = input<number | null>(null);
+
+  /** Emitted with the question of a clicked row. */
+  readonly rowClick = output<TheoryItemSummary>();
+
+  /** Emitted with an action chosen in the menu of a row. */
+  readonly action = output<BankRowAction>();
 
   /** Rows the table lays out before it would paginate on its own. */
   readonly rowsPerScreen = ROWS_PER_SCREEN;
+
+  /** `rowKey` value of the marked row. */
+  readonly selectedKey = computed(() => {
+    const id = this.selectedId();
+    return id === null ? null : String(id);
+  });
 
   /** Columns of the bank table, without client-side sorting. */
   readonly columns = computed((): GenericTableColumn[] => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
     return [
-      { key: 'itemId', header: '#', align: 'right', width: '72px' },
       { key: 'statement', header: header('statement') },
-      { key: 'type', header: header('type'), width: '200px' },
-      { key: 'categories', header: header('categories'), width: '200px' },
-      { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
-      { key: 'usage', header: header('usage'), width: '200px' },
-      { key: 'createdAt', header: header('lastEdit'), width: '180px' },
+      { key: 'type', header: header('type'), width: '180px' },
+      { key: 'categories', header: header('categories'), width: '180px' },
+      { key: 'version', header: header('versionHeader'), align: 'center', width: '96px' },
+      { key: 'usage', header: header('usage'), width: '190px' },
+      { key: 'createdAt', header: header('lastEdit'), width: '170px' },
     ];
   });
 
@@ -137,8 +213,35 @@ export class TheoryBankTableComponent {
     return toBankRows(this.i18n, this.items());
   });
 
-  /** Handles row click and forwards the clicked question row. */
+  /**
+   * Forwards the question of a clicked row.
+   * @param row the clicked row
+   */
   onRowClick(row: GenericTableRow): void {
-    this.rowClick.emit(row);
+    const item = this.itemOf(row);
+    if (item) {
+      this.rowClick.emit(item);
+    }
+  }
+
+  /**
+   * Forwards an action chosen in the menu of a row, with its question.
+   * @param action the chosen action
+   * @param row the row it was chosen on
+   */
+  onAction(action: GenericTableAction, row: GenericTableRow): void {
+    const item = this.itemOf(row);
+    if (item) {
+      this.action.emit({ id: action.id, item });
+    }
+  }
+
+  /**
+   * The question a row stands for.
+   * @param row a row of the table
+   * @returns its question, or undefined when it is not on this page
+   */
+  private itemOf(row: GenericTableRow): TheoryItemSummary | undefined {
+    return this.items().find(item => item.itemId === row['itemId']);
   }
 }

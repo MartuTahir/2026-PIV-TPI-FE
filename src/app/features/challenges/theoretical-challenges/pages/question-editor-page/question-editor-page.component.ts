@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   input,
   OnInit,
   signal,
@@ -14,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericSelect,
@@ -47,6 +51,7 @@ import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/re
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 /**
  * Whether two category choices hold the same categories, in any order.
@@ -63,6 +68,10 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
  * Question Editor Page component for creating, editing, and logically deleting
  * theoretical questions across the supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472;
  * HU13, Task #4904 for the open answer).
+ *
+ * Saving goes back to the bank, where a toast confirms it and the question is marked. A new
+ * question can also be created while staying here, to load several in a row, and it can start
+ * from a copy of another one (`?from=<itemId>`).
  */
 @Component({
   selector: 'app-question-editor-page',
@@ -70,6 +79,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   imports: [
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericSelect,
     GenericConfirmModal,
     GenericBadge,
@@ -90,11 +100,25 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly bankService = inject(TheoryBankService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly categoryService = inject(ItemCategoryService);
+  private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
 
   /**
    * Optional itemId input from route param (e.g. /questions/:itemId/edit).
    */
   readonly itemId = input<string | undefined>();
+
+  /** Query parameter of a new question that starts as a copy of this question of the bank. */
+  readonly from = input<string | undefined>();
+
+  /** The question a new one was copied from, which fills the form; null otherwise. */
+  readonly sourceItem = signal<TheoryItem | null>(null);
+
+  /**
+   * Counts the questions created in a row with "Crear y cargar otra". Each new value builds
+   * the form again, blank.
+   */
+  readonly formRound = signal(0);
 
   /** HU111: the course whose bank the question belongs to; the editor goes back there. */
   private readonly cohortId = routeCohortId();
@@ -129,6 +153,12 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** The statement and type-specific fields (HU59 #3021, HU70 #3472); absent while loading. */
   private readonly form = viewChild(TheoryItemFormComponent);
 
+  /** The form element, whose first field gets the focus when a new question starts. */
+  private readonly formElement = viewChild<ElementRef<HTMLElement>>('editorForm');
+
+  /** Where a problem with the question is shown; it takes the focus so it is never missed. */
+  private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
+
   /** HU110: the professor's categories to choose from. */
   readonly categories = computed((): readonly ItemCategory[] =>
     this.categoryService.categories.hasValue() ? this.categoryService.categories.value() : [],
@@ -161,7 +191,6 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   // Error feedback state (HU59 #3022)
   readonly fieldErrors = signal<FieldErrors>({});
   readonly generalError = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
 
   // Type dropdown options
   readonly typeOptions = computed((): GenericSelectOption[] => {
@@ -174,9 +203,33 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   ngOnInit(): void {
     const id = this.itemId();
+    const from = Number(this.from());
     if (id) {
       this.loadItem(Number(id));
+    } else if (from) {
+      this.loadSource(from);
     }
+  }
+
+  /**
+   * Fills a new question with a copy of another one: same type, content and categories.
+   * The copy is the starting point, so it is not an unsaved change until it is edited.
+   * @param id the question to copy
+   */
+  private loadSource(id: number): void {
+    this.isLoading.set(true);
+    this.bankService.getItem(id).subscribe({
+      next: item => {
+        this.sourceItem.set(item);
+        this.selectedType.set(item.type);
+        this.resetCategories((item.categories ?? []).map(category => category.id));
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.generalError.set(this.i18n.t('theoryBankUi.editor.copyFailed'));
+        this.isLoading.set(false);
+      },
+    });
   }
 
   /**
@@ -208,16 +261,21 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   }
 
   // --- Save / Submit ---
-  saveQuestion(): void {
+
+  /**
+   * Saves the question. An edit goes back to the bank; a new question too, unless the
+   * professor asked to load another one right away.
+   * @param another true to stay with a blank form after creating the question
+   */
+  saveQuestion(another = false): void {
     this.fieldErrors.set({});
     this.generalError.set(null);
-    this.successMessage.set(null);
 
     const form = this.form();
     if (!form || this.isDeleting()) return;
     const validationError = form.validationError();
     if (validationError) {
-      this.generalError.set(validationError);
+      this.showError(validationError);
       return;
     }
 
@@ -228,7 +286,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     if (activeId && !form.dirty() && this.categoriesChanged()) {
       // HU110 (CA2): only the categories changed, so no new version is created.
       this.saveCategories(Number(activeId), () =>
-        this.successMessage.set(
+        this.backToBank(
           this.i18n.t('theoryBankUi.categories.savedNoVersion', {
             number: this.activeItem()?.versionNumber ?? 1,
           }),
@@ -278,6 +336,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.isSaving.set(false);
           this.categoryService.reload();
+          this.toast.success(this.i18n.t('theoryBankUi.createdNumbered', { id: response.itemId }));
+          if (another) {
+            this.startAnother();
+            return;
+          }
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
           void this.leave.runUnguarded(() =>
             this.router.navigate(this.bankLink(), {
@@ -338,14 +401,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.activeItem.set(response);
           const updated = this.i18n.t('theoryBankUi.editor.updated', {
+            id,
             number: response.versionNumber,
           });
           // HU110: categories chosen along with the edit are saved after the new version.
           if (this.categoriesChanged()) {
-            this.saveCategories(id, () => this.successMessage.set(updated));
+            this.saveCategories(id, () => this.backToBank(updated));
           } else {
             this.isSaving.set(false);
-            this.successMessage.set(updated);
+            this.backToBank(updated);
           }
         },
         error: err => this.showSaveError(err),
@@ -384,6 +448,54 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   }
 
   /**
+   * Confirms a saved edit and goes back to the bank, where the question is marked. Saved, the
+   * professor leaves with nothing to lose, so the guard does not ask.
+   * @param message what was saved
+   */
+  private backToBank(message: string): void {
+    this.toast.success(message);
+    void this.leave.runUnguarded(() =>
+      this.router.navigate(this.bankLink(), { queryParams: { highlight: this.itemId() } }),
+    );
+  }
+
+  /**
+   * After "Crear y cargar otra": a blank form of the same type and categories, with the focus on
+   * its first field. A copy leaves the URL, so a reload does not copy it again.
+   */
+  private startAnother(): void {
+    this.sourceItem.set(null);
+    this.fieldErrors.set({});
+    this.resetCategories(this.selectedCategoryIds());
+    this.formRound.update(round => round + 1);
+    if (this.from()) {
+      void this.leave.runUnguarded(() =>
+        this.router.navigate([], {
+          queryParams: { from: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        }),
+      );
+    }
+    afterNextRender(
+      () =>
+        this.formElement()
+          ?.nativeElement.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Shows a problem with the question and takes the focus to it.
+   * @param message what to fix
+   */
+  private showError(message: string): void {
+    this.generalError.set(message);
+    afterNextRender(() => this.errorBox()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /**
    * Takes a set of categories as the saved one.
    * @param ids the categories of the question
    */
@@ -411,7 +523,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     const status = challengeErrorStatus(err);
     if (status === 409 || status === 428) {
       const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
-      this.generalError.set(messages.filter(Boolean).join('; '));
+      this.showError(messages.filter(Boolean).join('; '));
       return;
     }
     this.fieldErrors.set(parsed.fieldErrors);
@@ -419,7 +531,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       Boolean,
     );
     if (general.length > 0) {
-      this.generalError.set(general.join('; '));
+      this.showError(general.join('; '));
     }
   }
 

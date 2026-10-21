@@ -35,43 +35,43 @@
     [loading]="isLoading()"
   />
   @if (!isLoading()) {
-    <!-- Feedback Alerts -->
+    <!-- A problem with the question takes the focus, so it is never missed above a long form. -->
     @if (generalError()) {
-      <div class="alert-container">
-        <generic-callout tone="danger" [title]="'theoryBankUi.editor.attention' | t">
+      <div #errorBox class="alert-container" tabindex="-1">
+        <generic-callout tone="danger" [live]="true" [title]="'theoryBankUi.editor.attention' | t">
           <p>{{ generalError() }}</p>
         </generic-callout>
       </div>
     }
 
-    @if (successMessage()) {
-      <div class="alert-container">
-        <generic-callout tone="success" [title]="'theoryBankUi.editor.success' | t">
-          <p>{{ successMessage() }}</p>
-        </generic-callout>
-      </div>
+    @if (sourceItem(); as source) {
+      <p class="copy-note">{{ 'theoryBankUi.editor.copyOf' | t: { id: source.itemId } }}</p>
     }
 
     <!-- Main Editor Form -->
-    <form class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
+    <form #editorForm class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
       <!-- Header above and actions below stay in sight; a long column scrolls on its own. -->
       <div class="editor-body">
-        <app-theory-item-form
-          [columns]="true"
-          [type]="selectedType()"
-          [item]="activeItem()"
-          [fieldErrors]="fieldErrors()"
-        >
-          <generic-select
-            formLead
-            [label]="'theoryBankUi.editor.typeLabel' | t"
-            [options]="typeOptions()"
-            [value]="selectedType()"
-            (valueChange)="selectedType.set($any($event))"
-            [disabled]="isEditMode()"
-            [error]="fieldErrors()['type'] ?? ''"
-          />
-        </app-theory-item-form>
+        <!-- One round per question created in a row: a new round builds the form again, blank. -->
+        @for (round of [formRound()]; track round) {
+          <app-theory-item-form
+            [columns]="true"
+            [type]="selectedType()"
+            [item]="activeItem() ?? sourceItem()"
+            [fieldErrors]="fieldErrors()"
+          >
+            <generic-select
+              formLead
+              [label]="'theoryBankUi.editor.typeLabel' | t"
+              [options]="typeOptions()"
+              [value]="selectedType()"
+              (valueChange)="selectedType.set($any($event))"
+              [disabled]="isEditMode()"
+              [hint]="isEditMode() ? ('theoryBankUi.editor.typeLocked' | t) : ''"
+              [error]="fieldErrors()['type'] ?? ''"
+            />
+          </app-theory-item-form>
+        }
 
         <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
         <section class="editor-categories" aria-labelledby="editor-categories-title">
@@ -88,9 +88,21 @@
 
       <!-- Form Submission Controls -->
       <footer class="form-actions-footer">
-        <generic-button variant="ghost" size="md" [routerLink]="bankLink()">
+        <a genericButton class="cancel-action" variant="ghost" [routerLink]="bankLink()">
           {{ 'theoryBankUi.editor.cancel' | t }}
-        </generic-button>
+        </a>
+
+        <!-- To load several questions in a row without going back to the bank each time. -->
+        @if (!isEditMode()) {
+          <generic-button
+            variant="secondary"
+            size="md"
+            [disabled]="isSaving()"
+            (click)="saveQuestion(true)"
+          >
+            {{ 'theoryBankUi.editor.createAnother' | t }}
+          </generic-button>
+        }
 
         <generic-button variant="primary" size="md" [type]="'submit'" [disabled]="isSaving()">
           @if (isSaving()) {

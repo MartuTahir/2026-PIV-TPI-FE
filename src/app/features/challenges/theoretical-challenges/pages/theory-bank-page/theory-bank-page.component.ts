@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   OnInit,
   computed,
   effect,
@@ -10,29 +12,31 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
-  GenericCard,
   GenericConfirmModal,
+  GenericDataItem,
+  GenericDataList,
   GenericDrawer,
   GenericEmptyState,
-  GenericInput,
+  GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
+  GenericSpinner,
   GenericTableAction,
-  GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
   BANK_LIST_PAGE_SIZE,
@@ -55,14 +59,21 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { editQuestionUrl, newQuestionUrl, routeCohortId } from '../../data-access/course-bank';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
-import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import {
   CategoryRename,
   ItemCategoriesManagerComponent,
 } from '../../ui/item-categories-manager/item-categories-manager.component';
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
-import { toBankRows } from '../../ui/theory-bank-table/theory-bank-table.component';
+import {
+  BankRowAction,
+  TheoryBankTableComponent,
+  formatBankDate,
+  formatCategories,
+  formatUsage,
+  formatVersion,
+} from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
@@ -76,25 +87,26 @@ export const SEARCH_DELAY_MS = 500;
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
 
-/** HU110: the row action that opens the categories of one question. */
-const CATEGORIES_ACTION = 'categories';
-
-/** Rows the table lays out on a single screen before it would paginate on its own (HU58 CA2). */
-const ROWS_PER_SCREEN = 50;
+/** The actions of the menu of each row. */
+export const ROW_ACTIONS = {
+  view: 'view',
+  edit: 'edit',
+  duplicate: 'duplicate',
+  categories: 'categories',
+  discard: 'discard',
+} as const;
 
 /**
  * Orders offered to the professor, as `field,dir` values the backend
  * understands. The table does not sort by itself: it would only reorder the
  * current page, and by the text it shows (a date as dd/mm/yyyy, "v2 de 3").
+ * Only one direction of each: the opposite of an order is rarely what is looked for.
  */
 export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
   { value: DEFAULT_SORT, key: 'newest' },
-  { value: 'item_id,asc', key: 'oldest' },
   { value: 'updated_at,desc', key: 'recentlyEdited' },
-  { value: 'updated_at,asc', key: 'leastRecentlyEdited' },
+  { value: 'item_id,asc', key: 'oldest' },
   { value: 'statement,asc', key: 'statementAsc' },
-  { value: 'statement,desc', key: 'statementDesc' },
-  { value: 'version_number,desc', key: 'mostVersions' },
 ];
 
 /**
@@ -114,24 +126,31 @@ export const parseSortOption = (value: string): BankSort | undefined => {
 /**
  * Professor-facing listing of the theory question bank (Tema 04), paginated,
  * filtered by question type, searched and ordered on the server (HU58).
+ *
+ * The search, the filters, the order and the page live in the URL, so Back and a reload keep
+ * them. A click on a question opens it in a side panel, where it can be edited, duplicated,
+ * categorized or retired without losing the list.
  */
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
     TheoryNavComponent,
-    BankPagerComponent,
+    TheoryBankTableComponent,
+    TheoryQuestionViewComponent,
+    RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
-    GenericCard,
     GenericConfirmModal,
+    GenericDataList,
     GenericDrawer,
     GenericEmptyState,
-    GenericInput,
+    GenericPagination,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
-    GenericTable,
-    GenericTableCell,
+    GenericSpinner,
     GenericTitle,
     ItemCategoriesManagerComponent,
     ItemCategoryPickerComponent,
@@ -148,12 +167,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         <div class="bank-title">
           <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
           @if (items.hasValue()) {
-            <generic-badge tone="primary" appearance="outline">
-              {{
-                (totalItems() === 1 ? 'theoryBankUi.countOne' : 'theoryBankUi.countMany')
-                  | t: { n: totalItems() }
-              }}
-            </generic-badge>
+            <generic-badge tone="primary" appearance="outline">{{ countText() }}</generic-badge>
           }
         </div>
         <div class="bank-header-actions">
@@ -166,55 +180,38 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             {{ 'theoryBankUi.categories.manage' | t }}
           </generic-button>
           <!-- HU111: questions are created only in the bank of a course. -->
-          @if (cohortId()) {
+          @if (cohortId(); as course) {
             @if (generatorEnabled) {
-              <generic-button variant="secondary" (click)="goToGenerator()">
+              <a
+                genericButton
+                variant="secondary"
+                routerLink="/challenges/theoretical/generator"
+                [queryParams]="{ course }"
+              >
                 {{ 'theoryBankUi.generate' | t }}
-              </generic-button>
+              </a>
             }
-            <generic-button variant="primary" (click)="goToCreateQuestion()">
+            <a genericButton variant="primary" [routerLink]="newQuestionLink()">
               {{ 'theoryBankUi.newQuestion' | t }}
-            </generic-button>
+            </a>
           } @else {
             <p class="bank-course-hint">{{ 'theoryBankUi.createInCourse' | t }}</p>
           }
         </div>
       </header>
 
-      @if (showCreatedBanner()) {
-        <div class="created-banner" role="status">
-          <span>
-            {{
-              created()
-                ? ('theoryBankUi.createdNumbered' | t: { id: created() ?? '' })
-                : ('theoryBankUi.created' | t)
-            }}
-          </span>
-          <generic-button variant="ghost" size="sm" (click)="dismissCreatedBanner()">
-            {{ 'theoryBankUi.close' | t }}
-          </generic-button>
-        </div>
-      }
-
       <div class="bank-filters">
-        <div class="bank-search">
-          <generic-input
-            type="search"
-            [label]="'theoryBankUi.searchLabel' | t"
-            [placeholder]="'theoryBankUi.searchPlaceholder' | t"
-            [value]="searchInput()"
-            (valueChange)="onSearchInput($event)"
-            (keydown.enter)="applySearch()"
-          />
-          <generic-button variant="secondary" (click)="applySearch()">
-            {{ 'theoryBankUi.search' | t }}
-          </generic-button>
-          @if (service.search()) {
-            <generic-button variant="ghost" (click)="clearSearch()">
-              {{ 'theoryBankUi.clear' | t }}
-            </generic-button>
-          }
-        </div>
+        <!-- Searches as the professor types; Enter searches at once and the X clears it. -->
+        <generic-search-field
+          class="bank-search"
+          [showLabel]="true"
+          [label]="'theoryBankUi.searchLabel' | t"
+          [placeholder]="'theoryBankUi.searchPlaceholder' | t"
+          [clearLabel]="'theoryBankUi.clearSearchLabel' | t"
+          [value]="searchInput()"
+          (valueChange)="onSearchInput($event)"
+          (keydown.enter)="applySearch()"
+        />
         <div class="bank-filter">
           <generic-select
             [label]="'theoryBankUi.typeLabel' | t"
@@ -239,13 +236,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onSortChange($event)"
           />
         </div>
+        @if (activeFilterCount() > 0) {
+          <generic-button class="clear-filters" variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'common.actions.clearFiltersCount' | t: { count: activeFilterCount() } }}
+          </generic-button>
+        }
       </div>
 
-      <p class="tpi-sr-only" role="status">
-        @if (items.isLoading()) {
-          {{ 'theoryBankUi.searching' | t }}
-        }
-      </p>
+      <p class="tpi-sr-only" role="status">{{ statusText() }}</p>
       @if (items.isLoading() && !lastPage()) {
         <div class="bank-skeleton" aria-hidden="true">
           @for (row of skeletonRows; track row) {
@@ -261,18 +259,18 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </generic-callout>
       } @else if (totalItems() === 0) {
         <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()">
-          @if (service.search()) {
-            <generic-button action variant="ghost" (click)="clearSearch()">
-              {{ 'theoryBankUi.clearSearch' | t }}
+          @if (activeFilterCount() > 0) {
+            <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+              {{ 'common.actions.clearFilters' | t }}
             </generic-button>
           } @else if (cohortId()) {
-            <generic-button action variant="primary" (click)="goToCreateQuestion()">
+            <a genericButton action variant="primary" [routerLink]="newQuestionLink()">
               {{ 'theoryBankUi.newQuestion' | t }}
-            </generic-button>
+            </a>
           }
         </generic-empty-state>
       } @else {
-        <div class="bank-table-container">
+        <div #results class="bank-table-container" tabindex="-1">
           @if (items.error()) {
             <generic-callout tone="danger" [title]="'theoryBankUi.refreshFailedTitle' | t">
               <p>{{ 'theoryBankUi.refreshFailedBody' | t }}</p>
@@ -281,37 +279,96 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               </generic-button>
             </generic-callout>
           }
-          <generic-card padding="none">
-            <generic-table
-              [caption]="'theoryBankUi.title' | t"
-              [columns]="columns()"
-              [rows]="tableRows()"
-              [searchable]="false"
-              [pageSize]="rowsPerScreen"
-              [emptyMessage]="'theoryBankUi.table.empty' | t"
-              [actions]="rowActions()"
-              [actionsHeader]="'theoryBankUi.table.actions' | t"
-              actionsLabelKey="statement"
-              (rowClick)="onRowClick($event)"
-              (actionClick)="onRowAction($event.action, $event.row)"
-            >
-              <ng-template genericTableCell="usage" let-row>
-                <span class="nowrap-cell">{{ row['usage'] }}</span>
-              </ng-template>
-              <ng-template genericTableCell="createdAt" let-row>
-                <span class="nowrap-cell">{{ row['createdAt'] }}</span>
-              </ng-template>
-            </generic-table>
-          </generic-card>
-          <app-bank-pager
-            [label]="'theoryBankUi.pagerLabel' | t"
-            [page]="currentPage()"
-            [totalPages]="totalPages()"
-            (pageChange)="goToPage($event)"
+          <app-theory-bank-table
+            [caption]="'theoryBankUi.title' | t"
+            [items]="pageItems()"
+            [actions]="rowActions()"
+            [selectedId]="markedId()"
+            (rowClick)="openPreview($event)"
+            (action)="onRowAction($event)"
           />
+          @if (totalItems() > pageSize) {
+            <div class="pagination">
+              <generic-pagination
+                [page]="currentPage()"
+                (pageChange)="goToPage($event)"
+                [total]="totalItems()"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="[]"
+                [noun]="'theoryBankUi.questionsNoun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+              />
+            </div>
+          }
         </div>
       }
     </section>
+
+    <!-- A question at a glance: its data, how the student sees it and what can be done with it. -->
+    <generic-drawer
+      side="right"
+      size="lg"
+      [open]="previewing() !== null"
+      [title]="'theoryBankUi.preview.title' | t: { id: previewing()?.itemId ?? '' }"
+      [subtitle]="previewTypeLabel()"
+      [closeLabel]="'theoryBankUi.close' | t"
+      (closed)="closePreview()"
+    >
+      @if (previewing()) {
+        <div class="preview-body">
+          <generic-data-list dense [columns]="2" [items]="previewData()" />
+          <section class="preview-question" aria-labelledby="bank-preview-student">
+            <h3 id="bank-preview-student" class="preview-heading">
+              {{ 'theoryBankUi.preview.studentView' | t }}
+            </h3>
+            @if (preview.isLoading()) {
+              <generic-spinner [label]="'theoryBankUi.preview.loading' | t" />
+            } @else if (preview.error()) {
+              <generic-callout tone="danger" [title]="'theoryBankUi.preview.failed' | t">
+                <generic-button variant="ghost" size="sm" (click)="preview.reload()">
+                  {{ 'theoryBankUi.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else if (preview.hasValue()) {
+              <app-theory-question-view
+                [statement]="preview.value().statement"
+                [type]="preview.value().type"
+                [payload]="preview.value().payload"
+              />
+            }
+          </section>
+        </div>
+      }
+      <div footer class="preview-actions">
+        @if (previewing(); as item) {
+          <generic-button variant="ghost" destructive (click)="askDiscard(item)">
+            {{ 'theoryBankUi.actions.discard' | t }}
+          </generic-button>
+          <generic-button variant="secondary" (click)="openCategories(item)">
+            {{ 'theoryBankUi.categories.rowAction' | t }}
+          </generic-button>
+          @if (cohortId()) {
+            <a
+              genericButton
+              variant="secondary"
+              [routerLink]="newQuestionLink()"
+              [queryParams]="{ from: item.itemId }"
+            >
+              {{ 'theoryBankUi.actions.duplicate' | t }}
+            </a>
+          }
+          <a genericButton variant="primary" [routerLink]="editLink(item)">
+            {{ 'theoryBankUi.actions.edit' | t }}
+          </a>
+        }
+      </div>
+    </generic-drawer>
 
     <!-- HU110: the professor's categories, created, renamed and deleted without leaving the bank. -->
     <generic-drawer
@@ -388,6 +445,22 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       (confirmed)="deleteCategory()"
       (cancelled)="cancelDelete()"
     />
+
+    <!-- Logical deletion (HU59 #3023) from the list, without opening the editor. -->
+    <generic-confirm-modal
+      destructive
+      [open]="discarding() !== null"
+      [title]="'theoryBankUi.editor.discardConfirm.title' | t"
+      [message]="'theoryBankUi.editor.discardConfirm.message' | t"
+      [confirmLabel]="'theoryBankUi.editor.discardConfirm.confirm' | t"
+      [cancelLabel]="'theoryBankUi.editor.cancel' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discarding.set(null)"
+    >
+      @if (discarding(); as item) {
+        <blockquote class="question-quote">{{ item.statement }}</blockquote>
+      }
+    </generic-confirm-modal>
   `,
   styles: [
     `
@@ -416,6 +489,15 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         min-width: 0;
       }
 
+      .bank-table-container:focus {
+        outline: none;
+      }
+
+      .bank-table-container:focus-visible {
+        outline: var(--focus-ring-width) solid var(--focus-ring-color);
+        outline-offset: var(--focus-ring-offset);
+      }
+
       .bank-header {
         display: flex;
         flex-wrap: wrap;
@@ -431,19 +513,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         align-items: center;
         gap: var(--space-3);
         min-width: 0;
-      }
-
-      .created-banner {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-4);
-        padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-        border: 1px solid var(--tpi-success);
-        border-radius: var(--tpi-radius-md);
-        color: var(--tpi-success);
-        font-weight: 600;
       }
 
       .bank-header-actions {
@@ -463,18 +532,10 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       }
 
       .bank-search {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-        align-items: flex-end;
-        flex: 1 1 18rem;
+        display: block;
+        flex: 2 1 18rem;
         min-width: 0;
         max-width: 100%;
-      }
-
-      .bank-search generic-input {
-        flex: 1 1 12rem;
-        min-width: 0;
       }
 
       .bank-filter {
@@ -483,16 +544,46 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         max-width: 100%;
       }
 
-      generic-card,
-      generic-table,
-      app-bank-pager {
-        display: block;
-        min-width: 0;
-        max-width: 100%;
+      .clear-filters {
+        flex: 0 0 auto;
       }
 
-      .nowrap-cell {
-        white-space: nowrap;
+      .pagination {
+        display: flex;
+        justify-content: center;
+        padding-block: var(--space-2);
+      }
+
+      .preview-body {
+        display: grid;
+        gap: var(--space-5);
+        min-width: 0;
+      }
+
+      .preview-question {
+        display: grid;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+
+      .preview-heading {
+        margin: 0;
+        font-size: var(--fs-body);
+        font-weight: 600;
+      }
+
+      .preview-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+
+      .question-quote {
+        margin: 0;
+        padding-inline-start: var(--space-3);
+        border-inline-start: 3px solid var(--tpi-border);
+        color: var(--tpi-text-secondary);
       }
 
       .assign-body {
@@ -521,6 +612,7 @@ export class TheoryBankPageComponent implements OnInit {
   protected readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
   protected readonly generatorEnabled = GENERATOR_ENABLED;
 
@@ -534,18 +626,37 @@ export class TheoryBankPageComponent implements OnInit {
    */
   private readonly followCourse = effect(() => this.service.useCourse(this.cohortId()));
 
-  /** Optional item ID when arriving from question-editor-page upon creation. */
+  /** Item ID of a question the editor just created: the bank lists it from the start, marked. */
   readonly created = input<string | undefined>();
-  readonly createdDismissed = signal(false);
-  readonly showCreatedBanner = computed(() => !!this.created() && !this.createdDismissed());
+
+  /** Item ID of a question the editor just saved: it is marked in the list. */
+  readonly highlight = input<string | undefined>();
+
+  /** Query parameters of the URL that carry the state of the listing. */
+  readonly q = input<string | undefined>();
+  readonly type = input<string | undefined>();
+  readonly category = input<string | undefined>();
+  readonly sort = input<string | undefined>();
+  /** One-based page of the URL. */
+  readonly page = input<string | undefined>();
+
+  /** The question the professor just created or saved, marked in the list. */
+  readonly highlightedId = signal<number | null>(null);
+
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   ngOnInit(): void {
     // Before the first reload, so it never lists the bank of the course seen before.
     this.service.useCourse(this.cohortId());
-    if (this.created()) {
+    const created = Number(this.created());
+    if (created) {
+      // A new question is the newest one: without filters it is the first row.
       this.service.resetFilters();
-      this.searchInput.set('');
+    } else {
+      this.applyUrlState();
     }
+    this.searchInput.set(this.service.search());
+    this.highlightedId.set(created || Number(this.highlight()) || null);
     this.service.items.reload();
   }
 
@@ -603,8 +714,19 @@ export class TheoryBankPageComponent implements OnInit {
   /** Zero-based page currently listed. */
   readonly currentPage = this.service.currentPage;
 
+  /** Questions per page, fixed by the bank. */
+  readonly pageSize = BANK_LIST_PAGE_SIZE;
+
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);
+
+  /** How many of the search and the filters narrow the list; the order is not one of them. */
+  readonly activeFilterCount = computed(
+    () =>
+      [this.service.search(), this.service.selectedType(), this.service.selectedCategory()].filter(
+        Boolean,
+      ).length,
+  );
 
   /** HU110: the professor's categories, by name. */
   readonly categories = computed((): readonly ItemCategory[] =>
@@ -649,46 +771,94 @@ export class TheoryBankPageComponent implements OnInit {
   readonly assignedIds = signal<number[]>([]);
   readonly assignError = signal('');
 
-  private readonly manager = viewChild(ItemCategoriesManagerComponent);
+  /** The question open in the side panel, or null. */
+  readonly previewing = signal<TheoryItemSummary | null>(null);
 
-  /** HU110: one action per row to choose its categories without opening the editor. */
-  readonly rowActions = computed((): GenericTableAction[] => {
-    this.i18n.lang();
-    return [{ id: CATEGORIES_ACTION, label: this.i18n.t('theoryBankUi.categories.rowAction') }];
+  /** The question waiting for its retire confirmation, or null. */
+  readonly discarding = signal<TheoryItemSummary | null>(null);
+
+  /** A retire is running: no other one is asked meanwhile. */
+  readonly discardBusy = signal(false);
+
+  /** The content of the open question, read when the panel opens. */
+  readonly preview = rxResource({
+    params: () => this.previewing()?.itemId,
+    stream: ({ params }) => this.service.getItem(params),
   });
 
-  /** Rows the table lays out before it would paginate on its own. */
-  readonly rowsPerScreen = ROWS_PER_SCREEN;
-
-  /** One placeholder row per question of a page while the first page loads. */
-  readonly skeletonRows = Array.from({ length: BANK_LIST_PAGE_SIZE }, (_, index) => index);
-
-  /** Columns of the bank table, without client-side sorting. */
-  readonly columns = computed((): GenericTableColumn[] => {
+  /** The data of the open question, as the list shows them. */
+  readonly previewData = computed((): GenericDataItem[] => {
     this.i18n.lang();
-    const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
+    const item = this.previewing();
+    if (!item) return [];
+    const label = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
     return [
-      { key: 'itemId', header: '#', align: 'right', width: '72px' },
-      { key: 'statement', header: header('statement') },
-      { key: 'type', header: header('type'), width: '200px' },
-      { key: 'categories', header: header('categories'), width: '200px' },
-      { key: 'version', header: header('versionHeader'), align: 'center', width: '110px' },
-      { key: 'usage', header: header('usage'), width: '200px' },
-      { key: 'createdAt', header: header('lastEdit'), width: '180px' },
+      { label: label('versionHeader'), value: formatVersion(this.i18n, item) },
+      { label: label('usage'), value: formatUsage(this.i18n, item.usedInContents) },
+      { label: label('categories'), value: formatCategories(this.i18n, item) },
+      { label: label('lastEdit'), value: formatBankDate(item.createdAt, this.i18n.locale()) },
     ];
   });
 
-  /** Questions flattened into table rows. */
-  readonly tableRows = computed(() => {
+  /** Type of the open question, under its title. */
+  readonly previewTypeLabel = computed(() => {
     this.i18n.lang();
-    return toBankRows(this.i18n, this.pageItems());
+    const item = this.previewing();
+    return item ? theoryItemTypeLabel(this.i18n, item.type) : '';
   });
+
+  /** The row marked in the list: the open question, or the one just created or saved. */
+  readonly markedId = computed(() => this.previewing()?.itemId ?? this.highlightedId());
+
+  private readonly manager = viewChild(ItemCategoriesManagerComponent);
+
+  /** The list, where the focus goes after moving to another page. */
+  private readonly results = viewChild<ElementRef<HTMLElement>>('results');
+
+  /** The menu of each row; duplicating creates a question, which only a course bank does. */
+  readonly rowActions = computed((): GenericTableAction[] => {
+    this.i18n.lang();
+    const label = (key: string): string => this.i18n.t(`theoryBankUi.actions.${key}`);
+    return [
+      { id: ROW_ACTIONS.view, label: label('view') },
+      { id: ROW_ACTIONS.edit, label: label('edit') },
+      { id: ROW_ACTIONS.duplicate, label: label('duplicate'), hidden: !this.cohortId() },
+      { id: ROW_ACTIONS.categories, label: this.i18n.t('theoryBankUi.categories.rowAction') },
+      { id: ROW_ACTIONS.discard, label: label('discard'), danger: true },
+    ];
+  });
+
+  /** Where a new question is created, inside the course; empty outside one. */
+  readonly newQuestionLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? newQuestionUrl(cohortId) : [];
+  });
+
+  /** One placeholder row per question of a page while the first page loads. */
+  readonly skeletonRows = Array.from({ length: BANK_LIST_PAGE_SIZE }, (_, index) => index);
 
   /** Number of questions of the bank across every page, with the current filter. */
   readonly totalItems = computed(() => this.lastPage()?.totalElements ?? 0);
 
   /** Number of pages of the bank, with the current filter. */
   readonly totalPages = computed(() => this.lastPage()?.totalPages ?? 0);
+
+  /** How many questions the current filter finds. */
+  readonly countText = computed(() => {
+    this.i18n.lang();
+    const total = this.totalItems();
+    return this.i18n.t(total === 1 ? 'theoryBankUi.countOne' : 'theoryBankUi.countMany', {
+      n: total,
+    });
+  });
+
+  /** Announced to screen readers: the search running, then how many questions it found. */
+  readonly statusText = computed(() => {
+    if (this.items.isLoading()) {
+      return this.i18n.t('theoryBankUi.searching');
+    }
+    return this.items.hasValue() ? this.countText() : '';
+  });
 
   constructor() {
     // A page past the end (e.g. after deleting the last question of the last
@@ -699,6 +869,53 @@ export class TheoryBankPageComponent implements OnInit {
         this.service.goToPage(pages - 1);
       }
     });
+
+    // The URL follows the listing, so Back, a reload or a shared link open the same list.
+    effect(() => {
+      const sort = this.service.sort();
+      const page = this.currentPage();
+      void this.router.navigate([], {
+        queryParams: {
+          q: this.service.search() || null,
+          type: this.service.selectedType() ?? null,
+          category: this.service.selectedCategory() ?? null,
+          sort: sort ? `${sort.field},${sort.direction}` : null,
+          page: page > 0 ? page + 1 : null,
+          created: null,
+          highlight: null,
+        },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /**
+   * Takes the search, the filters, the order and the page from the URL. Without
+   * any of them the listing stays as the professor left it in this session.
+   */
+  private applyUrlState(): void {
+    const [q, type, category, sort, page] = [
+      this.q(),
+      this.type(),
+      this.category(),
+      this.sort(),
+      this.page(),
+    ];
+    if ([q, type, category, sort, page].every(value => value === undefined)) {
+      return;
+    }
+    this.service.searchStatements(q ?? '');
+    this.service.filterByType(type && isTheoryItemType(type) ? type : undefined);
+    // An empty `category=` stands for no filter.
+    this.service.filterByCategory(category?.trim() === '' ? undefined : category);
+    this.service.sortBy(sort ? parseSortOption(sort) : undefined);
+    const pageNumber = Number(page);
+    if (Number.isInteger(pageNumber) && pageNumber > 1) {
+      this.service.goToPage(pageNumber - 1);
+    }
   }
 
   /** Title of the empty state, which depends on the search and the filter applied. */
@@ -723,31 +940,47 @@ export class TheoryBankPageComponent implements OnInit {
   readonly emptyDescription = computed(() => {
     this.i18n.lang();
     return this.i18n.t(
-      this.service.search() || this.service.selectedType() || this.service.selectedCategory()
-        ? 'theoryBankUi.emptyTryOther'
-        : 'theoryBankUi.emptyStart',
+      this.activeFilterCount() > 0 ? 'theoryBankUi.emptyTryOther' : 'theoryBankUi.emptyStart',
     );
   });
 
   /**
-   * Updates typed text in the signal without triggering network requests while typing.
+   * Searches as the professor types: once the text stops changing for a moment and is long
+   * enough to narrow the bank. Emptying the box lists the whole bank at once.
    * @param text the current text of the search box
    */
   onSearchInput(text: string): void {
     this.searchInput.set(text);
+    clearTimeout(this.searchTimer);
+    const length = text.trim().length;
+    if (length === 0) {
+      this.applySearch();
+    } else if (length >= SEARCH_MIN_LENGTH) {
+      this.searchTimer = setTimeout(() => this.applySearch(), SEARCH_DELAY_MS);
+    }
   }
 
-  /**
-   * Applies the search query to the backend when clicking Buscar or pressing Enter.
-   */
+  /** Applies the typed search right away (Enter, or when the typing stops). */
   applySearch(): void {
-    this.service.searchStatements(this.searchInput());
+    clearTimeout(this.searchTimer);
+    const text = this.searchInput().trim();
+    if (text !== this.service.search()) {
+      this.service.searchStatements(text);
+    }
   }
 
   /** Empties the search box and lists the whole bank again. */
   clearSearch(): void {
+    clearTimeout(this.searchTimer);
     this.searchInput.set('');
     this.service.searchStatements('');
+  }
+
+  /** Drops the search and the filters at once; the order stays. */
+  clearFilters(): void {
+    this.clearSearch();
+    this.service.filterByType(undefined);
+    this.service.filterByCategory(undefined);
   }
 
   /**
@@ -856,16 +1089,108 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * HU110: opens the categories of a question from its row.
-   * @param action the row action clicked
-   * @param row the row of the question
+   * Runs the action chosen in the menu of a row.
+   * @param action the action and the question of its row
    */
-  onRowAction(action: GenericTableAction, row: GenericTableRow): void {
-    const item = this.pageItems().find(candidate => candidate.itemId === row['itemId']);
-    if (action.id !== CATEGORIES_ACTION || !item) return;
+  onRowAction({ id, item }: BankRowAction): void {
+    switch (id) {
+      case ROW_ACTIONS.view:
+        this.openPreview(item);
+        break;
+      case ROW_ACTIONS.edit:
+        void this.router.navigate(this.editLink(item));
+        break;
+      case ROW_ACTIONS.duplicate:
+        this.duplicate(item);
+        break;
+      case ROW_ACTIONS.categories:
+        this.openCategories(item);
+        break;
+      case ROW_ACTIONS.discard:
+        this.askDiscard(item);
+        break;
+    }
+  }
+
+  /**
+   * Opens a question in the side panel, without leaving the list.
+   * @param item the question
+   */
+  openPreview(item: TheoryItemSummary): void {
+    this.previewing.set(item);
+  }
+
+  /** Closes the side panel of the question. */
+  closePreview(): void {
+    this.previewing.set(null);
+  }
+
+  /**
+   * Where a question is edited, inside the course when the bank is one.
+   * @param item the question
+   * @returns the router commands of its editor
+   */
+  editLink(item: TheoryItemSummary): string[] {
+    return editQuestionUrl(item.itemId, this.cohortId());
+  }
+
+  /**
+   * Starts a new question of the course from a copy of this one.
+   * @param item the question to copy
+   */
+  duplicate(item: TheoryItemSummary): void {
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate(newQuestionUrl(cohortId), {
+        queryParams: { from: item.itemId },
+      });
+    }
+  }
+
+  /**
+   * HU110: opens the categories of a question, from its row or its panel.
+   * @param item the question
+   */
+  openCategories(item: TheoryItemSummary): void {
+    this.closePreview();
     this.assignError.set('');
     this.assignedIds.set((item.categories ?? []).map(category => category.id));
     this.assigning.set(item);
+  }
+
+  /**
+   * Asks before retiring a question; never while another retire is running.
+   * @param item the question
+   */
+  askDiscard(item: TheoryItemSummary): void {
+    if (!this.discardBusy()) {
+      this.discarding.set(item);
+    }
+  }
+
+  /** The professor confirmed: the question leaves the bank (HU59 #3023, a logical deletion). */
+  confirmDiscard(): void {
+    const item = this.discarding();
+    this.discarding.set(null);
+    if (!item) return;
+    this.discardBusy.set(true);
+    this.service.deleteItem(item.itemId).subscribe({
+      next: () => {
+        this.discardBusy.set(false);
+        if (this.previewing()?.itemId === item.itemId) {
+          this.closePreview();
+        }
+        this.categoryService.reload();
+        this.toast.success(this.i18n.t('theoryBankUi.discarded', { id: item.itemId }));
+      },
+      error: err => {
+        this.discardBusy.set(false);
+        this.toast.error(
+          parseBackendError(this.i18n, err).generalError ??
+            this.i18n.t('theoryBankUi.editor.discardFailed'),
+        );
+      },
+    });
   }
 
   /** HU110: saves the categories of the question; its version does not change. */
@@ -907,52 +1232,11 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * Lists another page of the bank.
+   * Lists another page of the bank and takes the focus to its top, as after turning a page.
    * @param page zero-based page number
    */
   goToPage(page: number): void {
     this.service.goToPage(page);
-  }
-
-  /**
-   * Navigates to create a new question in the bank.
-   */
-  goToCreateQuestion(): void {
-    const cohortId = this.cohortId();
-    if (cohortId) {
-      void this.router.navigate(newQuestionUrl(cohortId));
-    }
-  }
-
-  /**
-   * HU85: opens the question generator of LLM, where the professor asks for
-   * generated questions to review and import into this bank.
-   */
-  goToGenerator(): void {
-    // HU111: the generator starts on this course, so the imported questions land in this bank.
-    void this.router.navigate(['/challenges/theoretical/generator'], {
-      queryParams: { course: this.cohortId() },
-    });
-  }
-
-  /**
-   * Navigates to edit a question when its table row is clicked.
-   */
-  onRowClick(row: GenericTableRow): void {
-    if (row['itemId']) {
-      void this.router.navigate(editQuestionUrl(String(row['itemId']), this.cohortId()));
-    }
-  }
-
-  /**
-   * Dismisses the created question notification and clears the query param.
-   */
-  dismissCreatedBanner(): void {
-    this.createdDismissed.set(true);
-    void this.router.navigate([], {
-      queryParams: { created: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    this.results()?.nativeElement.focus();
   }
 }
