@@ -6826,6 +6826,8 @@
         "events": {
           "parameterChanged": "Cambio de parámetro",
           "parameterConfirmed": "Parámetro confirmado",
+          "parameterDefinitionCreated": "Alta de parámetro",
+          "systemSettingChanged": "Cambio de configuración del sistema",
           "adminAssigned": "Alta de administrador",
           "adminRevoked": "Baja de administrador",
           "accessApproved": "Acceso aprobado",
@@ -6867,7 +6869,27 @@
           "copyTrace": "Copiar traza",
           "copyTraceOf": "Copiar traza {{ id }}",
           "copied": "Copiado",
-          "unnamedPerson": "Usuario sin nombre"
+          "unnamedPerson": "Usuario sin nombre",
+          "viewChange": "Ver cambio",
+          "viewChangeOf": "Ver cambio de {{ name }}",
+          "createdFields": "Campos del nuevo registro: {{ count }}",
+          "changedFields": "Campos que cambiaron: {{ count }}",
+          "removedFields": "Campos quitados: {{ count }}",
+          "createdValue": "Nuevo: {{ value }}",
+          "removedValue": "Quitado: {{ value }}"
+        },
+        "diff": {
+          "caption": "Comparación antes y después",
+          "captionOf": "Comparación antes y después de {{ name }}",
+          "field": "Campo",
+          "before": "Antes",
+          "after": "Después",
+          "changed": "Cambió",
+          "newRecord": "— (nuevo registro)",
+          "removed": "— (quitado)",
+          "noDetail": "Esta entrada no trae el detalle del cambio.",
+          "reason": "Motivo:",
+          "close": "Cerrar"
         },
         "filters": {
           "label": "Filtros de la auditoría",
