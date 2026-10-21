@@ -219,6 +219,7 @@ export class ActiveAlertsListComponent {
 
   /** "Mostrando 1–6 de 14 alertas", announced when the filters or the page change. */
   readonly rangeLabel = computed(() => {
+    this.i18n.lang();
     const total = this.total();
     if (total === 0) {
       return this.i18n.t(`${LIST_KEYS}.filteredTitle`);

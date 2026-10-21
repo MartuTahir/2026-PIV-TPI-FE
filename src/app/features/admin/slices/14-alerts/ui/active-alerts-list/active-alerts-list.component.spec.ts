@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -516,6 +517,21 @@ describe('ActiveAlertsListComponent', () => {
       expect(root().querySelector('generic-pagination')).not.toBeNull();
       expect(component.visible().map(alert => alert.id)).toEqual(['al-6', 'al-7']);
       expect(component.rangeLabel()).toBe('Mostrando 7–8 de 8 alertas');
+    });
+
+    it('rangeLabel_languageChanges_isTranslatedAgain', async () => {
+      // GIVEN
+      render(manyAlerts(CARDS_PAGE_SIZE + 2));
+      const i18n = TestBed.inject(I18nPort);
+      expect(component.rangeLabel()).toBe('Mostrando 1–6 de 8 alertas');
+      const translate = vi.spyOn(i18n, 't');
+
+      // WHEN
+      await i18n.setLang('en');
+      component.rangeLabel();
+
+      // THEN: the announced range follows the language, it does not stay in the one it was built in
+      expect(translate.mock.calls.map(([key]) => key)).toContain('admin.alerts.list.range');
     });
 
     it('page_allAlertsFitInOnePage_hidesThePager', () => {
