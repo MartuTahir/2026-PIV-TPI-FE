@@ -14,7 +14,6 @@ import {
 
 import {
   GenericButton,
-  GenericDisclosure,
   GenericIconName,
   GenericInput,
   GenericRadioGroup,
@@ -52,6 +51,10 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
+import {
+  CohortSettingsSectionComponent,
+  CohortSettingsSectionState,
+} from '../cohort-settings-section/cohort-settings-section.component';
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
@@ -75,6 +78,9 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   advanced: 'sliders',
   danger: 'alert',
 };
+
+/** Sections in display order. */
+const SECTION_ORDER = Object.keys(SECTION_ICONS) as CohortSettingsSection[];
 
 /** Section that holds each field the form can send, so a pending change marks it. */
 const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
@@ -117,7 +123,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
-    GenericDisclosure,
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
@@ -125,14 +130,16 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
+    CohortSettingsSectionComponent,
     HelpHintComponent,
     TPipe,
   ],
   template: `
     <div class="settings-form">
       <div class="sections">
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="general"
+          [state]="sectionState('general')"
           [icon]="icons.general"
           [title]="'courses.settings.sections.general.title' | t"
           [summary]="summaries().general"
@@ -222,10 +229,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
             </fieldset>
           </div>
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="appearance"
+          [state]="sectionState('appearance')"
           [icon]="icons.appearance"
           [title]="'courses.settings.sections.appearance.title' | t"
           [summary]="summaries().appearance"
@@ -237,10 +245,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             [courseName]="displayName() || courseBaseName()"
             [(color)]="color"
           />
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="schedule"
+          [state]="sectionState('schedule')"
           [icon]="icons.schedule"
           [title]="'courses.settings.sections.schedule.title' | t"
           [summary]="summaries().schedule"
@@ -294,10 +303,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               />
             </div>
           </div>
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="enrollment"
+          [state]="sectionState('enrollment')"
           [icon]="icons.enrollment"
           [title]="'courses.settings.sections.enrollment.title' | t"
           [summary]="summaries().enrollment"
@@ -305,7 +315,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('enrollment', $event)"
         >
           <div class="group">
-            <!-- The section title is plain text in GenericDisclosure, so the help sits here. -->
+            <!-- The section title is plain text, so the help sits here. -->
             <div class="help-row">
               <span class="legend-row">
                 {{ 'courses.settingsForm.enrollment' | t }}
@@ -364,10 +374,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               />
             </div>
           </div>
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="integrations"
+          [state]="sectionState('integrations')"
           [icon]="icons.integrations"
           [title]="'courses.settings.sections.integrations.title' | t"
           [summary]="summaries().integrations"
@@ -388,10 +399,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
 
             <ng-content select="[settingsIntegrations]" />
           </div>
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="ai"
+          [state]="sectionState('ai')"
           [icon]="icons.ai"
           [title]="'courses.settings.sections.ai.title' | t"
           [summary]="summaries().ai"
@@ -410,10 +422,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             }
             <ng-content select="[settingsAi]" />
           </div>
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="advanced"
+          [state]="sectionState('advanced')"
           [icon]="icons.advanced"
           [title]="'courses.settings.sections.advanced.title' | t"
           [summary]="summaries().advanced"
@@ -442,10 +455,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               }}
             </p>
           </div>
-        </generic-disclosure>
+        </app-cohort-settings-section>
 
-        <generic-disclosure
+        <app-cohort-settings-section
           data-section="danger"
+          tone="danger"
           [icon]="icons.danger"
           [title]="'courses.settings.sections.danger.title' | t"
           [summary]="'courses.settings.sections.danger.summary' | t"
@@ -453,7 +467,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('danger', $event)"
         >
           <ng-content select="[settingsDanger]" />
-        </generic-disclosure>
+        </app-cohort-settings-section>
       </div>
 
       @if (!readOnly()) {
@@ -465,9 +479,11 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               {{ submitHint() }}
             } @else if (hasChanges()) {
               <span class="dot" aria-hidden="true"></span>
-              {{ 'courses.settings.saveBar.unsaved' | t }}
+              {{ changeCountLabel() }}
             } @else if (saveSuccess()) {
               {{ 'courses.settings.saveBar.saved' | t }}
+            } @else {
+              {{ 'courses.settings.saveBar.none' | t }}
             }
           </p>
           <div class="actions">
@@ -492,185 +508,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
       }
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-    }
-
-    .settings-form {
-      display: grid;
-      gap: 1rem;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-    }
-
-    .sections {
-      display: grid;
-      gap: 0.75rem;
-      min-width: 0;
-    }
-
-    .group {
-      display: grid;
-      gap: 0.85rem;
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    .subgroup {
-      display: grid;
-      gap: 0.6rem;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      min-width: 0;
-    }
-
-    legend {
-      margin: 0 0 0.25rem;
-      padding: 0 0 0.35rem;
-      width: 100%;
-      font-size: 0.9rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .ai-group {
-      justify-items: start;
-    }
-
-    .legend-row {
-      display: flex;
-      align-items: center;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-
-    .help-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2) var(--space-4);
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .hint {
-      margin: 0.25rem 0 0;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    /* Same foot as GenericTextarea (hint on the left, count on the right); the kit styles
-       .tpi-hint only inside a .tpi-field, hence the wrapper. */
-    .name-foot {
-      margin-top: var(--space-1);
-    }
-
-    .name-foot .foot {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-3);
-    }
-
-    .name-foot .tpi-messages {
-      flex: 1;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    .name-foot .count {
-      flex-shrink: 0;
-      margin-left: auto;
-    }
-
-    .two-columns {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.85rem;
-      align-items: start;
-    }
-
-    .four-columns {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr 1fr;
-      gap: 0.85rem;
-      align-items: start;
-    }
-
-    .save-bar {
-      position: sticky;
-      bottom: 0;
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.75rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 12px;
-      background: var(--tpi-surface);
-    }
-
-    .save-status {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.5rem;
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .save-status.is-error {
-      color: var(--tpi-danger);
-    }
-
-    .dot {
-      flex: none;
-      width: 0.6rem;
-      height: 0.6rem;
-      border-radius: 50%;
-      background: var(--tpi-warning);
-    }
-
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      margin-left: auto;
-    }
-
-    @media (max-width: 48rem) {
-      .four-columns {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-
-    @media (max-width: 36rem) {
-      .two-columns,
-      .four-columns {
-        grid-template-columns: 1fr;
-      }
-
-      .save-bar {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .actions {
-        flex-direction: column-reverse;
-        margin-left: 0;
-      }
-    }
-  `,
+  styleUrl: './cohort-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsFormComponent {
@@ -889,16 +727,22 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
-  /** First section, in display order, that holds a field with an error. */
-  private readonly firstInvalidSection = computed<CohortSettingsSection | null>(() => {
-    if (this.displayNameError()) return 'general';
-    if (this.classroomError() || this.datesError() || this.timesError()) return 'schedule';
+  /** Sections that hold at least one field with an error. */
+  readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
+    const invalid = new Set<CohortSettingsSection>();
+    if (this.displayNameError()) invalid.add('general');
+    if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (this.enrollmentDatesError() || this.maxStudentsError() || this.invitationLinkTtlError()) {
-      return 'enrollment';
+      invalid.add('enrollment');
     }
-    if (this.registrationAlertDaysError()) return 'advanced';
-    return null;
+    if (this.registrationAlertDaysError()) invalid.add('advanced');
+    return invalid;
   });
+
+  /** First section, in display order, that holds a field with an error. */
+  private readonly firstInvalidSection = computed<CohortSettingsSection | null>(
+    () => SECTION_ORDER.find(section => this.invalidSections().has(section)) ?? null,
+  );
 
   private readonly parsedTags = computed<string[]>(() =>
     this.tags()
@@ -992,14 +836,45 @@ export class CohortSettingsFormComponent {
     return new Set(keys.map(key => FIELD_SECTIONS[key]).filter(Boolean));
   });
 
+  /**
+   * Number of fields with unsaved changes. The legacy `description` copy, the
+   * `organization` alias and the Git organization sent twice travel with the field
+   * they mirror, so each field counts once.
+   */
+  readonly changeCount = computed(() => {
+    const { settings, ...topLevel } = this.changes();
+    const fields = new Set([...Object.keys(topLevel), ...Object.keys(settings ?? {})]);
+    fields.delete('description');
+    fields.delete('organization');
+    return fields.size;
+  });
+
+  /** Save bar text for the pending changes, in singular or plural. */
+  readonly changeCountLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.changeCount();
+    return count === 1
+      ? this.i18n.t('courses.settings.saveBar.countOne')
+      : this.i18n.t('courses.settings.saveBar.countMany', { count });
+  });
+
+  /** An invalid field outweighs a pending change; the danger zone holds no fields. */
+  sectionState(section: CohortSettingsSection): CohortSettingsSectionState {
+    if (this.invalidSections().has(section)) return 'invalid';
+    return this.changedSections().has(section) ? 'modified' : 'idle';
+  }
+
   /** One-line description of each section, shown while it is closed. */
   readonly summaries = computed<Record<Exclude<CohortSettingsSection, 'danger'>, string>>(() => {
     this.i18n.lang();
-    const changed = this.changedSections();
-    const withPending = (section: CohortSettingsSection, parts: string[]): string =>
-      joinParts(
-        changed.has(section) ? [this.i18n.t('courses.settings.saveBar.unsaved'), ...parts] : parts,
+    const withPending = (section: CohortSettingsSection, parts: string[]): string => {
+      const state = this.sectionState(section);
+      return joinParts(
+        state === 'idle'
+          ? parts
+          : [this.i18n.t(`courses.settings.sections.state.${state}`), ...parts],
       );
+    };
 
     return {
       general: withPending('general', this.generalSummary()),
@@ -1008,7 +883,9 @@ export class CohortSettingsFormComponent {
       enrollment: withPending('enrollment', this.enrollmentSummary()),
       integrations: withPending('integrations', this.integrationsSummary()),
       ai: withPending('ai', [
-        this.i18n.t(this.aiSwitch() ? 'courses.settings.aiEnabled' : 'courses.settings.aiDisabled'),
+        this.i18n.t(
+          this.aiSwitch() ? 'courses.settings.sections.ai.on' : 'courses.settings.sections.ai.off',
+        ),
       ]),
       advanced: withPending('advanced', [
         this.i18n.t('courses.settings.sections.advanced.summary', {
@@ -1022,18 +899,22 @@ export class CohortSettingsFormComponent {
     const tags = this.parsedTags().length;
     return [
       this.displayName().trim() || this.courseBaseName(),
-      this.i18n.t(`courses.options.visibility.${this.visibility()}`),
+      this.i18n.t('courses.settings.sections.general.visibleFor', {
+        audience: this.i18n.t(`courses.settings.sections.general.audience.${this.visibility()}`),
+      }),
       tags > 0 ? this.i18n.t('courses.settings.sections.general.tags', { count: tags }) : '',
     ];
   }
 
   private appearanceSummary(): string[] {
     const color = this.color().trim();
-    if (!color) return [this.i18n.t('courses.colorPicker.noCustomColor')];
+    if (!color) return [this.i18n.t('courses.settings.sections.appearance.colorNone')];
     const preset = ACCENT_PRESETS.find(item => item.hex.toLowerCase() === color.toLowerCase());
+    const name = preset?.label ?? this.i18n.t('courses.settings.sections.appearance.custom');
     return [
-      preset?.label ?? this.i18n.t('courses.settings.sections.appearance.custom'),
-      color.toUpperCase(),
+      this.i18n.t('courses.settings.sections.appearance.color', {
+        value: `${name} (${color.toUpperCase()})`,
+      }),
     ];
   }
 
@@ -1041,12 +922,17 @@ export class CohortSettingsFormComponent {
     const modality = this.modality();
     const start = this.startTime();
     const end = this.endTime();
+    const label = (key: string, value: string): string =>
+      value ? this.i18n.t(`courses.settings.sections.schedule.${key}`, { value }) : '';
     return [
-      modality ? this.i18n.t(`courses.modality.${modality}`) : '',
-      this.startDate() && this.endDate()
-        ? `${this.formatDate(this.startDate())}–${this.formatDate(this.endDate())}`
-        : '',
-      start && end ? `${start}–${end}` : '',
+      label('modality', modality ? this.i18n.t(`courses.modality.${modality}`) : ''),
+      label(
+        'dates',
+        this.startDate() && this.endDate()
+          ? `${this.formatDate(this.startDate())}–${this.formatDate(this.endDate())}`
+          : '',
+      ),
+      label('time', start && end ? `${start}–${end}` : ''),
     ];
   }
 

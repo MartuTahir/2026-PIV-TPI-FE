@@ -9933,8 +9933,8 @@
       "title": "Configuración del curso",
       "tabsAria": "Secciones de configuración de la cohorte",
       "tabs": {
-        "configuration": "Configuración",
-        "parameters": "Parámetros"
+        "settings": "Ajustes",
+        "parameters": "Parámetros del curso"
       },
       "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
       "status": {
@@ -10021,27 +10021,39 @@
       "aiKeysLink": "Claves y modelos de IA del curso",
       "saveBar": {
         "aria": "Guardar la configuración",
-        "unsaved": "Tenés cambios sin guardar",
+        "none": "Sin cambios",
+        "countOne": "Tenés 1 cambio sin guardar",
+        "countMany": "Tenés {{ count }} cambios sin guardar",
         "saved": "Cambios guardados"
       },
       "sections": {
         "general": {
           "title": "Información general",
-          "tags": "{{ count }} etiquetas"
+          "tags": "{{ count }} etiquetas",
+          "visibleFor": "Visible para: {{ audience }}",
+          "audience": {
+            "PRIVATE": "profesores",
+            "PUBLIC": "profesores y alumnos"
+          }
         },
         "appearance": {
           "title": "Apariencia",
-          "custom": "Personalizado"
+          "custom": "Personalizado",
+          "color": "Color: {{ value }}",
+          "colorNone": "Color: sin personalizar"
         },
         "schedule": {
-          "title": "Cursada y horarios"
+          "title": "Cursada y horarios",
+          "modality": "Modalidad: {{ value }}",
+          "dates": "Fechas: {{ value }}",
+          "time": "Horario: {{ value }}"
         },
         "enrollment": {
           "title": "Inscripción e invitaciones",
-          "open": "Abierta",
-          "closed": "Cerrada",
-          "opensOn": "Abre el {{ date }}",
-          "maxSummary": "Cupo {{ max }}",
+          "open": "Inscripción: abierta",
+          "closed": "Inscripción: cerrada",
+          "opensOn": "Inscripción: abre el {{ date }}",
+          "maxSummary": "Cupo: {{ max }}",
           "linkTtlHint": "Entre {{ min }} y {{ max }} horas. Si no lo cambiás, vale {{ default }} horas."
         },
         "integrations": {
@@ -10051,17 +10063,29 @@
           "many": "{{ count }} servicios conectados"
         },
         "ai": {
-          "title": "Inteligencia artificial"
+          "title": "Inteligencia artificial",
+          "on": "IA: habilitada",
+          "off": "IA: deshabilitada"
         },
         "advanced": {
           "title": "Configuración avanzada",
-          "summary": "Alerta de inscripción a los {{ days }} días",
+          "summary": "Alerta de inscripción: a los {{ days }} días",
           "alertDaysHint": "Días sin completar la inscripción antes de avisarte. Entre {{ min }} y {{ max }}; si no lo cambiás, vale {{ default }}."
         },
         "danger": {
           "title": "Zona de peligro",
           "summary": "Archivar o dar de baja el curso"
+        },
+        "state": {
+          "modified": "Modificado",
+          "invalid": "Con errores"
         }
+      },
+      "leave": {
+        "title": "Cambios sin guardar",
+        "message": "Tenés cambios sin guardar en la configuración. Si salís ahora, se pierden.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
       }
     },
     "settingsForm": {
