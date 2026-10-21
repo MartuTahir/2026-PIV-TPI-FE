@@ -30,6 +30,12 @@
         "
       />
 
+      @if (errorMessage(); as message) {
+        <generic-callout tone="danger" [title]="'profile.whitelistRequest.errorTitle' | t">
+          {{ message }}
+        </generic-callout>
+      }
+
       <div class="actions">
         <generic-button variant="ghost" type="button" [disabled]="loading()" (click)="cancel()">
           {{ 'common.actions.cancel' | t }}
@@ -40,19 +46,4 @@
       </div>
     </form>
   </generic-card>
-
-  <generic-modal
-    [open]="noticeMessage() !== null"
-    [title]="noticeTitle()"
-    size="sm"
-    (closed)="closeNotice()"
-    (openChange)="onNoticeOpen($event)"
-  >
-    <p>{{ noticeMessage() }}</p>
-    <div footer>
-      <generic-button variant="primary" (click)="closeNotice()">
-        {{ 'profile.whitelistRequest.dismiss' | t }}
-      </generic-button>
-    </div>
-  </generic-modal>
 </div>

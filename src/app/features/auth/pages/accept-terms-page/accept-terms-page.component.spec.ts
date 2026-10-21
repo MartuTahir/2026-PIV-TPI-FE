@@ -104,10 +104,35 @@ describe('AcceptTermsPageComponent', () => {
     );
   });
 
-  it('rejecting logs out and goes to /login (DEC-T03)', () => {
+  function confirmReject(): void {
+    findButton('No acepto')?.click();
+    fixture.detectChanges();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="alertdialog"]');
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Rechazar y cerrar sesión')
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('asks before rejecting and keeps the session when cancelled', () => {
     create();
     findButton('No acepto')?.click();
     fixture.detectChanges();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
+
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Cancelar')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
+  });
+
+  it('rejecting logs out and goes to /login (DEC-T03)', () => {
+    create();
+    confirmReject();
 
     expect(authServiceSpy.logout).toHaveBeenCalledTimes(1);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
@@ -116,8 +141,7 @@ describe('AcceptTermsPageComponent', () => {
   it('goes to /login even when logout fails', () => {
     create();
     authServiceSpy.logout.mockReturnValue(throwError(() => new Error('down')));
-    findButton('No acepto')?.click();
-    fixture.detectChanges();
+    confirmReject();
 
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
   });

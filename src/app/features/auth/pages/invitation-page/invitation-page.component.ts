@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -44,7 +44,7 @@ function normalizeEmail(email: string): string {
 @Component({
   selector: 'app-invitation-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, TPipe],
+  imports: [AuthShell, GenericButton, GenericConfirmModal, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation-page.component.html',
   styleUrl: './invitation-page.component.css',
@@ -59,6 +59,7 @@ export class InvitationPageComponent {
   protected readonly status = signal<Status>('idle');
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly loggingOut = signal(false);
+  protected readonly logoutConfirmOpen = signal(false);
 
   /** Last `peek` answer; going back to this step reuses it instead of re-asking. */
   protected readonly peek = this.flow.peek;
