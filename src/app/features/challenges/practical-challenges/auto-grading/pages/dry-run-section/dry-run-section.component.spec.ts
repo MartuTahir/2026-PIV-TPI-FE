@@ -139,6 +139,52 @@ describe('DryRunSectionComponent', () => {
     expect(storeMock.resume).toHaveBeenCalledTimes(1);
   });
 
+  // The class and methods are validated against the test tree outside the store (HU-8.3-T6/T7),
+  // so the section adds those errors to the store reason.
+  it('disablesTheButtonWhileACardHasNoClass', () => {
+    cards.set([{ ...CARD, className: '' }]);
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Corregí los errores de las pruebas');
+    startButton().click();
+    expect(storeMock.start).not.toHaveBeenCalled();
+  });
+
+  it('disablesTheButtonWhenTheClassIsNotInTheTestTree', () => {
+    fixture.componentRef.setInput('testFiles', [
+      { path: 'tests/src/test/java/com/acme/OtherTest.java', content: 'class OtherTest {}' },
+    ]);
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+    expect(host.textContent).toContain('Corregí los errores de las pruebas');
+  });
+
+  it('disablesTheButtonWhileAMethodsCardHasNoMethods', () => {
+    cards.set([{ ...CARD, typeId: 'methods', methods: [] }]);
+    fixture.detectChanges();
+
+    expect(startButton().disabled).toBe(true);
+  });
+
+  it('showsACardErrorBeforeTheMissingTarget', () => {
+    disabledReason.set('noTarget');
+    cards.set([{ ...CARD, className: '' }]);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Corregí los errores de las pruebas');
+    expect(host.textContent).not.toContain('Falta la solución modelo');
+  });
+
+  it('keepsTheStoreReasonWhenItComesFirst', () => {
+    disabledReason.set('noProfile');
+    cards.set([{ ...CARD, className: '' }]);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Elegí un perfil de ejecución');
+  });
+
   it('hintsThatTheResultIsStale', () => {
     dryRun.set({ ...IDLE, phase: 'done', dryRunId: 'run-1', result: COMPLETED });
     stale.set(true);

@@ -168,3 +168,14 @@ sentConfigHash, result, error, startedAt }`; methods `start()`, `resume()`, `res
     Sandbox field and detail are no longer shown.
   - P3 in passing: "noTarget" ends with a period like the other reasons.
   - GREEN: panel 32/32; `auto-grading` plus `dictionaries.spec`, 25 files, 301 tests. `check:fast` OK.
+- L7 (20/10/2026, local preview in Chrome: `ng serve -c preview` + `AUTO_GRADING_PREVIEW_MOCK=1`).
+  End to end OK: disabled reason, focus to the status on start, "En cola", "70 de 100 puntos", suite
+  disclosure. One bug found, RED then GREEN:
+  - The button was enabled while a card had no class ("Indicá la clase de prueba"): the slice only
+    reads `cardErrors` (`validateCards`), and the class and methods are validated against the test
+    tree (`validateClassMethods`), which the store does not hold. Fix in `dry-run-section`: it gets
+    the template files, builds the tree and turns those errors into `cardErrors` (before `noTarget`);
+    the store and A5 stay as they were. RED: 5 tests (button enabled, page did not pass the files).
+  - "Pruebas: 0" in the preview is not a mock bug: `applyGradingYaml` reads only the profile and the
+    limits; suites → cards is HU-8.3-T13. The preview doc now says to add a card by hand.
+  - GREEN: `auto-grading` plus `dictionaries.spec`, 26 files, 312 tests. `check:fast` OK.

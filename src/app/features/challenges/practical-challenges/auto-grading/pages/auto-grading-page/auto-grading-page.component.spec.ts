@@ -18,7 +18,9 @@ class TestCardsSectionStubComponent {
 
 /** Stands in for the dry-run section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-dry-run-section', template: '' })
-class DryRunSectionStubComponent {}
+class DryRunSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
 
 const SAMPLE_PROFILE: GradingProfile = {
   id: 'java21-junit',
@@ -520,5 +522,20 @@ suites:
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
     expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+  });
+
+  it('gives the dry-run section the template files, to validate the classes of the cards', () => {
+    const files: WorkspaceFileDto[] = [
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ];
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('testFiles', files);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof DryRunSectionStubComponent,
+    );
+    expect((section.componentInstance as DryRunSectionStubComponent).testFiles()).toEqual(files);
   });
 });
