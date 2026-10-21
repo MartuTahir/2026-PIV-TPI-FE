@@ -10,7 +10,7 @@
       <app-help-hint [topic]="help.review" />
     </div>
     <generic-subtitle>{{ title() }}</generic-subtitle>
-    @if (isTeacher) {
+    @if (isTeacher && !studentNameLoading()) {
       @if (studentName(); as name) {
         <p class="muted" data-testid="student-name">{{ name }}</p>
       } @else {

@@ -148,13 +148,16 @@
               <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
               @let row = rowFor(value);
               @if (showsEvidence()) {
-                @if (row.attempt; as attempt) {
-                  <app-evidence-entry-link
-                    [intentoId]="attempt.attemptId"
-                    [challengeId]="context()?.challengeId ?? ''"
-                    [cohortId]="context()?.cohortId"
-                    [label]="studentLabel(row)"
-                  />
+                <!-- Without a challenge the review cannot read the attempt, so there is no button. -->
+                @if (context(); as tracked) {
+                  @if (row.attempt; as attempt) {
+                    <app-evidence-entry-link
+                      [intentoId]="attempt.attemptId"
+                      [challengeId]="tracked.challengeId"
+                      [cohortId]="tracked.cohortId"
+                      [label]="studentLabel(row)"
+                    />
+                  }
                 }
               }
               @if (annullable(row)) {

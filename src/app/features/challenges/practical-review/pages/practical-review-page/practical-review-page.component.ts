@@ -242,7 +242,11 @@ export class PracticalReviewPageComponent {
     this.i18n.lang();
     return this.panels().map(panel => ({ id: panel.id, label: this.i18n.t(panel.titleKey) }));
   });
-  /** The embedded evidence panel is read the first time its tab opens, then kept per attempt. */
+  /**
+   * The embedded evidence panel (charts and timeline) mounts the first time its tab opens, then is
+   * kept per attempt. The teacher route reads the evidence summary on opening anyway: the header
+   * names the student from it.
+   */
   readonly telemetryOpen = linkedSignal<string | null, boolean>({
     source: this.attemptId,
     computation: () => false,
@@ -260,10 +264,6 @@ export class PracticalReviewPageComponent {
   readonly cohortId = computed(() => safeId(this.query().get('cohortId')));
 
   // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
-  /** Only the teacher route selects the evidence of the attempt; the embedded panel shares it. */
-  private readonly evidenceAttemptId = computed(() =>
-    this.isTeacher ? (this.attemptId() ?? undefined) : undefined,
-  );
   private readonly evidenceSummary = computed(() => {
     const summary = this.evidence.summaryValue;
     return summary?.attemptId === this.attemptId() ? summary : undefined;
@@ -285,6 +285,15 @@ export class PracticalReviewPageComponent {
       ? (this.studentResource.value() ?? null)
       : null,
   );
+  /**
+   * True while the summary or the participant lookup that names the student is in flight, so the
+   * header shows nothing instead of "not available" before the lookup ends.
+   */
+  readonly studentNameLoading = computed(() => {
+    if (this.evidence.summaryError) return false;
+    if (!this.evidenceSummary()) return true;
+    return !!this.studentIdentity() && this.studentResource.isLoading();
+  });
   private readonly ref = computed(() => {
     const attemptId = this.attemptId();
     const challengeId = this.challengeId();
@@ -553,8 +562,9 @@ export class PracticalReviewPageComponent {
       this.attemptId();
       this.heading().nativeElement.focus();
     });
-    // Same attempt as the embedded panel, so the summary is read once for both.
-    effect(() => this.evidence.select(this.evidenceAttemptId()));
+    // Only the teacher route touches the shared evidence service. It selects the same attempt as
+    // the embedded panel, so the summary is read once for both.
+    if (this.isTeacher) effect(() => this.evidence.select(this.attemptId() ?? undefined));
   }
 
   reloadResult(): void {

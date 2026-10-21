@@ -1,18 +1,8 @@
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-  CanMatchFn,
-  GuardResult,
-  MaybeAsync,
-  PartialMatchRouteSnapshot,
-  Route,
-  Router,
-  UrlTree,
-  provideRouter,
-} from '@angular/router';
+import { Route, Router, UrlTree, provideRouter } from '@angular/router';
 
-import { Role } from '../../core/models/auth.model';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { fakeTokenStore, runCanMatchGuard as runGuard } from '../../testing/route-guard.testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -22,15 +12,8 @@ import { ATTEMPTS_ROUTES } from './attempts.routes';
 const flat = (routes: readonly Route[]): Route[] =>
   routes.flatMap(route => [route, ...flat(route.children ?? [])]);
 
-const role = signal<Role | undefined>(undefined);
-const authenticated = signal(true);
-const tokenStore = {
-  isAuthenticated: (): boolean => authenticated(),
-  hasAnyRole: (allowed: Role[]): boolean => {
-    const current = role();
-    return current !== undefined && allowed.includes(current);
-  },
-};
+const tokenStore = fakeTokenStore();
+const { role, authenticated } = tokenStore;
 
 describe('ATTEMPTS_ROUTES', () => {
   beforeEach(() => {
@@ -77,9 +60,3 @@ describe('ATTEMPTS_ROUTES', () => {
     expect(group?.children?.map(route => route.path)).toEqual(['', ':attemptId/review']);
   });
 });
-
-function runGuard(candidate: unknown): MaybeAsync<GuardResult> {
-  if (typeof candidate !== 'function') throw new Error('Expected a functional canMatch guard');
-  const guard = candidate as CanMatchFn;
-  return TestBed.runInInjectionContext(() => guard({}, [], {} as PartialMatchRouteSnapshot));
-}
