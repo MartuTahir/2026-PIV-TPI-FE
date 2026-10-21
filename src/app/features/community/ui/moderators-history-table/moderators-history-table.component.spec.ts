@@ -167,6 +167,13 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(host.querySelector('table')).toBeNull();
   });
 
+  it('keeps the rows on screen while refreshing instead of swapping in the skeleton', () => {
+    render([row()], true, true);
+
+    expect(host.querySelector('table')).not.toBeNull();
+    expect(host.querySelector('generic-skeleton')).toBeNull();
+  });
+
   it('shows the empty state when there is no history', () => {
     render([]);
 

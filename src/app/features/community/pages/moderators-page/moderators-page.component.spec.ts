@@ -204,6 +204,19 @@ describe('ModeratorsPageComponent', () => {
     expect(table().loading()).toBe(true);
   });
 
+  it('keeps the same table node while the store refreshes after the first load', () => {
+    store.rows.set([ROW]);
+    render();
+    const before = host.querySelector('table');
+    expect(before).not.toBeNull();
+
+    loading.set(true);
+    render();
+
+    expect(host.querySelector('table')).toBe(before);
+    expect(host.querySelector('generic-skeleton')).toBeNull();
+  });
+
   it('shows the load error with this screen copy, a retry, and no empty table', () => {
     loadError.set('community.errors.load.server');
     render();
