@@ -34,6 +34,7 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 
 import {
   MAX_PERIOD_DAYS,
+  MAX_TRUSTED_DEVICES,
   ReportLimitField,
   SystemSettingsDraft,
   SystemSettingsErrors,
@@ -62,6 +63,8 @@ export interface SettingsPreview {
   institutionalDomain: string | null;
   /** Whether students must link a repository provider; null while it is not loaded. */
   gitLinkRequired: boolean | null;
+  /** Maximum of trusted devices per user (0 = off); null while it is not loaded or invalid. */
+  trustedDevices: number | null;
 }
 
 /**
@@ -78,6 +81,16 @@ export type GitLinkField =
       updatedByName: string | null;
       error: string | null;
     };
+
+/**
+ * The maximum of trusted devices (PAR-27). It lives in the parameters registry, not in the system
+ * settings, so it loads and fails on its own; `value` is what the field shows (text until it is
+ * saved) and `error` the translation key of its problem, if it has one to show.
+ */
+export type TrustedDevicesField =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'ready'; value: string; error: string | null };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -138,6 +151,7 @@ export class SystemSettingsFormComponent {
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
+  readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
   /** Candidate domain typed into the add-domain input. */
   readonly newDomain = signal('');
@@ -146,6 +160,10 @@ export class SystemSettingsFormComponent {
   readonly fieldChange = output<SettingFieldChange>();
   readonly gitLinkChange = output<boolean>();
   readonly gitLinkRetry = output<void>();
+  readonly trustedDevicesChange = output<string>();
+  /** The field lost focus: the page starts showing its problem from then on. */
+  readonly trustedDevicesBlur = output<void>();
+  readonly trustedDevicesRetry = output<void>();
   readonly limitChange = output<ReportLimitChange>();
   /** A limit lost focus: the page starts showing its problem from then on. */
   readonly limitBlur = output<ReportLimitField>();
@@ -155,6 +173,7 @@ export class SystemSettingsFormComponent {
   readonly discard = output<void>();
 
   protected readonly maxDays = MAX_PERIOD_DAYS;
+  protected readonly maxTrustedDevices = MAX_TRUSTED_DEVICES;
   /** Help of the concepts of this screen (language, time zone, report period). */
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
 

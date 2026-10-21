@@ -7463,7 +7463,8 @@
         "region": "Language and region",
         "formats": "Formats",
         "reports": "Report period",
-        "gitLink": "Repository linking"
+        "gitLink": "Repository linking",
+        "trustedDevices": "Trusted devices"
       },
       "fields": {
         "institutionalDomain": {
@@ -7507,6 +7508,10 @@
         "gitLinkRequired": {
           "label": "Require linking a repository provider",
           "hint": "When off, onboarding ends with the tour and each student can link their account later from the profile."
+        },
+        "trustedDevices": {
+          "label": "Maximum devices per user",
+          "hint": "How many trusted devices each user can have, from 0 to {{ max }}. At 0 the feature is turned off."
         }
       },
       "languages": {
@@ -7544,7 +7549,10 @@
         "periodValue": "{{ days }} days (between {{ min }} and {{ max }})",
         "gitLink": "Repository linking",
         "gitLinkRequired": "Required",
-        "gitLinkOptional": "Optional"
+        "gitLinkOptional": "Optional",
+        "trustedDevices": "Trusted devices",
+        "trustedDevicesValue": "Up to {{ count }} per user",
+        "trustedDevicesOff": "Turned off"
       },
       "actions": {
         "save": "Save changes",
@@ -7574,6 +7582,8 @@
         "maxBelowDefault": "The maximum cannot be shorter than the default period.",
         "minAboveMax": "The minimum cannot be longer than the maximum.",
         "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "trustedDevices": "Enter a whole number of devices between 0 and {{ max }}.",
+        "trustedDevicesLoad": "The maximum of trusted devices could not be loaded. The other settings can still be saved.",
         "rejected": "The server did not accept this value. Choose another one and try again.",
         "forbidden": "Only an administrator can change the settings.",
         "network": "There is no connection to the server. Try again in a few seconds.",

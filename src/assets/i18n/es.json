@@ -7463,7 +7463,8 @@
         "region": "Idioma y región",
         "formats": "Formatos",
         "reports": "Período de los reportes",
-        "gitLink": "Vinculación de repositorios"
+        "gitLink": "Vinculación de repositorios",
+        "trustedDevices": "Dispositivos de confianza"
       },
       "fields": {
         "institutionalDomain": {
@@ -7507,6 +7508,10 @@
         "gitLinkRequired": {
           "label": "Exigir vincular un proveedor de repositorios",
           "hint": "Si está apagado, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil."
+        },
+        "trustedDevices": {
+          "label": "Máximo de dispositivos por usuario",
+          "hint": "Cuántos dispositivos de confianza puede tener cada usuario, entre 0 y {{ max }}. Con 0 la función se desactiva."
         }
       },
       "languages": {
@@ -7544,7 +7549,10 @@
         "periodValue": "{{ days }} días (entre {{ min }} y {{ max }})",
         "gitLink": "Vinculación de repositorios",
         "gitLinkRequired": "Obligatoria",
-        "gitLinkOptional": "Opcional"
+        "gitLinkOptional": "Opcional",
+        "trustedDevices": "Dispositivos de confianza",
+        "trustedDevicesValue": "Hasta {{ count }} por usuario",
+        "trustedDevicesOff": "Desactivados"
       },
       "actions": {
         "save": "Guardar cambios",
@@ -7574,6 +7582,8 @@
         "maxBelowDefault": "El máximo no puede ser menor que el período por defecto.",
         "minAboveMax": "El mínimo no puede ser mayor que el máximo.",
         "maxBelowMin": "El máximo no puede ser menor que el mínimo.",
+        "trustedDevices": "Ingresá un número entero de dispositivos entre 0 y {{ max }}.",
+        "trustedDevicesLoad": "No se pudo cargar el máximo de dispositivos de confianza. Los demás ajustes se pueden guardar igual.",
         "rejected": "El servidor no aceptó este valor. Elegí otro e intentá de nuevo.",
         "forbidden": "Solo un administrador puede cambiar la configuración.",
         "network": "No hay conexión con el servidor. Intentá de nuevo en unos segundos.",
