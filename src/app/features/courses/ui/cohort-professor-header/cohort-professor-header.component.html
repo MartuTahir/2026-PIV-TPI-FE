@@ -1,5 +1,15 @@
 <header class="cohort-header" role="banner">
-  <div class="top-nav-bar">
+  <div class="top-nav-bar" [class.top-nav-bar-student]="isStudent()">
+    <generic-button
+      variant="gold"
+      size="sm"
+      type="button"
+      [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
+      (click)="openRoadmap.emit()"
+    >
+      <generic-icon name="star" [size]="14" />
+      {{ 'courses.card.roadmap' | t }}
+    </generic-button>
     @if (showAdminMenu()) {
       <generic-dropdown
         [label]="'courses.header.adminMenu' | t"

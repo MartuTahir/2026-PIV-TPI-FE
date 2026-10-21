@@ -29,7 +29,7 @@ describe('filterTimelineActivities', () => {
   ];
 
   it('returns everything without filters', () => {
-    expect(filterTimelineActivities(activities, 'all', 'date', '').map(item => item.id)).toEqual([
+    expect(filterTimelineActivities(activities, '', 'date', '').map(item => item.id)).toEqual([
       'overdue-msi',
       'open-msi',
       'urgent-prog',
@@ -49,19 +49,19 @@ describe('filterTimelineActivities', () => {
   });
 
   it('matches the query against title, course and kind', () => {
-    expect(filterTimelineActivities(activities, 'all', 'date', 'tp1').map(item => item.id)).toEqual(
-      ['urgent-prog'],
-    );
+    expect(filterTimelineActivities(activities, '', 'date', 'tp1').map(item => item.id)).toEqual([
+      'urgent-prog',
+    ]);
     expect(
-      filterTimelineActivities(activities, 'all', 'date', 'programación').map(item => item.id),
+      filterTimelineActivities(activities, '', 'date', 'programación').map(item => item.id),
     ).toEqual(['urgent-prog']);
     expect(
-      filterTimelineActivities(activities, 'all', 'date', '  SPRINT ').map(item => item.id),
+      filterTimelineActivities(activities, '', 'date', '  SPRINT ').map(item => item.id),
     ).toEqual(['open-msi']);
   });
 
   it('sorts by course keeping the source order for dates', () => {
-    expect(filterTimelineActivities(activities, 'all', 'course', '').map(item => item.id)).toEqual([
+    expect(filterTimelineActivities(activities, '', 'course', '').map(item => item.id)).toEqual([
       'overdue-msi',
       'open-msi',
       'urgent-prog',

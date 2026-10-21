@@ -168,6 +168,10 @@
       </generic-callout>
     }
 
+    @let initialLoading = isLoading() && paginatedParticipants().length === 0;
+    <p class="tpi-sr-only" role="status">
+      {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
+    </p>
     @if (hasReloadError()) {
       <generic-callout tone="danger">
         <div class="alert-row">
@@ -179,9 +183,10 @@
       </generic-callout>
     }
 
-    @if (isLoading() && paginatedParticipants().length === 0) {
-      <div class="loading-state">
-        <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
+    @if (initialLoading) {
+      <div class="loading-skeleton">
+        <generic-skeleton variant="title" aria-hidden="true" />
+        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else if (hasError() && paginatedParticipants().length === 0) {
       <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
