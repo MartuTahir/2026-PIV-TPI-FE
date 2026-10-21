@@ -94,8 +94,8 @@ export class ModeratorsHistoryTableComponent {
     return [{ id: 'revoke', label: this.i18n.t('community.moderators.table.revoke') }];
   });
 
-  protected itemOf(tableRow: GenericTableRow): ModeratorRow {
-    return this.pageItems().find(item => item.id === tableRow['id'])!;
+  protected itemOf(tableRow: GenericTableRow): ModeratorRow | undefined {
+    return this.pageItems().find(item => item.id === tableRow['id']);
   }
 
   protected tone(status: ModeratorStatus): Tone {

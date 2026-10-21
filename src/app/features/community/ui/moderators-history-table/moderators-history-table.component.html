@@ -20,60 +20,82 @@
     [emptyCell]="'—'"
   >
     <ng-template genericTableCell="student" let-row>
-      {{ itemOf(row).studentName ?? ('community.moderators.table.unknownStudent' | t) }}
+      <!-- ui-review: template variable declaration, not literal text -->
+      @let item = itemOf(row);
+      @if (item) {
+        {{ item.studentName ?? ('community.moderators.table.unknownStudent' | t) }}
+      }
     </ng-template>
     <ng-template genericTableCell="assignedBy" let-row>
-      <app-resolved-person-name [userId]="itemOf(row).assignedByUserId" />
+      <!-- ui-review: template variable declaration, not literal text -->
+      @let item = itemOf(row);
+      @if (item) {
+        <app-resolved-person-name [userId]="item.assignedByUserId" />
+      }
     </ng-template>
     <ng-template genericTableCell="assignedAt" let-row>
-      {{ itemOf(row).assignedAt | appDateTime }}
+      <!-- ui-review: template variable declaration, not literal text -->
+      @let item = itemOf(row);
+      @if (item) {
+        {{ item.assignedAt | appDateTime }}
+      }
     </ng-template>
     <ng-template genericTableCell="expiresAt" let-row>
       <!-- ui-review: template variable declaration, not literal text -->
-      @let expiry = itemOf(row).expiresAt;
-      {{ expiry ? (expiry | appDateTime) : ('community.moderators.table.noExpiry' | t) }}
+      @let item = itemOf(row);
+      @if (item) {
+        {{
+          item.expiresAt
+            ? (item.expiresAt | appDateTime)
+            : ('community.moderators.table.noExpiry' | t)
+        }}
+      }
     </ng-template>
     <ng-template genericTableCell="status" let-row>
       <!-- ui-review: template variable declaration, not literal text -->
-      @let status = itemOf(row).status;
-      <generic-badge [tone]="tone(status)">
-        {{ 'community.moderators.status.' + status | t }}
-      </generic-badge>
+      @let item = itemOf(row);
+      @if (item) {
+        <generic-badge [tone]="tone(item.status)">
+          {{ 'community.moderators.status.' + item.status | t }}
+        </generic-badge>
+      }
     </ng-template>
     <ng-template genericTableCell="reason" let-row>
       <!-- ui-review: template variable declaration, not literal text -->
       @let item = itemOf(row);
-      <div class="reason">
-        @if (item.reason) {
-          <span>{{ item.reason }}</span>
-        }
-        @if (item.status === 'revoked') {
-          <span class="revocation">
-            @if (item.revocationReason) {
-              <span>
-                {{ 'community.moderators.table.revocationReasonLabel' | t }}
-                {{ item.revocationReason }}
-              </span>
-            }
-            @if (item.revokedByUserId) {
-              <span>
-                {{ 'community.moderators.table.revokedByLabel' | t }}
-                <app-resolved-person-name [userId]="item.revokedByUserId" />
-                @if (item.revokedAt) {
-                  · {{ item.revokedAt | appDateTime }}
-                }
-              </span>
-            }
-          </span>
-        }
-      </div>
+      @if (item) {
+        <div class="reason">
+          @if (item.reason) {
+            <span>{{ item.reason }}</span>
+          }
+          @if (item.status === 'revoked') {
+            <span class="revocation">
+              @if (item.revocationReason) {
+                <span>
+                  {{ 'community.moderators.table.revocationReasonLabel' | t }}
+                  {{ item.revocationReason }}
+                </span>
+              }
+              @if (item.revokedByUserId) {
+                <span>
+                  {{ 'community.moderators.table.revokedByLabel' | t }}
+                  <app-resolved-person-name [userId]="item.revokedByUserId" />
+                  @if (item.revokedAt) {
+                    · {{ item.revokedAt | appDateTime }}
+                  }
+                </span>
+              }
+            </span>
+          }
+        </div>
+      }
     </ng-template>
     @if (canRevoke()) {
       <!-- ui-review: revoke applies only to active rows; the table's [actions] are identical on every row -->
       <ng-template genericTableCell="actions" let-row>
         <!-- ui-review: template variable declaration, not literal text -->
         @let item = itemOf(row);
-        @if (item.status === 'active') {
+        @if (item && item.status === 'active') {
           <generic-dropdown
             iconOnly
             align="right"

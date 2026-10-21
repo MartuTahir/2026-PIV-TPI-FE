@@ -174,6 +174,16 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(host.querySelector('generic-skeleton')).toBeNull();
   });
 
+  it('returns undefined for a table row that is not on the page', () => {
+    render([row()]);
+    const component = fixture.componentInstance as unknown as {
+      itemOf(r: { id: string }): ModeratorRow | undefined;
+    };
+
+    expect(component.itemOf({ id: 'missing' })).toBeUndefined();
+    expect(component.itemOf({ id: 'm-1' })?.studentName).toBe('Ana Perez');
+  });
+
   it('shows the empty state when there is no history', () => {
     render([]);
 

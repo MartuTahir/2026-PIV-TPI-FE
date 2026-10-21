@@ -220,8 +220,9 @@ function fieldOfKey(key: string): string | null {
 }
 
 /**
- * The backend may or may not flip `active` when `expiresAt` passes (unconfirmed), so an
- * assignment is expired when `active` is false or its end date is already in the past.
+ * The backend derives `active` at read time (not revoked and no expiry or expiry after now),
+ * so `active === false` already covers expiry. The `expiresAt` comparison stays only so a
+ * list kept open past the expiry instant shows as expired without refetching.
  */
 function statusOf(a: CohortModerator, now: number): ModeratorStatus {
   if (a.revokedAt) return 'revoked';
