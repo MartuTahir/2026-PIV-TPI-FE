@@ -100,7 +100,9 @@ export const formatVersion = (i18n: I18nPort, item: TheoryItemSummary): string =
 
 /**
  * Tone of the badge of a question type, by how the student answers it: choosing, relating or
- * ordering, writing, or calculating. The badge always carries the type's name too.
+ * ordering, writing, or calculating. The badge always carries the type's name too. Relating uses
+ * `success` and not `secondary`: the arcade "electric" palette paints `secondary` the same blue
+ * as `primary`, and the families must look apart in every theme.
  * @param type the question type
  * @returns the badge tone of its family
  */
@@ -115,7 +117,7 @@ export const typeTone = (type: TheoryItemType): Tone => {
     case 'ORDERING':
     case 'DRAG_AND_DROP_MARKERS':
     case 'DRAG_AND_DROP_IMAGE':
-      return 'secondary';
+      return 'success';
     case 'CALCULATED':
     case 'CALCULATED_SIMPLE':
       return 'neutral';
@@ -186,6 +188,7 @@ export interface BankRowAction {
           <generic-badge size="sm" [tone]="toneOf(row)">{{ row['type'] }}</generic-badge>
         </ng-template>
         <ng-template genericTableCell="usage" let-row>
+          <!-- In use stands out filled; unused stays outlined (the kit paints outlines grey). -->
           <generic-badge
             size="sm"
             [tone]="isUsed(row) ? 'primary' : 'neutral'"

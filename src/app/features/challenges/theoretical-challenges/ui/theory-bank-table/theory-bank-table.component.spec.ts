@@ -166,7 +166,8 @@ describe('TheoryBankTableComponent', () => {
 
   it('gives each family of question types its own badge tone', () => {
     expect(typeTone('TRUE_FALSE')).toBe('primary');
-    expect(typeTone('ORDERING')).toBe('secondary');
+    // Not `secondary`: the arcade "electric" palette paints it the same blue as `primary`.
+    expect(typeTone('ORDERING')).toBe('success');
     expect(typeTone('OPEN_ANSWER')).toBe('gold');
     expect(typeTone('CALCULATED')).toBe('neutral');
   });
