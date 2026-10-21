@@ -15,7 +15,10 @@ import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 describe('CommunityService', () => {
   let service: CommunityService;
-  let httpMock: { get: ReturnType<typeof vi.fn> };
+  let httpMock: {
+    get: ReturnType<typeof vi.fn>;
+    post?: ReturnType<typeof vi.fn>;
+  };
 
   const mockCohortId = 'c1234567-89ab-cdef-0123-456789abcdef';
 
@@ -131,5 +134,50 @@ describe('CommunityService', () => {
     });
 
     expect(httpMock.get).toHaveBeenCalledTimes(3);
+  });
+
+  it('posts a new question or challenge resolution to the forum', () => {
+    httpMock.post = vi.fn().mockReturnValue(
+      of({
+        id: 'post-1',
+        forumId: 'f-1',
+        cohortId: mockCohortId,
+        authorUserId: 'u-1',
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        status: 'OPEN',
+        score: 0,
+        answersCount: 0,
+        createdAt: '2026-10-21T18:00:00Z',
+        tags: [{ id: 1, name: 'java', slug: 'java' }],
+      }),
+    );
+
+    service
+      .createPost('f-1', {
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        tags: ['java'],
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+      })
+      .subscribe(res => {
+        expect(res.id).toBe('post-1');
+        expect(res.postType).toBe('CHALLENGE_RESOLUTION');
+      });
+
+    expect(httpMock.post).toHaveBeenCalledWith(
+      '/community/forums/f-1/posts',
+      {
+        title: 'Resolución de desafío 1',
+        contentMarkdown: '# Mi solución',
+        tags: ['java'],
+        postType: 'CHALLENGE_RESOLUTION',
+        challengeId: 'ch-1',
+      },
+      expect.any(Object),
+    );
   });
 });

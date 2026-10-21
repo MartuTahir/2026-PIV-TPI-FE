@@ -17048,7 +17048,10 @@
         "unavailable": "The community service is not available right now and the content is still visible. Try again in a few minutes.",
         "server": "The server had a problem and the content is still visible. Try again in a while.",
         "contract": "This version of the app cannot hide content on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team.",
+        "resolutionNotAllowed": "Cannot hide: the challenge attempt does not meet closure requirements.",
+        "challengeNotFound": "The challenge associated with this content does not exist in the catalog.",
+        "challengeNotPublished": "The associated challenge has not been published yet."
       },
       "dismiss": {
         "offline": "We could not dismiss the report: there is no connection to the server. Check your internet and try again.",
@@ -17062,7 +17065,10 @@
         "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
         "server": "The server had a problem and the report is still pending. Try again in a while.",
         "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team.",
+        "resolutionNotAllowed": "Cannot dismiss: the challenge attempt does not meet required conditions.",
+        "challengeNotFound": "Cannot dismiss: the associated challenge does not exist in the catalog.",
+        "challengeNotPublished": "Cannot dismiss: the associated challenge has not been published yet."
       },
       "restore": {
         "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
@@ -17076,7 +17082,10 @@
         "unavailable": "The community service is not available right now and the content is still hidden. Try again in a few minutes.",
         "server": "The server had a problem and the content is still hidden. Try again in a while.",
         "contract": "This version of the app cannot restore content on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped restoring the content. Reload the page and try again; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped restoring the content. Reload the page and try again; if it keeps happening, tell the team.",
+        "resolutionNotAllowed": "Cannot restore: the challenge attempt does not meet closure requirements.",
+        "challengeNotFound": "The challenge associated with this content does not exist in the catalog.",
+        "challengeNotPublished": "The associated challenge has not been published yet."
       },
       "load": {
         "offline": "We could not load the reports: there is no connection to the server. Check your internet and retry.",
@@ -17090,7 +17099,10 @@
         "unavailable": "The community service is not available right now. Retry in a few minutes.",
         "server": "The server had a problem reading the reports. Retry in a while.",
         "contract": "This version of the app cannot read the tray from the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped loading the reports. Reload the page; if it keeps happening, tell the team.",
+        "resolutionNotAllowed": "You cannot view this content because your attempt is not closed and the deadline has not passed.",
+        "challengeNotFound": "The requested challenge does not exist in the catalog.",
+        "challengeNotPublished": "The requested challenge has not been published."
       },
       "field": {
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
@@ -17100,8 +17112,63 @@
         "status": "The chosen status is not valid. Refresh the tray and try again.",
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
-        "search": "The search is not valid. Try other words."
+        "search": "The search is not valid. Try other words.",
+        "challengeId": "Please enter a valid challenge ID.",
+        "postTitle": "The title must be between 10 and 255 characters.",
+        "content": "Content cannot be empty (up to 30,000 characters).",
+        "tags": "Enter between 1 and 5 valid tags separated by commas.",
+        "postType": "The selected post type is not valid.",
+        "forumId": "Please select a target forum."
+      },
+      "publish": {
+        "offline": "Could not publish: no connection to server. Check your internet connection and try again.",
+        "session": "Your session expired before publishing. Please sign in again to continue.",
+        "forbidden": "You do not have permission to publish in this cohort.",
+        "notFound": "The target forum does not exist or is no longer available.",
+        "conflict": "The selected forum is archived or the community is in read-only mode.",
+        "readOnly": "The community is archived: new posts cannot be created.",
+        "invalid": "Could not publish with provided data. Please review the highlighted fields and try again.",
+        "tooMany": "You made too many posts in a short time. Please wait a few seconds and try again.",
+        "unavailable": "The community service is currently unavailable. Please try again in a few minutes.",
+        "server": "The server encountered an error while publishing content. Please try again later.",
+        "contract": "This version of the application cannot publish to the server. Reload the page; if it persists, contact support.",
+        "resolutionNotAllowed": "You cannot publish a resolution until your attempt is closed or the challenge deadline has passed.",
+        "challengeNotFound": "The specified challenge does not exist in the catalog.",
+        "challengeNotPublished": "The specified challenge is not published yet.",
+        "unexpected": "An unexpected error prevented publishing. Reload the page and try again; if it persists, contact support."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Ask a Question",
+      "titleResolution": "Publish Challenge Resolution",
+      "subtitle": "Share your question or challenge resolution with your cohort",
+      "typeLabel": "Post type",
+      "typeQuestion": "Question",
+      "typeResolution": "Challenge Resolution",
+      "challengeLabel": "Challenge",
+      "challengePlaceholder": "Enter challenge ID (e.g. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Unique identifier of the challenge being resolved.",
+      "forumLabel": "Target forum",
+      "forumPlaceholder": "Select a forum",
+      "titleInputLabel": "Title",
+      "titleInputPlaceholder": "What is your question or the objective of your resolution?",
+      "titleHint": "Between 10 and 255 characters.",
+      "contentLabel": "Content",
+      "contentPlaceholder": "Describe the problem in detail or explain your resolution in Markdown...",
+      "tabWrite": "Write",
+      "tabPreview": "Preview",
+      "previewEmpty": "No content to preview.",
+      "tagsLabel": "Tags",
+      "tagsPlaceholder": "java, spring, algorithms",
+      "tagsHint": "Between 1 and 5, separated by commas.",
+      "submitQuestion": "Publish question",
+      "submitResolution": "Publish resolution",
+      "submitting": "Publishing...",
+      "cancel": "Cancel",
+      "validationSummary": "Please check the errors before submitting:",
+      "successToastTitle": "Post published",
+      "successQuestionBody": "Your question was successfully published.",
+      "successResolutionBody": "Your resolution was successfully published."
     }
   },
   "homeSummary": {

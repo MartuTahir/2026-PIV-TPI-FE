@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
-export type CommunityAction = 'hide' | 'dismiss' | 'restore' | 'load';
+export type CommunityAction = 'hide' | 'dismiss' | 'restore' | 'load' | 'publish';
 
 /**
  * Why a community call failed, from the reader's side. Every action has its own message for
@@ -21,6 +21,9 @@ export type CommunityFailureCause =
   | 'unavailable'
   | 'server'
   | 'contract'
+  | 'resolutionNotAllowed'
+  | 'challengeNotFound'
+  | 'challengeNotPublished'
   | 'unexpected';
 
 /**
@@ -29,6 +32,7 @@ export type CommunityFailureCause =
  */
 const CAUSE_BY_SLUG: Readonly<Record<string, CommunityFailureCause>> = {
   'community-read-only': 'readOnly',
+  'forum-archived': 'conflict',
   conflict: 'conflict',
   'edit-conflict': 'conflict',
   'access-denied': 'forbidden',
@@ -49,6 +53,9 @@ const CAUSE_BY_SLUG: Readonly<Record<string, CommunityFailureCause>> = {
   'method-not-allowed': 'contract',
   'not-acceptable': 'contract',
   'unsupported-media-type': 'contract',
+  'resolution-not-allowed-yet': 'resolutionNotAllowed',
+  'challenge-not-found': 'challengeNotFound',
+  'challenge-not-published': 'challengeNotPublished',
 };
 
 /**
@@ -69,6 +76,16 @@ const FIELD_BY_NAME: Readonly<Record<string, string>> = {
   page: 'page',
   size: 'page',
   search: 'search',
+  challenge_id: 'challengeId',
+  challengeId: 'challengeId',
+  title: 'postTitle',
+  content_markdown: 'content',
+  contentMarkdown: 'content',
+  tags: 'tags',
+  post_type: 'postType',
+  postType: 'postType',
+  forum_id: 'forumId',
+  forumId: 'forumId',
 };
 
 /** One entry of the `errors` member a 422 carries. */
@@ -78,7 +95,14 @@ interface FieldError {
 
 /** Problem slug of the failure, or `null` when it carries no problem+json body. */
 function wireSlug(error: unknown): string | null {
-  return error instanceof ApiError ? error.slug : null;
+  if (error instanceof ApiError) return error.slug;
+  if (error instanceof HttpErrorResponse && error.error && typeof error.error === 'object') {
+    const type = (error.error as { type?: unknown }).type;
+    if (typeof type === 'string') {
+      return type.split('/').pop() ?? null;
+    }
+  }
+  return null;
 }
 
 /** HTTP status of the failure, `0` when the request never reached the backend, or `null`. */

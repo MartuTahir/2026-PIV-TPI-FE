@@ -1,0 +1,11 @@
+<div class="page-container">
+  <app-post-editor
+    [forums]="forums()"
+    [selectedForumId]="selectedForumId()"
+    [initialType]="initialType()"
+    [loading]="loading()"
+    [serverError]="serverError()"
+    (submitted)="onSubmit($event)"
+    (cancelled)="onCancel()"
+  />
+</div>

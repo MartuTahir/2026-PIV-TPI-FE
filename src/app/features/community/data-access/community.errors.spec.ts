@@ -23,7 +23,7 @@ const problem = (status: number, type: string, extra: object = {}): ProblemDetai
 const apiError = (status: number, slug: string, extra: object = {}): ApiError =>
   new ApiError(problem(status, `https://tpi.utn.frc/errors/${slug}`, extra), slug as never);
 
-const ACTIONS: readonly CommunityAction[] = ['hide', 'dismiss', 'restore', 'load'];
+const ACTIONS: readonly CommunityAction[] = ['hide', 'dismiss', 'restore', 'load', 'publish'];
 
 const CAUSES: readonly CommunityFailureCause[] = [
   'offline',
@@ -37,6 +37,9 @@ const CAUSES: readonly CommunityFailureCause[] = [
   'unavailable',
   'server',
   'contract',
+  'resolutionNotAllowed',
+  'challengeNotFound',
+  'challengeNotPublished',
   'unexpected',
 ];
 
@@ -54,6 +57,7 @@ function spanish(key: string): unknown {
 describe('communityFailureCause', () => {
   for (const row of [
     ['community-read-only', 409, 'readOnly'],
+    ['forum-archived', 409, 'conflict'],
     ['conflict', 409, 'conflict'],
     ['access-denied', 403, 'forbidden'],
     ['not-authenticated', 401, 'session'],
@@ -68,6 +72,9 @@ describe('communityFailureCause', () => {
     ['route-not-found', 404, 'contract'],
     ['method-not-allowed', 405, 'contract'],
     ['unsupported-media-type', 415, 'contract'],
+    ['resolution-not-allowed-yet', 403, 'resolutionNotAllowed'],
+    ['challenge-not-found', 422, 'challengeNotFound'],
+    ['challenge-not-published', 422, 'challengeNotPublished'],
   ] as const) {
     const [slug, status, cause] = row;
     it(`reads the "${slug}" problem type as ${cause}`, () => {
@@ -164,12 +171,34 @@ describe('describeCommunityFailure', () => {
       'target',
       'page',
       'search',
+      'challengeId',
+      'postTitle',
+      'content',
+      'tags',
+      'postType',
+      'forumId',
     ]) {
       expect({ field, type: typeof spanish(`community.errors.field.${field}`) }).toEqual({
         field,
         type: 'string',
       });
     }
+  });
+
+  it('describes publish specific failures correctly', () => {
+    const resolutionError = apiError(403, 'resolution-not-allowed-yet');
+    const challengeNotFound = apiError(422, 'challenge-not-found');
+    const challengeNotPublished = apiError(422, 'challenge-not-published');
+
+    expect(describeCommunityFailure(resolutionError, 'publish')).toBe(
+      'community.errors.publish.resolutionNotAllowed',
+    );
+    expect(describeCommunityFailure(challengeNotFound, 'publish')).toBe(
+      'community.errors.publish.challengeNotFound',
+    );
+    expect(describeCommunityFailure(challengeNotPublished, 'publish')).toBe(
+      'community.errors.publish.challengeNotPublished',
+    );
   });
 
   it('falls back to the action message when a 422 names no known field', () => {

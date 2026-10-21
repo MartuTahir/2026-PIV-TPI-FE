@@ -66,6 +66,47 @@ export interface Forum {
   createdAt: string;
 }
 
+// --- Posts and resolutions (HU-C2.2, HU-C7.1) ---------------------------------------
+
+/** Types of posts accepted by the community microservice. */
+export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
+
+/** Lifecycle status of a question or resolution post. */
+export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
+
+/** Tag associated with a question or resolution post. */
+export interface PostTag {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+/** Body of `POST /forums/{forumId}/posts` (HU-C2.2, HU-C7.1). */
+export interface CreatePostRequest {
+  title: string;
+  contentMarkdown: string;
+  tags: string[];
+  postType: PostType;
+  challengeId?: string | null;
+}
+
+/** Newly persisted question or resolution post returned by the creation endpoint. */
+export interface PostResponse {
+  id: string;
+  forumId: string;
+  cohortId: string;
+  authorUserId: string;
+  postType: PostType;
+  challengeId: string | null;
+  title: string;
+  contentMarkdown: string;
+  status: PostStatus;
+  score: number;
+  answersCount: number;
+  createdAt: string;
+  tags: PostTag[];
+}
+
 // --- Reports and moderation (HU-C6.1, HU-C6.2) ---------------------------------------
 
 /** Kinds of content that can be reported or moderated. */

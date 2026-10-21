@@ -17048,7 +17048,10 @@
         "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue visible. Probá en unos minutos.",
         "server": "El servidor tuvo un problema y el contenido sigue visible. Probá de nuevo en un rato.",
         "contract": "Esta versión de la app no puede ocultar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
-        "unexpected": "Algo inesperado impidió ocultar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+        "unexpected": "Algo inesperado impidió ocultar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No se puede ocultar: el intento del desafío no cumple las condiciones de cierre.",
+        "challengeNotFound": "El desafío asociado al contenido no existe en el catálogo.",
+        "challengeNotPublished": "El desafío asociado aún no ha sido publicado."
       },
       "dismiss": {
         "offline": "No pudimos desestimar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
@@ -17062,7 +17065,10 @@
         "unavailable": "El servicio de comunidad no está disponible en este momento y el reporte sigue pendiente. Probá en unos minutos.",
         "server": "El servidor tuvo un problema y el reporte sigue pendiente. Probá de nuevo en un rato.",
         "contract": "Esta versión de la app no puede resolver reportes en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
-        "unexpected": "Algo inesperado impidió desestimar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+        "unexpected": "Algo inesperado impidió desestimar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No se puede desestimar: el intento del desafío no cumple las condiciones requeridas.",
+        "challengeNotFound": "No se puede desestimar: el desafío asociado no existe en el catálogo.",
+        "challengeNotPublished": "No se puede desestimar: el desafío asociado aún no ha sido publicado."
       },
       "restore": {
         "offline": "No pudimos restaurar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
@@ -17076,7 +17082,10 @@
         "unavailable": "El servicio de comunidad no está disponible en este momento y el contenido sigue oculto. Probá en unos minutos.",
         "server": "El servidor tuvo un problema y el contenido sigue oculto. Probá de nuevo en un rato.",
         "contract": "Esta versión de la app no puede restaurar contenido en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
-        "unexpected": "Algo inesperado impidió restaurar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+        "unexpected": "Algo inesperado impidió restaurar el contenido. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No se puede restaurar: el intento del desafío no cumple las condiciones de cierre.",
+        "challengeNotFound": "El desafío asociado al contenido no existe en el catálogo.",
+        "challengeNotPublished": "El desafío asociado aún no ha sido publicado."
       },
       "load": {
         "offline": "No pudimos cargar los reportes: no hay conexión con el servidor. Revisá tu internet y reintentá.",
@@ -17090,7 +17099,10 @@
         "unavailable": "El servicio de comunidad no está disponible en este momento. Reintentá en unos minutos.",
         "server": "El servidor tuvo un problema al leer los reportes. Reintentá en un rato.",
         "contract": "Esta versión de la app no puede leer la bandeja del servidor. Recargá la página; si sigue pasando, avisá al equipo.",
-        "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
+        "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No podés ver este contenido porque no tenés el intento cerrado o no venció el plazo.",
+        "challengeNotFound": "El desafío buscado no existe en el catálogo.",
+        "challengeNotPublished": "El desafío buscado no se encuentra publicado."
       },
       "field": {
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
@@ -17100,8 +17112,63 @@
         "status": "El estado elegido no es válido. Actualizá la bandeja y probá de nuevo.",
         "target": "No pudimos identificar el contenido. Recargá la página y probá de nuevo.",
         "page": "La página pedida no existe. Volvé a la primera página.",
-        "search": "La búsqueda no es válida. Probá con otras palabras."
+        "search": "La búsqueda no es válida. Probá con otras palabras.",
+        "challengeId": "Ingresá un ID de desafío válido.",
+        "postTitle": "El título debe tener entre 10 y 255 caracteres.",
+        "content": "El contenido no puede estar vacío (hasta 30.000 caracteres).",
+        "tags": "Ingresá entre 1 y 5 etiquetas válidas separadas por coma.",
+        "postType": "El tipo de publicación elegido no es válido.",
+        "forumId": "Seleccioná un foro destino."
+      },
+      "publish": {
+        "offline": "No pudimos publicar: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de publicar. Iniciá sesión otra vez para continuar.",
+        "forbidden": "No tenés permiso para publicar en esta cohorte.",
+        "notFound": "El foro destino no existe o ya no está disponible.",
+        "conflict": "El foro seleccionado está archivado o la comunidad está en modo solo lectura.",
+        "readOnly": "La comunidad está archivada: no se pueden crear nuevas publicaciones.",
+        "invalid": "No pudimos publicar con esos datos. Revisá los campos y probá de nuevo.",
+        "tooMany": "Hiciste muchas publicaciones seguidas. Esperá unos segundos y probá de nuevo.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al publicar el contenido. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede publicar en el servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "resolutionNotAllowed": "No podés publicar una resolución hasta que hayas cerrado tu intento o haya vencido el plazo del desafío.",
+        "challengeNotFound": "El desafío especificado no existe en el catálogo.",
+        "challengeNotPublished": "El desafío aún no se encuentra publicado.",
+        "unexpected": "Algo inesperado impidió publicar. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
       }
+    },
+    "postEditor": {
+      "titleQuestion": "Hacer una pregunta",
+      "titleResolution": "Publicar resolución de desafío",
+      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte",
+      "typeLabel": "Tipo de publicación",
+      "typeQuestion": "Pregunta",
+      "typeResolution": "Resolución de desafío",
+      "challengeLabel": "Desafío",
+      "challengePlaceholder": "Ingresá el ID del desafío (ej. 123e4567-e89b-12d3-a456-426614174000)",
+      "challengeHint": "Identificador único del desafío a resolver.",
+      "forumLabel": "Foro destino",
+      "forumPlaceholder": "Seleccioná un foro",
+      "titleInputLabel": "Título",
+      "titleInputPlaceholder": "¿Cuál es tu pregunta o el objetivo de la resolución?",
+      "titleHint": "Entre 10 y 255 caracteres.",
+      "contentLabel": "Contenido",
+      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución en Markdown...",
+      "tabWrite": "Escribir",
+      "tabPreview": "Vista previa",
+      "previewEmpty": "No hay contenido para previsualizar.",
+      "tagsLabel": "Etiquetas",
+      "tagsPlaceholder": "java, spring, algoritmos",
+      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "submitQuestion": "Publicar pregunta",
+      "submitResolution": "Publicar resolución",
+      "submitting": "Publicando...",
+      "cancel": "Cancelar",
+      "validationSummary": "Revisá los errores antes de continuar:",
+      "successToastTitle": "Publicación creada",
+      "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
+      "successResolutionBody": "Tu resolución ha sido publicada con éxito."
     }
   },
   "homeSummary": {

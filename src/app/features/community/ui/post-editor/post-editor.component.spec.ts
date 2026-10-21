@@ -1,0 +1,219 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { Forum } from '../../data-access/community.models';
+import { PostEditorComponent, SubmitPostEvent } from './post-editor.component';
+
+describe('PostEditorComponent', () => {
+  let component: PostEditorComponent;
+  let fixture: ComponentFixture<PostEditorComponent>;
+
+  const mockForums: Forum[] = [
+    {
+      id: 'f-1',
+      cohortId: 'c-1',
+      title: 'General',
+      description: 'Consultas generales',
+      displayOrder: 1,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
+      id: 'f-2',
+      cohortId: 'c-1',
+      title: 'Desafíos',
+      description: 'Resoluciones y dudas',
+      displayOrder: 2,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+  ];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PostEditorComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(PostEditorComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('forums', mockForums);
+    fixture.detectChanges();
+  });
+
+  it('renders with initial default post type QUESTION', () => {
+    expect(component.selectedType()).toBe('QUESTION');
+    expect(component.isResolution()).toBe(false);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-segmented')).toBeTruthy();
+    // Challenge ID input must NOT be present when postType is QUESTION
+    const labels = Array.from(compiled.querySelectorAll('label')).map(l => l.textContent?.trim());
+    expect(labels.some(l => l?.includes('Desafío'))).toBe(false);
+  });
+
+  it('switches to CHALLENGE_RESOLUTION and renders challenge input', () => {
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    fixture.detectChanges();
+
+    expect(component.isResolution()).toBe(true);
+    const compiled = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(compiled.querySelectorAll('label')).map(l => l.textContent?.trim());
+    expect(labels.some(l => l?.includes('Desafío'))).toBe(true);
+  });
+
+  it('preselects forum from selectedForumId input', () => {
+    fixture.componentRef.setInput('selectedForumId', 'f-2');
+    fixture.detectChanges();
+
+    expect(component.forumId()).toBe('f-2');
+  });
+
+  it('validates title constraints (min 10, max 255)', () => {
+    component.title.set('corta');
+    expect(component.titleError()).not.toBeNull();
+
+    component.title.set('          ');
+    expect(component.titleError()).not.toBeNull();
+
+    component.title.set('Esta es una pregunta con longitud válida');
+    expect(component.titleError()).toBeNull();
+  });
+
+  it('validates content constraints (not empty, max 30000)', () => {
+    component.content.set('');
+    expect(component.contentError()).not.toBeNull();
+
+    component.content.set('    ');
+    expect(component.contentError()).not.toBeNull();
+
+    component.content.set('# Solución\n\nAquí explico el código.');
+    expect(component.contentError()).toBeNull();
+  });
+
+  it('parses and validates tags (trimmed, lowercase, 1 to 5 tags, valid characters)', () => {
+    component.tagsInput.set(' Java, Spring , ALGORITMOS, Java ');
+    expect(component.parsedTags()).toEqual(['java', 'spring', 'algoritmos']);
+    expect(component.tagsError()).toBeNull();
+
+    // Invalid tag character
+    component.tagsInput.set('java, bad tag!');
+    expect(component.tagsError()).not.toBeNull();
+
+    // More than 5 tags
+    component.tagsInput.set('t1, t2, t3, t4, t5, t6');
+    expect(component.tagsError()).not.toBeNull();
+  });
+
+  it('validates challengeId as UUID only for CHALLENGE_RESOLUTION', () => {
+    component.selectedType.set('QUESTION');
+    component.challengeId.set('');
+    expect(component.challengeError()).toBeNull();
+
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    component.challengeId.set('');
+    expect(component.challengeError()).not.toBeNull();
+
+    // Invalid UUID
+    component.challengeId.set('invalid-id');
+    expect(component.challengeError()).not.toBeNull();
+
+    // Valid UUID
+    component.challengeId.set('123e4567-e89b-12d3-a456-426614174000');
+    expect(component.challengeError()).toBeNull();
+  });
+
+  it('blocks submit and shows error summary banner when invalid, then clears dynamically on correction (RED -> GREEN)', () => {
+    const submitSpy = vi.fn();
+    component.submitted.subscribe(submitSpy);
+
+    // Initial state: form is empty, submit attempted
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(component.hasAttemptedSubmit()).toBe(true);
+    expect(component.errorsList().length).toBeGreaterThan(0);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout).toBeTruthy();
+
+    // Now fill in valid data for a QUESTION
+    component.forumId.set('f-1');
+    component.title.set('¿Cómo implementar recursión en Java?');
+    component.content.set('Tengo una duda con el caso base...');
+    component.tagsInput.set('java, recursion');
+    fixture.detectChanges();
+
+    // Dynamic error recovery: errorsList becomes empty and callout disappears immediately
+    expect(component.errorsList().length).toBe(0);
+    expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeFalsy();
+
+    // Now submit succeeds
+    component.onSubmit();
+    expect(submitSpy).toHaveBeenCalledWith({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar recursión en Java?',
+      contentMarkdown: 'Tengo una duda con el caso base...',
+      tags: ['java', 'recursion'],
+    } satisfies SubmitPostEvent);
+  });
+
+  it('submits a valid CHALLENGE_RESOLUTION with challengeId', () => {
+    let emittedEvent: SubmitPostEvent | undefined;
+    component.submitted.subscribe(e => (emittedEvent = e));
+
+    component.selectedType.set('CHALLENGE_RESOLUTION');
+    component.challengeId.set('b1234567-89ab-cdef-0123-456789abcdef');
+    component.forumId.set('f-2');
+    component.title.set('Mi solución al laberinto usando BFS');
+    component.content.set('Adjunto la estrategia con cola FIFO...');
+    component.tagsInput.set('algoritmos, bfs');
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(emittedEvent).toEqual({
+      forumId: 'f-2',
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: 'b1234567-89ab-cdef-0123-456789abcdef',
+      title: 'Mi solución al laberinto usando BFS',
+      contentMarkdown: 'Adjunto la estrategia con cola FIFO...',
+      tags: ['algoritmos', 'bfs'],
+    });
+  });
+
+  it('switches between write and preview tabs', () => {
+    component.content.set('### Encabezado en markdown');
+    fixture.detectChanges();
+
+    expect(component.activeTab()).toBe('write');
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('generic-textarea')).toBeTruthy();
+    expect(compiled.querySelector('.markdown-preview')).toBeFalsy();
+
+    component.activeTab.set('preview');
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('generic-textarea')).toBeFalsy();
+    const preview = compiled.querySelector('.markdown-preview');
+    expect(preview).toBeTruthy();
+    expect(preview?.textContent).toContain('### Encabezado en markdown');
+  });
+
+  it('emits cancelled event when clicking cancel', () => {
+    const cancelSpy = vi.fn();
+    component.cancelled.subscribe(cancelSpy);
+
+    component.onCancel();
+    expect(cancelSpy).toHaveBeenCalled();
+  });
+});
