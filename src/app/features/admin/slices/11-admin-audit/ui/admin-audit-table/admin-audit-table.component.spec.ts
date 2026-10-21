@@ -370,6 +370,25 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(fixture.componentInstance.rows()[0]['change']).toBe('Campos que cambiaron: 1');
   });
 
+  it('nullFieldPresenceChange_countsOneChangedFieldInEitherDirection', () => {
+    // GIVEN a key whose stored null value is added or removed
+    const removed: AuditEntry = { ...change, oldValue: { a: null }, newValue: {} };
+    const added: AuditEntry = { ...change, eventId: 'evt-2', oldValue: {}, newValue: { a: null } };
+
+    // WHEN
+    const element = render([removed, added]);
+
+    // THEN
+    expect(fixture.componentInstance.rows().map(row => row['change'])).toEqual([
+      'Campos que cambiaron: 1',
+      'Campos que cambiaron: 1',
+    ]);
+    expect([...element.querySelectorAll('.change')].map(cell => cell.textContent?.trim())).toEqual([
+      'Campos que cambiaron: 1',
+      'Campos que cambiaron: 1',
+    ]);
+  });
+
   it('viewChangeButton_click_emitsTheEventIdOfTheEntry', () => {
     // GIVEN
     const requested: string[] = [];

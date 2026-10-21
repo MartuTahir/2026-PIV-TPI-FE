@@ -54,7 +54,9 @@ export function diffRows(oldValue: unknown, newValue: unknown): AuditDiffRow[] {
         field,
         before: previous,
         after: next,
-        changed: before !== null && previous !== next,
+        changed:
+          before !== null &&
+          (Object.hasOwn(before, field) !== Object.hasOwn(after, field) || previous !== next),
       };
     });
   }

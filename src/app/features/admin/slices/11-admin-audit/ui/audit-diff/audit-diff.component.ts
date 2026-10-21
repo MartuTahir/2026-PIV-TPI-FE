@@ -81,13 +81,21 @@ export class AuditDiffComponent {
     const newRecord = this.i18n.t(`${DIFF_KEYS}.newRecord`);
     const removed = this.i18n.t(`${DIFF_KEYS}.removed`);
     const isCreation = this.oldValue() === null || this.oldValue() === undefined;
-    return this.lines().map(line => ({
-      field: line.field ?? '',
-      before: line.before ?? (isCreation ? newRecord : MISSING_VALUE),
-      // A field a new record starts empty was never removed: it just has no value yet.
-      after: line.after ?? (isCreation ? MISSING_VALUE : removed),
-      changed: line.changed,
-    }));
+    const after = this.newValue();
+    return this.lines().map(line => {
+      const hasAfterField =
+        line.field !== null &&
+        after !== null &&
+        typeof after === 'object' &&
+        Object.hasOwn(after, line.field);
+      return {
+        field: line.field ?? '',
+        before: line.before ?? (isCreation ? newRecord : MISSING_VALUE),
+        // An explicitly stored null is empty, not removed; a new record cannot remove a field.
+        after: line.after ?? (isCreation || hasAfterField ? MISSING_VALUE : removed),
+        changed: line.changed,
+      };
+    });
   });
 
   readonly caption = computed(() => {
