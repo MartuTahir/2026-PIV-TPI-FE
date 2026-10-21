@@ -12,7 +12,6 @@ import { RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -98,7 +97,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     RouterLink,
     DraftQuestionCardComponent,
     ItemCategoryPickerComponent,
-    GenericBackLink,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -113,10 +111,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
   template: `
     <app-theory-nav />
     <main class="review-page">
-      <generic-back-link
-        link="/challenges/theoretical/generator"
-        [label]="'theoretical.draftReview.back' | t"
-      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>

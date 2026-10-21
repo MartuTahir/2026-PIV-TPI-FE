@@ -17,7 +17,6 @@ import {
 import { Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -102,7 +101,6 @@ export const followedStatusMessage = (
     TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -115,10 +113,6 @@ export const followedStatusMessage = (
   template: `
     <app-theory-nav />
     <main class="generator-page">
-      <generic-back-link
-        link="/challenges/theoretical/bank"
-        [label]="'theoretical.generator.back' | t"
-      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>

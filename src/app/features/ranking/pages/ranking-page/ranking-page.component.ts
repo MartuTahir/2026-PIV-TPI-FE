@@ -30,6 +30,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
@@ -44,6 +45,7 @@ import {
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
@@ -267,6 +269,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericPagination,
@@ -450,6 +453,10 @@ export class RankingPageComponent {
   });
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const name = this.courseName();
+      return name ? [{ label: name }] : [];
+    });
     // With a single course there is nothing to choose: go straight to its ranking.
     effect(() => {
       const [only, ...rest] = this.choices();

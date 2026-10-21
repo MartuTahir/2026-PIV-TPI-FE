@@ -11,7 +11,6 @@ import {
 import { Router } from '@angular/router';
 
 import {
-  GenericBreadcrumb,
   GenericEmptyState,
   GenericSearchField,
   GenericSegmented,
@@ -49,7 +48,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   selector: 'app-student-courses',
   standalone: true,
   imports: [
-    GenericBreadcrumb,
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
@@ -62,14 +60,6 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     TPipe,
   ],
   template: `
-    <generic-breadcrumb
-      [items]="trail()"
-      [showHome]="true"
-      [homeLabel]="'courses.common.home' | t"
-      [navLabel]="'courses.common.breadcrumb' | t"
-      (homeClick)="goHome()"
-    />
-
     <div class="page-head">
       <div>
         <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
@@ -229,7 +219,6 @@ export class StudentCoursesComponent {
   readonly chatOpened = output<string>();
   /** The student opens a course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
-  readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');
@@ -260,11 +249,6 @@ export class StudentCoursesComponent {
       this.view.set(value);
     }
   }
-
-  readonly trail = computed(() => {
-    this.i18n.lang();
-    return [{ id: 'courses', label: this.i18n.t('courses.list.title') }];
-  });
 
   readonly sortOptions = computed(() => {
     this.i18n.lang();
@@ -302,9 +286,5 @@ export class StudentCoursesComponent {
     if (value === 'recent' || value === 'name') {
       this.sort.set(value);
     }
-  }
-
-  goHome(): void {
-    this.homeClicked.emit();
   }
 }

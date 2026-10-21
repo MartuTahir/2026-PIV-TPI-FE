@@ -11,12 +11,12 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { catchError, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBreadcrumb, GenericTable } from '@2026-p4-fe/ui';
+import { GenericTable } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -458,21 +458,6 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(root.textContent).not.toContain('Cuestionario');
   });
 
-  it('navigates only for the catalog breadcrumb item', async () => {
-    await respond();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const breadcrumb = fixture.debugElement.query(By.directive(GenericBreadcrumb))
-      .componentInstance as GenericBreadcrumb;
-    breadcrumb.itemClick.emit({ id: 'library', label: 'Biblioteca' });
-    breadcrumb.itemClick.emit({ id: 'unknown', label: 'Unknown' });
-    expect(navigate).not.toHaveBeenCalled();
-    root.querySelector<HTMLElement>('[aria-current="page"]')!.click();
-    expect(navigate).not.toHaveBeenCalled();
-    breadcrumb.itemClick.emit({ id: 'catalog', label: 'Catálogo' });
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
-  });
-
   it('renders every server row with no internal table pagination', async () => {
     const content = Array.from({ length: 9 }, (_, index) => ({
       ...challenge,
@@ -685,9 +670,12 @@ describe('ChallengeLibraryPageComponent', () => {
 
   it('registers a guarded lazy route before the challenge-id matcher', async () => {
     await respond();
-    const index = CHALLENGES_ROUTES.findIndex(route => route.path === 'library');
-    const route = CHALLENGES_ROUTES[index];
-    expect(index).toBeLessThan(CHALLENGES_ROUTES.findIndex(item => item.path === ':challengeId'));
+    // The screens hang from the "Desafíos" group, which keeps their order.
+    const siblings = CHALLENGES_ROUTES.find(item => item.children)?.children ?? [];
+    const index = siblings.findIndex(route => route.path === 'library');
+    const route = siblings[index];
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(index).toBeLessThan(siblings.findIndex(item => item.path === ':challengeId'));
     expect(route.canMatch).toHaveLength(1);
     expect(route.loadComponent).toBeDefined();
     expect(typeof route.title).toBe('function');

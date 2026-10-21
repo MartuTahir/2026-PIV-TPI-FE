@@ -9,7 +9,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -37,7 +36,6 @@ type InstructionState =
 @Component({
   selector: 'app-skill-catalog-page',
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -63,9 +61,6 @@ export class SkillCatalogPageComponent {
   readonly catalog = this.catalogApi.catalogResource(() => this.tag());
   readonly skills = computed(() =>
     [...(this.catalog.value() ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
-  );
-  readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=calibration`,
   );
 
   readonly instructions = signal<Readonly<Record<string, InstructionState>>>({});

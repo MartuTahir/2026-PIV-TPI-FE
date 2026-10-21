@@ -23,9 +23,14 @@ import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/pr
  * so the authoring pages never add weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
-  { path: 'attempts/:attemptId', component: PracticalAttemptPageComponent },
+  {
+    path: 'attempts/:attemptId',
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    component: PracticalAttemptPageComponent,
+  },
   {
     path: 'attempts/:intentoId/evidence',
+    title: () => inject(I18nPort).t('evidencePanel.summary.title'),
     canMatch: [permissionGuard('viewAttemptEvidence')],
     loadComponent: () =>
       import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
@@ -47,6 +52,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'edit/:challengeId',
+    title: () => inject(I18nPort).t('challengeForm.editTitle'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
     loadComponent: () =>
@@ -56,6 +62,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'setup/:challengeId',
+    title: () => inject(I18nPort).t('challengeForm.practical.title'),
     canMatch: [permissionGuard('authorChallenges')],
     // The files survive in the local draft, but an edited statement only lives in the page.
     canDeactivate: [unsavedChangesGuard],

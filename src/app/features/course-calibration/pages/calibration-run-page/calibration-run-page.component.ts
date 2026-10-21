@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -66,6 +65,7 @@ import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,
 } from '../../ui/score-review-modal/score-review-modal.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** A correction waiting to be published, with what the list shows of it. */
 export interface PendingCorrection extends ScoreCorrection {
@@ -87,7 +87,7 @@ export interface PendingCorrection extends ScoreCorrection {
 @Component({
   selector: 'app-calibration-run-page',
   imports: [
-    GenericBackLink,
+    BackLinkComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -203,6 +203,9 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   readonly backHref = computed(
     () => `/courses/${this.courseId() ?? ''}/settings/calibration/history`,
   );
+
+  /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
+  readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();

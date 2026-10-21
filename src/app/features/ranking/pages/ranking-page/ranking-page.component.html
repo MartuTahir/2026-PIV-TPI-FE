@@ -1041,7 +1041,9 @@
                   <td class="num" [title]="'ranking.page.metricTooltip.xp' | t">
                     @if (currentOrder() === 'SCORE') {
                       {{
-                        row.line.avgScore !== null ? row.line.avgScore : ('ranking.page.noScore' | t)
+                        row.line.avgScore !== null
+                          ? row.line.avgScore
+                          : ('ranking.page.noScore' | t)
                       }}
                     } @else {
                       {{ row.line.xp }}
