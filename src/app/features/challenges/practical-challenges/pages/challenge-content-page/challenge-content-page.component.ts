@@ -297,7 +297,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               <div class="add__field">
                 <label for="type">{{ 'contentPage.challengeType' | t }}</label>
                 <select id="type" formControlName="type">
-                  @for (option of typeOptions; track option) {
+                  @for (option of typeOptions(); track option) {
                     <option [value]="option">
                       {{ 'contentPage.type.' + option | t }}
                     </option>
@@ -982,9 +982,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
-   * Supported type options shown in the hand-off selector.
+   * Supported type options shown in the hand-off selector. Bug fixing is only offered for Java:
+   * its run against the original code is validated for Java tests only.
    */
-  readonly typeOptions = SUPPORTED_TYPES;
+  readonly typeOptions = computed(() =>
+    SUPPORTED_TYPES.filter(
+      type =>
+        this.selectedLanguage() === String(ProgrammingLanguage.Java) ||
+        type !== ChallengeType.BugFixing,
+    ),
+  );
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
@@ -1108,6 +1115,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     cohort: [''],
     language: [ProgrammingLanguage.Java as string, [Validators.required]],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
+  });
+
+  /** Language picked in the hand-off form; it decides which types are offered. */
+  private readonly selectedLanguage = toSignal(this.courseForm.controls.language.valueChanges, {
+    initialValue: this.courseForm.controls.language.value,
   });
 
   /**
@@ -1479,6 +1491,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.languageAppliedFor = id;
       this.courseForm.controls.language.setValue(language);
+    });
+
+    // A language that no longer offers the chosen type (bug fixing outside Java) falls back to
+    // algorithms, so the hand-off never submits a combination the selector does not show.
+    effect(() => {
+      const offered = this.typeOptions();
+      const type = this.courseForm.controls.type;
+      if (!offered.includes(type.value)) {
+        type.setValue(ChallengeType.AlgorithmsWithAutomaticTests);
+      }
     });
 
     // Uses the course, the course cohort and the challenge type carried by the

@@ -1162,6 +1162,29 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
+  it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    const typeValues = (): string[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
+      ).map(option => option.value);
+    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+
+    component.courseForm.controls.language.setValue('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(component.courseForm.controls.type.value).toBe(
+      ChallengeType.AlgorithmsWithAutomaticTests,
+    );
+
+    component.courseForm.controls.language.setValue('JAVA');
+    fixture.detectChanges();
+
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
+  });
+
   it('authors a bug hunting challenge with the answer key editor and saves a README with it', () => {
     serviceStub.challenge.hasValue = (): boolean => true;
     serviceStub.challenge.value = (): unknown => ({
