@@ -12,15 +12,12 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericIcon,
   GenericPageLoading,
   GenericText,
   GenericTabs,
@@ -65,6 +62,7 @@ import {
 import { EvidenceReviewSignalsComponent } from '../../ui/evidence-review-signals/evidence-review-signals.component';
 import { EvidenceChallengeInfoComponent } from '../evidence-challenge-info/evidence-challenge-info.component';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
+import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * The teacher evidence panel container (DSH-001, DSH-007). It resolves the panel
@@ -80,13 +78,11 @@ import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-i
     GenericTabs,
     EvidenceReviewSignalsComponent,
     EvidenceChallengeInfoComponent,
+    BackLinkComponent,
     GenericButton,
-    GenericButtonStyle,
-    RouterLink,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericIcon,
     GenericPageLoading,
     GenericText,
     TPipe,
@@ -97,17 +93,11 @@ import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-i
   ],
   template: `
     @if (cohortId() && studentId() && challengeId()) {
-      <a
-        genericButton
-        variant="ghost"
-        size="sm"
-        class="evidence-back"
-        [routerLink]="['/courses', cohortId(), 'grades']"
+      <app-back-link
+        [to]="['/courses', cohortId(), 'grades']"
         [queryParams]="{ studentId: studentId(), challengeId: challengeId() }"
-      >
-        <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
-        <span>{{ 'courses.grades.breakdown.backToStudent' | t }}</span>
-      </a>
+        [label]="'courses.grades.breakdown.backToStudent' | t"
+      />
     }
     <generic-page-loading
       [title]="'evidencePanel.loading' | t"

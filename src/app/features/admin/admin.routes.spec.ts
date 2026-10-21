@@ -10,6 +10,11 @@ import {
   provideRouter,
 } from '@angular/router';
 
+import {
+  SECTIONS,
+  SUB_SCREENS,
+  matchScreen,
+} from '../../core/layout/navigation/backoffice-catalog';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -60,6 +65,7 @@ const REAL_ROUTE_PATHS = [
   'llm/golden-set/rubric-templates/:id',
   'ai-consumption/timeseries',
   'ingestion',
+  'ingestion/:team',
   'audit',
   'reports/kpis',
   'reports/builder',
@@ -189,6 +195,29 @@ describe('ADMIN_ROUTES', () => {
       expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
     }
   });
+
+  // Screens whose last crumb is the name of something that only the page has loaded: the page adds
+  // it with `bindPageCrumbs`, after the section crumb the catalog gives.
+  const CRUMB_ADDED_BY_THE_PAGE: readonly string[] = ['ingestion/:team'];
+
+  // The overview ('') has no crumb on purpose: the top bar home shortcut already says it.
+  const SCREENS_NEEDING_A_CRUMB: readonly Route[] = [
+    ...ADMIN_ROUTES.filter(route => route !== BACKOFFICE_SHELL_ROUTE),
+    ...BACKOFFICE_ROUTES.filter(route => route.path !== ''),
+  ].filter(route => route.loadComponent);
+
+  for (const route of SCREENS_NEEDING_A_CRUMB) {
+    it(`gives "${route.path}" a breadcrumb: a route title, a Backoffice section or a sub-screen`, () => {
+      const url = `/admin/${route.path}`;
+      const covered =
+        route.title !== undefined ||
+        CRUMB_ADDED_BY_THE_PAGE.includes(route.path ?? '') ||
+        SECTIONS.some(section => section.route === url) ||
+        SUB_SCREENS.some(screen => matchScreen(url, screen.segments) !== null);
+
+      expect(covered).toBe(true);
+    });
+  }
 
   it('keeps "parameters/:key/history" before "parameters"', () => {
     const historyIndex = BACKOFFICE_ROUTES.findIndex(

@@ -1,22 +1,6 @@
 <section class="create-page">
-  <header class="page-header">
-    <!-- The breadcrumb already names the page, so the level-one heading is only for screen readers. -->
-    <generic-title [level]="1" class="tpi-sr-only">{{ pageTitleKey() | t }}</generic-title>
-    <!-- Below 820px the top bar has no room for the breadcrumb, so the page keeps it. -->
-    <div class="crumbs-inline">
-      <ng-container [ngTemplateOutlet]="crumbs" />
-    </div>
-  </header>
-  <!-- Shown in the top bar, which is empty at its start, so the page does not spend a row on it. -->
-  <ng-template #crumbs>
-    <div class="crumb-row">
-      <generic-breadcrumb
-        [items]="breadcrumbs()"
-        [navLabel]="'challengeLibrary.navigation' | t"
-        (itemClick)="$event.id === 'catalog' && requestCancel()"
-      />
-    </div>
-  </ng-template>
+  <!-- The top bar breadcrumb names the page, so the level-one heading is only for screen readers. -->
+  <generic-title [level]="1" class="tpi-sr-only">{{ pageTitleKey() | t }}</generic-title>
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
       <generic-empty-state

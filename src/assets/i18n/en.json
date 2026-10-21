@@ -2364,6 +2364,8 @@
     "more": "More",
     "secondaryNav": "More sections",
     "home": "TUP, go home",
+    "breadcrumb": "Breadcrumb",
+    "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
     "account": {
       "themeLightShort": "Light theme",
@@ -4055,7 +4057,6 @@
       "readOnlySubtitle": "You are viewing the storefront as a read-only teacher. Only the owner can publish or edit offers.",
       "closedSubtitle": "You are viewing the storefront of a finished course, read-only.",
       "heading": "Catalog",
-      "backToShowcases": "Storefronts",
       "publish": "Publish offer",
       "loadingOffers": "Loading offers...",
       "loadFailedTitle": "We could not load the catalog",
@@ -4375,8 +4376,6 @@
         "navButton": "Collective goals",
         "title": "Collective goals",
         "subtitle": "Group objectives where students collaborate by gathering coins.",
-        "backToCatalog": "Back to showcase management",
-        "backToGoals": "Back to goals",
         "create": "New goal",
         "createFirst": "Create the first goal",
         "loading": "Loading goals...",
@@ -4712,7 +4711,6 @@
           "noResultsTitle": "No goal matches",
           "noResultsDescription": "Try another search or clear the filters."
         },
-        "backToGoals": "Back to goals",
         "loading": "Loading goals...",
         "loadingDetail": "Loading the goal...",
         "loadFailedTitle": "We could not load the goals",
@@ -5339,7 +5337,6 @@
         "failed": "The bank could not save it. Import again to retry.",
         "unsupported": "Question type not supported by the bank."
       },
-      "back": "Back to your requests",
       "title": "Review generated questions",
       "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be imported into your bank.",
       "loading": "Loading the draft…",
@@ -5461,7 +5458,6 @@
         "type": "type",
         "difficulty": "difficulty"
       },
-      "back": "Back to the question bank",
       "title": "Generate questions with AI",
       "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
       "cohortsLoading": "Loading your courses…",
@@ -5905,7 +5901,6 @@
       "invitationSentTitle": "Invitation sent",
       "cancel": "Cancel",
       "closeLabel": "Close user creation",
-      "backToUsers": "Back to users",
       "fields": {
         "email": "Email",
         "emailPlaceholder": "name@frc.utn.edu.ar"
@@ -6444,6 +6439,7 @@
         "whitelist": "Access requests",
         "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
+        "iaGovernance": "AI alerts",
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
@@ -6464,6 +6460,7 @@
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Golden set cases",
+        "goldenSetGovernance": "Calibration governance",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -7689,7 +7686,6 @@
     "open": "Sales summary",
     "title": "Sales summary",
     "subtitle": "Coins spent and orders for the course in the chosen period.",
-    "back": "Back to management",
     "loading": "Loading sales summary...",
     "period": {
       "legend": "Period",
@@ -7777,7 +7773,19 @@
       "retry": "Retry",
       "emptyTitle": "You are not in any course yet",
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
-      "choose": "Pick a course to see its ranking."
+      "choose": "Pick a course to see its ranking.",
+      "viewRanking": "View ranking",
+      "studentsCount": "{{ count }} students",
+      "searchLabel": "Search courses",
+      "searchPlaceholder": "Filter by name or cohort...",
+      "sortLabel": "Sort by",
+      "showArchived": "Show archived courses",
+      "emptySearchTitle": "No matches found",
+      "emptySearchBody": "No courses found matching that criteria.",
+      "clearSearch": "Clear search",
+      "sortYearDesc": "Most recent year",
+      "sortName": "Name (A-Z)",
+      "noYear": "Other"
     },
     "page": {
       "title": "Ranking",
@@ -7878,7 +7886,60 @@
       "group": {
         "label": "Group",
         "all": "Whole course"
-      }
+      },
+      "view": {
+        "label": "View mode",
+        "cards": "Cards",
+        "list": "Table"
+      },
+      "filter": {
+        "searchPlaceholder": "Search student or file number...",
+        "searchLabel": "Search student",
+        "standingLabel": "Status",
+        "standingAll": "All statuses",
+        "standingPromo": "Promoted",
+        "standingRegular": "Regular",
+        "standingRisk": "At risk"
+      },
+      "emptyFiltered": {
+        "title": "No students found",
+        "description": "Try changing your search query or status filter.",
+        "clear": "Clear filters"
+      },
+      "topThree": {
+        "title": "Honor podium",
+        "first": "1st place · Gold",
+        "second": "2nd place · Silver",
+        "third": "3rd place · Bronze"
+      },
+      "card": {
+        "xp": "{{ xp }} XP",
+        "level": "Level {{ level }}",
+        "badges": "{{ count }} badges",
+        "mandatory": "{{ pct }}% mandatory",
+        "livesLost": "{{ count }} lost lives",
+        "fileNumber": "File {{ fileNumber }}",
+        "openDetail": "View detail",
+        "medalGold": "Gold medal",
+        "medalSilver": "Silver medal",
+        "medalBronze": "Bronze medal"
+      },
+      "promoRequirement": "Promotion requirement: Top 10% (P90), 100% mandatory items passed, and 0 lost lives.",
+      "personalProgress": "Your mandatory progress: {{ pct }}% completed",
+      "scopeFull": "Full ranking",
+      "scopeNearby": "My nearby peers",
+      "howPromoSummaryBlock": "Promotion rewards academic consistency: it requires placing in the top decile of XP (P90), passing all mandatory activities, and having 0 lost lives.",
+      "metricTooltip": {
+        "xp": "Experience points earned by completing activities and challenges.",
+        "mandatory": "Percentage of mandatory course activities completed.",
+        "lostLives": "Number of lives lost in challenges with limited attempts.",
+        "badges": "Special badges and achievements earned in the course.",
+        "level": "Level reached based on total experience points."
+      },
+      "zoneBadgePromo": "{{ count }} top performing students",
+      "zoneBadgeRisk": "⚠️ {{ count }} at risk",
+      "zoneBadgeRegular": "{{ count }} students",
+      "promoSummary": "Requirements to achieve promotion standing."
     },
     "detail": {
       "title": "Ranking detail",
@@ -7928,6 +7989,14 @@
         "ok": "Met",
         "pending": "Pending",
         "unknown": "No data"
+      }
+    },
+    "help": {
+      "promo": {
+        "title": "Promotion requirements",
+        "step1": "Be in the top XP decile of the course (P90 zone).",
+        "step2": "Have 100% of the assigned mandatory activities completed.",
+        "step3": "Have 0 lost lives in challenges with attempt limits."
       }
     }
   },
@@ -8935,7 +9004,10 @@
       "searchLabel": "Search subject",
       "searchPlaceholder": "Search subject...",
       "emptyTitle": "No subjects",
-      "emptyDescription": "No subjects match your search."
+      "emptyDescription": "No subjects match your search.",
+      "cardMode": {
+        "label": "Open courses in Adventure Mode"
+      }
     },
     "studentCard": {
       "currentCohort": "You are here",
@@ -9193,7 +9265,6 @@
       "setCodeError": "Couldn't save the invitation code."
     },
     "header": {
-      "backAria": "Back to the My Courses list",
       "assignAria": "Assign professors to this course",
       "assign": "Assign professors",
       "vitrinaAria": "Manage the course rewards showcase",
@@ -9728,7 +9799,6 @@
     },
     "sectionDetail": {
       "navAria": "Section navigation",
-      "back": "← Back to General",
       "roadmapAria": "Open this section in the 3D Roadmap",
       "roadmap": "View in 3D Roadmap",
       "loadingAria": "Loading section",
@@ -11146,7 +11216,6 @@
     "aiSettings": {
       "title": "Course AI",
       "intro": "API keys of this course and which model each AI function uses in it.",
-      "back": "Back to settings",
       "loading": "Loading the course…"
     },
     "grades": {
@@ -11485,7 +11554,6 @@
       },
       "caseEditor": {
         "addMessage": "Add message",
-        "back": "Back to the Golden Set",
         "content": "Message {{ position }}",
         "context": "Challenge context",
         "contextEmpty": "No context",
@@ -11667,7 +11735,6 @@
       },
       "title": "Evaluator calibration",
       "intro": "Before AI grades in this course, the evaluator is compared with scores given by teachers. It needs a published rubric and a published Golden Set; then it is calibrated and activated.",
-      "back": "Back to course settings",
       "readOnly": "You have read-only access: you can see the calibration but not change it.",
       "loading": "Loading the course calibration",
       "retry": "Retry",
@@ -11677,6 +11744,9 @@
       "creating": "Creating…",
       "settingsLink": "Evaluator calibration",
       "goFromEvaluator": "Go to the course calibration",
+      "aiStatusLink": "AI calibration status",
+      "aiAlertsLink": "AI alerts",
+      "aiLinksAria": "AI governance of the course",
       "tabs": {
         "calibration": "Calibration",
         "rubric": "Rubric",
@@ -12142,7 +12212,6 @@
         "link": "Rubric packs",
         "title": "Rubric packs",
         "intro": "A pack is a rubric with its own dimensions instead of the five institutional ones. It is published together with a Golden Set that scores every dimension.",
-        "back": "Back to the packs",
         "createTitle": "New pack",
         "create": "Create pack",
         "listTitle": "Course packs",
@@ -12272,6 +12341,9 @@
       "name": "Group name",
       "saving": "Saving...",
       "save": "Save changes"
+    },
+    "tabs": {
+      "ARCHIVED": "Archived"
     }
   },
   "attemptLaunch": {
@@ -13591,7 +13663,15 @@
     },
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
-    "pageHeading": "Roadmap unit"
+    "pageHeading": "Roadmap unit",
+    "cameraModes": {
+      "third": "3rd Person",
+      "first": "1st Person",
+      "free": "Free"
+    },
+    "cameraLabel": "Camera",
+    "castleBackWorlds": "Back to Archipelago",
+    "castleBackCourses": "Back to My Courses"
   },
   "roadmapLabels": {
     "biome": {
@@ -13814,8 +13894,12 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "courseOverviewSub": "Course structure and curriculum graph",
+    "collapsedUnitPill": "＋{{ n }} nodes (Collapsed)",
     "expandAll": "Expand all",
     "collapseAll": "Collapse all",
+    "cancelConnect": "Cancel connect mode",
+    "closePanel": "Close the panel",
     "mapOf": "Map of {{ name }}",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
@@ -13869,7 +13953,25 @@
     "edgeType": "Relationship type",
     "edgeLabel": "Label",
     "shortcuts": "Keyboard shortcuts",
-    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom"
+    "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom",
+    "viewPath": "Learning path",
+    "viewGraph": "Author graph",
+    "nextStepTitle": "Your next step",
+    "continueButton": "Continue",
+    "startActivity": "Start activity",
+    "statusLocked": "Locked",
+    "statusAvailable": "Available",
+    "statusInProgress": "In progress",
+    "statusCompleted": "Completed",
+    "requiresPrefix": "Requires:",
+    "emptyUnitNotice": "No nodes yet",
+    "emptyUnitStudent": "You haven't started this unit yet · Start",
+    "shortcutsButton": "Keyboard shortcuts",
+    "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
+    "legendMandatory": "Mandatory",
+    "legendRecommended": "Recommended",
+    "nodesBadgeLabel": "{{ n }} nodes",
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {
@@ -14696,7 +14798,6 @@
       "status": "Page {{ page }} of {{ total }}"
     },
     "editor": {
-      "backToBank": "Back to the question bank",
       "editTitle": "Edit question",
       "newTitle": "New question",
       "version": "v{{ number }} of {{ total }}",
@@ -14913,8 +15014,7 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading",
-    "back": "Challenge catalog"
+    "corrections": "Pending grading"
   },
   "desktopOnly": {
     "title": "A computer is required",
@@ -15928,7 +16028,6 @@
     "noun": "attempts",
     "loadingAttempts": "Loading student attempts...",
     "filterResultsAnnouncement": "{{ count }} attempts found",
-    "backToCatalog": "Back to catalog",
     "courseLabel": "Course",
     "challengeIdLabel": "Challenge ID",
     "filtersLabel": "Attempt filters and search",
@@ -16144,6 +16243,21 @@
       "noun": "alerts"
     }
   },
+  "breadcrumb": {
+    "profile": "Profile",
+    "attendanceQr": "QR code",
+    "attendanceHistory": "History",
+    "manage": "Manage",
+    "offer": "Offer",
+    "goal": "Goal",
+    "courseBuilder": "Course builder",
+    "badge": "Badge",
+    "whitelistRequest": "Request whitelist access",
+    "survey": "Answer survey",
+    "iaAlerts": "AI alerts",
+    "iaCalibration": "Course calibration",
+    "notificationTriggers": "Notification triggers"
+  },
   "surveys": {
     "header": {
       "institution": "National Technological University",
@@ -16235,5 +16349,9 @@
       "loadDescription": "We could not verify your pending academic evaluations. Please retry to confirm if you have required surveys.",
       "retry": "Retry check"
     }
+  },
+  "npcDialogue": {
+    "talkWith": "Talk with {{ name }}",
+    "close": "Esc ✕"
   }
 }

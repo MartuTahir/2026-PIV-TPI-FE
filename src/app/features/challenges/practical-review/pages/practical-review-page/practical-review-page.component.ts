@@ -58,6 +58,7 @@ import {
   CodeState,
   SubmittedCodeComponent,
 } from '../../ui/submitted-code/submitted-code.component';
+import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
@@ -84,6 +85,7 @@ const safeId = (value: string | null): string | null =>
   imports: [
     NgTemplateOutlet,
     GenericTabs,
+    BackLinkComponent,
     RouterLink,
     TPipe,
     GenericBadge,

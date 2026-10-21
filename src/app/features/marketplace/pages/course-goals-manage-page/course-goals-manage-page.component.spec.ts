@@ -141,7 +141,7 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(text()).toContain('Borrador de meta');
   });
 
-  it('names the back link after the showcase management it leads to (issue #11153)', async () => {
+  it('has no back link of its own: the breadcrumb goes up to the showcase management (issue #11153)', async () => {
     await renderAs('PROFESSOR');
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
@@ -151,9 +151,7 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    const back = element().querySelector<HTMLAnchorElement>('a.back');
-    expect(back?.textContent?.trim()).toBe('Volver a la gestión de la vitrina');
-    expect(back?.getAttribute('href')).toBe('/marketplace/manage/C1');
+    expect(element().querySelector('a.back')).toBeNull();
   });
 
   it('groups the thousands of the progress amounts in the list view (G11)', async () => {

@@ -152,6 +152,15 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'editGlobalConfig',
       },
       {
+        // Outside the Backoffice shell (it is also the professor's console): the prefix keeps the
+        // group lit on the calibration screen of a course.
+        id: 'ia-governance',
+        labelKey: `${NAV}.iaGovernance`,
+        route: '/admin/ia-governance/alerts',
+        match: '/admin/ia-governance',
+        capability: 'viewIaGovernanceAlerts',
+      },
+      {
         id: 'ingestion',
         labelKey: `${NAV}.ingestion`,
         route: '/admin/ingestion',
@@ -225,6 +234,21 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'llm', 'golden-set', 'cases'],
     sectionId: 'calibration',
     labelKey: 'admin.backoffice.screens.goldenSetCases',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'rubric-templates'],
+    sectionId: 'calibration',
+    labelKey: 'admin.rubricTemplates.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
+    sectionId: 'calibration',
+    labelKey: 'admin.rubricTemplates.editor.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'governance'],
+    sectionId: 'calibration',
+    labelKey: 'admin.backoffice.screens.goldenSetGovernance',
   },
   {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],
