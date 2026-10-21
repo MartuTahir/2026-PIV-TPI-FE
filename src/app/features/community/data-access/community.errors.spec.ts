@@ -181,6 +181,31 @@ describe('describeCommunityFailure', () => {
     );
   });
 
+  it('keys the moderator actions by cause', () => {
+    expect(describeCommunityFailure(apiError(409, 'conflict'), 'assign')).toBe(
+      'community.errors.assign.conflict',
+    );
+    expect(describeCommunityFailure(apiError(422, 'validation-failed'), 'assign')).toBe(
+      'community.errors.assign.invalid',
+    );
+    expect(describeCommunityFailure(apiError(404, 'not-found'), 'revoke')).toBe(
+      'community.errors.revoke.notFound',
+    );
+    expect(describeCommunityFailure(apiError(403, 'access-denied'), 'revoke')).toBe(
+      'community.errors.revoke.forbidden',
+    );
+  });
+
+  it('names the moderator fields a 422 reports', () => {
+    const student = apiError(422, 'validation-failed', { errors: [{ field: 'student_user_id' }] });
+    const expiry = apiError(422, 'validation-failed', { errors: [{ field: 'expires_at' }] });
+    const why = apiError(422, 'validation-failed', { errors: [{ field: 'revocation_reason' }] });
+
+    expect(describeCommunityFailure(student, 'assign')).toBe('community.errors.field.student');
+    expect(describeCommunityFailure(expiry, 'assign')).toBe('community.errors.field.expiresAt');
+    expect(describeCommunityFailure(why, 'revoke')).toBe('community.errors.field.revocationReason');
+  });
+
   it('describes a lost connection per action', () => {
     const offline = new HttpErrorResponse({ status: 0 });
 
