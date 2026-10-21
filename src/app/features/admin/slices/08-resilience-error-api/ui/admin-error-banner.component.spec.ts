@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
+import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { AdminNotification } from '../data-access/error-api.model';
 import { AdminErrorBannerComponent } from './admin-error-banner.component';
 
@@ -25,6 +26,7 @@ describe('AdminErrorBannerComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AdminErrorBannerComponent],
+      providers: [provideFakeI18n(spanishSubset('admin'))],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdminErrorBannerComponent);
@@ -94,6 +96,8 @@ describe('AdminErrorBannerComponent', () => {
     dismissButtons[1]?.click();
 
     expect(emittedIds).toEqual(['n-second']);
-    expect(dismissButtons[1]?.getAttribute('aria-label')).toBe('Descartar Conflict');
+    expect(dismissButtons[1]?.querySelector('button')?.getAttribute('aria-label')).toBe(
+      'Descartar Conflict',
+    );
   });
 });
