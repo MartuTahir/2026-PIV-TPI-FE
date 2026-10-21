@@ -124,7 +124,6 @@ sistema (fijas) y las que arma el profesor. El profesor dueño puede **crear**, 
   back (endpoint, baja lógica y por qué sobrevive la ya otorgada) está en
   `tpi-roadmap/docs/T-30-2-BAJA-INSIGNIA.md`.
 
-
 ## Estilos
 
 No hay Tailwind ni daisyUI: los componentes de la librería (`@2026-p4-fe/ui`: `generic-button`, `generic-badge`,
