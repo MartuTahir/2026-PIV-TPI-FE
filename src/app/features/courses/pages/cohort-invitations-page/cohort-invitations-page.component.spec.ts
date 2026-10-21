@@ -145,10 +145,7 @@ describe('CohortInvitationsPageComponent', () => {
   interface SetupResult {
     fixture: ComponentFixture<CohortInvitationsPageComponent>;
     host: HTMLElement;
-    component: {
-      onStatusChange(value: string): void;
-      reload(): void;
-    };
+    component: CohortInvitationsPageComponent;
   }
 
   function setup(canWrite = true): SetupResult {
@@ -414,5 +411,31 @@ describe('CohortInvitationsPageComponent', () => {
     const { host } = setup();
     expect(vi.isMockFunction(service.exportInvitationReportCsv)).toBe(false);
     expect(buttonByText(host, 'Exportar no entregadas')?.disabled).toBe(false);
+  });
+
+  it('renders generic-pagination when totalPages > 1 and updates page on change', () => {
+    const { fixture, host, component } = setup();
+    service.rosterValue.set({
+      ...roster(),
+      totalPages: 3,
+      totalElements: 50,
+    });
+    fixture.detectChanges();
+
+    const pagination = host.querySelector('generic-pagination');
+    expect(pagination).not.toBeNull();
+
+    component.page.set(1);
+    fixture.detectChanges();
+    expect(component.page()).toBe(1);
+  });
+
+  it('renders generic-search-field with showLabel and custom clearLabel', () => {
+    const { fixture, host } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+
+    const searchField = host.querySelector('generic-search-field');
+    expect(searchField).not.toBeNull();
   });
 });

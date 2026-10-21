@@ -81,9 +81,10 @@
 
   <div class="toolbar">
     <generic-search-field
+      [showLabel]="true"
       [label]="'cohort.invitations.search' | t"
       [placeholder]="'cohort.invitations.searchPlaceholder' | t"
-      [clearLabel]="'courses.list.searchClear' | t"
+      [clearLabel]="'cohort.invitations.searchClear' | t"
       [value]="search()"
       (valueChange)="onSearchChange($event)"
     />
@@ -144,18 +145,18 @@
         rowKey="id"
       >
         <ng-template genericTableCell="status" let-row>
-          <generic-badge [tone]="toneOf(row['id'])" appearance="solid" size="sm">
+          <generic-badge [tone]="$any(row['tone'])" appearance="solid" size="sm">
             {{ row['status'] }}
           </generic-badge>
         </ng-template>
         <ng-template genericTableCell="actions" let-row>
-          @if (canWrite() && canResendRow(row['id'])) {
+          @if (canWrite() && row['canResend']) {
             <generic-button
               variant="ghost"
               size="sm"
               [disabled]="isLoadingActions()"
-              [attr.aria-label]="'cohort.invitations.resendFor' | t: { email: row['email'] }"
-              (click)="resendById(row['id'])"
+              [ariaLabel]="'cohort.invitations.resendFor' | t: { email: row['email'] }"
+              (click)="resend(row)"
             >
               {{ 'cohort.invitations.resend' | t }}
             </generic-button>

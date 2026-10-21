@@ -242,7 +242,7 @@ export class CohortInvitationsPageComponent {
     ];
   });
 
-  /** Flat rows for the table; the full row is looked up by `id` for tones and resend. */
+  /** Flat rows for the table with presentation strings, status tone and resend permission. */
   readonly tableRows = computed<GenericTableRow[]>(() =>
     this.rows().map(row => ({
       id: row.entry.id,
@@ -251,10 +251,11 @@ export class CohortInvitationsPageComponent {
       email: row.email,
       sent: row.sentLabel,
       status: row.statusLabel,
+      tone: row.statusTone,
       kind: row.kindLabel,
       reason: row.reason,
       attempts: row.attempts,
-      actions: '',
+      canResend: row.canResend,
     })),
   );
 
@@ -290,24 +291,6 @@ export class CohortInvitationsPageComponent {
   onStatusChange(value: string): void {
     this.statusFilter.set(value as InvitationStatus | 'ALL');
     this.page.set(0);
-  }
-
-  /** Tone of the status badge of the row with this entry id. */
-  toneOf(entryId: unknown): ArcadeTone {
-    return this.rowById(entryId)?.statusTone ?? INVITATION_STATUS_TONES.NOT_INVITED;
-  }
-
-  canResendRow(entryId: unknown): boolean {
-    return this.rowById(entryId)?.canResend ?? false;
-  }
-
-  resendById(entryId: unknown): void {
-    const row = this.rowById(entryId);
-    if (row) this.resend(row);
-  }
-
-  private rowById(entryId: unknown): InvitationRow | undefined {
-    return this.rows().find(row => row.entry.id === entryId);
   }
 
   reload(): void {
@@ -358,14 +341,17 @@ export class CohortInvitationsPageComponent {
   }
 
   /** Replaces the link of one entry. */
-  resend(row: InvitationRow): void {
+  resend(row: GenericTableRow): void {
     const cohortId = this.effectiveCohortId();
-    if (!cohortId || !this.canWrite() || !row.canResend || this.isLoadingActions()) return;
+    const entryId = typeof row['id'] === 'string' ? row['id'] : String(row['id'] ?? '');
+    const email = typeof row['email'] === 'string' ? row['email'] : String(row['email'] ?? '');
+    const canResend = Boolean(row['canResend']);
+    if (!cohortId || !this.canWrite() || !canResend || this.isLoadingActions()) return;
 
     this.actionMessage.set(null);
     this.isLoadingActions.set(true);
     this.service
-      .resendInvitations(cohortId, [row.entry.id])
+      .resendInvitations(cohortId, [entryId])
       .pipe(finalize(() => this.isLoadingActions.set(false)))
       .subscribe({
         next: response => {
@@ -373,7 +359,7 @@ export class CohortInvitationsPageComponent {
             this.actionMessage.set({
               tone: 'green',
               title: this.i18n.t('cohort.invitations.actions.resendSuccessTitle'),
-              text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email: row.email }),
+              text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email }),
             });
           } else {
             const reason =
