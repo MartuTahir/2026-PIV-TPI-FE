@@ -233,6 +233,22 @@ const ME_TITLE: Record<Standing, string> = {
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
 
+/** One step of the podium: its real position, the row it shows and how many more share it. */
+interface PodiumStep {
+  position: number;
+  tier: 'gold' | 'silver' | 'bronze';
+  tone: 'gold' | 'secondary' | 'neutral';
+  label: string;
+  lead: Line;
+  others: number;
+}
+
+const PODIUM_STEPS: Pick<PodiumStep, 'position' | 'tier' | 'tone' | 'label'>[] = [
+  { position: 1, tier: 'gold', tone: 'gold', label: 'ranking.page.topThree.first' },
+  { position: 2, tier: 'silver', tone: 'secondary', label: 'ranking.page.topThree.second' },
+  { position: 3, tier: 'bronze', tone: 'neutral', label: 'ranking.page.topThree.third' },
+];
+
 export interface ZoneGroup {
   standing: Standing | 'none';
   zoneLabel: string;
@@ -886,11 +902,28 @@ export class RankingPageComponent {
     return [...list].sort((a, b) => compareLines(a, b, field, dir));
   });
 
-  /** Top 3 positions of the entire ranking (when viewing page 0 and no filters active). */
-  protected readonly topThree = computed<Line[]>(() => {
+  /**
+   * Podium of the first page without filters: one step per real position 1, 2 and 3, read from the
+   * whole course in position order (the zones would put a candidate ahead of a 1st that lost a
+   * life). Tied rows share their step, shown by the own row when it is one of them. A row that has
+   * not earned anything yet (0 XP, or no grade in grade mode) is not on the podium.
+   */
+  protected readonly podium = computed<PodiumStep[]>(() => {
     if (this.page() !== 0 || this.hasActiveFilters()) return [];
-    return this.filteredLines().slice(0, 3);
+    const byGrade = this.currentOrder() === 'SCORE';
+    const earned = this.lines().filter(l => (byGrade ? l.avgScore !== null : l.xp > 0));
+    return PODIUM_STEPS.flatMap(step => {
+      const tied = earned.filter(l => l.position === step.position);
+      if (tied.length === 0) return [];
+      const lead = tied.find(l => l.isMe) ?? tied[0];
+      return [{ ...step, lead, others: tied.length - 1 }];
+    });
   });
+
+  /** A student only opens the own detail: the others are anonymous and their row shows it all. */
+  protected canOpen(line: Line): boolean {
+    return this.staff() || line.isMe;
+  }
 
   /** Rows of the current page; `zone` is set on the first row of each run to draw its header. */
   protected readonly pageRows = computed(() => {

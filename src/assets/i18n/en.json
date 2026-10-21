@@ -7690,7 +7690,8 @@
         "title": "Honor podium",
         "first": "1st place · Gold",
         "second": "2nd place · Silver",
-        "third": "3rd place · Bronze"
+        "third": "3rd place · Bronze",
+        "shared": "+{{ count }} sharing this place"
       },
       "card": {
         "xp": "{{ xp }} XP",

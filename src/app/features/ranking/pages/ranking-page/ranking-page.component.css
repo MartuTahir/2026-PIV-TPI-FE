@@ -811,7 +811,9 @@
   flex-wrap: wrap;
 }
 
-.row-name-btn {
+/* An anonymous row of the student view is plain text, with the same look as the name button. */
+.row-name-btn,
+.row-name-text {
   padding: 0;
   font-size: var(--fs-body);
   font-weight: 600;
@@ -821,6 +823,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.podium-shared {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .row-filenumber {

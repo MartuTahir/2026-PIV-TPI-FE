@@ -54,14 +54,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     return fixture;
   }
 
-  it('draws the course, its sections and their nodes with prerequisite edges', async () => {
+  it('draws the sections and their nodes with prerequisite edges', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
 
     expect(component.store.courseCohortId()).toBe(COURSE_SEED_ID);
     const kinds = component.nodes().map(n => n.kind);
-    expect(kinds[0]).toBe('course');
-    expect(kinds).toContain('section');
+    expect(kinds[0]).toBe('section');
+    expect(kinds).not.toContain('course');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
   });
@@ -205,9 +205,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       .map(c => c.nodeOriginId);
     expect(incoming.sort()).toEqual([a, b].sort());
     expect(component.selectedActivity()?.prerequisiteMode).toBe('OR');
-    // Hierarchy links (one per section and node) + one line per prerequisite edge.
+    // One hierarchy link per node (to its section) + one line per prerequisite edge.
     expect(component.edges().length).toBe(
-      component.nodes().length - 1 + component.store.connections().length,
+      component.nodes().filter(n => n.kind === 'node').length +
+        component.store.connections().length,
     );
     expect(component.rulesNodeId()).toBeNull();
   });

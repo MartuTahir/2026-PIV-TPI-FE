@@ -528,148 +528,76 @@
       </generic-empty-state>
     } @else {
       @if (viewMode() === 'cards') {
-        <!-- Podium for top 3 positions when on first page with no filters -->
-        @if (topThree().length === 3) {
+        <!-- Podium of the real positions 1 to 3, on the first page with no filters. -->
+        @if (podium().length > 0) {
           <section class="podium-section" [attr.aria-label]="'ranking.page.topThree.title' | t">
             <h2 class="visually-hidden">{{ 'ranking.page.topThree.title' | t }}</h2>
             <div class="podium-compact-strip">
-              <!-- 1st place: Gold -->
-              <generic-card padding="md" class="podium-card gold" [class.me]="topThree()[0].isMe">
-                <div class="podium-card-content">
-                  <div class="podium-top-bar">
-                    <div class="podium-medal-tag">
-                      <generic-badge tone="gold" size="sm">
-                        {{ 'ranking.page.topThree.first' | t }}
-                      </generic-badge>
-                    </div>
-                    <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                      <strong class="podium-xp-num">{{ topThree()[0].xp }}</strong>
-                      <span class="podium-xp-unit">XP</span>
-                    </div>
-                  </div>
-                  <div class="podium-user-section">
-                    <generic-avatar
-                      size="lg"
-                      [src]="photoOf(topThree()[0])"
-                      [name]="topThree()[0].isMe ? ('ranking.page.you' | t) : topThree()[0].label"
-                    />
-                    <div class="podium-user-info">
-                      <h3 class="podium-name">
-                        {{ topThree()[0].isMe ? ('ranking.page.you' | t) : topThree()[0].label }}
-                      </h3>
-                      @if (topThree()[0].isMe) {
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.you' | t }}
+              @for (step of podium(); track step.position) {
+                <generic-card
+                  padding="md"
+                  class="podium-card"
+                  [class]="step.tier"
+                  [class.me]="step.lead.isMe"
+                >
+                  <div class="podium-card-content">
+                    <div class="podium-top-bar">
+                      <div class="podium-medal-tag">
+                        <generic-badge [tone]="step.tone" size="sm">
+                          {{ step.label | t }}
                         </generic-badge>
+                      </div>
+                      @if (currentOrder() === 'SCORE') {
+                        <div class="podium-xp-pill">
+                          <strong class="podium-xp-num">{{ step.lead.avgScore }}</strong>
+                          <span class="podium-xp-unit">{{ 'ranking.page.col.score' | t }}</span>
+                        </div>
+                      } @else {
+                        <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
+                          <strong class="podium-xp-num">{{ step.lead.xp }}</strong>
+                          <span class="podium-xp-unit">XP</span>
+                        </div>
                       }
                     </div>
-                  </div>
-                  <div class="podium-card-footer">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="primary"
-                      size="sm"
-                      class="podium-action-btn"
-                      (click)="openDetail(topThree()[0])"
-                    >
-                      {{ 'ranking.page.card.openDetail' | t }}
-                    </button>
-                  </div>
-                </div>
-              </generic-card>
-
-              <!-- 2nd place: Silver -->
-              <generic-card padding="md" class="podium-card silver" [class.me]="topThree()[1].isMe">
-                <div class="podium-card-content">
-                  <div class="podium-top-bar">
-                    <div class="podium-medal-tag">
-                      <generic-badge tone="secondary" size="sm">
-                        {{ 'ranking.page.topThree.second' | t }}
-                      </generic-badge>
+                    <div class="podium-user-section">
+                      <generic-avatar
+                        size="lg"
+                        [src]="photoOf(step.lead)"
+                        [name]="step.lead.isMe ? ('ranking.page.you' | t) : step.lead.label"
+                      />
+                      <div class="podium-user-info">
+                        <h3 class="podium-name">
+                          {{ step.lead.isMe ? ('ranking.page.you' | t) : step.lead.label }}
+                        </h3>
+                        @if (step.lead.isMe) {
+                          <generic-badge tone="primary" size="sm">
+                            {{ 'ranking.page.you' | t }}
+                          </generic-badge>
+                        }
+                        @if (step.others > 0) {
+                          <span class="podium-shared">
+                            {{ 'ranking.page.topThree.shared' | t: { count: step.others } }}
+                          </span>
+                        }
+                      </div>
                     </div>
-                    <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                      <strong class="podium-xp-num">{{ topThree()[1].xp }}</strong>
-                      <span class="podium-xp-unit">XP</span>
-                    </div>
+                    @if (canOpen(step.lead)) {
+                      <div class="podium-card-footer">
+                        <button
+                          type="button"
+                          genericButton
+                          variant="primary"
+                          size="sm"
+                          class="podium-action-btn"
+                          (click)="openDetail(step.lead)"
+                        >
+                          {{ 'ranking.page.card.openDetail' | t }}
+                        </button>
+                      </div>
+                    }
                   </div>
-                  <div class="podium-user-section">
-                    <generic-avatar
-                      size="lg"
-                      [src]="photoOf(topThree()[1])"
-                      [name]="topThree()[1].isMe ? ('ranking.page.you' | t) : topThree()[1].label"
-                    />
-                    <div class="podium-user-info">
-                      <h3 class="podium-name">
-                        {{ topThree()[1].isMe ? ('ranking.page.you' | t) : topThree()[1].label }}
-                      </h3>
-                      @if (topThree()[1].isMe) {
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.you' | t }}
-                        </generic-badge>
-                      }
-                    </div>
-                  </div>
-                  <div class="podium-card-footer">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      class="podium-action-btn"
-                      (click)="openDetail(topThree()[1])"
-                    >
-                      {{ 'ranking.page.card.openDetail' | t }}
-                    </button>
-                  </div>
-                </div>
-              </generic-card>
-
-              <!-- 3rd place: Bronze -->
-              <generic-card padding="md" class="podium-card bronze" [class.me]="topThree()[2].isMe">
-                <div class="podium-card-content">
-                  <div class="podium-top-bar">
-                    <div class="podium-medal-tag">
-                      <generic-badge tone="neutral" size="sm">
-                        {{ 'ranking.page.topThree.third' | t }}
-                      </generic-badge>
-                    </div>
-                    <div class="podium-xp-pill" [title]="'ranking.page.metricTooltip.xp' | t">
-                      <strong class="podium-xp-num">{{ topThree()[2].xp }}</strong>
-                      <span class="podium-xp-unit">XP</span>
-                    </div>
-                  </div>
-                  <div class="podium-user-section">
-                    <generic-avatar
-                      size="lg"
-                      [src]="photoOf(topThree()[2])"
-                      [name]="topThree()[2].isMe ? ('ranking.page.you' | t) : topThree()[2].label"
-                    />
-                    <div class="podium-user-info">
-                      <h3 class="podium-name">
-                        {{ topThree()[2].isMe ? ('ranking.page.you' | t) : topThree()[2].label }}
-                      </h3>
-                      @if (topThree()[2].isMe) {
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.you' | t }}
-                        </generic-badge>
-                      }
-                    </div>
-                  </div>
-                  <div class="podium-card-footer">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      class="podium-action-btn"
-                      (click)="openDetail(topThree()[2])"
-                    >
-                      {{ 'ranking.page.card.openDetail' | t }}
-                    </button>
-                  </div>
-                </div>
-              </generic-card>
+                </generic-card>
+              }
             </div>
           </section>
         }
@@ -750,24 +678,28 @@
                       />
                       <div class="row-identity">
                         <div class="row-name-line">
-                          <button
-                            type="button"
-                            genericButton
-                            variant="link"
-                            class="row-name-btn"
-                            [attr.aria-label]="
-                              'ranking.detail.open'
-                                | t
-                                  : {
-                                      name: row.line.isMe
-                                        ? ('ranking.page.you' | t)
-                                        : row.line.label,
-                                    }
-                            "
-                            (click)="openDetail(row.line)"
-                          >
-                            {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
-                          </button>
+                          @if (canOpen(row.line)) {
+                            <button
+                              type="button"
+                              genericButton
+                              variant="link"
+                              class="row-name-btn"
+                              [attr.aria-label]="
+                                'ranking.detail.open'
+                                  | t
+                                    : {
+                                        name: row.line.isMe
+                                          ? ('ranking.page.you' | t)
+                                          : row.line.label,
+                                      }
+                              "
+                              (click)="openDetail(row.line)"
+                            >
+                              {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
+                            </button>
+                          } @else {
+                            <span class="row-name-text">{{ row.line.label }}</span>
+                          }
                           @if (row.line.isMe) {
                             <generic-badge tone="primary" size="sm">
                               {{ 'ranking.page.you' | t }}
@@ -829,21 +761,30 @@
                           <strong class="metric-val">{{ row.line.mandatoryPct }}%</strong>
                         </span>
                       }
-                      <div class="row-xp" [title]="'ranking.page.metricTooltip.xp' | t">
-                        <strong class="row-xp-val">{{ row.line.xp }}</strong>
-                        <span class="row-xp-label">XP</span>
-                      </div>
+                      @if (currentOrder() === 'SCORE') {
+                        <div class="row-xp">
+                          <strong class="row-xp-val">{{ row.line.avgScore ?? '—' }}</strong>
+                          <span class="row-xp-label">{{ 'ranking.page.col.score' | t }}</span>
+                        </div>
+                      } @else {
+                        <div class="row-xp" [title]="'ranking.page.metricTooltip.xp' | t">
+                          <strong class="row-xp-val">{{ row.line.xp }}</strong>
+                          <span class="row-xp-label">XP</span>
+                        </div>
+                      }
                     </div>
 
                     <div class="row-actions">
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        class="row-detail-btn"
-                        (click)="openDetail(row.line)"
-                      >
-                        {{ 'ranking.page.card.openDetail' | t }}
-                      </generic-button>
+                      @if (canOpen(row.line)) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          class="row-detail-btn"
+                          (click)="openDetail(row.line)"
+                        >
+                          {{ 'ranking.page.card.openDetail' | t }}
+                        </generic-button>
+                      }
                     </div>
                   </li>
                 }
@@ -1011,23 +952,29 @@
                         [name]="row.line.isMe ? ('ranking.page.you' | t) : row.line.label"
                       />
                       <span class="who-text">
-                        <!-- Opens the row detail (RF-RNK-07) in the side drawer. -->
-                        <button
-                          type="button"
-                          genericButton
-                          variant="link"
-                          class="who-open"
-                          [attr.aria-label]="
-                            'ranking.detail.open'
-                              | t
-                                : {
-                                    name: row.line.isMe ? ('ranking.page.you' | t) : row.line.label,
-                                  }
-                          "
-                          (click)="openDetail(row.line)"
-                        >
-                          {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
-                        </button>
+                        <!-- Opens the row detail (RF-RNK-07) in the side drawer; a student, only the own. -->
+                        @if (canOpen(row.line)) {
+                          <button
+                            type="button"
+                            genericButton
+                            variant="link"
+                            class="who-open"
+                            [attr.aria-label]="
+                              'ranking.detail.open'
+                                | t
+                                  : {
+                                      name: row.line.isMe
+                                        ? ('ranking.page.you' | t)
+                                        : row.line.label,
+                                    }
+                            "
+                            (click)="openDetail(row.line)"
+                          >
+                            {{ row.line.isMe ? ('ranking.page.you' | t) : row.line.label }}
+                          </button>
+                        } @else {
+                          <span class="who-name">{{ row.line.label }}</span>
+                        }
                         @if (row.line.tiebreakKey; as key) {
                           <span class="tiebreak">{{ key | t }}</span>
                         }

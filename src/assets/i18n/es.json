@@ -7690,7 +7690,8 @@
         "title": "Podio de honor",
         "first": "1.º puesto · Oro",
         "second": "2.º puesto · Plata",
-        "third": "3.º puesto · Bronce"
+        "third": "3.º puesto · Bronce",
+        "shared": "+{{ count }} con el mismo puesto"
       },
       "card": {
         "xp": "{{ xp }} XP",

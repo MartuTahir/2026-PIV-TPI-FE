@@ -343,6 +343,70 @@ describe('RankingPageComponent', () => {
       others.forEach((r, i) => expect(r.textContent).toContain(aliases[i]));
     });
 
+    it('lets a student open only the own detail, in the table', () => {
+      const me = row(2);
+      const el = student({ me, list: [anon(1), me, anon(3)] });
+      const cells = [...el.querySelectorAll('tbody tr:not(.zone) td:nth-child(2)')];
+
+      expect(cells[0].querySelector('button')).toBeNull();
+      expect(cells[0].querySelector('.who-name')?.textContent).toContain(
+        anonymousAlias('c-1', 1, 'es')!,
+      );
+      expect(cells[1].querySelector('button.who-open')).not.toBeNull();
+    });
+
+    describe('in the cards view', () => {
+      beforeEach(() => localStorage.setItem('tpi.view.ranking.list', 'cards'));
+
+      const stepLabels = (el: HTMLElement): string[] =>
+        [...el.querySelectorAll('.podium-card .podium-medal-tag')].map(
+          tag => tag.textContent?.trim() ?? '',
+        );
+
+      it('lets a student open only the own detail', () => {
+        const me = row(2);
+        const el = student({ me, list: [anon(1), me, anon(3)] });
+        const rows = [...el.querySelectorAll('.leaderboard-row')];
+
+        expect(rows[0].querySelector('.row-detail-btn')).toBeNull();
+        expect(rows[0].querySelector('.row-name-btn')).toBeNull();
+        expect(rows[1].querySelector('.row-detail-btn')).not.toBeNull();
+      });
+
+      it('puts each tied row on the same step, led by the own row when it is one of them', () => {
+        const me = row(3, { xpTotal: 100 });
+        const tied = (): RankingAnonRow => anon(3, { xpTotal: 100, tiebreak: 'shared' });
+        const el = student({
+          me,
+          list: [anon(1, { xpTotal: 500 }), anon(2, { xpTotal: 300 }), tied(), me, tied()],
+        });
+        const cards = [...el.querySelectorAll('.podium-card')];
+
+        expect(stepLabels(el)).toEqual([
+          '1.º puesto · Oro',
+          '2.º puesto · Plata',
+          '3.º puesto · Bronce',
+        ]);
+        expect(cards[2].querySelector('.podium-name')?.textContent).toContain('Vos');
+        expect(cards[2].querySelector('.podium-shared')?.textContent).toContain(
+          '+2 con el mismo puesto',
+        );
+        // Only the own step opens a detail: the others are anonymous.
+        expect(cards[0].querySelector('.podium-action-btn')).toBeNull();
+        expect(cards[2].querySelector('.podium-action-btn')).not.toBeNull();
+      });
+
+      it('leaves off the podium whoever has not earned XP yet', () => {
+        const me = row(1, { xpTotal: 400 });
+        const el = student({
+          me,
+          list: [me, anon(2, { xpTotal: 300 }), anon(3, { xpTotal: 0 }), anon(3, { xpTotal: 0 })],
+        });
+
+        expect(stepLabels(el)).toEqual(['1.º puesto · Oro', '2.º puesto · Plata']);
+      });
+    });
+
     it('tells the XP missing to enter the promotion zone, or that the tiebreak decides', () => {
       const cutoff = anon(3, { xpTotal: 900, zone: 'p90' });
       const behind = row(6, { xpTotal: 750 });
@@ -371,6 +435,19 @@ describe('RankingPageComponent', () => {
       });
       expect(el.textContent).not.toContain('para entrar a la zona de promoción');
     });
+  });
+
+  it('crowns the real first place on the podium, even outside the promotion zone', () => {
+    localStorage.setItem('tpi.view.ranking.list', 'cards');
+    // The 1st lost a life, so the 2nd is the only promotion candidate and its zone goes first.
+    const rows = [row(1, { zone: 'p90', lostLives: 1 }), row(2, { zone: 'p90' }), row(3)];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+    const names = [...el.querySelectorAll('.podium-card .podium-name')].map(n =>
+      n.textContent?.trim(),
+    );
+
+    expect(names).toEqual(['Ana N1', 'Ana N2', 'Ana N3']);
+    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(3);
   });
 
   it('keeps the search and the state filter for staff', () => {
