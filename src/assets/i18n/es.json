@@ -16742,6 +16742,12 @@
         "step1": "Corre tu configuración contra la solución modelo, sin guardar nada ni afectar notas.",
         "step2": "Es asincrónica: puede tardar hasta un minuto y hay un límite de pruebas por hora en cada desafío.",
         "step3": "Para publicar, la prueba tiene que dar 100/100 con la configuración actual."
+      },
+      "target": {
+        "title": "Destino de ejecución",
+        "step1": "Es el CI donde se corren las pruebas de este desafío: Jenkins o GitHub Actions.",
+        "step2": "Si no elegís uno, se usa el destino por defecto.",
+        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo."
       }
     },
     "timeout": "Límite de tiempo",
@@ -16954,6 +16960,17 @@
       "discardMessage": "Se vuelven a poner el perfil y los límites que tenías antes de abrir esta sección.",
       "discard": "Descartar",
       "keepEditing": "Seguir editando"
+    },
+    "target": {
+      "label": "Destino de ejecución",
+      "defaultOption": "Por defecto ({{ name }})",
+      "summaryDefault": "Por defecto: {{ name }}",
+      "kind": {
+        "JENKINS": "Jenkins",
+        "GITHUB_ACTIONS": "GitHub Actions"
+      },
+      "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
+      "saveFailed": "No se pudo guardar el destino. Probá de nuevo."
     }
   },
   "studentAttempts": {

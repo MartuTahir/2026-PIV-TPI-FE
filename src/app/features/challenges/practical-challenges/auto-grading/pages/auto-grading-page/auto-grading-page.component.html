@@ -94,6 +94,17 @@
               </p>
               <app-validation-errors [errors]="executionErrors().memoryMb" />
             </div>
+            @if (targetSummary(); as summary) {
+              <div class="auto-grading-summary-item">
+                <div class="title-row">
+                  <span class="auto-grading-summary-term">
+                    {{ 'autoGrading.target.label' | t }}
+                  </span>
+                  <app-help-hint [topic]="help.target" />
+                </div>
+                <p class="auto-grading-summary-value">{{ summary }}</p>
+              </div>
+            }
           </div>
           <div class="auto-grading-summary-actions">
             <generic-button variant="secondary" (click)="yamlDrawerOpen.set(true)">
@@ -134,6 +145,11 @@
               [profileServerError]="executionErrorTexts().profile"
               [timeoutServerError]="executionErrorTexts().timeoutSec"
               [memoryServerError]="executionErrorTexts().memoryMb"
+              [targetOptions]="targetOptions()"
+              [selectedTarget]="draftTarget()"
+              [targetLockedReason]="targetLockedReason()"
+              [targetError]="targetError()"
+              (targetChange)="onTargetChange($event)"
               (profileChange)="onProfileChange($event)"
               (timeoutChange)="onTimeoutChange($event)"
               (memoryChange)="onMemoryChange($event)"

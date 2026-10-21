@@ -7,7 +7,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * travel in the bundle.
  */
 export const AUTO_GRADING_HELP_TOPICS: Readonly<
-  Record<'profile' | 'limits' | 'dryRun', HelpTopic>
+  Record<'profile' | 'limits' | 'target' | 'dryRun', HelpTopic>
 > = {
   profile: {
     id: 'profile',
@@ -18,6 +18,15 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<
     id: 'limits',
     titleKey: 'autoGrading.help.limits.title',
     stepKeys: ['autoGrading.help.limits.step1', 'autoGrading.help.limits.step2'],
+  },
+  target: {
+    id: 'target',
+    titleKey: 'autoGrading.help.target.title',
+    stepKeys: [
+      'autoGrading.help.target.step1',
+      'autoGrading.help.target.step2',
+      'autoGrading.help.target.step3',
+    ],
   },
   dryRun: {
     id: 'dryRun',

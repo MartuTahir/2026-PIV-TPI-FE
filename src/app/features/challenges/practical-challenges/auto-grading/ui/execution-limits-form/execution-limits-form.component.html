@@ -43,4 +43,17 @@
       }
     </div>
   }
+
+  @if (targetOptions().length > 0) {
+    <generic-select
+      data-testid="target-select"
+      [options]="targetOptions()"
+      [value]="selectedTarget()"
+      [label]="'autoGrading.target.label' | t"
+      [hint]="targetLockedReason()"
+      [error]="targetError()"
+      [disabled]="disabled() || targetLockedReason() !== ''"
+      (valueChange)="targetChange.emit($event)"
+    />
+  }
 </form>

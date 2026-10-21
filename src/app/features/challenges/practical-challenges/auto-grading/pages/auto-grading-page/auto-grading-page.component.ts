@@ -17,6 +17,7 @@ import {
   GenericDrawer,
   GenericEditView,
   GenericEmptyState,
+  GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -48,6 +49,11 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { TestsScope } from '../../data-access/execution-target/execution-target.models';
+import {
+  DEFAULT_TARGET_VALUE,
+  ExecutionTargetStore,
+} from '../../data-access/execution-target/execution-target.store';
 import { PublishState } from '../../data-access/publish-state';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
@@ -56,6 +62,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
 
 /** Profile and limits of the form at the moment it was opened. */
 interface LimitsSnapshot {
+  readonly target: string;
   readonly profileId: string | null;
   readonly timeoutSec: number | null;
   readonly memoryMb: number | null;
@@ -87,12 +94,14 @@ interface LimitsSnapshot {
     TPipe,
     ValidationErrorsComponent,
   ],
+  providers: [ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auto-grading-page.component.html',
   styleUrl: './auto-grading-page.component.css',
 })
 export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly store = inject(AutoGradingStore);
+  readonly executionTarget = inject(ExecutionTargetStore);
   private readonly i18n = inject(I18nPort);
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
@@ -113,6 +122,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
   /** Outcome of the last publish, which the authoring page owns and writes back. */
   readonly publishState = input<PublishState>('idle');
+  /** Repository and path of the tests of the challenge; without it there is no target to pick. */
+  readonly testsScope = input<TestsScope | null>(null);
   readonly gradingYamlChange = output<string>();
   /** Asks the authoring page to publish the correction, once a full-score dry-run unlocked it. */
   readonly publish = output<void>();
@@ -120,6 +131,52 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly patchError = signal(false);
   /** Values of the limits form when it was opened; `null` while the form is closed. */
   private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
+  /** Target chosen in the form, saved with the rest when the teacher presses Guardar. */
+  readonly draftTarget = signal(DEFAULT_TARGET_VALUE);
+  /** Targets of the select: the default one first, then every active target. */
+  readonly targetOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const targets = this.executionTarget.availableTargets();
+    if (targets.length === 0) {
+      return [];
+    }
+    const defaultTarget = this.executionTarget.defaultTarget();
+    return [
+      {
+        value: DEFAULT_TARGET_VALUE,
+        label: this.i18n.t('autoGrading.target.defaultOption', { name: defaultTarget?.name ?? '' }),
+      },
+      ...targets.map(target => ({
+        value: String(target.id),
+        label: `${target.name} · ${this.i18n.t(`autoGrading.target.kind.${target.kind}`)}`,
+      })),
+    ];
+  });
+  /** Name of the target jobs go to now, for the summary; null until the assignment is loaded. */
+  readonly targetSummary = computed(() => {
+    this.i18n.lang();
+    const effective = this.executionTarget.effectiveTarget();
+    if (effective === null) {
+      return null;
+    }
+    const assigned = this.executionTarget.assignedValue() !== DEFAULT_TARGET_VALUE;
+    return assigned
+      ? effective.name
+      : this.i18n.t('autoGrading.target.summaryDefault', { name: effective.name });
+  });
+  readonly targetLockedReason = computed(() =>
+    this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
+  );
+  readonly targetError = computed(() => {
+    switch (this.executionTarget.saveStatus()) {
+      case 'failed':
+        return this.i18n.t('autoGrading.target.saveFailed');
+      case 'locked':
+        return this.i18n.t('autoGrading.target.locked');
+      default:
+        return '';
+    }
+  });
   readonly editingLimits = computed(() => this.limitsSnapshot() !== null);
   /** Whether the profile or a limit differs from what it was when the form was opened. */
   readonly limitsDirty = computed(() => {
@@ -128,7 +185,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       snapshot !== null &&
       (snapshot.profileId !== this.store.selectedProfileId() ||
         snapshot.timeoutSec !== this.store.timeoutSec() ||
-        snapshot.memoryMb !== this.store.memoryMb())
+        snapshot.memoryMb !== this.store.memoryMb() ||
+        snapshot.target !== this.draftTarget())
     );
   });
   readonly yamlDrawerOpen = signal(false);
@@ -210,6 +268,13 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       const cards = this.store.cards();
       untracked(() => this.emitCards(cards));
     });
+
+    effect(() => {
+      const scope = this.testsScope();
+      untracked(() =>
+        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
+      );
+    });
   }
 
   ngOnDestroy(): void {
@@ -219,7 +284,9 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Opens the limits form below the summary, remembering the values Cancel puts back. */
   openLimitsEditor(): void {
+    this.draftTarget.set(this.executionTarget.assignedValue());
     this.limitsSnapshot.set({
+      target: this.draftTarget(),
       profileId: this.store.selectedProfileId(),
       timeoutSec: this.store.timeoutSec(),
       memoryMb: this.store.memoryMb(),
@@ -231,13 +298,37 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     const snapshot = this.limitsSnapshot();
     if (snapshot !== null) {
       this.restoreLimits(snapshot);
+      this.draftTarget.set(snapshot.target);
     }
     this.limitsSnapshot.set(null);
   }
 
-  /** Closes the form: the changes were already applied to the configuration as they were made. */
+  /** Records the chosen target the teacher picked in the form. */
+  onTargetChange(value: string): void {
+    this.draftTarget.set(value);
+  }
+
+  /**
+   * Closes the form. The profile and the limits were already applied to the configuration as they
+   * were made; the target is the only part saved now, and the form stays open if that fails.
+   */
   saveLimitsEditing(): void {
-    this.limitsSnapshot.set(null);
+    const scope = this.testsScope();
+    const snapshot = this.limitsSnapshot();
+    if (scope === null || snapshot === null || snapshot.target === this.draftTarget()) {
+      this.limitsSnapshot.set(null);
+      return;
+    }
+    const target = this.draftTarget();
+    this.executionTarget.assign(
+      scope,
+      target === DEFAULT_TARGET_VALUE ? null : Number(target),
+      saved => {
+        if (saved) {
+          this.limitsSnapshot.set(null);
+        }
+      },
+    );
   }
 
   onProfileChange(profileId: string): void {

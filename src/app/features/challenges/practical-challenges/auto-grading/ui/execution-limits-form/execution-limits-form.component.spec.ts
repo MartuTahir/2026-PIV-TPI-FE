@@ -53,6 +53,7 @@ describe('ExecutionLimitsFormComponent', () => {
           'autoGrading.memory': 'Límite de memoria',
           'autoGrading.memoryUnit': '{{ n }} MB',
           'autoGrading.validation.profileRequired': 'Debe seleccionar un perfil',
+          'autoGrading.target.label': 'Destino de ejecución',
         }),
       ],
     });
@@ -392,6 +393,53 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(component.executionForm.profileId().disabled()).toBe(true);
       expect(component.executionForm.timeoutSec().disabled()).toBe(true);
       expect(component.executionForm.memoryMb().disabled()).toBe(true);
+    });
+  });
+
+  describe('execution target', () => {
+    const TARGETS = [
+      { value: '', label: 'Por defecto (Jenkins UTN)' },
+      { value: '2', label: 'Actions org · GitHub Actions' },
+    ];
+    const select = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-select"]');
+
+    it('hidesTheFieldUntilThereAreTargets', () => {
+      fixture.detectChanges();
+
+      expect(select()).toBeNull();
+    });
+
+    it('showsTheTargetsAndEmitsTheChoice', () => {
+      let chosen: string | null = null;
+      component.targetChange.subscribe(value => (chosen = value));
+      fixture.componentRef.setInput('targetOptions', TARGETS);
+      fixture.componentRef.setInput('selectedTarget', '');
+      fixture.detectChanges();
+
+      expect(select()?.textContent).toContain('Por defecto (Jenkins UTN)');
+      const field = select()?.querySelector('select');
+      field!.value = '2';
+      field!.dispatchEvent(new Event('change'));
+
+      expect(chosen).toBe('2');
+    });
+
+    it('explainsWhyTheTargetCannotChangeWhenItIsLocked', () => {
+      fixture.componentRef.setInput('targetOptions', TARGETS);
+      fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
+      fixture.detectChanges();
+
+      expect(select()?.textContent).toContain('Ya hay entregas de alumnos.');
+      expect(select()?.querySelector('select')?.disabled).toBe(true);
+    });
+
+    it('showsTheErrorOfAFailedAssignment', () => {
+      fixture.componentRef.setInput('targetOptions', TARGETS);
+      fixture.componentRef.setInput('targetError', 'No se pudo guardar el destino.');
+      fixture.detectChanges();
+
+      expect(select()?.textContent).toContain('No se pudo guardar el destino.');
     });
   });
 });

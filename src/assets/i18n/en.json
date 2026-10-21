@@ -16742,6 +16742,12 @@
         "step1": "It runs your configuration against the model solution, without saving anything or affecting grades.",
         "step2": "It is asynchronous: it can take up to a minute, and each challenge has a limit of tries per hour.",
         "step3": "To publish, the try must score 100/100 with the current configuration."
+      },
+      "target": {
+        "title": "Execution target",
+        "step1": "It is the CI where the tests of this challenge run: Jenkins or GitHub Actions.",
+        "step2": "If you do not choose one, the default target is used.",
+        "step3": "It can change until real student submissions exist; after that it is fixed."
       }
     },
     "timeout": "Time limit",
@@ -16954,6 +16960,17 @@
       "discardMessage": "The profile and the limits go back to what they were before you opened this section.",
       "discard": "Discard",
       "keepEditing": "Keep editing"
+    },
+    "target": {
+      "label": "Execution target",
+      "defaultOption": "Default ({{ name }})",
+      "summaryDefault": "Default: {{ name }}",
+      "kind": {
+        "JENKINS": "Jenkins",
+        "GITHUB_ACTIONS": "GitHub Actions"
+      },
+      "locked": "There are already student submissions: the target cannot change.",
+      "saveFailed": "The target could not be saved. Try again."
     }
   },
   "studentAttempts": {

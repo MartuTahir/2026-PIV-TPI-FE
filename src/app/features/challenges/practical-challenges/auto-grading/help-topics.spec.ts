@@ -26,7 +26,12 @@ describe('AUTO_GRADING_HELP_TOPICS', () => {
   const topics = Object.values(AUTO_GRADING_HELP_TOPICS);
 
   it('has a help for exactly the concepts the person approved', () => {
-    expect(Object.keys(AUTO_GRADING_HELP_TOPICS).sort()).toEqual(['dryRun', 'limits', 'profile']);
+    expect(Object.keys(AUTO_GRADING_HELP_TOPICS).sort()).toEqual([
+      'dryRun',
+      'limits',
+      'profile',
+      'target',
+    ]);
   });
 
   for (const topic of topics) {

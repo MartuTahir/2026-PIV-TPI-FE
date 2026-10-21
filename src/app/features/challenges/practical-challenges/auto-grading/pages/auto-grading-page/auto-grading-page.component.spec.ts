@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -11,6 +12,9 @@ import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import { of, throwError } from 'rxjs';
+import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
 import { PublishState } from '../../data-access/publish-state';
 import {
   compileGradingYaml,
@@ -80,6 +84,19 @@ describe('AutoGradingPageComponent', () => {
 
   const loadProfilesMock = vi.fn();
   const applyGradingYamlMock = vi.fn();
+  const TARGET_ASSIGNMENT: ExecutionTargetAssignment = {
+    testsRepo: 'org/repo',
+    testsPath: 'tests',
+    availableTargets: [
+      { id: 1, name: 'Jenkins UTN', kind: 'JENKINS', isDefault: true, active: true },
+      { id: 2, name: 'Actions org', kind: 'GITHUB_ACTIONS', isDefault: false, active: true },
+    ],
+    assignedTargetId: null,
+    effectiveTargetId: 1,
+    locked: false,
+    lockReason: null,
+  };
+  const targetService = { get: vi.fn(), assign: vi.fn() };
   const selectProfileMock = vi.fn();
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
@@ -128,13 +145,19 @@ describe('AutoGradingPageComponent', () => {
     validationSignal.set(initialGradingValidationState);
     compiledYamlSignal.set('schemaVersion: 1\nprofile: java21-junit\n');
 
+    targetService.get.mockReset().mockReturnValue(of(TARGET_ASSIGNMENT));
+    targetService.assign.mockReset();
     TestBed.configureTestingModule({
       imports: [AutoGradingPageComponent],
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
+        { provide: ExecutionTargetService, useValue: targetService },
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
           'autoGrading.configure': 'Configurar',
+          'autoGrading.target.label': 'Destino de ejecución',
+          'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
+          'autoGrading.target.saveFailed': 'No se pudo guardar el destino.',
           'autoGrading.loading': 'Cargando perfiles...',
           'autoGrading.errorTitle': 'Error al cargar perfiles',
           'autoGrading.errorDescription': 'No se pudo conectar con el servicio.',
@@ -384,6 +407,139 @@ describe('AutoGradingPageComponent', () => {
       true,
       true,
     ]);
+  });
+
+  describe('execution target', () => {
+    beforeEach(() => {
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set('java21-junit');
+      timeoutSecSignal.set(120);
+      memoryMbSignal.set(1024);
+      timeoutOptionsSignal.set([30, 60, 120]);
+      memoryOptionsSignal.set([256, 512, 1024]);
+      fixture.componentRef.setInput('testsScope', { testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+    });
+
+    it('asksForTheAssignmentOfTheChallengeAndShowsTheDefaultTargetInTheSummary', () => {
+      expect(targetService.get).toHaveBeenCalledWith({ testsRepo: 'org/repo', testsPath: 'tests' });
+      const items = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.auto-grading-summary-item',
+      );
+      expect(items.length).toBe(4);
+      expect(items[3].textContent).toContain('Por defecto: Jenkins UTN');
+    });
+
+    it('doesNotAskWithoutAScope', () => {
+      targetService.get.mockClear();
+      fixture.componentRef.setInput('testsScope', null);
+      fixture.detectChanges();
+
+      expect(targetService.get).not.toHaveBeenCalled();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.auto-grading-summary-item')
+          .length,
+      ).toBe(3);
+    });
+
+    it('offersTheDefaultAndEveryActiveTargetInTheForm', () => {
+      component.openLimitsEditor();
+      fixture.detectChanges();
+
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+      expect(form.targetOptions().map(option => option.value)).toEqual(['', '1', '2']);
+    });
+
+    it('countsAChangedTargetAsUnsavedChanges', () => {
+      component.openLimitsEditor();
+      expect(component.limitsDirty()).toBe(false);
+
+      component.onTargetChange('2');
+
+      expect(component.limitsDirty()).toBe(true);
+    });
+
+    it('savesTheChosenTargetAndClosesTheFormOnSuccess', () => {
+      targetService.assign.mockReturnValue(
+        of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
+      );
+      component.openLimitsEditor();
+      component.onTargetChange('2');
+
+      component.saveLimitsEditing();
+
+      expect(targetService.assign).toHaveBeenCalledWith(
+        { testsRepo: 'org/repo', testsPath: 'tests' },
+        2,
+      );
+      expect(component.editingLimits()).toBe(false);
+    });
+
+    it('clearsTheAssignmentWhenTheDefaultIsChosenAgain', () => {
+      targetService.get.mockReturnValue(
+        of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
+      );
+      fixture.componentRef.setInput('testsScope', { testsRepo: 'org/other', testsPath: 'tests' });
+      fixture.detectChanges();
+      targetService.assign.mockReturnValue(of(TARGET_ASSIGNMENT));
+      component.openLimitsEditor();
+      component.onTargetChange('');
+
+      component.saveLimitsEditing();
+
+      expect(targetService.assign).toHaveBeenCalledWith(
+        { testsRepo: 'org/other', testsPath: 'tests' },
+        null,
+      );
+    });
+
+    it('keepsTheFormOpenAndShowsTheErrorWhenTheAssignmentFails', () => {
+      targetService.assign.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      component.openLimitsEditor();
+      component.onTargetChange('2');
+
+      component.saveLimitsEditing();
+      fixture.detectChanges();
+
+      expect(component.editingLimits()).toBe(true);
+      expect(component.targetError()).toBe('No se pudo guardar el destino.');
+    });
+
+    it('explainsThatTheTargetIsLockedWhenTheSandboxRefusesTheChange', () => {
+      targetService.assign.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      component.openLimitsEditor();
+      component.onTargetChange('2');
+
+      component.saveLimitsEditing();
+
+      expect(component.editingLimits()).toBe(true);
+      expect(component.targetError()).toBe('autoGrading.target.locked');
+    });
+
+    it('doesNotCallTheSandboxWhenTheTargetDidNotChange', () => {
+      component.openLimitsEditor();
+
+      component.saveLimitsEditing();
+
+      expect(targetService.assign).not.toHaveBeenCalled();
+      expect(component.editingLimits()).toBe(false);
+    });
+
+    it('goesBackToTheTargetItOpenedWithWhenCancelled', () => {
+      component.openLimitsEditor();
+      component.onTargetChange('2');
+
+      component.cancelLimitsEditing();
+
+      expect(component.draftTarget()).toBe('');
+      expect(targetService.assign).not.toHaveBeenCalled();
+    });
   });
 
   it('puts the help button beside the profile term of the summary, not inside a heading', () => {
