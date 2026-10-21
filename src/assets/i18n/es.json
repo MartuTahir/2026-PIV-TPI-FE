@@ -16780,6 +16780,29 @@
         "archive": "Archivar",
         "restore": "Restaurar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+      },
+      "sectionLabel": "Foros de la comunidad",
+      "archivedBadge": "Archivado",
+      "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
+      "emptyManageDescription": "Todavía no hay foros en esta comunidad. Creá el primero con «Nuevo foro».",
+      "toast": {
+        "created": "Foro «{{ title }}» creado.",
+        "updated": "Foro «{{ title }}» actualizado.",
+        "archived": "Foro «{{ title }}» archivado.",
+        "restored": "Foro «{{ title }}» restaurado."
+      },
+      "drawer": {
+        "createTitle": "Nuevo foro",
+        "createSubtitle": "Los foros agrupan las preguntas de la cohorte.",
+        "editTitle": "Editar foro",
+        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en el selector.",
+        "close": "Cerrar sin guardar"
+      },
+      "archiveConfirm": {
+        "title": "¿Archivar este foro?",
+        "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
+        "confirm": "Archivar",
+        "cancel": "Cancelar"
       }
     }
   },
