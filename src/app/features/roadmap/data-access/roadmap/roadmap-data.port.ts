@@ -97,6 +97,8 @@ export abstract class RoadmapDataPort {
     sectionId: string,
     direction: 'up' | 'down',
   ): Observable<void>;
+  /** Reorders all sections of the roadmap in one sequence (T-62.5). */
+  abstract reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void>;
 
   // Activities within a section (Phase 2 — Moodle-style editor).
   abstract addActivity(

@@ -1102,7 +1102,7 @@ describe('CohortGeneralPageComponent', () => {
       expect(compiled.querySelector('.roadmap-unit-card')).toBeNull();
     });
 
-    it('calls roadmapStore.removeSection on delete confirmation in non-primary mode', async () => {
+    it('calls roadmapStore.removeSection and delays success until onOk in non-primary mode', async () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
       mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
@@ -1118,7 +1118,11 @@ describe('CohortGeneralPageComponent', () => {
       const unit = store.sections().find(s => s.name === 'Unidad Para Borrar');
       expect(unit).toBeTruthy();
 
-      const removeSpy = vi.spyOn(store, 'removeSection');
+      let capturedOnOk: (() => void) | undefined;
+      const removeSpy = vi.spyOn(store, 'removeSection').mockImplementation((_id, onOk) => {
+        capturedOnOk = onOk;
+      });
+
       const component = fixture.componentInstance;
       const targetSection = component.cardSections().find(s => s.id === unit?.id);
       expect(targetSection).toBeTruthy();
@@ -1127,18 +1131,41 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.deleteSectionTarget()).toBe(targetSection);
 
       component.confirmSectionDelete();
-      expect(removeSpy).toHaveBeenCalledWith(unit!.id);
+      expect(removeSpy).toHaveBeenCalledWith(unit!.id, expect.any(Function), expect.any(Function));
       expect(sectionsService.deleteSection).not.toHaveBeenCalled();
+
+      // Before onOk runs, success must not be shown and modal stays busy
+      expect(component.isDeletingSection()).toBe(true);
+      expect(component.sectionSuccess()).toBe('');
+      expect(component.deleteSectionTarget()).toBe(targetSection);
+
+      // Once onOk runs, modal closes and success is set
+      capturedOnOk?.();
+      expect(component.isDeletingSection()).toBe(false);
+      expect(component.deleteSectionTarget()).toBeNull();
+      expect(component.sectionSuccess()).toContain('Unidad Para Borrar');
     });
 
-    it('ignores drag-and-drop reordering when in non-primary roadmap mode', () => {
+    it('reorders sections via roadmapStore.reorderSections in non-primary roadmap mode', async () => {
       roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
       queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
       mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
 
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      store.addSection({ name: 'Unidad A', xpThreshold: 0 });
+      store.addSection({ name: 'Unidad B', xpThreshold: 0 });
+
       fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
       const component = fixture.componentInstance;
       expect(component.isNonPrimaryRoadmap()).toBe(true);
+
+      const initialIds = component.cardSections().map(s => s.id);
+      expect(initialIds.length).toBeGreaterThanOrEqual(2);
+      const reorderSpy = vi.spyOn(store, 'reorderSections');
 
       component.onSectionDrop({
         previousIndex: 0,
@@ -1152,7 +1179,43 @@ describe('CohortGeneralPageComponent', () => {
         event: {} as never,
       });
 
+      const expectedOrderedIds = [...initialIds];
+      const [moved] = expectedOrderedIds.splice(0, 1);
+      expectedOrderedIds.splice(1, 0, moved);
+
       expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+      expect(reorderSpy).toHaveBeenCalledWith(
+        expectedOrderedIds,
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('leaves modal open with error and submit button enabled when addSection fails in roadmap mode', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      vi.spyOn(store, 'addSection').mockImplementation((_dto, _pos, _onOk, onError) => {
+        onError?.();
+      });
+
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.openCreateSection();
+      expect(component.isCreateSectionOpen()).toBe(true);
+
+      component.createSection({
+        title: 'Unidad Fallida',
+        description: 'Error',
+        isVisible: true,
+      });
+
+      expect(component.isCreateSectionOpen()).toBe(true);
+      expect(component.isCreatingSection()).toBe(false);
+      expect(component.sectionCreateError()).toBeTruthy();
     });
 
     it('calls roadmapStore.addSection and not sectionsService.createSection on "Nueva sección" in non-primary mode', () => {
@@ -1183,6 +1246,7 @@ describe('CohortGeneralPageComponent', () => {
           xpThreshold: 0,
         },
         '__end',
+        expect.any(Function),
         expect.any(Function),
       );
     });

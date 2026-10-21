@@ -567,12 +567,12 @@ describe('GeneralSectionCardComponent', () => {
       fixture.componentRef.setInput('canWrite', true);
     });
 
-    it('hides the visibility badge and drag handle', () => {
+    it('hides the visibility badge but keeps drag handle for writers', () => {
       fixture.detectChanges();
 
       expect(host().querySelector('.section-heading generic-badge')).toBeNull();
-      expect(host().querySelector('.drag-handle')).toBeNull();
-      expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(false);
+      expect(host().querySelector('.drag-handle')).not.toBeNull();
+      expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(true);
     });
 
     it('limits section actions to edit, unit-rules, and delete', () => {

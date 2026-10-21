@@ -233,6 +233,21 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const idMap = new Map(orderedIds.map((id, index) => [id, index + 1]));
+    for (const section of roadmap.sections) {
+      const order = idMap.get(section.id);
+      if (order !== undefined) {
+        section.order = order;
+      }
+    }
+    roadmap.sections.sort((a, b) => a.order - b.order);
+    this.save(roadmap);
+    return of(void 0);
+  }
+
   addActivity(
     courseCohortId: string,
     sectionId: string,

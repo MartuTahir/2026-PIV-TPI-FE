@@ -232,7 +232,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         <div
           class="section-list"
           cdkDropList
-          [cdkDropListDisabled]="!canWrite() || isReordering() || isNonPrimaryRoadmap()"
+          [cdkDropListDisabled]="!canWrite() || isReordering()"
           (cdkDropListDropped)="onSectionDrop($event)"
         >
           @for (section of cardSections(); track section.id; let position = $index) {
@@ -240,7 +240,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               class="section-item"
               cdkDrag
               cdkDragLockAxis="y"
-              [cdkDragDisabled]="!canWrite() || isReordering() || isNonPrimaryRoadmap()"
+              [cdkDragDisabled]="!canWrite() || isReordering()"
               (cdkDragStarted)="onSectionDragStarted()"
               (cdkDragEnded)="onSectionDragEnded()"
             >
@@ -550,7 +550,7 @@ export class CohortGeneralPageComponent {
         id: unit.id,
         courseCohortId: cohortId,
         title: unit.name,
-        description: (unit as { description?: string }).description ?? '',
+        description: '',
         orderIndex: index,
         isVisible: true,
         isActive: true,
@@ -983,26 +983,25 @@ export class CohortGeneralPageComponent {
     if (this.isNonPrimaryRoadmap()) {
       this.isCreatingSection.set(true);
       this.sectionCreateError.set('');
-      try {
-        this.roadmapStore.addSection(
-          { name: value.title, description: value.description, xpThreshold: 0 },
-          '__end',
-          () => {
-            this.isCreatingSection.set(false);
-            this.isCreateSectionOpen.set(false);
-            const entity = this.i18n.t('courses.general.entity.section');
-            this.sectionSuccess.set(
-              this.i18n.t('courses.general.created', { entity, title: value.title }),
-            );
-            this.sectionStatus.set(
-              this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
-            );
-          },
-        );
-      } catch {
-        this.isCreatingSection.set(false);
-        this.sectionCreateError.set(this.i18n.t('courses.general.createError'));
-      }
+      this.roadmapStore.addSection(
+        { name: value.title, description: value.description, xpThreshold: 0 },
+        '__end',
+        () => {
+          this.isCreatingSection.set(false);
+          this.isCreateSectionOpen.set(false);
+          const entity = this.i18n.t('courses.general.entity.section');
+          this.sectionSuccess.set(
+            this.i18n.t('courses.general.created', { entity, title: value.title }),
+          );
+          this.sectionStatus.set(
+            this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
+          );
+        },
+        () => {
+          this.isCreatingSection.set(false);
+          this.sectionCreateError.set(this.i18n.t('courses.general.createError'));
+        },
+      );
       return;
     }
 
@@ -1050,26 +1049,25 @@ export class CohortGeneralPageComponent {
       this.isEditingSection.set(true);
       this.sectionEditError.set('');
       const unit = this.roadmapStore.sectionById(section.id);
-      try {
-        this.roadmapStore.editSection(
-          section.id,
-          {
-            name: value.title,
-            description: value.description,
-            xpThreshold: unit?.xpThreshold ?? 0,
-            biome: unit?.biome,
-          },
-          () => {
-            this.isEditingSection.set(false);
-            this.editingSection.set(null);
-            this.sectionSuccess.set(this.i18n.t('courses.general.saved', { title: value.title }));
-            this.sectionStatus.set(this.i18n.t('courses.general.saved', { title: value.title }));
-          },
-        );
-      } catch {
-        this.isEditingSection.set(false);
-        this.sectionEditError.set(this.i18n.t('courses.general.createError'));
-      }
+      this.roadmapStore.editSection(
+        section.id,
+        {
+          name: value.title,
+          description: value.description,
+          xpThreshold: unit?.xpThreshold ?? 0,
+          biome: unit?.biome,
+        },
+        () => {
+          this.isEditingSection.set(false);
+          this.editingSection.set(null);
+          this.sectionSuccess.set(this.i18n.t('courses.general.saved', { title: value.title }));
+          this.sectionStatus.set(this.i18n.t('courses.general.saved', { title: value.title }));
+        },
+        () => {
+          this.isEditingSection.set(false);
+          this.sectionEditError.set(this.i18n.t('courses.general.createError'));
+        },
+      );
     }
   }
 
@@ -1155,18 +1153,28 @@ export class CohortGeneralPageComponent {
     const section = this.deleteSectionTarget();
     if (!this.canWrite() || !section || this.isDeletingSection()) return;
 
+    this.isDeletingSection.set(true);
+    this.sectionDeleteError.set('');
+
     if (this.isNonPrimaryRoadmap()) {
-      this.roadmapStore.removeSection(section.id);
-      this.deleteSectionTarget.set(null);
-      this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
-      this.sectionStatus.set(
-        this.i18n.t('courses.general.deletedStatus', { title: section.title }),
+      this.roadmapStore.removeSection(
+        section.id,
+        () => {
+          this.isDeletingSection.set(false);
+          this.deleteSectionTarget.set(null);
+          this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
+          this.sectionStatus.set(
+            this.i18n.t('courses.general.deletedStatus', { title: section.title }),
+          );
+        },
+        () => {
+          this.isDeletingSection.set(false);
+          this.sectionDeleteError.set(this.i18n.t('courses.general.deleteError'));
+        },
       );
       return;
     }
 
-    this.isDeletingSection.set(true);
-    this.sectionDeleteError.set('');
     this.sectionsService
       .deleteSection(section.id)
       .pipe(finalize(() => this.isDeletingSection.set(false)))
@@ -1221,9 +1229,30 @@ export class CohortGeneralPageComponent {
 
   private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
-    // ponytail: backend/port lacks batch reorder; sequential moves with HttpRoadmapAdapter risk order collision
-    if (!cohortId || !this.canWrite() || this.isReordering() || this.isNonPrimaryRoadmap()) return;
+    if (!cohortId || !this.canWrite() || this.isReordering()) return;
     if (event.previousIndex === event.currentIndex) return;
+
+    if (this.isNonPrimaryRoadmap()) {
+      const currentSections = [...this.cardSections()];
+      moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
+      const orderedIds = currentSections.map(s => s.id);
+
+      this.isReordering.set(true);
+      this.reorderError.set('');
+
+      this.roadmapStore.reorderSections(
+        orderedIds,
+        () => {
+          this.isReordering.set(false);
+          this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
+        },
+        () => {
+          this.isReordering.set(false);
+          this.reorderError.set(this.i18n.t('courses.general.saveOrderError'));
+        },
+      );
+      return;
+    }
 
     const currentSections = [...this.sections()];
     moveItemInArray(currentSections, from, to);

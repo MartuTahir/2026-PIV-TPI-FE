@@ -1,7 +1,18 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  concatMap,
+  forkJoin,
+  from,
+  map,
+  of,
+  switchMap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import {
   HttpGenericService,
@@ -36,6 +47,7 @@ import {
   sortOrderOf,
   withSubsections,
 } from '../roadmap/roadmap.models';
+import type { Biome } from '../roadmap/biomes';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   RoadmapDataPort,
@@ -491,6 +503,39 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .pipe(map((): void => undefined));
       }),
       this.fail('moveSection'),
+    );
+  }
+
+  override reorderSections(courseCohortId: string, orderedIds: string[]): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const sectionsById = new Map(roadmap.sections.map(s => [s.id, s]));
+        const updates: { id: string; name: string; newOrder: number; biome?: Biome }[] = [];
+        orderedIds.forEach((id, index) => {
+          const section = sectionsById.get(id);
+          const newOrder = index + 1;
+          if (section && section.order !== newOrder) {
+            updates.push({
+              id: section.id,
+              name: section.name,
+              newOrder,
+              biome: section.biome,
+            });
+          }
+        });
+        if (updates.length === 0) return of(void 0);
+        return from(updates).pipe(
+          concatMap(update =>
+            this.http.put<ApiResponse<BackendSectionResponse>>(
+              `${ROADMAP_API_PREFIX}/sections/${update.id}`,
+              toBackendSectionBody(update.name, update.newOrder, update.biome),
+            ),
+          ),
+          toArray(),
+          map((): void => undefined),
+        );
+      }),
+      this.fail('reorderSections'),
     );
   }
 
