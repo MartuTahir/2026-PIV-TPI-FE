@@ -16,7 +16,12 @@ import {
 } from 'rxjs';
 
 import { API } from '../config/api.config';
-import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
+import {
+  BOOT_SESSION_CHECK,
+  httpStatusOf,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+} from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
@@ -128,12 +133,14 @@ export class AuthService {
   }
 
   /** Shares one refresh request between concurrent callers in this tab. */
-  refresh(options: { silent?: boolean } = {}): Observable<SessionResponse> {
+  refresh(options: { silent?: boolean; boot?: boolean } = {}): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
     }
 
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, options.silent ?? false);
+    const context = new HttpContext()
+      .set(SILENT_AUTH_CHECK, options.silent ?? false)
+      .set(BOOT_SESSION_CHECK, options.boot ?? false);
     this.refreshInFlight$ = this.postRefresh(context).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
       switchMap(session => this.populateClaims(session)),
@@ -187,7 +194,7 @@ export class AuthService {
     );
   }
 
-  clearLocalSession(options: { broadcast?: boolean } = {}): void {
+  clearLocalSession(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
     if (this.silentRefreshTimer) {
       clearTimeout(this.silentRefreshTimer);
       this.silentRefreshTimer = null;
@@ -199,21 +206,25 @@ export class AuthService {
   }
 
   /**
-   * App boot: restores the session only when this browser signed in before. Without that there is
-   * nothing to restore, and asking would just produce two 401s (`/me`, refresh) in every cold load.
-   * Flows that receive cookies the server just set (magic links, invitations) call
+   * App boot: restores the session unless the server already answered "no session" for this
+   * browser, which would only produce two 401s (`/me`, refresh) in every cold load. A browser with
+   * no recorded answer (first visit, or a session that predates the hint) asks once and records the
+   * result. Flows that receive cookies the server just set (magic links, invitations) call
    * restoreSession() directly instead. Any future flow that returns to the app by redirect with
    * freshly set cookies (redirect SSO, a magic link landing on a page that does not call
-   * restoreSession()) boots without the hint and will NOT restore: it must call
-   * restoreSession() itself or mark the session established.
+   * restoreSession()) must do the same, or mark the session established, before the next boot.
    */
   restoreSessionOnBoot(): Observable<void> {
-    return this.tokenStore.hasSignedInHint() ? this.restoreSession() : of(undefined);
+    return this.tokenStore.sessionHint() === 'signed-out' ? of(undefined) : this.restoreSession();
   }
 
-  /** Restores the cookie-backed session without failing application startup. */
+  /**
+   * Restores the cookie-backed session without failing application startup. Only a 401 from the
+   * server counts as "no session": a network error or 5xx leaves the hint alone, so the next load
+   * tries again once the backend is back.
+   */
   restoreSession(): Observable<void> {
-    const context = new HttpContext().set(SILENT_AUTH_CHECK, true);
+    const context = new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
     return this.http.get<MeResponse>(API.me, { context }).pipe(
       tap(me => this.storeCurrentUser(me)),
       switchMap(() => this.silentRefresh()),
@@ -228,10 +239,13 @@ export class AuthService {
           return this.silentRefresh();
         }
 
-        return this.refresh({ silent: true }).pipe(
+        return this.refresh({ silent: true, boot: true }).pipe(
           map(() => undefined),
-          catchError(() => {
-            this.clearLocalSession({ broadcast: false });
+          catchError((refreshError: unknown) => {
+            this.clearLocalSession({
+              broadcast: false,
+              keepHint: httpStatusOf(refreshError) !== 401,
+            });
             return of(undefined);
           }),
         );

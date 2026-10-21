@@ -1,15 +1,8 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { LoggerService } from '../logger/logger.service';
-import { ApiError } from '../models/problem-details.model';
-import { SILENT_AUTH_CHECK } from './auth.interceptor';
-
-function statusOf(error: unknown): number | null {
-  if (error instanceof ApiError) return error.problem.status;
-  if (error instanceof HttpErrorResponse) return error.status;
-  return null;
-}
+import { BOOT_SESSION_CHECK, httpStatusOf } from './auth.interceptor';
 
 /**
  * Interceptor to log incoming requests and their duration.
@@ -29,9 +22,9 @@ export const loggingInterceptor: HttpInterceptorFn = (req, next) => {
       error: error => {
         const elapsed = Date.now() - started;
         const message = `[HTTP] ${req.method} ${req.urlWithParams} failed in ${elapsed} ms.`;
-        // A 401 on a silent session check (app boot without a session) is the expected answer,
-        // not a failure: keep it out of the console error stream.
-        if (req.context.get(SILENT_AUTH_CHECK) && statusOf(error) === 401) {
+        // A 401 on the boot session check (nobody signed in) is the expected answer, not a
+        // failure: keep it out of the console error stream. Any other 401 stays an error.
+        if (req.context.get(BOOT_SESSION_CHECK) && httpStatusOf(error) === 401) {
           logger.debug(message, error);
           return;
         }

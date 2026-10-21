@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoggerService } from '../logger/logger.service';
-import { SILENT_AUTH_CHECK } from './auth.interceptor';
+import { BOOT_SESSION_CHECK, SILENT_AUTH_CHECK } from './auth.interceptor';
 import { ApiError } from '../models/problem-details.model';
 import { loggingInterceptor } from './logging.interceptor';
 
@@ -33,6 +33,8 @@ describe('loggingInterceptor', () => {
   afterEach(() => httpMock.verify());
 
   const silent = (): HttpContext => new HttpContext().set(SILENT_AUTH_CHECK, true);
+  const boot = (): HttpContext =>
+    new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
 
   it('logs a successful request as info', () => {
     http.get('/api/users/me').subscribe();
@@ -58,16 +60,24 @@ describe('loggingInterceptor', () => {
     expect(logger.debug).not.toHaveBeenCalled();
   });
 
-  it('logs the expected 401 of a silent session check as debug, not error', () => {
-    http.get('/api/users/me', { context: silent() }).subscribe({ error: () => undefined });
+  it('logs a 401 of a silent background refresh as error: a session was lost', () => {
+    http.get('/api/auth/refresh', { context: silent() }).subscribe({ error: () => undefined });
+    httpMock.expectOne('/api/auth/refresh').flush({}, { status: 401, statusText: 'Unauthorized' });
+
+    expect(logger.error).toHaveBeenCalledOnce();
+    expect(logger.debug).not.toHaveBeenCalled();
+  });
+
+  it('logs the expected 401 of the boot session check as debug, not error', () => {
+    http.get('/api/users/me', { context: boot() }).subscribe({ error: () => undefined });
     httpMock.expectOne('/api/users/me').flush({}, { status: 401, statusText: 'Unauthorized' });
 
     expect(logger.debug).toHaveBeenCalledOnce();
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it('still logs a non-401 failure of a silent session check as error', () => {
-    http.get('/api/users/me', { context: silent() }).subscribe({ error: () => undefined });
+  it('still logs a non-401 failure of the boot session check as error', () => {
+    http.get('/api/users/me', { context: boot() }).subscribe({ error: () => undefined });
     httpMock.expectOne('/api/users/me').flush({}, { status: 503, statusText: 'Unavailable' });
 
     expect(logger.error).toHaveBeenCalledOnce();
@@ -76,7 +86,7 @@ describe('loggingInterceptor', () => {
 });
 
 describe('loggingInterceptor with the ApiError that authInterceptor throws', () => {
-  it('logs the expected 401 of a silent session check as debug', () => {
+  it('logs the expected 401 of the boot session check as debug', () => {
     const logger = { debug: vi.fn(), info: vi.fn(), error: vi.fn() };
     const apiError = new ApiError(
       {
@@ -103,7 +113,9 @@ describe('loggingInterceptor with the ApiError that authInterceptor throws', () 
     });
 
     TestBed.inject(HttpClient)
-      .get('/api/users/me', { context: new HttpContext().set(SILENT_AUTH_CHECK, true) })
+      .get('/api/users/me', {
+        context: new HttpContext().set(BOOT_SESSION_CHECK, true),
+      })
       .subscribe({ error: () => undefined });
 
     expect(logger.debug).toHaveBeenCalledOnce();

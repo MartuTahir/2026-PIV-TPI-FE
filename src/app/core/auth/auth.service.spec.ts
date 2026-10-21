@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
-import { SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
+import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
 import { AuthService } from './auth.service';
 
@@ -246,8 +246,12 @@ describe('AuthService.restoreSessionOnBoot', () => {
     TestBed.resetTestingModule();
   });
 
-  it('does not ask the server when this browser never signed in', () => {
+  const unauthorized = { status: 401, statusText: 'Unauthorized' };
+
+  it('does not ask the server when it already said there is no session here', () => {
+    localStorage.setItem(HINT_KEY, '0');
     let completed = false;
+
     auth.restoreSessionOnBoot().subscribe({ complete: () => (completed = true) });
 
     httpMock.expectNone(API.me);
@@ -256,7 +260,24 @@ describe('AuthService.restoreSessionOnBoot', () => {
     expect(auth.isAuthenticated()).toBe(false);
   });
 
-  it('asks the server for the session when this browser signed in before', () => {
+  it('asks the server when the browser has no recorded answer (sessions from before the hint)', () => {
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+
+    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    httpMock.expectOne(API.refresh);
+    expect(auth.isAuthenticated()).toBe(true);
+  });
+
+  it('records the sign-in once the session is restored from an empty storage', () => {
+    expect(localStorage.getItem(HINT_KEY)).toBeNull();
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+
+    expect(localStorage.getItem(HINT_KEY)).toBe('1');
+  });
+
+  it('asks the server when this browser signed in before', () => {
     localStorage.setItem(HINT_KEY, '1');
 
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
@@ -265,15 +286,47 @@ describe('AuthService.restoreSessionOnBoot', () => {
     expect(auth.isAuthenticated()).toBe(true);
   });
 
-  it('remembers the sign-in once the session is restored', () => {
-    localStorage.setItem(HINT_KEY, '1');
+  it('records "no session" when the server answers 401 to both /me and refresh', () => {
     auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
-    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    httpMock.expectOne(API.me).flush({}, unauthorized);
+    httpMock.expectOne(API.refresh).flush({}, unauthorized);
 
-    expect(localStorage.getItem(HINT_KEY)).toBe('1');
+    expect(localStorage.getItem(HINT_KEY)).toBe('0');
+    expect(auth.isAuthenticated()).toBe(false);
   });
 
-  it('keeps restoreSession() asking the server even without the hint (cookies set by a link)', () => {
+  it('keeps the hint when the backend is down at boot, so the next load tries again', () => {
+    localStorage.setItem(HINT_KEY, '1');
+
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.me).flush({}, { status: 503, statusText: 'Unavailable' });
+    httpMock.expectOne(API.refresh).flush({}, { status: 503, statusText: 'Unavailable' });
+
+    expect(localStorage.getItem(HINT_KEY)).toBe('1');
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('flags the boot requests so only their expected 401 is downgraded in the log', () => {
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    const me = httpMock.expectOne(API.me);
+    expect(me.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
+    me.flush({}, unauthorized);
+    const refresh = httpMock.expectOne(API.refresh);
+    expect(refresh.request.context.get(BOOT_SESSION_CHECK)).toBe(true);
+    refresh.flush({}, unauthorized);
+  });
+
+  it('does not flag the scheduled background refresh as a boot check', () => {
+    auth.refresh({ silent: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.refresh);
+    expect(req.request.context.get(BOOT_SESSION_CHECK)).toBe(false);
+    req.flush({}, unauthorized);
+  });
+
+  it('keeps restoreSession() asking the server even when the hint says signed-out (cookies set by a link)', () => {
+    localStorage.setItem(HINT_KEY, '0');
+
     auth.restoreSession().subscribe({ error: () => undefined });
 
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));

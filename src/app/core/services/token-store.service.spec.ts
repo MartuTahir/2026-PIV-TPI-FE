@@ -70,7 +70,6 @@ describe('TokenStoreService', () => {
     expect(postedMessages).toHaveLength(0);
   });
 
-<<<<<<< HEAD
   it('closes its channel when the injector is destroyed, so it ignores later logouts', () => {
     const channel = (service as unknown as { channel: BroadcastChannel | null }).channel;
     if (!channel) return;
@@ -79,49 +78,65 @@ describe('TokenStoreService', () => {
     TestBed.resetTestingModule();
 
     expect(close).toHaveBeenCalledTimes(1);
-=======
-  describe('signed-in hint', () => {
+  });
+
+  describe('session hint', () => {
     const HINT_KEY = 'fu-session-hint';
 
     beforeEach(() => localStorage.removeItem(HINT_KEY));
     afterEach(() => localStorage.removeItem(HINT_KEY));
 
-    it('is absent on a browser that never signed in', () => {
-      expect(service.hasSignedInHint()).toBe(false);
+    it('is unknown on a browser with no recorded answer', () => {
+      expect(service.sessionHint()).toBe('unknown');
     });
 
-    it('is set when the session is established', () => {
+    it('is signed-in when the session is established', () => {
       service.markSessionEstablished();
 
-      expect(service.hasSignedInHint()).toBe(true);
+      expect(service.sessionHint()).toBe('signed-in');
     });
 
-    it('is set when the claims come from /me', () => {
+    it('is signed-in when the claims come from /me', () => {
       service.setFromMe(meFor());
 
-      expect(service.hasSignedInHint()).toBe(true);
+      expect(service.sessionHint()).toBe('signed-in');
     });
 
-    it('is removed when the session is cleared, with or without broadcast', () => {
+    it('is signed-out when the session is cleared, with or without broadcast', () => {
       service.markSessionEstablished();
       service.clear();
-      expect(service.hasSignedInHint()).toBe(false);
+      expect(service.sessionHint()).toBe('signed-out');
 
       service.markSessionEstablished();
       service.clear({ broadcast: false });
-      expect(service.hasSignedInHint()).toBe(false);
+      expect(service.sessionHint()).toBe('signed-out');
     });
 
-    it('is removed when another tab signs out', () => {
+    it('keeps the previous answer when clear() is asked to keep the hint', () => {
+      service.markSessionEstablished();
+
+      service.clear({ broadcast: false, keepHint: true });
+
+      expect(service.isAuthenticated()).toBe(false);
+      expect(service.sessionHint()).toBe('signed-in');
+    });
+
+    it('is signed-out after rememberSignedOut()', () => {
+      service.rememberSignedOut();
+
+      expect(service.sessionHint()).toBe('signed-out');
+    });
+
+    it('is signed-out when another tab signs out', () => {
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       service.markSessionEstablished();
 
       (service as unknown as { clearRemote(): void }).clearRemote();
 
-      expect(service.hasSignedInHint()).toBe(false);
+      expect(service.sessionHint()).toBe('signed-out');
     });
 
-    it('stores a plain marker, never a token or a role', () => {
+    it('stores a plain flag under the fixed key, never a token or a role', () => {
       service.setFromMe(meFor({ role: 'ADMIN' }));
 
       expect(localStorage.getItem(HINT_KEY)).toBe('1');
@@ -130,7 +145,7 @@ describe('TokenStoreService', () => {
       expect(stored).not.toContain('u1');
     });
 
-    it('asks the server as before when the storage is blocked', () => {
+    it('is unknown, so the boot asks the server, when the storage is blocked', () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('blocked');
       });
@@ -139,9 +154,8 @@ describe('TokenStoreService', () => {
       });
 
       expect(() => service.markSessionEstablished()).not.toThrow();
-      expect(service.hasSignedInHint()).toBe(true);
+      expect(service.sessionHint()).toBe('unknown');
     });
->>>>>>> 600fe90a3 (fix(core): skip the session restore at boot when this browser never signed in)
   });
 
   describe('claimsFromMe() terms fields', () => {
