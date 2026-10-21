@@ -2439,6 +2439,11 @@
       "reject": "No acepto",
       "errors": {
         "acceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos."
+      },
+      "rejectConfirm": {
+        "title": "¿Rechazar los términos?",
+        "text": "Vamos a cerrar tu sesión. La próxima vez que inicies sesión vas a tener que aceptarlos para continuar.",
+        "confirm": "Rechazar y cerrar sesión"
       }
     },
     "register": {
@@ -2604,6 +2609,13 @@
       "missing": "El enlace no tiene un token válido.",
       "backToPlatform": "Volver a la plataforma",
       "login": "Iniciar sesión"
+    },
+    "accountPending": {
+      "logoutConfirm": {
+        "title": "¿Cerrar sesión?",
+        "text": "Vas a salir de tu cuenta. Podés volver a iniciar sesión cuando quieras.",
+        "confirm": "Cerrar sesión"
+      }
     }
   },
   "profile": {
@@ -2758,7 +2770,6 @@
       "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
       "sentTitle": "Solicitud enviada",
       "errorTitle": "No se pudo enviar la solicitud",
-      "dismiss": "Entendido",
       "errors": {
         "validation": "Revisá el email ingresado.",
         "accessDenied": "No tenés permisos para enviar esta solicitud.",
@@ -2876,12 +2887,9 @@
       "currentHint": "Esta sesión se mantiene activa mientras administrás las demás.",
       "confirmAllTitle": "¿Cerrar todas las demás sesiones?",
       "confirmOneTitle": "¿Cerrar esta sesión?",
-      "confirmOnePrefix": "Se cerrará la sesión de",
-      "confirmOneSuffix": "y ese dispositivo tendrá que volver a iniciar sesión.",
+      "confirmOne": "Se cerrará la sesión de {{ device }} y ese dispositivo tendrá que volver a iniciar sesión.",
       "confirmAllDescription": "Se cerrarán todas las sesiones excepto la que estás usando ahora.",
-      "closeDialog": "Cerrar diálogo",
       "cancel": "Cancelar",
-      "closing": "Cerrando…",
       "confirm": "Confirmar",
       "closedOneTitle": "Sesión cerrada",
       "closedAllTitle": "Sesiones cerradas",
@@ -2980,7 +2988,9 @@
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
       },
-      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre."
+      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre.",
+      "removeConfirmTitle": "¿Quitar tu banner?",
+      "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
     },
     "photo": {
       "change": "Cambiar foto",
@@ -2997,7 +3007,9 @@
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
       },
       "add": "Agregar foto",
-      "hint": "JPG, PNG o WebP · hasta 5 MB"
+      "hint": "JPG, PNG o WebP · hasta 5 MB",
+      "removeConfirmTitle": "¿Quitar tu foto de perfil?",
+      "removeConfirmText": "Vas a volver a ver tus iniciales en lugar de la foto. Podés subir otra cuando quieras."
     },
     "bio": {
       "label": "Tu descripción",
@@ -8291,6 +8303,10 @@
         "newAction": "Crear mi cuenta",
         "existingAction": "Ya tengo cuenta, continuar",
         "resumeAction": "Continuar mi registro"
+      },
+      "logoutConfirm": {
+        "title": "¿Cerrar sesión y continuar?",
+        "text": "Vamos a cerrar la sesión actual para que puedas abrir esta invitación con la otra cuenta."
       }
     },
     "register": {
@@ -10453,7 +10469,9 @@
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
         "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV."
+        "import": "Error al importar archivo CSV.",
+        "reactivate": "No se pudo volver a activar al participante.",
+        "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
@@ -10462,8 +10480,14 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada."
-      }
+        "templateDownloaded": "Plantilla CSV descargada.",
+        "reactivated": "Participante vuelto a activar correctamente."
+      },
+      "reactivateTitle": "Volver a activar al participante",
+      "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
+      "confirmReactivate": "Confirmar reactivación",
+      "cancelReactivate": "Cancelar",
+      "retryReload": "Reintentar"
     },
     "participantsTable": {
       "aria": "Nómina de participantes",
@@ -10492,7 +10516,9 @@
         "PROFESSOR": "Profesor Titular/Adjunto",
         "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "GESTOR": "Gestor"
-      }
+      },
+      "reactivate": "Volver a activar participante",
+      "reactivateAria": "Volver a activar a {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",

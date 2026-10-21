@@ -180,6 +180,24 @@ class MockCoursesService {
       createdAt: '2026-03-01T10:00:00Z',
     });
   }
+
+  lastReactivated?: string;
+  failReactivate = false;
+  reactivateEnrollment(enrollmentId: string): Observable<EnrollmentResponse> {
+    this.lastReactivated = enrollmentId;
+    if (this.failReactivate) {
+      return throwError(() => new Error('Error al volver a activar'));
+    }
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'VALIDATED',
+      enrollmentType: 'REGULAR',
+      active: true,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
 }
 
 class MockCsvImportService {
@@ -587,6 +605,15 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
     participantsService.loading.set(true);
     fixture.detectChanges();
 
@@ -940,6 +967,57 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.statusModalError()).toContain('Error al dar de baja');
       expect(component.statusModalParticipant()).not.toBeNull();
+    });
+
+    it('opens and closes reactivate confirmation modal via GenericConfirmModal handlers', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      expect(component.reactivateModalParticipant()).toBe(student);
+      expect(component.isSubmittingReactivation()).toBe(false);
+
+      component.closeReactivateModal();
+      expect(component.reactivateModalParticipant()).toBeNull();
+    });
+
+    it('successfully confirms reactivation calling reactivateEnrollment and reloads resource', () => {
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      component.confirmReactivation();
+
+      expect(coursesService.lastReactivated).toBe(student.id);
+      expect(toastService.lastMessage).toContain('Participante vuelto a activar correctamente');
+      expect(component.reactivateModalParticipant()).toBeNull();
+      expect(component.isSubmittingReactivation()).toBe(false);
+      expect(participantsService.reloaded).toBe(true);
+    });
+
+    it('performs rollback on reactivation failure and displays action error', () => {
+      coursesService.failReactivate = true;
+      const student = participantsService.mockData().content[0];
+      component.openReactivateModal(student);
+
+      component.confirmReactivation();
+
+      expect(component.isSubmittingReactivation()).toBe(false);
+      expect(component.localStatusOverrides().has(student.id)).toBe(false);
+      expect(component.actionError()).toContain('Error al volver a activar');
+      expect(toastService.lastMessage).toContain('Error al volver a activar');
+    });
+
+    it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {
+      // With participants present and status error
+      participantsService.error.set(new Error('Network error on reload'));
+      fixture.detectChanges();
+
+      expect(component.hasReloadError()).toBe(true);
+      expect(component.hasError()).toBe(false);
+
+      // Trigger reload from warning
+      participantsService.reloaded = false;
+      component.reloadParticipants();
+      expect(participantsService.reloaded).toBe(true);
     });
 
     it('deduplicates participants sharing the same userId or email and maintains single row', () => {
