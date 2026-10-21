@@ -2133,8 +2133,7 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Economy",
-      "community": "Community",
-      "gamification": "Gamification"
+      "community": "Community"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -7551,16 +7550,23 @@
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
       "choose": "Pick a course to see its ranking.",
       "viewRanking": "View ranking",
-      "studentsCount": "{{ count }} students",
+      "courseCount": "1 course",
+      "coursesCount": "{{ count }} courses",
+      "noun": "courses",
       "searchLabel": "Search courses",
-      "searchPlaceholder": "Filter by name or cohort...",
-      "sortLabel": "Sort by",
+      "searchPlaceholder": "Name, commission or year",
+      "searchClear": "Clear search",
+      "yearLabel": "Year",
+      "yearAll": "All",
+      "sortLabel": "Order within each year",
+      "sortRecent": "Most recent first",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
       "showArchived": "Show archived courses",
-      "emptySearchTitle": "No matches found",
-      "emptySearchBody": "No courses found matching that criteria.",
-      "clearSearch": "Clear search",
-      "sortYearDesc": "Most recent year",
-      "sortName": "Name (A-Z)",
+      "emptySearchTitle": "No results",
+      "emptySearchBody": "No course matches the chosen filters.",
+      "clearFilters": "Clear filters",
+      "commission": "Com. {{ commission }}",
       "noYear": "Other"
     },
     "page": {
@@ -7681,7 +7687,7 @@
       "view": {
         "label": "View mode",
         "cards": "Cards",
-        "list": "Table"
+        "list": "Rows"
       },
       "filter": {
         "searchPlaceholder": "Search student or file number...",

@@ -136,167 +136,10 @@
         [description]="'ranking.picker.emptyBody' | t"
       />
     } @else {
-      <nav class="course-pick" [attr.aria-label]="'ranking.picker.choose' | t">
-        <div class="course-pick-toolbar">
-          <div class="course-pick-filters">
-            <generic-search-field
-              class="course-pick-search"
-              [label]="'ranking.picker.searchLabel' | t"
-              [placeholder]="'ranking.picker.searchPlaceholder' | t"
-              [value]="coursePickerSearch()"
-              (valueChange)="coursePickerSearch.set($event)"
-            />
-            <generic-select
-              class="course-pick-sort"
-              [label]="'ranking.picker.sortLabel' | t"
-              [options]="coursePickerSortOptions()"
-              [value]="coursePickerSort()"
-              (valueChange)="onCoursePickerSortChange($event)"
-            />
-            @if (!isStudent()) {
-              <div class="course-pick-archived-toggle">
-                <generic-switch
-                  [checked]="coursePickerShowArchived()"
-                  (checkedChange)="coursePickerShowArchived.set($event)"
-                  [label]="'ranking.picker.showArchived' | t"
-                />
-              </div>
-            }
-          </div>
-
-          <generic-view-toggle
-            [mode]="coursePickerViewMode()"
-            (modeChange)="setCoursePickerViewMode($event)"
-            [groupLabel]="'ranking.page.view.label' | t"
-            [cardsLabel]="'ranking.page.view.cards' | t"
-            [cardsTitle]="'ranking.page.view.cards' | t"
-            [listLabel]="'ranking.page.view.list' | t"
-            [listTitle]="'ranking.page.view.list' | t"
-          />
-        </div>
-
-        @if (filteredChoices().length === 0) {
-          <generic-empty-state
-            [title]="'ranking.picker.emptySearchTitle' | t"
-            [description]="'ranking.picker.emptySearchBody' | t"
-          >
-            <generic-button
-              action
-              variant="secondary"
-              size="sm"
-              (click)="coursePickerSearch.set('')"
-            >
-              {{ 'ranking.picker.clearSearch' | t }}
-            </generic-button>
-          </generic-empty-state>
-        } @else {
-          <div class="course-pick-groups">
-            @for (group of groupedChoices(); track group.year) {
-              <section
-                class="course-year-group"
-                [attr.aria-labelledby]="'year-heading-' + group.year"
-              >
-                <div class="course-year-header">
-                  <h2 [id]="'year-heading-' + group.year" class="course-year-title">
-                    {{ group.year }}
-                  </h2>
-                  <span class="course-year-count">
-                    {{ 'ranking.picker.studentsCount' | t: { count: group.items.length } }}
-                  </span>
-                </div>
-
-                @if (coursePickerViewMode() === 'cards') {
-                  <ul class="course-pick-grid" role="list">
-                    @for (course of group.items; track course.id) {
-                      <li class="course-pick-item">
-                        <a
-                          class="course-card-link"
-                          [routerLink]="['/ranking', course.id]"
-                          (click)="openCourse($event, course.id)"
-                        >
-                          <generic-card padding="sm" class="course-card">
-                            <div class="course-card-body">
-                              <div class="course-card-top">
-                                <h3 class="course-card-title" [title]="course.name">
-                                  {{ course.name }}
-                                </h3>
-                                <div class="course-card-badges">
-                                  @if (course.year) {
-                                    <generic-badge tone="neutral" size="sm">
-                                      {{ course.year }}
-                                    </generic-badge>
-                                  }
-                                  @if (course.commission) {
-                                    <generic-badge tone="secondary" size="sm">
-                                      {{ course.commission }}
-                                    </generic-badge>
-                                  }
-                                  @if (course.status === 'ARCHIVED') {
-                                    <generic-badge tone="neutral" size="sm">
-                                      {{ 'courses.tabs.ARCHIVED' | t }}
-                                    </generic-badge>
-                                  }
-                                </div>
-                              </div>
-                              <div class="course-card-actions">
-                                <span class="course-card-arrow" aria-hidden="true">
-                                  {{ 'ranking.picker.viewRanking' | t }} →
-                                </span>
-                              </div>
-                            </div>
-                          </generic-card>
-                        </a>
-                      </li>
-                    }
-                  </ul>
-                } @else {
-                  <ul class="course-pick-rows" role="list">
-                    @for (course of group.items; track course.id) {
-                      <li class="course-row-item">
-                        <a
-                          class="course-row-link"
-                          [routerLink]="['/ranking', course.id]"
-                          (click)="openCourse($event, course.id)"
-                        >
-                          <div class="course-row-body">
-                            <div class="course-row-main">
-                              <h3 class="course-row-title" [title]="course.name">
-                                {{ course.name }}
-                              </h3>
-                              <div class="course-row-badges">
-                                @if (course.year) {
-                                  <generic-badge tone="neutral" size="sm">
-                                    {{ course.year }}
-                                  </generic-badge>
-                                }
-                                @if (course.commission) {
-                                  <generic-badge tone="secondary" size="sm">
-                                    {{ course.commission }}
-                                  </generic-badge>
-                                }
-                                @if (course.status === 'ARCHIVED') {
-                                  <generic-badge tone="neutral" size="sm">
-                                    {{ 'courses.tabs.ARCHIVED' | t }}
-                                  </generic-badge>
-                                }
-                              </div>
-                            </div>
-                            <div class="course-row-actions">
-                              <span class="course-row-arrow" aria-hidden="true">
-                                {{ 'ranking.picker.viewRanking' | t }} →
-                              </span>
-                            </div>
-                          </div>
-                        </a>
-                      </li>
-                    }
-                  </ul>
-                }
-              </section>
-            }
-          </div>
-        }
-      </nav>
+      <app-ranking-course-picker
+        [courses]="myCourses.value()?.content ?? []"
+        [student]="isStudent()"
+      />
     }
   } @else if (loading()) {
     <div aria-busy="true">
@@ -1072,22 +915,24 @@
         </div>
       }
 
-      <div class="pagination">
-        <generic-pagination
-          [(page)]="page"
-          [total]="filteredLines().length"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
-          [noun]="'ranking.page.noun' | t"
-          [showingLabel]="'common.pagination.showing' | t"
-          [ofLabel]="'common.pagination.of' | t"
-          [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [navLabel]="'common.pagination.nav' | t"
-          [previousLabel]="'common.pagination.previous' | t"
-          [nextLabel]="'common.pagination.next' | t"
-          [pageLabel]="'common.pagination.page' | t"
-        />
-      </div>
+      @if (filteredLines().length > pageSize) {
+        <div class="pagination">
+          <generic-pagination
+            [(page)]="page"
+            [total]="filteredLines().length"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [noun]="'ranking.page.noun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
+        </div>
+      }
     }
 
     @if (selectedRow(); as sel) {

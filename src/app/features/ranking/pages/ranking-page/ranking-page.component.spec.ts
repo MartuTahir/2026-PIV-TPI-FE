@@ -1013,9 +1013,9 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 
     // Each course is a card: its title and its "view ranking" CTA, linking to the course. Same
     // year (none here), so they come by name.
-    const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('app-ranking-course-picker a.course')];
     expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
-    const titles = [...el.querySelectorAll('.course-pick .course-card-title')].map(t =>
+    const titles = [...el.querySelectorAll('app-ranking-course-picker .course-title')].map(t =>
       t.textContent?.trim(),
     );
     expect(titles).toEqual(['Programación III', 'Programación IV']);

@@ -2133,8 +2133,7 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Economía",
-      "community": "Comunidad",
-      "gamification": "Gamificación"
+      "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -7551,16 +7550,23 @@
       "emptyBody": "El ranking se arma por curso: cuando te sumes a uno, vas a ver tu posición acá.",
       "choose": "Elegí un curso para ver su ranking.",
       "viewRanking": "Ver ranking",
-      "studentsCount": "{{ count }} estudiantes",
+      "courseCount": "1 curso",
+      "coursesCount": "{{ count }} cursos",
+      "noun": "cursos",
       "searchLabel": "Buscar cursos",
-      "searchPlaceholder": "Filtrar por nombre o comisión...",
-      "sortLabel": "Ordenar por",
+      "searchPlaceholder": "Nombre, comisión o año",
+      "searchClear": "Limpiar búsqueda",
+      "yearLabel": "Año",
+      "yearAll": "Todos",
+      "sortLabel": "Orden dentro de cada año",
+      "sortRecent": "Más recientes primero",
+      "sortNameAsc": "Nombre (A–Z)",
+      "sortNameDesc": "Nombre (Z–A)",
       "showArchived": "Mostrar cursos archivados",
-      "emptySearchTitle": "Sin coincidencias",
-      "emptySearchBody": "No encontramos cursos con ese criterio.",
-      "clearSearch": "Limpiar búsqueda",
-      "sortYearDesc": "Año más reciente",
-      "sortName": "Nombre (A-Z)",
+      "emptySearchTitle": "Sin resultados",
+      "emptySearchBody": "Ningún curso coincide con los filtros elegidos.",
+      "clearFilters": "Limpiar filtros",
+      "commission": "Com. {{ commission }}",
       "noYear": "Otros"
     },
     "page": {
@@ -7681,7 +7687,7 @@
       "view": {
         "label": "Modo de vista",
         "cards": "Tarjetas",
-        "list": "Tabla"
+        "list": "Filas"
       },
       "filter": {
         "searchPlaceholder": "Buscar estudiante o legajo...",

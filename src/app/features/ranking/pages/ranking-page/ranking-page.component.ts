@@ -39,7 +39,6 @@ import {
   type GenericSelectOption,
   GenericSkeleton,
   GenericSubtitle,
-  GenericSwitch,
   GenericTitle,
   GenericViewToggle,
   type ViewMode,
@@ -56,17 +55,9 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
-import {
-  cohortDisplayName,
-  readCohortSettings,
-} from '../../../courses/data-access/cohort-settings.models';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
-import {
-  readRankingPickerView,
-  readRankingView,
-  storeRankingPickerView,
-  storeRankingView,
-} from '../../data-access/ranking-view-preference';
+import { readRankingView, storeRankingView } from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
   RankingLoadError,
@@ -88,6 +79,7 @@ import {
   type PositionGap,
 } from '../../domain/ranking.rules';
 import { RANKING_HELP_TOPICS } from '../../help-topics';
+import { RankingCoursePickerComponent } from '../../ui/ranking-course-picker/ranking-course-picker.component';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
@@ -335,12 +327,12 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericSelect,
     GenericSkeleton,
     GenericSubtitle,
-    GenericSwitch,
     GenericTitle,
     GenericViewToggle,
     CourseSwitcherComponent,
     HelpHintComponent,
     OverlayFocusDirective,
+    RankingCoursePickerComponent,
     RankingDetailComponent,
     RankingOrderSelectorComponent,
     TPipe,
@@ -383,109 +375,6 @@ export class RankingPageComponent {
   protected readonly isStudent = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
-
-  /** Picker search query. */
-  protected readonly coursePickerSearch = signal('');
-
-  /** Picker sort mode ('yearDesc' | 'nameAsc'). */
-  protected readonly coursePickerSort = signal<'yearDesc' | 'nameAsc'>('yearDesc');
-
-  protected onCoursePickerSortChange(value: string): void {
-    if (value === 'yearDesc' || value === 'nameAsc') {
-      this.coursePickerSort.set(value);
-    }
-  }
-
-  /** Picker toggle to show/hide archived courses (only applies to teachers/staff). */
-  protected readonly coursePickerShowArchived = signal(false);
-
-  /** Picker view mode (cards vs list/rows), persisted in local storage. */
-  protected readonly coursePickerViewMode = signal<ViewMode>(readRankingPickerView());
-
-  protected setCoursePickerViewMode(mode: ViewMode): void {
-    this.coursePickerViewMode.set(mode);
-    storeRankingPickerView(mode);
-  }
-
-  /** Options for the course picker sort dropdown. */
-  protected readonly coursePickerSortOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'yearDesc', label: this.i18n.t('ranking.picker.sortYearDesc') },
-    { value: 'nameAsc', label: this.i18n.t('ranking.picker.sortName') },
-  ]);
-
-  /** Raw courses available to pick from with parsed metadata. */
-  protected readonly rawChoices = computed(() => {
-    const raw = this.myCourses.value()?.content ?? [];
-    return raw.map(course => {
-      const settings = readCohortSettings(course.settings);
-      const name = cohortDisplayName(course);
-      const year = course.startDate ? new Date(course.startDate).getFullYear().toString() : '';
-      const commission = settings.classroom || '';
-      return {
-        id: course.id,
-        name,
-        status: course.status,
-        year,
-        commission,
-        startDate: course.startDate,
-      };
-    });
-  });
-
-  /** Filtered, sorted courses. */
-  protected readonly filteredChoices = computed(() => {
-    const isStudent = this.isStudent();
-    const showArchived = this.coursePickerShowArchived();
-    const query = this.coursePickerSearch().trim().toLowerCase();
-    const sort = this.coursePickerSort();
-
-    let list = this.rawChoices();
-
-    // 1. Filter by role/status
-    if (isStudent) {
-      list = list.filter(c => c.status === 'ACTIVE');
-    } else if (!showArchived) {
-      list = list.filter(c => c.status !== 'ARCHIVED');
-    }
-
-    // 2. Filter by search query
-    if (query) {
-      list = list.filter(
-        c =>
-          c.name.toLowerCase().includes(query) ||
-          c.commission.toLowerCase().includes(query) ||
-          c.year.includes(query),
-      );
-    }
-
-    // 3. Sort
-    return [...list].sort((a, b) => {
-      if (sort === 'nameAsc') {
-        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-      }
-      // yearDesc
-      const dateA = a.startDate ? new Date(a.startDate).getTime() : 0;
-      const dateB = b.startDate ? new Date(b.startDate).getTime() : 0;
-      if (dateB !== dateA) return dateB - dateA;
-      return a.name.localeCompare(b.name);
-    });
-  });
-
-  /** Grouped choices by Year for display. */
-  protected readonly groupedChoices = computed(() => {
-    const list = this.filteredChoices();
-    const groupsMap = new Map<string, typeof list>();
-    for (const item of list) {
-      const g = item.year || this.i18n.t('ranking.picker.noYear') || 'Otros';
-      const arr = groupsMap.get(g) ?? [];
-      arr.push(item);
-      groupsMap.set(g, arr);
-    }
-    return Array.from(groupsMap.entries()).map(([year, items]) => ({
-      year,
-      items,
-    }));
-  });
 
   /** Courses to pick from, by the name the course shows everywhere else. */
   protected readonly choices = computed(() => {
@@ -611,6 +500,7 @@ export class RankingPageComponent {
   protected setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
     storeRankingView(mode);
+    this.page.set(0);
   }
 
   protected onSearchChange(q: string): void {
@@ -1145,18 +1035,6 @@ export class RankingPageComponent {
 
   protected openDetail(line: Line): void {
     this.selected.set(line.row);
-  }
-
-  /**
-   * The course card is a real link (`href`); a plain click navigates inside the app, while
-   * Ctrl/Cmd/Shift or the middle button keep the browser's default and open a new tab.
-   */
-  protected openCourse(event: MouseEvent, courseId: string): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    void this.router.navigate(['/ranking', courseId]);
   }
 
   protected retry(): void {
