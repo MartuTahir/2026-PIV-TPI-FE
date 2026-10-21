@@ -131,9 +131,21 @@ const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
  * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
  * its buy button: 348px measured, plus a little room. On a 1920px screen each card is 362px wide,
- * so there they keep their full size.
+ * so there three columns fit.
  */
 const SHOWCASE_CARD_WIDTH = 352;
+
+/**
+ * Showcase on a fixed screen: as many offers as fit its measured area at full size (at least one
+ * row, at most 3 x 2), so the text never shrinks; the link to the full catalog covers the rest.
+ */
+function showcaseLayout(width: number, height: number): { cols: number; rows: number } {
+  const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
+  return {
+    cols: Math.min(FIRST_PAGE_LAYOUT.cols, Math.max(1, fit(width, SHOWCASE_CARD_WIDTH))),
+    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, CARD_MIN.height))),
+  };
+}
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
 const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
@@ -227,31 +239,35 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         />
       }
 
-      <!-- Always mounted: the order status live region must exist before its text changes, so
-           "Compra en proceso" and any ending other than a success are announced. With nothing to
-           show, the bar leaves the layout but stays readable by assistive technology. -->
-      <div class="order-tracking-bar" [class.tpi-sr-only]="!showsTrackedOrder()">
-        <app-order-status [event]="tracking.event()" />
-        @if (tracking.event(); as ev) {
-          <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
-          @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
-            <app-cancel-order
-              [orderId]="ev.orderId"
-              [cancellable]="isCancellableOrderStatus(ev.status)"
-              [cancelling]="isCancellingOrder()"
-              [notice]="cancelNotice()"
-              (cancelConfirmed)="onCancelOrder($event)"
-            />
+      <!-- The showcase follows the order inside its heading instead (see below), so its offers
+           keep the same rows while a purchase runs. -->
+      @if (!showcase()) {
+        <!-- Always mounted: the order status live region must exist before its text changes, so
+             "Compra en proceso" and any ending other than a success are announced. With nothing to
+             show, the bar leaves the layout but stays readable by assistive technology. -->
+        <div class="order-tracking-bar" [class.tpi-sr-only]="!showsTrackedOrder()">
+          <app-order-status [event]="tracking.event()" />
+          @if (tracking.event(); as ev) {
+            <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
+            @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
+              <app-cancel-order
+                [orderId]="ev.orderId"
+                [cancellable]="isCancellableOrderStatus(ev.status)"
+                [cancelling]="isCancellingOrder()"
+                [notice]="cancelNotice()"
+                (cancelConfirmed)="onCancelOrder($event)"
+              />
+            }
           }
-        }
-      </div>
-      @if (tracking.interrupted()) {
-        <div role="status" aria-live="polite">
-          <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
-          <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
-            {{ 'marketplace.purchases.checkStatus' | t }}
-          </generic-button>
         </div>
+        @if (tracking.interrupted()) {
+          <div role="status" aria-live="polite">
+            <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+              {{ 'marketplace.purchases.checkStatus' | t }}
+            </generic-button>
+          </div>
+        }
       }
       @if (courseClosed()) {
         <app-course-closed-notice audience="student" />
@@ -313,6 +329,36 @@ function forShopCard(shop: ShopOffer): ShopOffer {
             @if (showcase()) {
               <header class="showcase-heading">
                 <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
+                <!-- The order on one line of the heading, never a band of its own: the offers keep
+                     their rows while it runs. Always mounted, like the shop's bar, so its live
+                     region announces every change; with nothing to show it is visually hidden. -->
+                <div class="showcase-tracking" [class.tpi-sr-only]="!showsTrackedOrder()">
+                  <app-order-status [event]="tracking.event()" [inline]="true" />
+                  @if (tracking.event(); as ev) {
+                    @if (
+                      showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())
+                    ) {
+                      <app-cancel-order
+                        [orderId]="ev.orderId"
+                        [cancellable]="isCancellableOrderStatus(ev.status)"
+                        [cancelling]="isCancellingOrder()"
+                        [notice]="cancelNotice()"
+                        [inline]="true"
+                        (cancelConfirmed)="onCancelOrder($event)"
+                      />
+                    }
+                  }
+                </div>
+                @if (tracking.interrupted()) {
+                  <div class="showcase-interrupted" role="status" aria-live="polite">
+                    <p [title]="'marketplace.purchases.trackingInterrupted' | t">
+                      {{ 'marketplace.purchases.trackingInterrupted' | t }}
+                    </p>
+                    <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+                      {{ 'marketplace.purchases.checkStatus' | t }}
+                    </generic-button>
+                  </div>
+                }
                 <a
                   genericButton
                   variant="link"
@@ -413,7 +459,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                     [style.--cols]="layout().cols"
                     [style.--rows]="layout().rows"
                     [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
-                    [style.--card-scale]="cardScale()"
                   >
                     @for (shopOffer of pageOffers(); track shopOffer.view.id) {
                       <app-shop-offer-card
@@ -564,7 +609,10 @@ export class CatalogPageComponent {
 
   protected readonly layout = computed(() => {
     const { width, height: areaHeight } = this.area();
-    if (this.showcase() || width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
+    if (width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
+    // Phones scroll, so the showcase keeps its six offers there.
+    if (this.showcase() && this.narrow()) return FIRST_PAGE_LAYOUT;
+    if (this.showcase()) return showcaseLayout(width, areaHeight);
     if (this.narrow()) return { cols: 1, rows: 8 };
     const height = areaHeight - PAGER_SPACE;
     if (this.view() === 'list') {
@@ -576,19 +624,6 @@ export class CatalogPageComponent {
     };
   });
   protected readonly pageSize = computed(() => this.layout().cols * this.layout().rows);
-  /**
-   * Zoom of the showcase cards on a fixed screen: it always shows its six offers (3 x 2), so on a
-   * smaller screen every card keeps its layout and shrinks by the same factor until it fits its
-   * cell. 1 on phones, where the page scrolls, and wherever the cards fit at full size.
-   */
-  protected readonly cardScale = computed(() => {
-    const { width, height } = this.area();
-    if (!this.showcase() || this.narrow() || width <= 0 || height <= 0) return 1;
-    const { cols, rows } = FIRST_PAGE_LAYOUT;
-    const cellWidth = (width - GAP * (cols - 1)) / cols;
-    const cellHeight = (height - GAP * (rows - 1)) / rows;
-    return Math.min(1, cellWidth / SHOWCASE_CARD_WIDTH, cellHeight / CARD_MIN.height);
-  });
 
   readonly affordableOnly = perCourseState(this.courseId, false);
   readonly sort = perCourseState(this.courseId, 'featured');

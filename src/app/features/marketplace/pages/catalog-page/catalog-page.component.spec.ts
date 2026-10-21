@@ -785,7 +785,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     afterEach(() => vi.unstubAllGlobals());
 
     /** Renders the offers area; the shared media query matches fixed desktop viewports. */
-    function renderIn(area: { width: number; height: number }, narrow = false): void {
+    function renderIn(
+      area: { width: number; height: number },
+      narrow = false,
+      showcase = false,
+    ): void {
       vi.stubGlobal(
         'ResizeObserver',
         class {
@@ -804,6 +808,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set(manyOffers(30));
       fixture = TestBed.createComponent(CatalogPageComponent);
       fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      fixture.componentRef.setInput('showcase', showcase);
       fixture.detectChanges();
       fixture.detectChanges();
     }
@@ -831,6 +836,120 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       renderIn({ width: 640, height: 600 }, true);
 
       expect(cards().length).toBe(8);
+    });
+
+    it('shows only the showcase offers that fit at full size, never zooming the cards out', () => {
+      // A 1366x768 laptop: (760 + 12) / (352 + 12) = 2 columns and (400 + 12) / (224 + 12) = 1 row.
+      renderIn({ width: 760, height: 400 }, false, true);
+
+      expect(cards().length).toBe(2);
+      const style = element().querySelector('.offers')?.getAttribute('style') ?? '';
+      expect(style).toContain('--cols: 2');
+      expect(style).toContain('--rows: 1');
+      expect(style).not.toContain('--card-scale');
+      expect(element().querySelector('generic-pagination')).toBeNull();
+      expect(element().querySelector('.showcase-heading a')).not.toBeNull();
+    });
+
+    it('keeps at least one showcase offer when the area is shorter than a card', () => {
+      renderIn({ width: 300, height: 150 }, false, true);
+
+      expect(cards().length).toBe(1);
+    });
+
+    it('caps the showcase at six offers (3 x 2) on a large screen', () => {
+      renderIn({ width: 1600, height: 900 }, false, true);
+
+      expect(cards().length).toBe(6);
+    });
+
+    it('keeps the six showcase offers on phones, where the page scrolls', () => {
+      renderIn({ width: 360, height: 300 }, true, true);
+
+      expect(cards().length).toBe(6);
+    });
+
+    describe('showcase while an order runs', () => {
+      afterEach(() => {
+        trackingStub.event.set(null);
+        trackingStub.interrupted.set(false);
+      });
+
+      function startProcessingOrder(): void {
+        trackingStub.event.set({
+          orderId: 'order-1',
+          courseId: 'COURSE_PROG4_2026',
+          offerId: 1,
+          status: 'PROCESSING',
+          createdAt: '2026-10-21T10:00:00Z',
+        });
+        fixture.detectChanges();
+      }
+
+      it('follows the order in its heading and keeps the same offers as when idle', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+        const idleCards = cards().length;
+        const idleGrid = element().querySelector('.offers')?.getAttribute('style');
+
+        startProcessingOrder();
+
+        expect(idleCards).toBe(6);
+        expect(cards().length).toBe(idleCards);
+        expect(element().querySelector('.offers')?.getAttribute('style')).toBe(idleGrid);
+        // No band of its own above the offers: the order sits on the heading's line.
+        expect(element().querySelector('.order-tracking-bar')).toBeNull();
+        const tracking = element().querySelector<HTMLElement>(
+          '.showcase-heading .showcase-tracking',
+        );
+        expect(tracking?.classList).not.toContain('tpi-sr-only');
+        expect(tracking?.querySelector('[aria-live="polite"]')?.textContent).toContain(
+          'Compra en proceso',
+        );
+        expect(tracking?.querySelector('generic-callout')).toBeNull();
+      });
+
+      it('keeps the cancel action reachable in the heading', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+        startProcessingOrder();
+
+        const cancel = element().querySelector<HTMLButtonElement>(
+          '.showcase-heading app-cancel-order button',
+        );
+        expect(cancel?.textContent).toContain('Cancelar compra');
+        expect(cancel?.disabled).toBe(false);
+
+        cancel?.click();
+        fixture.detectChanges();
+        expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+          'Cancelar compra',
+        );
+      });
+
+      it('keeps the status region mounted but hidden in the heading with no order to show', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+
+        const tracking = element().querySelector<HTMLElement>(
+          '.showcase-heading .showcase-tracking',
+        );
+        expect(tracking?.classList).toContain('tpi-sr-only');
+        expect(tracking?.querySelector('[aria-live="polite"]')).not.toBeNull();
+        expect(tracking?.querySelector('app-cancel-order')).toBeNull();
+      });
+
+      it('offers to check the status in the heading when tracking is interrupted', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+        startProcessingOrder();
+        trackingStub.interrupted.set(true);
+        fixture.detectChanges();
+
+        const notice = element().querySelector<HTMLElement>(
+          '.showcase-heading .showcase-interrupted',
+        );
+        expect(notice?.getAttribute('role')).toBe('status');
+        notice?.querySelector<HTMLButtonElement>('generic-button button')?.click();
+        expect(trackingStub.retry).toHaveBeenCalled();
+        expect(cards().length).toBe(6);
+      });
     });
   });
 
@@ -1392,6 +1511,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     );
     expect(toasts.warning).not.toHaveBeenCalled();
     expect(toasts.error).not.toHaveBeenCalled();
+
   });
 
   it('shows the order in the tracking bar while it runs, and empties the bar once confirmed', () => {
