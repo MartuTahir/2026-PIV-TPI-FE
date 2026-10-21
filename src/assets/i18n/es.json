@@ -10453,7 +10453,9 @@
         "group": "No se pudo actualizar el grupo.",
         "export": "Error al exportar participantes a CSV.",
         "template": "No se pudo generar la plantilla CSV.",
-        "import": "Error al importar archivo CSV."
+        "import": "Error al importar archivo CSV.",
+        "reactivate": "No se pudo volver a activar al participante.",
+        "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
@@ -10462,8 +10464,14 @@
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
-        "templateDownloaded": "Plantilla CSV descargada."
-      }
+        "templateDownloaded": "Plantilla CSV descargada.",
+        "reactivated": "Participante vuelto a activar correctamente."
+      },
+      "reactivateTitle": "Volver a activar al participante",
+      "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
+      "confirmReactivate": "Confirmar reactivación",
+      "cancelReactivate": "Cancelar",
+      "retryReload": "Reintentar"
     },
     "participantsTable": {
       "aria": "Nómina de participantes",
@@ -10492,7 +10500,9 @@
         "PROFESSOR": "Profesor Titular/Adjunto",
         "PROFESSOR_READ_ONLY": "Profesor de solo lectura",
         "GESTOR": "Gestor"
-      }
+      },
+      "reactivate": "Volver a activar participante",
+      "reactivateAria": "Volver a activar a {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",

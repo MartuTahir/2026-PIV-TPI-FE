@@ -384,8 +384,9 @@ describe('CohortParticipantsTableComponent', () => {
     // Edit button must NOT be rendered for inactive participant
     const editBtn = element.querySelector('.actions-cell .edit-action-btn');
     expect(editBtn).toBeNull();
-    const noActionIndicator = element.querySelector('.no-actions-indicator');
-    expect(noActionIndicator).not.toBeNull();
+    // Inactive participant shows reactivate button when user can manage them
+    const reactivateBtn = element.querySelector('.actions-cell .reactivate-action-btn');
+    expect(reactivateBtn).not.toBeNull();
 
     // Calling toggleEditRow directly is also prevented
     component.toggleEditRow(inactiveParticipant);
