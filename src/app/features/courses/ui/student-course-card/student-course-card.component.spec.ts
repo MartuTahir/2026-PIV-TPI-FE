@@ -46,7 +46,8 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.grid-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
     expect(element().textContent).toContain('1/3/2026 – 30/6/2026');
-    expect(element().textContent).toContain('Modo Aventura');
+    expect(element().textContent).toContain('Continuar cursada');
+    expect(element().textContent).not.toContain('Modo Aventura');
     expect(element().querySelector('generic-progress')).toBeNull();
   });
 
@@ -101,8 +102,6 @@ describe('StudentCourseCardComponent', () => {
         const row = element().querySelector('.row-card');
         expect(row?.classList).toContain('tile-card');
         expect(row?.classList).toContain('tpi-card');
-        fixture.componentRef.setInput('opensAdventure', true);
-        fixture.detectChanges();
         expect(element().querySelector('.row-action .arrow-icon')).not.toBeNull();
       });
     });
@@ -163,36 +162,7 @@ describe('StudentCourseCardComponent', () => {
         });
 
         describe('when opensAdventure is false (default)', () => {
-          it('opens simple mode on free card click and offers Adventure button in the footer', () => {
-            const opened: string[] = [];
-            const roadmap: string[] = [];
-            fixture.componentInstance.opened.subscribe(id => opened.push(id));
-            fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-            // Footer offers the gold Adventure button, not the primary enter button
-            expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
-            const goldBtn = element().querySelector<HTMLElement>('generic-button[variant="gold"]');
-            expect(goldBtn).not.toBeNull();
-
-            // Clicking the card title emits opened once
-            element().querySelector<HTMLElement>('.course-name')!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual([]);
-
-            // Clicking the gold footer button emits openRoadmap once without emitting opened
-            goldBtn!.click();
-            expect(roadmap).toEqual(['cohort-1']);
-            expect(opened).toEqual(['cohort-1']); // still only the previous one
-          });
-        });
-
-        describe('when opensAdventure is true', () => {
-          beforeEach(() => {
-            fixture.componentRef.setInput('opensAdventure', true);
-            fixture.detectChanges();
-          });
-
-          it('opens Adventure mode on free card click and offers Enter button in the footer', () => {
+          it('opens simple mode from the card and from the Enter button in the footer', () => {
             const opened: string[] = [];
             const roadmap: string[] = [];
             fixture.componentInstance.opened.subscribe(id => opened.push(id));
@@ -205,15 +175,44 @@ describe('StudentCourseCardComponent', () => {
             );
             expect(primaryBtn).not.toBeNull();
 
+            // Clicking the card title emits opened once
+            element().querySelector<HTMLElement>('.course-name')!.click();
+            expect(opened).toEqual(['cohort-1']);
+            expect(roadmap).toEqual([]);
+
+            // Clicking the primary footer button emits opened again, never openRoadmap
+            primaryBtn!.click();
+            expect(opened).toEqual(['cohort-1', 'cohort-1']);
+            expect(roadmap).toEqual([]);
+          });
+        });
+
+        describe('when opensAdventure is true', () => {
+          beforeEach(() => {
+            fixture.componentRef.setInput('opensAdventure', true);
+            fixture.detectChanges();
+          });
+
+          it('opens Adventure mode from the card and from the Adventure button in the footer', () => {
+            const opened: string[] = [];
+            const roadmap: string[] = [];
+            fixture.componentInstance.opened.subscribe(id => opened.push(id));
+            fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+
+            // Footer offers the gold Adventure button, not the primary Enter button
+            expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
+            const goldBtn = element().querySelector<HTMLElement>('generic-button[variant="gold"]');
+            expect(goldBtn).not.toBeNull();
+
             // Clicking the card title emits openRoadmap once
             element().querySelector<HTMLElement>('.course-name')!.click();
             expect(roadmap).toEqual(['cohort-1']);
             expect(opened).toEqual([]);
 
-            // Clicking the primary footer button emits opened once without emitting openRoadmap
-            primaryBtn!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual(['cohort-1']); // still only the previous one
+            // Clicking the gold footer button emits openRoadmap again, never opened
+            goldBtn!.click();
+            expect(roadmap).toEqual(['cohort-1', 'cohort-1']);
+            expect(opened).toEqual([]);
           });
         });
 

@@ -8,7 +8,7 @@ import { of } from 'rxjs';
 import { HttpGenericService } from '../../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../../core/interceptors/case-converter.interceptor';
 
-import { SANDBOX_API_PATH } from '../auto-grading.store';
+import { SANDBOX_API_PATH } from '../auto-grading.models';
 
 import { DryRunRequest } from './dry-run.models';
 import { DryRunService } from './dry-run.service';

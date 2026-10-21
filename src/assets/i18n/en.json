@@ -466,6 +466,28 @@
       "binary": "BIN",
       "showMore": "Show more lines",
       "loadingLines": "Loading lines…"
+    },
+    "teacher": {
+      "back": "Back to tracking",
+      "openDelivery": "View the delivery",
+      "tabs": {
+        "summary": {
+          "title": "Summary",
+          "description": "Check the grade and result of this attempt. The feedback, the teacher marks and the delivered code are in the tabs that follow."
+        },
+        "review": {
+          "title": "Submission review",
+          "description": "The technical correction, the AI-use assessment and the teacher marks are shown separately: they are not the same thing."
+        },
+        "delivery": {
+          "title": "Delivery",
+          "description": "Files delivered by the student, their changes from the template and the execution data of the saved delivery."
+        },
+        "telemetry": {
+          "title": "Telemetry",
+          "description": "Activity recorded during the attempt, shown with the same evidence panel used in the tracking."
+        }
+      }
     }
   },
   "challengeForm": {
@@ -1364,10 +1386,6 @@
         }
       }
     },
-    "entry": {
-      "viewEvidence": "View evidence",
-      "viewEvidenceFor": "View evidence for {{ label }}"
-    },
     "loading": "Loading evidence",
     "retry": "Try again",
     "states": {
@@ -1967,7 +1985,9 @@
       "abandoned": "Abandoned",
       "failed": "Closed without result",
       "unknown": "Unrecognized status"
-    }
+    },
+    "viewDelivery": "View delivery",
+    "viewDeliveryFor": "View delivery of {{ label }}"
   },
   "challengeLibrary": {
     "title": "Challenge library",
@@ -6037,6 +6057,39 @@
       "newOption": "the new option"
     },
     "kpiDashboard": {
+      "title": "Satisfaction KPIs",
+      "subtitle": "CSAT metrics, consolidated and aggregated by course.",
+      "anonymity": {
+        "title": "Anonymity protected",
+        "body": "Results are shown aggregated by course; who answered is never published."
+      },
+      "period": {
+        "from": "From",
+        "to": "To"
+      },
+      "courseFilter": "Course",
+      "loading": "Loading KPIs…",
+      "loadError": {
+        "title": "Error loading KPIs",
+        "body": "The satisfaction metrics could not be retrieved."
+      },
+      "insufficientSample": {
+        "title": "Insufficient sample",
+        "body": "The answers do not reach the minimum threshold: percentages are not shown."
+      },
+      "availableAfterClose": {
+        "title": "Available when the course closes",
+        "body": "Percentages are only enabled once the course closes."
+      },
+      "distribution": {
+        "title": "Distribution by stars",
+        "oneStar": "1 star",
+        "stars": "{{ count }} stars"
+      },
+      "empty": {
+        "title": "No KPIs",
+        "description": "There are no satisfaction metrics to show yet."
+      },
       "tabs": {
         "general": "General",
         "courses": "Courses"
@@ -7091,20 +7144,20 @@
         },
         "table": {
           "caption": "Administrative audit history",
+          "loading": "Loading the audit history…",
           "columns": {
             "occurredAt": "When",
+            "user": "User",
             "event": "Event",
-            "resource": "Resource and detail",
-            "trace": "Trace"
+            "resource": "Resource and detail"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
-          "copyTrace": "Copy trace",
-          "copyTraceOf": "Copy trace {{ id }}",
-          "copied": "Copied",
           "unnamedPerson": "Unnamed user",
           "viewChange": "View change",
           "viewChangeOf": "View change of {{ name }}",
+          "viewDetail": "View detail",
+          "viewDetailOf": "View detail of {{ name }}",
           "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
           "removedFields": "Removed fields: {{ count }}",
@@ -7122,6 +7175,10 @@
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason:",
+          "trace": "Trace",
+          "noTrace": "No trace recorded",
+          "copyTrace": "Copy trace",
+          "traceCopied": "Trace copied",
           "close": "Close"
         },
         "filters": {
@@ -8622,7 +8679,6 @@
         "locked": "Locked",
         "skipped": "Skipped"
       },
-      "loading": "Loading invitations",
       "loadingDescription": "Loading the cohort invitations...",
       "loadFailed": "The invitations could not be loaded",
       "retry": "Try again",
@@ -9095,7 +9151,8 @@
       "emptyTitle": "No deadlines",
       "emptyDescription": "Your submissions and deadlines will show up here.",
       "noMatchTitle": "No activities",
-      "noMatchDescription": "No activities match the current filter."
+      "noMatchDescription": "No activities match the current filter.",
+      "clearFilters": "Clear filters"
     }
   },
   "courses": {
@@ -9339,7 +9396,6 @@
       "ARCHIVED": "Archived"
     },
     "list": {
-      "loadingAria": "Loading courses",
       "student": {
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",
@@ -9732,7 +9788,6 @@
       "professor": "Professor"
     },
     "layout": {
-      "loadingAria": "Loading course",
       "loading": "Loading course data...",
       "errorTitle": "Couldn't load the course",
       "backToCourses": "Back to My Courses",
@@ -10280,6 +10335,11 @@
       }
     },
     "resources": {
+      "confirmDelete": {
+        "title": "Delete resource",
+        "body": "Do you want to delete “{{ title }}” from the section?",
+        "confirm": "Delete"
+      },
       "openErrorTitle": "Couldn't open the file",
       "popupBlocked": "The browser blocked the new tab. Allow pop-ups and try again.",
       "opening": "Opening file...",
@@ -10290,7 +10350,6 @@
       "navAria": "Section navigation",
       "roadmapAria": "Open this section in the 3D Roadmap",
       "roadmap": "View in 3D Roadmap",
-      "loadingAria": "Loading section",
       "loading": "Loading section details...",
       "errorTitle": "Couldn't load the section",
       "errorBody": "We couldn't get the section details. Check that the backend is running.",
@@ -11042,6 +11101,7 @@
     },
     "attendance": {
       "title": "Attendance",
+      "loading": "Loading attendance…",
       "nav": {
         "aria": "Attendance sections",
         "take": "Take attendance",
@@ -11257,14 +11317,23 @@
         "observationOf": "Note of the class of {{ date }}",
         "alert": "You are on alert for absences",
         "alertObservations": "Notes from your professors",
-        "me": "My attendance",
         "emptyTitle": "There are no classes yet.",
         "emptyBody": "When your professors take attendance, your statuses will show up here.",
         "cellAria": "Your status in the class of {{ date }}: {{ status }}",
         "stats": {
           "attendance": "My attendance",
           "absences": "My absences"
-        }
+        },
+        "columns": {
+          "date": "Date",
+          "method": "Type",
+          "status": "Status"
+        },
+        "method": {
+          "MANUAL": "Manual",
+          "QR": "QR"
+        },
+        "noun": "classes"
       },
       "settings": {
         "groups": {
@@ -11322,8 +11391,13 @@
           "percent": "Percentage of absences (1 to 100)",
           "range": "Enter a whole number between {{ min }} and {{ max }}."
         },
-        "confirmRemove": {
+        "confirmDelete": {
           "title": "Remove status",
+          "body": "Do you want to remove the status “{{ name }}”?",
+          "confirm": "Remove"
+        },
+        "confirmRemove": {
+          "title": "This status has attendance records",
           "body": "There are attendances with this status. If you remove it, it disappears from all of them. If you only want to stop seeing it, you can deactivate it. Are you sure you want to remove it?",
           "confirm": "Remove"
         },
@@ -11418,6 +11492,7 @@
       },
       "scan": {
         "title": "Attendance",
+        "claiming": "Confirming your attendance…",
         "loginBody": "Sign in to confirm your attendance to this class.",
         "login": "Sign in",
         "account": "You are about to register the attendance of {{ name }}.",
@@ -15044,7 +15119,8 @@
       "exhausted": "You have no attempts left for this challenge.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
-      "generic": "We couldn't open the attempt. Try again in a few seconds."
+      "generic": "We couldn't open the attempt. Try again in a few seconds.",
+      "gitNotConfigured": "You must set up your {{ provider }} account first."
     }
   },
   "workspaceStatus": {

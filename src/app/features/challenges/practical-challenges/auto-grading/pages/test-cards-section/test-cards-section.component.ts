@@ -187,24 +187,28 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Appends a card of the picked type, named after the new card count.
-   * @param item picked card type
+   * Appends a card of the only card type of the profile.
    */
   onAddSingle(): void {
     const types = this.cardTypes();
     if (types.length === 1) {
-      const name = this.i18n.t('autoGrading.cards.defaultName', {
-        n: this.store.cards().length + 1,
-      });
-      this.store.addCard(types[0].id, name);
+      this.addCardOfType(types[0].id);
     }
   }
 
+  /**
+   * Appends a card of the picked type, named after the new card count.
+   * @param item picked card type
+   */
   onAdd(item: GenericMenuItem): void {
+    this.addCardOfType(item.id);
+  }
+
+  private addCardOfType(typeId: string): void {
     const name = this.i18n.t('autoGrading.cards.defaultName', {
       n: this.store.cards().length + 1,
     });
-    this.store.addCard(item.id, name);
+    this.store.addCard(typeId, name);
   }
 
   onValidate(): void {

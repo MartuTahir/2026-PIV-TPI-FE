@@ -59,6 +59,7 @@ describe('EvidencePanelPageComponent', () => {
   let snapshot: EvidenceTimelineSnapshotStub;
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const hostElement = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -108,6 +109,34 @@ describe('EvidencePanelPageComponent', () => {
     const back = harness.routeNativeElement?.querySelector('app-back-link a');
     expect(back?.textContent?.trim()).toBe('Volver al desglose del alumno');
     expect(back?.querySelector('generic-icon')).not.toBeNull();
+  });
+
+  it('keeps its header and back link when it stands alone', () => {
+    serviceStub.summaryValue = summary;
+    fixture.componentRef.setInput('cohortId', 'course-1');
+    fixture.componentRef.setInput('studentId', 'student-1');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+
+    fixture.detectChanges();
+
+    expect(hostElement().querySelector('app-back-link')).not.toBeNull();
+    expect(nativeText()).toContain('Evidencia de la sesión');
+  });
+
+  it('hides its back link and its page header when it is embedded in the teacher review', () => {
+    serviceStub.summaryValue = summary;
+    fixture.componentRef.setInput('embedded', true);
+    fixture.componentRef.setInput('cohortId', 'course-1');
+    fixture.componentRef.setInput('studentId', 'student-1');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+
+    fixture.detectChanges();
+
+    expect(hostElement().querySelector('app-back-link')).toBeNull();
+    expect(hostElement().querySelector('app-evidence-summary-header h1')).toBeNull();
+    expect(nativeText()).not.toContain('Evidencia de la sesión');
+    // The panel itself still loads for the attempt it was given.
+    expect(snapshot.select).toHaveBeenCalledWith('intento-1');
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {

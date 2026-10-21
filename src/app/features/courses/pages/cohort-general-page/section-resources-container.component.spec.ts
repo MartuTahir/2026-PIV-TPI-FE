@@ -53,6 +53,7 @@ class CourseContentServiceStub {
       return this.contentsResource;
     },
   );
+  readonly deleteContent = vi.fn<(_contentId: string) => Observable<void>>(() => of(undefined));
   readonly getDownloadUrl = vi.fn<
     (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
   >(() =>
@@ -195,6 +196,44 @@ describe('SectionResourcesContainerComponent', () => {
     ]);
     expect(host.textContent).toContain('Guía.pdf');
     expect(host.textContent).toContain('Editar');
+  });
+
+  describe('removing a resource node', () => {
+    function confirmButton(label: string): HTMLElement | undefined {
+      return Array.from(
+        document.querySelectorAll<HTMLElement>('generic-confirm-modal button'),
+      ).find(button => button.textContent?.includes(label));
+    }
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('editNodes', true);
+      fixture.detectChanges();
+    });
+
+    it('asks before deleting and does not call the service until confirmed', () => {
+      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
+      fixture.detectChanges();
+
+      expect(document.body.textContent).toContain('¿Querés eliminar «Guía.pdf» de la sección?');
+      expect(service.deleteContent).not.toHaveBeenCalled();
+
+      confirmButton('Eliminar')?.click();
+      fixture.detectChanges();
+
+      expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
+      expect(service.contentsResource.reload).toHaveBeenCalled();
+      expect(document.body.textContent).not.toContain('¿Querés eliminar');
+    });
+
+    it('keeps the resource when the professor cancels', () => {
+      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
+      fixture.detectChanges();
+      confirmButton('Cancelar')?.click();
+      fixture.detectChanges();
+
+      expect(service.deleteContent).not.toHaveBeenCalled();
+      expect(document.body.textContent).not.toContain('¿Querés eliminar');
+    });
   });
 
   it('opens the challenge of a clicked node read-only, with a way back to the section', () => {

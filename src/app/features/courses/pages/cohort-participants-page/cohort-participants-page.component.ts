@@ -15,7 +15,7 @@ import {
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
@@ -115,7 +115,7 @@ function safeResourceContent<T>(
     GenericModal,
     GenericSearchField,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,

@@ -466,6 +466,28 @@
       "binary": "BIN",
       "showMore": "Mostrar más líneas",
       "loadingLines": "Cargando las líneas…"
+    },
+    "teacher": {
+      "back": "Volver al seguimiento",
+      "openDelivery": "Ver la entrega",
+      "tabs": {
+        "summary": {
+          "title": "Resumen",
+          "description": "Consultá la nota y el resultado de este intento. La devolución, las marcas docentes y el código entregado están en las pestañas siguientes."
+        },
+        "review": {
+          "title": "Revisión de la entrega",
+          "description": "La corrección técnica, la evaluación del uso de IA y las marcas docentes se presentan por separado: no significan lo mismo."
+        },
+        "delivery": {
+          "title": "Entrega",
+          "description": "Archivos entregados por el alumno, sus cambios respecto de la plantilla y los datos de ejecución de la entrega guardada."
+        },
+        "telemetry": {
+          "title": "Telemetría",
+          "description": "Actividad registrada durante el intento, con el mismo panel de evidencia que usa el seguimiento."
+        }
+      }
     }
   },
   "challengeForm": {
@@ -1364,10 +1386,6 @@
         }
       }
     },
-    "entry": {
-      "viewEvidence": "Ver evidencia",
-      "viewEvidenceFor": "Ver evidencia de {{ label }}"
-    },
     "loading": "Cargando evidencia",
     "retry": "Reintentar",
     "states": {
@@ -1967,7 +1985,9 @@
       "abandoned": "Abandonado",
       "failed": "Cerrado sin resultado",
       "unknown": "Estado no reconocido"
-    }
+    },
+    "viewDelivery": "Ver entrega",
+    "viewDeliveryFor": "Ver entrega de {{ label }}"
   },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
@@ -6037,6 +6057,39 @@
       "newOption": "la opción nueva"
     },
     "kpiDashboard": {
+      "title": "KPIs de satisfacción",
+      "subtitle": "Métricas CSAT consolidadas y agregadas por curso.",
+      "anonymity": {
+        "title": "Anonimato protegido",
+        "body": "Los resultados se muestran agregados por curso; nunca se publica quién respondió."
+      },
+      "period": {
+        "from": "Desde",
+        "to": "Hasta"
+      },
+      "courseFilter": "Curso",
+      "loading": "Cargando KPIs…",
+      "loadError": {
+        "title": "Error al cargar KPIs",
+        "body": "No se pudieron obtener las métricas de satisfacción."
+      },
+      "insufficientSample": {
+        "title": "Muestra insuficiente",
+        "body": "Las respuestas no alcanzan el umbral mínimo: no se muestran los porcentajes."
+      },
+      "availableAfterClose": {
+        "title": "Disponible al cierre del curso",
+        "body": "Los porcentajes se habilitan recién cuando el curso cierra."
+      },
+      "distribution": {
+        "title": "Distribución por estrellas",
+        "oneStar": "1 estrella",
+        "stars": "{{ count }} estrellas"
+      },
+      "empty": {
+        "title": "Sin KPIs",
+        "description": "Todavía no hay métricas de satisfacción para mostrar."
+      },
       "tabs": {
         "general": "General",
         "courses": "Cursos"
@@ -7091,20 +7144,20 @@
         },
         "table": {
           "caption": "Historial de auditoría administrativa",
+          "loading": "Cargando el historial de auditoría…",
           "columns": {
             "occurredAt": "Cuándo",
+            "user": "Usuario",
             "event": "Evento",
-            "resource": "Recurso y detalle",
-            "trace": "Traza"
+            "resource": "Recurso y detalle"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
-          "copyTrace": "Copiar traza",
-          "copyTraceOf": "Copiar traza {{ id }}",
-          "copied": "Copiado",
           "unnamedPerson": "Usuario sin nombre",
           "viewChange": "Ver cambio",
           "viewChangeOf": "Ver cambio de {{ name }}",
+          "viewDetail": "Ver detalle",
+          "viewDetailOf": "Ver detalle de {{ name }}",
           "createdFields": "Campos del nuevo registro: {{ count }}",
           "changedFields": "Campos que cambiaron: {{ count }}",
           "removedFields": "Campos quitados: {{ count }}",
@@ -7122,6 +7175,10 @@
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo:",
+          "trace": "Traza",
+          "noTrace": "Sin traza registrada",
+          "copyTrace": "Copiar traza",
+          "traceCopied": "Traza copiada",
           "close": "Cerrar"
         },
         "filters": {
@@ -8622,7 +8679,6 @@
         "locked": "Bloqueada",
         "skipped": "Omitida"
       },
-      "loading": "Cargando invitaciones",
       "loadingDescription": "Cargando las invitaciones del curso...",
       "loadFailed": "No se pudieron cargar las invitaciones",
       "retry": "Reintentar",
@@ -9095,7 +9151,8 @@
       "emptyTitle": "Sin vencimientos",
       "emptyDescription": "Tus entregas y fechas límite van a aparecer acá.",
       "noMatchTitle": "Sin actividades",
-      "noMatchDescription": "No hay actividades que coincidan con el filtro actual."
+      "noMatchDescription": "No hay actividades que coincidan con el filtro actual.",
+      "clearFilters": "Limpiar filtros"
     }
   },
   "courses": {
@@ -9339,7 +9396,6 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
-      "loadingAria": "Cargando cursos",
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
@@ -9732,7 +9788,6 @@
       "professor": "Profesor"
     },
     "layout": {
-      "loadingAria": "Cargando curso",
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
       "backToCourses": "Volver a Mis Cursos",
@@ -10280,6 +10335,11 @@
       }
     },
     "resources": {
+      "confirmDelete": {
+        "title": "Eliminar recurso",
+        "body": "¿Querés eliminar «{{ title }}» de la sección?",
+        "confirm": "Eliminar"
+      },
       "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
@@ -10290,7 +10350,6 @@
       "navAria": "Navegación de secciones",
       "roadmapAria": "Abrir esta sección en el Roadmap 3D",
       "roadmap": "Ver en Roadmap 3D",
-      "loadingAria": "Cargando sección",
       "loading": "Cargando detalle de la sección...",
       "errorTitle": "Error al cargar la sección",
       "errorBody": "No se pudo obtener el detalle de la sección. Verificá que el backend esté activo.",
@@ -11042,6 +11101,7 @@
     },
     "attendance": {
       "title": "Asistencias",
+      "loading": "Cargando asistencia…",
       "nav": {
         "aria": "Secciones de asistencia",
         "take": "Tomar asistencia",
@@ -11257,14 +11317,23 @@
         "observationOf": "Observación de la clase del {{ date }}",
         "alert": "Estás en alerta por faltas",
         "alertObservations": "Observaciones de tus profesores",
-        "me": "Mi asistencia",
         "emptyTitle": "Todavía no hay clases registradas.",
         "emptyBody": "Cuando tus profesores tomen asistencia, vas a ver tus estados acá.",
         "cellAria": "Tu estado en la clase del {{ date }}: {{ status }}",
         "stats": {
           "attendance": "Mi asistencia",
           "absences": "Mis faltas"
-        }
+        },
+        "columns": {
+          "date": "Fecha",
+          "method": "Tipo",
+          "status": "Estado"
+        },
+        "method": {
+          "MANUAL": "Manual",
+          "QR": "QR"
+        },
+        "noun": "clases"
       },
       "settings": {
         "saved": "Cambios guardados. Se aplican a todo el curso.",
@@ -11322,8 +11391,13 @@
           "percent": "Porcentaje de faltas (de 1 a 100)",
           "range": "Ingresá un número entero entre {{ min }} y {{ max }}."
         },
-        "confirmRemove": {
+        "confirmDelete": {
           "title": "Quitar estado",
+          "body": "¿Querés quitar el estado «{{ name }}»?",
+          "confirm": "Quitar"
+        },
+        "confirmRemove": {
+          "title": "Este estado tiene registros",
           "body": "Hay asistencias con este estado. Si lo quitás, desaparece de todas ellas. Si solo querés dejar de verlo, podés desactivarlo. ¿Seguro que querés quitarlo?",
           "confirm": "Quitar"
         },
@@ -11418,6 +11492,7 @@
       },
       "scan": {
         "title": "Asistencia",
+        "claiming": "Confirmando tu asistencia…",
         "loginBody": "Iniciá sesión para confirmar tu asistencia a esta clase.",
         "login": "Iniciar sesión",
         "account": "Vas a registrar la asistencia de {{ name }}.",
@@ -15044,7 +15119,8 @@
       "exhausted": "No te quedan intentos disponibles para este desafío.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
-      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos."
+      "generic": "No pudimos abrir el intento. Probá de nuevo en unos segundos.",
+      "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero."
     }
   },
   "workspaceStatus": {

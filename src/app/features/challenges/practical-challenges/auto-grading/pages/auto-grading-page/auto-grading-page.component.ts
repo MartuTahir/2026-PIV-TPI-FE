@@ -158,8 +158,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       if (yaml !== previousYaml) {
         previousYaml = yaml;
         this.patchError.set(false);
-        if (yaml !== this.lastEmittedYaml) {
-          this.lastEmittedYaml = null;
+        // The echo of our own emit is consumed once, so a later return to that text reloads.
+        const isEcho = yaml === this.lastEmittedYaml;
+        this.lastEmittedYaml = null;
+        if (!isEcho) {
           untracked(() => {
             this.applyGradingYaml(yaml);
           });
@@ -228,24 +230,24 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   private emitCards(cards: readonly TestCard[]): void {
     const profileId = this.store.selectedProfileId();
     const suites = suitesOf(cards);
-    if (
-      suites === this.writtenSuites ||
-      !profileId ||
-      this.isYamlInvalid() ||
-      this.store.suitesUnsupported()
-    ) {
+    if (suites === this.writtenSuites || this.isYamlInvalid() || this.store.suitesUnsupported()) {
       return;
     }
     const current = this.gradingYaml();
-    const compiled =
-      current !== null && current.trim() !== ''
-        ? patchGradingSuites(current, compileSuitesYaml(cards))
-        : compileGradingYaml({
-            profileId,
-            timeoutSec: this.store.timeoutSec(),
-            memoryMb: this.store.memoryMb(),
-            cards,
-          });
+    let compiled: string;
+    if (current !== null && current.trim() !== '') {
+      compiled = patchGradingSuites(current, compileSuitesYaml(cards));
+    } else if (profileId) {
+      compiled = compileGradingYaml({
+        profileId,
+        timeoutSec: this.store.timeoutSec(),
+        memoryMb: this.store.memoryMb(),
+        cards,
+      });
+    } else {
+      // Compiling a new file needs a profile; patching an existing one does not.
+      return;
+    }
     if (compiled === current) {
       return;
     }

@@ -1,8 +1,8 @@
 # HU-8.3-T9 Validate against the Sandbox and show the errors under each field
 
 Objective: the teacher validates the grading configuration against the Sandbox and each error shows as text under the
-field that failed. Branch `feature/hu-8-3-t9-sandbox-validation` (based on `feature/hu-8-3-t13-grading-yaml-cards`, not
-merged yet). Delivery: work-unit commits, no PR (Martín Lantieri integrates front PRs). Runner: Vitest via
+field that failed. Branch `feature/hu-8-3-t9-sandbox-validation-2` (carries HU-8.3-T13 and T9, develop merged in, see
+L9). Delivery: work-unit commits; the user opens the PR to `develop` (L9). Runner: Vitest via
 `npx ng test --watch=false --include=<glob>`; full gate `NODE_OPTIONS=--max-old-space-size=6144 npm run verify`.
 
 ## Specs
@@ -47,8 +47,9 @@ ServerFieldError[] }`; `yaml` es el último YAML validado (lo usan HU-9.2 y HU-9
   rota." "Un solapamiento aparece en la tarjeta correcta y nombra la otra prueba." "Ningún error del Sandbox se pierde;
   ningún texto sale del `detail` del servidor." "Textos en es y en; solo componentes del kit."
 - S9 Out of scope: "el dry-run (HU-9.2); habilitar "Publicar" (HU-9.3-T4); el acceso de servicio de G05 (HU-9.3-T1)."
-  Also out: a dev proxy rule for `/api/sandbox` (L3 §4, kept for HU-8.3-T11).
-- S10 Mock server for grading execution & limits:
+  The dev proxy rule for `/api/sandbox` (L3 §4) was later added to `proxy.conf.json` (`localhost:8092` with the
+  `X-Principal-Type`/`X-User-Id`/`X-User-Roles: PROFESSOR` headers, 4a7429e25), so dev calls reach the real Sandbox.
+- S10 Mock server for grading execution & limits (removed in c23302c62, see L10; kept here as history):
   Mock endpoints implemented according to pattern (`mock-server/auto-grading-api.mjs`, `mock-server/server.mjs`,
   `proxy.conf.auto-grading.cjs`, `dev:auto-grading` npm script):
   - `GET /api/sandbox/grading/profiles` (`GradingProfilesWire` with `java21-junit` supporting both `class` and `methods`).
@@ -66,7 +67,9 @@ ServerFieldError[] }`; `yaml` es el último YAML validado (lo usan HU-9.2 y HU-9
     Validation/save reveals all pending errors (`allTouched`) and focuses the first invalid element.
   - (3) Actionable points text: "Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar." / "Las pruebas suman
     90 puntos. Sumá 10 puntos para poder guardar." in `es.json` and `en.json`, replacing "faltan N" / "se pasa por N".
-  - (4) Save blocking rule: "Guardar" in `TemplateAuthoringV2PageComponent` is disabled while grading configuration is
+  - (4) Obsolete since L12 (the user: Sandbox errors appear when validating, not when saving; Save only stays
+    disabled for an invalid grading.yml, and "Validar" stays disabled until the points add up to 100). Original
+    text kept as history. Save blocking rule: "Guardar" in `TemplateAuthoringV2PageComponent` is disabled while grading configuration is
     not valid (local card/section errors, points != 100, or latest Sandbox validation returned `invalid`). Button
     explains reason with text and focus moves to first invalid field. Reason and validity exposed from
     `AutoGradingStore` (`canSaveGradingConfig`, `saveDisabledReason`). If `suitesUnsupported`, Sandbox validation decides.
@@ -106,7 +109,7 @@ order root → suites by index and field → global (`suites`); one entry per (f
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------- | ------------------------------------------------------------ | ------ |
 | U1 data-access: `field-error-map.ts`, validation service + store slice (status, yaml, errors, debounce, stale) + specs                                       | S1-S4, S6, S7 | delegated (context backstop)              | done (RED: modules missing; GREEN 1636 practical-challenges) | see L5 |
 | U2 UI: errors under card fields, class/methods selector, totals, section 1, general list, overlaps indicator, "Validar" button, i18n es/en + component specs | S4-S8         | inline (fresh session, no writer trigger) | done (RED per spec; GREEN 1667 practical-challenges)         | see L6 |
-| U3 Mock: `mock-server/auto-grading-api.mjs`, `proxy.conf.auto-grading.cjs`, `package.json` (`dev:auto-grading`) + specs                                      | S10           | inline                                    | done (specs 2/2 passed)                                      | see L8 |
+| U3 Mock: `mock-server/auto-grading-api.mjs`, `proxy.conf.auto-grading.cjs`, `package.json` (`dev:auto-grading`) + specs                                      | S10           | inline                                    | removed (replaced by the `/api/sandbox` proxy rule, L10)     | see L8 |
 | U4 Issue #847: Action priority, touched state without premature errors, actionable points copy, save disabled rule with reason + specs                       | S11           | inline                                    | done (RED per spec; GREEN)                                   | see L8 |
 
 Route evidence: U2 needs U1 (not independent), so they run one after the other. Each one is delegated only because
@@ -164,3 +167,61 @@ verify` not run yet. Paused here (user's weekly usage low). Next: U2 (UI + i18n)
   puntos. Sumá 10 puntos para poder guardar."), and authoring page blocks save when grading config is invalid with clear
   reason message and focus on first invalid field. All tests RED then GREEN. Verified locally with `check:fast` and full
   verification gate.
+- L9 (21/10/2026, user): "Resolvé los conflictos con develop, resolvé los menores (odd desactualizado) y cuando termines
+  todo tira un review con gentle-ai. Después de eso recién hago la PR, la revisa un compañero y con su approve mergeamos
+  con develop."
+- L10 (21/10/2026): 4a7429e25 added the `/api/sandbox` rule to `proxy.conf.json` and c23302c62 removed the U3 mock
+  (`mock-server/auto-grading-api.mjs` + spec, its `server.mjs` hook, `proxy.conf.auto-grading.cjs`, `dev:auto-grading`)
+  and the `image` field from the auto-grading UI; S9, S10 and U3 updated. Merged `origin/develop` (69 commits): six
+  conflicts, all kept both sides (develop's `setLanguage`/`languageCode` filter next to T9's `markAllTouched`, imports,
+  store mocks in specs, and the `grading` and `breadcrumb` i18n blocks). Evidence: `tsc` app and spec clean;
+  `ng test --include=practical-challenges/**/*.spec.ts` → 129 files, 1769 passed (1 expected fail).
+- L11 (21/10/2026): gentle-ai review in four slices (the whole branch exceeded the reviewer context budget). T13,
+  T9 U1+U2 and the mock cleanup approved and acknowledged; the #847 slice opened a correction for a corroborated
+  CRITICAL: with a grading file, Save stayed disabled for every file whenever the Sandbox profiles were loading or
+  failed (no profile selected). The native correction stopped with `corrupted_or_unverifiable_authority`, so the fix
+  went on HEAD. User (on blocking Save only for real local errors or a Sandbox `invalid`): "dale." Fix: while the
+  profiles are not `loaded` the form edits nothing, so only an invalid YAML or a Sandbox `invalid` blocks Save (same
+  rule as `suitesUnsupported`). RED: 2 new store specs failed; GREEN: 129 files, 1772 passed.
+- L12 (21/10/2026, user): "Sobre el "validar"; no. Dejalo inactivo, mi justificación es que de esta forma reducimos
+  las llamadas al backend para validar grading.yml inválidos por cosas que se pueden evaluar en el front. Lo que si
+  debe estar bloqueado es guardar un grading.yml que sea inválido. Entiendo la contradicción de S11, pero los errores
+  no surgen cuando guardamos, surgen cuando se valida el grading, y me parece lo mas correcto en el flujo. Así que S11
+  queda obsoleto." Then: "Cuando termines todo (fix, lint, tests, ODD, commit y push (con pre-push terminado, el
+  verify y todo eso), apagá la computadora [...] No hagas push ni PR, y no me hagas preguntas: si queda algo
+  pendiente, anotalo y apagá igual." Read as: no push (the explicit prohibition wins), run the full verify instead.
+- L13 (21/10/2026): the L11 fix let an invalid grading.yml be saved while the profiles failed, and the grading.yml can
+  also be edited as text in the code editor (`editContent`), which breaks L12. Corrected: only the profile check and
+  the card `typeId: 'unavailable'` error (both judged against the profiles) wait for the profiles to be `loaded`;
+  invalid YAML, card field errors, missing class/methods, limits, points != 100 and a Sandbox `invalid` still block
+  Save. The local-errors rule is now one shared computed for `canSaveGradingConfig` and `saveDisabledReason`. RED: the
+  90-points spec failed; GREEN: 129 files, 1773 passed (1 expected fail).
+- L14 (21/10/2026, user): "Dale, hacelo en el orden que me propusiste." (merge develop, gentle-ai review, verify,
+  push to `feature/hu-8-3-t9-sandbox-validation` as a fast-forward). Merged `origin/develop` again (4b58a0c0d): one
+  conflict in the template-authoring Save; develop moved Save to `canSave()` with a focusable `aria-disabled` button
+  that `save()` guards, so the grading rule now lives in `canSave()` (`gradingBlocksSave`), with a page spec (RED
+  without it, GREEN with it). gentle-ai reviewed the save fixes (a78fa64b6..e758d885e) and the conflict resolution
+  (a scratch base without it) separately: both approved. Follow-ups from them: two characterization specs (card type
+  judged only with loaded profiles, idle status) in 797d3f747; and a real bug: without `configureAutoGrading` the
+  grading form never mounts, the store stays empty (0 points) and Save was blocked for every file. Now the grading
+  rule only applies with that permission (RED spec first), and the reason text reads the same condition.
+- Pending (for the user, not done in this session): (a) the gentle-ai lineage `review-c0aab0f60690ab08` (#847 slice)
+  stays in `correction_required` in the shared `.git/gentle-ai` store, because its STATUS stopped with
+  `corrupted_or_unverifiable_authority` while `inspect-authority` reported it valid; the L11/L13 fix has no gentle-ai
+  review. (b) The template-authoring page spec mocks `AutoGradingStore`, so no page+real-store test covers saving
+  while the profiles fail. (c) Non-blocking review findings (flow root without `suites`, focus on server errors after
+  "Validar" only covers local errors, dead i18n keys, stale T13 S5) are left as follow-ups. (d) 10 specs in `ranking`
+  and `roadmap` also fail on a clean `develop`; `.atl/skill-registry.md` (local, untracked) fails Prettier in
+  `lint:all`. (e) No push and no PR (user's decision).
+- L15 (21/10/2026, user): "No, pushear con --no-verify precisamente es lo que rompe develop [...] Revisa si ya
+  actualizaron develop resolviendo eso." The pre-push failed only on `check-back-links` (`<generic-back-link>` in the
+  admin ingestion monitor, from `ae7879cf4` on develop). PR #955 removed it; a comment there asked to keep that side
+  when resolving its develop conflicts. Once #955 merged, `origin/develop` merged cleanly (1694be056) and the push to
+  `feature/hu-8-3-t9-sandbox-validation` passed the full pre-push (16128 tests). Pending (d) and (e) are closed: the
+  ranking/roadmap specs pass on develop and `.atl/` was removed.
+- L16 (21/10/2026, user): "tu /goal es poder hacer la PR a develop y dar por cerrada la HU 8.3". T12 checklist:
+  `ui:review:pr` flagged UI-004 (the `::ng-deep` that gives the add-test dropdown its primary look, since
+  `GenericDropdown` has no trigger variant) and UI-035 (three primary add buttons, each in an exclusive `@if` branch).
+  Both are now justified with `ui-review:` comments; the old comment cited a `ui-kit#847` that does not exist (#847 is
+  a front issue). `/impeccable audit` on auto-grading: detector clean, no P0/P1; scores go in the PR. Still manual:
+  the visual check in arcade/sober and light/dark.

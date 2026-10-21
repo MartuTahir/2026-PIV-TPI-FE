@@ -41,6 +41,7 @@
           {{ 'autoGrading.cards.add' | t }}
         </generic-button>
       } @else if (addDisabledReason(); as reason) {
+        <!-- ui-review: UI-035; the add buttons are exclusive @if branches, only one primary renders -->
         <generic-button data-testid="add-card" variant="primary" [disabled]="true">
           {{ 'autoGrading.cards.add' | t }}
         </generic-button>

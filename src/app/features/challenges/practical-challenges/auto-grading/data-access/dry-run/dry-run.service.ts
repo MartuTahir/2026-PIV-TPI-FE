@@ -6,7 +6,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 
-import { SANDBOX_API_PATH } from '../auto-grading.store';
+import { SANDBOX_API_PATH } from '../auto-grading.models';
 
 import { DryRunAccepted, DryRunRequest, DryRunResult } from './dry-run.models';
 

@@ -839,7 +839,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const key = this.saveBlockedKey();
     return key ? this.i18n.t(key) : null;
   });
-  readonly canSave = computed(() => this.isDirty() && !this.saving() && !this.saveBlockedKey());
+  /** An invalid grading.yml blocks saving the files (HU-8.3-T9); the reason is `autoGradingSaveReason`. */
+  // Only a teacher who can configure the auto-grading mounts the grading form that fills the store;
+  // for anyone else the store stays empty and must not block saving the other files.
+  private readonly gradingBlocksSave = computed(
+    () =>
+      !!this.gradingFile() &&
+      this.permissions.can('configureAutoGrading') &&
+      !this.autoGrading.canSaveGradingConfig(),
+  );
+  readonly canSave = computed(
+    () => this.isDirty() && !this.saving() && !this.saveBlockedKey() && !this.gradingBlocksSave(),
+  );
   readonly dirtyPaths = computed(() =>
     this.draftFiles()
       .filter(
@@ -878,13 +889,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly headerSaving = computed(() =>
     this.onRubric() ? (this.rubricTab()?.saving() ?? false) : this.saving(),
   );
-  /** The auto-grading configuration (HU-8.3-T9) blocks saving while `tests/grading.yml` is invalid. */
-  private readonly gradingBlocksSave = computed(
-    () => !!this.gradingFile() && !this.autoGrading.canSaveGradingConfig(),
-  );
   readonly autoGradingSaveReason = computed(() =>
     this.gradingBlocksSave() ? this.autoGrading.saveDisabledReason() : null,
   );
+
   readonly headerCanSave = computed(() =>
     this.onRubric()
       ? (this.rubricTab()?.canSaveChanges() ?? false)

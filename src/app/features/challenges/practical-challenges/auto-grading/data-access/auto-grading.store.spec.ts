@@ -9,14 +9,9 @@ import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
 import { HttpGenericService, RequestOptions } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { GradingProfilesWire } from './auto-grading.models';
+import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
 import { FORM_CANONICAL_V1_YAML } from './compile/form-canonical-v1.golden';
-import {
-  AutoGradingStore,
-  SANDBOX_API_PATH,
-  gradingProfilesEndpoint,
-  validOptions,
-} from './auto-grading.store';
+import { AutoGradingStore, gradingProfilesEndpoint, validOptions } from './auto-grading.store';
 import { DryRunService } from './dry-run/dry-run.service';
 import { DRY_RUN_TARGET } from './dry-run/dry-run-target.token';
 
@@ -987,10 +982,96 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
   });
 
   describe('canSaveGradingConfig and saveDisabledReason', () => {
-    it('is false with reason when no profile is selected', () => {
-      store.reset();
+    it('is false with reason when the profiles are loaded and none is selected', () => {
+      fakeHttp.setResponse(of({ profiles: [] }));
+      store.loadProfiles();
       expect(store.canSaveGradingConfig()).toBe(false);
       expect(store.saveDisabledReason()).toContain('perfil');
+    });
+
+    it('does not ask for a profile while the profiles are loading', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 100,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      fakeHttp.setResponse(new Subject<unknown>().asObservable());
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loading');
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('does not ask for a profile when the profiles cannot be loaded', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 100,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('error');
+      expect(store.selectedProfileId()).toBeNull();
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('still blocks points that do not add up to 100 when the profiles cannot be loaded', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 90,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe(
+        'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
+      );
+    });
+
+    it('judges a card type the profile does not offer only once the profiles are loaded', () => {
+      store.reset();
+      store.addCard('unknown-type', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, { points: 100, className: 'ar.edu.utn.FooTest' });
+      expect(store.cardErrors()[store.cards()[0].uid].typeId).toBe('unavailable');
+
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.canSaveGradingConfig()).toBe(true);
+
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe('Hay errores en las pruebas configuradas.');
+    });
+
+    it('does not ask for a profile before the profiles are requested', () => {
+      store.reset();
+      store.addCard('methods', 'Prueba 1');
+      store.updateCard(store.cards()[0].uid, {
+        points: 100,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      expect(store.profilesStatus()).toBe('idle');
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
+    it('still blocks an invalid yaml when the profiles cannot be loaded', () => {
+      store.applyGradingYaml('schemaVersion: [unclosed sequence');
+      fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
+      store.loadProfiles();
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toContain('YAML');
     });
 
     it('is false with reason when yaml is invalid', () => {
