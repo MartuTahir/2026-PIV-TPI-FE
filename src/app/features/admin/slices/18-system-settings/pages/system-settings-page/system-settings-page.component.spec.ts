@@ -253,13 +253,40 @@ describe('SystemSettingsPageComponent', () => {
     expect(button('Guardar cambios').disabled).toBe(false);
   });
 
-  it('switches time cycle between 24h and 12h updating the pattern', () => {
-    choose(selects()[4], '12h');
-    expect(selects()[2].value).toBe('dd/MM/yyyy hh:mm a');
-    expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
+  describe('time cycle', () => {
+    // Selects in page order: language, time zone, date format, number locale, then the cycle.
+    const dateFormatSelect = (): HTMLSelectElement => selects()[2];
+    const timeCycleSelect = (): HTMLSelectElement => selects()[4];
 
-    choose(selects()[4], '24h');
-    expect(selects()[2].value).toBe('dd/MM/yyyy HH:mm');
+    it('starts on the 24-hour clock', () => {
+      expect(timeCycleSelect().value).toBe('24h');
+      expect(timeCycleSelect().disabled).toBe(false);
+    });
+
+    it('switches between 24h and 12h updating the pattern, and back to the original', () => {
+      choose(timeCycleSelect(), '12h');
+      expect(dateFormatSelect().value).toBe('dd/MM/yyyy hh:mm a');
+      expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
+
+      choose(timeCycleSelect(), '24h');
+      expect(dateFormatSelect().value).toBe('dd/MM/yyyy HH:mm');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+
+    it('follows a 12-hour format picked in the format selector', () => {
+      choose(dateFormatSelect(), 'yyyy-MM-dd hh:mm a');
+
+      expect(timeCycleSelect().value).toBe('12h');
+    });
+
+    it('is off for a date-only format, which keeps its pattern', () => {
+      choose(dateFormatSelect(), 'dd/MM/yyyy');
+
+      expect(timeCycleSelect().disabled).toBe(true);
+      expect(timeCycleSelect().value).toBe('none');
+      expect(timeCycleSelect().selectedOptions[0].textContent).toContain('Sin hora');
+      expect(dateFormatSelect().value).toBe('dd/MM/yyyy');
+    });
   });
 
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
@@ -436,6 +463,17 @@ describe('SystemSettingsPageComponent', () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0][0]).toBe('SYS-07');
     expect(update.mock.calls[0][1]).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('accepts a logo the browser reports without a type, by its extension', async () => {
+    await pickLogo(new File(['<svg/>'], 'logo.svg', { type: '' }));
+
+    await vi.waitFor(() =>
+      expect(element.querySelector('.logo-preview img')?.getAttribute('src')).toMatch(
+        /^data:image\/svg\+xml;base64,/,
+      ),
+    );
+    expect(element.textContent).not.toContain('El archivo debe ser SVG, PNG o WebP.');
   });
 
   it('rejects a logo that is not SVG, PNG or WebP, or that exceeds 512 KB', async () => {
@@ -929,7 +967,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      expect(selects().length).toBe(4);
+      // Language, time zone, date format, number locale and time cycle: all still there.
+      expect(selects().length).toBe(5);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();

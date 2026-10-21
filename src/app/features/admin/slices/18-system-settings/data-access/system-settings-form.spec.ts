@@ -23,6 +23,8 @@ import {
   formatDatePreview,
   formatNumberPreview,
   isDirty,
+  isSelectableTimeCycle,
+  organizationLogoType,
   parseDomainInputs,
   parseTrustedDevices,
   readOrganizationLogo,
@@ -61,16 +63,70 @@ describe('system settings form', () => {
     }
   });
 
-  it('correctly extracts and applies time cycle (12h vs 24h)', () => {
-    expect(extractTimeCycle('dd/MM/yyyy HH:mm')).toBe('24h');
-    expect(extractTimeCycle('dd/MM/yyyy hh:mm a')).toBe('12h');
-    expect(extractTimeCycle('yyyy-MM-dd')).toBe('24h');
+  describe('time cycle', () => {
+    it('defaults to the 24-hour clock', () => {
+      expect(extractTimeCycle(DEFAULT_SYSTEM_SETTINGS.dateTimeFormat)).toBe('24h');
+      expect(extractTimeCycle(DATE_TIME_FORMATS[0])).toBe('24h');
+    });
 
-    expect(applyTimeCycle('dd/MM/yyyy HH:mm', '12h')).toBe('dd/MM/yyyy hh:mm a');
-    expect(applyTimeCycle('dd/MM/yyyy hh:mm a', '24h')).toBe('dd/MM/yyyy HH:mm');
-    expect(applyTimeCycle('dd/MM/yyyy HH:mm:ss', '12h')).toBe('dd/MM/yyyy hh:mm:ss a');
-    expect(applyTimeCycle('dd/MM/yyyy hh:mm:ss a', '24h')).toBe('dd/MM/yyyy HH:mm:ss');
-    expect(applyTimeCycle('yyyy-MM-dd', '12h')).toBe('yyyy-MM-dd hh:mm a');
+    it.each([
+      ['dd/MM/yyyy HH:mm', '24h'],
+      ['d/M/yy H:mm', '24h'],
+      ['dd/MM/yyyy hh:mm a', '12h'],
+      ['d/M/yy h:mm a', '12h'],
+      ['dd/MM/yyyy', 'none'],
+      ['yyyy-MM-dd', 'none'],
+    ])('reads the cycle of %s as %s', (pattern, cycle) => {
+      expect(extractTimeCycle(pattern)).toBe(cycle);
+    });
+
+    it.each([
+      ['dd/MM/yyyy HH:mm', 'dd/MM/yyyy hh:mm a'],
+      ['dd/MM/yyyy HH:mm:ss', 'dd/MM/yyyy hh:mm:ss a'],
+      ['d/M/yy H:mm', 'd/M/yy h:mm a'],
+      ['dd/MM/yyyy HH', 'dd/MM/yyyy hh a'],
+    ])('switches %s to the 12-hour %s', (pattern, twelveHour) => {
+      expect(applyTimeCycle(pattern, '12h')).toBe(twelveHour);
+    });
+
+    it.each([
+      ['dd/MM/yyyy hh:mm a', 'dd/MM/yyyy HH:mm'],
+      ['dd/MM/yyyy hh:mm:ss a', 'dd/MM/yyyy HH:mm:ss'],
+      ['dd/MM/yyyy h:mm a', 'dd/MM/yyyy H:mm'],
+      ['a hh:mm dd/MM/yyyy', 'HH:mm dd/MM/yyyy'],
+      ['dd/MM/yyyy a hh:mm', 'dd/MM/yyyy HH:mm'],
+    ])('switches %s to the 24-hour %s, without a stray day period', (pattern, twentyFourHour) => {
+      expect(applyTimeCycle(pattern, '24h')).toBe(twentyFourHour);
+    });
+
+    it('leaves a date-only pattern untouched, whatever the cycle', () => {
+      expect(applyTimeCycle('dd/MM/yyyy', '12h')).toBe('dd/MM/yyyy');
+      expect(applyTimeCycle('dd/MM/yyyy', '24h')).toBe('dd/MM/yyyy');
+    });
+
+    it('is idempotent: a pattern already in the cycle comes back as it was', () => {
+      expect(applyTimeCycle('dd/MM/yyyy HH:mm', '24h')).toBe('dd/MM/yyyy HH:mm');
+      expect(applyTimeCycle('dd/MM/yyyy hh:mm a', '12h')).toBe('dd/MM/yyyy hh:mm a');
+    });
+
+    it('keeps every offered format inside the offered list, and gets it back on the way back', () => {
+      for (const pattern of DATE_TIME_FORMATS) {
+        expect(DATE_TIME_FORMATS).toContain(applyTimeCycle(pattern, '12h'));
+        expect(DATE_TIME_FORMATS).toContain(applyTimeCycle(pattern, '24h'));
+
+        const cycle = extractTimeCycle(pattern);
+        if (!isSelectableTimeCycle(cycle)) continue;
+        const other = cycle === '24h' ? '12h' : '24h';
+        expect(applyTimeCycle(applyTimeCycle(pattern, other), cycle)).toBe(pattern);
+      }
+    });
+
+    it('accepts only the 12h and 24h cycles from the selector', () => {
+      expect(isSelectableTimeCycle('12h')).toBe(true);
+      expect(isSelectableTimeCycle('24h')).toBe(true);
+      expect(isSelectableTimeCycle('none')).toBe(false);
+      expect(isSelectableTimeCycle('')).toBe(false);
+    });
   });
 
   it('starts the draft from the saved settings, with the limits as text', () => {
@@ -328,14 +384,36 @@ describe('system settings form', () => {
       'admin.settings.errors.logoFormat',
     );
     expect(
+      validateOrganizationLogoFile(file('logo.png', 'image/png', MAX_ORGANIZATION_LOGO_BYTES)),
+    ).toBeNull();
+    expect(
       validateOrganizationLogoFile(file('logo.png', 'image/png', MAX_ORGANIZATION_LOGO_BYTES + 1)),
     ).toBe('admin.settings.errors.logoTooLarge');
+    expect(validateOrganizationLogoFile(file('logo.png', 'image/png', 0))).toBe(
+      'admin.settings.errors.logoEmpty',
+    );
   });
 
-  it('reads a picked logo as a base64 data URL', async () => {
+  it('falls back to the extension when the browser reports no type', () => {
+    const untyped = (name: string): File => new File(['x'], name, { type: '' });
+
+    expect(organizationLogoType(untyped('logo.svg'))).toBe('image/svg+xml');
+    expect(organizationLogoType(untyped('LOGO.PNG'))).toBe('image/png');
+    expect(organizationLogoType(untyped('logo.webp'))).toBe('image/webp');
+    expect(organizationLogoType(untyped('logo.gif'))).toBeNull();
+    expect(organizationLogoType(untyped('logo'))).toBeNull();
+    expect(validateOrganizationLogoFile(untyped('logo.png'))).toBeNull();
+    // A reported type wins over the extension.
+    expect(organizationLogoType(new File(['x'], 'logo.png', { type: 'image/gif' }))).toBeNull();
+  });
+
+  it('reads a picked logo as a base64 data URL of the validated type', async () => {
     await expect(
-      readOrganizationLogo(new File(['png'], 'logo.png', { type: 'image/png' })),
+      readOrganizationLogo(new File(['png'], 'logo.png', { type: 'image/png' }), 'image/png'),
     ).resolves.toMatch(/^data:image\/png;base64,/);
+    await expect(
+      readOrganizationLogo(new File(['<svg/>'], 'logo.svg', { type: '' }), 'image/svg+xml'),
+    ).resolves.toMatch(/^data:image\/svg\+xml;base64,/);
   });
 });
 

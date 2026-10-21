@@ -99,34 +99,35 @@
           </generic-callout>
         }
 
-        <div class="add-domain-row">
-          <div class="add-domain-input">
-            <generic-input
-              type="text"
-              [label]="'admin.settings.fields.institutionalDomain.addInputLabel' | t"
-              [hint]="
-                newDomainError() ? '' : ('admin.settings.fields.institutionalDomain.addHint' | t)
-              "
-              [placeholder]="'admin.settings.fields.institutionalDomain.addPlaceholder' | t"
-              [error]="newDomainError() ? (newDomainError()! | t) : ''"
-              [value]="newDomain()"
-              [disabled]="saving()"
-              (valueChange)="onNewDomainInput($event)"
-              (keydown.enter)="$event.preventDefault(); addDomain()"
-              (focusout)="domainBlur.emit()"
-            />
-          </div>
-          <div class="add-domain-submit">
-            <generic-button
-              type="button"
-              variant="secondary"
-              class="add-domain-btn"
-              [disabled]="saving() || !newDomain().trim()"
-              (click)="addDomain()"
-            >
-              <generic-icon name="plus" [size]="14" />
-              {{ 'admin.settings.fields.institutionalDomain.add' | t }}
-            </generic-button>
+        <div class="add-domain">
+          <div class="add-domain-row">
+            <div class="add-domain-input">
+              <generic-input
+                type="text"
+                [label]="'admin.settings.fields.institutionalDomain.addInputLabel' | t"
+                [hint]="
+                  newDomainError() ? '' : ('admin.settings.fields.institutionalDomain.addHint' | t)
+                "
+                [placeholder]="'admin.settings.fields.institutionalDomain.addPlaceholder' | t"
+                [error]="newDomainError() ? (newDomainError()! | t) : ''"
+                [value]="newDomain()"
+                [disabled]="saving()"
+                (valueChange)="onNewDomainInput($event)"
+                (keydown.enter)="$event.preventDefault(); addDomain()"
+                (focusout)="domainBlur.emit()"
+              />
+            </div>
+            <div class="add-domain-submit">
+              <generic-button
+                type="button"
+                variant="secondary"
+                [disabled]="saving() || !newDomain().trim()"
+                (click)="addDomain()"
+              >
+                <generic-icon name="plus" [size]="14" />
+                {{ 'admin.settings.fields.institutionalDomain.add' | t }}
+              </generic-button>
+            </div>
           </div>
         </div>
       </div>
@@ -309,7 +310,7 @@
           [hint]="'admin.settings.fields.timeCycle.hint' | t"
           [options]="timeCycleOptions()"
           [value]="timeCycle()"
-          [disabled]="saving()"
+          [disabled]="timeCycleDisabled()"
           (valueChange)="onTimeCycleChange($event)"
         />
       </div>

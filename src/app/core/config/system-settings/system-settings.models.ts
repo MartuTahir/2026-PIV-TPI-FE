@@ -175,8 +175,8 @@ function base64Bytes(value: string): number {
 export const isOrganizationLogo = (value: unknown): value is string | null => {
   if (value === null) return true;
   if (typeof value !== 'string') return false;
-  const logo = value.trim();
-  return ORGANIZATION_LOGO_PATTERN.test(logo) && base64Bytes(logo) <= MAX_ORGANIZATION_LOGO_BYTES;
+  // No trimming: the guard vouches for the exact value it lets through.
+  return ORGANIZATION_LOGO_PATTERN.test(value) && base64Bytes(value) <= MAX_ORGANIZATION_LOGO_BYTES;
 };
 
 const isPositiveInteger = (value: unknown): value is number =>

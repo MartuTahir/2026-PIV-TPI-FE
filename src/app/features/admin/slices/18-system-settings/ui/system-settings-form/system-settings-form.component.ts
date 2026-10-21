@@ -45,9 +45,10 @@ import {
   ReportLimitField,
   SystemSettingsDraft,
   SystemSettingsErrors,
-  TimeCycle,
   applyTimeCycle,
   extractTimeCycle,
+  isSelectableTimeCycle,
+  organizationLogoType,
   parseDomainInputs,
   readOrganizationLogo,
   validateNewDomainInput,
@@ -173,13 +174,19 @@ export class SystemSettingsFormComponent {
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
-  /** Active clock cycle (12h vs 24h) derived from current date-time pattern. */
+  /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */
   readonly timeCycle = computed(() => extractTimeCycle(this.draft().dateTimeFormat));
 
-  /** Options to select 24-hour vs 12-hour clock format. */
+  /** The cycle selector only applies to a pattern that shows the time. */
+  readonly timeCycleDisabled = computed(() => this.saving() || this.timeCycle() === 'none');
+
+  /**
+   * Options to select 24-hour vs 12-hour clock format. A date-only pattern adds the `none`
+   * option, so the disabled selector says why there is no cycle to pick.
+   */
   readonly timeCycleOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return [
+    const options: GenericSelectOption[] = [
       {
         value: '24h',
         label: this.i18n.t('admin.settings.fields.timeCycle.format24'),
@@ -189,6 +196,10 @@ export class SystemSettingsFormComponent {
         label: this.i18n.t('admin.settings.fields.timeCycle.format12'),
       },
     ];
+    if (this.timeCycle() === 'none') {
+      options.push({ value: 'none', label: this.i18n.t('admin.settings.fields.timeCycle.none') });
+    }
+    return options;
   });
 
   /** `accept` of the logo picker: SVG, PNG and WebP. */
@@ -231,25 +242,44 @@ export class SystemSettingsFormComponent {
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
 
   protected onTimeCycleChange(newCycle: string): void {
-    const updated = applyTimeCycle(this.draft().dateTimeFormat, newCycle as TimeCycle);
-    this.fieldChange.emit({ field: 'dateTimeFormat', value: updated });
+    if (!isSelectableTimeCycle(newCycle)) return;
+    const pattern = this.draft().dateTimeFormat;
+    const updated = applyTimeCycle(pattern, newCycle);
+    if (updated !== pattern) {
+      this.fieldChange.emit({ field: 'dateTimeFormat', value: updated });
+    }
   }
+
+  /** Pick whose read is the latest: an older read that finishes later is dropped. */
+  private logoPick = 0;
 
   protected onLogoSelected(files: File[]): void {
     const file = files[0];
     if (!file) return;
+    const pick = ++this.logoPick;
+    const type = organizationLogoType(file);
     const error = validateOrganizationLogoFile(file);
-    if (error) {
-      this.logoError.set(error);
+    if (error || !type) {
+      this.logoError.set(error ?? 'admin.settings.errors.logoFormat');
       return;
     }
     this.logoError.set(null);
-    void readOrganizationLogo(file)
-      .then(dataUrl => this.fieldChange.emit({ field: 'organizationLogo', value: dataUrl }))
-      .catch(() => this.logoError.set('admin.settings.errors.logoReadFailed'));
+    // A discard while the file is read changes the draft's logo: the read no longer applies.
+    const logoAtPick = this.draft().organizationLogo;
+    void readOrganizationLogo(file, type)
+      .then(dataUrl => {
+        if (pick === this.logoPick && this.draft().organizationLogo === logoAtPick) {
+          this.fieldChange.emit({ field: 'organizationLogo', value: dataUrl });
+        }
+      })
+      .catch(() => {
+        if (pick === this.logoPick) this.logoError.set('admin.settings.errors.logoReadFailed');
+      });
   }
 
   protected removeLogo(): void {
+    // A read still in flight must not bring the removed logo back.
+    this.logoPick++;
     this.fieldChange.emit({ field: 'organizationLogo', value: '' });
   }
 

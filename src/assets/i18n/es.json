@@ -7502,10 +7502,11 @@
           "hint": "Así se muestran las fechas en reportes, auditoría y paneles."
         },
         "timeCycle": {
-          "label": "Configuración horaria",
-          "hint": "Elegí si la hora se muestra en formato de 24 horas o 12 horas con a.m./p.m.",
+          "label": "Formato de hora",
+          "hint": "Elegí si la hora se muestra en formato de 24 horas o de 12 horas con a. m./p. m. No aplica a un formato que solo muestra la fecha.",
           "format24": "Formato 24 horas (ej: 14:30)",
-          "format12": "Formato 12 horas (ej: 02:30 p.m.)"
+          "format12": "Formato 12 horas (ej: 02:30 p. m.)",
+          "none": "Sin hora: el formato elegido solo muestra la fecha"
         },
         "minDays": {
           "label": "Mínimo",
@@ -7588,6 +7589,7 @@
       "errors": {
         "logoFormat": "El archivo debe ser SVG, PNG o WebP.",
         "logoTooLarge": "El archivo supera el tamaño máximo de 512 KB.",
+        "logoEmpty": "El archivo está vacío.",
         "logoReadFailed": "No se pudo leer el archivo. Intentá de nuevo.",
         "domainRequired": "Tenés que configurar al menos un dominio institucional.",
         "domainInvalid": "Ingresá un dominio válido (por ejemplo, institucion.edu o gmail.com).",

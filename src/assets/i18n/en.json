@@ -7503,9 +7503,10 @@
         },
         "timeCycle": {
           "label": "Time format",
-          "hint": "Choose whether time is shown in 24-hour or 12-hour format with a.m./p.m.",
+          "hint": "Choose whether time is shown in 24-hour or 12-hour format with AM/PM. It does not apply to a format that shows only the date.",
           "format24": "24-hour format (e.g. 14:30)",
-          "format12": "12-hour format (e.g. 02:30 p.m.)"
+          "format12": "12-hour format (e.g. 02:30 PM)",
+          "none": "No time: the chosen format shows only the date"
         },
         "minDays": {
           "label": "Minimum",
@@ -7588,6 +7589,7 @@
       "errors": {
         "logoFormat": "The file must be SVG, PNG or WebP.",
         "logoTooLarge": "The file is larger than the 512 KB limit.",
+        "logoEmpty": "The file is empty.",
         "logoReadFailed": "The file could not be read. Try again.",
         "domainRequired": "You must configure at least one institutional domain.",
         "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",

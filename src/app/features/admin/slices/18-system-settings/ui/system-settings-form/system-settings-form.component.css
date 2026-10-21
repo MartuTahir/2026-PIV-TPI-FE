@@ -207,15 +207,23 @@
   opacity: 1;
 }
 
+/* The row's own width decides its layout, not the whole form's. */
+.add-domain {
+  container: add-domain / inline-size;
+}
+
+/*
+ * Input and button share one line and never wrap: below 24rem the row stacks them on purpose
+ * (see the container query), so the button can't land under the input next to an empty gap.
+ */
 .add-domain-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-3);
 }
 
 .add-domain-input {
-  flex: 1 1 16rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -237,7 +245,7 @@
   content: '\00a0';
 }
 
-@container (width < 24rem) {
+@container add-domain (width < 24rem) {
   .add-domain-row {
     flex-direction: column;
   }

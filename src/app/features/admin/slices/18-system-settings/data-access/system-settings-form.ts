@@ -4,6 +4,7 @@ import {
   INSTITUTIONAL_DOMAIN_PATTERN,
   MAX_ORGANIZATION_LOGO_BYTES,
   ORGANIZATION_LOGO_TYPES,
+  OrganizationLogoType,
   ReportLimits,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
@@ -81,44 +82,49 @@ export const DATE_TIME_FORMATS: readonly string[] = [
   'dd-MM-yyyy hh:mm a',
 ];
 
-/** Clock cycle: 24-hour (e.g. 14:30) or 12-hour (e.g. 02:30 p.m.). */
-export type TimeCycle = '12h' | '24h';
+/**
+ * Clock cycle of a date-time pattern: 24-hour (e.g. 14:30), 12-hour (e.g. 02:30 p. m.), or
+ * `none` when the pattern shows no time at all, so there is no cycle to choose.
+ */
+export type TimeCycle = '12h' | '24h' | 'none';
 
-/** Detects whether a pattern uses 12-hour or 24-hour clock. */
-export function extractTimeCycle(pattern: string): TimeCycle {
-  return /a|h/.test(pattern) ? '12h' : '24h';
+/** The cycles the admin can switch to; `none` only ever comes from the pattern itself. */
+export type SelectableTimeCycle = Exclude<TimeCycle, 'none'>;
+
+/** Whether a value picked in the cycle selector is one the form can apply. */
+export function isSelectableTimeCycle(value: string): value is SelectableTimeCycle {
+  return value === '12h' || value === '24h';
 }
 
-/** Converts a date-time pattern to the requested time cycle (12h vs 24h). */
-export function applyTimeCycle(pattern: string, cycle: TimeCycle): string {
+/** Clock cycle of a pattern, read from its hour letters (`h` 12-hour, `H` 24-hour). */
+export function extractTimeCycle(pattern: string): TimeCycle {
+  if (pattern.includes('h')) return '12h';
+  if (pattern.includes('H')) return '24h';
+  return 'none';
+}
+
+/**
+ * The pattern switched to the requested cycle. A pattern without time, or already in that
+ * cycle, comes back unchanged, so switching back and forth always returns the original.
+ */
+export function applyTimeCycle(pattern: string, cycle: SelectableTimeCycle): string {
+  const current = extractTimeCycle(pattern);
+  if (current === 'none' || current === cycle) return pattern;
+
   if (cycle === '12h') {
-    const twentyFourHourTime = /(HH|H):mm(:ss)?/;
-    const match = twentyFourHourTime.exec(pattern);
-    if (match) {
-      const hour = match[1] === 'HH' ? 'hh' : 'h';
-      return pattern.replace(twentyFourHourTime, `${hour}:mm${match[2] ?? ''} a`);
-    }
-    if (!/a|h/.test(pattern)) {
-      return `${pattern} hh:mm a`;
-    }
-    return pattern;
+    const twelveHour = pattern.replace(/H/g, 'h');
+    // The day period goes right after the time (hour, minutes and seconds) it qualifies.
+    return pattern.includes('a')
+      ? twelveHour
+      : twelveHour.replace(/h{1,2}(?::mm(?::ss)?)?/, time => `${time} a`);
   }
 
-  const twelveHourTimeWithMarker = /(?:hh|h):mm(:ss)?\s*a/i;
-  const markedMatch = twelveHourTimeWithMarker.exec(pattern);
-  if (markedMatch) {
-    return pattern.replace(twelveHourTimeWithMarker, `HH:mm${markedMatch[1] ?? ''}`);
-  }
-
-  const twelveHourTime = /(?:hh|h):mm(:ss)?/i;
-  const match = twelveHourTime.exec(pattern);
-  if (match) {
-    return pattern.replace(twelveHourTime, `HH:mm${match[1] ?? ''}`);
-  }
-  if (!pattern.includes('H') && !pattern.includes('m')) {
-    return `${pattern} HH:mm`;
-  }
-  return pattern;
+  // Back to 24-hour: the day period goes away, and so does the space that joined it.
+  return pattern
+    .replace(/h/g, 'H')
+    .replace(/a+/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 /** Reference instant of the previews: a two-digit day, month and hour show every pattern letter. */
@@ -367,8 +373,11 @@ export function validateInstitutionalDomain(domain: string): string | null {
  * whatever the backend returns.
  */
 export function validateOrganizationLogoFile(file: File): string | null {
-  if (!(ORGANIZATION_LOGO_TYPES as readonly string[]).includes(file.type)) {
+  if (!organizationLogoType(file)) {
     return 'admin.settings.errors.logoFormat';
+  }
+  if (file.size === 0) {
+    return 'admin.settings.errors.logoEmpty';
   }
   if (file.size > MAX_ORGANIZATION_LOGO_BYTES) {
     return 'admin.settings.errors.logoTooLarge';
@@ -376,13 +385,37 @@ export function validateOrganizationLogoFile(file: File): string | null {
   return null;
 }
 
-/** Reads a picked logo as a base64 data URL, the form the setting is persisted in. */
-export function readOrganizationLogo(file: File): Promise<string> {
+/** Image type of each logo extension, for files the browser reports without a type. */
+const ORGANIZATION_LOGO_EXTENSION_TYPES: Readonly<Record<string, OrganizationLogoType>> = {
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+/**
+ * Accepted image type of a picked logo: the type the browser reports or, when it reports
+ * none (some Windows setups leave it empty), the one of its extension. Null if not accepted.
+ */
+export function organizationLogoType(file: File): OrganizationLogoType | null {
+  if (file.type) {
+    return (ORGANIZATION_LOGO_TYPES as readonly string[]).includes(file.type)
+      ? (file.type as OrganizationLogoType)
+      : null;
+  }
+  const extension = file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase();
+  return ORGANIZATION_LOGO_EXTENSION_TYPES[extension] ?? null;
+}
+
+/**
+ * Reads a picked logo as a base64 data URL, the form the setting is persisted in. The URL
+ * carries the validated `type`, not whatever the browser guessed for the file.
+ */
+export function readOrganizationLogo(file: File, type: OrganizationLogoType): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (): void => {
       if (typeof reader.result === 'string') {
-        resolve(reader.result);
+        resolve(reader.result.replace(/^data:[^,]*;base64,/, `data:${type};base64,`));
       } else {
         reject(new Error('The logo could not be read as a data URL.'));
       }
