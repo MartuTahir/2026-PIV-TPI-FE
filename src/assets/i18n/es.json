@@ -6340,9 +6340,10 @@
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
           "unnamedPerson": "Usuario sin nombre",
           "viewChange": "Ver cambio",
-          "viewChangeOf": "Ver el cambio de {{ name }}",
+          "viewChangeOf": "Ver cambio de {{ name }}",
           "viewDetail": "Ver detalle",
-          "viewDetailOf": "Ver el detalle de {{ name }}",
+          "viewDetailOf": "Ver detalle de {{ name }}",
+          "createdFields": "Nuevo registro: {{ count }} campos",
           "changedFields": "Campos que cambiaron: {{ count }}",
           "createdValue": "Nuevo: {{ value }}",
           "removedValue": "Quitado: {{ value }}"

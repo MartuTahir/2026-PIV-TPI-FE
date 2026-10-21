@@ -89,7 +89,12 @@ export type AuditExportRow = Record<string, unknown> & {
   detail: Record<string, unknown> | null;
 };
 
-/** Columns of the audit CSV, with the headers the ADMIN reads. */
+/**
+ * Columns of the audit CSV, with the headers the ADMIN reads. "Recurso" keeps the stable key
+ * (`entityKey`, e.g. `PAR-12`) on purpose: the file is for filtering and joining, and a key does
+ * not change when the parameter is renamed. The table on screen shows the current name instead
+ * (`summaryLabel`), which is what the ADMIN recognises.
+ */
 export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'occurredAt', header: 'Fecha' },
   { key: 'actor', header: 'Actor' },

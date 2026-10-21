@@ -14,7 +14,13 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
 import { AuditEntry } from '../../data-access/admin-audit.models';
-import { changeSummary, changedFieldCount, hasChange } from '../../data-access/audit-diff.view';
+import {
+  changeSummary,
+  changedFieldCount,
+  createdFieldCount,
+  hasChange,
+  isCreation,
+} from '../../data-access/audit-diff.view';
 import { personLabel, resourceOf } from '../../data-access/audit-entry.view';
 import {
   auditActorLabelKey,
@@ -247,7 +253,8 @@ export class AdminAuditTableComponent {
   }
 
   /**
-   * `3 → 5`, `Nuevo: 5`, `Quitado: 3` or `Campos que cambiaron: 2`; empty for an entry without a
+   * `3 → 5`, `Nuevo: 5`, `Quitado: 3`, `Nuevo registro: 9 campos` (a created object) or
+   * `Campos que cambiaron: 2`; empty for an entry without a
    * comparison. A removal is named in words, as the drawer does, so the row never ends in `3 →`.
    */
   private changeText(entry: AuditEntry): string {
@@ -255,6 +262,10 @@ export class AdminAuditTableComponent {
       return '';
     }
     const summary = changeSummary(entry);
+    if (summary === null && isCreation(entry)) {
+      // A new object did not change any field: it starts with them.
+      return this.i18n.t(`${TABLE_KEYS}.createdFields`, { count: createdFieldCount(entry) });
+    }
     if (summary === null) {
       return this.i18n.t(`${TABLE_KEYS}.changedFields`, { count: changedFieldCount(entry) });
     }

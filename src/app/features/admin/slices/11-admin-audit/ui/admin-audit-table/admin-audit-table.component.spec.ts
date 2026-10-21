@@ -317,6 +317,33 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     expect(fixture.componentInstance.rows()[0]['change']).toBe('Nuevo: dd/MM/yyyy');
   });
 
+  it('definitionCreated_saysNewRecordInsteadOfChangedFields', () => {
+    // GIVEN the new_value of PARAMETER_DEFINITION_CREATED (BE #225): nine fields, no before
+    const created: AuditEntry = {
+      ...change,
+      eventType: 'PARAMETER_DEFINITION_CREATED',
+      oldValue: null,
+      newValue: {
+        param_key: 'PAR-25',
+        name: 'Intentos por desafío',
+        description: null,
+        owner_microservice: 'challenges',
+        parameter_type: 'GLOBAL',
+        value_type: 'INTEGER',
+        validation_rules: { min: 1, max: 10 },
+        default_value: 3,
+        status: 'ACTIVE',
+      },
+    };
+
+    // WHEN
+    const element = render([created]);
+
+    // THEN: nothing existed to change, so the row does not count changed fields
+    expect(fixture.componentInstance.rows()[0]['change']).toBe('Nuevo registro: 9 campos');
+    expect(element.querySelector('.change')?.textContent?.trim()).toBe('Nuevo registro: 9 campos');
+  });
+
   it('removal_namesTheRemovalInsteadOfAnEmptyArrow', () => {
     // GIVEN a value that was there and is gone
     const removed: AuditEntry = { ...change, oldValue: 3, newValue: null };
@@ -356,7 +383,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
 
     // THEN
     expect(button?.textContent?.trim()).toBe('Ver cambio');
-    expect(button?.getAttribute('aria-label')).toBe('Ver el cambio de Intentos por desafío');
+    expect(button?.getAttribute('aria-label')).toBe('Ver cambio de Intentos por desafío');
     expect(requested).toEqual(['evt-1']);
   });
 
@@ -372,7 +399,7 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
 
     // THEN
     expect(button?.textContent?.trim()).toBe('Ver detalle');
-    expect(button?.getAttribute('aria-label')).toBe('Ver el detalle de PAR-13');
+    expect(button?.getAttribute('aria-label')).toBe('Ver detalle de PAR-13');
     expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-sub:not(.change)')).not.toBeNull();
   });

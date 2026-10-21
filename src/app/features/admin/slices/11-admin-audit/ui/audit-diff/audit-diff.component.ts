@@ -20,7 +20,8 @@ const DIFF_KEYS = 'admin.backoffice.audit.diff';
  *
  * The columns are named "Antes" and "Después" in text and a changed line carries a "Cambió"
  * badge, so the change never depends on colour alone (WCAG 1.4.1). An object is compared key by
- * key, with its keys as they were stored; a creation reads "— (nuevo registro)" before.
+ * key, with its keys as they were stored; a creation reads "— (nuevo registro)" before and marks
+ * no line as changed, since nothing existed to change.
  */
 @Component({
   selector: 'app-audit-diff',
@@ -83,7 +84,8 @@ export class AuditDiffComponent {
     return this.lines().map(line => ({
       field: line.field ?? '',
       before: line.before ?? (isCreation ? newRecord : MISSING_VALUE),
-      after: line.after ?? removed,
+      // A field a new record starts empty was never removed: it just has no value yet.
+      after: line.after ?? (isCreation ? MISSING_VALUE : removed),
       changed: line.changed,
     }));
   });
