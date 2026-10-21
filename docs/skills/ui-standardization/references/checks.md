@@ -28,7 +28,7 @@ Exclude `src/app/features/roadmap/**` from every search: the roadmap is outside 
 | `callout-in-live-region`   | `generic-callout` without `[live]="false"` inside `aria-live`/`role="status"`/`role="alert"`; `role` on the callout host           | `[live]="false"`, drop the role    |
 | `table-caption`            | `generic-table` without `caption` or `emptyMessage`                                                                                | add both, translated               |
 | `pagination-labels`        | `generic-pagination` without `[navLabel]`                                                                                          | bind all `common.pagination.*`     |
-| `page-size`                | literal `pageSize` other than 10, 12, 20; options other than `[10, 20, 50]` / `[12, 24, 48]`                                       | 10 / 12                            |
+| `page-size`                | literal `pageSize` other than 10, 12, 20; options other than `[10, 20, 50]` / `[12, 24, 48]` (Backoffice lists: 6 / 8 until T-01)  | 10 / 12                            |
 | `i18n-literal`             | fixed text or `label`/`title`/`placeholder`/`aria-label` in the template                                                           | the `t` pipe                       |
 | `stale-kit-ref`            | `ui-kit#N` pointing to a closed issue or a PR                                                                                      | remove the workaround              |
 

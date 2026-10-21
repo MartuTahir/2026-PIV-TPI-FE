@@ -69,7 +69,8 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
 
 - `GenericPagination` centered under the list, server side. Page size 10 (list) or 12 (cards);
   screens that must not scroll measure with `GenericFitPage`. `[pageSizeOptions]="[]"` unless the user
-  needs it (`[10, 20, 50]` / `[12, 24, 48]`).
+  needs it (`[10, 20, 50]` / `[12, 24, 48]`). Backoffice lists keep about 6 cards / 8 rows until T-01
+  (see section 13).
 - Page in the URL from 1 (`?page=2`, omitted on page 1). A change of search, filter, sort or size
   resets to the first page. Hide the pager when everything fits. An empty page with `total > 0` jumps
   to the last page. (URL and server behaviour are logic: see the scope rule in SKILL.md.)
@@ -201,7 +202,8 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   `[dismissable]="!busy()"`, buttons in `<div footer>` (not `slot="footer"`), always `(closed)` or
   `[(open)]` (never `(close)`).
 - Create or edit: routed page, or `GenericEditView` for a record of a list. No new `GenericDrawer`
-  (deprecated in 0.10.0). Row detail: `GenericTableRowDetail` or a page.
+  (deprecated in 0.10.0). Row detail: `GenericTableRowDetail` or a page. Backoffice lists keep the
+  `GenericDrawer` for add-flows and row details until T-01 (see section 13).
 - Help: `GenericTooltip` for a one-line hint on a focusable trigger; `app-help-hint` to define a
   concept. Never the native `title` attribute for information. `<details>`: `GenericDisclosure`.
 - Menus: `GenericDropdown`; account: `GenericAccountMenu`; anchored panel: `GenericPopover`; dense
@@ -245,10 +247,16 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   URLs. Breadcrumb items without `href` (navigate in `itemClick`).
 - Steps: `GenericStepper` for wizards, `GenericProgress` for a read-only run.
 
-## 13. Decisions that override older docs (audit 0.3)
+## 13. Decisions of the audit (0.3) and their precedence
 
-These win over `AGENTS.md:92`, `CLAUDE.md:71`, `list-views`, `overlays-and-disclosure` and
-`ui-review/rules.md` until T-01 updates them:
+Precedence is the one in `docs/design/SKILL.md`: `AGENTS.md` > accessibility > skills. These
+decisions win over `list-views`, `overlays-and-disclosure` and `ui-review/rules.md` until T-01
+updates them. They never override `AGENTS.md`.
+
+**Pending T-01:** `AGENTS.md` ("Design & UI Skills", Backoffice lists, LLM providers as the
+reference) still asks for about 6 cards / 8 rows per page and a `GenericDrawer` for add-flows and row
+details. On Backoffice lists follow `AGENTS.md`, and say in the PR that decisions 2 and 3 wait for
+T-01. On every other screen, decisions 2 and 3 apply.
 
 1. Load error: decided by the situation (empty region: `GenericEmptyState` in `role="alert"`;
    partial: `GenericCallout danger`), not by the component.

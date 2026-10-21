@@ -7,9 +7,20 @@ description: Execute a UI standardization task from the plans A, B1, B2 and B3 (
 
 Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](../accessibility/SKILL.md),
 [`list-views`](../list-views/SKILL.md) and [`overlays-and-disclosure`](../overlays-and-disclosure/SKILL.md).
-`AGENTS.md` still wins over every skill. Where this skill and an older companion skill disagree
-(items per page, drawers, confirmation modal, view toggle), this skill wins: it carries the decisions
-of the audit's section 0.3, which those files have not absorbed yet (task T-01).
+
+## Precedence
+
+One order, the same as `docs/design/SKILL.md`: `AGENTS.md` > accessibility > this skill > the other
+companion skills (`list-views`, `overlays-and-disclosure`, `ui-review/rules.md`) > Impeccable.
+
+- This skill wins over the other companion skills: it carries the decisions of the audit's section
+  0.3 (items per page, drawers, confirmation modal, view toggle), which those files have not absorbed
+  yet (task T-01).
+- This skill never overrides `AGENTS.md`. Where they still disagree, follow `AGENTS.md` and say in the
+  PR that the standard is pending T-01. Today that is one case: **Backoffice lists** (`AGENTS.md`,
+  "Design & UI Skills", the item that names LLM providers as the reference) keep about 6 cards / 8
+  rows per page and a `GenericDrawer` for add-flows and row details. Everywhere else, 10/12 per page
+  and no new drawers apply.
 
 The goal is **one way per problem**: when two kit components could solve something, use the one named
 in [`references/standards.md`](references/standards.md), with the inputs and defaults it fixes. Most screens
@@ -80,7 +91,7 @@ mind on every screen:
 | Title           | `GenericTitle` level 1 (level 2 only under a layout that owns the `h1`)                                                            |
 | Back            | `GenericBackLink [link]`, never `[href]` for internal routes                                                                       |
 | Navigate        | `<a genericButton routerLink>`, never a `generic-button` that calls `navigate`                                                     |
-| Items per page  | 10 in lists, 12 in cards; `[pageSizeOptions]="[]"`; all `common.pagination.*` labels bound                                         |
+| Items per page  | 10 in lists, 12 in cards; `[pageSizeOptions]="[]"`; all `common.pagination.*` labels bound (Backoffice lists: see Precedence)      |
 | First load      | `GenericPageLoading` (detail/form) or `GenericSkeleton` x page size (list)                                                         |
 | Button busy     | `[disabled]="saving()"` + label change; no spinner inside                                                                          |
 | Empty           | `GenericEmptyState`; filtered empty has its own branch with "Limpiar filtros" `ghost sm`                                           |
