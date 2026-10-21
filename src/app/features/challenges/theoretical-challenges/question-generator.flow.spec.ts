@@ -279,6 +279,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(REVIEW_PAGE));
     await settle();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));
+    // HU110: the review page also reads the professor's categories, to choose them on import.
+    answerGet(`${API}/theoretical-challenge/item-categories`, []);
     await settle();
 
     expect(page().querySelectorAll('article')).toHaveLength(5);
@@ -364,6 +366,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   it('Scenario 2 - approving 3 and discarding 2 sends exactly 3 items to the bank', async () => {
     await openReview();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));
+    // HU110: the review page also reads the professor's categories, to choose them on import.
+    answerGet(`${API}/theoretical-challenge/item-categories`, []);
     await settle();
 
     // E6: three questions approved and two discarded, one request each.

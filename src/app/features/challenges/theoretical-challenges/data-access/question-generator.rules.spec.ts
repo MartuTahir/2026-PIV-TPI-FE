@@ -231,6 +231,21 @@ describe('toRetryPayload (HU92 CA4, from the parameters the service returns)', (
     expect(toRetryPayload(failed())).toEqual({ kind: 'THEORY', totalQuestions: 7, ...parameters });
   });
 
+  it('sends again only the fields of the contract: a new one waits until it is added here', () => {
+    // On purpose: the retry repeats what the contract defines, not whatever the service returns.
+    const withNewField = {
+      ...parameters,
+      new_field: 'x',
+      newField: 'x',
+    } as GenerationRequestParameters;
+
+    expect(toRetryPayload(failed({ parameters: withNewField }))).toEqual({
+      kind: 'THEORY',
+      totalQuestions: 7,
+      ...parameters,
+    });
+  });
+
   it('has nothing to send when the service did not return the parameters', () => {
     expect(toRetryPayload(failed({ parameters: undefined }))).toBeUndefined();
   });

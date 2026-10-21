@@ -98,6 +98,17 @@ describe('toImportedItem (HU87, contract section 9)', () => {
     });
   });
 
+  it('HU110 - sends the chosen categories with the new question', () => {
+    expect(toImportedItem(question(), 'req-1', 'c-1', [3, 5])).toMatchObject({
+      categoryIds: [3, 5],
+    });
+  });
+
+  it('HU110 - without chosen categories the body has none: no category is the default', () => {
+    expect(toImportedItem(question(), 'req-1', 'c-1', [])).not.toHaveProperty('categoryIds');
+    expect(toImportedItem(question(), 'req-1', 'c-1')).not.toHaveProperty('categoryIds');
+  });
+
   it('leaves out a type the bank cannot hold', () => {
     expect(
       toImportedItem(question({ type: 'DIAGRAM' as DraftQuestion['type'] }), 'req-1'),
@@ -135,10 +146,14 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
         { position: 2, outcome: 'existing' },
         { position: 3, outcome: 'failed', reason: 'x' },
         { position: 4, outcome: 'unsupported', reason: 'y' },
+        { position: 5, outcome: 'existing', outsideCourse: true, categoriesNotApplied: true },
+        { position: 6, outcome: 'existing', categoriesNotApplied: true },
       ]),
     ).toEqual({
       created: 1,
-      existing: 1,
+      existing: 3,
+      outsideCourse: 1,
+      categoriesNotApplied: 2,
       failed: [
         { position: 3, outcome: 'failed', reason: 'x' },
         { position: 4, outcome: 'unsupported', reason: 'y' },
@@ -155,6 +170,39 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
         }),
       ),
     ).toBe('El banco la rechazó: statement: item.statement.too_long');
+  });
+
+  const rejection = (status: number, message?: string): HttpErrorResponse =>
+    new HttpErrorResponse({ status, error: message === undefined ? null : { message } });
+
+  it('HU111 - a 403 says that importing needs a teacher of the course with write access', () => {
+    expect(importFailureReason(rejection(403, 'cohortId: item.course.not_teacher'))).toBe(
+      'Para importar tenés que ser docente de este curso con permiso de escritura.',
+    );
+  });
+
+  it('HU111 - a 400 course_mismatch says the question was generated for another course', () => {
+    expect(
+      importFailureReason(rejection(400, 'origin.course_cohort_id: item.origin.course_mismatch')),
+    ).toBe('Esta pregunta se generó para otro curso, así que no se puede cargar en este banco.');
+  });
+
+  it('HU111 - a 503 says the courses service did not answer, so it can be retried', () => {
+    expect(importFailureReason(rejection(503))).toBe(
+      'No pudimos confirmar el curso porque el servicio de cursos no responde. Volvé a importar en unos minutos.',
+    );
+  });
+
+  it('HU110 - a 404 says one of the chosen categories no longer exists', () => {
+    expect(importFailureReason(rejection(404, 'no existe la categoria 5'))).toBe(
+      'Una de las categorías elegidas ya no existe. Elegilas de nuevo.',
+    );
+  });
+
+  it('HU110 - a 422 too_many says the most categories a question can be in', () => {
+    expect(importFailureReason(rejection(422, 'category_ids: item.category.too_many'))).toBe(
+      'Una pregunta puede estar en 20 categorías como máximo.',
+    );
   });
 });
 
@@ -218,5 +266,87 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
       .flush({ item_id: 10 }, { status: 200, statusText: 'OK' });
 
     expect(imported?.created).toBe(false);
+  });
+
+  /** A question already imported in this course, as the bank returns it with 200. */
+  const existing = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    item_id: 10,
+    origin: { generation_request_id: 'req-1', position: 1, course_cohort_id: 'course-1' },
+    categories: [],
+    ...extra,
+  });
+
+  const importExisting = (
+    body: Record<string, unknown>,
+    categoryIds: number[] = [],
+  ): (() => ImportedItem | undefined) => {
+    let imported: ImportedItem | undefined;
+    service
+      .importItem(toImportedItem(question(), 'req-1', 'course-1', categoryIds)!, 'course-1')
+      .subscribe(value => (imported = value));
+    http
+      .expectOne('/api/theoretical-challenge/items?cohortId=course-1')
+      .flush(body, { status: 200, statusText: 'OK' });
+    return () => imported;
+  };
+
+  it('HU110 - sends the chosen categories in snake_case with the new question', () => {
+    service
+      .importItem(toImportedItem(question(), 'req-1', 'course-1', [3, 5])!, 'course-1')
+      .subscribe();
+
+    const request = http.expectOne('/api/theoretical-challenge/items?cohortId=course-1');
+    expect(request.request.body).toMatchObject({ category_ids: [3, 5] });
+    request.flush({ item_id: 10 }, { status: 201, statusText: 'Created' });
+  });
+
+  it('HU110 - an already imported question gets the chosen categories it lacks, keeping its own', () => {
+    // The bank returns the existing item without touching it, so its categories are added apart.
+    const result = importExisting(existing({ categories: [{ id: 1, name: 'Pilas' }] }), [3, 1]);
+
+    const assign = http.expectOne('/api/theoretical-challenge/items/10/categories');
+    expect(assign.request.method).toBe('PUT');
+    expect(assign.request.body).toEqual({ category_ids: [1, 3] });
+    assign.flush([
+      { id: 1, name: 'Pilas' },
+      { id: 3, name: 'Colas' },
+    ]);
+
+    expect(result()).toMatchObject({ created: false, categoriesApplied: true });
+  });
+
+  it('HU110 - does not touch the categories when the question already has the chosen ones', () => {
+    const result = importExisting(existing({ categories: [{ id: 3, name: 'Colas' }] }), [3]);
+
+    expect(result()).toMatchObject({ created: false, categoriesApplied: true });
+  });
+
+  it('HU110 - an existing question that cannot take the categories is still imported, flagged', () => {
+    const result = importExisting(existing(), [3]);
+
+    http
+      .expectOne('/api/theoretical-challenge/items/10/categories')
+      .flush(
+        { message: 'category_ids: item.category.too_many' },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+    expect(result()).toMatchObject({ created: false, categoriesApplied: false });
+  });
+
+  it('HU110 - without chosen categories an existing question is left as it is', () => {
+    const result = importExisting(existing());
+
+    expect(result()).toMatchObject({ created: false, outsideCourse: false });
+    expect(result()).not.toHaveProperty('categoriesApplied');
+  });
+
+  it('HU111 - flags a question imported before the banks by course: it has no course yet', () => {
+    // #11691: such an item has no course, and the server does not complete its origin cohort.
+    const result = importExisting(
+      existing({ origin: { generation_request_id: 'req-1', position: 1 } }),
+    );
+
+    expect(result()?.outsideCourse).toBe(true);
   });
 });
