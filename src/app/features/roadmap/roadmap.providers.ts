@@ -16,27 +16,6 @@ import { RoadmapStore } from './data-access/roadmap/roadmap.store';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
- * Providers scoped to the roadmap feature (registered on the parent route, so the app
- * config does not need to know about them).
- *
- * `RoadmapDataPort` points at the real backend (`HttpRoadmapAdapter`, phase 6): wired
- * against `tpi-roadmap`'s actual `/api/roadmap` contract.
- *
- * `BadgesDataPort` points at `HttpBadgesAdapter` (HU-20, T-20.4) against `tpi-roadmap`'s
- * `/courses/{courseId}/badges` endpoints.
- *
- * `ChallengePoolStore` (HU-47) reads `tpi-roadmap`'s `/courses/{courseId}/challenge-pool`
- * endpoint with `httpResource`.
- *
- * `InventoryDataPort` already reads from the real endpoint (HU-40, T-40.3):
- * `HttpInventoryAdapter` against `tpi-roadmap`'s GET `/courses/{courseId}/inventory`.
- *
- * Bank stays on its in-memory adapter until its backend exists.
- *
- * `RoadmapStore` and `ChallengePoolStore` are listed here on purpose: they depend on the ports
- * and on each other, so they must be instantiated by this route injector and not by the root one.
- */
-/**
  * Data-access ports shared by every route that reads roadmap data. The ranking lives on its own
  * sibling route (`/ranking`, not nested under `/roadmap`), so it does not inherit the roadmap
  * route injector: both routes spread this list instead of redeclaring the adapters, keeping a
@@ -60,6 +39,27 @@ export const ROADMAP_DATA_PROVIDERS: Provider[] = [
   RoadmapSelection,
 ];
 
+/**
+ * Providers scoped to the roadmap feature (registered on the parent route, so the app
+ * config does not need to know about them).
+ *
+ * `RoadmapDataPort` points at the real backend (`HttpRoadmapAdapter`, phase 6): wired
+ * against `tpi-roadmap`'s actual `/api/roadmap` contract.
+ *
+ * `BadgesDataPort` points at `HttpBadgesAdapter` (HU-20, T-20.4) against `tpi-roadmap`'s
+ * `/courses/{courseId}/badges` endpoints.
+ *
+ * `ChallengePoolStore` (HU-47) reads `tpi-roadmap`'s `/courses/{courseId}/challenge-pool`
+ * endpoint with `httpResource`.
+ *
+ * `InventoryDataPort` already reads from the real endpoint (HU-40, T-40.3):
+ * `HttpInventoryAdapter` against `tpi-roadmap`'s GET `/courses/{courseId}/inventory`.
+ *
+ * Bank stays on its in-memory adapter until its backend exists.
+ *
+ * `RoadmapStore` and `ChallengePoolStore` are listed here on purpose: they depend on the ports
+ * and on each other, so they must be instantiated by this route injector and not by the root one.
+ */
 export const ROADMAP_PROVIDERS: Provider[] = [
   ...ROADMAP_DATA_PROVIDERS,
   RoadmapStore,

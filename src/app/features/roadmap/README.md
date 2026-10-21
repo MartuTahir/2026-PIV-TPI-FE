@@ -94,7 +94,8 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   progreso no llegó la racha es 0 y la llama queda apagada. Nunca rompe la tabla ni el mundo.
 - **Unidad en inglés (deuda del kit)**: `generic-streak-flame` imprime `día`/`días` fijo en español
   (`{{ days() === 1 ? 'día' : 'días' }}`), sin input para localizarlo; el `activeLabel` solo arregla el nombre
-  accesible. Con el kit sin esa API, en inglés se ve «días». Va como `TODO(ui-kit#N)` en `streak.component.ts`.
+  accesible. Con el kit sin esa API, en inglés se ve «días». Va como `TODO(ui-kit#191)` en `streak.component.ts`
+  (issue del kit: <https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues/191>).
 - **Flag del back**: `app.features.streak.enabled=${STREAK_ENABLED:false}` (DEC-004). Con el flag apagado la racha
   que llega es 0 y la HUD se ve inactiva.
 - **Tests**: `ui/streak/streak.component.spec.ts` (flame, contador, i18n es/en, `role="status"` sin duplicar el nombre
