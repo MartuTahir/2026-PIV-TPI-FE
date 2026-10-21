@@ -13932,6 +13932,8 @@
     "visitedCount": "{{ n }} visitados",
     "edit": "Editar",
     "delete": "Borrar",
+    "deleteConfirmTitle": "¿Borrar este nodo?",
+    "deleteConfirmMessage": "Vas a borrar «{{ name }}» del roadmap. Esta acción no se puede deshacer.",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
     "newNodeHere": "+ Nodo en esta unidad",
