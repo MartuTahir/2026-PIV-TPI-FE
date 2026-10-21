@@ -7,6 +7,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
   providedIn: 'root',
 })
 export class AssetCacheService {
+  private disposed = false;
   private readonly loader = new GLTFLoader();
   private readonly cache = new Map<string, THREE.Group>();
   private readonly clipCache = new Map<string, THREE.AnimationClip[]>();
@@ -31,8 +32,9 @@ export class AssetCacheService {
       pending = this.loader
         .loadAsync(normUrl)
         .then(gltf => {
-          this.cache.set(normUrl, gltf.scene);
           this.inFlightLoads.delete(normUrl);
+          if (this.disposed) return gltf.scene;
+          this.cache.set(normUrl, gltf.scene);
           return gltf.scene;
         })
         .catch(err => {
@@ -54,8 +56,9 @@ export class AssetCacheService {
       pending = this.loader
         .loadAsync(normUrl)
         .then(gltf => {
-          this.clipCache.set(normUrl, gltf.animations);
           this.inFlightClips.delete(normUrl);
+          if (this.disposed) return gltf.animations;
+          this.clipCache.set(normUrl, gltf.animations);
           return gltf.animations;
         })
         .catch(() => {
@@ -68,6 +71,7 @@ export class AssetCacheService {
   }
 
   dispose(): void {
+    this.disposed = true;
     for (const group of this.cache.values()) {
       group.traverse(obj => {
         if ((obj as THREE.Mesh).isMesh) {

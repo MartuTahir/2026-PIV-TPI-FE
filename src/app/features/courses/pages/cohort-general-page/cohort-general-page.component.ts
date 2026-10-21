@@ -165,122 +165,120 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
         </generic-callout>
       }
 
-      <div class="course-content-block">
-        @if (sections().length > 0 || canWrite()) {
-          <header class="content-header">
-            <div class="content-heading">
-              <div class="title-row">
-                <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
-                @if (isStudent()) {
-                  <app-help-hint [topic]="help.lockedSections" />
-                } @else {
-                  <app-help-hint [topic]="help.sectionVisibility" />
-                }
-              </div>
-              @if (contentSummary()) {
-                <p class="content-summary">{{ contentSummary() }}</p>
+      @if (sections().length > 0 || canWrite()) {
+        <header class="content-header">
+          <div class="content-heading">
+            <div class="title-row">
+              <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
+              @if (isStudent()) {
+                <app-help-hint [topic]="help.lockedSections" />
+              } @else {
+                <app-help-hint [topic]="help.sectionVisibility" />
               }
             </div>
-            @if (canWrite()) {
-              <div class="content-header-actions">
-                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  {{ 'courses.general.newSection' | t }}
-                </generic-button>
-                <generic-dropdown
-                  [label]="'courses.general.moreActions' | t"
-                  align="right"
-                  [items]="workspaceItems()"
-                  (itemSelect)="onWorkspaceAction($event)"
-                />
-              </div>
+            @if (contentSummary()) {
+              <p class="content-summary">{{ contentSummary() }}</p>
             }
-          </header>
-        }
-
-        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
-        @if (canWrite() && cohortId(); as id) {
-          <app-roadmap-course-status [courseCohortId]="id" />
-        }
-
-        @if (reorderError()) {
-          <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
-              <p>{{ reorderError() }}</p>
-            </generic-callout>
           </div>
-        }
-
-        @if (sectionActionError()) {
-          <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
-              <p>{{ sectionActionError() }}</p>
-            </generic-callout>
-          </div>
-        }
-        <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
-
-        @if (sectionsResource.isLoading() && allSections().length === 0) {
-          <div class="loading-state">
-            <generic-spinner [label]="'courses.general.loading' | t" />
-          </div>
-        } @else if (sectionsResource.error()) {
-          <div class="workspace-message">
-            <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
-              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
-              <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-                {{ 'courses.common.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          </div>
-        } @else if (sections().length === 0) {
-          <generic-empty-state
-            [title]="'courses.general.emptyTitle' | t"
-            [description]="'courses.general.emptyDescription' | t"
-          >
-            @if (canWrite()) {
-              <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
+          @if (canWrite()) {
+            <div class="content-header-actions">
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
-            }
-          </generic-empty-state>
-        } @else {
-          <div
-            class="section-list"
-            cdkDropList
-            [cdkDropListDisabled]="!canWrite() || isReordering()"
-            (cdkDropListDropped)="onSectionDrop($event)"
-          >
-            @for (section of sections(); track section.id; let position = $index) {
-              <div
-                class="section-item"
-                cdkDrag
-                cdkDragLockAxis="y"
-                [cdkDragDisabled]="!canWrite() || isReordering()"
-                (cdkDragStarted)="onSectionDragStarted()"
-                (cdkDragEnded)="onSectionDragEnded()"
-              >
-                <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
-                <app-general-section-card
-                  [section]="section"
-                  [position]="position"
-                  [subsections]="subsectionsFor(section.id)"
-                  [subsectionsByParent]="subsectionsFor"
-                  [canWrite]="canWrite()"
-                  [studentView]="isStudent()"
-                  [completingSectionId]="completingSectionId()"
-                  [blockedBy]="blockedByById()"
-                  [completionEligibleSectionIds]="completionEligibleSectionIds()"
-                  [restrictions]="restrictionSummariesById()"
-                  [mutatingId]="mutatingSectionId()"
-                  [isDragging]="isDraggingSection()"
-                  (action)="handleSectionAction($event.section, $event.item)"
-                  (completionRequested)="toggleSectionCompletion($event)"
-                />
-              </div>
-            }
-          </div>
-        }
-      </div>
+              <generic-dropdown
+                [label]="'courses.general.moreActions' | t"
+                align="right"
+                [items]="workspaceItems()"
+                (itemSelect)="onWorkspaceAction($event)"
+              />
+            </div>
+          }
+        </header>
+      }
+
+      <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
+      @if (canWrite() && cohortId(); as id) {
+        <app-roadmap-course-status [courseCohortId]="id" />
+      }
+
+      @if (reorderError()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
+            <p>{{ reorderError() }}</p>
+          </generic-callout>
+        </div>
+      }
+
+      @if (sectionActionError()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+            <p>{{ sectionActionError() }}</p>
+          </generic-callout>
+        </div>
+      }
+      <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
+
+      @if (sectionsResource.isLoading() && allSections().length === 0) {
+        <div class="loading-state">
+          <generic-spinner [label]="'courses.general.loading' | t" />
+        </div>
+      } @else if (sectionsResource.error()) {
+        <div class="workspace-message">
+          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+            <p>{{ 'courses.general.loadErrorBody' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
+              {{ 'courses.common.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        </div>
+      } @else if (sections().length === 0) {
+        <generic-empty-state
+          [title]="'courses.general.emptyTitle' | t"
+          [description]="'courses.general.emptyDescription' | t"
+        >
+          @if (canWrite()) {
+            <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
+              {{ 'courses.general.newSection' | t }}
+            </generic-button>
+          }
+        </generic-empty-state>
+      } @else {
+        <div
+          class="section-list"
+          cdkDropList
+          [cdkDropListDisabled]="!canWrite() || isReordering()"
+          (cdkDropListDropped)="onSectionDrop($event)"
+        >
+          @for (section of sections(); track section.id; let position = $index) {
+            <div
+              class="section-item"
+              cdkDrag
+              cdkDragLockAxis="y"
+              [cdkDragDisabled]="!canWrite() || isReordering()"
+              (cdkDragStarted)="onSectionDragStarted()"
+              (cdkDragEnded)="onSectionDragEnded()"
+            >
+              <div *cdkDragPlaceholder class="section-drag-placeholder"></div>
+              <app-general-section-card
+                [section]="section"
+                [position]="position"
+                [subsections]="subsectionsFor(section.id)"
+                [subsectionsByParent]="subsectionsFor"
+                [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [blockedBy]="blockedByById()"
+                [completionEligibleSectionIds]="completionEligibleSectionIds()"
+                [restrictions]="restrictionSummariesById()"
+                [mutatingId]="mutatingSectionId()"
+                [isDragging]="isDraggingSection()"
+                (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
+              />
+            </div>
+          }
+        </div>
+      }
     </section>
 
     @if (canWrite()) {
@@ -425,11 +423,6 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
       overflow-wrap: anywhere;
       word-break: break-word;
       white-space: normal;
-    }
-    .course-content-block {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
     }
     .content-header {
       display: flex;

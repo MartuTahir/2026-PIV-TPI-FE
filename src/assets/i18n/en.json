@@ -13750,7 +13750,8 @@
     "mentorAdvice": "Complete activities in order to reinforce your knowledge before the next challenge.",
     "legendMandatory": "Mandatory",
     "legendRecommended": "Recommended",
-    "nodesBadgeLabel": "{{ n }} nodes"
+    "nodesBadgeLabel": "{{ n }} nodes",
+    "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },
   "entityEditor": {
     "challengeList": {

@@ -22,15 +22,6 @@ import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
   type CatalogRelationType,
-  type GenericGraphEdge,
-  type GenericGraphGroup,
-  type GenericGraphNode,
-  type GraphEdgeCreateEvent,
-  type GraphGroupToggleEvent,
-  type GraphNodeMovedEvent,
-  mapActivitiesToGraphNodes,
-  mapConnectionsToGraphEdges,
-  mapSectionsToGraphGroups,
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
 import {
@@ -237,8 +228,9 @@ export class CourseMapPageComponent {
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
-  private static readonly MIN_ZOOM = 1.0;
+  private static readonly MIN_ZOOM = 0.5;
   private static readonly MAX_ZOOM = 4;
+  private static readonly NODE_WIDTH = 230;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);
@@ -255,20 +247,6 @@ export class CourseMapPageComponent {
     const id = this.store.courseCohortId();
     return id ? this.visits.passed(id) : [];
   });
-
-  readonly graphNodes = computed<GenericGraphNode[]>(() =>
-    mapActivitiesToGraphNodes(this.sections(), this.visitedIds(), this.passedIds()),
-  );
-
-  readonly graphGroups = computed<GenericGraphGroup[]>(() =>
-    mapSectionsToGraphGroups(this.sections(), this.collapsed()),
-  );
-
-  readonly graphEdges = computed<GenericGraphEdge[]>(() =>
-    mapConnectionsToGraphEdges(this.store.connections(), undefined, undefined, key =>
-      this.i18n.t(key),
-    ),
-  );
   readonly dlg = signal<Dlg | null>(null);
   readonly shortcutsModalOpen = signal(false);
 
@@ -467,7 +445,7 @@ export class CourseMapPageComponent {
         sourceId: g1.id,
         targetId: g2.id,
         pathD,
-        label: `U${i + 1} ➔ U${i + 2}`,
+        label: this.i18n.t('courseMap.unitFlowLabel', { from: i + 1, to: i + 2 }),
         midX,
         midY,
       });
@@ -516,7 +494,7 @@ export class CourseMapPageComponent {
           }
         }
 
-        const halfW = 115;
+        const halfW = CourseMapPageComponent.NODE_WIDTH / 2;
         const startX = p.kind === 'node' ? x1 + halfW : x1;
         const startY = y1;
         const endX = q.kind === 'node' ? x2 - halfW : x2;
@@ -864,66 +842,6 @@ export class CourseMapPageComponent {
     const dst = all.find(n => n.id === targetId);
     if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
     return validateGraphConnection(sourceId, targetId, all, this.store.connections());
-  }
-
-  onNodeMoved(event: GraphNodeMovedEvent): void {
-    this.liveAnnouncement.set(`Node ${event.id} moved to (${event.x}, ${event.y})`);
-  }
-
-  onEdgeCreate(event: GraphEdgeCreateEvent): void {
-    if (!this.canConnect(event.source, event.target)) {
-      this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
-      return;
-    }
-    this.store.addConnection(event.source, event.target);
-    this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
-  }
-
-  onEdgeRemove(edgeId: string): void {
-    this.store.removeConnection(edgeId);
-    if (this.selectedEdgeId() === edgeId) {
-      this.selectedEdgeId.set(null);
-    }
-  }
-
-  onEdgeActivate(edgeId: string): void {
-    this.selectEdge(edgeId);
-  }
-
-  onNodeActivate(nodeId: string): void {
-    this.select(nodeId);
-    const node = this.nodes().find(n => n.id === nodeId);
-    if (node) {
-      this.onDbl(node);
-    }
-  }
-
-  onGroupToggle(event: GraphGroupToggleEvent): void {
-    const isCurrentlyCollapsed = this.isCollapsed(event.id);
-    if (isCurrentlyCollapsed !== event.collapsed) {
-      this.toggleCollapse(event.id);
-    }
-  }
-
-  private reaches(fromId: string, toId: string): boolean {
-    if (fromId === toId) return true;
-    const visited = new Set<string>();
-    const queue = [fromId];
-    visited.add(fromId);
-    const conns = this.store.connections();
-    while (queue.length > 0) {
-      const curr = queue.shift()!;
-      for (const c of conns) {
-        if (c.nodeOriginId === curr) {
-          if (c.nodeDestinationId === toId) return true;
-          if (!visited.has(c.nodeDestinationId)) {
-            visited.add(c.nodeDestinationId);
-            queue.push(c.nodeDestinationId);
-          }
-        }
-      }
-    }
-    return false;
   }
 
   startConnectMode(): void {

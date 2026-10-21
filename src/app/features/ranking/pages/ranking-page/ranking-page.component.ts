@@ -249,18 +249,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
 function standingOf(row: RankingRow | RankingAnonRow): Standing {
   if (isCandidatePromotion(row)) return 'promo';
   if (inRiskRegularity(row)) return 'risk';
-  // Academic risk: critically low progress (< 60% of mandatory content) or ran out of lives
-  if (row.mandatoryPassedPct < 60 || (row.lives !== undefined && row.lives === 0)) {
-    return 'risk';
-  }
-  // Promotion candidate: strong mandatory completion (>= 80%) with clean record (no lost lives)
-  if (
-    row.mandatoryPassedPct >= 80 &&
-    (row.lostLives === 0 || row.lostLives === null) &&
-    (row.position <= 5 || row.zone === 'p90')
-  ) {
-    return 'promo';
-  }
   return 'regular';
 }
 
