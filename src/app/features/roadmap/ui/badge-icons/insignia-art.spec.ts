@@ -14,6 +14,11 @@ describe('insigniaArtOf', () => {
     expect(insigniaArtOf('teacher_custom_icon')).toBe('shield');
     expect(insigniaArtOf(undefined)).toBe('shield');
   });
+
+  it('maps the streak badge to an existing kit art, not the fallback (HU-73, T-73.6)', () => {
+    expect(insigniaArtOf('badge_streak_flame')).toBe('bolt');
+    expect(insigniaArtOf('BADGE_STREAK_FLAME')).toBe('bolt');
+  });
 });
 
 describe('insigniaColorOf', () => {
