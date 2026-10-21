@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+
+import { authScopedPath } from '../auth/auth-navigation.util';
 import { TokenStoreService } from '../services/token-store.service';
 
 /**
@@ -12,15 +14,20 @@ import { TokenStoreService } from '../services/token-store.service';
 export const gatesGuard: CanActivateFn = () => {
   const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const attemptedUrl = navigation?.finalUrl ?? navigation?.initialUrl;
+  const routeRouter = {
+    url: attemptedUrl ? router.serializeUrl(attemptedUrl) : router.url,
+  };
 
   if (!tokenStore.isAuthenticated()) {
-    return router.createUrlTree(['/login']);
+    return router.parseUrl(authScopedPath(routeRouter, 'login'));
   }
   if (tokenStore.accountStatus() !== 'ACTIVE') {
-    return router.createUrlTree(['/account-pending']);
+    return router.parseUrl(authScopedPath(routeRouter, 'account-pending'));
   }
   if (tokenStore.mustChangePassword()) {
-    return router.createUrlTree(['/change-password']);
+    return router.parseUrl(authScopedPath(routeRouter, 'change-password'));
   }
   // TERMS before ONBOARDING (DEC-T01: first acceptance is always blocking,
   // with no exception) - nobody sees the welcome tour before deciding on
@@ -28,10 +35,10 @@ export const gatesGuard: CanActivateFn = () => {
   // security concern, not a legal one, and the one-time bootstrap password
   // must be changed before anything else regardless of terms state.
   if (tokenStore.termsReacceptanceRequired()) {
-    return router.createUrlTree(['/accept-terms']);
+    return router.parseUrl(authScopedPath(routeRouter, 'accept-terms'));
   }
   if (tokenStore.onboardingPending()) {
-    return router.createUrlTree(['/onboarding']);
+    return router.parseUrl(authScopedPath(routeRouter, 'onboarding'));
   }
   return true;
 };

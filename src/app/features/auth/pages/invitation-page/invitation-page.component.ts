@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
@@ -136,7 +137,9 @@ export class InvitationPageComponent {
   continueToNextStep(): void {
     const nextStep = this.peek()?.nextStep;
     if (!nextStep) return;
-    void this.router.navigateByUrl(invitationRouteForNextStep(nextStep));
+    void this.router.navigateByUrl(
+      authScopedPath(this.router, invitationRouteForNextStep(nextStep)),
+    );
   }
 
   /**
@@ -158,6 +161,6 @@ export class InvitationPageComponent {
   }
 
   goLogin(): void {
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
   }
 }

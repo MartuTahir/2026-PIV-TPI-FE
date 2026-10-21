@@ -14,7 +14,12 @@ import { interval, Subscription, timer } from 'rxjs';
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+} from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { stripOrganizationRoutePrefix } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
   ENROLLMENT_WAIT_TIMEOUT_MS,
@@ -130,7 +135,7 @@ export class InvitationRedeemPageComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.flow.token()) {
-      void this.router.navigateByUrl('/invitation');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
     }
   }
 
@@ -160,7 +165,7 @@ export class InvitationRedeemPageComponent implements OnInit {
 
   backToLogin(): void {
     this.flow.clear();
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
   }
 
   /** The magic link already set the session cookies; restore the claims. */
@@ -190,7 +195,8 @@ export class InvitationRedeemPageComponent implements OnInit {
     this.flow.clear();
     // A brand-new account is gated by onboarding: the auth interceptor has
     // already sent the browser there and must not be overridden.
-    if (!this.router.url.startsWith('/invitation')) return;
+    const currentPath = stripOrganizationRoutePrefix(this.router.url).split(/[?#]/, 1)[0] ?? '';
+    if (currentPath !== '/invitation/redeem') return;
 
     if (kind === 'EXISTING') {
       this.enrollmentCourseName.set(courseName);
@@ -211,7 +217,7 @@ export class InvitationRedeemPageComponent implements OnInit {
       return;
     }
 
-    void this.router.navigateByUrl('/onboarding');
+    void this.router.navigateByUrl(authScopedPath(this.router, 'onboarding'));
   }
 
   protected retryEnrollmentWait(): void {
@@ -219,7 +225,7 @@ export class InvitationRedeemPageComponent implements OnInit {
   }
 
   protected goToDashboard(): void {
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 
   private beginEnrollmentWait(): void {

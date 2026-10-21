@@ -99,7 +99,7 @@
 
   <p class="foot">
     {{ 'auth.staffInvitation.existingAccount' | t }}
-    <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+    <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl">
       {{ 'auth.staffInvitation.signIn' | t }}
     </a>
   </p>
@@ -148,7 +148,7 @@
   <app-auth-card-head titleId="signin-title" [title]="'auth.staffInvitation.existing.title' | t">
     {{ 'auth.staffInvitation.existing.description' | t }}
   </app-auth-card-head>
-  <a genericButton variant="primary" block routerLink="/login">
+  <a genericButton variant="primary" block [routerLink]="loginUrl">
     {{ 'auth.staffInvitation.existing.action' | t }}
   </a>
 } @else if (state() === 'login') {
@@ -163,7 +163,7 @@
     {{ message() }}
   </app-auth-card-head>
   <p class="foot">
-    <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+    <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl">
       {{ 'auth.staffInvitation.signIn' | t }}
     </a>
   </p>

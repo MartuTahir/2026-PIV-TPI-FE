@@ -19,6 +19,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+} from '../../../../core/auth/auth-navigation.util';
 import { AlternateCodeRequest } from '../../../../core/models/auth.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -103,7 +107,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!this.loginFlowState.pending()) {
-      void this.router.navigateByUrl('/login');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
       return;
     }
 
@@ -270,7 +274,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
           this.loading.set(false);
           const notSaved = rememberDevice && session.trustedDevice === false;
           this.rememberNotSaved.set(notSaved);
-          const target = pending.returnUrl ?? '/dashboard';
+          const target = pending.returnUrl ?? defaultAuthenticatedPath(this.router);
           this.loginFlowState.clear();
           clearInterval(this.intervalId);
           this.done.set(true);
@@ -309,7 +313,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   backToLogin(): void {
     const goBack = (): void => {
       this.loginFlowState.clear();
-      void this.router.navigateByUrl('/login');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
     };
     if (this.stage) this.stage.turn(goBack);
     else goBack();

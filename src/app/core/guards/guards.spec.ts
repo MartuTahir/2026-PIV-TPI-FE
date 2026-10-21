@@ -1,7 +1,14 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PartialMatchRouteSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
+import {
+  Navigation,
+  PartialMatchRouteSnapshot,
+  Router,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 import { Role } from '../models/auth.model';
 import {
   CapabilityLoadState,
@@ -164,6 +171,17 @@ describe('gatesGuard', () => {
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/change-password');
+  });
+
+  it('keeps a gate redirect inside the organization from the first navigation', () => {
+    const router = setup(true, ['STUDENT'], { mustChangePassword: true });
+    const target = router.parseUrl('/o/tup/courses?page=2');
+    vi.spyOn(router, 'currentNavigation').mockReturnValue({ initialUrl: target } as Navigation);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+
+    expect(tree.toString()).toBe('/o/tup/change-password');
   });
 
   it('sends pending onboarding to /onboarding', () => {

@@ -44,7 +44,7 @@ function stubTermsService(
 
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
-  let location: { replaceState: ReturnType<typeof vi.fn> };
+  let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
@@ -57,8 +57,9 @@ describe('StaffInvitationComponent', () => {
     fragment = 'token=private-token',
     terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
     termsError: unknown = undefined,
+    currentUrl = '/staff-invitation',
   ): void {
-    location = { replaceState: vi.fn() };
+    location = { path: vi.fn(() => currentUrl), replaceState: vi.fn() };
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
@@ -91,6 +92,7 @@ describe('StaffInvitationComponent', () => {
         { provide: StaffInvitationService, useValue: api },
       ],
     });
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(currentUrl);
     fixture = TestBed.createComponent(StaffInvitationComponent);
     fixture.detectChanges();
   }
@@ -118,6 +120,18 @@ describe('StaffInvitationComponent', () => {
     );
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestor');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
+  });
+
+  it('keeps the organization route when it removes the fragment and finishes registration', () => {
+    create('token=private-token', CURRENT_TERMS, undefined, '/o/tup/staff-invitation');
+    expect(location.replaceState).toHaveBeenCalledWith('/o/tup/staff-invitation');
+
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const component = fixture.componentInstance as unknown as { goToPortal(): void };
+    component.goToPortal();
+
+    expect(navigate).toHaveBeenCalledWith('/o/tup/dashboard');
   });
 
   it('shows the current terms text next to the acceptance checkbox', () => {
@@ -247,7 +261,7 @@ describe('StaffInvitationComponent', () => {
   });
 
   it('uses the same invalid-link message when peek fails', () => {
-    location = { replaceState: vi.fn() };
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     api = {
       peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),

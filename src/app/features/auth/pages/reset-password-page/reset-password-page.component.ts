@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 function passwordsMatch(group: {
@@ -61,6 +62,7 @@ export class ResetPasswordPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly loginUrl = authScopedPath(this.router, 'login');
 
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly newPassword = signal('');
@@ -133,6 +135,6 @@ export class ResetPasswordPageComponent {
   }
 
   protected goLogin(): void {
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(this.loginUrl);
   }
 }

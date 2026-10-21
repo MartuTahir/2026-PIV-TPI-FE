@@ -14,7 +14,7 @@
         <div class="notice-icon">⚠️</div>
         <p class="notice-error">{{ errorMessage() }}</p>
       </div>
-      <a genericButton variant="ghost" size="lg" class="submit" routerLink="/resend-activation">
+      <a genericButton variant="ghost" size="lg" class="submit" [routerLink]="resendActivationUrl">
         Pedir un nuevo enlace
       </a>
     }

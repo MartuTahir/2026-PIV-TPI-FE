@@ -7,6 +7,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+} from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -54,11 +58,12 @@ export class StaffInvitationComponent {
   private readonly authService = inject(AuthService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
+  protected readonly loginUrl = authScopedPath(this.router, 'login');
   /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
   protected readonly termsVersion = signal<string | null>(null);
 
   protected readonly token = consumeInvitationToken(this.route.snapshot.fragment, () =>
-    this.location.replaceState('/staff-invitation'),
+    this.location.replaceState(this.location.path()),
   );
   protected readonly state = signal<InvitationState>(this.token ? 'confirm' : 'error');
   protected readonly message = signal('');
@@ -210,7 +215,7 @@ export class StaffInvitationComponent {
   }
 
   protected goToPortal(): void {
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 
   protected resendOtp(): void {

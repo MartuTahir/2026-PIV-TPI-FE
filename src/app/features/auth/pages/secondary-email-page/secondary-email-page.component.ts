@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { defaultAuthenticatedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
@@ -51,6 +52,6 @@ export class SecondaryEmailPageComponent {
   }
 
   goPlatform(): void {
-    void this.router.navigateByUrl('/');
+    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 }

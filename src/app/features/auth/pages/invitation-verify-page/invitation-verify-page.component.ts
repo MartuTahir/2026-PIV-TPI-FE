@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
@@ -113,7 +114,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!this.flow.token()) {
-      void this.router.navigateByUrl('/invitation');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
     }
   }
 
@@ -139,7 +140,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     this.invitationService.verifyOtp(token, this.code()).subscribe({
       next: () => {
         this.loading.set(false);
-        void this.router.navigateByUrl('/invitation/redeem');
+        void this.router.navigateByUrl(authScopedPath(this.router, 'invitation/redeem'));
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -185,7 +186,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
 
   backToLogin(): void {
     this.flow.clear();
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
   }
 
   private startCooldown(): void {

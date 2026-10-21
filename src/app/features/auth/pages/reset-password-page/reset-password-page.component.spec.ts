@@ -1,12 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ResetPasswordPageComponent } from './reset-password-page.component';
 
 describe('ResetPasswordPageComponent', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
   it('matches and trims outer password spaces before reset', () => {
     const confirmPasswordReset = vi.fn(() => of(undefined));
     TestBed.configureTestingModule({
@@ -39,5 +41,29 @@ describe('ResetPasswordPageComponent', () => {
       token: 'reset-token',
       newPassword: 'Secret12345!',
     });
+  });
+
+  it('returns to the login route for the current organization', () => {
+    TestBed.configureTestingModule({
+      imports: [ResetPasswordPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { confirmPasswordReset: vi.fn() } },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ token: 'reset-token' }) } },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/reset?token=reset-token');
+    const fixture = TestBed.createComponent(ResetPasswordPageComponent);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const component = fixture.componentInstance as unknown as { goLogin(): void };
+
+    component.goLogin();
+
+    expect(navigate).toHaveBeenCalledWith('/o/tup/login');
+    fixture.destroy();
   });
 });

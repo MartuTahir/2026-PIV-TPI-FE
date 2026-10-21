@@ -4,7 +4,9 @@
       <div class="notice-icon">📨</div>
       <p>Si el email está registrado, vas a recibir un nuevo enlace de activación en breve.</p>
     </div>
-    <a genericButton variant="ghost" class="submit" routerLink="/login">Volver a iniciar sesión</a>
+    <a genericButton variant="ghost" class="submit" [routerLink]="loginUrl">
+      Volver a iniciar sesión
+    </a>
   } @else {
     <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
       <generic-input
@@ -35,7 +37,7 @@
       </generic-button>
     </form>
     <p class="footer-line">
-      <a routerLink="/login">Volver a iniciar sesión</a>
+      <a [routerLink]="loginUrl">Volver a iniciar sesión</a>
     </p>
   }
 </app-auth-shell>

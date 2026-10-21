@@ -16,11 +16,15 @@ import { catchError, throwError } from 'rxjs';
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+  safeAuthReturnUrl,
+} from '../../../../core/auth/auth-navigation.util';
 import { TPipe } from '../../../../core/i18n';
 import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
-import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { GoogleLoginComponent } from '../../ui/google-login/google-login.component';
 import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
@@ -75,6 +79,7 @@ export class LoginPageComponent {
   protected readonly errorKey = signal<string | null>(null);
   protected readonly errorDetail = signal('');
   protected readonly retryAfter = signal<number | null>(null);
+  protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
     const reason = this.queryParams()?.get('reason');
@@ -119,12 +124,15 @@ export class LoginPageComponent {
       )
       .subscribe({
         next: response => {
-          const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+          const returnUrl = safeAuthReturnUrl(
+            this.router,
+            this.route.snapshot.queryParamMap.get('returnUrl'),
+          );
           if (!isLoginChallenge(response)) {
             // A trusted-device cookie skipped the second factor: the session is already open.
             this.loginFlowState.clear();
             void this.router
-              .navigateByUrl(returnUrl ?? '/dashboard')
+              .navigateByUrl(returnUrl ?? defaultAuthenticatedPath(this.router))
               .finally(() => this.loading.set(false));
             return;
           }
@@ -141,7 +149,9 @@ export class LoginPageComponent {
             rememberDeviceAllowed: challenge.rememberDeviceAllowed ?? false,
           });
           const goToCode = (): void => {
-            void this.router.navigateByUrl('/verify-code').finally(() => this.loading.set(false));
+            void this.router
+              .navigateByUrl(authScopedPath(this.router, 'verify-code'))
+              .finally(() => this.loading.set(false));
           };
           if (this.stage) this.stage.turn(goToCode);
           else goToCode();
