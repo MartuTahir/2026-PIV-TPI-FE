@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
 
-import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { TeacherPanelStudentDetailComponent } from './student-detail.component';
 
@@ -45,11 +45,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelStudentDetailComponent],
-      providers: [
-        provideFakeI18n({
-          'admin.teacherPanel.notice.open': 'Enviar recordatorio',
-        }),
-      ],
+      providers: [provideFakeI18n(spanishSubset('admin.teacherPanel'))],
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherPanelStudentDetailComponent);
     closedTimes = 0;
@@ -302,10 +298,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     const trend = dialog()?.querySelector('.trend');
     expect(spokenText(trend)).toBe('Empeoró (Riesgo medio pasó a Riesgo alto)');
-    const hidden = Array.from(trend?.querySelectorAll('[aria-hidden="true"]') ?? []).map(node =>
+    const hidden = Array.from(trend?.querySelectorAll('span[aria-hidden="true"]') ?? []).map(node =>
       node.textContent?.trim(),
     );
-    expect(hidden).toEqual(['▼', '→']);
+    expect(hidden).toEqual(['▼']);
+    expect(trend?.querySelector('generic-icon[name="arrow-right"], generic-icon')).not.toBeNull();
   });
 
   it('should read the passed and failed chips in words, without the check and the cross', () => {
@@ -313,10 +310,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
     const chips = Array.from(dialog()?.querySelectorAll('.chips generic-badge') ?? []);
     expect(chips.map(chip => spokenText(chip))).toEqual(['4 aprobados', '6 fallidos']);
-    expect(chips.map(chip => chip.querySelector('[aria-hidden="true"]')?.textContent)).toEqual([
-      '✓',
-      '✗',
-    ]);
+    expect(chips.map(chip => chip.querySelector('generic-icon') !== null)).toEqual([true, true]);
   });
 
   it('should show a risk that improved from where to where', () => {

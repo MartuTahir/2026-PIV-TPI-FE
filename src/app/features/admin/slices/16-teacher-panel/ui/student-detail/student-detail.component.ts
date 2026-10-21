@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericDrawer,
+  GenericIcon,
   GenericProgress,
 } from '@2026-p4-fe/ui';
 
@@ -26,6 +27,7 @@ import { TPipe } from '../../../../../../core/i18n';
     GenericBadge,
     GenericButton,
     GenericDrawer,
+    GenericIcon,
     GenericProgress,
     TPipe,
   ],

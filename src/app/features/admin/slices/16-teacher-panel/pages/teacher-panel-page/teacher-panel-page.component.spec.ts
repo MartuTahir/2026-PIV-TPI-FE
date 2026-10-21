@@ -134,8 +134,7 @@ describe('TeacherPanelPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        // The course picker words its own texts; the rest of the page echoes its keys.
-        provideFakeI18n(spanishSubset('admin.courseCatalog')),
+        provideFakeI18n(spanishSubset('admin.courseCatalog', 'admin.teacherPanel', 'common')),
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -639,7 +638,7 @@ describe('TeacherPanelPageComponent', () => {
     pickFilter('Riesgo alto');
     await settle();
 
-    expect(element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
+    expect(element().querySelector('p.tpi-sr-only[aria-live="polite"]')?.textContent).toContain(
       'Mostrando 1 de 3 alumnos.',
     );
   });
@@ -1114,7 +1113,7 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(element().querySelector('generic-table')).not.toBeNull();
     expect(element().querySelector('app-teacher-panel-risk-summary')).not.toBeNull();
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
     http.expectOne(PANEL_URL).flush(panel());
     await settle();
   });
@@ -1499,7 +1498,7 @@ describe('TeacherPanelPageComponent', () => {
   const PANEL_2_URL = '/api/backoffice/reports/courses/CURS-2/teacher';
 
   const liveStatus = (): string =>
-    element().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent?.trim() ?? '';
+    element().querySelector('p.tpi-sr-only[aria-live="polite"]')?.textContent?.trim() ?? '';
 
   /** Every card of the summary as one line of text: its label and its value. */
   const summaryCards = (): string[] =>
@@ -1521,7 +1520,7 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
 
     // THEN
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     expect(liveStatus()).toBe('Cargando el panel del curso.');
     expect(element().textContent).not.toContain('Elegí un curso');
     expect(element().querySelector('.header-actions')).toBeNull();
@@ -1529,7 +1528,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().querySelector('generic-table')).toBeNull();
 
     await answer(panel());
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('should offer neither the freshness nor a refresh while there is no course', async () => {
@@ -1713,7 +1712,7 @@ describe('TeacherPanelPageComponent', () => {
     // THEN: no student of CURS-1 is shown under the name of CURS-2
     expect(listedNames()).toEqual([]);
     expect(element().querySelector('app-teacher-panel-risk-summary')).toBeNull();
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     http.expectOne(PANEL_2_URL).flush(panel({ courseId: 'CURS-2' }));
     await settle();
   });
@@ -2745,7 +2744,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindSending()).toBe(false);
       expect(comp.remindModalOpen()).toBe(false);
       expect(comp.remindIdempotencyKey()).toBe('');
-      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
+      expect(toastSpy).toHaveBeenCalledWith('Recordatorio enviado.');
     });
 
     it('confirmRemindNotice_whenFailed_reusesIdempotencyKeyAndShowsError', async () => {
@@ -2768,7 +2767,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindSending()).toBe(false);
       expect(comp.remindModalOpen()).toBe(true);
       expect(comp.remindIdempotencyKey()).toBe(initialKey);
-      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+      expect(toastErrorSpy).toHaveBeenCalledWith('No pudimos enviar el recordatorio.');
 
       // WHEN - retry within the same modal session
       comp.confirmRemindNotice('Error test');
