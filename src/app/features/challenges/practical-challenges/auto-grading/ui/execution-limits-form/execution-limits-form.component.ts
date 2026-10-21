@@ -1,0 +1,176 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
+import { disabled, form, FormField, required } from '@angular/forms/signals';
+
+import {
+  GenericCodeBlock,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
+  GenericText,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../../../core/i18n';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
+import { GradingProfile } from '../../data-access/auto-grading.models';
+
+let nextExecutionLimitsFormId = 0;
+
+/**
+ * Internal form model for the execution limits form.
+ */
+export interface ExecutionLimitsFormModel {
+  readonly profileId: string;
+  readonly timeoutSec: string;
+  readonly memoryMb: string;
+}
+
+/**
+ * Presentational form component for selecting an execution profile and configuring limits.
+ * Pure visual component; coordinates user inputs via outputs.
+ * Uses Signal Forms while ensuring the store inputs remain the single source of truth.
+ */
+@Component({
+  selector: 'app-execution-limits-form',
+  standalone: true,
+  imports: [
+    FormField,
+    GenericCodeBlock,
+    GenericSelect,
+    GenericSegmented,
+    GenericText,
+    HelpHintComponent,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './execution-limits-form.component.html',
+  styleUrl: './execution-limits-form.component.css',
+})
+export class ExecutionLimitsFormComponent {
+  private readonly i18n = inject(I18nPort);
+  protected readonly help = AUTO_GRADING_HELP_TOPICS;
+  private readonly instanceId = nextExecutionLimitsFormId++;
+
+  readonly imageLabelId = `execution-limits-image-label-${this.instanceId}`;
+
+  readonly profiles = input<readonly GradingProfile[]>([]);
+  readonly selectedProfileId = input<string | null>(null);
+  readonly image = input<string | null>(null);
+  readonly timeoutSec = input<number | null>(null);
+  readonly memoryMb = input<number | null>(null);
+  readonly timeoutOptions = input<readonly number[]>([]);
+  readonly memoryOptions = input<readonly number[]>([]);
+  readonly disabled = input<boolean>(false);
+
+  readonly profileChange = output<string>();
+  readonly timeoutChange = output<number>();
+  readonly memoryChange = output<number>();
+
+  /**
+   * Internal Signal Forms model kept in sync with external inputs via linkedSignal.
+   */
+  readonly formModel = linkedSignal<ExecutionLimitsFormModel>(() => ({
+    profileId: this.selectedProfileId() ?? '',
+    timeoutSec: this.timeoutSec() !== null ? String(this.timeoutSec()) : '',
+    memoryMb: this.memoryMb() !== null ? String(this.memoryMb()) : '',
+  }));
+
+  /**
+   * Signal Form schema with validation and disabled rules.
+   */
+  readonly executionForm = form(this.formModel, path => {
+    disabled(path.profileId, () => this.disabled());
+    disabled(path.timeoutSec, () => this.disabled());
+    disabled(path.memoryMb, () => this.disabled());
+    required(path.profileId);
+  });
+
+  /**
+   * Options formatted for `GenericSelect`.
+   */
+  readonly profileOptions = computed<GenericSelectOption[]>(() =>
+    this.profiles().map(profile => ({
+      value: profile.id,
+      label: profile.displayName,
+    })),
+  );
+
+  /**
+   * Validation error message for `GenericSelect`.
+   * Signal Forms outputs errors for required(path.profileId) when empty.
+   */
+  readonly profileError = computed(() => {
+    const errors = this.executionForm.profileId().errors();
+    if (errors.length === 0) {
+      return '';
+    }
+    return this.i18n.t('autoGrading.validation.profileRequired');
+  });
+
+  /**
+   * Time limit options formatted for `GenericSegmented` with translated units and bridged disabled state.
+   */
+  readonly timeoutSegmentOptions = computed<GenericSegmentedOption[]>(() =>
+    this.timeoutOptions().map(sec => ({
+      value: String(sec),
+      label: this.i18n.t('autoGrading.timeoutUnit', { n: sec }),
+      disabled: this.disabled(),
+    })),
+  );
+
+  /**
+   * Memory limit options formatted for `GenericSegmented` with translated units and bridged disabled state.
+   */
+  readonly memorySegmentOptions = computed<GenericSegmentedOption[]>(() =>
+    this.memoryOptions().map(mb => ({
+      value: String(mb),
+      label: this.i18n.t('autoGrading.memoryUnit', { n: mb }),
+      disabled: this.disabled(),
+    })),
+  );
+
+  /**
+   * Emits profile change when a new option is chosen.
+   *
+   * @param profileId selected profile id
+   */
+  onProfileChange(profileId: string): void {
+    if (profileId) {
+      this.profileChange.emit(profileId);
+    }
+  }
+
+  /**
+   * Emits numeric timeout change when a segmented button is chosen.
+   *
+   * @param value selected option string value
+   */
+  onTimeoutChange(value: string): void {
+    const numericValue = Number(value);
+    if (!Number.isNaN(numericValue)) {
+      this.timeoutChange.emit(numericValue);
+    }
+  }
+
+  /**
+   * Emits numeric memory change when a segmented button is chosen.
+   *
+   * @param value selected option string value
+   */
+  onMemoryChange(value: string): void {
+    const numericValue = Number(value);
+    if (!Number.isNaN(numericValue)) {
+      this.memoryChange.emit(numericValue);
+    }
+  }
+}

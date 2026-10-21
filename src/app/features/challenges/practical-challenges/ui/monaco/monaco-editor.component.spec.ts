@@ -1,6 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { MonacoEditorComponent } from './monaco-editor.component';
 
@@ -43,5 +43,271 @@ describe('MonacoEditorComponent reactive options', () => {
     fixture.detectChanges();
     expect(mocked.setModelLanguage).toHaveBeenCalled();
     expect(mocked.setModelLanguage.mock.calls.at(-1)?.[1]).toBe('java');
+  });
+});
+
+describe('MonacoEditorComponent selection action', () => {
+  const source = 'if (i < n) {}';
+  let onSelection: (() => void) | undefined;
+  let selected: { start: number; end: number } | null;
+  const editor = {
+    updateOptions: vi.fn(),
+    dispose: vi.fn(),
+    focus: vi.fn(),
+    addContentWidget: vi.fn(),
+    removeContentWidget: vi.fn(),
+    layoutContentWidget: vi.fn(),
+    executeEdits: vi.fn(),
+    addAction: vi.fn(() => ({ dispose: vi.fn() })),
+    createDecorationsCollection: vi.fn(),
+    onDidChangeCursorSelection: vi.fn((listener: () => void) => {
+      onSelection = listener;
+      return { dispose: vi.fn() };
+    }),
+    getSelection: vi.fn(() =>
+      selected
+        ? {
+            isEmpty: (): boolean => false,
+            getStartPosition: (): object => ({ offset: selected?.start }),
+            getEndPosition: (): object => ({ offset: selected?.end }),
+          }
+        : null,
+    ),
+  };
+  const decorations = { set: vi.fn() };
+
+  beforeEach(() => {
+    onSelection = undefined;
+    selected = null;
+    vi.clearAllMocks();
+    editor.createDecorationsCollection.mockReturnValue(decorations);
+    const model = {
+      getValue: (): string => source,
+      setValue: vi.fn(),
+      onDidChangeContent: (): object => ({ dispose: vi.fn() }),
+      dispose: vi.fn(),
+      getValueInRange: (): string => source.slice(selected?.start, selected?.end),
+      getOffsetAt: (position: { offset: number }): number => position.offset,
+      getPositionAt: (offset: number): object => ({ lineNumber: 1, column: offset + 1 }),
+    } as unknown as ReturnType<typeof monaco.editor.createModel>;
+    vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
+    vi.spyOn(monaco.editor, 'create').mockReturnValue(
+      editor as unknown as ReturnType<typeof monaco.editor.create>,
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const create = (
+    canAct: (selection: { text: string }) => boolean = () => true,
+  ): ComponentFixture<MonacoEditorComponent> => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('value', source);
+    fixture.componentRef.setInput('selectionActionLabel', 'Marcar como hueco');
+    fixture.componentRef.setInput('canActOnSelection', canAct);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  it('shows one button above an accepted selection and emits it when pressed', () => {
+    const fixture = create();
+    const emitted: unknown[] = [];
+    fixture.componentInstance.selectionAction.subscribe(selection => emitted.push(selection));
+
+    expect(editor.addContentWidget).toHaveBeenCalledTimes(1);
+    expect(editor.addAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: 'Marcar como hueco',
+        keybindings: [monaco.KeyMod.Alt | monaco.KeyCode.KeyM],
+      }),
+    );
+    selected = { start: 4, end: 9 };
+    onSelection?.();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.actionSelection()).toEqual({
+      text: 'i < n',
+      start: 4,
+      end: 9,
+    });
+    expect(editor.layoutContentWidget).toHaveBeenCalled();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.selection-menu button',
+    );
+    expect(button?.textContent).toContain('Marcar como hueco');
+    button?.click();
+
+    expect(emitted).toEqual([{ text: 'i < n', start: 4, end: 9 }]);
+    expect(fixture.componentInstance.actionSelection()).toBeNull();
+  });
+
+  it('keeps the menu hidden for a selection the parent rejects or an empty one', () => {
+    const fixture = create(selection => selection.text !== 'i < n');
+
+    selected = { start: 4, end: 9 };
+    onSelection?.();
+    expect(fixture.componentInstance.actionSelection()).toBeNull();
+    selected = null;
+    onSelection?.();
+    expect(fixture.componentInstance.actionSelection()).toBeNull();
+  });
+
+  it('replaces a fragment through the editor so the change can be undone', () => {
+    const fixture = create();
+
+    fixture.componentInstance.replaceRange(4, 9, '/*@blank id=blank-1@*/');
+
+    expect(editor.executeEdits).toHaveBeenCalledWith('app.selection-action', [
+      expect.objectContaining({ text: '/*@blank id=blank-1@*/' }),
+    ]);
+  });
+
+  it('highlights every fragment that matches the pattern', () => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('value', source);
+    fixture.componentRef.setInput('highlightPattern', /i/);
+    fixture.detectChanges();
+
+    expect(editor.addContentWidget).not.toHaveBeenCalled();
+    expect(decorations.set).toHaveBeenLastCalledWith([
+      expect.objectContaining({ options: { inlineClassName: 'monaco-highlight' } }),
+      expect.objectContaining({ options: { inlineClassName: 'monaco-highlight' } }),
+    ]);
+  });
+});
+
+describe('MonacoEditorComponent line marks', () => {
+  let onMouseDown: ((event: unknown) => void) | undefined;
+  let onContent: ((change: { isFlush: boolean }) => void) | undefined;
+  let tracked: { startLineNumber: number; endLineNumber: number }[];
+  const ranges = { set: vi.fn(), getRanges: vi.fn(() => tracked) };
+  const tags = { set: vi.fn(), getRanges: vi.fn(() => []) };
+  let onConfiguration: (() => void) | undefined;
+  let font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
+  const editor = {
+    updateOptions: vi.fn(),
+    dispose: vi.fn(),
+    addOverlayWidget: vi.fn(),
+    removeOverlayWidget: vi.fn(),
+    getOption: vi.fn(() => font),
+    getLayoutInfo: vi.fn(() => ({ width: 500, height: 300, verticalScrollbarWidth: 14 })),
+    getTopForLineNumber: vi.fn((line: number) => (line - 1) * font.lineHeight),
+    getScrollTop: vi.fn(() => 0),
+    onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
+    onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
+    onDidChangeConfiguration: vi.fn((listener: () => void) => {
+      onConfiguration = listener;
+      return { dispose: vi.fn() };
+    }),
+    createDecorationsCollection: vi.fn(),
+    onMouseDown: vi.fn((listener: (event: unknown) => void) => {
+      onMouseDown = listener;
+      return { dispose: vi.fn() };
+    }),
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onMouseDown = undefined;
+    onConfiguration = undefined;
+    font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
+    tracked = [{ startLineNumber: 2, endLineNumber: 3 }];
+    editor.createDecorationsCollection.mockReturnValueOnce(ranges).mockReturnValueOnce(tags);
+    const model = {
+      getValue: (): string => 'a\nb\nc\nd',
+      setValue: vi.fn(),
+      onDidChangeContent: (listener: (change: { isFlush: boolean }) => void): object => {
+        onContent = listener;
+        return { dispose: vi.fn() };
+      },
+      dispose: vi.fn(),
+      getLineCount: (): number => 4,
+      getLineMaxColumn: (): number => 2,
+    } as unknown as ReturnType<typeof monaco.editor.createModel>;
+    vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
+    vi.spyOn(monaco.editor, 'create').mockReturnValue(
+      editor as unknown as ReturnType<typeof monaco.editor.create>,
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const create = (): ComponentFixture<MonacoEditorComponent> => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('value', 'a\nb\nc\nd');
+    fixture.componentRef.setInput('pickLineNumbers', true);
+    fixture.componentRef.setInput('lineMarks', [{ from: 2, to: 3, label: 'Bug 1' }]);
+    fixture.componentRef.setInput('pendingLine', 4);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  it('draws the marked lines with their tag and the pending line', () => {
+    create();
+
+    const marked = ranges.set.mock.lastCall?.[0] as { options: { isWholeLine: boolean } }[];
+    expect(marked).toHaveLength(1);
+    expect(marked[0].options.isWholeLine).toBe(true);
+    const pending = tags.set.mock.lastCall?.[0] as { options: Record<string, unknown> }[];
+    expect(pending.map(decoration => decoration.options)).toEqual([
+      { isWholeLine: true, className: 'monaco-line-pending' },
+    ]);
+    // The tag sits on the first marked line, at the right edge, with the editor font.
+    const widget = editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget;
+    const tag = widget.getDomNode();
+    expect(tag.textContent).toBe('Bug 1');
+    expect(tag.style.top).toBe('20px');
+    expect(tag.style.left).toBe('478px');
+    expect(tag.style.fontSize).toBe('14px');
+    expect(tag.style.lineHeight).toBe('20px');
+  });
+
+  it('zooms the tag with the code and points at the line numbers it picks', () => {
+    const fixture = create();
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+
+    font = { fontFamily: 'mono', fontSize: 20, lineHeight: 28 };
+    onConfiguration?.();
+
+    expect(tag.style.fontSize).toBe('20px');
+    expect(tag.style.top).toBe('28px');
+    expect((fixture.nativeElement as HTMLElement).classList).toContain('pick-lines');
+  });
+
+  it('emits a line number clicked in the gutter and nothing for a click in the text', () => {
+    const fixture = create();
+    const clicked: number[] = [];
+    fixture.componentInstance.lineNumberClick.subscribe(line => clicked.push(line));
+
+    onMouseDown?.({
+      target: {
+        type: monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS,
+        position: { lineNumber: 3 },
+      },
+    });
+    onMouseDown?.({
+      target: { type: monaco.editor.MouseTargetType.CONTENT_TEXT, position: { lineNumber: 1 } },
+    });
+
+    expect(clicked).toEqual([3]);
+  });
+
+  it('tells where an edit moved the marks, but not on a whole new text', () => {
+    const fixture = create();
+    const moved: unknown[] = [];
+    fixture.componentInstance.lineMarksChange.subscribe(spans => moved.push(spans));
+
+    onContent?.({ isFlush: false });
+    expect(moved).toEqual([]);
+    tracked = [{ startLineNumber: 3, endLineNumber: 4 }];
+    onContent?.({ isFlush: true });
+    expect(moved).toEqual([]);
+    onContent?.({ isFlush: false });
+
+    expect(moved).toEqual([[{ from: 3, to: 4 }]]);
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.style.top).toBe('40px');
   });
 });

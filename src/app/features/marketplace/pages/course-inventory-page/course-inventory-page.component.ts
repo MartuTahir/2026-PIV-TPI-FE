@@ -9,13 +9,11 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { toCourseInventoryView } from '../../data-access/course-inventory.models';
-import { courseBalance } from '../../data-access/course-balance';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
 
 /**
  * Inventory section of the course market: the items the student owns in this
@@ -31,16 +29,15 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
     GenericButtonStyle,
     GenericEmptyState,
     GenericSkeleton,
-    CourseMarketHeaderComponent,
+    MarketHeaderComponent,
     TPipe,
   ],
   template: `
     <section class="course-market-page">
-      <app-course-market-header
+      <app-market-header
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-        [balance]="balance()"
       />
 
       <div class="inventory" aria-live="polite">
@@ -118,7 +115,6 @@ export class CourseInventoryPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly accounting = inject(AccountingApiService);
   private readonly context = inject(CourseMarketContextService);
-  private readonly userAccounting = inject(AccountingService).userAccounting;
 
   readonly courseId = input.required<string>();
 
@@ -132,9 +128,6 @@ export class CourseInventoryPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly showInventory = this.context.canSeeOwnInventory;
-
-  /** Coins of the student in this course, for the wallet chip of the header. */
-  readonly balance = computed(() => courseBalance(this.userAccounting, this.courseId()));
 
   readonly isUnavailable = computed(() => {
     if (!this.showInventory()) {

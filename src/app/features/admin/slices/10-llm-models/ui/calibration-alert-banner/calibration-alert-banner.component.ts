@@ -17,7 +17,7 @@ import { CalibrationVerdictView } from '../../data-access/calibration-verdict.mo
   template: `
     @if (visible()) {
       <!-- Empty kit title: its default "Error" fails WCAG AA contrast on the dark theme. -->
-      <generic-callout tone="red" title="">
+      <generic-callout tone="danger" [title]="''">
         <p role="alert">
           <strong>Evaluador fuera de tolerancia.</strong>
           {{ crossedLimits() }} El modelo sigue activo: elegí un modelo de reserva y conmutalo desde

@@ -33,7 +33,7 @@ describe('report-export.models', () => {
   });
 
   it('labels every report in Spanish', () => {
-    expect(reportExportLabel('COHORT_SUMMARY')).toBe('Resumen de cohorte');
+    expect(reportExportLabel('COHORT_SUMMARY')).toBe('Resumen de curso');
     expect(reportExportLabel('TEACHER_PANEL')).toBe('Panel docente');
     expect(reportExportLabel('DYNAMIC_METRICS')).toBe('Métricas dinámicas');
   });
@@ -47,14 +47,14 @@ describe('report-export.models', () => {
   });
 
   it('names the file after the report and the course, without accents', () => {
-    expect(reportExportFileName(job({}))).toBe('resumen-de-cohorte-CURS-2W2.csv');
+    expect(reportExportFileName(job({}))).toBe('resumen-de-curso-CURS-2W2.csv');
     expect(reportExportFileName(job({ exportType: 'DYNAMIC_METRICS', courseId: null }))).toBe(
       'metricas-dinamicas-plataforma.csv',
     );
   });
 
   it('takes the file extension from the format (#299)', () => {
-    expect(reportExportFileName(job({ format: 'PDF' }))).toBe('resumen-de-cohorte-CURS-2W2.pdf');
+    expect(reportExportFileName(job({ format: 'PDF' }))).toBe('resumen-de-curso-CURS-2W2.pdf');
   });
 
   it('offers CSV as the only available format until the backend generates PDF (#299)', () => {

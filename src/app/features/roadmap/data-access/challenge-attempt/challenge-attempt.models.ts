@@ -30,11 +30,17 @@ export type GateReason =
   | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'group_restricted'
+  | 'date_restricted'
+  // Accounting or Courses did not answer and there is no fresh data (gate v1.4, HT-31 T-31.1).
+  | 'origin_unavailable'
+  // The Motor archived the node's challenge (gate v1.5, HT-32 T-32.1).
+  | 'challenge_unavailable'
   | 'unknown';
 
 /**
- * Decision of the gate `GET /roadmap/courses/{courseId}/students/{studentId}/nodes/{nodeId}/eligibility`
- * (`data` of the platform envelope). `reason` is null only when `eligible` is true.
+ * Decision of the gate, as the student pre-check answers it
+ * (`GET /roadmap/courses/{courseId}/nodes/{nodeId}/eligibility`, `data` of the platform envelope).
+ * `reason` is null only when `eligible` is true.
  */
 export interface ChallengeEligibility {
   eligible: boolean;
@@ -53,6 +59,8 @@ export interface OpenAttemptCommand {
   nodeId: string;
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
+  /** Node name, only shown in the loading overlay while a practical attempt is created. */
+  challengeName?: string;
   nodeType: AttemptNodeType;
   /** Unit the node belongs to, so the attempt can offer a way back to that unit (roadmap). */
   sectionId?: string;

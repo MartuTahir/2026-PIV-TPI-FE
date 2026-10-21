@@ -1,25 +1,49 @@
 <header class="tpi-topbar topbar">
   <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
 
+  @if (slot.content(); as pageContent) {
+    <div class="page-slot">
+      <ng-container [ngTemplateOutlet]="pageContent" />
+    </div>
+  }
+
   <div class="actions">
     @if (hasChat()) {
-      <a
-        genericIconButton
-        [routerLink]="chat.path"
-        [attr.aria-label]="chat.labelKey | t"
-        [title]="chat.labelKey | t"
+      <generic-popover
+        [triggerLabel]="
+          unreadTotal() > 0
+            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+            : (chat.labelKey | t)
+        "
+        [panelLabel]="'chat.panel.title' | t"
+        placement="bottom"
+        alignment="end"
+        [width]="384"
+        [open]="chatPanel.isOpen()"
+        (openChange)="$event ? chatPanel.open() : chatPanel.close()"
       >
-        <svg class="tpi-icon" aria-hidden="true" focusable="false">
-          <use href="#nav-chat" />
-        </svg>
-      </a>
+        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+          <generic-icon name="chat" [size]="18" />
+          @if (unreadTotal() > 0) {
+            <generic-badge tone="danger" size="sm" appCountBubble corner>
+              {{ unreadLabel() }}
+            </generic-badge>
+          }
+        </span>
+        <div class="chat-panel-host">
+          <app-chat-panel-page />
+        </div>
+      </generic-popover>
     }
 
     <app-notification-bell />
 
     <button
-      genericIconButton
+      genericButton
+      variant="ghost"
+      size="sm"
       type="button"
+      class="theme-toggle"
       [attr.aria-label]="
         (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
       "
@@ -28,6 +52,10 @@
       <svg class="tpi-icon" aria-hidden="true" focusable="false">
         <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
       </svg>
+      {{
+        (theme() === 'dark' ? 'navbar.account.themeLightShort' : 'navbar.account.themeDarkShort')
+          | t
+      }}
     </button>
 
     <div class="account" #account>
@@ -37,9 +65,15 @@
         class="me-chip"
         aria-controls="account-menu"
         [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="'navbar.account.open' | t: { name: fullName() }"
+        [attr.aria-label]="
+          ('navbar.account.open' | t: { name: fullName() }) +
+          (termsPending() ? '. ' + ('navbar.account.termsPending' | t) : '')
+        "
         (click)="toggleMenu()"
       >
+        @if (termsPending()) {
+          <app-notice-dot class="chip-dot" />
+        }
         @if (photoUrl(); as url) {
           <img
             class="me-photo"
@@ -86,6 +120,9 @@
                   <use href="#nav-user" />
                 </svg>
                 {{ 'navbar.account.profile' | t }}
+                @if (termsPending()) {
+                  <app-notice-dot class="item-dot" [label]="'navbar.account.termsPending' | t" />
+                }
               </a>
             </li>
             @if (isStudent()) {
@@ -98,19 +135,11 @@
                 </a>
               </li>
               <li>
-                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
+                <a class="menu-item" routerLink="/accounting/inventory" (click)="closeMenu()">
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>
                   {{ 'navbar.account.inventory' | t }}
-                </a>
-              </li>
-              <li>
-                <a class="menu-item" routerLink="/accounting" (click)="closeMenu()">
-                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                    <use href="#nav-coin" />
-                  </svg>
-                  {{ 'navbar.account.wallet' | t }}
                 </a>
               </li>
             }
@@ -131,3 +160,14 @@
     </div>
   </div>
 </header>
+
+<!-- Same confirmation as signing out from the profile, so an accidental click keeps the session. -->
+<generic-confirm-modal
+  [(open)]="signOutConfirmOpen"
+  [title]="'navbar.account.signOutConfirmTitle' | t"
+  [message]="'navbar.account.signOutConfirmText' | t"
+  [confirmLabel]="'navbar.account.signOut' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  destructive
+  (confirmed)="signOut.emit()"
+/>

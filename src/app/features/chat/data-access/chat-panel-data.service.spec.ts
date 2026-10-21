@@ -1,0 +1,712 @@
+import '@angular/compiler';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import { HttpGenericService } from '../../../core/http/http-generic.service';
+import type { Role } from '../../../core/models/auth.model';
+import { TokenStoreService } from '../../../core/services/token-store.service';
+import type { AdminUser } from '../../admin/data-access/admin-users.model';
+import { AdminUsersService } from '../../admin/data-access/admin-users.service';
+import type { CohortParticipant } from '../../courses/data-access/cohort-groups.models';
+import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
+import { CoursesService } from '../../courses/data-access/courses.service';
+import { ChatPeopleDirectory } from './chat-people-directory';
+import type {
+  ChatUnreadBreakdown,
+  ChatUnreadChannel,
+  Conversation,
+  ConversationOffer,
+  CourseChannel,
+  DirectoryRequest,
+  OpenConversationRequest,
+} from './chat.models';
+import { ChatService } from './chat.service';
+import { ChatPanelDataService } from './chat-panel-data.service';
+import type { PanelDirectoryPerson } from './chat-panel.models';
+
+const ARCHIVE = {
+  archiveEffect: 'NONE',
+  aiInteractionsPreserved: false,
+  pendingModerationKept: false,
+} as const;
+
+class CoursesServiceStub {
+  calls = 0;
+  readonly cohorts$ = new Subject<MyCohortSummary[]>();
+
+  getMyCohorts(_status?: string): Observable<MyCohortSummary[]> {
+    this.calls += 1;
+    return this.cohorts$.asObservable();
+  }
+}
+
+class HttpGenericServiceStub {
+  readonly calls: string[] = [];
+  handler: (endpoint: string) => Observable<unknown> = (): Observable<unknown> =>
+    of({ content: [] });
+
+  get<T>(endpoint: string): Observable<T> {
+    this.calls.push(endpoint);
+    return this.handler(endpoint) as Observable<T>;
+  }
+}
+
+class ChatServiceStub {
+  reloadCalls = 0;
+  unreadCalls = 0;
+  markReadCalls: string[] = [];
+  markReadHandler: (channelId: string) => Observable<unknown> = (): Observable<unknown> => of({});
+  openRequests: OpenConversationRequest[] = [];
+  directoryRequests: DirectoryRequest[] = [];
+  channelHandler: (courseId: string) => Observable<CourseChannel> = (): Observable<CourseChannel> =>
+    throwError(() => new Error('no channel'));
+  unreadHandler: () => Observable<ChatUnreadBreakdown> = (): Observable<ChatUnreadBreakdown> =>
+    of<ChatUnreadBreakdown>({ total: 0, channels: [] });
+  openHandler: (request: OpenConversationRequest) => Observable<Conversation> =
+    (): Observable<Conversation> => throwError(() => new Error('open not stubbed'));
+  directoryHandler: (request: DirectoryRequest) => Observable<ConversationOffer[]> = (): Observable<
+    ConversationOffer[]
+  > => of<ConversationOffer[]>([]);
+
+  private readonly conversationRows = signal<readonly Conversation[]>([]);
+  private readonly conversationError = signal<Error | undefined>(undefined);
+  private readonly conversationLoading = signal(false);
+  readonly conversations = {
+    value: this.conversationRows.asReadonly(),
+    error: this.conversationError.asReadonly(),
+    isLoading: this.conversationLoading.asReadonly(),
+    reload: (): void => {
+      this.reloadCalls += 1;
+    },
+  };
+
+  setConversations(rows: readonly Conversation[]): void {
+    this.conversationRows.set(rows);
+  }
+
+  setConversationsError(error: Error | undefined): void {
+    this.conversationError.set(error);
+  }
+
+  setConversationsLoading(loading: boolean): void {
+    this.conversationLoading.set(loading);
+  }
+
+  fetchCourseChannel(courseId: string): Observable<CourseChannel> {
+    return this.channelHandler(courseId);
+  }
+
+  unreadBreakdown(): Observable<ChatUnreadBreakdown> {
+    this.unreadCalls += 1;
+    return this.unreadHandler();
+  }
+
+  markRead(channelId: string): Observable<unknown> {
+    this.markReadCalls.push(channelId);
+    return this.markReadHandler(channelId);
+  }
+
+  openConversation(request: OpenConversationRequest): Observable<Conversation> {
+    this.openRequests.push(request);
+    return this.openHandler(request);
+  }
+
+  directory(request: DirectoryRequest): Observable<ConversationOffer[]> {
+    this.directoryRequests.push(request);
+    return this.directoryHandler(request);
+  }
+}
+
+class AdminUsersServiceStub {
+  calls = 0;
+  handler: () => Observable<AdminUser[]> = (): Observable<AdminUser[]> => of<AdminUser[]>([]);
+
+  listUsers(): Observable<AdminUser[]> {
+    this.calls += 1;
+    return this.handler();
+  }
+}
+
+class AuthServiceStub {
+  readonly currentUser = signal<{ id: string } | null>({ id: 'me' });
+}
+
+class TokenStoreServiceStub {
+  readonly userId = signal<string | null>('me');
+  readonly roles = signal<readonly Role[]>(['STUDENT']);
+}
+
+describe('ChatPanelDataService', () => {
+  let service: ChatPanelDataService;
+  let coursesStub: CoursesServiceStub;
+  let httpStub: HttpGenericServiceStub;
+  let chatStub: ChatServiceStub;
+  let usersStub: AdminUsersServiceStub;
+  let directory: ChatPeopleDirectory;
+  let authStub: AuthServiceStub;
+  let tokenStub: TokenStoreServiceStub;
+
+  beforeEach(() => {
+    coursesStub = new CoursesServiceStub();
+    httpStub = new HttpGenericServiceStub();
+    chatStub = new ChatServiceStub();
+    usersStub = new AdminUsersServiceStub();
+    directory = new ChatPeopleDirectory();
+    authStub = new AuthServiceStub();
+    tokenStub = new TokenStoreServiceStub();
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CoursesService, useValue: coursesStub },
+        { provide: HttpGenericService, useValue: httpStub },
+        { provide: ChatService, useValue: chatStub },
+        { provide: AdminUsersService, useValue: usersStub },
+        { provide: ChatPeopleDirectory, useValue: directory },
+        { provide: AuthService, useValue: authStub },
+        { provide: TokenStoreService, useValue: tokenStub },
+      ],
+    });
+    service = TestBed.inject(ChatPanelDataService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  /** Loads a single course `c-1` with one student and one professor already in its roster. */
+  function loadOneCourse(): void {
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('role=STUDENT')
+        ? of({ content: [participant('ana', 'Ana', 'STUDENT')] })
+        : of({ content: [participant('profe', 'Luis', 'PROFESSOR')] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 1));
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+  }
+
+  it('walks idle -> loading -> ready and hydrates every signal', () => {
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('role=STUDENT')
+        ? of({ content: [participant('ana', 'Ana', 'STUDENT')] })
+        : of({ content: [participant('profe', 'Luis', 'PROFESSOR')] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 12));
+    chatStub.unreadHandler = (): Observable<ChatUnreadBreakdown> =>
+      of(
+        unreadBreakdown([
+          { channelId: 'conv-1', count: 2 },
+          { channelId: 'g-c-1', count: 5 },
+        ]),
+      );
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+
+    expect(service.status()).toBe('idle');
+
+    service.load();
+    expect(service.status()).toBe('loading');
+    expect(coursesStub.calls).toBe(1);
+
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('ready');
+    expect(httpStub.calls).toEqual([
+      '/course/course-cohorts/c-1/participants?role=STUDENT&page=0&size=100',
+      '/course/course-cohorts/c-1/participants?role=PROFESSOR&page=0&size=100',
+    ]);
+    expect(chatStub.reloadCalls).toBe(1);
+    expect(directory.nameOf('ana')).toBe('Ana');
+    expect(directory.roleOf('profe')).toBe('PROFESSOR');
+    expect(service.conversations()).toEqual([direct('conv-1', 'c-1', ['me', 'ana'])]);
+    expect(service.groupChannels().get('c-1')?.id).toBe('g-c-1');
+    expect(service.unread().get('conv-1')).toBe(2);
+    expect(service.courses()).toEqual([{ id: 'c-1', name: 'Matemática', unread: 7 }]);
+  });
+
+  it('marks a direct conversation read by its id and then refreshes the unread counts', () => {
+    loadOneCourse();
+    const unreadBefore = chatStub.unreadCalls;
+
+    service.markTargetRead({ kind: 'direct', conversationId: 'conv-1' });
+
+    expect(chatStub.markReadCalls).toEqual(['conv-1']);
+    expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
+  });
+
+  it('marks the group room read through the channel id of the course', () => {
+    loadOneCourse();
+
+    service.markTargetRead({ kind: 'course', courseId: 'c-1' });
+
+    expect(chatStub.markReadCalls).toEqual(['g-c-1']);
+  });
+
+  it('does nothing for a course whose group channel is unknown', () => {
+    loadOneCourse();
+    const unreadBefore = chatStub.unreadCalls;
+
+    service.markTargetRead({ kind: 'course', courseId: 'unknown' });
+
+    expect(chatStub.markReadCalls).toEqual([]);
+    expect(chatStub.unreadCalls).toBe(unreadBefore);
+  });
+
+  it('refreshes the unread counts and stays silent when marking as read fails', () => {
+    loadOneCourse();
+    chatStub.markReadHandler = (): Observable<unknown> => throwError(() => new Error('down'));
+    const unreadBefore = chatStub.unreadCalls;
+
+    expect(() =>
+      service.markTargetRead({ kind: 'direct', conversationId: 'conv-1' }),
+    ).not.toThrow();
+
+    expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
+  });
+
+  it('tolerates one roster failing and still ends ready', () => {
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('role=STUDENT')
+        ? throwError(() => new Error('roster down'))
+        : of({ content: [participant('profe', 'Luis', 'PROFESSOR')] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 3));
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('ready');
+    expect(httpStub.calls).toHaveLength(2);
+    expect(directory.nameOf('profe')).toBe('Luis');
+    expect(service.courses()).toEqual([{ id: 'c-1', name: 'Matemática', unread: 0 }]);
+  });
+
+  it('tolerates one course channel failing and keeps the rest', () => {
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      courseId === 'c-2'
+        ? throwError(() => new Error('no channel'))
+        : of(channel(`g-${courseId}`, courseId, 3));
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática'), cohort('c-2', 'Física')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('ready');
+    expect(service.groupChannels().has('c-2')).toBe(false);
+    expect(service.rowsFor('c-1', 'group')[0].memberCount).toBe(3);
+    expect(service.rowsFor('c-2', 'group')[0].memberCount).toBeNull();
+  });
+
+  it('sets error when the cohorts call fails', () => {
+    service.load();
+    expect(service.status()).toBe('loading');
+
+    coursesStub.cohorts$.error(new Error('cohorts down'));
+
+    expect(service.status()).toBe('error');
+  });
+
+  it('does not request again while a load is already in flight', () => {
+    service.load();
+    service.load();
+
+    expect(coursesStub.calls).toBe(1);
+    expect(httpStub.calls).toEqual([]);
+    expect(service.status()).toBe('loading');
+  });
+
+  it('builds the individual rows of a course from the loaded data', () => {
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    const rows = service.rowsFor('c-1', 'individual');
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].target).toEqual({ kind: 'direct', conversationId: 'conv-1' });
+    expect(rows[0].title).toBeNull();
+  });
+
+  it('leaves the counterpart unknown when no source knows the signed-in user', () => {
+    authStub.currentUser.set(null);
+    tokenStub.userId.set(null);
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('role=STUDENT')
+        ? of({ content: [participant('ana', 'Ana', 'STUDENT')] })
+        : of({ content: [participant('me', 'Yo', 'PROFESSOR')] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 1));
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(directory.nameOf('me')).toBe('Yo');
+
+    const rows = service.rowsFor('c-1', 'individual');
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toBeNull();
+    expect(rows[0].isProfessor).toBe(false);
+  });
+
+  it('refreshUnread updates only the unread map', () => {
+    chatStub.unreadHandler = (): Observable<ChatUnreadBreakdown> =>
+      of(unreadBreakdown([{ channelId: 'conv-1', count: 2 }]));
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    const conversationsBefore = service.conversations();
+    const channelsBefore = service.groupChannels();
+    const reloadsBefore = chatStub.reloadCalls;
+
+    chatStub.unreadHandler = (): Observable<ChatUnreadBreakdown> =>
+      of(unreadBreakdown([{ channelId: 'conv-1', count: 9 }]));
+    service.refreshUnread();
+
+    expect(service.unread().get('conv-1')).toBe(9);
+    expect(service.conversations()).toBe(conversationsBefore);
+    expect(service.groupChannels()).toBe(channelsBefore);
+    expect(chatStub.reloadCalls).toBe(reloadsBefore);
+  });
+
+  it('stays loading until the last parallel request finishes, then turns ready', () => {
+    httpStub.handler = (): Observable<unknown> => of({ content: [] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 1));
+    const unread$ = new Subject<ChatUnreadBreakdown>();
+    chatStub.unreadHandler = (): Observable<ChatUnreadBreakdown> => unread$.asObservable();
+
+    service.load();
+    expect(service.status()).toBe('loading');
+
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('loading');
+
+    unread$.next(unreadBreakdown([{ channelId: 'conv-1', count: 1 }]));
+    unread$.complete();
+
+    expect(service.status()).toBe('ready');
+  });
+
+  it('ends ready even when the rosters, the channels and the unread call all fail', () => {
+    httpStub.handler = (): Observable<unknown> => throwError(() => new Error('roster down'));
+    chatStub.channelHandler = (): Observable<CourseChannel> =>
+      throwError(() => new Error('no channel'));
+    chatStub.unreadHandler = (): Observable<ChatUnreadBreakdown> =>
+      throwError(() => new Error('unread down'));
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('ready');
+    expect(service.groupChannels().size).toBe(0);
+    expect(service.unread().size).toBe(0);
+  });
+
+  it('stays loading until the course channel of the last cohort finishes', () => {
+    httpStub.handler = (): Observable<unknown> => of({ content: [] });
+    chatStub.unreadHandler = (): Observable<ChatUnreadBreakdown> =>
+      of(unreadBreakdown([{ channelId: 'conv-1', count: 1 }]));
+    const channel$ = new Subject<CourseChannel>();
+    chatStub.channelHandler = (): Observable<CourseChannel> => channel$.asObservable();
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('loading');
+
+    channel$.next(channel('g-c-1', 'c-1', 1));
+    channel$.complete();
+
+    expect(service.status()).toBe('ready');
+  });
+
+  it('has the roster names ready at the moment it becomes ready', () => {
+    const studentRoster$ = new Subject<{ content: CohortParticipant[] }>();
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('role=STUDENT') ? studentRoster$.asObservable() : of({ content: [] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 1));
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.status()).toBe('loading');
+
+    studentRoster$.next({ content: [participant('ana', 'Ana', 'STUDENT')] });
+    studentRoster$.complete();
+
+    expect(service.status()).toBe('ready');
+    expect(directory.nameOf('ana')).toBe('Ana');
+  });
+
+  it('reports a failed conversations resource through conversationsFailed', () => {
+    expect(service.conversationsFailed()).toBe(false);
+
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('keeps conversationsFailed false after a successful conversations resource', () => {
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+    chatStub.setConversationsError(undefined);
+
+    expect(service.conversationsFailed()).toBe(false);
+  });
+
+  it('exposes the loading state of the conversations resource', () => {
+    expect(service.conversationsLoading()).toBe(false);
+
+    chatStub.setConversationsLoading(true);
+
+    expect(service.conversationsLoading()).toBe(true);
+  });
+
+  it('exposes the roster of each loaded course read-only', () => {
+    loadOneCourse();
+
+    expect(service.rosters().get('c-1')).toEqual([
+      { userId: 'ana', name: 'Ana', legajo: null, role: 'STUDENT' },
+      { userId: 'profe', name: 'Luis', legajo: null, role: 'PROFESSOR' },
+    ]);
+  });
+
+  it('asks the directory of a course once and keeps the offers', () => {
+    loadOneCourse();
+    chatStub.directoryHandler = (): Observable<ConversationOffer[]> => of([offer('ana')]);
+
+    service.ensureOffers('c-1');
+
+    expect(chatStub.directoryRequests).toHaveLength(1);
+    expect(chatStub.directoryRequests[0]).toEqual({
+      actor: { id: 'me', role: 'STUDENT' },
+      people: [
+        { id: 'ana', role: 'STUDENT' },
+        { id: 'profe', role: 'PROFESSOR' },
+      ],
+      courses: [{ id: 'c-1', phase: 'ACTIVE', studentIds: ['ana', 'me'], teacherIds: ['profe'] }],
+    });
+    expect(service.offers().get('c-1')).toEqual([offer('ana')]);
+
+    service.ensureOffers('c-1');
+
+    expect(chatStub.directoryRequests).toHaveLength(1);
+  });
+
+  it('keeps empty offers when the directory of the course fails, and still searches it', () => {
+    loadOneCourse();
+    chatStub.directoryHandler = (): Observable<ConversationOffer[]> =>
+      throwError(() => new Error('directory down'));
+
+    service.ensureOffers('c-1');
+
+    expect(service.offers().get('c-1')).toEqual([]);
+    expect(service.searchPeople('c-1', 'ana').map(result => result.userId)).toEqual(['ana']);
+  });
+
+  it('searches only the roster of the selected course', () => {
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint.includes('c-1')
+        ? of({ content: [participant('ana', 'Ana', 'STUDENT')] })
+        : of({ content: [participant('zora', 'Zora', 'STUDENT')] });
+    chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
+      of(channel(`g-${courseId}`, courseId, 1));
+
+    service.load();
+    coursesStub.cohorts$.next([cohort('c-1', 'Matemática'), cohort('c-2', 'Física')]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.searchPeople('c-1', 'a').map(result => result.userId)).toEqual(['ana']);
+    expect(service.searchPeople('c-2', 'a').map(result => result.userId)).toEqual(['zora']);
+  });
+
+  it('marks the existing direct room of the course in the search results', () => {
+    loadOneCourse();
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+
+    const [result] = service.searchPeople('c-1', 'ana');
+
+    expect(result.existingConversationId).toBe('conv-1');
+  });
+
+  it('searches staff for an admin even when no course is selected', () => {
+    tokenStub.roles.set(['ADMIN']);
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint === '/users'
+        ? of([
+            {
+              id: 'ada',
+              firstNames: 'Ada',
+              lastNames: 'Lovelace',
+              email: 'ada@utn.edu.ar',
+              role: 'ADMIN',
+            },
+            {
+              id: 'luis',
+              firstNames: 'Luis',
+              lastNames: 'Gómez',
+              email: 'luis@utn.edu.ar',
+              role: 'PROFESSOR',
+            },
+          ])
+        : of({ content: [] });
+
+    service.load();
+    coursesStub.cohorts$.next([]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.searchPeople(null, 'lui').map(result => result.userId)).toEqual(['luis']);
+    expect(service.peopleFor(null).map(person => person.userId)).toEqual(['ada', 'luis']);
+  });
+
+  it('still loads staff when the cohorts call fails for an admin', () => {
+    tokenStub.roles.set(['ADMIN']);
+    httpStub.handler = (endpoint: string): Observable<unknown> =>
+      endpoint === '/users'
+        ? of([
+            {
+              id: 'ada',
+              firstNames: 'Ada',
+              lastNames: 'Lovelace',
+              email: 'ada@utn.edu.ar',
+              role: 'ADMIN',
+            },
+          ])
+        : of({ content: [] });
+
+    service.load();
+    coursesStub.cohorts$.error(new Error('cohorts down'));
+
+    expect(service.status()).toBe('ready');
+    expect(httpStub.calls).toContain('/users');
+    expect(service.searchPeople(null, 'ada').map(result => result.userId)).toEqual(['ada']);
+  });
+
+  it('never calls the admin users service during a student search', () => {
+    loadOneCourse();
+
+    service.ensureOffers('c-1');
+    service.searchPeople('c-1', 'ana');
+
+    expect(usersStub.calls).toBe(0);
+  });
+
+  it('opens the direct room of a person with the course context', () => {
+    loadOneCourse();
+    chatStub.openHandler = (): Observable<Conversation> =>
+      of(direct('conv-9', 'c-1', ['me', 'ana']));
+
+    const person: PanelDirectoryPerson = {
+      userId: 'ana',
+      name: 'Ana',
+      legajo: null,
+      role: 'STUDENT',
+    };
+
+    let opened: Conversation | undefined;
+    service.openWith(person, 'c-1').subscribe(conversation => (opened = conversation));
+
+    expect(opened?.id).toBe('conv-9');
+    expect(chatStub.openRequests).toHaveLength(1);
+    expect(chatStub.openRequests[0]).toEqual({
+      actor: { id: 'me', role: 'STUDENT' },
+      peer: { id: 'ana', role: 'STUDENT' },
+      course: { id: 'c-1', phase: 'ACTIVE', studentIds: ['ana', 'me'], teacherIds: ['profe'] },
+      reason: null,
+    });
+  });
+
+  it('does not call the backend when the actor is unknown', () => {
+    authStub.currentUser.set(null);
+    tokenStub.userId.set(null);
+
+    const person: PanelDirectoryPerson = {
+      userId: 'ana',
+      name: 'Ana',
+      legajo: null,
+      role: 'STUDENT',
+    };
+
+    let failed = false;
+    service.openWith(person, 'c-1').subscribe({ error: () => (failed = true) });
+
+    expect(failed).toBe(true);
+    expect(chatStub.openRequests).toHaveLength(0);
+  });
+});
+
+function cohort(id: string, courseBaseName: string): MyCohortSummary {
+  return {
+    id,
+    courseBaseName,
+    status: 'ACTIVE',
+    startDate: '2026-01-01',
+    endDate: '2026-06-01',
+  };
+}
+
+function participant(
+  userId: string,
+  firstName: string,
+  role: 'STUDENT' | 'PROFESSOR',
+): CohortParticipant {
+  return { userId, firstName, role };
+}
+
+function offer(peerId: string): ConversationOffer {
+  return { kind: 'STUDENT_PAIR', courseId: 'c-1', peerId, access: 'OPEN' };
+}
+
+function channel(id: string, courseId: string, memberCount: number): CourseChannel {
+  return {
+    id,
+    courseId,
+    type: 'COURSE_GROUP',
+    status: 'ACTIVE',
+    members: Array.from({ length: memberCount }, (_, index) => ({
+      userId: `member-${index}`,
+      role: 'STUDENT',
+    })),
+  };
+}
+
+function direct(
+  id: string,
+  courseId: string | null,
+  memberIds: readonly string[],
+  muted = false,
+): Conversation {
+  return {
+    id,
+    kind: 'STUDENT_PAIR',
+    courseId,
+    access: 'OPEN',
+    canWrite: true,
+    archive: ARCHIVE,
+    memberIds,
+    muted,
+  };
+}
+
+function unreadBreakdown(channels: readonly ChatUnreadChannel[]): ChatUnreadBreakdown {
+  return { total: channels.reduce((total, entry) => total + entry.count, 0), channels };
+}

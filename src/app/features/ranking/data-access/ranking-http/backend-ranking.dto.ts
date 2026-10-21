@@ -5,7 +5,8 @@
 
 export type BackendZone = 'none' | 'p90' | 'p10';
 
-export type BackendTiebreak = 'badges' | 'lost_lives' | 'completed_exercises' | 'shared';
+export type BackendTiebreak =
+  'badges' | 'lost_lives' | 'completed_exercises' | 'reached_first' | 'shared';
 
 /** Level and tiebreak data of a row. */
 export interface BackendRankingStats {
@@ -16,6 +17,14 @@ export interface BackendRankingStats {
   lostLives: number | null;
   completedExercises: number;
   mandatoryPassedPct: number;
+  /** Mandatory challenges the student passed; absent while the backend does not send it yet. */
+  mandatoryPassed?: number;
+  /** Mandatory challenges of the cohort (0 = none); absent while the backend does not send it yet. */
+  mandatoryTotal?: number;
+  /** Average of the best score of each challenge (0..100); null when none attempted (T-45.11). */
+  avgScore?: number | null;
+  /** Last movement that added XP, to the second; null if never, absent on older backends. */
+  xpReachedAt?: string | null;
   /** Criterion that settled the XP tie of the row; null when the row is not tied on XP. */
   tiebreak: BackendTiebreak | null;
 }
@@ -31,7 +40,18 @@ export interface BackendRankingRow {
   stats: BackendRankingStats;
 }
 
-export interface BackendStudentRankingView {
+/** `data_status` and `generated_at` of the view (T-45.7); missing on older backends. */
+interface BackendDataState {
+  dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
+  generatedAt?: string;
+  availableGroups?: { id: string; name: string }[];
+  /** Ranking order criterion (XP or SCORE, T-45.11). */
+  rankingOrder?: 'XP' | 'SCORE';
+  /** Roadmap that stores the ranking order setting (T-45.11). */
+  roadmapId?: string;
+}
+
+export interface BackendStudentRankingView extends BackendDataState {
   role: 'STUDENT';
   /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
   me: BackendRankingRow | null;
@@ -42,7 +62,7 @@ export interface BackendStudentRankingView {
   totalEnrolled: number;
 }
 
-export interface BackendStaffRankingView {
+export interface BackendStaffRankingView extends BackendDataState {
   role: 'STAFF';
   rows: BackendRankingRow[];
   cutoffs: { p90: number; p10: number } | null;

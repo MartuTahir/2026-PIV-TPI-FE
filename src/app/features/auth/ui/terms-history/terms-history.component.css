@@ -1,0 +1,35 @@
+.versions {
+  display: grid;
+  gap: var(--space-2);
+
+  /* Top margin keeps the hover highlight of the outer header off the first version. */
+  margin: var(--space-3) 0 var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * The kit rotates `details[open] .chevron` for every descendant, so while this section is open the
+ * arrows of the closed versions inside it stay turned too. Each row turns only with its own state.
+ */
+
+/* ui-review: the kit rotates every nested .chevron under an open details; no variant fixes it. */
+.versions ::ng-deep details.tpi-disclosure:not([open]) .chevron {
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+  transform: none;
+}
+
+.change-summary {
+  margin: 0 0 var(--space-2) 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.terms-text {
+  max-height: 12rem;
+  overflow-y: auto;
+  white-space: pre-line;
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}

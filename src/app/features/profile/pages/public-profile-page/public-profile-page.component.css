@@ -4,19 +4,12 @@
 
 .page {
   width: 100%;
-  padding-bottom: var(--space-7);
-}
-
-.loading {
-  display: grid;
-  place-items: center;
-  min-height: 40vh;
 }
 
 .profile-layout {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--page-gap);
   width: 100%;
 }
 
@@ -26,20 +19,63 @@ generic-breadcrumb {
   margin-bottom: var(--space-1);
 }
 
+.profile-banner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 6 / 1;
+  min-height: 5rem;
+  overflow: hidden;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--accent-primary-fill) 72%, var(--bg-surface)),
+    color-mix(in srgb, var(--accent-secondary-fill) 48%, var(--bg-surface-alt))
+  );
+}
+
+.profile-banner.fallback::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    155deg,
+    transparent 30%,
+    color-mix(in srgb, var(--bg-surface) 48%, transparent)
+  );
+}
+
+.profile-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .identity {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--space-4);
   align-items: start;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-2) var(--space-4) var(--space-4);
 }
 
 .photo-col {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
   max-width: 180px;
+  margin-top: -3.5rem;
+}
+
+.photo-col generic-avatar {
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 4px var(--bg-surface);
+}
+
+:host-context([data-appearance='sober']) .photo-col generic-avatar {
+  border-radius: 50%;
 }
 
 .main {
@@ -230,20 +266,16 @@ dd {
   color: var(--text-muted);
 }
 
-.error-card {
-  text-align: center;
-}
-
-.error-card p {
-  color: var(--text-muted);
-}
-
 @media (width <= 700px) {
   .identity {
     grid-template-columns: 1fr;
     justify-items: center;
     padding: var(--space-4) var(--space-4);
     text-align: center;
+  }
+
+  .photo-col {
+    margin-top: -3rem;
   }
 
   .head,

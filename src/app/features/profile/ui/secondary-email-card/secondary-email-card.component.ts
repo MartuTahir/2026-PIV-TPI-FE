@@ -9,16 +9,18 @@ import {
   untracked,
 } from '@angular/core';
 
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericDrawer,
   GenericInput,
-  GenericModal,
   GenericText,
-  GenericTitle,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
@@ -30,16 +32,17 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   selector: 'app-secondary-email-card',
   standalone: true,
   imports: [
+    HelpHintComponent,
+    GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericDrawer,
     GenericInput,
-    GenericModal,
     GenericText,
-    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +50,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   styleUrl: './secondary-email-card.component.css',
 })
 export class SecondaryEmailCardComponent {
+  protected readonly help = PROFILE_HELP_TOPICS;
+
   readonly email = input<string | null>(null);
   readonly verified = input(false);
   readonly busy = input(false);
@@ -142,10 +147,6 @@ export class SecondaryEmailCardComponent {
   protected askRemove(): void {
     if (this.busy()) return;
     this.confirmOpen.set(true);
-  }
-
-  protected cancelRemove(): void {
-    this.confirmOpen.set(false);
   }
 
   protected confirmRemove(): void {

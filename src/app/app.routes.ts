@@ -27,6 +27,13 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
 
+  // ── Attendance scan: public on purpose, the student logs in from the page itself ──
+  {
+    path: 'attendance',
+    loadChildren: () =>
+      import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
+  },
+
   // ── Harbor world (fullscreen 3D dock, outside the navbar shell) ─
   // Immersive WebGL experience: placed outside MainLayoutComponent so the canvas
   // commands the full viewport (100vw x 100dvh) without navbar clipping, sidebar

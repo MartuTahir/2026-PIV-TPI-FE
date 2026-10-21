@@ -4,7 +4,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ArcadeTone,
   GenericMenuItem,
-  GenericSelectOption,
   GenericTableAction,
   GenericTableColumn,
   GenericTableRow,
@@ -334,13 +333,6 @@ export const COHORT_STATUS_LABELS: Readonly<Record<CohortStatus, string>> = {
   ARCHIVED: 'Finalizado',
 };
 
-/** Order of the statuses in the picker: the courses running now come first. */
-const COHORT_STATUS_ORDER: Readonly<Record<CohortStatus, number>> = {
-  ACTIVE: 0,
-  DRAFT: 1,
-  ARCHIVED: 2,
-};
-
 const COURSE_DATE_FORMAT = 'dd/MM/yyyy';
 
 /** A date of a cohort as dd/MM/yyyy; one that cannot be read is shown as it arrived. */
@@ -380,65 +372,38 @@ export function cohortStatusAndDates(cohort: CohortNameSource, locale: string): 
   );
 }
 
-/**
- * Options of the course picker: each cohort by its course name, status and dates, so two cohorts of
- * the same course can be told apart. Running courses come first and, within a status, the most
- * recent one; the value is the cohort id the panel asks for.
- *
- * @param locale the app `LOCALE_ID` the dates are formatted with
- */
-export function toCourseOptions(
-  cohorts: readonly MyCohortSummary[],
-  locale: string,
-): GenericSelectOption[] {
-  // A status T02 adds later goes last and is shown as it arrives, instead of breaking the sort.
-  const orderOf = (status: CohortStatus): number =>
-    COHORT_STATUS_ORDER[status] ?? Object.keys(COHORT_STATUS_ORDER).length;
-  return [...cohorts]
-    .sort(
-      (a, b) =>
-        orderOf(a.status) - orderOf(b.status) ||
-        (b.startDate ?? '').localeCompare(a.startDate ?? ''),
-    )
-    .map(cohort => ({
-      value: cohort.id,
-      label: `${cohort.courseBaseName} · ${cohortStatusAndDates(cohort, locale)}`,
-    }));
-}
-
-/** Shown next to the identifier of a course whose name could not be read. */
+/** Shown under the heading of a course whose name could not be read. */
 export const COURSE_NAME_UNAVAILABLE = 'No se pudo leer el nombre del curso.';
+
+/** Said as the name of a course nobody could read, instead of showing a piece of its identifier. */
+export const UNNAMED_COURSE = 'Curso sin nombre';
 
 /** The course on screen, as the panel names it above the students. */
 export interface CourseHeadingView {
-  /** Name of the course, or its identifier when the name could not be read. */
+  /** Name of the course, or "unnamed course" when the name could not be read. */
   name: string;
-  /** Status and dates of the cohort, or why only the identifier is shown. */
+  /** Status and dates of the cohort, or why the name is missing. */
   detail: string;
-  /** False when `name` is the identifier: the screen then prints it as code. */
-  hasName: boolean;
 }
 
 /**
  * How the panel names its course: by the course name, with the status and dates of the cohort so
- * two cohorts of the same course can be told apart, instead of the UUID an ADMIN typed. When the
- * cohort could not be read (T02 down, a 404, a cohort without a name) it falls back to the
- * identifier, so the screen always says which course it shows.
+ * two cohorts of the same course can be told apart. When the cohort could not be read (T02 down, a
+ * 403 for an ADMIN, a 404, a cohort without a name) it says the course has no name and why, and
+ * never shows the identifier, which tells a person nothing.
  *
- * @param courseId the course the panel shows
- * @param cohort that cohort as T02 answered it, from the user's list or read by its id; undefined
- *   when it could not be read
+ * @param cohort that cohort as T02 answered it, from the course catalog or read by its id;
+ *   undefined when it could not be read
  * @param locale the app `LOCALE_ID` the dates are formatted with
  */
 export function toCourseHeading(
-  courseId: string,
   cohort: CohortNameSource | undefined,
   locale: string,
 ): CourseHeadingView {
   const name = cohort ? cohortName(cohort) : '';
   return cohort && name !== ''
-    ? { name, detail: cohortStatusAndDates(cohort, locale), hasName: true }
-    : { name: courseId, detail: COURSE_NAME_UNAVAILABLE, hasName: false };
+    ? { name, detail: cohortStatusAndDates(cohort, locale) }
+    : { name: UNNAMED_COURSE, detail: COURSE_NAME_UNAVAILABLE };
 }
 
 /** What the screen says when the panel cannot be shown. */

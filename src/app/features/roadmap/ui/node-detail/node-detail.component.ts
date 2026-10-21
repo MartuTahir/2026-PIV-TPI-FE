@@ -1,15 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/roadmap.models';
-import { NODE_TYPE_LABEL } from '../labels';
 
 /**
  * Detail of a content node for the student (HU-05). Every state is written in text, never only
- * as an icon or color: "Leído"/"Pendiente" and the type go inside the badge. A locked node only
- * says that it exists — it never receives a title to show (CA2).
+ * as an icon or color: "Leído"/"Pendiente" and the obligation go inside a badge, so the panel
+ * keeps only what the student needs at a glance.
+ * A locked node only says that it exists — it never receives a title to show (CA2).
  */
 @Component({
   selector: 'app-node-detail',
@@ -17,42 +17,43 @@ import { NODE_TYPE_LABEL } from '../labels';
   imports: [GenericBadge, GenericCallout, TPipe],
   styles: `
     .node-detail {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 0.5rem 1rem;
-      align-items: center;
-      margin: 0 0 1rem;
-      font-size: 0.875rem;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin: 0 0 var(--space-4);
       color: var(--text-primary);
     }
-    .node-detail dt {
-      font-weight: 600;
-      opacity: 0.8;
-    }
-    .node-detail dd {
+    .node-detail-title {
       margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: center;
+      /* Long titles (file names) wrap inside the panel instead of overflowing it */
+      overflow-wrap: anywhere;
+    }
+    .node-detail-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--space-1);
     }
   `,
   template: `
     @if (unlocked(); as d) {
-      <dl class="node-detail">
-        <dt>{{ 'nodeDetail.title' | t }}</dt>
-        <dd>{{ d.title }}</dd>
-        <dt>{{ 'nodeDetail.type' | t }}</dt>
-        <dd>
-          <generic-badge tone="cyan" size="sm">{{ typeLabel(d) }}</generic-badge>
-        </dd>
-        <dt>{{ 'nodeDetail.status' | t }}</dt>
-        <dd>
-          <generic-badge [tone]="d.readByMe ? 'green' : 'neutral'" size="sm">
+      <section class="node-detail">
+        <p class="node-detail-title">{{ displayTitle(d.title) }}</p>
+        <div class="node-detail-badges">
+          <generic-badge [tone]="d.readByMe ? 'success' : 'neutral'" size="sm">
             {{ (d.readByMe ? 'nodeDetail.read' : 'nodeDetail.pending') | t }}
           </generic-badge>
-        </dd>
-        <dt>{{ 'nodeDetail.mandatoryness' | t }}</dt>
-        <dd>{{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}</dd>
-      </dl>
+          <generic-badge [tone]="d.isMandatory ? 'gold' : 'neutral'" size="sm">
+            {{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}
+          </generic-badge>
+        </div>
+      </section>
     } @else {
-      <generic-callout tone="gold" [title]="'nodeDetail.lockedTitle' | t">
+      <generic-callout tone="warning" [title]="'nodeDetail.lockedTitle' | t">
         {{ 'nodeDetail.lockedBody' | t }}
       </generic-callout>
     }
@@ -66,10 +67,15 @@ export class NodeDetailComponent {
     return detail.status === 'unlocked' ? detail : undefined;
   });
 
-  private readonly i18n = inject(I18nPort);
+  private static readonly DOCUMENT_EXTENSION =
+    /\.(pdf|docx?|pptx?|xlsx?|odt|ods|odp|txt|md|csv|zip|rar|7z|mp4|mp3|png|jpe?g|gif|webp)$/i;
 
-  protected typeLabel(detail: UnlockedNodeDetail): string {
-    this.i18n.lang();
-    return this.i18n.t(NODE_TYPE_LABEL[detail.type]);
+  /** Backend titles are material file names: drop the extension and the " (2)" copy suffix. */
+  protected displayTitle(title: string): string {
+    const cleaned = title
+      .replace(/\s*\(\d+\)$/, '')
+      .replace(NodeDetailComponent.DOCUMENT_EXTENSION, '')
+      .trim();
+    return cleaned || title;
   }
 }

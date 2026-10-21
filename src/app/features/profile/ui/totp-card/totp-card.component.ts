@@ -8,6 +8,8 @@ import {
   signal,
 } from '@angular/core';
 
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import {
   GenericBadge,
   GenericButton,
@@ -19,8 +21,10 @@ import {
   GenericInput,
   GenericModal,
   GenericOtpInput,
+  GenericQrCode,
+  GenericSpinner,
   GenericText,
-  GenericTitle,
+  GenericIcon,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -41,6 +45,8 @@ const FEW_CODES = 3;
   selector: 'app-totp-card',
   standalone: true,
   imports: [
+    HelpHintComponent,
+    GenericIcon,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -52,8 +58,9 @@ const FEW_CODES = 3;
     GenericInput,
     GenericModal,
     GenericOtpInput,
+    GenericQrCode,
+    GenericSpinner,
     GenericText,
-    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +68,8 @@ const FEW_CODES = 3;
   styleUrl: './totp-card.component.css',
 })
 export class TotpCardComponent {
+  protected readonly help = PROFILE_HELP_TOPICS;
+
   /** Null until the first read answers. */
   readonly status = input<TotpStatus | null>(null);
   readonly busy = input(false);
@@ -160,8 +169,9 @@ export class TotpCardComponent {
   }
 
   protected submitPassword(): void {
-    if (!this.password() || this.busy()) return;
-    this.setupSubmit.emit(this.password());
+    const password = this.password();
+    if (!password.trim() || this.busy()) return;
+    this.setupSubmit.emit(password);
   }
 
   protected submitCode(code: string = this.code()): void {
@@ -173,7 +183,9 @@ export class TotpCardComponent {
 
   protected submitDisable(): void {
     if (!this.canDisable() || this.busy()) return;
-    this.disableSubmit.emit({ password: this.password(), code: this.code() });
+    const password = this.password();
+    if (!password.trim()) return;
+    this.disableSubmit.emit({ password, code: this.code() });
   }
 
   /** Switches between the code of the app and a recovery code in the confirmation. */

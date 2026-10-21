@@ -7,10 +7,16 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -18,13 +24,14 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
-import { togglePayload } from '../../data-access/catalog-manage-update';
 import {
   isCourseClosedError,
   isMarketForbidden,
@@ -33,7 +40,6 @@ import {
 import {
   CatalogOfferPublishRequest,
   CatalogOfferUpdateRequest,
-  CourseCatalogManageOffer,
 } from '../../data-access/catalog-manage.models';
 
 /**
@@ -49,6 +55,7 @@ import {
     GenericCallout,
     GenericButton,
     GenericSkeleton,
+    GenericConfirmModal,
     OfferEditorHeadComponent,
     OfferFormComponent,
     ManageForbiddenStateComponent,
@@ -115,18 +122,31 @@ import {
             [templates]="templates.value() ?? []"
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
-            (activeChosen)="setPublishActive($event)"
+            [cohortEndDate]="cohortEndDate()"
+            [cohortName]="courseName()"
             (formSubmit)="onSubmit($event)"
             (cancelled)="goBack()"
           />
         }
       </section>
     }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
+    }
   `,
   styleUrl: './publish-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishOfferPageComponent {
+export class PublishOfferPageComponent implements FormLeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
@@ -148,6 +168,7 @@ export class PublishOfferPageComponent {
   readonly canMutate = this.context.canMutate(() => this.courseId());
 
   readonly courseName = this.context.courseName(() => this.courseId());
+  readonly cohortEndDate = this.context.courseEndDate(() => this.courseId());
 
   /** The cohort lookup failed: without it nobody knows what may be changed here. */
   readonly contextFailed = this.context.courseFailed(() => this.courseId());
@@ -199,6 +220,15 @@ export class PublishOfferPageComponent {
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
 
+  private readonly form = viewChild(OfferFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
+
   constructor() {
     // Reset a sticky forbidden state whenever the route navigates to a different course.
     effect(() => {
@@ -208,19 +238,12 @@ export class PublishOfferPageComponent {
     });
   }
 
-  /** Whether the offer should go live; the form reports it right before it submits. */
-  setPublishActive(active: boolean): void {
-    this.publishActive = active;
-  }
-
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);
   }
 
   /** Last request payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferPublishRequest | undefined;
-
-  private publishActive = true;
 
   onSubmit(payload: CatalogOfferPublishRequest | CatalogOfferUpdateRequest): void {
     if (this.isSubmitting() || !this.canMutate()) {
@@ -242,34 +265,6 @@ export class PublishOfferPageComponent {
     return name ? this.i18n.t('marketplace.manage.inCohort', { name }) : '';
   }
 
-  /**
-   * Two-step publish for an offer the professor wants saved but not live: the publish API
-   * has no `active` field and creates every offer active, so it is paused right after.
-   * Simplify to a single request once the backend accepts `active` on publish.
-   * The offer exists whatever the pause answers, so the page always goes back to the catalog:
-   * staying on the form would invite publishing a duplicate.
-   */
-  private pause(offer: CourseCatalogManageOffer): void {
-    const { customName } = offer;
-    this.manageService.update(this.courseId(), offer.id, togglePayload(offer, false)).subscribe({
-      next: () => {
-        this.isSubmitting.set(false);
-        this.toast.success(
-          this.i18n.t('marketplace.manage.savedUnpublished', {
-            name: customName,
-            cohort: this.inCohort(),
-          }),
-        );
-        this.goBack();
-      },
-      error: () => {
-        this.isSubmitting.set(false);
-        this.toast.error(this.i18n.t('marketplace.manage.pauseFailed', { name: customName }));
-        this.goBack();
-      },
-    });
-  }
-
   private sendPublish(payload: CatalogOfferPublishRequest): void {
     this.isSubmitting.set(true);
     this.errorDetail.set(undefined);
@@ -277,18 +272,20 @@ export class PublishOfferPageComponent {
 
     this.manageService.publish(this.courseId(), payload).subscribe({
       next: offer => {
-        if (this.publishActive) {
-          this.isSubmitting.set(false);
-          this.toast.success(
-            this.i18n.t('marketplace.manage.published', {
+        this.isSubmitting.set(false);
+        this.toast.success(
+          this.i18n.t(
+            payload.active === false
+              ? 'marketplace.manage.savedUnpublished'
+              : 'marketplace.manage.published',
+            {
               name: offer.customName,
               cohort: this.inCohort(),
-            }),
-          );
-          this.goBack();
-        } else {
-          this.pause(offer);
-        }
+            },
+          ),
+        );
+        this.form()?.markSaved();
+        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

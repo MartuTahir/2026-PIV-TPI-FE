@@ -1,116 +1,209 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCard,
+  GenericIcon,
+  GenericItemIcon,
+  GenericProgress,
+  GenericXpBar,
+} from '@2026-p4-fe/ui';
 
-import type { MovementResource } from '../../data-access/accounting-movements';
+import type {
+  MovementResource,
+  MovementResourceFilter,
+} from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+
+/** Cells the strip shows: lives and coins, only the XP, or all three. */
+export type EconomyStatsParts = 'all' | 'balance' | 'xp';
 
 /**
- * Three-column strip with the lives, coins and XP of the student in one course.
- * Each column offers a shortcut to filter the movements by that resource.
+ * One row with the lives, coins and XP of the student in one course (or part of them, see
+ * `parts`). Lives and coins double as the filter of the movements: the cell of the active filter
+ * is marked and its action clears it. Only the XP (`parts="xp"`) is a kit card of its own, like
+ * the other cards of the wallet, with the same icon and name as the lives and coins cells.
  */
 @Component({
   selector: 'app-economy-stats',
-  imports: [TPipe, GenericIcon, GenericProgress],
+  imports: [
+    TPipe,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    GenericItemIcon,
+    GenericProgress,
+    GenericXpBar,
+    HelpHintComponent,
+  ],
   template: `
-    <section class="stats" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
-      <article class="stat">
-        <header>
-          <span class="label">
-            <generic-icon name="heart" [size]="14" />
-            {{ 'accounting.stats.lives' | t }}
-          </span>
-          <button type="button" class="link" (click)="filter.emit('lives')">
-            {{ 'accounting.stats.filterMovements' | t }}
-          </button>
-        </header>
-        <div class="hearts">
-          <generic-progress
-            [hearts]="true"
-            [value]="course().lives"
-            [max]="course().maxLives"
-            size="sm"
-          />
-          <span class="value">{{ course().lives }}/{{ course().maxLives }}</span>
-        </div>
-      </article>
-
-      <article class="stat">
-        <header>
-          <span class="label">
-            <generic-icon name="coin" [size]="14" />
-            {{ 'accounting.stats.coins' | t }}
-          </span>
-          <button type="button" class="link" (click)="filter.emit('coins')">
-            {{ 'accounting.stats.filterMovements' | t }}
-          </button>
-        </header>
-        <p class="value gold">{{ coins() }}</p>
-      </article>
-
-      <article class="stat">
-        <header>
-          <span class="label">
-            <generic-icon name="star" [size]="14" />
-            {{ 'accounting.stats.xp' | t }}
-          </span>
-        </header>
-        @if (course().xpUnavailable) {
-          <p class="value">-</p>
-          <p class="note">{{ 'accounting.stats.xpUnavailable' | t }}</p>
-        } @else {
-          <p class="value">
-            {{ currentXp() }}
-            <span class="of">/ {{ levelXp() }}</span>
-          </p>
-          <div
-            class="bar"
-            role="progressbar"
-            [attr.aria-label]="'accounting.stats.xpBar' | t"
-            [attr.aria-valuenow]="course().currentXp"
-            aria-valuemin="0"
-            [attr.aria-valuemax]="course().levelXp"
-          >
-            <span [style.width.%]="xpPercent()"></span>
+    @if (parts() === 'xp') {
+      <!-- A card of its own in the wallet: the total, the bar, the level and the latest XP. -->
+      <generic-card class="xp-card">
+        <div class="xp-body">
+          <div class="xp-head">
+            <span class="res-ico" aria-hidden="true">
+              <generic-icon name="star" [size]="22" />
+            </span>
+            <h2 class="res-k">{{ 'accounting.stats.xp' | t }}</h2>
+            <p class="res-num">{{ course().xpUnavailable ? '-' : totalXp() }}</p>
           </div>
-          <p class="note">
-            <!-- The last level of the curve has no next one: its bar is drawn full. -->
-            @if (course().currentXp < course().levelXp) {
-              {{
-                'accounting.stats.levelProgress'
-                  | t: { level: course().level, missing: missingXp(), next: course().level + 1 }
-              }}
+          @if (course().xpUnavailable) {
+            <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
+          } @else {
+            <generic-xp-bar
+              [currentXp]="course().currentXp"
+              [levelXp]="course().levelXp"
+              [level]="null"
+              [xpLabel]="xpLabel()"
+              [caption]="'accounting.stats.xp' | t"
+            />
+            <p class="res-sub">{{ levelLine() }}</p>
+          }
+          <div class="xp-recent">
+            <h3 class="xp-recent-title">{{ 'accounting.stats.xpRecentTitle' | t }}</h3>
+            <!-- Roadmap only reports the XP total of the course, not what added up to it. -->
+            <p class="res-sub">{{ 'accounting.stats.xpRecentUnavailable' | t }}</p>
+          </div>
+        </div>
+      </generic-card>
+    } @else {
+      <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
+        <article class="res lives" [class.active]="active() === 'lives'">
+          <span class="res-ico" aria-hidden="true">
+            <generic-item-icon kind="heart" [size]="26" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.lives' | t }}</h3>
+              <app-help-hint [topic]="help.lives" />
+            </div>
+            <generic-button variant="link" size="sm" (click)="toggle('lives')">
+              {{ filterLabel('lives') | t }}
+            </generic-button>
+          </div>
+          <div class="res-v">
+            <generic-progress
+              [hearts]="true"
+              [value]="course().lives"
+              [max]="course().maxLives"
+              [label]="'accounting.stats.lives' | t"
+              size="sm"
+            />
+            <span class="res-num">{{ course().lives }}/{{ course().maxLives }}</span>
+          </div>
+        </article>
+
+        <article class="res coins" [class.active]="active() === 'coins'">
+          <span class="res-ico" aria-hidden="true">
+            <generic-item-icon kind="coin" [size]="26" />
+          </span>
+          <div class="res-top">
+            <div class="res-name">
+              <h3 class="res-k">{{ 'accounting.stats.coins' | t }}</h3>
+              <app-help-hint [topic]="help.coins" />
+            </div>
+            <generic-button variant="link" size="sm" (click)="toggle('coins')">
+              {{ filterLabel('coins') | t }}
+            </generic-button>
+          </div>
+          <p class="res-num">{{ coins() }}</p>
+        </article>
+
+        @if (parts() !== 'balance') {
+          <article class="res xp">
+            <span class="res-ico" aria-hidden="true">
+              <generic-icon name="star" [size]="22" />
+            </span>
+            <div class="res-top">
+              <h3 class="res-k">{{ 'accounting.stats.xp' | t }}</h3>
+            </div>
+            @if (course().xpUnavailable) {
+              <div>
+                <p class="res-num">-</p>
+                <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
+              </div>
             } @else {
-              {{ 'accounting.stats.levelMax' | t: { level: course().level } }}
+              <div>
+                <div class="res-v">
+                  <span class="res-num">{{ totalXp() }}</span>
+                  <generic-xp-bar
+                    class="xp-bar"
+                    [currentXp]="course().currentXp"
+                    [levelXp]="course().levelXp"
+                    [level]="null"
+                    [xpLabel]="xpLabel()"
+                    [caption]="'accounting.stats.xp' | t"
+                  />
+                </div>
+                <p class="res-sub">{{ levelLine() }}</p>
+              </div>
             }
-          </p>
+          </article>
         }
-      </article>
-    </section>
+      </section>
+    }
   `,
   styleUrl: './economy-stats.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EconomyStatsComponent {
   readonly course = input.required<CourseAccounting>();
+  /** Cells to show; the wallet puts the XP apart from lives and coins. */
+  readonly parts = input<EconomyStatsParts>('all');
+  /** Resource the movements are filtered by, so its cell is marked. */
+  readonly active = input<MovementResourceFilter>('all');
 
-  /** Emitted when "Filtrar movimientos" of a column is pressed. */
-  readonly filter = output<MovementResource>();
+  /** Emitted with the resource to filter the movements by, or `all` to clear the filter. */
+  readonly filter = output<MovementResourceFilter>();
+
+  /** Help of lives and coins. XP has none: Accounting does not handle it. */
+  protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
   /** Numbers follow the language the user picked. */
   private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
 
   protected readonly coins = computed(() => this.number().format(this.course().coins));
-  protected readonly currentXp = computed(() => this.number().format(this.course().currentXp));
-  protected readonly levelXp = computed(() => this.number().format(this.course().levelXp));
+  protected readonly totalXp = computed(() => this.number().format(this.course().totalXp));
   protected readonly missingXp = computed(() =>
     this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),
   );
 
-  protected readonly xpPercent = computed(() => {
-    const { currentXp, levelXp } = this.course();
-    return levelXp > 0 ? Math.min((currentXp / levelXp) * 100, 100) : 0;
+  /**
+   * Level line under the XP bar. The last level of the curve has no next one: its bar is drawn
+   * full and the line says it is the top level.
+   */
+  protected readonly levelLine = computed(() => {
+    const { level, currentXp, levelXp } = this.course();
+    this.i18n.lang();
+    return currentXp < levelXp
+      ? this.i18n.t('accounting.stats.levelProgress', {
+          level,
+          missing: this.missingXp(),
+          next: level + 1,
+        })
+      : this.i18n.t('accounting.stats.levelMax', { level });
   });
+
+  /** Accessible name of the XP bar, in the active language. */
+  protected readonly xpLabel = computed(() => {
+    this.i18n.lang();
+    const name = this.i18n.t('accounting.stats.xpBar');
+    return (current: number, required: number): string =>
+      `${name}: ${this.number().format(current)} / ${this.number().format(required)}`;
+  });
+
+  protected filterLabel(resource: MovementResource): string {
+    return this.active() === resource
+      ? 'accounting.stats.clearFilter'
+      : 'accounting.stats.filterMovements';
+  }
+
+  protected toggle(resource: MovementResource): void {
+    this.filter.emit(this.active() === resource ? 'all' : resource);
+  }
 }

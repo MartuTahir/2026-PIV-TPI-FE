@@ -26,7 +26,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError, ERROR_MESSAGES } from '../../../../core/models/problem-details.model';
+import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -384,8 +384,10 @@ export class CohortInvitationsPageComponent {
   }
 }
 
-/** Message of a failed action: the shared copy for its error type, else the fallback. */
+/**
+ * Message of a failed action: the shared copy for its error type, already translated by the
+ * interceptor, else the fallback.
+ */
 function backendErrorMessage(error: unknown, fallback: string): string {
-  const slug = error instanceof ApiError ? error.slug : null;
-  return (slug ? ERROR_MESSAGES[slug] : undefined) ?? fallback;
+  return error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback;
 }

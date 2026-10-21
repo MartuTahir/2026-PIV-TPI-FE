@@ -5,10 +5,11 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -23,6 +24,10 @@ import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-p
 import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
+import {
+  ParameterDefinitionRequest,
+  ParameterDefinitionResponse,
+} from '../../data-access/parameter-definition-creation.models';
 import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
@@ -107,6 +112,8 @@ describe('ParameterCatalogPageComponent', () => {
   let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
+  let createCalls: ParameterDefinitionRequest[];
+  let createResult: Observable<ParameterDefinitionResponse>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
   let historyKeyAsked: () => string;
   let http: HttpTestingController;
@@ -135,6 +142,12 @@ describe('ParameterCatalogPageComponent', () => {
           useValue: {
             parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
               resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            createParameter: (
+              payload: ParameterDefinitionRequest,
+            ): Observable<ParameterDefinitionResponse> => {
+              createCalls.push(payload);
+              return createResult;
+            },
           },
         },
         {
@@ -181,6 +194,14 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
+    createCalls = [];
+    createResult = of({
+      param_key: 't10.unit.characters_limit',
+      name: 'Character limit',
+      owner_microservice: 'T10_ROADMAP',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+    } as ParameterDefinitionResponse);
     exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
   });
 
@@ -213,14 +234,14 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   function actionsMenuOf(key: string): HTMLElement | null {
-    return rowOf(key)?.querySelector<HTMLElement>('app-row-actions-menu') ?? null;
+    return rowOf(key)?.querySelector<HTMLElement>('generic-dropdown') ?? null;
   }
 
   /** Opens the three-dots menu of a row and picks one of its actions. */
   function pickAction(key: string, label: string): void {
-    actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button.kebab')?.click();
+    actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
-    Array.from(element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+    menuItems()
       .find(item => item.textContent?.trim() === label)
       ?.click();
   }
@@ -230,12 +251,13 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
-  it('should merge the registry with the 6 external parameters sorted by key', async () => {
+  it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
-    expect(fixture.componentInstance.totalCount()).toBe(apiParameters.length + 6);
+    expect(fixture.componentInstance.allParameters().length).toBe(apiParameters.length + 5);
     expect(rowKeys()[0]).toBe('PAR-01');
     expect(rowKeys()).toContain(EXTERNAL_PARAMETERS[0].key);
+    expect(rowKeys()).not.toContain('PAR-21');
   });
 
   it('should show the key as title when the backend sends no name', async () => {
@@ -257,22 +279,31 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toEqual(['PAR-01']);
   });
 
-  it('should filter by the selected tab', async () => {
+  it('should offer no filter by status, only the search', async () => {
     await createFixture();
 
-    fixture.componentInstance.selectedTab.set('CANDIDATE');
+    expect(element().querySelector('generic-segmented')).toBeNull();
+    expect(element().querySelector('generic-search-field')).not.toBeNull();
+    expect(element().textContent).not.toContain('Candidatos');
+    expect(element().textContent).not.toContain('Confirmados');
+  });
+
+  it('should list every parameter, the candidates too, whatever its status', async () => {
+    await createFixture();
+
+    fixture.componentInstance.searchQuery.set('PAR-19');
     fixture.detectChanges();
 
     expect(rowKeys()).toEqual(['PAR-19']);
   });
 
-  it('should reset table page to 1 when selecting a different tab', async () => {
+  it('should reset table page to 1 when the search changes', async () => {
     await createFixture();
 
     const table = fixture.componentInstance.tableRef();
     table?.page.set(3);
 
-    fixture.componentInstance.selectTab('CANDIDATE');
+    fixture.componentInstance.searchQuery.set('PAR');
     fixture.detectChanges();
 
     expect(table?.page()).toBe(1);
@@ -315,11 +346,13 @@ describe('ParameterCatalogPageComponent', () => {
     );
   });
 
-  it('should mark only the candidate parameters with a badge', async () => {
+  it('should not label any parameter by its status', async () => {
     await createFixture();
+    fixture.componentInstance.searchQuery.set('PAR-19');
+    fixture.detectChanges();
 
-    expect(rowOf('PAR-19')?.querySelector('generic-badge')?.textContent?.trim()).toBe('Candidato');
-    expect(rowOf('PAR-01')?.querySelector('generic-badge')).toBeNull();
+    expect(rowOf('PAR-19')?.querySelector('generic-badge')).toBeNull();
+    expect(element().querySelector('generic-table')?.textContent).not.toContain('Candidato');
     expect(element().querySelector('generic-table')?.textContent).not.toContain('Confirmado');
   });
 
@@ -341,7 +374,7 @@ describe('ParameterCatalogPageComponent', () => {
   it('should give the three-dots menu an accessible name with the key', async () => {
     await createFixture();
 
-    expect(actionsMenuOf('PAR-01')?.querySelector('button.kebab')?.getAttribute('aria-label')).toBe(
+    expect(actionsMenuOf('PAR-01')?.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Acciones de PAR-01',
     );
   });
@@ -349,12 +382,10 @@ describe('ParameterCatalogPageComponent', () => {
   it('should list Editar and Historial in the menu of a row', async () => {
     await createFixture();
 
-    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button.kebab')?.click();
+    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
     fixture.detectChanges();
 
-    expect(
-      Array.from(element().querySelectorAll('[role="menuitem"]'), item => item.textContent?.trim()),
-    ).toEqual(['Editar', 'Historial']);
+    expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
   });
 
   it('should show an object value as labelled values instead of JSON', async () => {
@@ -424,11 +455,16 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()).toBeNull();
   });
 
-  it('should disable the edit button in the DOM for a read-only role (05-N3)', async () => {
+  it('should disable the row actions in the DOM for a read-only role (05-N3)', async () => {
     role.set('professor');
     await createFixture();
 
-    expect(actionsMenuOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
+    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+
+    const entries = menuItems();
+    expect(entries.map(item => item.textContent?.trim())).toEqual(['Editar', 'Historial']);
+    expect(entries.every(item => item.disabled)).toBe(true);
   });
 
   it('should not be read-only for an ADMIN (05-N3)', async () => {
@@ -472,118 +508,6 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()).toBeNull();
   });
 
-  describe('when the open panel has changes that were not saved', () => {
-    function question(): HTMLElement | null {
-      return element().querySelector<HTMLElement>('[role="alertdialog"]');
-    }
-
-    function answer(label: string): void {
-      const button = Array.from(element().querySelectorAll('button')).find(
-        candidate => candidate.textContent?.trim() === label,
-      );
-      if (!button) throw new Error(`Button "${label}" not rendered`);
-      button.click();
-      fixture.detectChanges();
-    }
-
-    async function editPar01WithAChange(): Promise<void> {
-      await createFixture();
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-      modal()?.draftValue.set(20);
-      fixture.detectChanges();
-    }
-
-    it('should ask before another parameter replaces the panel', async () => {
-      await editPar01WithAChange();
-
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Hay cambios sin guardar');
-    });
-
-    it('should open the other parameter once the admin agrees to discard', async () => {
-      await editPar01WithAChange();
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      answer('Salir sin guardar');
-
-      expect(modal()?.parameter().key).toBe('PAR-19');
-      expect(question()).toBeNull();
-    });
-
-    it('should keep the panel and the change when the admin keeps editing', async () => {
-      await editPar01WithAChange();
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      answer('Seguir editando');
-
-      expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(modal()?.draftValue()).toBe(20);
-    });
-
-    it('should ask before the history replaces the panel, and open it only after discarding', async () => {
-      await editPar01WithAChange();
-
-      pickAction('PAR-01', 'Historial');
-      fixture.detectChanges();
-      expect(modal()).not.toBeNull();
-      expect(question()).not.toBeNull();
-
-      answer('Salir sin guardar');
-      expect(modal()).toBeNull();
-      expect(element().querySelector('app-parameter-history-panel')).not.toBeNull();
-    });
-
-    it('should ask before editing the same parameter again, which would reset the form', async () => {
-      await editPar01WithAChange();
-
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-
-      expect(question()).not.toBeNull();
-      expect(modal()?.draftValue()).toBe(20);
-    });
-
-    it('should not ignore the click while the low-XP question is open', async () => {
-      await createFixture();
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-      modal()?.dialog.set({
-        kind: 'low-xp',
-        items: [{ key: 'ultra', xp: 5, lowerThan: [{ key: 'easy', xp: 10 }] }],
-      });
-      fixture.detectChanges();
-
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Hay cambios sin guardar');
-
-      answer('Salir sin guardar');
-
-      expect(modal()?.parameter().key).toBe('PAR-19');
-      expect(question()).toBeNull();
-    });
-
-    it('should not ask when the panel has nothing unsaved', async () => {
-      await createFixture();
-      pickAction('PAR-01', 'Editar');
-      fixture.detectChanges();
-
-      pickAction('PAR-19', 'Editar');
-      fixture.detectChanges();
-
-      expect(question()).toBeNull();
-      expect(modal()?.parameter().key).toBe('PAR-19');
-    });
-  });
-
   it('should save through the mutation service, reload the catalog and close the modal', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
@@ -617,6 +541,20 @@ describe('ParameterCatalogPageComponent', () => {
     expect(updateCalls[1].idempotencyKey).toBe(updateCalls[0].idempotencyKey);
   });
 
+  it('should stop listening to a save in flight when the page is destroyed', async () => {
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+    const pending = new Subject<ParameterToEdit>();
+    updateResult = pending;
+    modal()?.confirmed.emit({ value: 12, reason: 'Ajuste por calibración' });
+    expect(pending.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(pending.observed).toBe(false);
+  });
+
   it('should keep the modal open with the backend message when the save fails', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
@@ -648,12 +586,128 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
   });
 
-  describe('history in the side panel', () => {
+  describe('focus when a drawer closes', () => {
+    function kebabOf(key: string): HTMLButtonElement {
+      const kebab = actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button');
+      if (!kebab) {
+        throw new Error(`No kebab for ${key}`);
+      }
+      return kebab;
+    }
+
+    /** As a browser does: a click focuses the kebab, then the menu item, before it fires. */
+    function pickLikeABrowser(key: string, label: string): void {
+      const kebab = kebabOf(key);
+      kebab.focus();
+      kebab.click();
+      fixture.detectChanges();
+      const item = menuItems().find(candidate => candidate.textContent?.trim() === label);
+      item?.focus();
+      item?.click();
+      fixture.detectChanges();
+    }
+
+    /**
+     * The kit menu gives the focus back to its trigger after a pick; dropping it isolates the
+     * page's own opener bookkeeping from that behavior.
+     */
+    function dropFocus(): void {
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      element().remove();
+    });
+
+    it('should give the focus back to the kebab when the edit drawer is cancelled', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      modal()?.cancelled.emit();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should give the focus back to the kebab when the history drawer is closed', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Historial');
+      await settle();
+      element().querySelector<HTMLButtonElement>('button[aria-label="Cerrar historial"]')?.click();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+
+    it('should not keep an opener for an action that opened nothing', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+      fixture.componentInstance.saving.set(true);
+
+      pickLikeABrowser('PAR-01', 'Historial');
+      dropFocus();
+      await settle();
+      fixture.componentInstance.saving.set(false);
+      fixture.componentInstance.openEditModal(apiParameters[1]);
+      await settle();
+      modal()?.cancelled.emit();
+      await settle();
+
+      expect(document.activeElement).not.toBe(kebabOf('PAR-01'));
+    });
+
+    it('should keep the opener of a drawer that opens before the focus is restored', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+      // Picked without the menu, so the drawer opens with the focus already gone.
+      kebabOf('PAR-01').focus();
+      fixture.componentInstance.runRowAction('PAR-01', 'edit');
+      dropFocus();
+      await settle();
+      modal()?.cancelled.emit();
+      // The restore is scheduled while no drawer is open, and a new one opens before it runs.
+      (
+        fixture.componentInstance as unknown as { restoreRowActionFocus(): void }
+      ).restoreRowActionFocus();
+      kebabOf('PAR-19').focus();
+      fixture.componentInstance.runRowAction('PAR-19', 'history');
+      await settle();
+
+      fixture.componentInstance.closeHistory();
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-19'));
+    });
+
+    it('should give the focus back to the kebab after a successful save', async () => {
+      await createFixture();
+      document.body.appendChild(element());
+
+      pickLikeABrowser('PAR-01', 'Editar');
+      await settle();
+      fixture.componentInstance.saveParameter({ value: 12, reason: 'ajuste' });
+      await settle();
+
+      expect(document.activeElement).toBe(kebabOf('PAR-01'));
+    });
+  });
+
+  describe('history in the drawer', () => {
     function historyPanel(): HTMLElement | null {
       return element().querySelector('app-parameter-history-panel');
     }
 
-    it('should open the history of a row in the side panel without navigating', async () => {
+    it('should open the history of a row in a drawer without navigating', async () => {
       await createFixture();
 
       pickAction('PAR-01', 'Historial');
@@ -661,8 +715,8 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(historyPanel()).not.toBeNull();
       expect(historyKeyAsked()).toBe('PAR-01');
-      expect(element().querySelector('aside')?.getAttribute('aria-label')).toBe(
-        'Historial de parámetro',
+      expect(historyPanel()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+        'Historial de PAR-01',
       );
     });
 
@@ -832,6 +886,31 @@ describe('ParameterCatalogPageComponent', () => {
         expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
       });
 
+      it('should explain a history that failed to load in the active language', async () => {
+        await createFixture();
+        historyResource.error = (): unknown => new HttpErrorResponse({ status: 500 });
+        const port = TestBed.inject(I18nPort) as FakeI18nPort;
+        const spanish = port.t.bind(port);
+        // Not reading port.lang() here: the page itself must depend on the language.
+        let english = false;
+        vi.spyOn(port, 't').mockImplementation((key, params) =>
+          english && key === 'admin.backoffice.parameters.history.loadError'
+            ? 'The parameter history could not be loaded.'
+            : spanish(key, params),
+        );
+
+        expect(fixture.componentInstance.historyError()).toBe(
+          'No se pudo cargar el historial del parámetro.',
+        );
+
+        english = true;
+        await port.setLang('en');
+
+        expect(fixture.componentInstance.historyError()).toBe(
+          'The parameter history could not be loaded.',
+        );
+      });
+
       it('should reload through the retry of the panel when the history failed to load', async () => {
         await createFixture();
         historyResource.error = (): unknown => new HttpErrorResponse({ status: 500 });
@@ -900,6 +979,143 @@ describe('ParameterCatalogPageComponent', () => {
       expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
       fixture.componentInstance.exportCatalog('json');
       expect(exportService.exportToJson).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create parameter definition', () => {
+    it('shows the create parameter button when user has admin role', async () => {
+      // GIVEN
+      await createFixture();
+
+      // WHEN
+      const buttons = Array.from(element().querySelectorAll('generic-button'));
+      const createBtn = buttons.find(b => b.textContent?.includes('Crear parámetro'));
+
+      // THEN
+      expect(createBtn).toBeDefined();
+    });
+
+    it('hides the create parameter button when user is read-only', async () => {
+      // GIVEN
+      role.set('professor');
+      await createFixture();
+
+      // WHEN
+      const buttons = Array.from(element().querySelectorAll('generic-button'));
+      const createBtn = buttons.find(b => b.textContent?.includes('Crear parámetro'));
+
+      // THEN
+      expect(createBtn).toBeUndefined();
+    });
+
+    it('opens create drawer when openCreateDrawer is called and closes on closeCreateDrawer', async () => {
+      // GIVEN
+      await createFixture();
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+
+      // WHEN
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
+      expect(element().querySelector('app-parameter-create-drawer')).not.toBeNull();
+
+      // WHEN
+      fixture.componentInstance.closeCreateDrawer();
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+    });
+
+    it('submits create parameter definition and reloads catalog on success', async () => {
+      // GIVEN
+      await createFixture();
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      const newParam: ParameterDefinitionRequest = {
+        param_key: 't10.unit.characters_limit',
+        name: 'Character limit',
+        owner_microservice: 'T10_ROADMAP',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 100,
+        validation_rules: { min: 10, max: 1000 },
+      };
+
+      // WHEN
+      fixture.componentInstance.createParameter(newParam);
+      fixture.detectChanges();
+
+      // THEN
+      expect(createCalls).toHaveLength(1);
+      expect(createCalls[0]).toEqual(newParam);
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('handles 409 conflict error when creating parameter with duplicate key', async () => {
+      // GIVEN
+      createResult = throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'Parameter definition already exists: test.dup' },
+          }),
+      );
+      await createFixture();
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      const newParam: ParameterDefinitionRequest = {
+        param_key: 'test.dup',
+        name: 'Duplicate',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      // WHEN
+      fixture.componentInstance.createParameter(newParam);
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.createError()).toContain('Ya existe una definición');
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
+    });
+
+    it('handles 403 forbidden error when creating parameter without permissions', async () => {
+      // GIVEN
+      createResult = throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { message: 'Access Denied' },
+          }),
+      );
+      await createFixture();
+      fixture.componentInstance.openCreateDrawer();
+      fixture.detectChanges();
+
+      const newParam: ParameterDefinitionRequest = {
+        param_key: 'test.forbidden',
+        name: 'Forbidden',
+        owner_microservice: 'T12_BACKOFFICE',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 1,
+      };
+
+      // WHEN
+      fixture.componentInstance.createParameter(newParam);
+      fixture.detectChanges();
+
+      // THEN
+      expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
 });

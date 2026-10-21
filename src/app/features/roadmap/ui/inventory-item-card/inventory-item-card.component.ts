@@ -56,7 +56,7 @@ const STATUS_TONE = {
   styles: `
     :host {
       display: block;
-      padding: 1rem;
+      padding: var(--space-4);
       border: 2px solid var(--border-subtle);
       border-radius: 0.5rem;
       background: var(--bg-surface-alt);
@@ -65,22 +65,22 @@ const STATUS_TONE = {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: var(--space-3);
     }
     .name {
       font-size: 0.75rem;
       line-height: 1.6;
     }
     .effect {
-      margin-top: 0.5rem;
+      margin-top: var(--space-2);
       font-size: 0.875rem;
       opacity: 0.85;
     }
     .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.25rem 1rem;
-      margin: 0.75rem 0 0;
+      gap: var(--space-1) var(--space-4);
+      margin: var(--space-3) 0 0;
     }
     .meta-row {
       display: flex;

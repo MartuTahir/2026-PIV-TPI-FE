@@ -1,0 +1,189 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+  color: var(--tpi-text);
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--fs-h2);
+  line-height: 1.4;
+}
+
+p {
+  margin: var(--space-2) 0 0;
+  color: var(--tpi-text-secondary);
+  line-height: 1.6;
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.composition {
+  padding-block: var(--space-5);
+}
+
+.composition-body {
+  display: grid;
+  grid-template-columns: minmax(15rem, 0.85fr) minmax(0, 1.15fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+.composition-body-pie {
+  grid-template-columns: minmax(0, 1.1fr) minmax(18rem, 0.9fr);
+}
+
+.composition-chart {
+  position: relative;
+  min-width: 0;
+
+  --chart-height: clamp(24rem, 48cqi, 28.25rem);
+}
+
+.composition-view-selector {
+  display: flex;
+  margin-block: var(--space-4);
+}
+
+.composition-chart-bars {
+  max-height: 32rem;
+  overflow: auto;
+  scrollbar-color: var(--tpi-border) var(--tpi-surface);
+}
+
+.composition-chart-bars:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.composition-total {
+  position: absolute;
+  inset: auto 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.composition-total strong {
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.composition-total span {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.composition-instruction {
+  margin-bottom: var(--space-3);
+  font-size: var(--fs-small);
+}
+
+.event-mix {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior-block: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--tpi-border) var(--tpi-surface);
+}
+
+.event-mix:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.event-mix li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.event-mix li + li {
+  border-top: 1px solid var(--tpi-border);
+}
+
+.event-mix-item {
+  display: grid;
+  grid-template-columns: 0.625rem minmax(0, 1fr) auto 4.5rem;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 2.75rem;
+  text-align: start;
+  white-space: normal;
+  font-size: var(--fs-body);
+  padding-inline: var(--space-2);
+}
+
+.event-mix-swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.event-mix-name {
+  overflow-wrap: anywhere;
+}
+
+.event-mix-share {
+  color: var(--tpi-text-secondary);
+  text-align: end;
+}
+
+.event-mix-item strong,
+.event-mix-share {
+  font-variant-numeric: tabular-nums;
+}
+
+.composition-footnote {
+  font-size: var(--fs-small);
+  max-width: 80ch;
+  margin-top: var(--space-4);
+}
+
+.event-group {
+  border-inline-start: 0.25rem solid;
+  border-radius: var(--radius-card);
+}
+
+.event-group + .event-group {
+  margin-top: var(--space-4);
+}
+
+.empty-note {
+  padding-block: var(--space-4);
+}
+
+@media (width <= 60rem) {
+  .composition-body {
+    gap: var(--space-4);
+  }
+}
+
+@container (width <= 42rem) {
+  .composition-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .composition-chart {
+    --chart-height: 20rem;
+  }
+
+  .event-mix-item {
+    grid-template-columns: 0.625rem minmax(0, 1fr) auto 4rem;
+    gap: var(--space-2);
+  }
+}

@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -16,7 +17,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericEmptyState,
   GenericInput,
   GenericSpinner,
@@ -26,8 +26,11 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
 
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import {
@@ -49,19 +52,20 @@ import {
   STUDENT_PAGE_SIZE,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
+  StudentRowView,
   describePanelFailure,
   isAccessDenied,
   riskFilterItems,
   rowStudentIds,
   sameIds,
   toCourseHeading,
-  toCourseOptions,
   toRiskFilter,
   toStudentRows,
   toTableRows,
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
+import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
@@ -100,7 +104,6 @@ export const SEARCH_MIN_LENGTH = 2;
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericEmptyState,
     GenericInput,
     GenericSpinner,
@@ -110,6 +113,8 @@ export const SEARCH_MIN_LENGTH = 2;
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentDetailComponent,
+    ManualNoticeModalComponent,
+    TPipe,
   ],
   providers: [UserLookupService],
   templateUrl: './teacher-panel-page.component.html',
@@ -123,6 +128,9 @@ export class TeacherPanelPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly document = inject(DOCUMENT);
   private readonly permissions = inject(PermissionsService);
+  private readonly toastService = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly catalog = inject(AdminCourseCatalogService);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -135,34 +143,39 @@ export class TeacherPanelPageComponent {
 
   readonly panelResource = this.teacherPanel.panelResource(() => this.course());
 
-  /** The user's own courses, to pick the course from a list instead of typing its id. */
-  readonly myCoursesResource = this.teacherPanel.myCoursesResource();
-
-  /** The user's cohorts (every cohort for an ADMIN); empty while they load and when they failed. */
-  private readonly myCourses = computed(() =>
-    this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
-  );
-
   /**
-   * Options of the course picker. Empty while they load, when they could not be read and when the
-   * user has none: the form then keeps the typed identifier, so none of that ever blocks the panel.
+   * Whether the list of courses is still on its way: not asked for yet by a role that gets one, or
+   * asked and not answered. A role that gets none (or a list that failed) is not waiting for it.
    */
-  readonly courseOptions = computed(() => toCourseOptions(this.myCourses(), this.locale));
+  private readonly courseListPending = computed(() => {
+    const state = this.catalog.state();
+    return (
+      state === 'loading' || (state === 'idle' && this.permissions.can('pickTeacherPanelCourse'))
+    );
+  });
 
-  /** The course on screen as the user's list has it, so its name needs no extra request. */
+  /** The course on screen as the course catalog has it, so its name needs no extra request. */
   private readonly listedCourse = computed(() => {
     const course = this.course();
-    return course ? this.myCourses().find(cohort => cohort.id === course) : undefined;
+    const entry = course ? this.catalog.entries().find(candidate => candidate.id === course) : null;
+    return entry
+      ? {
+          courseBaseName: entry.name,
+          status: entry.status,
+          startDate: entry.startDate,
+          endDate: entry.endDate,
+        }
+      : undefined;
   });
 
   /**
-   * The course on screen read by its id, only when the list cannot name it: a course that is not
-   * the user's, or one beyond the first page of `/me`. It waits for the list, so a course the list
-   * names sends nothing more. An ADMIN never sends it: T02 answers it with a 403 to them until
-   * tpi-course#139, so they see the identifier.
+   * The course on screen read by its id, only when the catalog cannot name it: a course that is not
+   * the user's. It waits for the catalog, so a course the catalog names sends nothing more. An
+   * ADMIN never sends it: T02 answers it with a 403 to them until tpi-course#139, so a course the
+   * catalog does not list reads as an unnamed course.
    */
   readonly courseResource = this.teacherPanel.courseResource(() =>
-    this.listedCourse() || this.myCoursesResource.isLoading() ? undefined : this.course(),
+    this.listedCourse() || this.courseListPending() ? undefined : this.course(),
   );
 
   /**
@@ -177,14 +190,19 @@ export class TeacherPanelPageComponent {
     }
     const listed = this.listedCourse();
     if (listed) {
-      return toCourseHeading(course, listed, this.locale);
+      return toCourseHeading(listed, this.locale);
     }
-    if (this.myCoursesResource.isLoading() || this.courseResource.isLoading()) {
+    if (this.courseListPending() || this.courseResource.isLoading()) {
       return null;
     }
     const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
-    return toCourseHeading(course, cohort, this.locale);
+    return toCourseHeading(cohort, this.locale);
   });
+
+  constructor() {
+    // The picker asks for the courses too, but the heading and the by-id read wait for them from the start.
+    this.catalog.ensureLoaded();
+  }
 
   /**
    * Last panel that loaded fine for the course on screen. Reading it again in the background keeps
@@ -290,6 +308,18 @@ export class TeacherPanelPageComponent {
     source: () => this.course(),
     computation: () => null,
   });
+
+  /** Student whose reminder notice modal is open. */
+  readonly remindStudent = signal<StudentRowView | null>(null);
+
+  /** Whether the reminder modal is open. */
+  readonly remindModalOpen = signal(false);
+
+  /** Whether a notice submission is in flight. */
+  readonly remindSending = signal(false);
+
+  /** Idempotency key generated when the modal opens and kept across retries. */
+  readonly remindIdempotencyKey = signal('');
 
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
@@ -532,7 +562,54 @@ export class TeacherPanelPageComponent {
   }
 
   closeDetail(): void {
+    if (this.remindModalOpen()) {
+      return;
+    }
     this.selectedStudentId.set(null);
+  }
+
+  openRemindModal(student: StudentRowView): void {
+    this.remindStudent.set(student);
+    this.remindIdempotencyKey.set(crypto.randomUUID());
+    this.remindModalOpen.set(true);
+  }
+
+  closeRemindModal(): void {
+    if (this.remindSending()) {
+      return;
+    }
+    this.remindModalOpen.set(false);
+    this.remindIdempotencyKey.set('');
+  }
+
+  confirmRemindNotice(reason: string): void {
+    const student = this.remindStudent();
+    const currentCourse = this.course();
+    if (!student || !currentCourse || this.remindSending()) {
+      return;
+    }
+
+    this.remindSending.set(true);
+    let idempotencyKey = this.remindIdempotencyKey();
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      this.remindIdempotencyKey.set(idempotencyKey);
+    }
+
+    this.teacherPanel
+      .sendManualNotice(currentCourse, student.studentId, reason, idempotencyKey)
+      .subscribe({
+        next: () => {
+          this.remindSending.set(false);
+          this.remindModalOpen.set(false);
+          this.remindIdempotencyKey.set('');
+          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+        },
+        error: () => {
+          this.remindSending.set(false);
+          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+        },
+      });
   }
 
   /**

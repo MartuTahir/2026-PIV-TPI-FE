@@ -2,11 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
@@ -18,6 +20,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   MultiInviteProfessorRequest,
@@ -93,16 +96,17 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
-          [regenerating]="isRegeneratingCode()"
-          [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
-          (regenerate)="regenerateInvitationCode()"
           (assignProfessors)="openAssignModal()"
           (manageVitrina)="openMarketplace(currentCohort.id)"
+          (manageInvitations)="goToInvitations(currentCohort.id)"
         />
 
+        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
+          [courseName]="courseDisplayName()"
+          [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
         />
@@ -150,6 +154,14 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       min-height: 100vh;
     }
 
+    .sticky-nav-sentinel {
+      height: 1px;
+      width: 100%;
+      margin-bottom: -1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
     .state-container {
       display: flex;
       justify-content: center;
@@ -166,9 +178,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       margin-top: 1rem;
     }
 
+    /* The app shell already pads the page, as on the ranking: only the gap under the cohort nav. */
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem 2rem;
+      padding-block-start: 1.25rem;
     }
 
     .cohort-inner-content {
@@ -200,8 +213,11 @@ export class CohortLayoutPageComponent {
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
-  readonly isRegeneratingCode = this.facade.isRegeneratingCode;
-  readonly regenerateCodeError = this.facade.regenerateCodeError;
+
+  readonly courseDisplayName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
+  });
 
   readonly isGestor = computed(() => {
     const membershipRole = this.facade.membership()?.role;
@@ -245,6 +261,10 @@ export class CohortLayoutPageComponent {
     };
   });
 
+  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
+  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
+  readonly isNavSticky = signal(false);
+
   constructor() {
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
@@ -252,18 +272,43 @@ export class CohortLayoutPageComponent {
         this.facade.loadCohort(id);
       }
     });
+
+    effect(onCleanup => {
+      const sentinel = this.navSentinel()?.nativeElement;
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
+      const observer = new IntersectionObserver(
+        entries => {
+          for (const entry of entries) {
+            this.isNavSticky.set(
+              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
+            );
+          }
+        },
+        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
+      );
+
+      observer.observe(sentinel);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   reload(): void {
     this.facade.reload();
   }
 
-  regenerateInvitationCode(): void {
-    this.facade.regenerateInvitationCode();
-  }
-
   goBack(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  goToInvitations(cohortId: string): void {
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'participants'], {
+      queryParams: { tab: 'invitations' },
+    });
   }
 
   openMarketplace(cohortId: string): void {

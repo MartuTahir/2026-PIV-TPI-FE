@@ -38,6 +38,10 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerLlmKeysMock } from './llm-keys-api.mjs';
+import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
+import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
+import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -118,6 +122,10 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+if (process.env.PRACTICAL_LAUNCH_MOCK === '1') {
+  registerPracticalLaunchMock(app, requireSession);
+}
+
 // Users requests skip the front's case conversion (SKIP_CASE_CONVERSION, like the real
 // camelCase users service), others don't. Accept both: bodies in as snake_case, out as camelCase.
 const toSnake = key => key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
@@ -128,12 +136,21 @@ const deepKeys = (value, rename) =>
     : value && typeof value === 'object'
       ? Object.fromEntries(Object.entries(value).map(([k, v]) => [rename(k), deepKeys(v, rename)]))
       : value;
+// The calibration routes mirror llm-service, which speaks its own wire casing (snake_case, dimension
+// keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
+// so this middleware must not rename them in either direction.
+const CALIBRATION_WIRE =
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 app.use((req, res, next) => {
+  if (CALIBRATION_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
   next();
 });
+
+// Trusted devices (US 9766): hooks used by the login and the code check below.
+const trustedDevices = registerTrustedDevicesMock(app, { requireSession, sendProblem });
 
 // --- Auth: login -> 2FA -> session -------------------------------------
 
@@ -146,14 +163,24 @@ app.post('/api/users/public/auth/login', (req, res) => {
     return;
   }
 
+  // A trusted-device cookie skips the code, unless a step-up flow forces it.
+  if (req.body?.force_challenge !== true && trustedDevices.tryConsume(req, res, user)) {
+    issueSession(res, user.id);
+    res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: true });
+    return;
+  }
+
   const challengeId = randomUUID();
   const code = String(Math.floor(100000 + Math.random() * 900000));
   challenges.set(challengeId, { userId: user.id, code });
 
   console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
-  res
-    .status(200)
-    .json({ challengeId, challenge_id: challengeId, message: 'Te enviamos un código por email.' });
+  res.status(200).json({
+    challengeId,
+    challenge_id: challengeId,
+    message: 'Te enviamos un código por email.',
+    remember_device_allowed: trustedDevices.rememberAllowed(),
+  });
 });
 
 app.post('/api/users/public/auth/2fa/verify', (req, res) => {
@@ -168,7 +195,9 @@ app.post('/api/users/public/auth/2fa/verify', (req, res) => {
 
   challenges.delete(challenge_id);
   issueSession(res, challenge.userId);
-  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
+  const user = db.users.find(u => u.id === challenge.userId);
+  const remembered = req.body?.remember_device === true && trustedDevices.register(req, res, user);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
 });
 
 app.post('/api/users/public/auth/refresh', (req, res) => {
@@ -700,6 +729,8 @@ await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 registerAiConsumptionMock(app, { requireSession });
+registerLlmKeysMock(app, { requireSession });
+registerLlmCalibrationMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

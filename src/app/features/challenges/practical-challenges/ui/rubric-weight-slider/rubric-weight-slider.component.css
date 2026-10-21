@@ -11,7 +11,7 @@
 
 .weight-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   line-height: 1.25;
@@ -21,6 +21,16 @@
   color: var(--tpi-text);
   font-size: var(--fs-small);
   font-weight: 600;
+}
+
+/* Optional projected extra (an action or a summary): it sits right after the name. */
+.weight-extra {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
 }
 
 .weight-value {

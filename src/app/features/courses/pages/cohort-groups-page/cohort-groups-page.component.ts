@@ -18,10 +18,13 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericIcon,
+  GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
 import {
@@ -29,10 +32,8 @@ import {
   PARTICIPANTS_PAGE_SIZE,
 } from '../../data-access/cohort-groups.service';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
-import {
-  CohortGroupMembersManagerComponent,
-  MoveParticipantsRequest,
-} from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
+import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 function groupErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
@@ -62,9 +63,12 @@ interface MembershipChangeResult {
     GenericCard,
     GenericEmptyState,
     GenericIcon,
+    GenericModal,
     GenericSpinner,
+    OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -72,7 +76,10 @@ interface MembershipChangeResult {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
-          <h1>{{ 'courses.groups.title' | t }}</h1>
+          <div class="title-row">
+            <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
+            <app-help-hint [topic]="help.groups" />
+          </div>
           <p>{{ 'courses.groups.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
@@ -135,18 +142,67 @@ interface MembershipChangeResult {
                     {{ 'courses.groups.active' | t }}
                   </generic-badge>
                 </div>
-                <generic-button
-                  [variant]="selectedGroupId() === group.id ? 'primary' : 'ghost'"
-                  size="sm"
-                  (click)="selectGroup(group.id)"
-                >
-                  {{
-                    (selectedGroupId() === group.id
-                      ? 'courses.groups.selected'
-                      : 'courses.groups.manage'
-                    ) | t
-                  }}
-                </generic-button>
+                <div class="group-actions">
+                  @if (canWrite()) {
+                    <generic-button variant="quiet" size="sm" (click)="openEditModal(group)">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="15"
+                        height="15"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        <path d="m15 5 4 4" />
+                      </svg>
+                      {{ 'courses.groups.edit' | t }}
+                    </generic-button>
+                    <generic-button
+                      variant="quiet"
+                      size="sm"
+                      destructive
+                      (click)="openDeleteModal(group)"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        width="15"
+                        height="15"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                        <line x1="10" x2="10" y1="11" y2="17" />
+                        <line x1="14" x2="14" y1="11" y2="17" />
+                      </svg>
+                      {{ 'courses.groups.delete' | t }}
+                    </generic-button>
+                  }
+                  @if (groups().length === 1) {
+                    <generic-badge tone="cyan" appearance="outline" size="sm">
+                      {{ 'courses.groups.singleGroupBadge' | t }}
+                    </generic-badge>
+                  } @else if (selectedGroupId() === group.id) {
+                    <generic-badge tone="primary" size="sm">
+                      {{ 'courses.groups.selected' | t }}
+                    </generic-badge>
+                  } @else {
+                    <generic-button variant="ghost" size="sm" (click)="selectGroup(group.id)">
+                      {{ 'courses.groups.manage' | t }}
+                    </generic-button>
+                  }
+                </div>
               </div>
             </generic-card>
           }
@@ -181,7 +237,6 @@ interface MembershipChangeResult {
               (searchChange)="setSearch($event)"
               (addParticipants)="addParticipants($event)"
               (removeParticipants)="removeParticipants($event)"
-              (moveParticipants)="moveParticipants($event)"
               (pageChange)="goToPage($event)"
             />
           }
@@ -197,11 +252,62 @@ interface MembershipChangeResult {
         (cancelled)="closeCreateModal()"
       />
     }
+
+    @if (editingGroup(); as groupToEdit) {
+      <app-cohort-group-create-modal
+        [group]="groupToEdit"
+        [submitting]="isEditingGroup()"
+        [requestError]="editError()"
+        (saved)="updateGroup($event)"
+        (cancelled)="closeEditModal()"
+      />
+    }
+
+    @if (deletingGroup(); as groupToDelete) {
+      <generic-modal
+        [open]="true"
+        [title]="'courses.groups.deleteConfirmTitle' | t"
+        size="sm"
+        [dismissable]="!isDeletingGroup()"
+        (closed)="closeDeleteModal()"
+      >
+        <p class="delete-confirm-text">
+          {{ 'courses.groups.deleteConfirmBody' | t: { name: groupToDelete.name } }}
+        </p>
+
+        @if (deleteError()) {
+          <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+            <p>{{ deleteError() }}</p>
+          </generic-callout>
+        }
+
+        <div footer class="modal-actions">
+          <generic-button
+            type="button"
+            variant="ghost"
+            size="sm"
+            [disabled]="isDeletingGroup()"
+            (click)="closeDeleteModal()"
+          >
+            {{ 'courses.common.cancel' | t }}
+          </generic-button>
+          <generic-button
+            type="button"
+            variant="danger"
+            size="sm"
+            [disabled]="isDeletingGroup()"
+            (click)="confirmDeleteGroup()"
+          >
+            {{ 'courses.groups.deleteConfirmAction' | t }}
+          </generic-button>
+        </div>
+      </generic-modal>
+    }
   `,
   styles: `
     .groups-page {
       display: grid;
-      gap: 1.5rem;
+      gap: var(--page-gap);
     }
 
     .page-header,
@@ -218,7 +324,23 @@ interface MembershipChangeResult {
       border-bottom: 1px solid var(--tpi-border);
     }
 
-    .page-header h1,
+    .title-row {
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .page-header h2,
+    .page-title {
+      margin: 0;
+      font-size: var(--fs-h2);
+      font-weight: 700;
+      color: var(--tpi-text);
+      letter-spacing: -0.01em;
+    }
+
     .group-copy h2 {
       margin: 0;
       color: var(--tpi-text);
@@ -274,6 +396,25 @@ interface MembershipChangeResult {
       min-height: 12rem;
     }
 
+    .group-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      width: 100%;
+    }
+
+    .delete-confirm-text {
+      margin: 0 0 1rem;
+      color: var(--tpi-text);
+      font-size: 0.95rem;
+    }
+
     @media (max-width: 40rem) {
       .page-header,
       .group-card-content {
@@ -296,6 +437,9 @@ export class CohortGroupsPageComponent {
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   readonly canWrite = this.facade.canWrite;
+
+  /** Help of the groups, beside the page title. */
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly selectedGroupId = signal('');
   readonly pendingCreatedGroupId = signal('');
   readonly search = signal('');
@@ -330,6 +474,12 @@ export class CohortGroupsPageComponent {
   readonly isCreateModalOpen = signal(false);
   readonly isCreatingGroup = signal(false);
   readonly createError = signal('');
+  readonly editingGroup = signal<CohortGroup | null>(null);
+  readonly isEditingGroup = signal(false);
+  readonly editError = signal('');
+  readonly deletingGroup = signal<CohortGroup | null>(null);
+  readonly isDeletingGroup = signal(false);
+  readonly deleteError = signal('');
   readonly isMutatingMembership = signal(false);
   readonly actionError = signal('');
   readonly successMessage = signal('');
@@ -392,6 +542,80 @@ export class CohortGroupsPageComponent {
       });
   }
 
+  openEditModal(group: CohortGroup): void {
+    if (!this.canWrite()) return;
+    this.editError.set('');
+    this.editingGroup.set(group);
+  }
+
+  closeEditModal(): void {
+    if (!this.isEditingGroup()) this.editingGroup.set(null);
+  }
+
+  updateGroup(name: string): void {
+    const cohortId = this.activeCohortId();
+    const group = this.editingGroup();
+    if (!cohortId || !group || this.isEditingGroup()) return;
+
+    this.isEditingGroup.set(true);
+    this.editError.set('');
+    this.service
+      .updateGroup(cohortId, group.id, { name })
+      .pipe(finalize(() => this.isEditingGroup.set(false)))
+      .subscribe({
+        next: updated => {
+          this.editingGroup.set(null);
+          this.successMessage.set(this.i18n.t('courses.groups.edited', { name: updated.name }));
+          this.groupsResource.reload();
+          this.studentsResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.editError.set(groupErrorMessage(error, 'courses.groups.editError', this.i18n)),
+      });
+  }
+
+  openDeleteModal(group: CohortGroup): void {
+    if (!this.canWrite()) return;
+    this.deleteError.set('');
+    this.deletingGroup.set(group);
+  }
+
+  closeDeleteModal(): void {
+    if (!this.isDeletingGroup()) this.deletingGroup.set(null);
+  }
+
+  confirmDeleteGroup(): void {
+    const cohortId = this.activeCohortId();
+    const group = this.deletingGroup();
+    if (!cohortId || !group || this.isDeletingGroup()) return;
+
+    this.isDeletingGroup.set(true);
+    this.deleteError.set('');
+    this.service
+      .deleteGroup(cohortId, group.id)
+      .pipe(finalize(() => this.isDeletingGroup.set(false)))
+      .subscribe({
+        next: () => {
+          const wasSelected = this.selectedGroupId() === group.id;
+          this.deletingGroup.set(null);
+          this.successMessage.set(this.i18n.t('courses.groups.deleted'));
+          if (wasSelected) {
+            const nextGroup = this.groups().find(g => g.id !== group.id);
+            this.selectedGroupId.set(nextGroup?.id ?? '');
+          }
+          this.groupsResource.reload();
+          this.studentsResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.deleteError.set(
+            // The only conflict of a delete is a group still used by an access restriction.
+            error.status === 409
+              ? this.i18n.t('courses.groups.errors.usedByRestriction')
+              : groupErrorMessage(error, 'courses.groups.deleteError', this.i18n),
+          ),
+      });
+  }
+
   setSearch(search: string): void {
     this.search.set(search);
     this.page.set(0);
@@ -408,63 +632,6 @@ export class CohortGroupsPageComponent {
 
   removeParticipants(participantIds: readonly string[]): void {
     this.changeMemberships(participantIds, false);
-  }
-
-  moveParticipants(request: MoveParticipantsRequest): void {
-    this.moveMemberships(request);
-  }
-
-  private moveMemberships(request: MoveParticipantsRequest): void {
-    const cohortId = this.activeCohortId();
-    const targetGroup = this.groups().find(group => group.id === request.cohortGroupId);
-    if (
-      !cohortId ||
-      !targetGroup ||
-      request.participantIds.length === 0 ||
-      !this.canWrite() ||
-      this.isMutatingMembership()
-    ) {
-      return;
-    }
-
-    this.isMutatingMembership.set(true);
-    this.actionError.set('');
-    this.successMessage.set('');
-    const requests: Observable<MembershipChangeResult>[] = request.participantIds.map(
-      participantId =>
-        this.service.moveStudentToGroup(cohortId, participantId, targetGroup.id).pipe(
-          map<CohortParticipant, MembershipChangeResult>(participant => ({ participant })),
-          catchError((error: HttpErrorResponse) => of<MembershipChangeResult>({ error })),
-        ),
-    );
-
-    forkJoin(requests)
-      .pipe(finalize(() => this.isMutatingMembership.set(false)))
-      .subscribe(results => {
-        const updatedParticipants: CohortParticipant[] = [];
-        const errors: HttpErrorResponse[] = [];
-        results.forEach(result => {
-          if (result.participant?.id) updatedParticipants.push(result.participant);
-          if (result.error) errors.push(result.error);
-        });
-        if (updatedParticipants.length > 0) {
-          this.participantOverrides.update(current => {
-            const updated = new Map(current);
-            updatedParticipants.forEach(participant => updated.set(participant.id!, participant));
-            return updated;
-          });
-          this.successMessage.set(
-            this.i18n.t('courses.groups.moved', {
-              count: updatedParticipants.length,
-              noun: this.studentNoun(updatedParticipants.length),
-              group: targetGroup.name,
-            }),
-          );
-        }
-        if (errors.length > 0) {
-          this.actionError.set(groupErrorMessage(errors[0], 'courses.groups.moveError', this.i18n));
-        }
-      });
   }
 
   private changeMemberships(participantIds: readonly string[], add: boolean): void {

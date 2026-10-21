@@ -6,10 +6,30 @@
   />
 
   <header class="page-header">
-    <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
-    <generic-subtitle>
+    <!-- The course picker sits on the row of the title; the subtitle goes below both. -->
+    <div class="title-row">
+      <generic-title [level]="1">
+        {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+      </generic-title>
+      @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
+        <app-course-switcher
+          [courses]="switchableCourses()"
+          [courseId]="current.courseId"
+          [currentName]="current.courseName"
+          (courseChange)="onCourseChange($event)"
+        />
+      }
+    </div>
+    <generic-subtitle class="subtitle">
       @if (isInventory()) {
         {{ 'accounting.page.inventorySubtitle' | t }}
+      } @else if (isMovements()) {
+        {{
+          (scope() === 'auctions'
+            ? 'accounting.page.auctionsSubtitle'
+            : 'accounting.page.movementsSubtitle'
+          ) | t
+        }}
       } @else {
         {{ 'accounting.page.walletSubtitle' | t }}
       }
@@ -26,51 +46,151 @@
       [course]="current.courseId"
     />
 
-    <div class="tabs course-tabs">
-      <generic-tabs
-        [tabs]="courseTabs()"
-        [activeId]="current.courseId"
-        (tabChange)="onCourseChange($event)"
-      />
-    </div>
-
     @if (courseError(); as failure) {
       <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
-        <app-equip-summary
-          [summary]="equipSummary.value()"
-          [loading]="equipSummary.isLoading()"
-          [error]="equipSummaryError()"
-          (retry)="equipSummary.reload()"
+        <app-economy-inventory
+          [course]="loaded"
+          [saving]="savingEquipment()"
+          [saveError]="equipmentError()"
+          (selectionChange)="saveEquipment($event)"
         />
-        <app-economy-inventory [course]="loaded" />
+      } @else if (isMovements()) {
+        <!-- ui-kit: generic-back-link takes no queryParams, and the course of the wallet lives
+             in ?course=, so the way back is a kit-styled router link that keeps it. -->
+        <a
+          genericButton
+          variant="quiet"
+          size="sm"
+          class="back"
+          routerLink="/accounting"
+          [queryParams]="movementsParams('all')"
+        >
+          <generic-icon name="arrow-left" [size]="16" />
+          {{ 'accounting.page.backToWallet' | t }}
+        </a>
+        <app-wallet-movements
+          [movements]="listedMovements()"
+          [loading]="movementsLoading()"
+          [error]="movementsError()"
+          [truncatedAt]="truncatedAt()"
+          [rangeProblem]="rangeProblem()"
+          [(resource)]="resourceFilter"
+          [(period)]="period"
+          [(rangeFrom)]="rangeFrom"
+          [(rangeTo)]="rangeTo"
+          (retry)="reloadMovements()"
+        />
       } @else {
-        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
-        <app-pending-purchases
-          [purchases]="pendingPurchases.value()"
-          [loading]="pendingPurchases.isLoading()"
-          [error]="pendingPurchasesError()"
-          (retry)="pendingPurchases.reload()"
-        />
+        <app-economy-stats parts="balance" [course]="loaded" (filter)="filterBy($event)" />
+        <!-- Two rows that share their height: latest auctions with the equipment, latest
+             movements with the XP. -->
         <div class="wallet">
-          <app-wallet-movements
-            [movements]="movements()"
-            [loading]="movementsLoading()"
-            [error]="movementsError()"
-            [truncatedAt]="truncatedAt()"
-            [rangeProblem]="rangeProblem()"
-            [(resource)]="resourceFilter"
-            [(period)]="period"
-            [(rangeFrom)]="rangeFrom"
-            [(rangeTo)]="rangeTo"
-            (retry)="reloadMovements()"
-          />
+          <ng-template #recentList let-rows let-emptyKey="emptyKey">
+            @if (movementsLoading()) {
+              <div
+                class="recent-state"
+                role="status"
+                aria-busy="true"
+                [attr.aria-label]="'accounting.movements.loading' | t"
+              >
+                <generic-skeleton variant="text" [lines]="5" />
+              </div>
+            } @else if (movementsError()) {
+              <generic-empty-state
+                [title]="'accounting.movements.loadErrorTitle' | t"
+                [description]="'accounting.movements.loadErrorDescription' | t"
+              >
+                <generic-button action variant="ghost" size="sm" (click)="reloadMovements()">
+                  {{ 'accounting.errors.retry' | t }}
+                </generic-button>
+              </generic-empty-state>
+            } @else if (rows.length === 0) {
+              <p class="recent-empty">{{ emptyKey | t }}</p>
+            } @else {
+              <!-- Same row as the full list of movements: the item art of the resource,
+                     which generic-list-item cannot lead with (it only takes a generic-icon). -->
+              <ul class="recent-list">
+                @for (movement of rows; track movement.id) {
+                  <li class="recent-row">
+                    <span class="ico" [class]="movement.resource" aria-hidden="true">
+                      <generic-item-icon
+                        [kind]="movement.resource === 'lives' ? 'heart' : 'coin'"
+                        [size]="22"
+                      />
+                    </span>
+                    <div class="recent-main">
+                      <p class="recent-name">{{ movement.title }}</p>
+                      <p class="recent-meta">{{ movementMeta(movement) }}</p>
+                    </div>
+                    <generic-coin-delta
+                      class="recent-amount"
+                      [amount]="movement.amount"
+                      [unit]="movementUnit(movement)"
+                    />
+                  </li>
+                }
+              </ul>
+            }
+          </ng-template>
+
+          <generic-section-card
+            icon="trophy"
+            [headingLevel]="2"
+            [title]="'accounting.recent.auctionsTitle' | t"
+          >
+            <ng-container
+              [ngTemplateOutlet]="recentList"
+              [ngTemplateOutletContext]="{
+                $implicit: recentAuctions(),
+                emptyKey: 'accounting.recent.auctionsEmpty',
+              }"
+            />
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              class="see-more"
+              routerLink="/accounting/movements"
+              [queryParams]="movementsParams('auctions')"
+              [attr.aria-label]="'accounting.recent.seeMoreAuctions' | t"
+            >
+              {{ 'accounting.recent.seeMore' | t }}
+            </a>
+          </generic-section-card>
           <app-wallet-inventory-panel
             [course]="loaded"
             (manage)="goToInventory()"
             (market)="goToMarket()"
           />
+
+          <generic-section-card
+            icon="coin"
+            [headingLevel]="2"
+            [title]="'accounting.recent.movementsTitle' | t"
+          >
+            <ng-container
+              [ngTemplateOutlet]="recentList"
+              [ngTemplateOutletContext]="{
+                $implicit: recentMovements(),
+                emptyKey: 'accounting.recent.movementsEmpty',
+              }"
+            />
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              class="see-more"
+              routerLink="/accounting/movements"
+              [queryParams]="movementsParams('all')"
+              [attr.aria-label]="'accounting.recent.seeMoreMovements' | t"
+            >
+              {{ 'accounting.recent.seeMore' | t }}
+            </a>
+          </generic-section-card>
+
+          <app-economy-stats parts="xp" [course]="loaded" />
         </div>
       }
     } @else {

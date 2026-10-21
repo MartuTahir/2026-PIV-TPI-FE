@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 
@@ -21,26 +21,39 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
 @Component({
   selector: 'app-order-status',
   standalone: true,
-  imports: [GenericBadge, GenericCallout, GenericSpinner],
+  imports: [GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon],
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
         <!-- Visual only: the spinner and the callout carry their own live roles, which would
              duplicate the announcement of this region. -->
-        <div class="order-status-visual" aria-hidden="true">
-          <div class="order-status-header">
-            <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
-            <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
+        @if (compact()) {
+          <div class="compact-status" aria-hidden="true">
+            <span [class]="'compact-label tone-' + v.calloutTone">
+              <generic-status-icon [tone]="v.calloutTone" [size]="20" />
               {{ v.label }}
-            </generic-badge>
-            @if (v.busy) {
-              <generic-spinner size="sm" />
+            </span>
+            <!-- A confirmed purchase needs no explanation: only the ones that did not go through. -->
+            @if (v.calloutTone !== 'success') {
+              <p [title]="v.detail">{{ v.detail }}</p>
             }
           </div>
-          <generic-callout [tone]="v.calloutTone" [title]="v.title">
-            <p>{{ v.detail }}</p>
-          </generic-callout>
-        </div>
+        } @else {
+          <div class="order-status-visual" aria-hidden="true">
+            <div class="order-status-header">
+              <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
+              <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
+                {{ v.label }}
+              </generic-badge>
+              @if (v.busy) {
+                <generic-spinner size="sm" />
+              }
+            </div>
+            <generic-callout [tone]="v.calloutTone" [title]="v.title">
+              <p>{{ v.detail }}</p>
+            </generic-callout>
+          </div>
+        }
         <p class="visually-hidden">{{ v.title }}. {{ v.detail }}</p>
       }
     </div>
@@ -53,11 +66,13 @@ export class OrderStatusComponent {
 
   /** Latest order status event, or null while there is no order to show. */
   readonly event = input<OrderStatusEvent | null>(null);
+  /** Compact purchase-history row, with the same accessible status announcement. */
+  readonly compact = input(false);
 
   readonly view = computed(() => {
     const event = this.event();
     if (!event) return null;
     this.i18n.lang();
-    return translateOrderStatus(this.i18n, event);
+    return translateOrderStatus(this.i18n, event, this.compact());
   });
 }

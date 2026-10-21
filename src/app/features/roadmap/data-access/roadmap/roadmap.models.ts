@@ -107,10 +107,16 @@ export interface Activity {
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
+  // The same rule as a tree (HU-59), as the backend reads it: a flat rule comes as a one-level
+  // group. Absent when the node has no rules.
+  rule?: RuleGroup;
   // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
   livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
+  // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
+  challengeUnavailable?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -182,11 +188,29 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
   return node.sortOrder ?? index + 1;
 }
 
+/** A node a rule requires: a leaf of the rule tree (HU-59). */
+export interface RuleLeaf {
+  elementId: string;
+}
+
+/** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
+export interface RuleGroup {
+  op: PrerequisiteMode;
+  operands: RuleNode[];
+  /** Experience the student also needs (HU-58), only in the root group of a unit rule. */
+  minXp?: number;
+}
+
+/** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
+export type RuleNode = RuleLeaf | RuleGroup;
+
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
 export interface NodeRules {
   nodeId: string;
   mode: PrerequisiteMode;
   prerequisiteNodeIds: string[];
+  /** The rule as a tree; absent when the backend did not send it. */
+  rule?: RuleGroup;
 }
 
 /** A course-cohort that has a roadmap, as listed for the teacher and the student. */
@@ -236,6 +260,9 @@ export interface Section {
   xpThreshold: number;
   order: number;
   activities: Activity[];
+  // Hidden for the student (mirror of Courses). Absent means visible; false keeps the
+  // unit and its nodes in the editor, marked as hidden, instead of reading as given up.
+  visible?: boolean;
   // Visual setting (2D map and 3D world). Optional: sections created before this
   // field fall back to the theme by a name/order heuristic (see section-map.ts).
   biome?: Biome;
@@ -243,6 +270,9 @@ export interface Section {
   // before entering this one. Absent or empty means open; absent mode is 'AND'.
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteSectionIds?: string[];
+  // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
+  // Absent for no rule or a flat one, which is read from the two fields above.
+  rule?: RuleGroup;
 }
 
 export interface Roadmap {
@@ -254,6 +284,24 @@ export interface Roadmap {
   connections: Connection[];
   /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
   archived?: boolean;
+  /**
+   * Groups of the student and the one this roadmap was read with (HU-44, T-33.1). Only present
+   * when the backend filters the roadmap by group; absent for staff and with the filter off.
+   */
+  groupSelection?: GroupSelection;
+}
+
+/** A group (commission) of the student in the course. */
+export interface GroupOption {
+  id: string;
+  name: string;
+}
+
+/** Groups the student can see the roadmap with, and the one the response used. */
+export interface GroupSelection {
+  availableGroups: GroupOption[];
+  /** null when the student has no group. */
+  selectedGroupId: string | null;
 }
 
 export interface NewSection {
@@ -283,6 +331,15 @@ export type NodeBlockReason =
   | 'unit_prerequisite_pending'
   | 'no_lives'
   | 'node_unavailable'
+  // Accounting or Courses did not answer and there is no fresh data (HT-31, T-31.1).
+  | 'origin_unavailable'
+  // The Motor archived the node's challenge (HT-32, T-32.1).
+  | 'challenge_unavailable'
+  // Courses date restriction window is not met (T-49.12).
+  | 'date_restricted'
+  | 'exam_date_restricted'
+  // The unit is not open for any group of the student (HU-44 CA3, T-33.2).
+  | 'group_restricted'
   | 'unknown';
 
 export interface NodeProgress {
@@ -290,6 +347,10 @@ export interface NodeProgress {
   status: NodeStatus;
   /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
   blockReason?: NodeBlockReason;
+  /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
+  availableAt?: string;
+  /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
+  hidden?: boolean;
 }
 
 export interface Progress {

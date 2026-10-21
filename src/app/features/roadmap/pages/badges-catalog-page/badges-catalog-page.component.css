@@ -1,0 +1,150 @@
+:host {
+  display: block;
+}
+
+/* Same header as the other pages: kit title and subtitle, actions on the right. */
+.catalog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.catalog-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.catalog-form {
+  display: block;
+  margin-bottom: var(--space-5);
+}
+
+.catalog-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field-md {
+  max-width: 24rem;
+}
+
+.field-sm {
+  max-width: 20rem;
+}
+
+.field-wide {
+  min-width: 16rem;
+}
+
+.field-label {
+  font-size: var(--fs-micro);
+}
+
+.field-label-block {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.field-input-number {
+  width: 7rem;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.icon-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.icon-option {
+  position: relative;
+}
+
+.icon-option-flag {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.dim {
+  opacity: 0.6;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+.catalog-card {
+  display: block;
+  height: 100%;
+}
+
+.catalog-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.catalog-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.catalog-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+@media (width >= 640px) {
+  .catalog-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (width >= 1024px) {
+  .catalog-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.new-badge {
+  display: flex;
+  width: 100%;
+  margin-bottom: var(--space-5);
+}
+
+.new-badge ::ng-deep .btn {
+  flex: 1;
+  border-style: dashed;
+}
+
+.catalog-card-edit {
+  align-self: flex-start;
+}

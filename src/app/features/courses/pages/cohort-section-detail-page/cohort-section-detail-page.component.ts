@@ -117,21 +117,23 @@ import {
               <div class="header-main">
                 <h1 class="detail-title">{{ current.title }}</h1>
               </div>
-              <generic-badge
-                [tone]="visibility().tone"
-                appearance="solid"
-                size="sm"
-                [attr.aria-label]="visibility().ariaLabel | t"
-              >
-                <span class="badge-content">
-                  <generic-icon [name]="visibility().icon" [size]="14" />
-                  <span>{{ visibility().label | t }}</span>
-                </span>
-              </generic-badge>
+              @if (!isStudent()) {
+                <generic-badge
+                  [tone]="visibility().tone"
+                  appearance="soft"
+                  size="sm"
+                  [attr.aria-label]="visibility().ariaLabel | t"
+                >
+                  <span class="badge-content">
+                    <generic-icon [name]="visibility().icon" [size]="14" />
+                    <span>{{ visibility().label | t }}</span>
+                  </span>
+                </generic-badge>
+              }
             </header>
 
             <div
-              class="section-description"
+              class="section-description rich-content"
               [innerHTML]="
                 current.description ||
                 current.settings.content.html ||
@@ -161,7 +163,7 @@ import {
                     >
                       @if (subsection.description) {
                         <div
-                          class="subsection-description"
+                          class="subsection-description rich-content"
                           [innerHTML]="subsection.description"
                         ></div>
                       }
@@ -191,7 +193,7 @@ import {
               <div class="content-actions">
                 <generic-dropdown
                   [label]="'courses.contentActions.add' | t"
-                  [items]="contentActionItems(true)"
+                  [items]="contentActionItems(currentDepth() < 5)"
                   (itemSelect)="handleContentAction(current, $event)"
                 />
               </div>
@@ -309,6 +311,59 @@ import {
       line-height: 1.6;
     }
 
+    .rich-content :where(p, ul, ol, pre, blockquote, table) {
+      margin: 0 0 0.75rem;
+    }
+
+    .rich-content :where(h1, h2, h3, h4, h5, h6) {
+      margin: 0 0 0.5rem;
+      color: var(--tpi-text);
+      line-height: 1.25;
+    }
+
+    .rich-content :where(ul, ol) {
+      padding-inline-start: 1.5rem;
+    }
+
+    .rich-content :where(a) {
+      color: var(--tpi-primary);
+      text-decoration: underline;
+      text-underline-offset: 0.15em;
+    }
+
+    .rich-content :where(button) {
+      padding: 0.45rem 0.75rem;
+      color: var(--tpi-text);
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
+      border-radius: 0.375rem;
+    }
+
+    .rich-content :where(pre) {
+      max-width: 100%;
+      overflow-x: auto;
+      padding: 0.75rem;
+      background: var(--tpi-bg);
+      border: 1px solid var(--tpi-border);
+      border-radius: 0.375rem;
+    }
+
+    .rich-content :where(table) {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .rich-content :where(th, td) {
+      padding: 0.5rem;
+      text-align: start;
+      border: 1px solid var(--tpi-border);
+    }
+
+    .rich-content :where(th) {
+      color: var(--tpi-text);
+      background: var(--tpi-bg);
+    }
+
     .locked-message {
       margin: 0;
       color: var(--tpi-text-secondary);
@@ -341,6 +396,8 @@ export class CohortSectionDetailPageComponent {
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
   readonly canWrite = this.facade.canWrite;
+  /** Students only reach visible sections, so the visibility badge is staff-only. */
+  readonly isStudent = this.facade.isStudent;
 
   private readonly resource = this.service.getSectionById(() =>
     this.facade.canWrite() ? this.sectionId() : undefined,
@@ -372,10 +429,24 @@ export class CohortSectionDetailPageComponent {
       .filter(section => section.parentSectionId === parentId)
       .sort((left, right) => left.orderIndex - right.orderIndex);
   });
+  readonly currentDepth = computed(() => {
+    const s = this.section();
+    if (!s) return 1;
+    let depth = 1;
+    let current: SectionResponse | undefined = s;
+    const all = this.sectionsResource.value()?.content ?? [];
+    const byId = new Map(all.map(item => [item.id, item]));
+    while (current?.parentSectionId) {
+      depth++;
+      current = byId.get(current.parentSectionId);
+      if (!current || depth > 10) break;
+    }
+    return depth;
+  });
   readonly isCreateSubsectionOpen = signal(false);
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
-  readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
+  readonly expandedSubsections = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     effect(() => {
@@ -387,17 +458,17 @@ export class CohortSectionDetailPageComponent {
   }
 
   isSubsectionOpen(subsectionId: string): boolean {
-    return !this.collapsedSubsections().has(subsectionId);
+    return this.expandedSubsections().has(subsectionId);
   }
 
   setSubsectionOpen(subsectionId: string, open: boolean): void {
-    const collapsed = new Set(this.collapsedSubsections());
+    const expanded = new Set(this.expandedSubsections());
     if (open) {
-      collapsed.delete(subsectionId);
+      expanded.add(subsectionId);
     } else {
-      collapsed.add(subsectionId);
+      expanded.delete(subsectionId);
     }
-    this.collapsedSubsections.set(collapsed);
+    this.expandedSubsections.set(expanded);
   }
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
@@ -410,13 +481,13 @@ export class CohortSectionDetailPageComponent {
       this.openResourceUpload(section);
       return;
     }
-    if (item.id === 'add-subsection' && !section.parentSectionId) {
+    if (item.id === 'add-subsection' && this.currentDepth() < 5) {
       this.openCreateSubsection();
     }
   }
 
   openCreateSubsection(): void {
-    if (!this.canWrite() || !this.section()) return;
+    if (!this.canWrite() || !this.section() || this.currentDepth() >= 5) return;
     this.subsectionCreateError.set('');
     this.isCreateSubsectionOpen.set(true);
   }

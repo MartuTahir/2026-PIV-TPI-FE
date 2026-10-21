@@ -1,0 +1,350 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+
+import {
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { resolvePendingTarget } from '../../data-access/chat-notification-target';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
+import { PanelRow, otherCoursesUnread, tabUnread } from '../../data-access/chat-panel.logic';
+import {
+  ChatRoleFilter,
+  PanelPersonRow,
+  PanelSearchResult,
+} from '../../data-access/chat-panel.models';
+import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { PresenceService } from '../../data-access/presence.service';
+import { ChatPanelCoursePickerComponent } from '../../ui/chat-panel-course-picker/chat-panel-course-picker.component';
+import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
+import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
+import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
+import { ProfessorAppealsInboxComponent } from '../professor-appeals-inbox/professor-appeals-inbox.component';
+import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
+import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
+
+/** Key this container registers its presence watch under. */
+const PRESENCE_OWNER = 'chat-panel';
+
+/** Status the list consumes: the data layer `'idle'` folds into `'loading'`. */
+type ChatPanelListStatus = 'loading' | 'ready' | 'error';
+
+/**
+ * Container of the floating chat panel: pulls the course, the rows and the unread totals from
+ * `ChatPanelDataService`, holds the view state in `ChatPanelStateService` and wires both children.
+ * The people search is scoped to the selected course roster: the container never reads a global
+ * directory, so a student session stays inside its courses.
+ */
+@Component({
+  selector: 'app-chat-panel-page',
+  standalone: true,
+  imports: [
+    ChatPanelComponent,
+    ChatPanelCoursePickerComponent,
+    ChatPanelListComponent,
+    ChatPanelSearchResultsComponent,
+    CourseChannelPageComponent,
+    DirectConversationPageComponent,
+    GenericButtonStyle,
+    GenericEmptyState,
+    GenericSearchField,
+    GenericSegmented,
+    ProfessorAppealsInboxComponent,
+    TPipe,
+  ],
+  // The hosted conversation views were drawn for a full page: tell them they live in the panel.
+  providers: [{ provide: CHAT_COMPACT_LAYOUT, useValue: true }],
+  templateUrl: './chat-panel-page.component.html',
+  styleUrl: './chat-panel-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChatPanelPageComponent {
+  readonly state = inject(ChatPanelStateService);
+  readonly data = inject(ChatPanelDataService);
+
+  private readonly presence = inject(PresenceService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
+  readonly canReviewAppeals = computed(
+    () => this.data.actorRole() === 'PROFESSOR' || this.data.actorRole() === 'ADMIN',
+  );
+  readonly appealsOpen = signal(false);
+  readonly roleFilter = signal<ChatRoleFilter>('ALL');
+
+  readonly roleFilters = computed<readonly ChatRoleFilter[]>(() => {
+    const role = this.data.actorRole();
+    if (role === 'ADMIN') return ['ALL', 'ADMIN', 'PROFESSOR'];
+    if (role === 'PROFESSOR') return ['ALL', 'STUDENT', 'PROFESSOR', 'ADMIN'];
+    return ['ALL', 'STUDENT', 'PROFESSOR'];
+  });
+
+  /** The role filters as segmented options, in the active language. */
+  readonly roleFilterOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return this.roleFilters().map(filter => ({
+      value: filter,
+      label: this.i18n.t(`chat.panel.filters.${filter}`),
+    }));
+  });
+
+  readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => {
+    const people = this.data.peopleFor(this.isAdmin() ? null : this.state.courseId());
+    const filter = this.roleFilter();
+    return filter === 'ALL' ? people : people.filter(person => person.role === filter);
+  });
+
+  readonly individualRows = computed<readonly PanelRow[]>(() => {
+    const courseId = this.state.courseId();
+    return courseId === null ? [] : this.data.rowsFor(courseId, 'individual');
+  });
+
+  readonly groupRows = computed<readonly PanelRow[]>(() => {
+    const courseId = this.state.courseId();
+    return courseId === null ? [] : this.data.rowsFor(courseId, 'group');
+  });
+
+  /**
+   * Counterparts of the listed rows, whose presence the panel shows. Read as one
+   * batch per refresh (HU3/18 T07), never one call per row.
+   */
+  readonly listedPeerIds = computed<readonly string[]>(() =>
+    this.directoryPeople().map(person => person.userId),
+  );
+
+  /** Presence of the listed people, keyed by user id. */
+  readonly presenceByUser = this.presence.presence;
+
+  readonly individualUnread = computed(() =>
+    this.directoryPeople().reduce((total, person) => total + person.unread, 0),
+  );
+  readonly groupUnread = computed(() => tabUnread(this.groupRows()));
+
+  readonly otherUnread = computed(() =>
+    otherCoursesUnread(this.state.courseId(), this.data.courses()),
+  );
+
+  readonly listStatus = computed<ChatPanelListStatus>(() => {
+    const status = this.data.status();
+    if (status === 'error' || this.data.conversationsFailed()) {
+      return 'error';
+    }
+    if (status !== 'ready' || this.data.conversationsLoading()) {
+      return 'loading';
+    }
+    return 'ready';
+  });
+
+  /** The picker and the search only make sense once there is at least one course to choose. */
+  readonly hasCourses = computed(() => this.data.courses().length > 0);
+
+  readonly showsNoCourses = computed(
+    () => this.listStatus() === 'ready' && this.data.courses().length === 0,
+  );
+
+  /** Raw search text with the surrounding spaces trimmed. */
+  readonly trimmedQuery = computed(() => this.state.query().trim());
+
+  /** Whether the user is searching someone inside the selected course. */
+  readonly isSearching = computed(() => this.trimmedQuery().length > 0);
+
+  /** People of the selected course roster that match the query. Empty without a course. */
+  readonly searchResults = computed<readonly PanelSearchResult[]>(() =>
+    this.data.searchPeople(this.state.courseId(), this.trimmedQuery()),
+  );
+
+  /** Whether the directory offers of the selected course are still being resolved. */
+  readonly searchLoading = computed(() => this.data.searchLoading(this.state.courseId()));
+
+  /** A new room is being opened: the results stay on screen but cannot be selected again. */
+  readonly opening = signal(false);
+
+  /** Id of the direct conversation the panel is showing, or null for the list or a group room. */
+  readonly directConversationId = computed(() => {
+    const target = this.state.target();
+    return target?.kind === 'direct' ? target.conversationId : null;
+  });
+
+  /** Course whose group room the panel is showing, or null for the list or a direct chat. */
+  readonly courseRoomId = computed(() => {
+    const target = this.state.target();
+    return target?.kind === 'course' ? target.courseId : null;
+  });
+
+  /** Message of the group room a mention notification asked to show, if any (HU3/16). */
+  readonly courseRoomMessageId = computed(() => {
+    const target = this.state.target();
+    return target?.kind === 'course' ? (target.messageId ?? null) : null;
+  });
+
+  /** A direct conversation from a notification may be newer than the loaded list: reload once. */
+  private reloadedForPending = false;
+
+  constructor() {
+    // A notification asked for a conversation: once the data is loaded, select its course and
+    // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
+    effect(() => {
+      const pending = this.state.pendingTarget();
+      const status = this.data.status();
+      if (pending === null || status === 'idle' || status === 'loading') {
+        return;
+      }
+      const resolved =
+        status === 'ready' ? resolvePendingTarget(pending, this.data.conversations()) : null;
+      untracked(() => {
+        if (resolved !== null) {
+          this.state.selectCourse(resolved.courseId);
+          this.state.selectTab(resolved.tab);
+          this.state.openTarget(resolved.target);
+        } else if (status === 'ready' && !this.reloadedForPending) {
+          this.reloadedForPending = true;
+          this.data.reload();
+          return;
+        }
+        this.reloadedForPending = false;
+        this.state.clearPending();
+      });
+    });
+
+    effect(() => {
+      if (!this.state.isOpen() || this.data.status() !== 'idle') {
+        return;
+      }
+      untracked(() => this.data.load());
+    });
+
+    // The courses are known as soon as the cohorts arrive, so the selector must not wait for
+    // the rosters, channels or unread counts (which may be slow or fail) to show a course.
+    effect(() => {
+      const courses = this.data.courses();
+      const current = this.state.courseId();
+      const isAvailable = current !== null && courses.some(course => course.id === current);
+      if (courses.length === 0 || isAvailable) {
+        return;
+      }
+      untracked(() => this.state.selectCourse(courses[0].id));
+    });
+
+    effect(() => {
+      const courseId = this.state.courseId();
+      if (courseId === null || this.isAdmin()) {
+        return;
+      }
+      untracked(() => this.data.ensureOffers(courseId));
+    });
+
+    // Opening a conversation reads it: tell the backend and refresh the badges.
+    effect(() => {
+      const target = this.state.target();
+      if (target === null) {
+        return;
+      }
+      untracked(() => this.data.markTargetRead(target));
+    });
+
+    // Presence is only polled while the panel is open and showing the list.
+    effect(() => {
+      const peerIds = this.state.isOpen() ? this.listedPeerIds() : [];
+      untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerIds));
+    });
+  }
+
+  /** People search also respects the role filter. */
+  readonly filteredSearch = computed(() => {
+    const filter = this.roleFilter();
+    const results = this.searchResults();
+    return filter === 'ALL' ? results : results.filter(person => person.role === filter);
+  });
+
+  setRoleFilter(filter: ChatRoleFilter): void {
+    this.roleFilter.set(filter);
+  }
+
+  /** Value picked in the segmented control; only the role's own filters are accepted. */
+  selectRoleFilter(value: string): void {
+    const filter = this.roleFilters().find(option => option === value);
+    if (filter) this.setRoleFilter(filter);
+  }
+
+  openAppeals(): void {
+    this.appealsOpen.set(true);
+    this.state.back();
+  }
+
+  closeAppeals(): void {
+    this.appealsOpen.set(false);
+  }
+
+  goBack(): void {
+    if (this.appealsOpen()) {
+      this.appealsOpen.set(false);
+      return;
+    }
+    this.state.back();
+    this.data.refreshUnread();
+  }
+
+  selectCourse(courseId: string): void {
+    this.state.selectCourse(courseId);
+  }
+
+  reload(): void {
+    this.data.reload();
+  }
+
+  /**
+   * Opens the direct conversation of a searched person and switches the panel to it.
+   * A person who already has a room of this course opens it directly, without a
+   * round-trip; otherwise the backend is asked to open (or reuse) the room, and a
+   * failure is reported to the user without leaving the list.
+   */
+  openResult(result: PanelSearchResult): void {
+    if (result.existingConversationId !== null) {
+      this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
+      return;
+    }
+    if (this.opening()) {
+      return;
+    }
+    this.opening.set(true);
+    this.data
+      .openWith(result, this.state.courseId())
+      .pipe(
+        finalize(() => this.opening.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: conversation =>
+          this.state.openTarget({ kind: 'direct', conversationId: conversation.id }),
+        error: (error: unknown) => this.toast.error(this.openErrorText(error)),
+      });
+  }
+
+  /** User-facing text of a failed open: a 403 means the room is not enabled yet. */
+  private openErrorText(error: unknown): string {
+    if (error instanceof HttpErrorResponse && error.status === 403) {
+      return this.i18n.t('chat.panel.errors.notEnabled');
+    }
+    return this.i18n.t('chat.panel.errors.openFailed');
+  }
+}

@@ -10,13 +10,25 @@
   align-items: start;
 }
 
+.offer-editor > app-offer-preview {
+  grid-column: 2;
+  grid-row: 1;
+}
+
 @media (width <= 61.25rem) {
   .offer-editor {
     grid-template-columns: 1fr;
   }
+
+  .offer-editor > .offer-form,
+  .offer-editor > app-offer-preview {
+    grid-column: auto;
+    grid-row: auto;
+  }
 }
 
 .offer-form {
+  grid-row: 1;
   min-width: 0;
   padding: 0;
   overflow: hidden;
@@ -38,6 +50,22 @@
   margin: 0;
   padding: var(--space-5) var(--space-5) var(--space-2);
   border: 0;
+}
+
+/* A pane with a control beside its title (the item icon): title and subtitle leave it room. */
+.offer-pane.has-aside {
+  position: relative;
+}
+
+/* Leaves room for the 4rem icon tile plus a gap. */
+.beside-aside {
+  padding-right: calc(var(--space-7) + var(--space-5));
+}
+
+.pane-aside {
+  position: absolute;
+  top: var(--space-5);
+  right: var(--space-5);
 }
 
 /* Floated so the legend sits inside the pane instead of on the fieldset border. */
@@ -94,6 +122,15 @@
   color: var(--text-muted);
 }
 
+.price-feedback-error {
+  color: var(--urgent);
+}
+
+.protected-stock {
+  display: block;
+  margin-top: var(--space-4);
+}
+
 .toggle-error {
   margin: 0;
   font-size: var(--fs-micro);
@@ -101,8 +138,7 @@
   color: var(--urgent);
 }
 
-.offer-pane generic-callout,
-.summary {
+.offer-pane generic-callout {
   margin-top: var(--space-4);
 }
 
@@ -111,6 +147,7 @@
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--space-3);
   margin: 0;
+  margin-top: var(--space-4);
 }
 
 .summary > div {
@@ -166,9 +203,126 @@
     flex-wrap: wrap;
   }
 
+  .pane-aside {
+    right: var(--space-4);
+  }
+
   .footer-err {
     flex-basis: 100%;
     order: -1;
     text-align: left;
+  }
+}
+
+.pricing-pane {
+  padding-top: var(--space-3);
+}
+
+.pricing-grid {
+  gap: var(--space-3);
+}
+
+.duration-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.duration-grid {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 6rem));
+  gap: var(--space-2);
+}
+
+.duration-heading {
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.cohort-context {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
+.duration-row {
+  display: flex;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.duration-context {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.duration-preview {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-primary);
+}
+
+.duration-help {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.restart-band {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+}
+
+.active-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.active-row generic-switch {
+  flex: none;
+}
+
+.pricing-pane generic-callout {
+  margin-top: var(--space-2);
+}
+
+.offer-form:has(.pricing-pane) .offer-actions {
+  margin-top: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+@media (width <= 61.25rem) {
+  .duration-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .active-row {
+    flex-wrap: wrap;
+  }
+
+  .duration-context {
+    padding-block: 0;
+  }
+}
+
+@media (width <= 30rem) {
+  .duration-grid {
+    flex: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

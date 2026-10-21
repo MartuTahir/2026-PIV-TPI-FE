@@ -126,14 +126,14 @@ describe('CatalogManageListPageComponent', () => {
       return (getMyCohortsResource.mock.calls[0]?.[0] as () => string)();
     }
 
-    it('starts on "Activas" at the ACTIVE route and on "Todas" at the manage route', () => {
-      expect(scopeButton('Todas')?.getAttribute('aria-pressed')).toBe('true');
+    it('starts on "Activos" at the ACTIVE route and on "Todos" at the manage route', () => {
+      expect(scopeButton('Todos')?.getAttribute('aria-pressed')).toBe('true');
 
       fixture.componentRef.setInput('status', 'ACTIVE');
       fixture.detectChanges();
 
-      expect(scopeButton('Activas')?.getAttribute('aria-pressed')).toBe('true');
-      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activas');
+      expect(scopeButton('Activos')?.getAttribute('aria-pressed')).toBe('true');
+      expect(element().querySelector('generic-segmented')?.textContent).toContain('Activos');
     });
 
     it('switches in place, asking for the other status and going back to page 0', () => {
@@ -141,7 +141,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
       fixture.componentInstance.page.set(2);
 
-      scopeButton('Todas')?.click();
+      scopeButton('Todos')?.click();
       fixture.detectChanges();
 
       expect(statusNow()).toBe('ALL');
@@ -162,7 +162,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       const empty = element().querySelector('generic-empty-state');
-      expect(empty?.textContent).toContain('No tenés cohortes activas');
+      expect(empty?.textContent).toContain('No tenés cursos activos');
       empty?.querySelector('button')?.click();
       fixture.detectChanges();
 
@@ -247,34 +247,8 @@ describe('CatalogManageListPageComponent', () => {
       expect(element().querySelector('generic-badge')).toBeNull();
     });
 
-    describe('section nav', () => {
-      function nav(): HTMLElement | null {
-        return element().querySelector('nav[aria-label="Secciones de Economía"]');
-      }
-
-      it('links the wallet, the market and the inventory, marking the market as current', () => {
-        const links = Array.from(nav()?.querySelectorAll('a') ?? []);
-
-        expect(links.map(a => a.textContent?.trim())).toEqual([
-          'Billetera',
-          'Mercado',
-          'Inventario',
-        ]);
-        expect(links.map(a => a.getAttribute('href'))).toEqual([
-          '/accounting',
-          '/marketplace',
-          '/accounting/inventory',
-        ]);
-        expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
-      });
-
-      it('uses the kit tab classes and icons hidden from assistive tech', () => {
-        expect(nav()?.classList).toContain('tpi-tabs');
-        expect(nav()?.querySelectorAll('a.tpi-tab').length).toBe(3);
-        nav()
-          ?.querySelectorAll('svg')
-          .forEach(icon => expect(icon.getAttribute('aria-hidden')).toBe('true'));
-      });
+    it('does not show the Economía section nav: the market is no longer one of its tabs', () => {
+      expect(element().querySelector('nav[aria-label="Secciones de Economía"]')).toBeNull();
     });
 
     it('switches between the cards and the list view', () => {
@@ -389,7 +363,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     const emptyState = element().querySelector('generic-empty-state');
-    expect(emptyState?.textContent).toContain('No pudimos cargar tus cohortes');
+    expect(emptyState?.textContent).toContain('No pudimos cargar tus cursos');
 
     const retry = element().querySelector<HTMLButtonElement>('generic-empty-state button');
     retry?.click();

@@ -10,11 +10,13 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
+import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
+import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
-import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
+import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -23,7 +25,8 @@ import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 /**
@@ -47,8 +50,12 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     init: vi.fn().mockResolvedValue(undefined),
     applyTheme: vi.fn(),
     setEffectsEnabled: vi.fn(),
+    setGuideNode: vi.fn(),
     refreshVisibility: vi.fn(),
     toggleView: vi.fn().mockReturnValue('third' as const),
+    setView: vi.fn().mockImplementation((v: unknown) => v),
+    characterPose: vi.fn().mockReturnValue(null),
+    placeCharacter: vi.fn().mockReturnValue(true),
     startReading: vi.fn(),
     finishReading: vi.fn(),
     destroy: vi.fn(),
@@ -72,8 +79,12 @@ describe('PlayComponent', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
   });
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
   it('resolves section by ID and configures the biome and title without missing values', async () => {
     const mockWorld3d = {
@@ -293,7 +304,7 @@ describe('PlayComponent', () => {
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
   });
 
-  it('space: a keeper hands its annex, brings the student back after reading, then opens the challenge', async () => {
+  it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
       applyTheme: vi.fn(),
@@ -308,6 +319,8 @@ describe('PlayComponent', () => {
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
     };
+    const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
+    const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
 
     await TestBed.configureTestingModule({
       imports: [HexWorldPageComponent],
@@ -315,12 +328,13 @@ describe('PlayComponent', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: CourseMentorService, useValue: mentors },
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
               queryParamMap: {
-                get: (key: string): string | null => (key === 'biome' ? 'space' : null),
+                get: (key: string): string | null => (key === 'biome' ? 'pirate' : null),
               },
               paramMap: {
                 get: (key: string): string | null =>
@@ -339,7 +353,6 @@ describe('PlayComponent', () => {
       .compileComponents();
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
-    const component = fixture.componentInstance;
     fixture.detectChanges();
     await settle();
     const el = fixture.nativeElement as HTMLElement;
@@ -347,81 +360,24 @@ describe('PlayComponent', () => {
     const callbacks = mockWorld3d.init.mock.calls[0][3] as {
       onNearNpc: (npc: NpcSpot | null) => void;
     };
-    // u1: the video "Introducción de la unidad" is the annex of the theoretical "Teoría" (u1-a2)
-    const keeper = layout.npcs.find(n => n.moduleId === 'u1-a2')!;
-    const tower = layout.modules.find(m => m.moduleId === 'u1-a2')!;
-    expect(keeper.role).toBe('keeper');
-    mockWorld3d.startDialogue.mockReturnValue(keeper);
-    const openChallenge = vi.spyOn(component, 'openChallenge').mockImplementation(() => undefined);
-    const text = (): string => el.querySelector('.npc-dialogue-text')?.textContent?.trim() ?? '';
-    const pick = (label: string): void => {
-      el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click(); // skip the typing
-      fixture.detectChanges();
-      const option = [...el.querySelectorAll<HTMLElement>('.npc-dialogue-options button')].find(b =>
-        b.textContent?.includes(label),
-      );
-      option!.click();
-      fixture.detectChanges();
-    };
+    const librarian = layout.npcs.find(n => n.role === 'librarian')!;
 
-    callbacks.onNearNpc(keeper);
+    expect(mentors.mentorOf).toHaveBeenCalledWith(COURSE_SEED_ID);
+    // The 3D engine gets the chosen look, also on the pirate island (no captain any more)
+    expect(layout.mentorLook).toEqual(look);
+    expect(librarian.character.displayName).toBe('Marta');
+
+    mockWorld3d.startDialogue.mockReturnValue(librarian);
+    callbacks.onNearNpc(librarian);
     fixture.detectChanges();
-    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Zorg');
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Marta');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();
-    expect(mockWorld3d.startDialogue).toHaveBeenCalled();
-    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
-    expect(el.querySelector('.npc-prompt')).toBeNull();
-
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
-    expect(el.querySelector('app-npc-dialogue')).toBeNull();
-
-    // Talking again: unit progress, then the annex it hands (no chest on the moon)
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
-    fixture.detectChanges();
-    pick('Seguir');
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Marta');
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
-    expect(text()).toContain('Para completarla');
-    pick('Seguir');
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
-    fixture.detectChanges();
-    expect(text()).toContain('tenés que ver este anexo');
-    pick('Introducción de la unidad');
-    expect(el.querySelector('app-npc-dialogue')).toBeNull();
-    // The annex panel (like a chest's) shows, with a way back to the character
-    const back = [...el.querySelectorAll<HTMLElement>('generic-button')].find(b =>
-      b.textContent?.includes('Volver con Zorg'),
-    );
-    expect(back).toBeDefined();
-
-    // Reading it brings the student back: "¡Listo!", where to see it again, and its challenge
-    const annex = layout.attachments.find(x => x.attachmentId === 'u1-a1')!;
-    component.startReading(annex);
-    component.finishReading();
-    fixture.detectChanges();
-    expect(mockWorld3d.startDialogue).toHaveBeenLastCalledWith('u1-a2');
-    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
-    fixture.detectChanges();
-    expect(text()).toContain('¡Listo! Guardé «Introducción de la unidad» en la Biblioteca');
-
-    // "go" gets a last line and then takes the student to the challenge
-    vi.useFakeTimers();
-    try {
-      pick('Ir al desafío');
-      expect(mockWorld3d.npcReact).toHaveBeenCalledWith('yes');
-      expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
-      expect(openChallenge).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(2000);
-    } finally {
-      vi.useRealTimers();
-    }
-    fixture.detectChanges();
-    expect(openChallenge).toHaveBeenCalledWith(tower, false);
-    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Marta');
   });
 
   it('resolves section by numeric index if the id is not an exact id', async () => {
@@ -594,6 +550,64 @@ describe('PlayComponent', () => {
     expect(html.textContent).not.toContain('Ciudad 3D');
   });
 
+  it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.contentsOpen.set(true);
+    fixture.detectChanges();
+
+    const html = fixture.nativeElement as HTMLElement;
+    const pageHeadings = html.querySelectorAll('[role="heading"][aria-level="1"]');
+    const panelHeadings = [...html.querySelectorAll('.hud-title [role="heading"]')];
+    expect(pageHeadings).toHaveLength(1);
+    expect(pageHeadings[0].textContent?.trim()).not.toBe('');
+    expect(panelHeadings.length).toBeGreaterThan(0);
+    expect(panelHeadings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
+  });
+
   it('toggles the visual effects when clicking the FX button', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
@@ -603,6 +617,7 @@ describe('PlayComponent', () => {
       destroy: vi.fn(),
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
+      setView: vi.fn().mockImplementation((v: unknown) => v),
     };
 
     await TestBed.configureTestingModule({
@@ -645,24 +660,34 @@ describe('PlayComponent', () => {
     const comp = fixture.componentInstance;
     expect(comp.theme.effects()).toBe(true);
 
+    // The effects switch lives in the HUD's Settings menu.
     const html = fixture.nativeElement as HTMLElement;
-    const fxBtn = [...html.querySelectorAll('button')].find(b => b.textContent?.includes('FX:'));
-    expect(fxBtn).toBeTruthy();
-    expect(fxBtn?.textContent).toContain('FX: ON');
+    const openSettings = (): void => {
+      [...html.querySelectorAll('button')].find(b => b.textContent?.includes('Ajustes'))?.click();
+      fixture.detectChanges();
+    };
+    const fxItem = (): HTMLElement | undefined =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(i =>
+        i.textContent?.includes('FX:'),
+      );
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: ON');
 
-    fxBtn?.click();
+    fxItem()?.click();
     fixture.detectChanges();
 
     expect(comp.theme.effects()).toBe(false);
-    expect(fxBtn?.textContent).toContain('FX: OFF');
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: OFF');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(false);
 
     // Reactivate
-    fxBtn?.click();
+    fxItem()?.click();
     fixture.detectChanges();
 
     expect(comp.theme.effects()).toBe(true);
-    expect(fxBtn?.textContent).toContain('FX: ON');
+    openSettings();
+    expect(fxItem()?.textContent).toContain('FX: ON');
     expect(mockWorld3d.setEffectsEnabled).toHaveBeenCalledWith(true);
   });
 
@@ -711,6 +736,7 @@ describe('PlayComponent', () => {
                   refreshVisibility: vi.fn(),
                   startReading: vi.fn(),
                   finishReading: vi.fn(),
+                  startCelebration: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -774,6 +800,89 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Leer');
     });
 
+    it('shows a teacher the detail of the chest and a button to see its content', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Ver contenido');
+      expect(html.textContent).toContain('Vista previa del docente');
+      // A student reads; a teacher only looks.
+      expect(html.textContent).not.toContain('Leer');
+    });
+
+    it('lets a teacher open the content and close it without registering a reading', async () => {
+      const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
+      const markContentRead = vi.spyOn(TestBed.inject(RoadmapStore), 'markContentRead');
+      const chest = chestOf('u1-a1', 'u1');
+      await walkUpTo(fixture, chest);
+
+      fixture.componentInstance.startReading(chest);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      const html = fixture.nativeElement as HTMLElement;
+      const button = html.querySelector<HTMLElement>('.hud-panel-reading .hud-btn');
+      expect(button?.textContent).toContain('Cerrar');
+      expect(html.textContent).not.toContain('Finalizar');
+
+      fixture.componentInstance.finishReading();
+      fixture.detectChanges();
+
+      expect(markContentRead).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.visitedIds()).not.toContain('u1-a1');
+      expect(html.querySelector('.hud-panel-reading')).toBeNull();
+    });
+
+    it('falls back to the roadmap data for a teacher when the backend refuses the detail', async () => {
+      class Refusing extends InMemoryRoadmapAdapter {
+        override getNodeDetail(): Observable<NodeDetail> {
+          return throwError(() => ({ status: 403 }));
+        }
+      }
+      const fixture = await openSection('u1', Refusing, 'teacher');
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Introducción de la unidad');
+      expect(html.textContent).toContain('Vista previa del docente');
+      expect(html.textContent).not.toContain('No se pudo cargar el contenido');
+    });
+
+    it('completes a unit without challenges by reading its chests: it has no tower to pass', async () => {
+      class ContentOnly extends InMemoryRoadmapAdapter {
+        override getRoadmap(courseId: string): Observable<Roadmap> {
+          return super.getRoadmap(courseId).pipe(
+            map(roadmap => ({
+              ...roadmap,
+              sections: roadmap.sections.map(section =>
+                section.id === 'u1'
+                  ? { ...section, activities: section.activities.filter(a => a.type === 'theory') }
+                  : section,
+              ),
+            })),
+          );
+        }
+      }
+      const fixture = await openSection('u1', ContentOnly);
+      const component = fixture.componentInstance;
+      const layout = (component as unknown as { layout: WorldLayout }).layout;
+
+      expect(component.towerIds()).toEqual([]);
+      expect(layout.attachments.length).toBeGreaterThan(0);
+      // Its stretch needs nothing to open, and the unit is not done before reading.
+      expect(component.isOpenGroup('__content_u1')).toBe(true);
+      expect(component.allComplete()).toBe(false);
+
+      for (const chest of layout.attachments) {
+        component.startReading(chest);
+        component.finishReading();
+      }
+      fixture.detectChanges();
+
+      expect(component.allComplete()).toBe(true);
+    });
+
     it('never shows a chest of a locked unit: the island is blocked instead', async () => {
       const fixture = await openSection('u2');
 
@@ -823,23 +932,35 @@ describe('PlayComponent', () => {
       );
     }
 
+    /** Walks up to the chest and presses "Leer": the material lives in the reading panel (T-33.4). */
+    async function walkUpAndRead(
+      fixture: ComponentFixture<HexWorldPageComponent>,
+      chest: AttachmentMarker,
+    ): Promise<HTMLElement> {
+      const html = await walkUpTo(fixture, chest);
+      fixture.componentInstance.startReading(chest);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return html;
+    }
+
     it('opens the material with the Courses URL and never the local resourceUrl (T-42.3)', async () => {
       const fixture = await openSection(
         'u1',
         adapterServing([fresh('https://files.example/courses-guide')]),
       );
 
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const card = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
 
-      expect(html.textContent).toContain('Guía de Courses');
-      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+      // The card has a single action, "Leer"; the material opens from the reading panel (T-33.4).
+      expect(card.textContent).toContain('Leer');
+      expect(externalLinks(card)).toEqual([]);
 
-      fixture.componentInstance.startReading(chestOf('u1-a1', 'u1'));
-      fixture.detectChanges();
-      await settle();
-      fixture.detectChanges();
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       expect(html.querySelector('.hud-panel-reading')).not.toBeNull();
+      expect(html.textContent).toContain('Guía de Courses');
       expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
       expect(html.innerHTML).not.toContain('local.example');
     });
@@ -860,10 +981,11 @@ describe('PlayComponent', () => {
         adapterServing([{ contentId: 'c-1', status: 'not-available' }]),
       );
 
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const card = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      expect(card.textContent).toContain('Leer');
 
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
       expect(html.textContent).toContain('Material no disponible por ahora');
-      expect(html.textContent).toContain('Leer');
     });
 
     it('fetches the detail again when the URL is expired and opens the new one', async () => {
@@ -876,7 +998,7 @@ describe('PlayComponent', () => {
         'u1',
         adapterServing([expired, fresh('https://files.example/new')]),
       );
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
       fixture.detectChanges();
@@ -922,7 +1044,7 @@ describe('PlayComponent', () => {
       }> {
         const state = { armed: false };
         const fixture = await openSection('u1', slowRenewalAdapter(release, state));
-        const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+        const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
         state.armed = true;
         html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
         fixture.detectChanges();
@@ -950,6 +1072,8 @@ describe('PlayComponent', () => {
         const release = new Subject<void>();
         const { fixture, html } = await startRenewal(release);
 
+        // Leaving means closing the reading panel and walking away from the chest.
+        fixture.componentInstance.finishReading();
         fixture.componentInstance.near.set(null);
         fixture.detectChanges();
         await settle();
@@ -974,7 +1098,7 @@ describe('PlayComponent', () => {
         accessUrlExpiresAt: '2000-01-01T00:00:00Z',
       };
       const fixture = await openSection('u1', adapterServing([expired]));
-      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+      const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
       fixture.detectChanges();
@@ -2191,6 +2315,91 @@ describe('PlayComponent', () => {
       expect(before).toBe('free');
     });
 
+    it('switches camera view using 1, 2, and 3 keys', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const page = fixture.componentInstance as unknown as { view(): string };
+      const toggle = toggleButton(fixture);
+      toggle.focus();
+
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(page.view()).toBe('first');
+
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '2', code: 'Digit2', bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(page.view()).toBe('third');
+
+      toggle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '3', code: 'Digit3', bubbles: true }),
+      );
+      fixture.detectChanges();
+      expect(page.view()).toBe('free');
+    });
+
+    it('does not change camera on modified number keys and still toggles effects with X', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const page = fixture.componentInstance as unknown as { view(): string };
+      const toggle = toggleButton(fixture);
+      toggle.focus();
+
+      const before = page.view();
+      for (const mod of [
+        { ctrlKey: true },
+        { altKey: true },
+        { shiftKey: true },
+        { metaKey: true },
+      ]) {
+        toggle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, ...mod }),
+        );
+      }
+      fixture.detectChanges();
+      expect(page.view()).toBe(before);
+
+      // Numpad path still works.
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { code: 'Numpad2', bubbles: true }));
+      fixture.detectChanges();
+      expect(page.view()).toBe('third');
+
+      // X still toggles effects (regression guard for the shortcut swallowing bug).
+      const world3d = (
+        fixture.componentInstance as unknown as {
+          world3d: { setEffectsEnabled: ReturnType<typeof vi.fn> };
+        }
+      ).world3d;
+      world3d.setEffectsEnabled.mockClear();
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+      fixture.detectChanges();
+      expect(world3d.setEffectsEnabled).toHaveBeenCalled();
+    });
+
+    it('includes camera option in settings dropdown', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const comp = fixture.componentInstance as unknown as {
+        settingsItems(): { id: string; label: string }[];
+      };
+      const cameraItems = comp.settingsItems().filter(item => item.id.startsWith('camera:'));
+      expect(cameraItems.length).toBe(3);
+      expect(cameraItems.some(item => item.id === 'camera:first')).toBe(true);
+    });
+
+    it('sets the camera view from the settings dropdown', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const comp = fixture.componentInstance as unknown as {
+        onSetting(item: { id: string }): void;
+        view(): string;
+        world3d: { setView: ReturnType<typeof vi.fn> };
+      };
+      comp.onSetting({ id: 'camera:first' });
+      fixture.detectChanges();
+      expect(comp.world3d.setView).toHaveBeenCalledWith('first');
+      expect(comp.view()).toBe('first');
+    });
+
     it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
       const fixture = await openAtMarket(new SpyInventoryPort());
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -2216,6 +2425,266 @@ describe('PlayComponent', () => {
 
       expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('points nextObjective to unread open annexes first (blocked) and skips fogged stretches', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const comp = fixture.componentInstance;
+
+      // In u1, the first open stretch has an unread annex (u1-a1) blocking the challenge tower (u1-a2)
+      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a1', status: 'blocked' });
+
+      // Once u1-a1 is read, the challenge tower u1-a2 becomes ready
+      TestBed.inject(RoadmapStore).markContentRead('u1-a1');
+      fixture.detectChanges();
+      expect(comp.nextObjective()).toEqual({ nodeId: 'u1-a2', status: 'ready' });
+    });
+  });
+});
+
+describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () => {
+  const GROUPS = [
+    { id: 'g-1', name: '2W1' },
+    { id: 'g-2', name: '2W2' },
+  ];
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  /**
+   * Opens the unit `u1` of the seed course for a student whose roadmap the backend filters by
+   * group: it answers only when asked with `answeredGroup`, and otherwise as the real backend does
+   * when no group was chosen (400 with the student's groups).
+   */
+  async function openUnit(
+    chosenGroup: string | null,
+    answeredGroup = 'g-2',
+  ): Promise<{ comp: HexWorldPageComponent; navigate: MockInstance<Router['navigate']> }> {
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: worldStub() }] },
+      })
+      .compileComponents();
+
+    const port = TestBed.inject(RoadmapDataPort);
+    const original = port.getRoadmap.bind(port);
+    vi.spyOn(port, 'getRoadmap').mockImplementation((id: string, groupId?: string) =>
+      groupId === answeredGroup
+        ? original(id)
+        : throwError(() => ({ status: 400, availableGroups: GROUPS })),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    // The student picked the group in the archipelago before entering the unit.
+    const store = TestBed.inject(RoadmapStore);
+    store.open(COURSE_SEED_ID);
+    if (chosenGroup) store.selectGroup(chosenGroup);
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, navigate };
+  }
+
+  it('reads the unit with the group chosen in the archipelago, so the world is found', async () => {
+    const { comp, navigate } = await openUnit('g-2');
+
+    expect(comp.missing()).toBe(false);
+    expect(comp.title()).toContain('Fundamentos');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('sends a student who reached the unit without a group to the archipelago to pick one', async () => {
+    const { navigate } = await openUnit(null);
+
+    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID], { replaceUrl: true });
+  });
+
+  describe('camera view persistence and challenge return position', () => {
+    it('initializes camera view from ThemeService and applies it when the world is ready', async () => {
+      const mockWorld = worldStub();
+      localStorage.setItem('educa_camera_view', 'first');
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld }],
+          },
+        })
+        .compileComponents();
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      const comp = fixture.componentInstance;
+
+      expect(comp.view()).toBe('first');
+
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(mockWorld['setView']).toHaveBeenCalledWith('first');
+    });
+
+    it('restores character position from sessionStorage upon returning from a challenge', async () => {
+      const mockWorld = worldStub();
+      sessionStorage.setItem(
+        `educa_return_pos:${COURSE_SEED_ID}:u1`,
+        JSON.stringify({ x: 5, z: 10, rotY: 1.2, camYaw: -0.5 }),
+      );
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld }],
+          },
+        })
+        .compileComponents();
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(mockWorld['placeCharacter']).toHaveBeenCalledWith(5, 10, 1.2, -0.5);
+      expect(sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`)).toBeNull();
+    });
+
+    it('saves character pose to sessionStorage before opening a real challenge', async () => {
+      const mockWorld = worldStub();
+      mockWorld['characterPose'].mockReturnValue({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld }],
+          },
+        })
+        .compileComponents();
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      const comp = fixture.componentInstance;
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      vi.spyOn(attempts, 'open').mockImplementation(() => undefined);
+
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
+
+      comp.openChallenge(tower, true);
+
+      const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
+      expect(raw).not.toBeNull();
+      expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
     });
   });
 });

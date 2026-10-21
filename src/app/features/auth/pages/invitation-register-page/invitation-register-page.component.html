@@ -1,4 +1,4 @@
-<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()" [maxWidth]="560">
+<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()">
   <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
     <div class="field">
       <generic-input
@@ -115,39 +115,18 @@
       }
     </fieldset>
 
-    <generic-checkbox
-      [label]="'invitation.register.acceptTerms' | t"
+    <app-terms-acceptance
+      role="STUDENT"
       [checked]="form.controls.acceptTerms.value"
       (checkedChange)="form.controls.acceptTerms.setValue($event)"
-      (focusout)="form.controls.acceptTerms.markAsTouched()"
+      (checkboxBlur)="form.controls.acceptTerms.markAsTouched()"
+      (versionResolved)="termsVersion.set($event)"
       [error]="
         form.controls.acceptTerms.invalid && form.controls.acceptTerms.touched
           ? ('invitation.register.termsRequired' | t)
           : ''
       "
     />
-    <button
-      type="button"
-      genericButton
-      variant="link"
-      size="sm"
-      class="terms-link"
-      (click)="showTerms.set(!showTerms())"
-    >
-      {{ 'invitation.register.viewTerms' | t }}
-      @if (terms(); as currentTerms) {
-        {{ 'invitation.register.termsVersion' | t: { version: currentTerms.version } }}
-      }
-    </button>
-    @if (showTerms()) {
-      <div class="terms-box">
-        @if (terms(); as currentTerms) {
-          <p class="terms-text">{{ currentTerms.texto }}</p>
-        } @else {
-          {{ 'invitation.register.termsLoadFailed' | t }}
-        }
-      </div>
-    }
 
     @if (errorMessage()) {
       <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>

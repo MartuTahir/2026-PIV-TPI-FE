@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.title-row h2 {
+  margin: 0;
+}
+
+.intro {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.loading,
+.dimensions,
+.feedback {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.balance {
+  margin: 0;
+  font-weight: 600;
+  color: var(--tpi-warning);
+}
+
+.balance-ok {
+  color: var(--tpi-success);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}

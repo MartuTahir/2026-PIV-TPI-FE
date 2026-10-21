@@ -31,8 +31,8 @@ const SELF_ACTIVATING =
  * control's own action, so it never buys by surprise.
  *
  * Presentational component: the container owns the order request, decides when
- * the purchase is processing or blocked, translates failures into `errorMessage` and
- * renders it only while the dialog is open (the `Enter` shortcut listens on the document).
+ * the purchase is processing or blocked. Failure details stay in the dialog
+ * so the student can read the reason before retrying.
  */
 @Component({
   selector: 'app-offer-purchase',
@@ -40,6 +40,11 @@ const SELF_ACTIVATING =
   imports: [GenericButtonStyle, GenericCallout, KeyHintComponent, PurchaseButtonComponent, TPipe],
   host: { '(document:keydown.enter)': 'onEnter($event)' },
   template: `
+    @if (errorMessage()) {
+      <generic-callout tone="danger" [title]="'marketplace.shop.purchaseFailedTitle' | t">
+        {{ errorMessage() }}
+      </generic-callout>
+    }
     @if (outcome()) {
       <div class="actions">
         <button
@@ -56,12 +61,6 @@ const SELF_ACTIVATING =
         </button>
       </div>
     } @else {
-      @if (errorMessage(); as message) {
-        <generic-callout tone="danger" [title]="'marketplace.shop.purchaseFailedTitle' | t">
-          <p>{{ message }}</p>
-        </generic-callout>
-      }
-
       <div class="actions">
         <button
           genericButton
@@ -98,14 +97,14 @@ export class OfferPurchaseComponent {
   /** Blocks the purchase for other reasons (e.g. unavailable offer, another purchase running). */
   readonly disabled = input(false);
 
-  /** Student-facing reason of the last failed attempt, if any. */
-  readonly errorMessage = input<string | null>(null);
-
   /** Price in coins, shown on the confirm action. */
   readonly price = input<number | null>(null);
 
   /** Result of the finished order: switches the actions to the single "Listo" button. */
   readonly outcome = input<PurchaseOutcome | null>(null);
+
+  /** Reason a purchase request failed, shown in the confirmation dialog for retry. */
+  readonly errorMessage = input<string | null>(null);
 
   /** Emitted when the student confirms the purchase. */
   readonly purchase = output<void>();

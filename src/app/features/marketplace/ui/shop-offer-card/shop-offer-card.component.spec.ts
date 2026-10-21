@@ -1,0 +1,196 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { CatalogOfferView } from '../catalog-offer/catalog-offer-view';
+import { toShopOffer } from '../catalog-offer/shop-offer-view';
+import { ShopOfferCardComponent } from './shop-offer-card.component';
+
+const OFFER: MarketplaceOffer = {
+  id: 1,
+  courseId: 'COURSE_PROG4_2026',
+  templateId: 'tpl-shield-base',
+  itemType: 'SHIELD',
+  name: 'Escudo protector',
+  coinPrice: 350,
+  limitedStock: true,
+  availableStock: 4,
+  active: true,
+  status: 'ACTIVE',
+};
+
+const i18n = spanishI18n();
+const VIEW: CatalogOfferView = toShopOffer(i18n, OFFER, undefined).view;
+const UNLIMITED: CatalogOfferView = { ...VIEW, stock: { text: '', urgent: false } };
+
+describe('ShopOfferCardComponent', () => {
+  let fixture: ComponentFixture<ShopOfferCardComponent>;
+
+  function render(inputs: Record<string, unknown> = {}, offer = VIEW): HTMLElement {
+    fixture = TestBed.createComponent(ShopOfferCardComponent);
+    fixture.componentRef.setInput('offer', offer);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function buyButton(root: HTMLElement): HTMLButtonElement {
+    return root.querySelector<HTMLButtonElement>('.tpi-offer-cta button')!;
+  }
+
+  function notes(root: HTMLElement): string {
+    return root.querySelector('.notes')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      imports: [ShopOfferCardComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents(),
+  );
+
+  describe('buy button', () => {
+    it('is enabled and named after the offer when the coins reach', () => {
+      const button = buyButton(render({ compact: true }));
+
+      expect(button.textContent?.trim()).toBe('Comprar');
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute('aria-label')).toBe('Comprar Escudo protector');
+    });
+
+    it('tells the parent to buy', () => {
+      const bought = vi.fn();
+      const root = render({ compact: true });
+      fixture.componentInstance.buy.subscribe(bought);
+
+      buyButton(root).click();
+
+      expect(bought).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays in place, disabled, with the coins missing as the reason', () => {
+      const root = render({ compact: true, lack: 50 });
+
+      expect(buyButton(root).disabled).toBe(true);
+      expect(buyButton(root).getAttribute('aria-label')).toBe(
+        'Comprar Escudo protector, te faltan 50 monedas',
+      );
+      expect(notes(root)).toContain('Te faltan 50 monedas');
+    });
+
+    it('says "Te falta 1 moneda" in singular', () => {
+      expect(notes(render({ compact: true, lack: 1 }))).toContain('Te falta 1 moneda');
+    });
+
+    it('does not buy while disabled', () => {
+      const bought = vi.fn();
+      const root = render({ compact: true, lack: 50 });
+      fixture.componentInstance.buy.subscribe(bought);
+
+      buyButton(root).click();
+
+      expect(bought).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['soldOut', 'Agotada'],
+      ['unavailable', 'No disponible'],
+      ['courseClosed', 'Curso cerrado'],
+    ])('is a disabled "%s" label that never buys, whatever the coins say', (input, label) => {
+      const bought = vi.fn();
+      const root = render({ compact: true, lack: 50, [input]: true });
+      fixture.componentInstance.buy.subscribe(bought);
+
+      buyButton(root).click();
+
+      expect(buyButton(root).textContent?.trim()).toBe(label);
+      expect(buyButton(root).disabled).toBe(true);
+      expect(notes(root)).not.toContain('Te faltan');
+      expect(bought).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('notes', () => {
+    it('shows the stock when it is limited', () => {
+      expect(notes(render({ compact: true }))).toBe('4 disponibles');
+    });
+
+    it('hides the stock line when its text is empty (unlimited)', () => {
+      const root = render({ compact: true }, UNLIMITED);
+
+      expect(root.querySelector('.notes .info')).toBeNull();
+      expect(root.querySelector('.notes')).not.toBeNull();
+    });
+
+    it('falls back to the publication expiry when the stock says nothing', () => {
+      const root = render(
+        { compact: true },
+        { ...UNLIMITED, publicationExpiry: 'Disponible hasta 30/11/2026' },
+      );
+
+      expect(notes(root)).toBe('Disponible hasta 30/11/2026');
+    });
+
+    it('shows the deal deadline only within 24 hours, in place of the stock', () => {
+      const soon = render({ compact: true, discount: { was: 500, endsInHours: 24 } });
+      expect(notes(soon)).toBe('Termina en 24 h');
+
+      const later = render({ compact: true, discount: { was: 500, endsInHours: 25 } });
+      expect(notes(later)).toBe('4 disponibles');
+    });
+
+    it('shows the deadline and the coins missing together', () => {
+      const root = render({ compact: true, lack: 50, discount: { was: 500, endsInHours: 3 } });
+
+      expect(notes(root)).toBe('Termina en 3 h Te faltan 50 monedas');
+    });
+  });
+
+  describe('discount', () => {
+    it('is absent by default: no badge, no old price', () => {
+      const root = render({ compact: true });
+
+      expect(root.querySelector('.art-deal')).toBeNull();
+      expect(root.querySelector('del')).toBeNull();
+    });
+
+    it('labels the art corner and strikes the old price', () => {
+      const root = render({ compact: true, discount: { was: 700, endsInHours: 48 } });
+
+      expect(root.querySelector('.art-deal')?.textContent?.trim()).toBe('-50%');
+      expect(root.querySelector('del')?.textContent?.trim()).toBe('700');
+    });
+  });
+
+  describe('views', () => {
+    it('reads the type as screen-reader text in the compact card, with no chip', () => {
+      const root = render({ compact: true });
+
+      expect(root.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Escudo');
+      expect(root.querySelector('.tpi-offer-meta')).toBeNull();
+      expect(root.querySelector('.is-compact')).not.toBeNull();
+    });
+
+    it('shows the type chip and its own coins-missing line when not compact', () => {
+      const root = render({ lack: 50 });
+
+      expect(root.querySelector('.tpi-offer-meta')?.textContent?.trim()).toBe('Escudo');
+      expect(root.querySelector('p.lack')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Te faltan 50 monedas',
+      );
+      expect(root.querySelector('.is-compact')).toBeNull();
+    });
+
+    it('draws a row in the list view even when compact is asked', () => {
+      const root = render({ view: 'list', compact: true });
+
+      expect(root.querySelector('.is-row')).not.toBeNull();
+      expect(root.querySelector('.is-compact')).toBeNull();
+      expect(root.querySelector('.tpi-offer-meta')).not.toBeNull();
+    });
+  });
+});

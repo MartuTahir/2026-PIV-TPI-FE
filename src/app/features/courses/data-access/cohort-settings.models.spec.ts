@@ -45,7 +45,7 @@ describe('cohort settings helpers', () => {
       displayName: 'Comisión 1',
       description: 'Martes',
       shortDescription: 'Martes',
-      longDescription: 'Martes',
+      longDescription: '',
       generalLinks: [],
       color: '#3A86FF',
       modality: 'HYBRID',
@@ -61,6 +61,20 @@ describe('cohort settings helpers', () => {
       registrationAlertDays: 7,
       gitOrganization: 'utn-frc-piv-2026',
     });
+  });
+
+  it('never fills an empty long description with the short one', () => {
+    const settings = readCohortSettings({ description: 'Corta', shortDescription: 'Corta' });
+
+    expect(settings.shortDescription).toBe('Corta');
+    expect(settings.longDescription).toBe('');
+  });
+
+  it('reads the legacy description as the short one only when no new key exists', () => {
+    const settings = readCohortSettings({ description: 'Larga vieja', longDescription: 'Larga' });
+
+    expect(settings.shortDescription).toBe('');
+    expect(settings.longDescription).toBe('Larga');
   });
 
   it('reads snake_case wire keys and comma-separated tags from backend', () => {
@@ -86,7 +100,7 @@ describe('cohort settings helpers', () => {
       displayName: 'Comisión Noche',
       description: 'Cursada intensiva',
       shortDescription: 'Cursada intensiva',
-      longDescription: 'Cursada intensiva',
+      longDescription: '',
       generalLinks: [],
       color: '#FF5733',
       modality: 'VIRTUAL',

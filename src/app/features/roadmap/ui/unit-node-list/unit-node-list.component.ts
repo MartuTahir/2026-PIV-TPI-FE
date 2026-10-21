@@ -1,11 +1,35 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
+
+function formatUnlockDate(availableAt: string, locale: string): { date: string; time: string } {
+  if (!availableAt) return { date: '', time: '' };
+  if (availableAt.includes(' ') && !availableAt.includes('T')) {
+    const parts = availableAt.split(' ');
+    return { date: parts[0], time: parts.slice(1).join(' ') };
+  }
+  const timestamp = Date.parse(availableAt);
+  if (!isNaN(timestamp)) {
+    const d = new Date(timestamp);
+    const date = new Intl.DateTimeFormat(locale, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(d);
+    const time = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+    return { date, time };
+  }
+  return { date: availableAt, time: '' };
+}
 
 type StatusTone = 'green' | 'neutral' | 'gold';
 
@@ -33,12 +57,12 @@ interface NodeRow {
 @Component({
   selector: 'app-unit-node-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GenericBadge, TPipe],
+  imports: [RouterLink, GenericBadge, GenericIcon, TPipe],
   styles: `
     .node-list {
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -72,7 +96,10 @@ interface NodeRow {
       display: flex;
       flex-grow: 1;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: var(--space-1);
+      /* Long titles (file names) must wrap inside the row instead of overflowing the panel */
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
     .node-title {
       font-size: 0.875rem;
@@ -81,6 +108,15 @@ interface NodeRow {
     .node-meta {
       font-size: 0.75rem;
       color: var(--text-muted);
+    }
+    /* Text cue for the current node: its border alone matches hover and focus. */
+    .node-here {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-primary);
     }
     .node-reason {
       font-size: 0.75rem;
@@ -113,6 +149,12 @@ interface NodeRow {
               <span class="node-main">
                 <span class="node-title">{{ row.title }}</span>
                 <span class="node-meta">{{ row.meta }}</span>
+                @if (row.selected) {
+                  <span class="node-here">
+                    <generic-icon name="map" [size]="12" />
+                    {{ 'unitNodeList.here' | t }}
+                  </span>
+                }
               </span>
               <generic-badge [tone]="row.statusTone" size="sm">{{ row.statusLabel }}</generic-badge>
             </a>
@@ -169,7 +211,17 @@ export class UnitNodeListComponent {
             position,
           }),
           meta: '',
-          reason: this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']),
+          reason: ((): string => {
+            if (node.blockReason === 'date_restricted' && node.availableAt) {
+              const { date } = formatUnlockDate(node.availableAt, this.i18n.locale());
+              return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
+            }
+            if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
+              const { date, time } = formatUnlockDate(node.availableAt, this.i18n.locale());
+              return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
+            }
+            return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);
+          })(),
           statusLabel: this.i18n.t('unitNodeList.locked'),
           statusTone: 'gold',
           selected: false,

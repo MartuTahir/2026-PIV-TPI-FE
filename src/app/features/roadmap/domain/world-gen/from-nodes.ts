@@ -40,9 +40,21 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
 }
 
 /**
+ * Prefix of the id of the stretch that holds the chests of a unit without challenges. It starts
+ * with `__` like the start and end stretches: the engine keeps those always open and never treats
+ * them as towers, and the generator draws their road and chests but no tower.
+ */
+export const CONTENT_STRETCH_PREFIX = '__content_';
+
+/** Whether a module is the tower-less stretch of a unit without challenges. */
+export function isContentStretch(moduleId: string): boolean {
+  return moduleId.startsWith(CONTENT_STRETCH_PREFIX);
+}
+
+/**
  * A section of nodes as the world draws it: every challenge is a tower, and the contents before
  * it (in the section's order) are its chests. Contents after the last challenge go with the last
- * tower; a section without challenges gets a single "Contenido de la unidad" tower. Towers and
+ * tower; a section without challenges gets a single stretch with its chests and no tower. Towers and
  * chests keep the node ids, so the student's progress is saved per node. `milestone` nodes (the
  * section's non-evaluated opening marker, e.g. "Fundamentos") get no chest at all: they have no
  * material to read and the backend's `/read` only accepts CONTENT nodes — a chest for one would
@@ -70,7 +82,14 @@ export function worldSectionOf(section: Section): WorldSection {
     if (last) last.attachments.push(...pending);
     else
       modules.push(
-        tower(`${section.id}-contenido`, 'Contenido de la unidad', '', 0, pending, 'generic_book'),
+        tower(
+          `${CONTENT_STRETCH_PREFIX}${section.id}`,
+          'Contenido de la unidad',
+          '',
+          0,
+          pending,
+          'generic_book',
+        ),
       );
   }
   return {

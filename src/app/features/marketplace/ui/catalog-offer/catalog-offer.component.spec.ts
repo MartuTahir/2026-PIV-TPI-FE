@@ -18,7 +18,6 @@ const OFFER: CourseCatalogManageOffer = {
   totalStock: 10,
   availableStock: 4,
   unitsSold: 6,
-  itemValidityDays: 7,
   active: true,
   configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
   effectSummary: 'Absorbe un fallo.',
@@ -69,7 +68,6 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('350');
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
-      expect(text).toContain('Vence a los 7 días');
       expect(text).toContain('Activa');
       expect(root.querySelector('generic-item-icon')).not.toBeNull();
     });
@@ -120,22 +118,14 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('350');
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
-      expect(text).toContain('Vence a los 7 días');
       expect(text).toContain('Pausar');
     });
 
-    it('leaves the validity line out when the offer does not expire', () => {
-      fixture = TestBed.createComponent(CatalogOfferComponent);
-      fixture.componentRef.setInput(
-        'offer',
-        toCatalogOfferView(i18n, { ...OFFER, itemValidityDays: undefined }, 'ACTIVE'),
-      );
-      fixture.componentRef.setInput('view', 'list');
-      fixture.detectChanges();
+    it('draws no expiry row in the management row', () => {
+      const root = render('ACTIVE', { view: 'list' });
 
-      const row = fixture.nativeElement as HTMLElement;
-      expect(row.querySelectorAll('.row dd').length).toBe(3);
-      expect(row.querySelector('.row .validity')).toBeNull();
+      expect(root.querySelectorAll('.row dd').length).toBe(3);
+      expect(root.querySelector('.row .validity')).toBeNull();
     });
   });
 
@@ -177,6 +167,28 @@ describe('CatalogOfferComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it('shows the publication expiry in the shop row when the offer has one', () => {
+      const expiring = toShopOffer(
+        i18n,
+        {
+          id: 8,
+          courseId: 'C1',
+          templateId: 'shield',
+          itemType: 'SHIELD',
+          name: 'Escudo Arcano',
+          coinPrice: 350,
+          limitedStock: false,
+          configuration: { charges: 2, effectSummary: 'Absorbe un fallo.' },
+          publicationExpiresAt: '2026-11-30T23:59:59Z',
+        },
+        1000,
+      );
+
+      const text = renderShop('list', expiring).textContent ?? '';
+
+      expect(text).toContain('Disponible hasta 30/11/2026');
+    });
+
     for (const view of ['cards', 'list'] as const) {
       describe(`in the ${view} view`, () => {
         it('shows the type, name, effect, price and stock, and no professor facts', () => {
@@ -191,7 +203,6 @@ describe('CatalogOfferComponent', () => {
           expect(text).not.toContain('vendidas');
           expect(text).not.toContain('Activa');
           expect(text).not.toContain('Pausada');
-          expect(text).not.toContain('Vence');
         });
 
         it('buys through "Comprar", named after its offer, and emits the offer id', () => {

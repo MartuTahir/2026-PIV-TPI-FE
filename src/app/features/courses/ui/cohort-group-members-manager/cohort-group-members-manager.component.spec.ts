@@ -106,22 +106,25 @@ describe('CohortGroupMembersManagerComponent', () => {
     });
   });
 
-  it('separates current members from available students', () => {
+  it('separates current members from active available students only', () => {
     expect(component.memberOptions().map(option => option.value)).toEqual(['member-1']);
-    expect(component.candidateOptions().map(option => option.value)).toEqual([
-      'candidate-1',
-      'pending-1',
-    ]);
-    expect(component.candidateOptions()[1].disabled).toBe(true);
+    expect(component.candidateOptions().map(option => option.value)).toEqual(['candidate-1']);
+    expect(component.candidateOptions()[0].disabled).toBe(false);
   });
 
-  it('shows nested participant details without exposing the technical enrollment status', () => {
+  it('shows nested participant details with group information or sin grupo', () => {
     fixture.componentRef.setInput('participants', [
       {
         id: 'candidate-2',
         user: { firstNames: 'Cora', lastNames: 'River', email: 'cora@example.com' },
         status: 'VALIDATED',
         groups: [],
+      },
+      {
+        id: 'candidate-3',
+        user: { firstNames: 'Lucas', lastNames: 'Casamayor', email: 'lucas@example.com' },
+        status: 'ACTIVE',
+        groups: [{ id: 'group-2', courseCohortId: 'cohort-1', name: 'Grupo 2' }],
       },
     ]);
     fixture.detectChanges();
@@ -130,17 +133,22 @@ describe('CohortGroupMembersManagerComponent', () => {
       {
         value: 'candidate-2',
         label: 'Cora River',
-        description: 'cora@example.com',
+        description: 'cora@example.com • Sin grupo',
+        disabled: false,
+      },
+      {
+        value: 'candidate-3',
+        label: 'Lucas Casamayor',
+        description: 'lucas@example.com • Grupo 2',
         disabled: false,
       },
     ]);
   });
 
-  it('keeps multiple selected candidates', () => {
+  it('keeps selected candidate', () => {
     component.toggleCandidate('candidate-1', true);
-    component.toggleCandidate('pending-1', true);
 
-    expect(component.selectedCandidateIds()).toEqual(new Set(['candidate-1', 'pending-1']));
+    expect(component.selectedCandidateIds()).toEqual(new Set(['candidate-1']));
   });
 
   it('emits all selected enrollment ids for add and remove actions', () => {
@@ -149,31 +157,24 @@ describe('CohortGroupMembersManagerComponent', () => {
     component.addParticipants.subscribe(added);
     component.removeParticipants.subscribe(removed);
 
-    component.selectedCandidateIds.set(new Set(['candidate-1', 'pending-1']));
+    component.selectedCandidateIds.set(new Set(['candidate-1']));
     component.addSelected();
     component.selectedMemberIds.set(new Set(['member-1']));
     component.removeSelected();
 
     expect(added).toHaveBeenCalledTimes(1);
-    expect(added).toHaveBeenCalledWith(['candidate-1', 'pending-1']);
+    expect(added).toHaveBeenCalledWith(['candidate-1']);
     expect(removed).toHaveBeenCalledTimes(1);
     expect(removed).toHaveBeenCalledWith(['member-1']);
   });
 
-  it('emits selected enrollment ids and target group when moving members', () => {
-    const moved =
-      vi.fn<(request: { participantIds: readonly string[]; cohortGroupId: string }) => void>();
-    component.moveParticipants.subscribe(moved);
+  it('emits search query when user types or clears', () => {
+    const searchEmitted: string[] = [];
+    component.searchChange.subscribe(term => searchEmitted.push(term));
 
-    component.selectedMemberIds.set(new Set(['member-1']));
-    component.selectedMoveGroupId.set('group-2');
-    component.moveSelected();
+    component.onSearchInput('Grace');
+    component.clearSearch();
 
-    expect(component.movableGroupOptions()).toEqual([{ value: 'group-2', label: 'Grupo 2' }]);
-    expect(moved).toHaveBeenCalledTimes(1);
-    expect(moved).toHaveBeenCalledWith({
-      participantIds: ['member-1'],
-      cohortGroupId: 'group-2',
-    });
+    expect(searchEmitted).toEqual(['Grace', '']);
   });
 });

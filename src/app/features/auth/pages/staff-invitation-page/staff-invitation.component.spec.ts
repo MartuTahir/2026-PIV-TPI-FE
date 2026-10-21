@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
@@ -6,14 +7,44 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
+import { TermsService } from '../../data-access/terms.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
+
+const CURRENT_TERMS: TermsOfServiceDocument = {
+  versionCode: '2026-1',
+  effectiveFrom: '2026-01-01T00:00:00Z',
+  enforcementDate: null,
+  changeSummary: 'Resumen de cambios.',
+  sections: {
+    STUDENT: 'Texto vigente para estudiantes.',
+    PROFESSOR: 'Texto vigente para profesores.',
+    GESTOR: 'Texto vigente para gestores.',
+    ADMIN: 'Texto vigente para administradores.',
+  },
+  upcoming: null,
+};
+
+function stubTermsService(
+  doc: TermsOfServiceDocument | undefined = CURRENT_TERMS,
+  error: unknown = undefined,
+): TermsService {
+  const resource = {
+    value: (): TermsOfServiceDocument | undefined => doc,
+    isLoading: (): boolean => false,
+    error: (): unknown => error,
+  };
+  return {
+    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
+      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+  } as unknown as TermsService;
+}
 
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { replaceState: ReturnType<typeof vi.fn> };
-  let loadTerms: ReturnType<typeof vi.fn>;
   let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
@@ -22,9 +53,12 @@ describe('StaffInvitationComponent', () => {
     resendOtp: ReturnType<typeof vi.fn>;
   };
 
-  function create(fragment = 'token=private-token'): void {
+  function create(
+    fragment = 'token=private-token',
+    terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
+    termsError: unknown = undefined,
+  ): void {
     location = { replaceState: vi.fn() };
-    loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
@@ -51,8 +85,9 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { terms: loadTerms, adoptSession },
+          useValue: { adoptSession },
         },
+        { provide: TermsService, useValue: stubTermsService(terms, termsError) },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
@@ -72,16 +107,12 @@ describe('StaffInvitationComponent', () => {
     create();
     expect(location.replaceState).toHaveBeenCalledWith('/staff-invitation');
     expect(api.peek).not.toHaveBeenCalled();
-    expect(loadTerms).not.toHaveBeenCalled();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'no validamos el enlace al abrirlo',
     );
 
     continueFromLink();
     expect(api.peek).toHaveBeenCalledWith('private-token');
-    expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
-      loadTerms.mock.invocationCallOrder[0],
-    );
     expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
       api.peek.mock.invocationCallOrder[0],
     );
@@ -91,20 +122,18 @@ describe('StaffInvitationComponent', () => {
 
   it('shows the current terms text next to the acceptance checkbox', () => {
     create();
-    loadTerms.mockReturnValue(of({ version: '2026-1', texto: 'Texto de los términos vigentes' }));
     continueFromLink();
     const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Términos y condiciones (versión 2026-1)');
-    expect(text).toContain('Texto de los términos vigentes');
+    expect(text).toContain('Resumen de cambios.');
+    expect(text).toContain('Ver términos vigentes (2026-1)');
   });
 
   it('shows an error instead of the terms when they cannot be loaded', () => {
-    create();
-    loadTerms.mockReturnValue(throwError(() => new Error('down')));
+    create('token=private-token', undefined, new Error('down'));
     continueFromLink();
     const text = (fixture.nativeElement as HTMLElement).textContent;
     expect(text).toContain('No pudimos cargar los términos vigentes');
-    expect(text).not.toContain('Términos y condiciones (versión');
+    expect(text).not.toContain('Resumen de cambios.');
   });
 
   it('submits the accepted identity fields without requesting an email', () => {
@@ -219,7 +248,6 @@ describe('StaffInvitationComponent', () => {
 
   it('uses the same invalid-link message when peek fails', () => {
     location = { replaceState: vi.fn() };
-    loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
     api = {
       peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),
@@ -236,10 +264,8 @@ describe('StaffInvitationComponent', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { fragment: 'token=bad', queryParamMap: convertToParamMap({}) } },
         },
-        {
-          provide: AuthService,
-          useValue: { terms: loadTerms },
-        },
+        { provide: AuthService, useValue: {} },
+        { provide: TermsService, useValue: stubTermsService() },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
@@ -303,5 +329,28 @@ describe('StaffInvitationComponent', () => {
     expect(text).toContain('Ingresá tu nombre.');
     expect(text).toContain('Ingresá tu apellido.');
     expect(text).toContain('Repetí la contraseña.');
+  });
+  it('matches and trims outer password spaces before staff registration', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void; hasError(error: string): boolean };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: '  StrongPassword42  ',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    expect(component.form.hasError('mismatch')).toBe(false);
+    component.submitRegistration();
+    expect(api.register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        password: 'StrongPassword42',
+        passwordConfirmation: 'StrongPassword42',
+      }),
+    );
   });
 });

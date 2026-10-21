@@ -2,8 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -19,10 +22,19 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
+import { CHAT_MESSAGE_MAX_LENGTH } from '../../data-access/chat.models';
+import type { PresenceStatus } from '../../data-access/presence.models';
 import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
+import {
+  ChatReplyBarComponent,
+  ChatReplyBarTarget,
+} from '../chat-reply-bar/chat-reply-bar.component';
+import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
+import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
 
 /**
  * Presentational view of a direct student-teacher conversation (HU3/4 T07/T08).
@@ -41,25 +53,41 @@ import {
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
+    ChatReplyBarComponent,
+    ChatMuteToggleComponent,
+    PresenceDotComponent,
     TPipe,
   ],
   template: `
     <section class="conversation">
       <header class="conversation__header">
         <h2 class="conversation__title">{{ title() }}</h2>
+        <app-presence-dot [status]="peerPresence()" [showLabel]="true" />
+        <app-chat-mute-toggle
+          class="conversation__mute"
+          [muted]="muted()"
+          [busy]="muteBusy()"
+          (mutedChange)="mutedChange.emit($event)"
+        />
       </header>
 
       @if (isLoading()) {
         <generic-spinner [label]="'chat.teacherDirect.loadingConversation' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" [title]="'chat.teacherDirect.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
           <p>{{ message }}</p>
           <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
             {{ 'chat.teacherDirect.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else {
-        <div class="conversation__feed" role="log" aria-live="polite" aria-relevant="additions">
+        <div
+          #feed
+          class="conversation__feed"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+        >
           @if (messages().length === 0) {
             <generic-empty-state
               [title]="'chat.teacherDirect.emptyTitle' | t"
@@ -71,28 +99,46 @@ import {
                 [message]="message"
                 [institutional]="institutional()"
                 (appeal)="appeal.emit(message)"
+                (reply)="reply.emit(message)"
               />
             }
           }
         </div>
 
         @if (readOnly()) {
-          <generic-callout tone="gold" [title]="'chat.teacherDirect.readOnlyTitle' | t">
+          <generic-callout tone="warning" [title]="'chat.teacherDirect.readOnlyTitle' | t">
             <p>{{ 'chat.teacherDirect.readOnlyNotice' | t }}</p>
           </generic-callout>
         }
 
         @if (sendError(); as message) {
-          <generic-callout tone="red" [title]="'chat.teacherDirect.errorTitle' | t">
+          <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
         }
 
-        <form #composer class="conversation__composer" (submit)="$event.preventDefault(); submit()">
+        @if (replyingTo(); as target) {
+          <app-chat-reply-bar
+            [authorName]="target.authorName"
+            [text]="target.text"
+            (dismiss)="replyCancel.emit()"
+          />
+        }
+
+        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <ng-content select="[chatComposerTop]" />
+
+        <form
+          #composer
+          class="conversation__composer"
+          (submit)="$event.preventDefault(); submit()"
+          (keydown)="cancelReplyOnEscape($event)"
+        >
           <generic-input
             [label]="'chat.teacherDirect.inputLabel' | t"
             [placeholder]="'chat.teacherDirect.placeholder' | t"
             [disabled]="readOnly() || sending()"
+            [maxlength]="messageMaxLength"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -109,6 +155,7 @@ import {
       flex: 1 1 auto;
       flex-direction: column;
       width: 100%;
+      min-width: 0;
       min-height: 100%;
       padding: 0.75rem 1rem 1rem;
     }
@@ -124,12 +171,23 @@ import {
 
     .conversation__header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 0.75rem;
     }
 
+    /* The mute control sits at the end of the header, after the peer name. */
+    .conversation__mute {
+      margin-inline-start: auto;
+    }
+
+    /* The presence state sits next to the title, and inside the chat panel this
+       header is narrow: let the name wrap (even an unbroken one) instead of
+       pushing the state out of the row. */
     .conversation__title {
       margin: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .conversation__feed {
@@ -137,7 +195,9 @@ import {
       flex: 1 1 auto;
       align-content: start;
       gap: 0.75rem;
+      min-width: 0;
       min-height: 16rem;
+      overflow-x: hidden;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -151,11 +211,49 @@ import {
       gap: 0.75rem;
       align-items: end;
     }
+
+    /* Inside the chat panel: fill the panel instead of asking for the viewport height. */
+    :host(.conversation-compact) {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: var(--space-2) var(--space-3) var(--space-3);
+    }
+
+    :host(.conversation-compact) .conversation {
+      flex: 1 1 0;
+      min-height: 0;
+      gap: var(--space-2);
+    }
+
+    :host(.conversation-compact) .conversation__title {
+      font-family: var(--font-ui);
+      font-size: var(--fs-title-3);
+    }
+
+    :host(.conversation-compact) .conversation__feed {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      padding: var(--space-1);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
   `,
+  host: { '[class.conversation-compact]': 'compact' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DirectConversationViewComponent {
+  /** True when the full-page views are hosted in the chat panel (see `CHAT_COMPACT_LAYOUT`). */
+  protected readonly compact = inject(CHAT_COMPACT_LAYOUT);
+
   readonly title = input('Chat');
+  /**
+   * Presence of the person on the other side (HU3/18 T07). `UNKNOWN` — the
+   * default — renders no indicator, because it means the presence could not be
+   * determined and not that the person is away.
+   */
+  readonly peerPresence = input<PresenceStatus>('UNKNOWN');
   readonly messages = input.required<readonly CourseChannelMessage[]>();
   readonly institutional = input(false);
   readonly readOnly = input(false);
@@ -163,17 +261,58 @@ export class DirectConversationViewComponent {
   readonly isLoading = input(false);
   readonly loadError = input<string | null>(null);
   readonly sendError = input<string | null>(null);
+  /** Whether the person silenced this conversation (HU3/17). */
+  readonly muted = input(false);
+  /** True while a mute change is in flight. */
+  readonly muteBusy = input(false);
+  /** Who the next message answers (HU3/22); null when it answers nothing. */
+  readonly replyingTo = input<ChatReplyBarTarget | null>(null);
 
   readonly send = output<string>();
   readonly appeal = output<CourseChannelMessage>();
+  /** The person picked "Responder" in this message. */
+  readonly reply = output<CourseChannelMessage>();
+  /** The person gave the reply up. */
+  readonly replyCancel = output<void>();
   readonly retry = output<void>();
+  /** Mute state the person asked for. */
+  readonly mutedChange = output<boolean>();
 
   readonly draft = signal('');
 
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
+  private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');
+  private readonly injector = inject(Injector);
   private hasAutoFocused = false;
 
   constructor() {
+    // A reply starts from the menu of a message: the text field takes the focus, so it can be written.
+    effect(() => {
+      if (this.replyingTo() !== null) {
+        afterNextRender(
+          () =>
+            this.composer()?.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus(),
+          { injector: this.injector },
+        );
+      }
+    });
+
+    // A chat opens on its newest message and follows new ones: the feed scrolls on its own
+    // inside the panel, so after every change of the messages it is moved to its end.
+    effect(() => {
+      this.messages();
+      const feed = this.feed();
+      if (feed === undefined) {
+        return;
+      }
+      afterNextRender(
+        () => {
+          feed.nativeElement.scrollTop = feed.nativeElement.scrollHeight;
+        },
+        { injector: this.injector },
+      );
+    });
+
     effect(() => {
       const host = this.composer();
       if (host !== undefined && !this.readOnly() && !this.hasAutoFocused) {
@@ -183,13 +322,30 @@ export class DirectConversationViewComponent {
     });
   }
 
-  readonly canSend = computed(
-    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
-  );
+  readonly messageMaxLength = CHAT_MESSAGE_MAX_LENGTH;
+
+  readonly canSend = computed(() => {
+    const trimmed = this.draft().trim();
+    return (
+      Boolean(trimmed) &&
+      trimmed.length <= CHAT_MESSAGE_MAX_LENGTH &&
+      !this.readOnly() &&
+      !this.sending()
+    );
+  });
+
+  /** Escape in the text field gives the reply up, without closing what hosts the chat. */
+  protected cancelReplyOnEscape(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.replyingTo() !== null) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.replyCancel.emit();
+    }
+  }
 
   submit(): void {
     const text = this.draft().trim();
-    if (!text || this.readOnly() || this.sending()) {
+    if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
     this.send.emit(text);

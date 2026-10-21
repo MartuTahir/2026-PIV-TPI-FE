@@ -31,6 +31,7 @@ const SECTION: SectionResponse = {
 class FacadeStub {
   readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
   readonly canWrite = signal(true);
+  readonly isStudent = signal(false);
 }
 
 class SectionsServiceStub {
@@ -66,16 +67,18 @@ describe('CohortSectionDetailPageComponent', () => {
   let component: CohortSectionDetailPageComponent;
   let compiled: HTMLElement;
   let service: SectionsServiceStub;
+  let facade: FacadeStub;
 
   beforeEach(async () => {
     service = new SectionsServiceStub();
+    facade = new FacadeStub();
     await TestBed.configureTestingModule({
       imports: [CohortSectionDetailPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
-        { provide: CohortContextFacade, useValue: new FacadeStub() },
+        { provide: CohortContextFacade, useValue: facade },
         provideRoadmapEditorTesting(),
       ],
     }).compileComponents();
@@ -94,6 +97,20 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(compiled.textContent).not.toContain('Actividades activas');
     expect(compiled.textContent).not.toContain('Visibilidad');
     expect(compiled.textContent).toContain('Añadir contenido');
+  });
+
+  it('shows the visibility badge to the teaching staff', () => {
+    expect(compiled.querySelector('.detail-header generic-badge')?.textContent).toContain(
+      'Visible',
+    );
+  });
+
+  it('hides the visibility badge from students', () => {
+    facade.isStudent.set(true);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.detail-header generic-badge')).toBeNull();
+    expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
   });
 
   it('shows the loading spinner', () => {
@@ -133,12 +150,12 @@ describe('CohortSectionDetailPageComponent', () => {
   });
 
   it('toggles subsection disclosure state', () => {
-    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
-
-    component.setSubsectionOpen('subsection-1', false);
     expect(component.isSubsectionOpen('subsection-1')).toBe(false);
 
     component.setSubsectionOpen('subsection-1', true);
     expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+
+    component.setSubsectionOpen('subsection-1', false);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(false);
   });
 });

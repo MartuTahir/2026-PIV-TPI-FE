@@ -64,7 +64,7 @@ describe('describeSessionStatus (SWF-005)', () => {
   it('shows a linked and connected app', () => {
     expect(describeSessionStatus(i18n, { session: 'ACTIVE', connection: 'ONLINE' })).toEqual({
       label: 'La app está vinculada y conectada.',
-      tone: 'green',
+      tone: 'success',
       closed: false,
     });
   });

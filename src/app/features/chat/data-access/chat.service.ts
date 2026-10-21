@@ -1,23 +1,29 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import {
+  ChannelMuteState,
   ChatAppealSubmissionRequest,
   ChatAppealSubmissionResponse,
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
+  ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
   DirectoryRequest,
   OpenConversationRequest,
   SendChatMessageRequest,
+  normalizeCourseChannel,
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
+
+/** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
+export const AROUND_PAGE_SIZE = 31;
 
 /**
  * Data-access for Tema 11 chat.
@@ -45,40 +51,40 @@ export class ChatService {
    * The backend hides a DRAFT channel from students.
    */
   courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
-    return this.http.resource<CourseChannel>(() => {
-      const id = courseId();
-      if (!id) {
-        return undefined;
-      }
-      return { url: `${CHAT_API}/courses/${id}/channel` };
-    });
+    return this.http.resource<CourseChannel>(
+      () => {
+        const id = courseId();
+        if (!id) {
+          return undefined;
+        }
+        return { url: `${CHAT_API}/courses/${id}/channel` };
+      },
+      { parse: normalizeCourseChannel },
+    );
   }
 
   /**
    * Newest-first history of one channel the caller belongs to.
    * The case converter reads `messages` and `next_cursor` as camelCase.
+   * With a message to focus, it asks for the lines around it instead of the newest ones, so a
+   * mention notification opens on that message however old it is (HU3/16).
    */
-  history(channelId: () => string | undefined): HttpResourceRef<ChannelMessagePage | undefined> {
+  history(
+    channelId: () => string | undefined,
+    aroundMessageId: () => string | null | undefined = () => null,
+  ): HttpResourceRef<ChannelMessagePage | undefined> {
     return this.http.resource<ChannelMessagePage>(() => {
       const id = channelId();
       if (!id) {
         return undefined;
       }
-      return { url: `${CHAT_API}/channels/${id}/messages` };
-    });
-  }
-
-  /**
-   * User ids currently in the channel. Empty when the caller is not a member.
-   * Names are not part of this contract.
-   */
-  presence(channelId: () => string | undefined): HttpResourceRef<string[] | undefined> {
-    return this.http.resource<string[]>(() => {
-      const id = channelId();
-      if (!id) {
-        return undefined;
-      }
-      return { url: `${CHAT_API}/channels/${id}/presence` };
+      const around = aroundMessageId();
+      return around
+        ? {
+            url: `${CHAT_API}/channels/${id}/messages`,
+            params: { around, size: AROUND_PAGE_SIZE },
+          }
+        : { url: `${CHAT_API}/channels/${id}/messages` };
     });
   }
 
@@ -120,6 +126,32 @@ export class ChatService {
     return this.http.post<ChatMessageDto, ChatMessageDto>(`${CHAT_API}/messages`, payload);
   }
 
+  /**
+   * Marks a channel as read for the signed-in person (`POST /api/notifications/chat/channels/{id}/read`).
+   * The answer carries the badge that remains, which the caller refreshes with {@link unreadBreakdown}.
+   */
+  markRead(channelId: string): Observable<unknown> {
+    return this.http.post<unknown, Record<string, never>>(
+      `${CHAT_API}/channels/${channelId}/read`,
+      {},
+    );
+  }
+
+  /**
+   * Silences or unsilences a channel for the signed-in person
+   * (`PUT /api/notifications/chat/channels/{channelId}/mute`).
+   *
+   * The identity comes from the gateway header, so the body carries nothing but the
+   * flag. The call is idempotent: asking for the state the channel already has is
+   * answered like the first time, not as an error.
+   */
+  setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
+    return this.http.put<ChannelMuteState, { muted: boolean }>(
+      `${CHAT_API}/channels/${channelId}/mute`,
+      { muted },
+    );
+  }
+
   /** Submits a student appeal for a persisted blocked message. */
   submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
     const payload: ChatAppealSubmissionRequest = { appealReason };
@@ -127,5 +159,23 @@ export class ChatService {
       `${CHAT_API}/messages/${messageId}/appeals`,
       payload,
     );
+  }
+
+  /**
+   * Per-channel unread counts for the signed-in person.
+   * `GET /api/notifications/chat/unread`.
+   */
+  unreadBreakdown(): Observable<ChatUnreadBreakdown> {
+    return this.http.get<ChatUnreadBreakdown>(`${CHAT_API}/unread`);
+  }
+
+  /**
+   * The single group channel of a course, fetched on demand.
+   * The backend hides a DRAFT channel from students.
+   */
+  fetchCourseChannel(courseId: string): Observable<CourseChannel> {
+    return this.http
+      .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`)
+      .pipe(map(normalizeCourseChannel));
   }
 }

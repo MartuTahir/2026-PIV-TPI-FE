@@ -1,8 +1,8 @@
 import { ART, SceneArt } from '../scene-types';
 
-/** The scene of the ZOMBIE_APOCALYPSE world (see its CREDITS.md in `zombie/`). */
-export const ZOMBIE_APOCALYPSE_SCENE: SceneArt = {
-  key: 'ZOMBIE_APOCALYPSE',
+/** The scene of the ZOMBIE world (see its CREDITS.md in `zombie/`). */
+export const ZOMBIE_SCENE: SceneArt = {
+  key: 'ZOMBIE',
   backdrop: '#4e5440',
   layers: [
     { image: `${ART}/zombie/background/layer-1.png`, depth: 0.05 },

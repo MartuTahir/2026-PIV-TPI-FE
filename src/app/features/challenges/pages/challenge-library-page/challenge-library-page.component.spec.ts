@@ -140,12 +140,30 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(document.activeElement).toBe(root.querySelector('#library-heading'));
   });
 
+  it('keeps the metadata helper on its own row between toolbar and results', async () => {
+    await respond();
+
+    expect(root.querySelector('.data > .note')?.textContent).toContain('Los nombres de autores');
+    expect(root.querySelector('.toolbar .note')).toBeNull();
+    expect(root.querySelector('.refresh-status')).toBeNull();
+  });
+
   it('shows a loading state without stale rows', async () => {
     expect(component.resource.isLoading()).toBe(true);
     expect(root.querySelector('generic-skeleton')).not.toBeNull();
     expect(root.querySelector('generic-table')).toBeNull();
     expect(root.querySelector('.cards')).toBeNull();
     await respond();
+  });
+
+  it('names each table row with the kit identity cell', async () => {
+    await respond([challenge], 0, 1);
+    component.setViewMode('list');
+    fixture.detectChanges();
+
+    const cell = root.querySelector('generic-table generic-cell-name');
+    expect(cell?.textContent).toContain('Recursion');
+    expect(cell?.textContent).toContain(component.difficultyLabel(challenge));
   });
 
   it('keeps the table, pager and keyboard focus while requesting the next server page', async () => {

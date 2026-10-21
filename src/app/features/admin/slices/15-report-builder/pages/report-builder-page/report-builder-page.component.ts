@@ -4,8 +4,10 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -15,6 +17,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
@@ -22,6 +25,7 @@ import {
 
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
   ReportConfig,
   ReportRunRequest,
@@ -60,6 +64,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     GenericTitle,
     GenericEmptyState,
     GenericSpinner,
+    GenericSkeleton,
     ReportConfigFormComponent,
     ReportExportSectionComponent,
     ReportResultsComponent,
@@ -67,11 +72,13 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
   templateUrl: './report-builder-page.component.html',
   styleUrl: './report-builder-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CourseLookupService],
 })
 export class ReportBuilderPageComponent {
   private readonly reportBuilder = inject(ReportBuilderService);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly courses = inject(CourseLookupService);
 
   /** Only ADMIN may leave the course empty and read the whole platform. */
   readonly requiresCourse = !this.permissions.can('editGlobalConfig');
@@ -142,6 +149,25 @@ export class ReportBuilderPageComponent {
   readonly saving = signal(false);
   readonly saveMessage = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
+
+  constructor() {
+    effect(() => {
+      const res = this.result();
+      if (!res?.groupBy.includes('COURSE')) {
+        return;
+      }
+      const ids = new Set<string>();
+      for (const row of res.rows) {
+        const courseId = row.dimensions?.COURSE?.trim();
+        if (courseId) {
+          ids.add(courseId);
+        }
+      }
+      if (ids.size > 0) {
+        untracked(() => this.courses.request(ids));
+      }
+    });
+  }
 
   onConfigSubmitted(config: ReportConfig): void {
     this.runRequest.set(configRunRequest(config));

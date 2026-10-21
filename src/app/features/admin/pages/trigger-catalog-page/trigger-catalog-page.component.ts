@@ -5,7 +5,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { NotificationTrigger } from '../../data-access/notification-trigger.models';
@@ -25,14 +29,16 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
   imports: [
     GenericButton,
     GenericBadge,
-    GenericSpinner,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
     GenericEmptyState,
     GenericCallout,
     TriggerFormModalComponent,
     TriggerStatusDialogComponent,
   ],
   template: `
-    <main class="catalog-page" aria-labelledby="catalog-heading">
+    <section class="catalog-page" aria-labelledby="catalog-heading">
       <header class="page-header">
         <div class="header-titles">
           <h1 id="catalog-heading" class="page-title">Catálogo de Disparadores</h1>
@@ -54,24 +60,20 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error en la operación">
+          <generic-callout tone="danger" [title]="'Error en la operación'">
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
       }
 
-      @if (triggersResource.isLoading()) {
-        <div
-          class="state-container loading-state"
-          role="status"
-          aria-live="polite"
-          aria-label="Cargando catálogo de disparadores..."
-        >
-          <generic-spinner label="Cargando catálogo de disparadores..." />
+      @if (triggersResource.isLoading() && !triggersResource.hasValue()) {
+        <div class="state-container loading-state" role="status" aria-busy="true">
+          <span class="tpi-sr-only">Cargando catálogo de disparadores...</span>
+          <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
         </div>
       } @else if (triggersResource.error()) {
         <div class="state-container error-state" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error al cargar el catálogo">
+          <generic-callout tone="danger" [title]="'Error al cargar el catálogo'">
             <p>No fue posible obtener el catálogo de disparadores desde el servidor.</p>
             <div class="callout-actions">
               <generic-button
@@ -88,13 +90,13 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       } @else if (isEmpty()) {
         <div class="state-container empty-state" role="region" aria-label="Catálogo sin elementos">
           <generic-empty-state
-            title="No hay disparadores configurados"
+            [title]="'No hay disparadores configurados'"
             description="Aún no se han dado de alta disparadores de notificación en el catálogo del sistema."
           >
-            <div class="empty-actions">
+            <div action>
               <generic-button
                 variant="primary"
-                size="md"
+                size="sm"
                 (click)="onCreateTrigger()"
                 aria-label="Crear el primer disparador del sistema"
               >
@@ -104,130 +106,86 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           </generic-empty-state>
         </div>
       } @else {
-        <div
-          class="table-container tpi-table-wrap"
-          tabindex="0"
-          role="region"
-          aria-label="Tabla de disparadores de notificación registrados"
+        <generic-table
+          rowKey="triggerId"
+          [columns]="columns"
+          [rows]="rows()"
+          [searchable]="false"
+          [pageSize]="rows().length"
+          caption="Disparadores de notificación"
+          emptyMessage="No hay disparadores configurados"
         >
-          <table class="tpi-data" role="table" aria-label="Disparadores de notificación">
-            <thead>
-              <tr role="row">
-                <th scope="col">Disparador (Trigger)</th>
-                <th scope="col">Plantilla Asignada</th>
-                <th scope="col">Canal</th>
-                <th scope="col">Tipo</th>
-                <th scope="col">Estado</th>
-                <th scope="col" class="actions-col">Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (trigger of triggers(); track trigger.triggerId) {
-                <tr class="table-row" role="row">
-                  <td class="trigger-info-cell">
-                    <span class="trigger-name">{{ trigger.triggerName }}</span>
-                    <code
-                      class="trigger-id"
-                      [attr.aria-label]="'Identificador técnico: ' + trigger.triggerId"
-                    >
-                      {{ trigger.triggerId }}
-                    </code>
-                  </td>
-                  <td class="template-cell">
-                    <code
-                      class="template-id"
-                      [attr.aria-label]="'Identificador de plantilla: ' + trigger.templateId"
-                    >
-                      {{ trigger.templateId }}
-                    </code>
-                  </td>
-                  <td class="channel-cell">
-                    <span
-                      class="channel-label"
-                      [attr.aria-label]="
-                        'Canal: ' + (trigger.channel === 'IN_APP' ? 'En la app' : trigger.channel)
-                      "
-                    >
-                      {{ trigger.channel === 'IN_APP' ? 'En la app' : trigger.channel }}
-                    </span>
-                  </td>
-                  <td class="type-cell">
-                    @if (trigger.systemRequired) {
-                      <generic-badge
-                        tone="gold"
-                        appearance="solid"
-                        size="sm"
-                        aria-label="Disparador obligatorio del sistema: no puede desactivarse"
-                      >
-                        Protegido
-                      </generic-badge>
-                    } @else {
-                      <span class="configurable-label" aria-label="Disparador configurable">
-                        Configurable
-                      </span>
-                    }
-                  </td>
-                  <td class="status-cell">
-                    <generic-badge
-                      [tone]="trigger.status === 'ACTIVO' ? 'green' : 'neutral'"
-                      appearance="solid"
-                      size="sm"
-                      [attr.aria-label]="'Estado actual: ' + trigger.status"
-                    >
-                      {{ trigger.status }}
-                    </generic-badge>
-                  </td>
-                  <td class="actions-cell">
-                    <div class="actions-group">
-                      @if (trigger.status === 'ACTIVO') {
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          [disabled]="trigger.systemRequired"
-                          (click)="onOpenStatusDialog(trigger)"
-                          [attr.aria-label]="
-                            trigger.systemRequired
-                              ? 'Disparador obligatorio del sistema ' +
-                                trigger.triggerName +
-                                '; no puede pausarse'
-                              : 'Pausar disparador ' + trigger.triggerName
-                          "
-                          [attr.aria-disabled]="trigger.systemRequired ? 'true' : 'false'"
-                          [attr.title]="
-                            trigger.systemRequired
-                              ? 'Disparador obligatorio del sistema; no puede desactivarse'
-                              : 'Pausar disparador'
-                          "
-                        >
-                          Pausar
-                        </generic-button>
-                      } @else {
-                        <generic-button
-                          variant="primary"
-                          size="sm"
-                          (click)="onOpenStatusDialog(trigger)"
-                          [attr.aria-label]="'Activar disparador ' + trigger.triggerName"
-                          title="Activar disparador"
-                        >
-                          Activar
-                        </generic-button>
-                      }
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        (click)="onEditTrigger(trigger.triggerId)"
-                        [attr.aria-label]="'Editar disparador ' + trigger.triggerName"
-                        title="Editar disparador"
-                      >
-                        Editar
-                      </generic-button>
-                    </div>
-                  </td>
-                </tr>
+          <ng-template genericTableCell="triggerName" let-row>
+            @let trigger = triggerOf(row);
+            <div class="trigger-info-cell">
+              <span class="trigger-name">{{ trigger.triggerName }}</span>
+              <code class="trigger-id">{{ trigger.triggerId }}</code>
+            </div>
+          </ng-template>
+
+          <ng-template genericTableCell="templateId" let-row>
+            <code class="template-id">{{ triggerOf(row).templateId }}</code>
+          </ng-template>
+
+          <ng-template genericTableCell="type" let-row>
+            @if (triggerOf(row).systemRequired) {
+              <generic-badge tone="gold" appearance="soft" size="sm">Protegido</generic-badge>
+            } @else {
+              <span class="configurable-label">Configurable</span>
+            }
+          </ng-template>
+
+          <ng-template genericTableCell="status" let-row>
+            @let trigger = triggerOf(row);
+            <generic-badge
+              [tone]="trigger.status === 'ACTIVO' ? 'success' : 'neutral'"
+              appearance="soft"
+              size="sm"
+            >
+              {{ trigger.status }}
+            </generic-badge>
+          </ng-template>
+
+          <ng-template genericTableCell="actions" let-row>
+            @let trigger = triggerOf(row);
+            <div class="actions-group">
+              @if (trigger.status === 'ACTIVO') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="trigger.systemRequired"
+                  [ariaLabel]="
+                    trigger.systemRequired
+                      ? 'Disparador obligatorio del sistema ' +
+                        trigger.triggerName +
+                        '; no puede pausarse'
+                      : 'Pausar disparador ' + trigger.triggerName
+                  "
+                  (click)="onOpenStatusDialog(trigger)"
+                >
+                  Pausar
+                </generic-button>
+              } @else {
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [ariaLabel]="'Activar disparador ' + trigger.triggerName"
+                  (click)="onOpenStatusDialog(trigger)"
+                >
+                  Activar
+                </generic-button>
               }
-            </tbody>
-          </table>
-        </div>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'Editar disparador ' + trigger.triggerName"
+                (click)="onEditTrigger(trigger.triggerId)"
+              >
+                Editar
+              </generic-button>
+            </div>
+          </ng-template>
+        </generic-table>
       }
 
       <!-- Create & Edit modal integration for T17/T18/T19 -->
@@ -256,18 +214,17 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           (cancelled)="onCloseStatusDialog()"
         />
       }
-    </main>
+    </section>
   `,
   styles: [
     `
       :host {
         display: block;
-        padding: 1.5rem;
       }
 
       .catalog-page {
         display: grid;
-        gap: 1.5rem;
+        gap: var(--page-gap);
       }
 
       .page-header {
@@ -302,15 +259,6 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         margin-top: 0.75rem;
       }
 
-      .empty-actions {
-        margin-top: 1rem;
-      }
-
-      .table-container:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 2px;
-      }
-
       .trigger-info-cell {
         display: flex;
         flex-direction: column;
@@ -341,11 +289,6 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       .configurable-label {
         font-size: 0.8125rem;
         color: var(--tpi-text-secondary, #6b7280);
-      }
-
-      .actions-col,
-      .actions-cell {
-        text-align: right;
       }
 
       .actions-group {
@@ -384,6 +327,38 @@ export class TriggerCatalogPageComponent {
     const maybeEnveloped = res as { data?: NotificationTrigger[] };
     return maybeEnveloped.data ?? [];
   });
+
+  /** Columns of the catalog; the cells render the trigger itself, looked up by its id. */
+  readonly columns: GenericTableColumn[] = [
+    { key: 'triggerName', header: 'Disparador (Trigger)' },
+    { key: 'templateId', header: 'Plantilla asignada', priority: 'secondary' },
+    { key: 'channel', header: 'Canal', priority: 'secondary' },
+    { key: 'type', header: 'Tipo', priority: 'secondary' },
+    { key: 'status', header: 'Estado' },
+    { key: 'actions', header: 'Acción', align: 'right' },
+  ];
+
+  /** Table rows: simple values, plus the id that finds the trigger behind each row. */
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.triggers().map(trigger => ({
+      triggerId: trigger.triggerId,
+      triggerName: trigger.triggerName,
+      templateId: trigger.templateId,
+      channel: trigger.channel === 'IN_APP' ? 'En la app' : trigger.channel,
+      type: trigger.systemRequired ? 'Protegido' : 'Configurable',
+      status: trigger.status,
+      actions: null,
+    })),
+  );
+
+  private readonly triggersById = computed(
+    () => new Map(this.triggers().map(trigger => [trigger.triggerId, trigger])),
+  );
+
+  /** The trigger a table row stands for. */
+  triggerOf(row: GenericTableRow): NotificationTrigger {
+    return this.triggersById().get(String(row['triggerId']))!;
+  }
 
   /** Whether the catalog is loaded but has 0 items */
   readonly isEmpty = computed<boolean>(() => {

@@ -4,6 +4,7 @@ import {
   dueDateProblem,
   dueDateToSend,
   formatChallengeDate,
+  baseXpFor,
   settingsContext,
   wholeNumberOrNull,
 } from './challenge-authoring.util';
@@ -71,9 +72,9 @@ describe('formatChallengeDate', () => {
 describe('dueDateProblem', () => {
   const now = new Date('2026-10-12T10:00').getTime();
 
-  it('requires a due date even when the loaded version had none', () => {
-    expect(dueDateProblem('', null, now)).toBe('deadlineRequired');
-    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('deadlineRequired');
+  it('accepts an empty due date, with or without a loaded one, and clears it (G09-HU39)', () => {
+    expect(dueDateProblem('', null, now)).toBe('');
+    expect(dueDateProblem('', '2026-10-20T18:00:00', now)).toBe('');
   });
 
   it('accepts a new or moved due date only when it lies after now', () => {
@@ -113,20 +114,36 @@ describe('wholeNumberOrNull', () => {
   });
 });
 
+describe('baseXpFor', () => {
+  const table = { easy: 80, medium: 202, hard: 500 };
+
+  it('reads the Backoffice experience of each difficulty', () => {
+    expect(baseXpFor(table, 'BASIC')).toBe(80);
+    expect(baseXpFor(table, 'MEDIUM')).toBe(202);
+    expect(baseXpFor(table, 'ADVANCED')).toBe(500);
+  });
+
+  it('is null while the table is unknown or has no usable value', () => {
+    expect(baseXpFor(null, 'MEDIUM')).toBeNull();
+    expect(baseXpFor({ easy: 80 }, 'MEDIUM')).toBeNull();
+    expect(baseXpFor({ medium: 0 }, 'MEDIUM')).toBeNull();
+  });
+});
+
 describe('settingsContext', () => {
   it('turns the basic fields into the context the settings need', () => {
-    expect(settingsContext('0', '70', false)).toEqual({
+    expect(settingsContext('0', '70', 250)).toEqual({
       retries: 0,
       approvalThreshold: 70,
-      mandatory: false,
+      baseXp: 250,
     });
   });
 
   it('keeps null for the fields that hold no number yet', () => {
-    expect(settingsContext('', 'abc', true)).toEqual({
+    expect(settingsContext('', 'abc')).toEqual({
       retries: null,
       approvalThreshold: null,
-      mandatory: true,
+      baseXp: null,
     });
   });
 });

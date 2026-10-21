@@ -2,11 +2,20 @@
 export const INGESTION_EVENTS_LIMIT = 50;
 
 /**
+ * Health of a source (HU21) as the backend computes it: `STALE` when it is late or never
+ * published; otherwise `DEGRADED` when more than 5 % of its events failed; otherwise `HEALTHY`.
+ */
+export type SourceHealthStatus = 'HEALTHY' | 'DEGRADED' | 'STALE';
+
+/**
  * Ingestion counters and freshness (HU10) of a single source team, as
  * returned by `GET /backoffice/reports/health/freshness` (backed by `IngestionStatsQuery`).
  *
  * `stale` is computed by the backend at read time:
  * `now - lastEventAt > thresholdMinutes` (PAR-23, 15 minutes by default).
+ *
+ * The health fields (HU21) are optional: an older backend does not send them, and other
+ * screens build this type from reports that do not carry them.
  */
 export interface SourceIngestionStats {
   sourceTeam: string;
@@ -19,6 +28,11 @@ export interface SourceIngestionStats {
   /** Minutes elapsed since `lastEventAt`; `null` if the source never published. */
   minutesSinceLastEvent: number | null;
   thresholdMinutes: number;
+  /** Events accepted in the last hour. */
+  eventsLastHour?: number;
+  /** Failed events over every event received, from 0 to 1; cumulative, not of the last hour. */
+  errorRatio?: number;
+  healthStatus?: SourceHealthStatus;
 }
 
 /**

@@ -13,6 +13,8 @@ interface VersionItem {
   readonly initial: boolean;
   /** `null` when the value has a shape that cannot be compared property by property. */
   readonly diff: ValueDiff | null;
+  readonly displayReason: string;
+  readonly isReasonEmpty: boolean;
 }
 
 /**
@@ -38,6 +40,8 @@ export class ParameterHistoryListComponent {
   protected readonly items = computed<VersionItem[]>(() =>
     this.versions().map(entry => {
       const initial = entry.version <= 1;
+      const trimmedReason = entry.reason?.trim() ?? '';
+      const isReasonEmpty = trimmedReason.length === 0;
       return {
         entry,
         initial,
@@ -46,6 +50,8 @@ export class ParameterHistoryListComponent {
           initial ? undefined : entry.previousValue,
           entry.value,
         ),
+        displayReason: isReasonEmpty ? 'Sin motivo' : entry.reason,
+        isReasonEmpty,
       };
     }),
   );

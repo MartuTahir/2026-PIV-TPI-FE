@@ -1,7 +1,7 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 
 import { TheoryNavComponent } from './theory-nav.component';
 
@@ -17,40 +17,48 @@ describe('TheoryNavComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([{ path: '**', children: [] }])],
     });
   });
 
-  it('renders Mis desafíos teóricos, Banco de preguntas, Generar con IA (HU85) and Corrección pendiente (HU36), in that order', () => {
+  it('renders only Corrección pendiente (HU36) while Generar con IA (HU85) is hidden', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('nav a');
 
-    expect(links.length).toBe(4);
-    expect(links[0]?.textContent?.trim()).toBe('Mis desafíos teóricos');
-    expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/quizzes');
-
-    expect(links[1]?.textContent?.trim()).toBe('Banco de preguntas');
-    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/bank');
-
-    expect(links[2]?.textContent?.trim()).toBe('Generar con IA');
-    expect(links[2]?.getAttribute('href')).toBe('/challenges/theoretical/generator');
-
-    expect(links[3]?.textContent?.trim()).toBe('Corrección pendiente');
-    expect(links[3]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+    expect(links.length).toBe(1);
+    expect(links[0]?.textContent?.trim()).toBe('Corrección pendiente');
+    expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
   });
 
-  it('goes back to the challenge catalog without reloading the page', () => {
+  it('no longer offers the quiz list or the question bank as tabs', () => {
     const { fixture } = render();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-button.back');
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a')).map(
+      link => link.getAttribute('href'),
+    );
+
+    expect(hrefs).not.toContain('/challenges/theoretical/quizzes');
+    expect(hrefs).not.toContain('/challenges/theoretical/bank');
+  });
+
+  it('marks the entry point of the current page with aria-current', async () => {
+    const { fixture } = render();
+    await TestBed.inject(Router).navigateByUrl('/challenges/theoretical/corrections');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const current = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'nav a[aria-current="page"]',
+    );
+    expect(current.length).toBe(1);
+    expect(current[0]?.textContent?.trim()).toBe('Corrección pendiente');
+  });
+
+  it('goes back to the challenge catalog with a router link', () => {
+    const { fixture } = render();
+    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-back-link a');
 
     expect(back?.textContent).toContain('Catálogo de desafíos');
-    (back as HTMLElement).click();
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('a[href="/challenges"]'),
-    ).toBeNull();
+    expect(back?.getAttribute('href')).toBe('/challenges');
   });
 });

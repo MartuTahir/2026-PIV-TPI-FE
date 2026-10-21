@@ -13,6 +13,7 @@ const VERDICT_LABEL: Record<string, string> = {
   PASSED: 'Aprobado',
   DISAPPROVE: 'Desaprobado',
   FAILED: 'Desaprobado',
+  ERROR: 'Con error',
   PENDING: 'En proceso',
   RUNNING: 'En proceso',
   QUEUED: 'En cola',
@@ -47,6 +48,7 @@ export class CalibrationVerdictBadgeComponent {
         return 'success';
       case 'DISAPPROVE':
       case 'FAILED':
+      case 'ERROR':
         return 'danger';
       case 'PENDING':
       case 'RUNNING':

@@ -98,7 +98,7 @@ describe('MarketAccessComponent', () => {
     expect(text).not.toContain('Comprar');
     expect(text).not.toContain('🪙');
     expect(text).not.toContain('Monedas');
-    expect(banner().querySelector('.market-access-title')?.textContent).toContain('Mercado');
+    expect(banner().querySelector('.market-access-hint')?.textContent).toContain('Mercado');
   });
 
   it('tells the student that E is the keyboard shortcut to reach the Market', () => {

@@ -1,0 +1,1332 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BaseTemplate,
+  CourseCatalogManageOffer,
+  ItemType,
+} from '../../data-access/catalog-manage.models';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import {
+  GoalBenefitType,
+  GoalContributionMode,
+  GoalCreateRequest,
+  GoalFailurePolicy,
+  GoalProfessorView,
+  GoalRewardItem,
+  GoalUpdateRequest,
+} from '../../data-access/course-goals-manage.models';
+import {
+  CLOSES_AT_DURATION_EXCEEDED_KEY,
+  GoalFormErrors,
+  goalMaxClosesAt,
+  isRewardItemAllowed,
+  MAX_GOAL_COIN_AMOUNT,
+  parseGoalAmountText,
+  toDateTimeLocalValue,
+  validateGoalCreate,
+  validateGoalUpdate,
+} from '../../data-access/course-goals-manage-rules';
+import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.service';
+import { publicationState } from '../../data-access/offer-publication';
+
+let nextGoalFormId = 0;
+
+/** How often the offers' expiry is re-evaluated while the form stays open. */
+const OFFER_CLOCK_TICK_MS = 30000;
+
+/** A typed amount to clamp, or undefined while empty or invalid: validation flags that text. */
+function parseAmount(raw: string): number | undefined {
+  const value = parseGoalAmountText(raw);
+  return value === undefined || Number.isNaN(value) ? undefined : value;
+}
+
+/**
+ * Presentational form for creating and editing collective goals (US-9465, US-9480).
+ * Implements §3.1 cross-validations, CA2 reward item restrictions, and CA3 student-protection
+ * restricted edit rules (D12) when contributions exist.
+ */
+@Component({
+  selector: 'app-goal-form',
+  standalone: true,
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericInput,
+    GenericRadioGroup,
+    GenericSegmented,
+    GenericSelect,
+    GenericTextarea,
+    TPipe,
+  ],
+  template: `
+    <form class="goal-form" (submit)="$event.preventDefault()">
+      @if (hasContributions()) {
+        <generic-callout
+          tone="info"
+          [title]="'marketplace.goals.manage.form.restrictedNotice' | t"
+        />
+      }
+
+      <!-- Step 1: Goal Information -->
+      <generic-card class="form-section">
+        <fieldset class="pane">
+          <legend class="pane-title">
+            {{ 'marketplace.goals.manage.form.legend' | t }}
+          </legend>
+
+          <generic-input
+            [label]="'marketplace.goals.manage.form.title' | t"
+            [placeholder]="'marketplace.goals.manage.form.titlePlaceholder' | t"
+            [error]="fieldError('title')"
+            [disabled]="submitting()"
+            [(value)]="title"
+          />
+
+          <generic-textarea
+            [label]="'marketplace.goals.manage.form.description' | t"
+            [placeholder]="'marketplace.goals.manage.form.descriptionPlaceholder' | t"
+            [error]="fieldError('description')"
+            [disabled]="submitting()"
+            [(value)]="description"
+          />
+
+          <generic-input
+            type="text"
+            inputmode="numeric"
+            class="tpi-num"
+            [label]="'marketplace.goals.manage.form.targetAmount' | t"
+            [placeholder]="'marketplace.goals.manage.form.targetAmountPlaceholder' | t"
+            [error]="fieldError('targetAmount')"
+            [hint]="
+              hasContributions() ? ('marketplace.goals.manage.form.studentFavorHelp' | t) : ''
+            "
+            [disabled]="submitting()"
+            [value]="targetAmountStr()"
+            (valueChange)="onTargetAmountChange($event)"
+            (focusout)="clampTargetAmount()"
+            (keydown)="rejectNonDigits($event)"
+            (paste)="rejectNonDigits($event)"
+            (beforeinput)="rejectNonDigits($event)"
+          />
+        </fieldset>
+      </generic-card>
+
+      <!-- Step 2: Benefit Type & Details -->
+      <generic-card class="form-section">
+        <fieldset class="pane">
+          <legend class="pane-title">{{ 'marketplace.goals.manage.form.benefitType' | t }}</legend>
+
+          <!-- The kit control has no description input: the wrapper group carries it. -->
+          <div
+            role="group"
+            class="control-group"
+            [attr.aria-label]="'marketplace.goals.manage.form.benefitType' | t"
+            [attr.aria-describedby]="describedBy('benefitType', hasContributions())"
+            [attr.data-invalid]="fieldError('benefitType') ? '' : null"
+          >
+            <generic-segmented
+              [label]="'marketplace.goals.manage.form.benefitType' | t"
+              [options]="benefitTypeOptions()"
+              [(value)]="benefitType"
+            />
+            @if (fieldError('benefitType')) {
+              <p class="field-error" role="alert" [id]="errorId('benefitType')">
+                {{ fieldError('benefitType') }}
+              </p>
+            }
+            @if (hasContributions()) {
+              <p class="help-text" [id]="helpId('benefitType')">
+                {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
+              </p>
+            }
+          </div>
+
+          @if (benefitType() === 'ITEM') {
+            <div class="nested-fields">
+              <!-- One reward-level error for the whole source choice, linked to the group. -->
+              <div
+                role="group"
+                class="control-group"
+                [attr.aria-label]="'marketplace.goals.manage.form.rewardItemSource' | t"
+                [attr.aria-describedby]="describedBy('rewardItem', hasContributions())"
+                [attr.data-invalid]="fieldError('rewardItem') ? '' : null"
+              >
+                <generic-radio-group
+                  name="rewardItemSource"
+                  [label]="'marketplace.goals.manage.form.rewardItemSource' | t"
+                  [options]="rewardSourceOptions()"
+                  [(value)]="rewardItemSource"
+                />
+                @if (fieldError('rewardItem')) {
+                  <p class="field-error" role="alert" [id]="errorId('rewardItem')">
+                    {{ fieldError('rewardItem') }}
+                  </p>
+                }
+                @if (hasContributions()) {
+                  <p class="help-text" [id]="helpId('rewardItem')">
+                    {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
+                  </p>
+                }
+              </div>
+
+              @if (rewardItemSource() === 'offer') {
+                @if (offerSelectOptions().length === 0) {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'marketplace.goals.manage.form.noEligibleOffers' | t"
+                  />
+                } @else {
+                  <generic-select
+                    [label]="'marketplace.goals.manage.form.selectOffer' | t"
+                    [options]="offerSelectOptions()"
+                    [hint]="offerSelectHint()"
+                    [disabled]="submitting() || hasContributions()"
+                    [(value)]="selectedOfferIdStr"
+                  />
+                  @if (offerStatusNotice()) {
+                    <generic-callout
+                      tone="danger"
+                      density="compact"
+                      [live]="true"
+                      [title]="offerStatusNotice()"
+                    />
+                  }
+                }
+              } @else {
+                <generic-select
+                  [label]="'marketplace.goals.manage.form.selectTemplate' | t"
+                  [options]="templateSelectOptions()"
+                  [hint]="
+                    hasContributions()
+                      ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                      : ''
+                  "
+                  [disabled]="submitting() || hasContributions()"
+                  [(value)]="selectedTemplateId"
+                />
+
+                <generic-input
+                  [label]="'marketplace.goals.manage.form.customName' | t"
+                  [error]="fieldError('rewardCustomName')"
+                  [hint]="
+                    hasContributions()
+                      ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                      : ''
+                  "
+                  [disabled]="submitting() || hasContributions()"
+                  [(value)]="rewardCustomName"
+                />
+
+                <generic-textarea
+                  [label]="'marketplace.goals.manage.form.customDescription' | t"
+                  [error]="fieldError('rewardCustomDescription')"
+                  [hint]="
+                    hasContributions()
+                      ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                      : ''
+                  "
+                  [disabled]="submitting() || hasContributions()"
+                  [(value)]="rewardCustomDescription"
+                />
+
+                @if (selectedTemplateItemType() === 'SHIELD') {
+                  <generic-input
+                    type="number"
+                    [label]="'marketplace.goals.manage.form.charges' | t"
+                    [error]="fieldError('rewardCharges')"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ''
+                    "
+                    [disabled]="submitting() || hasContributions()"
+                    [(value)]="rewardChargesStr"
+                  />
+                } @else if (
+                  selectedTemplateItemType() === 'BOOST_XP' ||
+                  selectedTemplateItemType() === 'BOOST_COINS'
+                ) {
+                  <generic-input
+                    type="number"
+                    [label]="'marketplace.goals.manage.form.multiplier' | t"
+                    [error]="fieldError('rewardMultiplier')"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ''
+                    "
+                    [disabled]="submitting() || hasContributions()"
+                    [min]="1.1"
+                    [step]="0.01"
+                    [(value)]="rewardMultiplierStr"
+                  />
+                  <generic-input
+                    type="number"
+                    [label]="'marketplace.goals.manage.form.attempts' | t"
+                    [error]="fieldError('rewardAttempts')"
+                    [hint]="
+                      hasContributions()
+                        ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                        : ''
+                    "
+                    [disabled]="submitting() || hasContributions()"
+                    [(value)]="rewardAttemptsStr"
+                  />
+                }
+              }
+            </div>
+          } @else {
+            <div class="nested-fields">
+              <generic-input
+                [label]="'marketplace.goals.manage.form.externalBenefit' | t"
+                [placeholder]="'marketplace.goals.manage.form.externalBenefitPlaceholder' | t"
+                [error]="fieldError('externalBenefitTitle') || fieldError('externalBenefit')"
+                [hint]="
+                  hasContributions()
+                    ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                    : ''
+                "
+                [disabled]="submitting() || hasContributions()"
+                [(value)]="externalBenefitTitle"
+              />
+
+              <generic-textarea
+                [label]="'marketplace.goals.manage.form.externalDesc' | t"
+                [placeholder]="'marketplace.goals.manage.form.externalDescPlaceholder' | t"
+                [error]="fieldError('externalBenefitDescription')"
+                [hint]="
+                  hasContributions()
+                    ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                    : ''
+                "
+                [disabled]="submitting() || hasContributions()"
+                [(value)]="externalBenefitDescription"
+              />
+            </div>
+          }
+        </fieldset>
+      </generic-card>
+
+      <!-- Step 3: Modality, Limits & Policy -->
+      <generic-card class="form-section">
+        <fieldset class="pane">
+          <legend class="pane-title">
+            {{ 'marketplace.goals.manage.form.contributionMode' | t }}
+          </legend>
+
+          <div
+            role="group"
+            class="control-group"
+            [attr.aria-label]="'marketplace.goals.manage.form.contributionMode' | t"
+            [attr.aria-describedby]="describedBy('contributionMode', hasContributions())"
+            [attr.data-invalid]="fieldError('contributionMode') ? '' : null"
+          >
+            <generic-segmented
+              [label]="'marketplace.goals.manage.form.contributionMode' | t"
+              [options]="contributionModeOptions()"
+              [value]="contributionMode()"
+              (valueChange)="onContributionModeChange($event)"
+            />
+            @if (fieldError('contributionMode')) {
+              <p class="field-error" role="alert" [id]="errorId('contributionMode')">
+                {{ fieldError('contributionMode') }}
+              </p>
+            }
+            @if (hasContributions()) {
+              <p class="help-text" [id]="helpId('contributionMode')">
+                {{ 'marketplace.goals.manage.form.restrictedLockedHelp' | t }}
+              </p>
+            }
+          </div>
+
+          @if (contributionMode() === 'FREE') {
+            <p class="help-text">{{ 'marketplace.goals.manage.form.modeFreeDesc' | t }}</p>
+            <div class="fields-row">
+              <div class="field-container">
+                <generic-input
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
+                  [label]="'marketplace.goals.manage.form.minContribution' | t"
+                  [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
+                  [error]="fieldError('minContribution')"
+                  [hint]="
+                    hasContributions()
+                      ? initialMinContribution() !== undefined
+                        ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
+                        : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                      : ''
+                  "
+                  [disabled]="
+                    submitting() || (hasContributions() && initialMinContribution() === undefined)
+                  "
+                  [value]="minContributionStr()"
+                  (valueChange)="onMinContributionChange($event)"
+                  (focusout)="clampMinContribution()"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
+                />
+              </div>
+
+              <div class="field-container">
+                <generic-input
+                  type="text"
+                  inputmode="numeric"
+                  class="tpi-num"
+                  [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
+                  [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
+                  [error]="fieldError('maxPerStudent')"
+                  [hint]="
+                    hasContributions()
+                      ? initialMaxPerStudent() !== undefined
+                        ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
+                        : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                      : ''
+                  "
+                  [disabled]="
+                    submitting() || (hasContributions() && initialMaxPerStudent() === undefined)
+                  "
+                  [value]="maxPerStudentStr()"
+                  (valueChange)="onMaxPerStudentChange($event)"
+                  (focusout)="clampMaxPerStudent()"
+                  (keydown)="rejectNonDigits($event)"
+                  (paste)="rejectNonDigits($event)"
+                  (beforeinput)="rejectNonDigits($event)"
+                />
+              </div>
+            </div>
+          } @else {
+            <p class="help-text">{{ 'marketplace.goals.manage.form.modeFixedDesc' | t }}</p>
+            <generic-input
+              type="text"
+              inputmode="numeric"
+              class="tpi-num"
+              [label]="'marketplace.goals.manage.form.fixedAmount' | t"
+              [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
+              [error]="fieldError('fixedAmount')"
+              [hint]="
+                hasContributions() ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t) : ''
+              "
+              [disabled]="submitting() || hasContributions()"
+              [(value)]="fixedAmountStr"
+              (keydown)="rejectNonDigits($event)"
+              (paste)="rejectNonDigits($event)"
+              (beforeinput)="rejectNonDigits($event)"
+            />
+          }
+
+          <div class="divider"></div>
+
+          <div
+            role="group"
+            class="control-group"
+            [attr.aria-label]="'marketplace.goals.manage.form.onFailure' | t"
+            [attr.aria-describedby]="describedBy('onFailure', hasContributions())"
+            [attr.data-invalid]="fieldError('onFailure') ? '' : null"
+          >
+            <generic-radio-group
+              name="onFailurePolicy"
+              [label]="'marketplace.goals.manage.form.onFailure' | t"
+              [options]="onFailureOptions()"
+              [(value)]="onFailure"
+            />
+            @if (fieldError('onFailure')) {
+              <p class="field-error" role="alert" [id]="errorId('onFailure')">
+                {{ fieldError('onFailure') }}
+              </p>
+            }
+            @if (hasContributions()) {
+              <p class="help-text" [id]="helpId('onFailure')">
+                {{ 'marketplace.goals.manage.form.studentFavorHelp' | t }}
+              </p>
+            }
+          </div>
+          @if (onFailure() === 'FORFEIT') {
+            <generic-callout
+              tone="warning"
+              [title]="'marketplace.goals.manage.form.forfeitWarningTitle' | t"
+            >
+              <p>{{ 'marketplace.goals.manage.form.forfeitWarningText' | t }}</p>
+            </generic-callout>
+          }
+
+          <div class="divider"></div>
+
+          <generic-input
+            type="datetime-local"
+            [label]="'marketplace.goals.manage.form.closesAt' | t"
+            [error]="fieldError('closesAt')"
+            [hint]="
+              hasContributions()
+                ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                : ('marketplace.goals.manage.form.closesAtHelp' | t)
+            "
+            [disabled]="submitting() || hasContributions()"
+            [max]="maxClosesAtValue()"
+            [(value)]="closesAt"
+          />
+        </fieldset>
+      </generic-card>
+
+      <!-- Action buttons -->
+      <div class="actions">
+        <generic-button variant="quiet" [disabled]="submitting()" (click)="cancelled.emit()">
+          {{ 'marketplace.goals.manage.form.cancel' | t }}
+        </generic-button>
+
+        @if (!isEdit()) {
+          <generic-button
+            variant="secondary"
+            [disabled]="submitting()"
+            (click)="submitCreate(false)"
+          >
+            {{ 'marketplace.goals.manage.form.saveDraft' | t }}
+          </generic-button>
+
+          <generic-button variant="primary" [disabled]="submitting()" (click)="submitCreate(true)">
+            {{ 'marketplace.goals.manage.form.publishGoal' | t }}
+          </generic-button>
+        } @else {
+          <generic-button variant="primary" [disabled]="submitting()" (click)="submitUpdate()">
+            {{ 'marketplace.goals.manage.form.saveChanges' | t }}
+          </generic-button>
+        }
+      </div>
+    </form>
+  `,
+  styleUrl: './goal-form.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class GoalFormComponent {
+  private readonly i18n = inject(I18nPort);
+
+  readonly courseId = input.required<string>();
+  readonly initialGoal = input<GoalProfessorView | null | undefined>(null);
+  readonly templates = input<BaseTemplate[]>([]);
+  readonly courseOffers = input<CourseCatalogManageOffer[]>([]);
+  readonly submitting = input(false);
+  readonly serverFieldErrors = input<GoalApiFieldErrors>({});
+
+  readonly saveDraft = output<GoalCreateRequest>();
+  readonly publishGoal = output<GoalCreateRequest>();
+  readonly saveChanges = output<GoalUpdateRequest>();
+  readonly cancelled = output<void>();
+
+  readonly isEdit = computed(() => !!this.initialGoal());
+  readonly hasContributions = computed(() => {
+    const goal = this.initialGoal();
+    if (!goal) return false;
+    return (
+      goal.hasContributions || (goal.committedAmount !== undefined && goal.committedAmount > 0)
+    );
+  });
+
+  // Eligible offers and templates conforming to CA2 / D28 (only SHIELD and PER_EXAM boosts)
+  readonly eligibleOffers = computed(() =>
+    this.courseOffers().filter(offer => {
+      const mode =
+        offer.configuration && 'boostMode' in offer.configuration
+          ? offer.configuration.boostMode
+          : undefined;
+      return isRewardItemAllowed(offer.itemType, mode);
+    }),
+  );
+
+  readonly eligibleTemplates = computed(() =>
+    this.templates().filter(template =>
+      isRewardItemAllowed(template.itemType, template.defaultConfiguration?.boostMode ?? undefined),
+    ),
+  );
+
+  // Form signals
+  readonly title = signal('');
+  readonly description = signal('');
+  readonly targetAmountStr = signal('');
+  readonly benefitType = signal<string>('ITEM');
+
+  readonly rewardItemSource = signal<'offer' | 'template'>('offer');
+  readonly selectedOfferIdStr = signal('');
+  readonly selectedTemplateId = signal('');
+  readonly rewardCustomName = signal('');
+  readonly rewardCustomDescription = signal('');
+  readonly rewardChargesStr = signal('1');
+  readonly rewardMultiplierStr = signal('2');
+  readonly rewardAttemptsStr = signal('1');
+
+  readonly externalBenefitTitle = signal('');
+  readonly externalBenefitDescription = signal('');
+
+  readonly contributionMode = signal<string>('FREE');
+  readonly minContributionStr = signal('');
+  readonly maxPerStudentStr = signal('');
+  readonly fixedAmountStr = signal('');
+  readonly onFailure = signal<string>('REFUND');
+  readonly closesAt = signal('');
+
+  // Initial bounds for restricted edit (D12)
+  readonly initialMinContribution = computed(
+    () => this.initialGoal()?.minContribution ?? undefined,
+  );
+  readonly initialMaxPerStudent = computed(() => this.initialGoal()?.maxPerStudent ?? undefined);
+  readonly initialTargetAmount = computed(() => this.initialGoal()?.targetAmount ?? undefined);
+  readonly committedAmount = computed(() => this.initialGoal()?.committedAmount ?? 0);
+
+  // Restricted edit clamps (D12) run when the field loses focus, once the number is
+  // complete: clamping per keystroke would rewrite the first digit of "400" into the
+  // committed amount, and a value clamped back to the last rendered one would never
+  // reach the kit control. While typing, the validation error explains the bound.
+
+  /**
+   * Refuses a typed character, an inserted text (IME, drop, browsers that skip keydown) or
+   * a paste that is not digits, so "e", signs and decimal separators never reach an amount.
+   * Editing keys and shortcuts pass; whatever still gets in is flagged by validation, not coerced.
+   */
+  rejectNonDigits(event: KeyboardEvent | ClipboardEvent | InputEvent): void {
+    let inserted = '';
+    if (event instanceof InputEvent) {
+      inserted = event.data ?? '';
+    } else if (event instanceof KeyboardEvent) {
+      const plainKey = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      inserted = plainKey ? event.key : '';
+    } else {
+      inserted = event.clipboardData?.getData('text').trim() ?? '';
+    }
+    if (/[^0-9]/.test(inserted)) event.preventDefault();
+  }
+
+  onTargetAmountChange(val: string): void {
+    this.targetAmountStr.set(val);
+  }
+
+  clampTargetAmount(): void {
+    if (!this.hasContributions()) return;
+    const num = parseAmount(this.targetAmountStr());
+    if (num === undefined) return;
+    const max = this.initialTargetAmount();
+    const min = Math.max(1, this.committedAmount());
+    if (max !== undefined && num > max) {
+      this.targetAmountStr.set(String(max));
+    } else if (num < min) {
+      this.targetAmountStr.set(String(min));
+    }
+  }
+
+  onMinContributionChange(val: string): void {
+    this.minContributionStr.set(val);
+  }
+
+  clampMinContribution(): void {
+    if (!this.hasContributions()) return;
+    const num = parseAmount(this.minContributionStr());
+    if (num === undefined) return;
+    const max = this.initialMinContribution();
+    if (max !== undefined && num > max) {
+      this.minContributionStr.set(String(max));
+    } else if (num < 1) {
+      this.minContributionStr.set('1');
+    }
+  }
+
+  onMaxPerStudentChange(val: string): void {
+    this.maxPerStudentStr.set(val);
+  }
+
+  clampMaxPerStudent(): void {
+    if (!this.hasContributions()) return;
+    const num = parseAmount(this.maxPerStudentStr());
+    if (num === undefined) return;
+    const min = this.initialMaxPerStudent();
+    if (min !== undefined && num < min) {
+      this.maxPerStudentStr.set(String(min));
+    }
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Unique per form instance, so help/error ids never collide between two forms. */
+  private readonly idPrefix = `goal-form-${nextGoalFormId++}`;
+
+  helpId(field: string): string {
+    return `${this.idPrefix}-${field}-help`;
+  }
+
+  errorId(field: string): string {
+    return `${this.idPrefix}-${field}-error`;
+  }
+
+  /** `aria-describedby` for a wrapped group control: its help (when shown) and its error. */
+  describedBy(field: string, hasHelp: boolean): string | null {
+    const ids = [
+      hasHelp ? this.helpId(field) : '',
+      this.fieldError(field) ? this.errorId(field) : '',
+    ].filter(Boolean);
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
+
+  readonly touched = signal(false);
+
+  /** Every editable field, to tell whether the form differs from how it started. */
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.title(),
+      this.description(),
+      this.targetAmountStr(),
+      this.benefitType(),
+      this.rewardItemSource(),
+      this.selectedOfferIdStr(),
+      this.selectedTemplateId(),
+      this.rewardCustomName(),
+      this.rewardCustomDescription(),
+      this.rewardChargesStr(),
+      this.rewardMultiplierStr(),
+      this.rewardAttemptsStr(),
+      this.externalBenefitTitle(),
+      this.externalBenefitDescription(),
+      this.contributionMode(),
+      this.minContributionStr(),
+      this.maxPerStudentStr(),
+      this.fixedAmountStr(),
+      this.onFailure(),
+      this.closesAt(),
+    ]),
+  );
+  /** The snapshot the form started with: the defaults, or the loaded goal. */
+  private readonly pristine = signal(this.snapshot());
+  /** True while the form differs from its initial value (the loaded goal when editing). */
+  readonly isDirty = computed(() => this.snapshot() !== this.pristine());
+
+  /**
+   * Moves focus to the first control with an error, in document order. It waits for the
+   * next render: the errors of the submit that just failed are not in the DOM yet.
+   */
+  focusFirstInvalid(): void {
+    afterNextRender(
+      () => {
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            '[aria-invalid="true"], ' +
+              '.control-group[data-invalid] input:not(:disabled), ' +
+              '.control-group[data-invalid] button:not(:disabled)',
+          )
+          ?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), OFFER_CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    effect(() => {
+      const serverErrors = this.serverFieldErrors();
+      if (Object.keys(serverErrors).length > 0) {
+        untracked(() => this.focusFirstInvalid());
+      }
+    });
+
+    effect(() => {
+      const goal = this.initialGoal();
+      if (!goal) return;
+      untracked(() => {
+        this.title.set(goal.title);
+        this.description.set(goal.description ?? '');
+        this.targetAmountStr.set(String(goal.targetAmount));
+        this.benefitType.set(goal.benefitType);
+        this.contributionMode.set(goal.contributionMode);
+        this.minContributionStr.set(
+          goal.minContribution !== undefined && goal.minContribution !== null
+            ? String(goal.minContribution)
+            : '',
+        );
+        this.maxPerStudentStr.set(
+          goal.maxPerStudent !== undefined && goal.maxPerStudent !== null
+            ? String(goal.maxPerStudent)
+            : '',
+        );
+        this.fixedAmountStr.set(
+          goal.fixedAmount !== undefined && goal.fixedAmount !== null
+            ? String(goal.fixedAmount)
+            : '',
+        );
+        this.onFailure.set(goal.onFailure);
+        this.closesAt.set(goal.closesAt ? goal.closesAt.slice(0, 16) : '');
+
+        if (goal.benefitType === 'ITEM' && goal.rewardItem) {
+          if (goal.rewardItem.sourceOfferId) {
+            this.rewardItemSource.set('offer');
+            this.selectedOfferIdStr.set(String(goal.rewardItem.sourceOfferId));
+          } else if (goal.rewardItem.templateId) {
+            this.rewardItemSource.set('template');
+            this.selectedTemplateId.set(goal.rewardItem.templateId);
+            this.rewardCustomName.set(goal.rewardItem.customName ?? '');
+            this.rewardCustomDescription.set(goal.rewardItem.customDescription ?? '');
+            const cfg = goal.rewardItem.configuration;
+            if (cfg) {
+              if (cfg.charges !== undefined && cfg.charges !== null) {
+                this.rewardChargesStr.set(String(cfg.charges));
+              }
+              if (cfg.multiplier !== undefined && cfg.multiplier !== null) {
+                this.rewardMultiplierStr.set(String(cfg.multiplier));
+              }
+              if (cfg.attempts !== undefined && cfg.attempts !== null) {
+                this.rewardAttemptsStr.set(String(cfg.attempts));
+              }
+            }
+          }
+        } else if (goal.benefitType === 'EXTERNAL' && goal.externalBenefit) {
+          this.externalBenefitTitle.set(goal.externalBenefit.title);
+          this.externalBenefitDescription.set(goal.externalBenefit.description ?? '');
+        }
+        this.pristine.set(this.snapshot());
+      });
+    });
+  }
+
+  readonly selectedTemplateItemType = computed((): ItemType | undefined => {
+    const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
+    return tpl?.itemType;
+  });
+
+  readonly benefitTypeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting() || this.hasContributions();
+    return [
+      {
+        value: 'ITEM',
+        label: this.i18n.t('marketplace.goals.manage.form.benefitTypeItem'),
+        disabled,
+      },
+      {
+        value: 'EXTERNAL',
+        label: this.i18n.t('marketplace.goals.manage.form.benefitTypeExternal'),
+        disabled,
+      },
+    ];
+  });
+
+  readonly rewardSourceOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting() || this.hasContributions();
+    return [
+      {
+        value: 'offer',
+        label: this.i18n.t('marketplace.goals.manage.form.fromOffer'),
+        disabled,
+      },
+      {
+        value: 'template',
+        label: this.i18n.t('marketplace.goals.manage.form.fromTemplate'),
+        disabled,
+      },
+    ];
+  });
+
+  /**
+   * Publication state of every eligible offer. A paused or expired offer stays
+   * selectable (the goal stores a copy, D27) but is labelled and listed last.
+   * Expired wins over paused, as in `publicationState`.
+   */
+  /** Ticking clock so an offer that expires while the form is open is relabelled. */
+  readonly now = signal(new Date());
+
+  private readonly offerStates = computed(() => {
+    const now = this.now();
+    return new Map(this.eligibleOffers().map(offer => [offer.id, publicationState(offer, now)]));
+  });
+
+  /**
+   * Offer the stored reward points at when it is no longer in the course catalog.
+   * Derived from the goal, not from the selection, so it stays pickable.
+   */
+  private readonly missingStoredOfferId = computed(() => {
+    const id = this.initialGoal()?.rewardItem?.sourceOfferId;
+    if (!id || this.eligibleOffers().some(offer => offer.id === id)) return undefined;
+    return id;
+  });
+
+  readonly offerSelectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const states = this.offerStates();
+    const coins = this.i18n.t('marketplace.goals.manage.units.coins');
+    const label = (offer: CourseCatalogManageOffer): string => {
+      const state = states.get(offer.id);
+      const suffix =
+        state && state !== 'ACTIVE'
+          ? ` (${this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`)})`
+          : '';
+      return `${offer.customName} (${formatCoinAmount(this.i18n, offer.coinPrice)} ${coins})${suffix}`;
+    };
+    const eligible = this.eligibleOffers();
+    // Stable partition: active offers first, the rest keep the catalog order.
+    const ordered = [
+      ...eligible.filter(offer => states.get(offer.id) === 'ACTIVE'),
+      ...eligible.filter(offer => states.get(offer.id) !== 'ACTIVE'),
+    ];
+    const options: GenericSelectOption[] = ordered.map(offer => ({
+      value: String(offer.id),
+      label: label(offer),
+    }));
+    const missingId = this.missingStoredOfferId();
+    if (missingId !== undefined) {
+      const name = this.initialGoal()?.rewardItem?.customName ?? `#${missingId}`;
+      options.push({
+        value: String(missingId),
+        label: `${name} (${this.i18n.t('marketplace.goals.manage.form.offerStatus.missing')})`,
+      });
+    }
+    return options;
+  });
+
+  /** Locked-policy help plus the explanation for a paused, expired or missing selected offer. */
+  readonly offerSelectHint = computed(() => {
+    this.i18n.lang();
+    return this.hasContributions()
+      ? this.i18n.t('marketplace.goals.manage.form.restrictedLockedHelp')
+      : '';
+  });
+
+  /** Status of the selected reward offer (paused, expired or gone), shown as a danger notice under the select. */
+  readonly offerStatusNotice = computed(() => {
+    this.i18n.lang();
+    const parts: string[] = [];
+    const selectedId = Number(this.selectedOfferIdStr());
+    const state = this.offerStates().get(selectedId);
+    if (state && state !== 'ACTIVE') {
+      parts.push(
+        this.i18n.t('marketplace.goals.manage.form.offerStatusHint', {
+          status: this.i18n.t(`marketplace.goals.manage.form.offerStatus.${state}`),
+        }),
+      );
+    } else if (selectedId === this.missingStoredOfferId()) {
+      parts.push(this.i18n.t('marketplace.goals.manage.form.offerMissingHint'));
+    }
+    return parts.join(' ');
+  });
+
+  readonly templateSelectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.eligibleTemplates().map(template => {
+      const typeKey = `marketplace.effect.itemType.${template.itemType}`;
+      const typeLabel = this.i18n.has(typeKey) ? this.i18n.t(typeKey) : template.itemType;
+      return {
+        value: template.templateId,
+        label: `${template.name} (${typeLabel})`,
+      };
+    });
+  });
+
+  readonly contributionModeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting() || this.hasContributions();
+    return [
+      {
+        value: 'FREE',
+        label: this.i18n.t('marketplace.goals.manage.form.modeFree'),
+        disabled,
+      },
+      {
+        value: 'FIXED',
+        label: this.i18n.t('marketplace.goals.manage.form.modeFixed'),
+        disabled,
+      },
+    ];
+  });
+
+  readonly onFailureOptions = computed((): GenericRadioOption[] => {
+    this.i18n.lang();
+    const hasContribs = this.hasContributions();
+    const canForfeit = !hasContribs || this.initialGoal()?.onFailure === 'FORFEIT';
+    return [
+      {
+        value: 'REFUND',
+        label: this.i18n.t('marketplace.goals.manage.form.onFailureRefund'),
+        description: this.i18n.t('marketplace.goals.manage.form.onFailureRefundDesc'),
+        disabled: this.submitting(),
+      },
+      {
+        value: 'FORFEIT',
+        label: this.i18n.t('marketplace.goals.manage.form.onFailureForfeit'),
+        description:
+          hasContribs && !canForfeit
+            ? this.i18n.t('marketplace.goals.manage.form.studentFavorHelp')
+            : this.i18n.t('marketplace.goals.manage.form.onFailureForfeitDesc'),
+        disabled: this.submitting() || !canForfeit,
+      },
+    ];
+  });
+
+  onContributionModeChange(mode: string): void {
+    this.contributionMode.set(mode);
+    if (mode === 'FREE') {
+      this.fixedAmountStr.set('');
+    } else if (mode === 'FIXED') {
+      this.minContributionStr.set('');
+      this.maxPerStudentStr.set('');
+    }
+  }
+
+  private buildRewardItem(): GoalRewardItem | undefined {
+    if (this.benefitType() !== 'ITEM') return undefined;
+
+    if (this.rewardItemSource() === 'offer') {
+      const offerId = Number(this.selectedOfferIdStr());
+      if (!offerId || isNaN(offerId) || offerId <= 0) return undefined;
+      return {
+        sourceOfferId: offerId,
+      };
+    }
+
+    const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
+    const itemType = tpl?.itemType;
+    const existingCfg = this.initialGoal()?.rewardItem?.configuration;
+
+    return {
+      templateId: this.selectedTemplateId() || undefined,
+      itemType,
+      customName: this.rewardCustomName() || tpl?.name,
+      // Template copies need an explicit description (GoalRewardItemDto rejects null; '' is valid).
+      customDescription: this.rewardCustomDescription() || (tpl?.description ?? ''),
+      configuration: {
+        charges: itemType === 'SHIELD' ? Number(this.rewardChargesStr()) || undefined : undefined,
+        multiplier:
+          itemType === 'BOOST_XP' || itemType === 'BOOST_COINS'
+            ? Number(this.rewardMultiplierStr()) || undefined
+            : undefined,
+        attempts:
+          itemType === 'BOOST_XP' || itemType === 'BOOST_COINS'
+            ? Number(this.rewardAttemptsStr()) || undefined
+            : undefined,
+        boostMode: existingCfg?.boostMode ?? 'PER_EXAM',
+        consumptionRule: existingCfg?.consumptionRule ?? 'ALWAYS_CONSUME',
+        applicableChallenges: existingCfg?.applicableChallenges ?? 'ALL',
+        durationMinutes: existingCfg?.durationMinutes,
+        livesGranted: existingCfg?.livesGranted,
+      },
+    };
+  }
+
+  private isRewardUnchanged(): boolean {
+    const initial = this.initialGoal();
+    if (initial?.benefitType !== 'ITEM' || this.benefitType() !== 'ITEM') return false;
+    const orig = initial.rewardItem;
+    if (!orig) return false;
+
+    if (this.rewardItemSource() === 'offer') {
+      return (
+        orig.sourceOfferId !== undefined && orig.sourceOfferId === Number(this.selectedOfferIdStr())
+      );
+    }
+
+    if (this.rewardItemSource() === 'template') {
+      if (orig.templateId !== this.selectedTemplateId()) return false;
+      if ((orig.customName ?? '') !== this.rewardCustomName()) return false;
+      if ((orig.customDescription ?? '') !== this.rewardCustomDescription()) return false;
+      const cfg = orig.configuration;
+      const itemType = this.selectedTemplateItemType();
+      if (itemType === 'SHIELD') {
+        const charges = cfg?.charges != null ? String(cfg.charges) : '';
+        if (charges !== this.rewardChargesStr()) return false;
+      } else if (itemType === 'BOOST_XP' || itemType === 'BOOST_COINS') {
+        const mult = cfg?.multiplier != null ? String(cfg.multiplier) : '';
+        const att = cfg?.attempts != null ? String(cfg.attempts) : '';
+        if (mult !== this.rewardMultiplierStr() || att !== this.rewardAttemptsStr()) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  readonly currentCreatePayload = computed((): Partial<GoalCreateRequest> => {
+    // The raw text is validated, never coerced: Number() would read "1e3" as 1000.
+    const target = parseGoalAmountText(this.targetAmountStr());
+    const minC = parseGoalAmountText(this.minContributionStr());
+    const maxP = parseGoalAmountText(this.maxPerStudentStr());
+    const fixed = parseGoalAmountText(this.fixedAmountStr());
+    const mode = this.contributionMode() as GoalContributionMode;
+
+    return {
+      title: this.title(),
+      description: this.description() || undefined,
+      benefitType: this.benefitType() as GoalBenefitType,
+      rewardItem: this.buildRewardItem(),
+      externalBenefit:
+        this.benefitType() === 'EXTERNAL'
+          ? {
+              title: this.externalBenefitTitle(),
+              description: this.externalBenefitDescription() || undefined,
+            }
+          : undefined,
+      targetAmount: target,
+      contributionMode: mode,
+      minContribution: mode === 'FREE' ? minC : undefined,
+      maxPerStudent: mode === 'FREE' ? maxP : undefined,
+      fixedAmount: mode === 'FIXED' ? fixed : undefined,
+      onFailure: this.onFailure() as GoalFailurePolicy,
+      closesAt: this.closesAt(),
+    };
+  });
+
+  /**
+   * The time the form is validated at, read again whenever an answer changes. The validation
+   * and the max closing date both read it, so the picker limit and the error message never
+   * drift from the boundary that is checked.
+   */
+  private readonly validationNow = computed(() => {
+    this.currentCreatePayload();
+    this.initialGoal();
+    this.touched();
+    return new Date();
+  });
+
+  /** Latest closing date accepted, the one the validation checks against. */
+  readonly maxClosesAt = computed(() =>
+    goalMaxClosesAt(this.initialGoal()?.publishedAt, this.validationNow()),
+  );
+  readonly maxClosesAtValue = computed(() => toDateTimeLocalValue(this.maxClosesAt()));
+
+  readonly validationErrors = computed((): GoalFormErrors => {
+    if (!this.touched()) return {};
+    const now = this.validationNow();
+    const payload = this.currentCreatePayload();
+    const initial = this.initialGoal();
+    if (initial) {
+      const hasContribs = this.hasContributions();
+      const patch: GoalUpdateRequest = {
+        title: payload.title,
+        description: payload.description,
+        targetAmount: payload.targetAmount,
+        onFailure: payload.onFailure,
+        ...(hasContribs
+          ? {}
+          : {
+              benefitType: payload.benefitType,
+              ...(this.isRewardUnchanged() ? {} : { rewardItem: payload.rewardItem }),
+              externalBenefit: payload.externalBenefit,
+              contributionMode: payload.contributionMode,
+              closesAt: payload.closesAt,
+            }),
+        minContribution: payload.contributionMode === 'FREE' ? payload.minContribution : undefined,
+        maxPerStudent: payload.contributionMode === 'FREE' ? payload.maxPerStudent : undefined,
+        fixedAmount:
+          !hasContribs && payload.contributionMode === 'FIXED' ? payload.fixedAmount : undefined,
+      };
+      return validateGoalUpdate(initial, patch, now);
+    }
+    return validateGoalCreate(payload, now);
+  });
+
+  fieldError(field: string): string {
+    const serverErrors = this.serverFieldErrors();
+    const serverMsg =
+      serverErrors[field] ??
+      (field === 'onFailure'
+        ? (serverErrors['on_failure'] ?? serverErrors['onFailure'])
+        : undefined) ??
+      (field === 'benefitType'
+        ? (serverErrors['benefit_type'] ?? serverErrors['benefitType'])
+        : undefined) ??
+      (field === 'contributionMode'
+        ? (serverErrors['contribution_mode'] ?? serverErrors['contributionMode'])
+        : undefined) ??
+      (field === 'targetAmount'
+        ? (serverErrors['target_amount'] ?? serverErrors['targetAmount'])
+        : undefined) ??
+      (field === 'minContribution'
+        ? (serverErrors['min_contribution'] ?? serverErrors['minContribution'])
+        : undefined) ??
+      (field === 'maxPerStudent'
+        ? (serverErrors['max_per_student'] ?? serverErrors['maxPerStudent'])
+        : undefined) ??
+      (field === 'fixedAmount'
+        ? (serverErrors['fixed_amount'] ?? serverErrors['fixedAmount'])
+        : undefined) ??
+      (field === 'closesAt'
+        ? (serverErrors['closes_at'] ?? serverErrors['closesAt'])
+        : undefined) ??
+      (field === 'externalBenefitTitle'
+        ? (serverErrors['externalBenefit.title'] ??
+          serverErrors['external_benefit.title'] ??
+          serverErrors['externalBenefitTitle'])
+        : undefined) ??
+      (field === 'externalBenefitDescription'
+        ? (serverErrors['externalBenefit.description'] ??
+          serverErrors['external_benefit.description'] ??
+          serverErrors['externalBenefitDescription'])
+        : undefined) ??
+      (field === 'externalBenefit'
+        ? (serverErrors['externalBenefit'] ??
+          serverErrors['external_benefit'] ??
+          serverErrors['externalBenefit.title'] ??
+          serverErrors['external_benefit.title'])
+        : undefined) ??
+      (field === 'rewardCustomName'
+        ? (serverErrors['rewardItem.customName'] ??
+          serverErrors['reward_item.custom_name'] ??
+          serverErrors['customName'] ??
+          serverErrors['rewardCustomName'])
+        : undefined) ??
+      (field === 'rewardCustomDescription'
+        ? (serverErrors['rewardItem.customDescription'] ??
+          serverErrors['reward_item.custom_description'] ??
+          serverErrors['customDescription'] ??
+          serverErrors['rewardCustomDescription'])
+        : undefined) ??
+      (field === 'rewardCharges'
+        ? (serverErrors['rewardItem.configuration.charges'] ??
+          serverErrors['reward_item.configuration.charges'] ??
+          serverErrors['charges'] ??
+          serverErrors['rewardCharges'])
+        : undefined) ??
+      (field === 'rewardMultiplier'
+        ? (serverErrors['rewardItem.configuration.multiplier'] ??
+          serverErrors['reward_item.configuration.multiplier'] ??
+          serverErrors['multiplier'] ??
+          serverErrors['rewardMultiplier'])
+        : undefined) ??
+      (field === 'rewardAttempts'
+        ? (serverErrors['rewardItem.configuration.attempts'] ??
+          serverErrors['reward_item.configuration.attempts'] ??
+          serverErrors['attempts'] ??
+          serverErrors['rewardAttempts'])
+        : undefined) ??
+      (field === 'rewardItem'
+        ? (serverErrors['rewardItem'] ??
+          serverErrors['reward_item'] ??
+          serverErrors['rewardItem.sourceOfferId'] ??
+          serverErrors['reward_item.source_offer_id'] ??
+          serverErrors['sourceOfferId'] ??
+          serverErrors['source_offer_id'] ??
+          serverErrors['rewardItem.templateId'] ??
+          serverErrors['reward_item.template_id'] ??
+          serverErrors['templateId'] ??
+          serverErrors['template_id'] ??
+          serverErrors['rewardItem.itemType'] ??
+          serverErrors['reward_item.item_type'])
+        : undefined);
+
+    if (serverMsg) return serverMsg;
+
+    const validation = this.validationErrors();
+    const clientKey = validation[field];
+    if (clientKey === CLOSES_AT_DURATION_EXCEEDED_KEY) {
+      return this.i18n.t(clientKey, { date: this.formattedMaxClosesAt() });
+    }
+    if (clientKey) {
+      return this.i18n.t(clientKey, { max: formatCoinAmount(this.i18n, MAX_GOAL_COIN_AMOUNT) });
+    }
+    return '';
+  }
+
+  /** The max closing date as dd/mm/yyyy hh:mm, in the order of the active locale. */
+  private formattedMaxClosesAt(): string {
+    return this.maxClosesAt().toLocaleString(this.i18n.locale(), {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+  }
+
+  submitCreate(publish: boolean): void {
+    this.touched.set(true);
+    const payload = this.currentCreatePayload();
+    const errors = validateGoalCreate(payload);
+    if (Object.keys(errors).length > 0) {
+      this.focusFirstInvalid();
+      return;
+    }
+
+    const req: GoalCreateRequest = {
+      title: payload.title!,
+      description: payload.description,
+      benefitType: payload.benefitType!,
+      rewardItem: payload.rewardItem,
+      externalBenefit: payload.externalBenefit,
+      targetAmount: payload.targetAmount!,
+      contributionMode: payload.contributionMode!,
+      minContribution: payload.minContribution,
+      maxPerStudent: payload.maxPerStudent,
+      fixedAmount: payload.fixedAmount,
+      onFailure: payload.onFailure,
+      closesAt: payload.closesAt!,
+      publish,
+    };
+
+    if (publish) {
+      this.publishGoal.emit(req);
+    } else {
+      this.saveDraft.emit(req);
+    }
+  }
+
+  submitUpdate(): void {
+    this.touched.set(true);
+    const initial = this.initialGoal();
+    if (!initial) return;
+
+    const payload = this.currentCreatePayload();
+    const hasContribs = this.hasContributions();
+
+    const patch: GoalUpdateRequest = {
+      title: payload.title,
+      description: payload.description,
+      targetAmount: payload.targetAmount,
+      onFailure: payload.onFailure,
+      ...(hasContribs
+        ? {}
+        : {
+            benefitType: payload.benefitType,
+            ...(this.isRewardUnchanged() ? {} : { rewardItem: payload.rewardItem }),
+            externalBenefit: payload.externalBenefit,
+            contributionMode: payload.contributionMode,
+            closesAt: payload.closesAt,
+          }),
+      minContribution: payload.contributionMode === 'FREE' ? payload.minContribution : undefined,
+      maxPerStudent: payload.contributionMode === 'FREE' ? payload.maxPerStudent : undefined,
+      fixedAmount:
+        !hasContribs && payload.contributionMode === 'FIXED' ? payload.fixedAmount : undefined,
+    };
+
+    const errors = validateGoalUpdate(initial, patch);
+    if (Object.keys(errors).length > 0) {
+      this.focusFirstInvalid();
+      return;
+    }
+
+    this.saveChanges.emit(patch);
+  }
+}

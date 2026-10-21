@@ -54,6 +54,52 @@ describe('assessment pairing wire contract (snake_case)', () => {
     });
   });
 
+  it('reads the optional launch commands as camelCase', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush({
+      code: '7KQX-M2XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQX-M2XP',
+      windows_launch_command: "irm 'https://x.test/run.ps1?code=7KQX-M2XP' | iex",
+      unix_launch_command: "curl -fsSL 'https://x.test/run.sh?code=7KQX-M2XP' | sh",
+    });
+
+    const code = await pending;
+    expect(code.windowsLaunchCommand).toBe("irm 'https://x.test/run.ps1?code=7KQX-M2XP' | iex");
+    expect(code.unixLaunchCommand).toBe("curl -fsSL 'https://x.test/run.sh?code=7KQX-M2XP' | sh");
+  });
+
+  it('leaves the launch commands absent when the backend does not send them', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush({
+      code: '7KQX-M2XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQX-M2XP',
+    });
+
+    const code = await pending;
+    expect(code.windowsLaunchCommand).toBeUndefined();
+    expect(code.unixLaunchCommand).toBeUndefined();
+  });
+
+  it('keeps null launch commands as null and still accepts the code', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush({
+      code: '7KQX-M2XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQX-M2XP',
+      windows_launch_command: null,
+      unix_launch_command: null,
+    });
+
+    const code = await pending;
+    expect(code.windowsLaunchCommand).toBeNull();
+    expect(code.unixLaunchCommand).toBeNull();
+  });
+
   it('reads the session status as camelCase through a resource', async () => {
     const attemptId = signal<string | undefined>(undefined);
     const status = TestBed.runInInjectionContext(() =>

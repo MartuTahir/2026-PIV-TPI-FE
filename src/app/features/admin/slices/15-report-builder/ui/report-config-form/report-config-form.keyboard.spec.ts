@@ -1,6 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -86,6 +89,24 @@ describe('ReportConfigFormComponent keyboard', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ReportConfigFormComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            entries: signal([
+              {
+                id: 'CURS-2W2',
+                name: 'Programación IV',
+                status: 'ACTIVE',
+                startDate: '2026-03-02',
+                endDate: '2026-07-10',
+              },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(ReportConfigFormComponent);
     component = fixture.componentInstance;
@@ -141,6 +162,16 @@ describe('ReportConfigFormComponent keyboard', () => {
     fixture.detectChanges();
   }
 
+  /** Opens the list of courses and picks one by the name it shows. */
+  function pickCourse(name: string): void {
+    field('Curso').click();
+    fixture.detectChanges();
+    Array.from(element.querySelectorAll<HTMLElement>('app-course-picker [role="option"]'))
+      .find(option => option.textContent?.trim() === name)!
+      .click();
+    fixture.detectChanges();
+  }
+
   /** Name of a kit checkbox: the first line of its text, without the description under it. */
   function checkboxName(box: Element | null | undefined): string {
     return (box?.querySelector('.tpi-check-text')?.firstElementChild?.textContent ?? '').trim();
@@ -165,7 +196,7 @@ describe('ReportConfigFormComponent keyboard', () => {
 
   function fillValidDefinition(): void {
     pressSpaceOn(checkboxInput('Tasa de aprobación'));
-    typeInto('Curso', 'CURS-2W2');
+    pickCourse('Programación IV');
     typeInto('Desde', '2026-09-01');
     typeInto('Hasta', '2026-09-30');
   }
@@ -304,7 +335,9 @@ describe('ReportConfigFormComponent keyboard', () => {
 
     it('enter_inAFieldOfAnInvalidDefinition_emitsNothingAndShowsTheErrors', () => {
       // GIVEN: a course but no metric nor period
-      typeInto('Curso', 'CURS-2W2');
+      pickCourse('Programación IV');
+      typeInto('Desde', '');
+      typeInto('Hasta', '');
 
       // WHEN
       pressEnter(field('Curso'));
@@ -315,7 +348,22 @@ describe('ReportConfigFormComponent keyboard', () => {
       expect(errors.getAttribute('role')).toBe('alert');
       expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
       expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_MISSING);
-      expect(field('Curso').value).toBe('CURS-2W2');
+      expect(field('Curso').value).toBe('Programación IV');
+    });
+
+    it('enter_inAFieldWithDefaultPeriodButNoMetrics_showsOnlyNoMetricsError', () => {
+      // GIVEN: a course with the default period, but no metric chosen
+      pickCourse('Programación IV');
+
+      // WHEN
+      pressEnter(field('Curso'));
+
+      // THEN
+      const errors = query('#report-config-errors');
+      expect(emitted).toEqual([]);
+      expect(errors.getAttribute('role')).toBe('alert');
+      expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
+      expect(errors.textContent).not.toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_MISSING);
     });
 
     it('enter_whileAReportIsRunning_emitsNothingBecauseTheDefaultButtonIsDisabled', () => {
@@ -453,7 +501,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       expect(element.querySelector('generic-modal')).toBeNull();
       expect(saveRequests).toEqual([]);
       expect(emitted).toEqual([]);
-      expect(field('Curso').value).toBe('CURS-2W2');
+      expect(field('Curso').value).toBe('Programación IV');
       expect(field('Desde').value).toBe('2026-09-01');
       expect(field('Hasta').value).toBe('2026-09-30');
       expect(checkboxInput('Tasa de aprobación').checked).toBe(true);

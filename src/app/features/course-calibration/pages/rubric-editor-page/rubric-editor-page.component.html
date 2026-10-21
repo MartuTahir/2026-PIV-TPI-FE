@@ -1,0 +1,155 @@
+<section class="page" aria-labelledby="rubric-editor-title">
+  <header class="header">
+    <generic-back-link [href]="backHref()" [label]="'courses.calibration.rubricEditor.back' | t" />
+    <div class="title-row">
+      <h2 id="rubric-editor-title">{{ 'courses.calibration.rubricEditor.title' | t }}</h2>
+      @if (rubric.value(); as version) {
+        <generic-badge [tone]="state() === 'DRAFT' ? 'secondary' : 'success'">
+          {{ 'courses.calibration.states.' + state() | t }} ·
+          {{ 'courses.calibration.rubricEditor.version' | t: { version: version.version } }}
+        </generic-badge>
+      }
+    </div>
+    <p class="intro">{{ 'courses.calibration.rubricEditor.intro' | t }}</p>
+  </header>
+
+  @if (rubric.isLoading() && !rubric.value()) {
+    <div class="loading" aria-busy="true">
+      <generic-skeleton variant="text" [lines]="3" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (rubric.error() && !rubric.value()) {
+    <generic-empty-state
+      [title]="'courses.calibration.rubricEditor.loadError' | t"
+      [description]="'courses.calibration.rubricEditor.loadErrorBody' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="reload()">
+        {{ 'courses.calibration.rubricEditor.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    @if (!editable()) {
+      <generic-callout tone="info" [title]="'courses.calibration.rubricEditor.readOnlyTitle' | t">
+        {{
+          (state() === 'DRAFT'
+            ? 'courses.calibration.rubricEditor.readOnlyNoPermission'
+            : 'courses.calibration.rubricEditor.readOnlyPublished'
+          ) | t
+        }}
+      </generic-callout>
+    }
+
+    <div class="field" data-field="name">
+      <generic-input
+        [label]="'courses.calibration.rubricEditor.name' | t"
+        [required]="true"
+        [maxlength]="160"
+        [disabled]="!editable()"
+        [value]="name()"
+        (valueChange)="setName($event)"
+        [error]="errorOf('name')"
+      />
+    </div>
+
+    <p class="balance" [class.balance-ok]="balance().valid" role="status" aria-live="polite">
+      {{ balanceText() }}
+    </p>
+
+    <div class="dimensions">
+      @for (dimension of dimensions(); track dimension.key) {
+        <app-rubric-dimension-fields
+          [dimension]="dimension"
+          [heading]="labelOf(dimension)"
+          [summary]="summaryOf(dimension)"
+          [editable]="editable()"
+          [errors]="errors()"
+          [open]="isOpen(dimension.key)"
+          (openChange)="setOpen(dimension.key, $event)"
+          (criterionChange)="setCriterion(dimension.key, $event)"
+          (weightChange)="setWeight(dimension.key, $event)"
+          (anchorChange)="setAnchor(dimension.key, $event.level, $event.field, $event.value)"
+        />
+      }
+    </div>
+
+    <div class="feedback" aria-live="polite">
+      @if (stale()) {
+        <generic-callout tone="warning" [title]="'courses.calibration.rubricEditor.staleTitle' | t">
+          <p>{{ 'courses.calibration.rubricEditor.staleBody' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'courses.calibration.rubricEditor.reload' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (notDraft()) {
+        <generic-callout
+          tone="warning"
+          [title]="'courses.calibration.rubricEditor.errors.title' | t"
+        >
+          <p>{{ 'courses.calibration.rubricEditor.errors.notDraft' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'courses.calibration.rubricEditor.reload' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (publishError()) {
+        <generic-callout
+          tone="danger"
+          [title]="'courses.calibration.rubricEditor.errors.publishTitle' | t"
+        >
+          {{ 'courses.calibration.rubricEditor.errors.publishFailed' | t }}
+        </generic-callout>
+      }
+      @if (saveError()) {
+        <generic-callout
+          tone="danger"
+          [title]="'courses.calibration.rubricEditor.errors.title' | t"
+        >
+          {{ 'courses.calibration.rubricEditor.errors.generic' | t }}
+        </generic-callout>
+      }
+    </div>
+
+    <div class="actions">
+      @if (editable()) {
+        <generic-button variant="ghost" [disabled]="busy()" (click)="save()">
+          {{
+            (saving() && !publishing()
+              ? 'courses.calibration.rubricEditor.saving'
+              : 'courses.calibration.rubricEditor.save'
+            ) | t
+          }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="busy() || checkingActive()"
+          (click)="requestPublish()"
+        >
+          {{
+            (publishing()
+              ? 'courses.calibration.rubricEditor.publishing'
+              : 'courses.calibration.rubricEditor.publish'
+            ) | t
+          }}
+        </generic-button>
+      } @else if (canCreateNext()) {
+        <!-- ui-review: Publish and Create next version are exclusive branches; only one primary shows -->
+        <generic-button variant="primary" [disabled]="busy()" (click)="createNextVersion()">
+          {{
+            (creatingNext()
+              ? 'courses.calibration.rubricEditor.creatingNext'
+              : 'courses.calibration.rubricEditor.createNext'
+            ) | t
+          }}
+        </generic-button>
+      }
+    </div>
+  }
+
+  <app-publish-confirm
+    [(open)]="confirmOpen"
+    [subject]="'courses.calibration.rubricEditor.subject' | t"
+    [busy]="publishing()"
+    (confirmed)="publish()"
+  />
+</section>

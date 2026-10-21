@@ -1,0 +1,31 @@
+import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
+import type { ACCOUNTING_HELP_TOPICS } from './help-topics';
+
+/** Accounting document the definitions rest on, at the commit they were checked against. */
+const MODEL = 'tpi-accounting@a95634c9:docs/accounting-modelo.md';
+
+/** The definitions were written and approved by the owner of the topic. */
+const OWNER = 'defined by Julieta Abadin Arce (Group 12, Accounting), 2026-10-16';
+
+/** Where the screen builds the lists of items, which is what the items help says about them. */
+const ITEM_LISTS =
+  '2026-PIV-TPI-FE:src/app/features/accounting/data-access/accounting-http/accounting-mapper.ts (itemsByStatus)';
+
+/**
+ * Evidence behind the text of each help. Only the spec and the documentation read this file, so
+ * nothing here travels in the bundle. The type asks for one entry per topic of
+ * `ACCOUNTING_HELP_TOPICS` and each entry for at least one source: a help without evidence does not
+ * compile.
+ */
+export const ACCOUNTING_HELP_SOURCES: Readonly<
+  Record<keyof typeof ACCOUNTING_HELP_TOPICS, HelpSources>
+> = {
+  coins: [`${MODEL} (L13, L57, L400-402)`, OWNER],
+  lives: [`${MODEL} (L61, L193, L1080-1090)`, OWNER],
+  movements: [
+    `${MODEL} (L400-406, L566-570)`,
+    'tpi-accounting@a95634c9:CLAUDE.md (reglas del dinero)',
+    OWNER,
+  ],
+  items: [`${MODEL} (L238, L265-269, L688, L1204)`, ITEM_LISTS, OWNER],
+};

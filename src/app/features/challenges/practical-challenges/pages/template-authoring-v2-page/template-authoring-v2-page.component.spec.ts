@@ -1,13 +1,24 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, input, signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
@@ -16,14 +27,119 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
+import {
+  ChallengeCalibrationService,
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+} from '../../../../course-calibration/data-access/course-calibration-api';
+import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
+import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
+import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
+import {
+  AutoGradingProfilesStatus,
+  AutoGradingStore,
+} from '../../auto-grading/data-access/auto-grading.store';
+import { GradingProfile } from '../../auto-grading/data-access/auto-grading.models';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
+/** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-test-cards-section', template: '' })
+class TestCardsSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
+
 describe('TemplateAuthoringV2PageComponent', () => {
-  const toast = { info: vi.fn() };
+  const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
+  const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
+  const RETURN_URL = '/courses/12/sections/34';
+  const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
+  const toast = { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+  const canConfigureAutoGrading = signal(true);
+  const permissionsStub = {
+    can: vi.fn((cap: string) =>
+      cap === 'configureAutoGrading' ? canConfigureAutoGrading() : true,
+    ),
+  };
+
+  const autoGradingProfilesSignal = signal<GradingProfile[]>([
+    {
+      id: 'java21-junit',
+      displayName: 'Java 21 + JUnit 5',
+      image: 'ghcr.io/example/java21-runner@sha256:1234',
+      desktopToolchainImage: null,
+      cardTypes: [],
+      limits: {
+        defaultTimeoutSec: 120,
+        maxTimeoutSec: 120,
+        timeoutOptionsSec: [30, 60, 120],
+        defaultMemoryMb: 1024,
+        maxMemoryMb: 1024,
+        memoryOptionsMb: [256, 512, 1024],
+      },
+    },
+    {
+      id: 'python3-pytest',
+      displayName: 'Python 3 + PyTest',
+      image: 'ghcr.io/example/python3-runner@sha256:5678',
+      desktopToolchainImage: null,
+      cardTypes: [],
+      limits: {
+        defaultTimeoutSec: 30,
+        maxTimeoutSec: 60,
+        timeoutOptionsSec: [10, 30, 60],
+        defaultMemoryMb: 256,
+        maxMemoryMb: 512,
+        memoryOptionsMb: [256, 512],
+      },
+    },
+  ]);
+  const autoGradingStatusSignal = signal<AutoGradingProfilesStatus>('loaded');
+  const autoGradingSelectedProfileIdSignal = signal<string | null>('java21-junit');
+  const autoGradingTimeoutSecSignal = signal<number | null>(120);
+  const autoGradingMemoryMbSignal = signal<number | null>(1024);
+
+  const autoGradingStoreMock = {
+    profiles: autoGradingProfilesSignal,
+    profilesStatus: autoGradingStatusSignal,
+    selectedProfileId: autoGradingSelectedProfileIdSignal,
+    imageOfSelectedProfile: signal('ghcr.io/example/java21-runner@sha256:1234'),
+    timeoutSec: autoGradingTimeoutSecSignal,
+    memoryMb: autoGradingMemoryMbSignal,
+    timeoutOptions: signal([30, 60, 120]),
+    memoryOptions: signal([256, 512, 1024]),
+    yamlInvalid: signal(false),
+    loadProfiles: vi.fn(),
+    applyGradingYaml: vi.fn((yaml: string | null) => {
+      if (yaml?.includes('python3-pytest')) {
+        autoGradingSelectedProfileIdSignal.set('python3-pytest');
+        autoGradingTimeoutSecSignal.set(30);
+        autoGradingMemoryMbSignal.set(256);
+      }
+    }),
+    selectProfile: vi.fn((id: string) => {
+      autoGradingSelectedProfileIdSignal.set(id);
+      if (id === 'python3-pytest') {
+        autoGradingTimeoutSecSignal.set(30);
+        autoGradingMemoryMbSignal.set(256);
+      }
+    }),
+    setTimeoutSec: vi.fn((sec: number) => {
+      autoGradingTimeoutSecSignal.set(sec);
+    }),
+    setMemoryMb: vi.fn((mb: number) => {
+      autoGradingMemoryMbSignal.set(mb);
+    }),
+    reset: vi.fn(),
+  };
+
   const resource = (): {
     isLoading: () => boolean;
     error: () => unknown;
@@ -51,10 +167,26 @@ describe('TemplateAuthoringV2PageComponent', () => {
   // The rubric tab container reads its own service; the page spec only checks it mounts.
   const rubricApi = {
     profiles: resource(),
-    rubric: resource(),
+    rubric: { ...resource(), set: vi.fn() },
     select: vi.fn(),
     reload: vi.fn(),
+    save: vi.fn((): Observable<unknown> => of(undefined)),
   };
+  // The calibration tab reads its own services; the page spec only checks where it mounts.
+  const calibrationApi = {
+    governingResource: vi.fn(() => resource()),
+    runResource: vi.fn(() => resource()),
+    draftResource: vi.fn(() => resource()),
+  };
+  /** The teacher's membership and the course, read by the calibration tab for its permission. */
+  const memberships = {
+    getMembership: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
+  };
+  const coursesApi = {
+    getCohortById: vi.fn((_cohortId: string): Observable<unknown> => of(undefined)),
+  };
+  const calibrationRuns = { activeResource: vi.fn(() => resource()) };
+  const calibrationGoldenSets = { goldenSetsResource: vi.fn(() => resource()) };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
   const render = (files: { path: string; content: string }[]): void => {
@@ -93,6 +225,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   beforeEach(() => {
+    params.next(convertToParamMap({}));
     toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
@@ -120,16 +253,42 @@ describe('TemplateAuthoringV2PageComponent', () => {
         removeListener: vi.fn(),
       })),
     });
+    canConfigureAutoGrading.set(true);
+    autoGradingSelectedProfileIdSignal.set('java21-junit');
+    autoGradingTimeoutSecSignal.set(120);
+    autoGradingMemoryMbSignal.set(1024);
+    autoGradingStatusSignal.set('loaded');
+
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: ChallengeCalibrationService, useValue: calibrationApi },
+        { provide: CohortMembershipService, useValue: memberships },
+        { provide: CoursesService, useValue: coursesApi },
+        { provide: CourseCalibrationRunsService, useValue: calibrationRuns },
+        { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
         { provide: DRAFT_STORAGE, useValue: storage },
+        { provide: PermissionsService, useValue: permissionsStub },
+        { provide: AutoGradingStore, useValue: autoGradingStoreMock },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([]),
         provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: params.getValue() },
+            queryParamMap: params.asObservable(),
+          },
+        },
       ],
+    });
+    TestBed.overrideComponent(AutoGradingPageComponent, {
+      remove: { imports: [TestCardsSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent] },
     });
   });
 
@@ -155,6 +314,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Cargando archivos');
     expect(host.textContent).not.toContain('Main.java');
+  });
+
+  it('guards leaving the edit route with unsaved changes', () => {
+    const editRoute = PRACTICAL_CHALLENGES_ROUTES.find(route => route.path === 'edit/:challengeId');
+
+    expect(editRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('owns the guarded edit route and preserves legacy authoring links', () => {
@@ -281,6 +446,126 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
   });
 
+  it('sends an inline challenge to its answer key editor on the setup page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => ({ ...challenge, type: 'BUG_HUNTING' });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      replaceUrl: true,
+    });
+  });
+
+  it('preserves the course context when redirecting an inline challenge', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      }),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => ({ ...challenge, type: 'BUG_HUNTING' });
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      replaceUrl: true,
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      },
+    });
+  });
+
+  it('keeps a workspace challenge in the editor', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'README.md', content: '# Suma' }]);
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('redirects to setup with the authoring context so it is not lost', () => {
+    api.challenge.error = (): unknown =>
+      new ApiError(
+        {
+          type: '/problems/challenge-not-found',
+          title: 'Challenge not found',
+          status: 404,
+          detail: 'The challenge has not been prepared.',
+          instance: '/practical-challenge/challenges/challenge-1',
+          requestId: 'request-1',
+        },
+        'challenge-not-found',
+      );
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      }),
+    );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+      },
+    });
+  });
+
+  it('keeps the discard action in the editor even when the entry carried a return URL', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.cancelChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.draftFiles()).toEqual([
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+  });
+
+  it('uses matching back destinations and labels for course and standalone entries', async () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    await fixture.whenStable();
+    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      '.challenge-heading a',
+    );
+
+    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.textContent?.trim()).toBe('Regresar');
+
+    params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
+    await fixture.whenStable();
+
+    expect(back?.getAttribute('href')).toBe('/courses/12/sections/34?tab=alumnos');
+    expect(back?.textContent?.trim()).toBe('Volver al curso');
+  });
+
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const files = [
@@ -349,6 +634,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector('.sr-status')?.textContent).toContain(
       'No se pudieron guardar los cambios',
     );
+  });
+
+  it('stays in the editor after successive saves when a return URL is present', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
+      fixture.componentInstance.editContent(content);
+      fixture.componentInstance.save();
+
+      expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('does not return on a failed save', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    params.next(convertToParamMap({ returnUrl: RETURN_URL }));
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.save();
+
+    expect(fixture.componentInstance.saveError()).toBeTruthy();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('keeps the editor when the entry was standalone', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    fixture.componentInstance.editContent('class Main { int x; }');
+    fixture.componentInstance.save();
+
+    expect(api.syncTemplate).toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('provides a named keyboard-operable tree and exposes the creation toolbar', () => {
@@ -530,6 +858,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.isDirty()).toBe(true);
   });
 
+  it('clears the delete target without deleting when confirmed while saving', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'main' },
+      { path: 'Remove.java', content: 'remove' },
+    ]);
+    const page = fixture.componentInstance;
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    page.saving.set(true);
+    page.confirmDeletion();
+
+    expect(page.deleteTarget()).toBeNull();
+    expect(page.draftFiles().map(file => file.path)).toContain('Remove.java');
+
+    page.saving.set(false);
+    page.beginDeletion({ path: 'Remove.java', isFolder: false });
+    expect(page.deleteTarget()).toEqual({ path: 'Remove.java', isFolder: false });
+  });
+
   it('cancels new files and folders, preserving only the original open files', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
@@ -545,6 +892,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.folderPaths()).toEqual([]);
     expect(page.openPaths()).toEqual(['Main.java']);
     expect(page.selectedPath()).toBe('Main.java');
+  });
+
+  it('asks before the header Cancel discards the file changes and the local draft', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.cancelHeader();
+    expect(page.discardTarget()).toBeNull();
+
+    page.editContent('main edited');
+    page.cancelHeader();
+    fixture.detectChanges();
+
+    expect(page.discardTarget()).toBe('files');
+    expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
+      'borrador local de este navegador',
+    );
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).not.toBeNull();
+
+    page.cancelDiscard();
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+
+    page.cancelHeader();
+    page.confirmDiscard();
+
+    expect(page.discardTarget()).toBeNull();
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
+    expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
+  });
+
+  it('does not offer to discard while a save is in flight', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+
+    page.cancelHeader();
+
+    expect(page.discardTarget()).toBeNull();
   });
 
   it('opens the creation menu on right click and positions it inside the viewport', () => {
@@ -574,7 +965,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.componentInstance.dismissContextMenu();
     expect(document.activeElement).toBe(host.querySelector('.explorer'));
   });
-  it('keeps the content panel mounted but hidden, and hides the save actions, on the rubric tab', () => {
+  it('keeps the content panel mounted but hidden, and keeps the header actions, on the rubric tab', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     const host = fixture.nativeElement as HTMLElement;
@@ -588,7 +979,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.componentInstance.selectTab('rubric');
     fixture.detectChanges();
 
-    expect(actions.hidden).toBe(true);
+    expect(actions.hidden).toBe(false);
     expect(contentPanel.hidden).toBe(true);
     expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
     expect(fixture.debugElement.query(By.directive(MonacoEditorComponent))).toBe(editor);
@@ -611,6 +1002,650 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.draftFiles()[0].content).toBe(
       'class Main { int answer = 42; }',
     );
+  });
+
+  describe('rubric header and unsaved rubric changes', () => {
+    const storedRubric = {
+      mode: 'preset',
+      evaluationProfileId: 'profile-introductory',
+      profileName: 'introductory',
+      profileVersion: 1,
+      presetName: 'introductory',
+      presetVersion: 1,
+      language: 'java',
+      correctnessThreshold: 60,
+      weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
+      styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+    };
+    const files = [{ path: 'Main.java', content: 'class Main {}' }];
+
+    beforeEach(() => {
+      rubricApi.profiles.hasValue = (): boolean => true;
+      rubricApi.profiles.value = (): unknown => [storedRubric];
+      rubricApi.rubric.hasValue = (): boolean => true;
+      rubricApi.rubric.value = (): unknown => storedRubric;
+      rubricApi.save.mockClear();
+      rubricApi.save.mockReturnValue(of(storedRubric));
+    });
+    afterEach(() => {
+      rubricApi.profiles.hasValue = (): boolean => false;
+      rubricApi.profiles.value = (): unknown => undefined;
+      rubricApi.rubric.hasValue = (): boolean => false;
+      rubricApi.rubric.value = (): unknown => undefined;
+    });
+
+    const openRubric = (): HTMLElement => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(files);
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const editor = (): RubricEditorComponent =>
+      fixture.debugElement.query(By.directive(RubricEditorComponent))
+        .componentInstance as RubricEditorComponent;
+    const makeDirty = (): void => {
+      editor().chooseProfile('custom');
+      editor().changeWeight('style', 40);
+      fixture.detectChanges();
+    };
+    const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+    const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
+
+    it('shows the header block on the rubric tab and hides it on calibration', () => {
+      const host = openRubric();
+      const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
+      expect(actions.hidden).toBe(false);
+
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+
+      expect(actions.hidden).toBe(true);
+    });
+
+    it('starts unchanged and allows confirming the valid rubric from the header', () => {
+      const host = openRubric();
+
+      expect(host.querySelector('.challenge-actions .status')?.textContent).toContain(
+        'Sin cambios',
+      );
+      expect(host.querySelector('.status-dirty')).toBeNull();
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, false]);
+    });
+
+    it('confirms the unchanged rubric from the header before saving edited IDE content', () => {
+      const host = openRubric();
+
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(rubricApi.save).toHaveBeenCalledTimes(1);
+      expect(rubricApi.save.mock.calls[0] as unknown).toEqual([
+        { mode: 'preset', presetName: 'introductory', presetVersion: 1 },
+      ]);
+      expect(fixture.componentInstance.rubricDirty()).toBe(false);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      fixture.componentInstance.selectTab('content');
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      fixture.detectChanges();
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).toHaveBeenCalledWith(
+        [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
+        [],
+      );
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+    });
+
+    it('reports the rubric changes with the same dirty style as the content', () => {
+      const host = openRubric();
+
+      makeDirty();
+
+      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-actions .status')?.textContent).toContain('pendiente');
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
+    });
+
+    it('saves from the header through the rubric save', () => {
+      const host = openRubric();
+      makeDirty();
+
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(rubricApi.save).toHaveBeenCalledTimes(1);
+      expect((rubricApi.save.mock.calls[0] as unknown as { mode: string }[])[0].mode).toBe(
+        'custom',
+      );
+    });
+
+    it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
+      const host = openRubric();
+      makeDirty();
+
+      headerButtons(host)[0].click();
+      fixture.detectChanges();
+
+      const dialog = host.querySelector('generic-confirm-modal');
+      expect(fixture.componentInstance.discardTarget()).toBe('rubric');
+      expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
+      expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
+      expect(editor().isDirty()).toBe(true);
+
+      confirmButtons(host)[0].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
+      expect(editor().isDirty()).toBe(true);
+    });
+
+    it('cancels from the header and restores the saved rubric once confirmed', () => {
+      const host = openRubric();
+      makeDirty();
+
+      headerButtons(host)[0].click();
+      fixture.detectChanges();
+      confirmButtons(host)[1].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBeNull();
+      expect(editor().isDirty()).toBe(false);
+      expect(editor().draft().mode).toBe('preset');
+      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+    });
+
+    it('keeps the content actions on the content tab', () => {
+      openRubric();
+      fixture.componentInstance.selectTab('content');
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.headerDirty()).toBe(true);
+      expect(fixture.componentInstance.headerPending()).toBe(1);
+      expect(fixture.componentInstance.rubricDirty()).toBe(false);
+    });
+
+    it('treats a changed base preset of a saved custom rubric as an unsaved change', () => {
+      const advancedPreset = {
+        ...storedRubric,
+        evaluationProfileId: 'profile-advanced',
+        profileName: 'advanced',
+        presetName: 'advanced',
+      };
+      const savedCustom = { ...storedRubric, mode: 'custom' };
+      rubricApi.profiles.value = (): unknown => [storedRubric, advancedPreset];
+      rubricApi.rubric.value = (): unknown => savedCustom;
+      const host = openRubric();
+      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+
+      editor().chooseProfile('advanced@1');
+      editor().chooseProfile('custom');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.componentInstance.cancelLeave();
+      fixture.componentInstance.selectTab('content');
+      expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
+    });
+
+    it('lets the navigation go with no rubric changes', () => {
+      openRubric();
+
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+    });
+
+    it('holds the navigation back with rubric changes and asks first', () => {
+      const host = openRubric();
+      makeDirty();
+
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingLeave()).toEqual({ url: '/courses' });
+      expect(fixture.componentInstance.leaveScope()).toBe('rubric');
+      expect(document.body.textContent).toContain('¿Salir sin guardar los cambios?');
+      expect(document.body.textContent).toContain('cambios sin guardar en la rúbrica: 2');
+      expect(document.body.textContent).not.toContain('borrador local');
+      expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
+    });
+
+    it('stays on the page, with the edits, when the departure is cancelled', () => {
+      openRubric();
+      makeDirty();
+      fixture.componentInstance.canLeave('/courses');
+
+      fixture.componentInstance.cancelLeave();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(editor().isDirty()).toBe(true);
+    });
+
+    it('navigates to the held URL once the departure is confirmed', async () => {
+      openRubric();
+      makeDirty();
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      fixture.componentInstance.canLeave('/courses');
+
+      fixture.componentInstance.confirmLeave();
+      await fixture.whenStable();
+
+      expect(navigate).toHaveBeenCalledWith('/courses');
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+    });
+
+    it('asks before switching tabs with rubric changes and keeps the rubric tab selected', () => {
+      openRubric();
+      makeDirty();
+
+      fixture.componentInstance.selectTab('content');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.activeTab()).toBe('rubric');
+      expect(fixture.componentInstance.shownTab()).toBe('rubric');
+      expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
+    });
+
+    it('switches tab and drops the rubric edits once the switch is confirmed', () => {
+      const host = openRubric();
+      makeDirty();
+      fixture.componentInstance.selectTab('content');
+
+      fixture.componentInstance.confirmLeave();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.activeTab()).toBe('content');
+      expect(fixture.componentInstance.shownTab()).toBe('content');
+      expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+    });
+
+    it('switches tabs without asking when the rubric has no changes', () => {
+      openRubric();
+
+      fixture.componentInstance.selectTab('content');
+
+      expect(fixture.componentInstance.activeTab()).toBe('content');
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+    });
+
+    it('does not ask for a tab switch when only the content changed', () => {
+      openRubric();
+      fixture.componentInstance.selectTab('content');
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('class Main { int a; }');
+
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      fixture.componentInstance.selectTab('rubric');
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('rubric');
+    });
+
+    describe('unsaved changes on every tab', () => {
+      const editFile = (): void => {
+        fixture.componentInstance.editContent('class Main { int a; }');
+        fixture.detectChanges();
+      };
+      const unload = (): Event => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event;
+      };
+
+      it('holds the navigation back and asks when only the files changed', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.pendingLeave()).toEqual({ url: '/courses' });
+        expect(fixture.componentInstance.leaveScope()).toBe('files');
+        const text = document.body.textContent ?? '';
+        expect(text).toContain('¿Salir sin guardar los cambios?');
+        expect(text).toContain('cambios sin guardar en los archivos: 1');
+        expect(text).toContain(
+          'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
+        );
+        expect(text).not.toContain('La rúbrica no se guarda sola');
+      });
+
+      it('tells about both when files and rubric changed', () => {
+        openRubric();
+        makeDirty();
+        editFile();
+
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.leaveScope()).toBe('both');
+        const text = document.body.textContent ?? '';
+        expect(text).toContain('en los archivos (1) y en la rúbrica (2)');
+        expect(text).toContain('La rúbrica no se guarda sola');
+        expect(text).toContain('borrador local');
+      });
+
+      it('lets the navigation go and shows nothing when nothing changed', () => {
+        openRubric();
+
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        expect(document.body.textContent).not.toContain('¿Salir sin guardar los cambios?');
+      });
+
+      it('treats a save in flight as pending changes until it ends', () => {
+        openRubric();
+        fixture.componentInstance.saving.set(true);
+
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+        expect(fixture.componentInstance.leaveScope()).toBe('saving');
+        fixture.componentInstance.cancelLeave();
+
+        fixture.componentInstance.saving.set(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      });
+
+      it('registers the browser warning with unsaved files and removes it without changes', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        expect(unload().defaultPrevented).toBe(false);
+
+        editFile();
+        expect(unload().defaultPrevented).toBe(true);
+
+        fixture.componentInstance.cancelChanges();
+        fixture.detectChanges();
+        expect(unload().defaultPrevented).toBe(false);
+      });
+
+      it('registers the browser warning with unsaved rubric changes and removes it when they go', () => {
+        openRubric();
+        makeDirty();
+        expect(unload().defaultPrevented).toBe(true);
+
+        editor().reset();
+        fixture.detectChanges();
+        expect(unload().defaultPrevented).toBe(false);
+      });
+
+      it('does not ask when switching between content, execution and calibration with file changes', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        for (const tab of ['execution', 'calibration', 'content', 'calibration', 'execution']) {
+          fixture.componentInstance.selectTab(tab);
+          expect(fixture.componentInstance.activeTab()).toBe(tab);
+          expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        }
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+      });
+
+      it('keeps asking when leaving the rubric tab and only talks about the rubric', () => {
+        openRubric();
+        makeDirty();
+        editFile();
+
+        fixture.componentInstance.selectTab('content');
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.activeTab()).toBe('rubric');
+        expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
+        expect(fixture.componentInstance.leaveScope()).toBe('rubric');
+        expect(document.body.textContent).not.toContain('borrador local');
+      });
+
+      it('completes the held navigation when the departure is confirmed', async () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+        fixture.componentInstance.canLeave('/courses');
+
+        fixture.componentInstance.confirmLeave();
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith('/courses');
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      });
+
+      it('cancels the held navigation and keeps the changes when the student keeps editing', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+        fixture.componentInstance.canLeave('/courses');
+
+        fixture.componentInstance.cancelLeave();
+        fixture.detectChanges();
+
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+        expect(document.body.textContent).not.toContain('¿Salir sin guardar los cambios?');
+      });
+
+      it('does not ask for the redirects the page starts itself', async () => {
+        openRubric();
+        fixture.componentInstance.saving.set(true);
+        const seen: boolean[] = [];
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(() => {
+          seen.push(fixture.componentInstance.canLeave('/challenges/practical/setup/other'));
+          return Promise.resolve(true);
+        });
+        api.challenge.error = (): unknown =>
+          new ApiError(
+            {
+              type: '/problems/challenge-not-found',
+              title: 'Challenge not found',
+              status: 404,
+              detail: 'The challenge has not been prepared.',
+              instance: '/practical-challenge/challenges/other',
+              requestId: 'request-2',
+            },
+            'challenge-not-found',
+          );
+
+        fixture.componentRef.setInput('challengeId', 'other');
+        fixture.detectChanges();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(seen).toEqual([true]);
+        expect(fixture.componentInstance.pendingLeave()).toBeNull();
+        // Once the redirect settles the guard asks again as usual.
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      });
+
+      it('leaves nothing unsaved after a successful file save', () => {
+        openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.saving()).toBe(false);
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      });
+
+      it('leaves nothing unsaved after a successful rubric save', () => {
+        openRubric();
+        makeDirty();
+        rubricApi.rubric.set.mockImplementation((next: unknown) => {
+          rubricApi.rubric.value = (): unknown => next;
+        });
+        rubricApi.save.mockReturnValue(of({ ...storedRubric, mode: 'custom' }));
+
+        headerButtons(fixture.nativeElement as HTMLElement)[1].click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.rubricDirty()).toBe(false);
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+      });
+    });
+
+    it('warns the browser before closing the tab with rubric changes', () => {
+      openRubric();
+      makeDirty();
+      const event = new Event('beforeunload', { cancelable: true });
+
+      window.dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
+  });
+
+  it('mounts the calibration tab for the course the challenge was opened from', () => {
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.tabItems().map(tab => tab.id)).toContain('calibration');
+    expect(host.querySelector('app-challenge-calibration-panel')).toBeNull();
+
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+
+    const panel = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+    expect(panel).not.toBeNull();
+    const instance = panel.componentInstance as ChallengeCalibrationPanelComponent;
+    expect(instance.courseId()).toBe(COHORT_ID);
+    expect(instance.challengeId()).toBe('challenge-1');
+    expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
+  });
+
+  describe('calibration write permission', () => {
+    const membership = (courseCohortId: string, canWrite: boolean): unknown => ({
+      courseCohortId,
+      role: canWrite ? 'PROFESSOR' : 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite,
+    });
+    const openCalibration = (): ChallengeCalibrationPanelComponent => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent))
+        .componentInstance as ChallengeCalibrationPanelComponent;
+    };
+
+    it('lets a teacher who can write in that course change it', () => {
+      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+
+      expect(openCalibration().canWrite()).toBe(true);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+    });
+
+    it('keeps a read-only teacher of that course read-only', () => {
+      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, false)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+
+    it('never uses the membership of another course', () => {
+      memberships.getMembership.mockReturnValue(of(membership('other-course', true)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+
+    it('without a membership record, follows the teacher role in the course like the course page', () => {
+      memberships.getMembership.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 404 })),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR' }),
+      );
+      expect(openCalibration().canWrite()).toBe(true);
+
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR_READ_ONLY' }),
+      );
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+
+    it('is read-only in an archived course, and while the permission cannot be read', () => {
+      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ARCHIVED' }));
+      expect(openCalibration().canWrite()).toBe(false);
+
+      memberships.getMembership.mockReturnValue(throwError(() => new Error('down')));
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+      expect(openCalibration().canWrite()).toBe(false);
+    });
+  });
+
+  it('keeps the calibration panel mounted when the teacher switches tabs', () => {
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    const before = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+    const hidden = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+    expect(hidden.componentInstance).toBe(before.componentInstance);
+    expect((hidden.nativeElement as HTMLElement).closest('section')!.hidden).toBe(true);
+
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    const after = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
+    expect(after.componentInstance).toBe(before.componentInstance);
+  });
+
+  it('explains the tab when the challenge has no course at all', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.selectTab('calibration');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-challenge-calibration-panel')).toBeNull();
+    expect(host.querySelector('.calibration-no-course')).not.toBeNull();
+    expect(fixture.componentInstance.calibrationCourseId()).toBeNull();
+  });
+
+  it('uses the challenge cohort when the URL carries no course', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    api.challenge.hasValue = (): boolean => true;
+    api.challenge.value = (): unknown => ({ ...challenge, courseCohortId: COHORT_ID });
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: 'class Main {}' }];
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.calibrationCourseId()).toBe(COHORT_ID);
   });
 
   it('ignores unknown tab ids', () => {
@@ -645,5 +1680,180 @@ describe('TemplateAuthoringV2PageComponent', () => {
       { name: 'main/java', content: [{ name: 'Helper.java' }] },
       { name: 'Root.java' },
     ]);
+  });
+
+  it('includes execution tab only when configureAutoGrading permission is granted', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    const tabIdsWithout = fixture.componentInstance.tabItems().map(tab => tab.id);
+    expect(tabIdsWithout).toEqual(['content', 'rubric', 'calibration']);
+
+    canConfigureAutoGrading.set(true);
+    const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
+    expect(tabIdsWith).toEqual(['content', 'execution', 'rubric', 'calibration']);
+  });
+
+  it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
+    const contentPanel = host.querySelector<HTMLElement>(
+      '.tab-panel:not(.rubric-panel):not(.execution-panel)',
+    )!;
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    expect(actions.hidden).toBe(false);
+    expect(contentPanel.hidden).toBe(true);
+    expect(host.querySelector('app-auto-grading-page')).not.toBeNull();
+    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+  });
+
+  it('hands the working copy of the template files to the execution tab', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' },
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ]);
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const page = fixture.debugElement.query(
+      element => element.componentInstance instanceof AutoGradingPageComponent,
+    ).componentInstance as AutoGradingPageComponent;
+    expect(page.testFiles().map(file => file.path)).toContain(
+      'tests/src/test/java/a/HiddenTest.java',
+    );
+  });
+
+  it('shows a callout in the execution tab when tests/grading.yml does not exist and does not create files', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const initialFiles = [{ path: 'Main.java', content: 'class Main {}' }];
+    render(initialFiles);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const executionPanel = host.querySelector<HTMLElement>('.execution-panel')!;
+    expect(executionPanel).not.toBeNull();
+    expect(executionPanel.querySelector('generic-callout')).not.toBeNull();
+    expect(executionPanel.querySelector('app-auto-grading-page')).toBeNull();
+    expect(fixture.componentInstance.draftFiles()).toEqual(initialFiles);
+  });
+
+  it('editing profile and limits through the execution tab patches tests/grading.yml without losing suites or other yaml contents', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    const initialYaml = [
+      'schemaVersion: 1',
+      'profile: java21-junit',
+      'limits:',
+      '  timeoutSec: 120',
+      '  memoryMb: 1024',
+      'suites:',
+      '  - id: suite-1',
+      '    name: Public Suites',
+    ].join('\n');
+    render([
+      { path: 'tests/grading.yml', content: initialYaml },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+
+    const autoGrading = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      .componentInstance as AutoGradingPageComponent;
+
+    autoGrading.onProfileChange('python3-pytest');
+    autoGrading.onTimeoutChange(30);
+    autoGrading.onMemoryChange(256);
+    fixture.detectChanges();
+
+    const gradingDraft = fixture.componentInstance
+      .draftFiles()
+      .find(file => file.path === 'tests/grading.yml');
+
+    expect(gradingDraft).toBeDefined();
+    expect(gradingDraft?.content).toContain('profile: python3-pytest');
+    expect(gradingDraft?.content).toContain('timeoutSec: 30');
+    expect(gradingDraft?.content).toContain('memoryMb: 256');
+    expect(gradingDraft?.content).toContain('suites:');
+    expect(gradingDraft?.content).toContain('- id: suite-1');
+    expect(gradingDraft?.content).toContain('name: Public Suites');
+    expect(fixture.componentInstance.isDirty()).toBe(true);
+
+    fixture.componentInstance.save();
+    expect(api.syncTemplate).toHaveBeenCalledWith(
+      [
+        { path: 'tests/grading.yml', content: gradingDraft!.content },
+        { path: 'Main.java', content: 'class Main {}' },
+      ],
+      [],
+    );
+  });
+
+  it('allows selecting execution tab only when configureAutoGrading permission is granted', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+
+    fixture.componentInstance.selectTab('execution');
+    expect(fixture.componentInstance.activeTab()).toBe('content');
+
+    canConfigureAutoGrading.set(true);
+    fixture.componentInstance.selectTab('execution');
+    expect(fixture.componentInstance.activeTab()).toBe('execution');
+  });
+
+  it('does not render execution panel in DOM when configureAutoGrading permission is missing', () => {
+    canConfigureAutoGrading.set(false);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.execution-panel')).toBeNull();
+    expect(host.querySelector('app-auto-grading-page')).toBeNull();
+  });
+
+  it('preserves the execution panel and AutoGradingPageComponent instance across tab switches without destroying it', () => {
+    canConfigureAutoGrading.set(true);
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit\n' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+    const initialInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      ?.componentInstance as AutoGradingPageComponent | undefined;
+    expect(initialInstance).toBeDefined();
+
+    const executionPanel = host.querySelector<HTMLElement>('.execution-panel')!;
+    expect(executionPanel.hidden).toBe(true);
+
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+    expect(executionPanel.hidden).toBe(false);
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+    expect(executionPanel.hidden).toBe(true);
+
+    const afterSwitchInstance = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      ?.componentInstance as AutoGradingPageComponent | undefined;
+    expect(afterSwitchInstance).toBe(initialInstance);
   });
 });

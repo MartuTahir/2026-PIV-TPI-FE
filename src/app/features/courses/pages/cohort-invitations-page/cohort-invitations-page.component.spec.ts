@@ -360,7 +360,7 @@ describe('CohortInvitationsPageComponent', () => {
       type: 'https://tpi.utn.edu.ar/errors/route-not-found',
       title: 'route-not-found',
       status: 404,
-      detail: 'La cohorte no existe',
+      detail: 'El curso no existe',
       instance: '',
       requestId: 'req-1',
     };

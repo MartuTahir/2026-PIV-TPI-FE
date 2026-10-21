@@ -15,7 +15,7 @@ export type EvidenceDetailActionState = 'available' | 'erased' | 'unavailable';
 /**
  * The "open the detail of a fact" affordance of a timeline row (DSH-004).
  *
- * #6437 is wired: the container opens the detail drawer and the payload is read
+ * #6437 is wired: the container opens the embedded detail and the payload is read
  * on demand (never on page load or paging). The control stays visible but
  * disabled only when the event has no payload at all; an erased event stays
  * enabled so the professor can open its erasure notice, and the accessible name

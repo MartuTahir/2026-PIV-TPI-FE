@@ -3,21 +3,38 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 
-import { GenericIconButton, ThemeService } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericConfirmModal,
+  GenericIcon,
+  GenericPopover,
+  ThemeService,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
+import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
+import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
+import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { TopbarSlotService } from './topbar-slot.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -37,10 +54,18 @@ export interface TopbarUser {
   selector: 'app-topbar',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
-    GenericIconButton,
+    ChatPanelPageComponent,
+    CountBubbleDirective,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericConfirmModal,
+    GenericIcon,
+    GenericPopover,
     AccountPreferencesComponent,
     NotificationBellComponent,
+    NoticeDotComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,9 +78,13 @@ export interface TopbarUser {
 })
 export class TopbarComponent {
   private readonly themeService = inject(ThemeService);
+  /** Content the current page placed at the start of the bar. */
+  protected readonly slot = inject(TopbarSlotService);
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  /** A newer terms version is waiting: dots on the account chip and on "My profile". */
+  readonly termsPending = input(false);
   readonly signOut = output<void>();
   /** The photo url stopped loading (they expire), so the owner should fetch a fresh one. */
   readonly photoExpired = output<void>();
@@ -63,13 +92,52 @@ export class TopbarComponent {
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
+  protected readonly chatPanel = inject(ChatPanelStateService);
+  private readonly chatPolling = inject(ChatUnreadPollingService);
+  private readonly router = inject(Router);
+  protected readonly unreadTotal = this.chatPolling.total;
+  protected readonly unreadLabel = computed(() => {
+    const total = this.unreadTotal();
+    return total > 99 ? '99+' : String(total);
+  });
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
     return role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
 
+  constructor() {
+    // The unread badge needs fresh counts only for the roles that have the chat, and only
+    // those roles may have a chat notification opened in the panel.
+    effect(() => {
+      const hasChat = this.hasChat();
+      this.chatPanel.setAvailable(hasChat);
+      if (hasChat) {
+        this.chatPolling.start();
+      } else {
+        this.chatPolling.stop();
+      }
+    });
+
+    // The full chat page replaces the floating panel, so the panel gets out of its way.
+    effect(() => {
+      const url = this.currentUrl();
+      if (url === '/chat' || url.startsWith('/chat/') || url.startsWith('/chat?')) {
+        this.chatPanel.close();
+      }
+    });
+  }
+
   protected readonly menuOpen = signal(false);
+  /** Open while the user confirms signing out from the account menu. */
+  protected readonly signOutConfirmOpen = signal(false);
   protected readonly theme = this.themeService.theme;
 
   protected readonly fullName = computed(() => {
@@ -137,8 +205,9 @@ export class TopbarComponent {
     this.photoRetried = false;
   }
 
+  /** Closes the menu and asks before ending the session; `signOut` goes out on confirm. */
   protected onSignOut(): void {
     this.closeMenu();
-    this.signOut.emit();
+    this.signOutConfirmOpen.set(true);
   }
 }

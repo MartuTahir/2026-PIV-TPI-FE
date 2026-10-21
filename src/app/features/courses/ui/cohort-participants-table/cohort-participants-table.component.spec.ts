@@ -417,4 +417,42 @@ describe('CohortParticipantsTableComponent', () => {
 
     expect(component.openDropdownType()).toBeNull();
   });
+
+  it('renders sortable header buttons with proper aria-sort attributes', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('sortKey', 'name');
+    fixture.componentRef.setInput('sortDir', 'asc');
+    fixture.detectChanges();
+
+    const nameTh = element.querySelector('th[aria-sort="ascending"]');
+    expect(nameTh).not.toBeNull();
+    expect(nameTh?.textContent).toContain('Nombre Completo');
+
+    const emailTh = element.querySelector('thead th:nth-child(2)');
+    expect(emailTh?.getAttribute('aria-sort')).toBeNull();
+  });
+
+  it('emits sortChange when clicking on a sortable column header', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('sortKey', 'name');
+    fixture.componentRef.setInput('sortDir', 'asc');
+    fixture.detectChanges();
+
+    const sortEvents: { key: string; dir: string }[] = [];
+    component.sortChange.subscribe(e => sortEvents.push(e));
+
+    // Clicking name again should toggle to desc
+    const nameBtn = element.querySelector<HTMLButtonElement>(
+      'th:first-child button.tpi-th-content',
+    );
+    nameBtn?.click();
+    expect(sortEvents).toEqual([{ key: 'name', dir: 'desc' }]);
+
+    // Clicking email should switch to email asc
+    const emailBtn = element.querySelector<HTMLButtonElement>(
+      'th:nth-child(2) button.tpi-th-content',
+    );
+    emailBtn?.click();
+    expect(sortEvents[1]).toEqual({ key: 'email', dir: 'asc' });
+  });
 });

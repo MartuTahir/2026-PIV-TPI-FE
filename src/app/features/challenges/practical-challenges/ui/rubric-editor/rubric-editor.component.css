@@ -95,3 +95,19 @@
   margin-left: 0.25rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* Summary and warning of the style criteria, next to the Style weight. */
+.style-summary {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+/* Style weighs nothing: the summary stays but reads as switched off. */
+.style-summary-off {
+  opacity: 0.7;
+}
+
+.style-blocked {
+  margin: 0;
+}

@@ -2,14 +2,23 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { catchError, from, map, Observable, of, switchMap, throwError } from 'rxjs';
 
-import { ApiError, problemTypeSlug, ProblemDetails } from '../models/problem-details.model';
+import type { I18nPort } from '../i18n/i18n.port';
+import {
+  ApiError,
+  problemTypeSlug,
+  ProblemDetails,
+  translatedAgreedMessage,
+} from '../models/problem-details.model';
 
 /**
  * Blob downloads receive error bodies as a Blob, so the interceptor cannot read
- * the problem+json. Reads it here and rethrows an `ApiError`; any other failure
- * is rethrown untouched.
+ * the problem+json. Reads it here and rethrows an `ApiError`, with its agreed message in the
+ * language of `i18n`; any other failure is rethrown untouched.
  */
-export function mapBlobProblem<T>(source: Observable<T>): Observable<T> {
+export function mapBlobProblem<T>(
+  source: Observable<T>,
+  i18n: I18nPort | null = null,
+): Observable<T> {
   return source.pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
@@ -18,9 +27,11 @@ export function mapBlobProblem<T>(source: Observable<T>): Observable<T> {
       return from(readText(error.error)).pipe(
         map(text => parseProblem(text)),
         catchError(() => of(null)),
-        switchMap(problem =>
-          throwError(() => (problem ? new ApiError(problem, problemTypeSlug(problem)) : error)),
-        ),
+        switchMap(problem => {
+          if (!problem) return throwError(() => error);
+          const slug = problemTypeSlug(problem);
+          return throwError(() => new ApiError(problem, slug, translatedAgreedMessage(i18n, slug)));
+        }),
       );
     }),
   );

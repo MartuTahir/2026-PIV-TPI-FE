@@ -68,16 +68,46 @@ export class ChallengesService {
       computation: () => ({ nextPage: 0, responses: [] as ChallengeResponse[] }),
     });
     const nextPage = computed(() => pages().nextPage);
-    const resource = this.getChallengesResource(() => {
-      const { filters, loadAll } = query();
-      return loadAll ? { ...filters, page: nextPage() } : filters;
-    });
+
+    let requestSeq = 0;
+    let expectedLoadAll = false;
+    let expectedPage = 0;
+
+    const resource = this.httpService.resource<{
+      seq: number;
+      isLoadAll: boolean;
+      page: number;
+      response: ChallengeResponse;
+    }>(
+      () => {
+        const { filters, loadAll } = query();
+        const page = loadAll ? nextPage() : filters.page;
+        requestSeq++;
+        expectedLoadAll = loadAll;
+        expectedPage = page ?? 0;
+        return {
+          url: this.endpoint,
+          params: this.buildHttpParams({ ...filters, page }),
+        };
+      },
+      {
+        parse: (raw: unknown) => ({
+          seq: requestSeq,
+          isLoadAll: expectedLoadAll,
+          page: expectedPage,
+          response: raw as ChallengeResponse,
+        }),
+      },
+    );
 
     effect(() => {
       if (!query().loadAll || resource.isLoading() || resource.error()) return;
-      const response = resource.value();
+      const parsed = resource.value();
+      if (parsed?.seq !== requestSeq || !parsed?.isLoadAll) return;
+      const response = parsed.response;
       const current = pages();
-      if (!response || current.responses.some(page => page.page === response.page)) return;
+      if (current.responses.some(page => page.page === response.page)) return;
+      if (response.page !== current.nextPage) return;
       pages.set({
         nextPage: Math.min(response.page + 1, Math.max(0, response.totalPages - 1)),
         responses: [...current.responses, response],
@@ -87,18 +117,29 @@ export class ChallengesService {
     const isLoading = computed(() => {
       if (resource.error()) return false;
       if (resource.isLoading()) return true;
+      const current = resource.value();
+      if (current?.seq !== requestSeq) return true;
       return (
-        query().loadAll && pages().responses.length < Math.max(1, resource.value()?.totalPages ?? 1)
+        query().loadAll &&
+        pages().responses.length < Math.max(1, current?.response?.totalPages ?? 1)
       );
     });
     const value = linkedSignal(() => {
-      if (resource.error() || isLoading()) return undefined;
-      if (!query().loadAll) return resource.value();
-      const responses = pages().responses;
-      const last = responses.at(-1);
-      return last
-        ? { ...last, content: responses.flatMap(page => page.content), page: 0 }
-        : undefined;
+      if (resource.error()) return undefined;
+      if (query().loadAll) {
+        if (isLoading()) return undefined;
+        const responses = pages().responses;
+        const last = responses.at(-1);
+        return last
+          ? {
+              ...last,
+              content: responses.flatMap(page => page.content),
+              page: 0,
+              size: query().filters.size ?? last.size,
+            }
+          : undefined;
+      }
+      return resource.value()?.response;
     });
 
     return {

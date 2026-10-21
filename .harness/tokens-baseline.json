@@ -11,97 +11,46 @@
   "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
     "font-size": 1
   },
-  "src/app/features/accounting/ui/accounting-item-slot/accounting-item-slot.component.css": {
-    "unknown-token": 2
-  },
-  "src/app/features/accounting/ui/available-items-carousel/available-items-carousel.component.css": {
-    "font-size": 1
-  },
-  "src/app/features/accounting/ui/economy-inventory/economy-inventory.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/economy-stats/economy-stats.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/equip-summary/equip-summary.component.css": {
-    "font-size": 4
-  },
-  "src/app/features/accounting/ui/pending-purchases/pending-purchases.component.css": {
-    "font-size": 2
-  },
-  "src/app/features/accounting/ui/wallet-inventory-panel/wallet-inventory-panel.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/accounting/ui/wallet-movements/wallet-movements.component.css": {
-    "font-size": 4,
-    "unknown-token": 2
-  },
-  "src/app/features/admin/pages/global-config-page/global-config-page.component.css": {
-    "font-size": 2,
-    "color": 5
-  },
   "src/app/features/admin/pages/user-create-page/user-create-page.component.css": {
-    "font-size": 2,
-    "color": 4
+    "font-size": 1,
+    "color": 2
   },
   "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.css": {
     "font-size": 2
   },
-  "src/app/features/admin/pages/user-role-page/user-role-page.component.css": {
-    "font-size": 3,
-    "color": 6
-  },
   "src/app/features/admin/pages/users-list-page/users-list-page.component.css": {
-    "color": 6,
-    "font-size": 2
+    "color": 4
   },
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.css": {
-    "font-size": 5,
-    "color": 10
+    "font-size": 3,
+    "color": 8
   },
   "src/app/features/admin/slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component.css": {
     "font-family": 1,
     "font-size": 2
   },
   "src/app/features/admin/slices/01-parameters-catalog/ui/parameter-value/parameter-value.component.css": {
-    "font-size": 5,
+    "font-size": 4,
     "font-family": 1
   },
   "src/app/features/admin/slices/04-parameter-history/ui/parameter-history-list/parameter-history-list.component.css": {
     "font-size": 5
   },
   "src/app/features/admin/slices/07-admin-dashboard-shell/admin-dashboard-home.component.css": {
-    "font-size": 9
+    "font-size": 8
   },
   "src/app/features/admin/slices/07-admin-dashboard-shell/ui/attention-queue/attention-queue.component.css": {
     "font-size": 4
   },
-  "src/app/features/admin/slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/admin/slices/09-llm-providers/ui/llm-discovered-models/llm-discovered-models.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/admin/slices/09-llm-providers/ui/llm-provider-credentials-table/llm-provider-credentials-table.component.css": {
-    "font-size": 3,
-    "font-family": 1
-  },
   "src/app/features/admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.css": {
-    "color": 2,
-    "font-size": 2
-  },
-  "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.css": {
-    "color": 24,
-    "font-size": 9
-  },
-  "src/app/features/admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.css": {
+    "color": 1,
     "font-size": 1
   },
-  "src/app/features/admin/slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component.css": {
-    "font-size": 3,
-    "font-family": 1
+  "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.css": {
+    "color": 15,
+    "font-size": 3
   },
-  "src/app/features/admin/slices/14-alerts/pages/alerts-page/alerts-page.component.css": {
+  "src/app/features/admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.css": {
     "font-size": 1
   },
   "src/app/features/admin/slices/14-alerts/ui/active-alerts-list/active-alerts-list.component.css": {
@@ -110,9 +59,6 @@
   },
   "src/app/features/admin/slices/15-report-builder/ui/report-config-form/report-config-form.component.css": {
     "font-size": 4
-  },
-  "src/app/features/admin/slices/15-report-builder/ui/report-results/report-results.component.css": {
-    "font-size": 1
   },
   "src/app/features/admin/slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component.css": {
     "font-size": 3
@@ -123,10 +69,6 @@
   },
   "src/app/features/admin/slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component.css": {
     "font-size": 1
-  },
-  "src/app/features/admin/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
-    "font-size": 6,
-    "color": 16
   },
   "src/app/features/admin/ui/otp-input/otp-input.css": {
     "font-size": 1,
@@ -141,29 +83,17 @@
   "src/app/features/auth/pages/invitation-page/invitation-page.component.css": {
     "font-size": 1
   },
-  "src/app/features/auth/pages/register-confirmation-page/register-confirmation-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/auth/pages/resend-activation-page/resend-activation-page.component.css": {
     "font-size": 1
-  },
-  "src/app/features/auth/ui/auth-mascot/auth-mascot.css": {
-    "color": 6
-  },
-  "src/app/features/auth/ui/auth-shell/auth-shell.css": {
-    "color": 4
   },
   "src/app/features/auth/ui/auth-stage/auth-stage.css": {
     "color": 2
   },
-  "src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.css": {
-    "font-size": 2
-  },
-  "src/app/features/challenges/pages/my-attempts-page/my-attempts-page.component.css": {
-    "font-size": 1
+  "src/app/features/challenges/pages/challenge-student-attempts-page/challenge-student-attempts-page.component.css": {
+    "unknown-token": 4
   },
   "src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.css": {
-    "font-size": 5
+    "font-size": 4
   },
   "src/app/features/challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component.css": {
     "font-size": 4
@@ -192,7 +122,7 @@
     "font-size": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-carryable.component.css": {
-    "color": 15,
+    "color": 14,
     "font-size": 4
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-choice-door.component.css": {
@@ -220,60 +150,37 @@
     "color": 10,
     "font-size": 5
   },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-bank-item/quiz-bank-item.component.css": {
-    "font-size": 2
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-inline-creator/quiz-inline-creator.component.css": {
-    "font-size": 2
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-navigator/quiz-navigator.component.css": {
-    "font-size": 8
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-score-summary/quiz-score-summary.component.css": {
-    "font-size": 4
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/quiz-selection-card/quiz-selection-card.component.css": {
-    "font-size": 2
-  },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.css": {
-    "color": 26,
+    "color": 25,
     "font-size": 11,
     "unknown-token": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-letter-wheel/rosco-letter-wheel.component.css": {
-    "color": 40,
+    "color": 24,
     "unknown-token": 3,
     "font-size": 7
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-wheel/rosco-wheel.component.css": {
     "font-family": 4,
     "font-size": 4,
-    "color": 32
+    "color": 30
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-choice-editor.component.css": {
-    "font-size": 5,
-    "color": 4
+    "font-size": 4,
+    "color": 3
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-cloze-editor.component.css": {
-    "font-size": 5,
-    "color": 3
+    "font-size": 4,
+    "color": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-item-form.component.css": {
-    "font-size": 8,
-    "color": 3
+    "font-size": 7,
+    "color": 2
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-matching-editor.component.css": {
-    "font-size": 6,
-    "color": 1
+    "font-size": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-ordering-editor.component.css": {
-    "font-size": 5,
-    "color": 1
-  },
-  "src/app/features/challenges/ui/challenge-side-panel/challenge-side-panel.component.css": {
-    "font-size": 12
-  },
-  "src/app/features/challenges/ui/teacher-catalog-table/teacher-catalog-table.component.css": {
     "font-size": 3
   },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.css": {
@@ -281,22 +188,20 @@
     "font-size": 5
   },
   "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
-    "font-size": 22,
-    "color": 55,
-    "unknown-token": 9
+    "font-size": 3
   },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.css": {
-    "font-size": 8,
-    "color": 48,
-    "font-family": 2
+    "font-size": 4,
+    "color": 17,
+    "font-family": 1
   },
   "src/app/features/courses/ui/cohort-general-links/cohort-general-links.component.css": {
     "font-size": 8,
     "color": 18
   },
   "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "color": 66,
-    "font-size": 8
+    "font-size": 5,
+    "color": 11
   },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1
@@ -307,17 +212,11 @@
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
   },
-  "src/app/features/ranking/pages/ranking-page/ranking-page.component.css": {
-    "font-size": 5
-  },
-  "src/app/features/roadmap/pages/course-editor-page/course-editor-page.component.css": {
-    "font-size": 2
-  },
   "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
-    "font-size": 10
+    "font-size": 8
   },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
-    "font-size": 18
+    "font-size": 16
   },
   "src/app/features/roadmap/pages/my-inventory-page/my-inventory-page.component.css": {
     "font-size": 1
@@ -331,8 +230,12 @@
   "src/app/features/roadmap/ui/roadmap-theme/roadmap-theme.component.css": {
     "font-size": 3
   },
+  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
+    "color": 12,
+    "font-size": 4
+  },
   "src/styles.css": {
     "color": 2,
-    "font-size": 3
+    "font-size": 2
   }
 }

@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericPopover } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceSummary } from '../../evidence-panel.models';
@@ -45,21 +48,55 @@ describe('EvidenceSummaryHeaderComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
 
+  const openPopover = (index = 0): void => {
+    const popover = fixture.debugElement
+      .query(By.css('.summary__integrity'))
+      .queryAll(By.directive(GenericPopover))[index].componentInstance as GenericPopover;
+    popover.open.set(true);
+    fixture.detectChanges();
+  };
+
   it('shows the chain verdict', () => {
-    expect(render(summary)).toContain('OK');
+    expect(render(summary)).toContain('Cadena continua');
   });
 
-  it('counts the three confidence labels even when one is absent (DSH-002)', () => {
-    // CORROBORATED is omitted by the backend; the header must still show a 0.
+  it('places the capture help beside the evidence heading without changing its accessible name', () => {
+    render(summary);
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector(
+      'app-help-hint button[aria-label="Ayuda: Qué registra la evidencia"]',
+    );
+    expect(button).not.toBeNull();
+    expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
+    expect(
+      button?.closest('.summary__title-row')?.querySelector('[role="heading"]')?.textContent,
+    ).toContain('Evidencia de la sesión');
+  });
+
+  it('leaves confidence aggregates and capturer health to the charts', () => {
     const text = render({ ...summary, confidenceCounts: { ATTESTED: 3 } as never });
 
-    expect(text).toContain('Comprobado por el servidor');
-    expect(text).toContain('Coincide con evidencia comprobada');
-    expect(text).toContain('Declarado por el equipo del alumno');
+    expect(text).not.toContain('Conteo por confianza');
+    expect(text).not.toContain('Componentes de captura');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.summary__grid')).toBeNull();
   });
 
   it('shows the sessions of the attempt', () => {
-    expect(render(summary)).toContain('s-1');
+    const text = render(summary);
+    expect(text).toContain('Sesión 1');
+    expect(text).toContain('Dispositivo no informado');
+    expect(text).not.toContain('s-1');
+    expect(text).not.toContain('intento-1');
+    expect(text).toContain('Nombre del alumno no disponible');
+  });
+
+  it('uses authorized human-readable identity inputs when available', () => {
+    fixture.componentRef.setInput('studentName', 'Alex Example');
+    fixture.componentRef.setInput('sessionDevices', { 's-1': 'Windows · Chrome' });
+    const text = render(summary);
+    expect(text).toContain('Alex Example');
+    expect(text).toContain('Windows · Chrome');
+    expect(text).not.toContain('no disponible');
   });
 
   it('shows the per-session chain verdict, distinct from the aggregate (CON open point 13)', () => {
@@ -79,7 +116,7 @@ describe('EvidenceSummaryHeaderComponent', () => {
 
     // The aggregate verdict stays 'OK', so 'BREAK' can only come from the badge
     // of the second session.
-    expect(text).toContain('BREAK');
+    expect(text).toContain('Discontinuidad de cadena');
   });
 
   it('shows an honest empty state when there are no sessions', () => {
@@ -87,17 +124,21 @@ describe('EvidenceSummaryHeaderComponent', () => {
   });
 
   it('shows an honest empty state when there are no anchors yet', () => {
-    expect(render({ ...summary, anchors: [] })).toContain('no tiene anclajes');
+    render({ ...summary, anchors: [] });
+    openPopover();
+    expect(document.body.textContent).toContain('no tiene anclajes');
   });
 
   it('shows the per-day anchor status', () => {
-    const text = render(summary);
+    render(summary);
+    openPopover();
+    const text = document.body.textContent ?? '';
 
     expect(text).toContain('2026-01-01');
-    expect(text).toContain('VERIFIED');
+    expect(text).toContain('Anclaje verificado');
   });
 
-  it('renders the capturer health, including the reason when reported', () => {
+  it('does not restore the removed capturer cards when health is available', () => {
     const text = render({
       ...summary,
       capturers: [
@@ -111,14 +152,13 @@ describe('EvidenceSummaryHeaderComponent', () => {
       ],
     });
 
-    expect(text).toContain('AGENT');
-    expect(text).toContain('IDE');
-    expect(text).toContain('INTERRUPTED');
-    expect(text).toContain('capture stopped');
+    expect(text).not.toContain('Agente de captura');
+    expect(text).not.toContain('Captura informada como interrumpida');
+    expect(text).not.toContain('capture stopped');
   });
 
-  it('shows an honest empty state when no capturer reported', () => {
-    expect(render({ ...summary, capturers: [] })).toContain('no tiene componentes de captura');
+  it('does not add an empty capturer panel', () => {
+    expect(render({ ...summary, capturers: [] })).not.toContain('no tiene componentes de captura');
   });
 
   it('re-emits a flag click so the container can scroll to the evidence', () => {
@@ -130,13 +170,12 @@ describe('EvidenceSummaryHeaderComponent', () => {
       ],
     });
     fixture.detectChanges();
+    openPopover(1);
     const emitted: string[] = [];
     component.flagClicked.subscribe(flag => emitted.push(flag.code));
 
-    const button = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find(candidate =>
-      (candidate.getAttribute('aria-label') ?? '').includes('El reloj del equipo'),
+    const button = Array.from(document.body.querySelectorAll('button')).find(candidate =>
+      (candidate.getAttribute('aria-label') ?? '').includes('Hay diferencias entre la hora'),
     )!;
     button.click();
 

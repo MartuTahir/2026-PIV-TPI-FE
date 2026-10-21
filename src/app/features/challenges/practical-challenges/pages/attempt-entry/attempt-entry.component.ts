@@ -1,0 +1,105 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  untracked,
+} from '@angular/core';
+import { Router } from '@angular/router';
+
+import { GenericPageLoading } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+
+import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
+
+/** What the entry shows: the lookup in progress, the browser game or the desktop app launch. */
+export type AttemptEntryTarget = 'resolving' | 'sokoban' | 'launch';
+
+/** Same shape the launch page accepts for an attempt id. */
+const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/**
+ * Entry of an attempt that is not solved inline. Every such attempt used to go straight to the
+ * desktop app launch page; the Sokoban code-gates minigame is the exception, because it is
+ * played in the browser on its own screen.
+ *
+ * This is the only place where that decision is taken. It reads the attempt and then its
+ * challenge, with the same two reads the launch page does, and only a `SOKOBAN_CODE_GATES`
+ * challenge is sent on (replacing the entry in the history, so Back does not return here).
+ * Anything else, and any failure to find the type out, keeps the launch page exactly as it was.
+ * The launch page is not created until the decision is made, so a Sokoban attempt never asks for
+ * a pairing code nor reads the desktop session.
+ */
+@Component({
+  selector: 'app-attempt-entry',
+  imports: [AttemptLaunchPageComponent, GenericPageLoading, TPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (target() === 'launch') {
+      <app-attempt-launch-page [attemptId]="attemptId()" />
+    } @else {
+      <generic-page-loading [title]="'inlineAttempt.loading' | t" [loading]="true" />
+    }
+  `,
+})
+export class AttemptEntryComponent {
+  /** Attempt id from the route. */
+  readonly attemptId = input<string>();
+
+  private readonly challenges = inject(PracticalChallengesService);
+  private readonly router = inject(Router);
+
+  private readonly validId = computed(() => ATTEMPT_ID.test(this.attemptId() ?? ''));
+  private readonly attemptResource = this.challenges.attemptContextResource(() =>
+    this.validId() ? this.attemptId() : undefined,
+  );
+  private readonly attempt = computed(() => {
+    const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
+    return value?.id === this.attemptId() ? value : undefined;
+  });
+  private readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.attempt()?.practicalChallengeId,
+  );
+  private readonly challenge = computed(() => {
+    const value = this.challengeResource.hasValue() ? this.challengeResource.value() : undefined;
+    return value?.id === this.attempt()?.practicalChallengeId ? value : undefined;
+  });
+
+  /** Set when the redirect did not happen, so the launch page is shown as before. */
+  private readonly redirectFailed = linkedSignal<string | undefined, boolean>({
+    source: () => this.attemptId(),
+    computation: () => false,
+  });
+
+  readonly target = computed<AttemptEntryTarget>(() => {
+    if (!this.validId() || this.redirectFailed() || this.attemptResource.error()) return 'launch';
+    const attempt = this.attempt();
+    if (!attempt) return 'resolving';
+    if (!attempt.practicalChallengeId || this.challengeResource.error()) return 'launch';
+    const challenge = this.challenge();
+    if (!challenge) return 'resolving';
+    return challenge.type === ChallengeType.SokobanCodeGates ? 'sokoban' : 'launch';
+  });
+
+  constructor() {
+    effect(() => {
+      const challengeId = this.target() === 'sokoban' ? this.challenge()?.id : undefined;
+      if (!challengeId) return;
+      untracked(() => {
+        const failed = (): void => this.redirectFailed.set(true);
+        this.router
+          .navigate(['/challenges/practical/sokoban', challengeId], { replaceUrl: true })
+          .then(navigated => {
+            if (!navigated) failed();
+          })
+          .catch(failed);
+      });
+    });
+  }
+}

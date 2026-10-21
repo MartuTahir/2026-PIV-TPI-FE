@@ -71,7 +71,7 @@ function formatWait(i18n: I18nPort, seconds: number): string {
 /** What the launch page shows about the desktop session (SWF-005). */
 export interface SessionStatusView {
   readonly label: string;
-  readonly tone: 'neutral' | 'green' | 'gold' | 'red';
+  readonly tone: 'neutral' | 'success' | 'gold' | 'danger';
   /** True when the attempt is closed and the app cannot be opened for it anymore. */
   readonly closed: boolean;
 }
@@ -119,7 +119,7 @@ function describeConnection(
 ): SessionStatusView {
   switch (connection) {
     case 'ONLINE':
-      return view('online', 'green');
+      return view('online', 'success');
     case 'OFFLINE':
       return view('offline', 'gold');
     default:

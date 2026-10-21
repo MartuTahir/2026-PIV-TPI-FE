@@ -1,19 +1,13 @@
 :host {
   display: block;
-  padding: var(--space-5);
   box-sizing: border-box;
   min-width: 0;
-}
-
-/* The shell's main.content already pads the page. */
-:host-context(main.content) {
-  padding: 0;
 }
 
 .sales {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--page-gap);
 }
 
 .top {

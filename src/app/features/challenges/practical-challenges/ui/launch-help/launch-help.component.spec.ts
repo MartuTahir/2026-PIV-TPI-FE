@@ -52,6 +52,16 @@ describe('LaunchHelpComponent', () => {
     expect(host().querySelectorAll('generic-disclosure').length).toBe(3);
   });
 
+  it('keeps all four requirements readable alongside decorative icons', () => {
+    const requirements = host().querySelector('.help-requirements');
+    expect(requirements?.querySelectorAll('li').length).toBe(4);
+    expect(requirements?.querySelectorAll('generic-icon[aria-hidden="true"]').length).toBe(4);
+    expect(requirements?.textContent).toContain('Windows 10');
+    expect(requirements?.textContent).toContain('Docker Desktop');
+    expect(requirements?.textContent).toContain('WSLg');
+    expect(requirements?.textContent).toContain('8 GB');
+  });
+
   it('offers the diagnostics as a copyable code block', () => {
     const codeBlock = fixture.debugElement.query(By.directive(GenericCodeBlock))
       .componentInstance as GenericCodeBlock;

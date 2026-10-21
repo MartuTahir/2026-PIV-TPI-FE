@@ -1,0 +1,256 @@
+import { signal, WritableSignal } from '@angular/core';
+
+import {
+  createParameterValueDraft,
+  ParameterValueDraft,
+  ParameterValueSource,
+} from './parameter-value-draft';
+
+/** A level curve with `count` levels of strictly increasing XP. */
+function levelCurve(count: number): Record<string, number> {
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [`level_${index + 1}`, (index + 1) * 100]),
+  );
+}
+
+describe('createParameterValueDraft', () => {
+  const par01 = { easy: 100, medium: 250, hard: 500 };
+
+  function draftOf(
+    source: ParameterValueSource,
+    showErrors = false,
+  ): {
+    draft: ParameterValueDraft;
+    source: WritableSignal<ParameterValueSource>;
+    showErrors: WritableSignal<boolean>;
+  } {
+    const sourceSignal = signal(source);
+    const errorsSignal = signal(showErrors);
+    return {
+      draft: createParameterValueDraft(sourceSignal, errorsSignal),
+      source: sourceSignal,
+      showErrors: errorsSignal,
+    };
+  }
+
+  it('preloads the value in force and starts over when another parameter arrives', () => {
+    const { draft, source } = draftOf({ key: 'PAR-01', value: par01 });
+    draft.setObjectField('easy', 120);
+    draft.addOption();
+
+    source.set({ key: 'PAR-13', value: 3 });
+
+    expect(draft.draftValue()).toBe(3);
+    expect(draft.extras()).toEqual([]);
+  });
+
+  it('saves the added options under a snake_case key made from their name', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 });
+    draft.addOption();
+    const [row] = draft.extras();
+    draft.setExtraName(row.id, '  Muy   difícil ');
+    draft.setExtraValue(row.id, 900);
+
+    const [added] = draft.extraRows();
+    expect([added.key, added.label]).toEqual(['muy_difícil', 'Muy difícil']);
+    expect(draft.finalValue()).toEqual({ ...par01, muy_difícil: 900 });
+  });
+
+  it('keeps the value untouched while no option was added', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 });
+
+    expect(draft.finalValue()).toBe(draft.draftValue());
+  });
+
+  it('only lets the user grow PAR-01, PAR-02 and PAR-09 when their value is an object', () => {
+    expect(draftOf({ key: 'PAR-01', value: par01 }).draft.canAddOptions()).toBe(true);
+    expect(draftOf({ key: 'PAR-03', value: { mandatory: 10 } }).draft.canAddOptions()).toBe(false);
+    expect(draftOf({ key: 'PAR-09', value: [100, 200] }).draft.canAddOptions()).toBe(false);
+  });
+
+  it('protects the base difficulties of PAR-01 and lets a custom one be removed', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: { ...par01, ultra: 900 } });
+
+    expect(draft.canDeleteField('easy')).toBe(false);
+    expect(draft.canDeleteField('ultra')).toBe(true);
+
+    draft.removeExistingField('easy');
+    draft.removeExistingField('ultra');
+
+    expect(draft.draftValue()).toEqual(par01);
+  });
+
+  describe('level curve (PAR-09)', () => {
+    it('names the new levels after the last one and stops adding at the tenth', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(9) });
+
+      draft.addOption();
+
+      const [added] = draft.extraRows();
+      expect([added.key, added.label]).toEqual(['level_10', 'Nivel 10']);
+      expect(draft.isAddLevelsDisabled()).toBe(true);
+      draft.addOption();
+      expect(draft.extras().length).toBe(1);
+    });
+
+    it('is valid only with exactly ten levels', () => {
+      expect(draftOf({ key: 'PAR-09', value: levelCurve(9) }).draft.hasValidLevelCount()).toBe(
+        false,
+      );
+      expect(draftOf({ key: 'PAR-09', value: levelCurve(10) }).draft.hasValidLevelCount()).toBe(
+        true,
+      );
+      expect(draftOf({ key: 'PAR-09', value: levelCurve(11) }).draft.hasValidLevelCount()).toBe(
+        false,
+      );
+    });
+
+    it('lets an added level be dropped even while the curve is at or under the minimum', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(8) });
+      draft.addOption();
+      expect(draft.isDeleteLevelsDisabled()).toBe(true);
+
+      draft.removeOption(draft.extras()[0].id);
+
+      expect(draft.extras()).toEqual([]);
+      expect(draft.totalLevelsCount()).toBe(8);
+    });
+
+    it('does not remove a level below ten', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
+
+      draft.removeExistingField('level_3');
+
+      expect(Object.keys(draft.draftValue() as object).length).toBe(10);
+    });
+
+    it('renumbers the levels after removing one, so the curve has no gaps', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(11) });
+
+      draft.removeExistingField('level_3');
+
+      const value = draft.draftValue() as Record<string, number>;
+      expect(Object.keys(value)).toEqual(Object.keys(levelCurve(10)));
+      // The old fourth level (400 XP) moves up to fill the gap.
+      expect(value['level_3']).toBe(400);
+    });
+
+    it('lists the levels in numeric order, not in text order', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
+
+      expect(draft.objectFields().map(field => field.key)).toEqual(Object.keys(levelCurve(10)));
+    });
+  });
+
+  describe('errors', () => {
+    it('reports nothing until errors are turned on', () => {
+      const { draft, showErrors } = draftOf({ key: 'PAR-13', value: 3 });
+      draft.setValue(undefined);
+
+      expect(draft.valueError()).toBe('');
+
+      showErrors.set(true);
+
+      expect(draft.valueError()).toBe('El valor es obligatorio.');
+    });
+
+    it('asks for a number in every field of an object value', () => {
+      const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+      draft.setObjectField('medium', undefined);
+
+      expect(draft.valueError()).toBe('Completá todos los campos con un número.');
+    });
+
+    it('rejects an added option named like an existing one, by key or by label', () => {
+      const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+      draft.addOption();
+      const [row] = draft.extras();
+      draft.setExtraValue(row.id, 900);
+
+      draft.setExtraName(row.id, 'Fácil');
+      expect(draft.extrasError()).toBe('Ya existe una opción llamada "Fácil".');
+
+      draft.setExtraName(row.id, 'hard');
+      expect(draft.extrasError()).toBe('Ya existe una opción llamada "hard".');
+    });
+
+    it('asks for a name and a value in each added option', () => {
+      const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+      draft.addOption();
+      const [row] = draft.extras();
+
+      expect(draft.extrasError()).toBe('Poné un nombre a cada opción nueva.');
+
+      draft.setExtraName(row.id, 'Ultra');
+      expect(draft.extrasError()).toBe('Completá el valor de cada opción nueva.');
+    });
+  });
+
+  it('reports an unfinished added option once, in extrasError and not in valueError', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+    draft.addOption();
+
+    expect(draft.extrasError()).toBe('Poné un nombre a cada opción nueva.');
+    expect(draft.valueError()).toBe('');
+  });
+
+  it('rejects two added options with the same name', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 }, true);
+    draft.addOption();
+    draft.addOption();
+    const [first, second] = draft.extras();
+    draft.setExtraName(first.id, 'Ultra');
+    draft.setExtraValue(first.id, 900);
+    draft.setExtraName(second.id, 'ultra');
+    draft.setExtraValue(second.id, 950);
+
+    expect(draft.extrasError()).toBe('Ya existe una opción llamada "ultra".');
+  });
+
+  it('treats a text value as a string scalar and never lets its fields be deleted', () => {
+    const { draft } = draftOf({ key: 'PAR-99', value: 'abc' });
+
+    expect(draft.isStringScalar()).toBe(true);
+    expect(draft.stringScalarValue()).toBe('abc');
+    expect(draft.isDeleteDisabled()).toBe(false);
+    draft.setValue('xyz');
+    expect(draft.stringScalarValue()).toBe('xyz');
+  });
+
+  it('removes an added option by its id', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: par01 });
+    draft.addOption();
+    draft.addOption();
+    const [first, second] = draft.extras();
+
+    draft.removeOption(first.id);
+
+    expect(draft.extras().map(extra => extra.id)).toEqual([second.id]);
+  });
+
+  it('labels an option by its added name, its dictionary label or its readable key', () => {
+    const { draft } = draftOf({ key: 'PAR-01', value: { ...par01, extra_hard: 800 } });
+    draft.addOption();
+    draft.setExtraName(draft.extras()[0].id, 'Ultra');
+
+    expect(draft.labelOf('ultra')).toBe('Ultra');
+    expect(draft.labelOf('easy')).toBe('Fácil');
+    expect(draft.labelOf('extra_hard')).toBe('Extra hard');
+  });
+
+  it('ignores a field change when the value is not an object', () => {
+    const { draft } = draftOf({ key: 'PAR-13', value: 3 });
+
+    draft.setObjectField('easy', 5);
+
+    expect(draft.draftValue()).toBe(3);
+  });
+
+  it('shows the unit and prefix of the parameter, and nothing for one without them', () => {
+    const par04 = draftOf({ key: 'PAR-04', value: 10 }).draft;
+    const unknown = draftOf({ key: 'PAR-99', value: 10 }).draft;
+
+    expect([par04.prefixLabel(), par04.unitLabel()]).toEqual(['±', '%']);
+    expect([unknown.prefixLabel(), unknown.unitLabel()]).toEqual(['', '']);
+  });
+});

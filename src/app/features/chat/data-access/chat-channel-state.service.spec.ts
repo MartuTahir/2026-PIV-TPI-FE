@@ -93,6 +93,20 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(payload.content).toBe('Hola a todos');
       expect(payload).not.toHaveProperty('authorId');
       expect(payload).not.toHaveProperty('client_message_id');
+      expect(payload).not.toHaveProperty('mentions');
+    });
+
+    it('sends the people a message mentions and sends them again on a retry (HU3/16)', () => {
+      service.initializeChannel('channel-101');
+
+      const correlationId = service.sendMessage('user-99', '@Bruno Pérez mirá', ['u-bruno']);
+      service.retryMessage(correlationId);
+
+      const [first, retried] = stompMock.sentMessages.map(
+        sent => sent.payload as SendStompChatMessagePayload,
+      );
+      expect(first.mentions).toEqual(['u-bruno']);
+      expect(retried.mentions).toEqual(['u-bruno']);
     });
 
     it('throws error when attempting to send without active channel', () => {
@@ -315,6 +329,203 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
     });
   });
 
+  describe('Replies (HU3/22)', () => {
+    const PARENT_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
+
+    function seedParent(): void {
+      service.initializeChannel('channel-101');
+      service.seedDelivered(
+        [
+          {
+            id: PARENT_ID,
+            authorId: 'ana',
+            authorRole: 'STUDENT',
+            content: 'prueba',
+            createdAt: '2026-10-19T12:00:00Z',
+          },
+        ],
+        'user-99',
+      );
+    }
+
+    const QUOTE = {
+      messageId: PARENT_ID,
+      type: 'QUOTE',
+      authorId: 'ana',
+      content: 'prueba',
+      available: true,
+    } as const;
+
+    it('starts a reply to a delivered message that has a server id', () => {
+      seedParent();
+
+      service.startReply(PARENT_ID);
+
+      expect(service.replyTarget()?.id).toBe(PARENT_ID);
+    });
+
+    it('does not start a reply to a message the server has not stored', () => {
+      service.initializeChannel('channel-101');
+      const localId = service.sendMessage('user-99', 'todavia sin guardar');
+
+      service.startReply(localId);
+
+      expect(service.replyTarget()).toBeNull();
+    });
+
+    it('does not start a reply to a message that is not in the channel', () => {
+      seedParent();
+
+      service.startReply('4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31');
+
+      expect(service.replyTarget()).toBeNull();
+    });
+
+    it('cancels the reply', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+
+      service.cancelReply();
+
+      expect(service.replyTarget()).toBeNull();
+    });
+
+    it('sends the reply as a quote of its parent and shows the quote while it is sent', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+
+      service.sendMessage('user-99', 'probando');
+
+      const payload = stompMock.sentMessages[0].payload as SendStompChatMessagePayload;
+      expect(payload.content).toBe('probando');
+      expect(payload.parentMessageId).toBe(PARENT_ID);
+      expect(payload.replyType).toBe('QUOTE');
+      expect(service.messages().at(-1)?.replyTo).toEqual(QUOTE);
+    });
+
+    it('answers one message at a time: the reply is over once it is sent', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+      service.sendMessage('user-99', 'probando');
+
+      service.sendMessage('user-99', 'otro mensaje');
+
+      const second = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;
+      expect(second.parentMessageId).toBeUndefined();
+      expect(second.replyType).toBeUndefined();
+      expect(service.replyTarget()).toBeNull();
+    });
+
+    it('sends a plain message when nothing is being answered', () => {
+      service.initializeChannel('channel-101');
+
+      service.sendMessage('user-99', 'hola');
+
+      const payload = stompMock.sentMessages[0].payload as SendStompChatMessagePayload;
+      expect(Object.keys(payload).sort()).toEqual(['clientMessageId', 'content']);
+    });
+
+    it('forgets the reply when the channel changes', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+
+      service.initializeChannel('channel-202');
+
+      expect(service.replyTarget()).toBeNull();
+    });
+
+    it('keeps the parent when a blocked reply is retried', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+      const initialId = service.sendMessage('user-99', 'texto bloqueado');
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        messageId: 'msg-1',
+        clientMessageId: initialId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado.',
+        timestamp: '2026-10-19T12:00:00Z',
+      });
+
+      service.retryMessage(initialId);
+
+      const retry = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;
+      expect(retry.parentMessageId).toBe(PARENT_ID);
+      expect(retry.replyType).toBe('QUOTE');
+    });
+
+    it('keeps the parent when an edited blocked reply is sent again', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+      const initialId = service.sendMessage('user-99', 'texto con error');
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        messageId: 'msg-1',
+        clientMessageId: initialId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado.',
+        timestamp: '2026-10-19T12:00:00Z',
+      });
+
+      service.editMessage(initialId, 'texto corregido');
+
+      const resent = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;
+      expect(resent.parentMessageId).toBe(PARENT_ID);
+    });
+
+    it('reads the quote of a line of the history', () => {
+      service.initializeChannel('channel-101');
+
+      service.seedDelivered(
+        [
+          {
+            id: '5f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a32',
+            authorId: 'user-99',
+            authorRole: 'STUDENT',
+            content: 'probando',
+            createdAt: '2026-10-19T12:01:00Z',
+            replyTo: QUOTE,
+          },
+        ],
+        'user-99',
+      );
+
+      expect(service.messages()[0].replyTo).toEqual(QUOTE);
+    });
+
+    it('reads the quote of a message that arrives live', () => {
+      service.initializeChannel('channel-101');
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-id-3',
+        channelId: 'channel-101',
+        authorId: 'other-user',
+        body: 'probando',
+        createdAt: '2026-10-19T12:01:00Z',
+        replyTo: QUOTE,
+      });
+
+      expect(service.messages()[0].replyTo).toEqual(QUOTE);
+    });
+
+    it('takes the quote the server confirms when my own reply is delivered', () => {
+      seedParent();
+      service.startReply(PARENT_ID);
+      service.sendMessage('user-99', 'probando');
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-id-4',
+        channelId: 'channel-101',
+        authorId: 'user-99',
+        body: 'probando',
+        createdAt: '2026-10-19T12:01:00Z',
+        replyTo: { ...QUOTE, content: 'prueba (editada)' },
+      });
+
+      const mine = service.messages().at(-1);
+      expect(mine?.status).toBe('DELIVERED');
+      expect(mine?.replyTo?.content).toBe('prueba (editada)');
+    });
+  });
+
   describe('Asynchronous Moderation Review (F1 & F2)', () => {
     it('marks a SENDING message as PENDING_REVIEW and tracks pendingReviewCount', () => {
       service.initializeChannel('channel-101');
@@ -380,6 +591,61 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(blocked.id).toBe('blocked-msg-1');
       expect(blocked.displayMessage).toBe('El mensaje no fue enviado porque incumple las normas.');
       expect(service.pendingReviewCount()).toBe(0);
+    });
+  });
+
+  describe('Publishing a blocked message after an appeal', () => {
+    function blockMessage(): void {
+      service.initializeChannel('channel-101');
+      const correlationId = service.sendMessage('user-99', 'Texto bloqueado');
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        messageId: 'blocked-msg-1',
+        channelId: 'channel-101',
+        clientMessageId: correlationId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Tu mensaje no fue enviado.',
+        timestamp: '2026-10-08T12:10:00Z',
+      });
+    }
+
+    function broadcast(extra: { body?: string; authorId?: string }): void {
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'blocked-msg-1',
+        channelId: 'channel-101',
+        authorId: 'user-99',
+        body: 'Texto liberado por el docente',
+        createdAt: '2026-10-08T12:20:00Z',
+        ...extra,
+      });
+    }
+
+    it('publishes the text the server released', () => {
+      blockMessage();
+
+      broadcast({});
+
+      const message = service.messages()[0];
+      expect(message.status).toBe('DELIVERED');
+      expect(message.moderationStatus).toBe('ALLOWED');
+      expect(message.text).toBe('Texto liberado por el docente');
+    });
+
+    it('keeps the block when the broadcast carries no text', () => {
+      blockMessage();
+
+      broadcast({ body: '' });
+
+      const message = service.messages()[0];
+      expect(message.status).toBe('BLOCKED');
+      expect(message.text).toBe('Texto bloqueado');
+    });
+
+    it('keeps the block when the broadcast comes from another author', () => {
+      blockMessage();
+
+      broadcast({ authorId: 'user-7' });
+
+      expect(service.messages()[0].status).toBe('BLOCKED');
     });
   });
 });

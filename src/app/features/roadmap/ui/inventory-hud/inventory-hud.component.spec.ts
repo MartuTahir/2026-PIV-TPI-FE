@@ -93,6 +93,22 @@ describe('InventoryHudComponent', () => {
     expect(t).toContain('Última lectura');
   });
 
+  it('says when the data was last read in words, not as the raw instant (HU-16 CA3)', () => {
+    const at = '2026-10-16T15:30:00Z';
+    const t = text(
+      render(view({ stale: true, notice: 'Accounting no respondió', retrievedAt: at })),
+    );
+
+    expect(t).not.toContain(at);
+    expect(t).toMatch(/Última lectura: 16\/10/);
+  });
+
+  it('keeps the text the backend sent when the read instant cannot be parsed', () => {
+    const t = text(render(view({ stale: true, notice: null, retrievedAt: 'sin fecha' })));
+
+    expect(t).toContain('Última lectura: sin fecha');
+  });
+
   it('falls back to a default notice when the backend sends a stale view with no text', () => {
     const fixture = render(view({ stale: true, notice: null }));
     expect(text(fixture)).toContain('Accounting no respondió');

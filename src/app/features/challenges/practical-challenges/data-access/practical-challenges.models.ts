@@ -36,6 +36,7 @@ export enum ChallengeType {
   CodeCompletion = 'CODE_COMPLETION',
   BugHunting = 'BUG_HUNTING',
   VirtualPeerCodeReview = 'VIRTUAL_PEER_CODE_REVIEW',
+  SokobanCodeGates = 'SOKOBAN_CODE_GATES',
 }
 
 /**
@@ -44,6 +45,15 @@ export enum ChallengeType {
 export enum AttemptStatus {
   Started = 'STARTED',
   Submitted = 'SUBMITTED',
+}
+
+/**
+ * How an attempt is solved, decided by the backend per attempt and mirroring
+ * its `ResolutionMode` enum: in the desktop app, or in the browser.
+ */
+export enum ResolutionMode {
+  Workspace = 'WORKSPACE',
+  Inline = 'INLINE',
 }
 
 /**
@@ -60,6 +70,8 @@ export interface AttemptDetail {
   readonly challengeRepositoryUrl: string | null;
   readonly challengeVersionCommitSha: string | null;
   readonly status: AttemptStatus;
+  /** How this attempt is solved, so the screen opens the right one. */
+  readonly resolutionMode: ResolutionMode;
   readonly creationDatetime: string;
 }
 

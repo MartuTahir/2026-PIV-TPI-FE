@@ -5,11 +5,15 @@ import { TestBed } from '@angular/core/testing';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { User } from '../../auth/data-access/auth.models';
-import { BackendAccountState, BackendInventory } from './accounting-http/backend-accounting.dto';
+import {
+  BackendAccountState,
+  BackendInventory,
+  BackendItemStatus,
+} from './accounting-http/backend-accounting.dto';
 import {
   CourseAccountingRef,
   CourseAccountingService,
-  EquipSummaryRef,
+  withEquipped,
 } from './course-accounting.service';
 import { BackendCourseEnrollment } from './course-http/course-enrollments-api.service';
 
@@ -240,102 +244,48 @@ describe('CourseAccountingService', () => {
       await settle();
       expect(course.value()?.coins).toBe(70);
     });
-  });
 
-  describe('equipSummary', () => {
-    const SUMMARY_URL = '/api/accounting/courses/c-1/accounts/s-1/equip-summary';
-
-    const openSummary = async (courseId: string | undefined): Promise<EquipSummaryRef> => {
+    it('rereads only the inventory after an equipment change, keeping the course', async () => {
       await enrolled([enrollment('c-1', 'MSI')]);
-      const summary = TestBed.runInInjectionContext(() => service().equipSummary(() => courseId));
+      const course = openCourse('c-1');
       await settle();
-      return summary;
-    };
-
-    it('asks equip-summary with the own id and keeps the equipped and reserved items', async () => {
-      const summary = await openSummary('c-1');
-
-      http.expectOne(SUMMARY_URL).flush({
-        currentLives: 3,
-        reservedLives: 1,
-        items: [
-          { ...INVENTORY.items[0], status: 'EQUIPPED' },
-          { ...INVENTORY.items[0], itemInstanceId: 'i-2', status: 'RESERVED' },
-          { ...INVENTORY.items[0], itemInstanceId: 'i-3', status: 'AVAILABLE' },
-        ],
-      });
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      http.expectOne(XP_URL).flush(XP);
       await settle();
 
-      expect(summary.value()?.currentLives).toBe(3);
-      expect(summary.value()?.reservedLives).toBe(1);
-      expect(summary.value()?.equipped.flatMap(i => i.instanceIds)).toEqual(['i-1']);
-      expect(summary.value()?.reserved.flatMap(i => i.instanceIds)).toEqual(['i-2']);
-    });
-
-    it('asks nothing while no course is picked', async () => {
-      const summary = await openSummary(undefined);
-
-      http.expectNone(r => r.url.includes('equip-summary'));
-      expect(summary.value()).toBeUndefined();
-    });
-
-    it('asks nothing for a course the student is not enrolled in', async () => {
-      const summary = await openSummary('c-9');
-
-      http.expectNone(r => r.url.includes('equip-summary'));
-      expect(summary.value()).toBeUndefined();
-    });
-
-    it('exposes the failure and asks again on reload', async () => {
-      const summary = await openSummary('c-1');
-      http.expectOne(SUMMARY_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      course.reloadItems();
       await settle();
-      expect(summary.error()).toBeInstanceOf(HttpErrorResponse);
 
-      summary.reload();
+      expect(course.value()).toBeDefined();
+      http.expectNone(ACCOUNT_URL);
+      http.expectNone(XP_URL);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
       await settle();
-      http.expectOne(SUMMARY_URL).flush({ currentLives: 3, reservedLives: 0, items: [] });
-      await settle();
-      expect(summary.error()).toBeUndefined();
-      expect(summary.value()?.currentLives).toBe(3);
+      expect(course.value()?.coins).toBe(70);
     });
   });
+});
 
-  describe('pendingPurchases', () => {
-    const HOLDS_URL = '/api/accounting/courses/c-1/accounts/me/coin-holds';
+describe('withEquipped', () => {
+  const unit = (
+    itemInstanceId: string,
+    status: BackendItemStatus,
+  ): { itemInstanceId: string; status: BackendItemStatus } => ({ itemInstanceId, status });
 
-    it('reads the own PENDING coin holds of the course', async () => {
-      currentUser.set(STUDENT);
-      const purchases = TestBed.runInInjectionContext(() =>
-        service().pendingPurchases(() => 'c-1'),
-      );
-      await settle();
-      http.expectOne(ENROLLMENTS_URL).flush([]);
+  it('equips the listed instances and frees the equipped ones left out', () => {
+    const items = [
+      unit('a', 'AVAILABLE'),
+      unit('b', 'EQUIPPED'),
+      unit('c', 'EQUIPPED'),
+      unit('r', 'RESERVED'),
+    ];
 
-      http.expectOne(HOLDS_URL).flush({
-        activeHolds: [
-          {
-            holdId: 'h-1',
-            orderId: 'o-1',
-            orderType: 'DIRECT_PURCHASE',
-            amount: 50,
-            expiresAt: '2026-10-12T15:30:00Z',
-          },
-        ],
-      });
-      await settle();
-
-      expect(purchases.value()?.map(p => [p.holdId, p.amount])).toEqual([['h-1', 50]]);
-    });
-
-    it('asks nothing while nobody is signed in or no course is picked', async () => {
-      const purchases = TestBed.runInInjectionContext(() =>
-        service().pendingPurchases(() => 'c-1'),
-      );
-      await settle();
-
-      http.expectNone(r => r.url.includes('coin-holds'));
-      expect(purchases.value()).toBeUndefined();
-    });
+    expect(withEquipped(items, ['a', 'c', 'r'])).toEqual([
+      unit('a', 'EQUIPPED'),
+      unit('b', 'AVAILABLE'),
+      unit('c', 'EQUIPPED'),
+      unit('r', 'RESERVED'),
+    ]);
   });
 });

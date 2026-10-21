@@ -5,11 +5,10 @@ import { ITEM_SCOPE_SECTIONS } from './accounting.models';
 describe('ITEM_SCOPE_SECTIONS', () => {
   const sections = [...ITEM_SCOPE_SECTIONS];
 
-  it('never paints a content category with a status tone', () => {
-    const tones = sections.map(section => section.tone);
+  it('paints only Prácticos red, as the kit marks practical items on their tiles', () => {
+    const red = sections.filter(section => section.tone === 'danger').map(s => s.scope);
 
-    expect(tones).not.toContain('danger');
-    expect(tones).not.toContain('red');
+    expect(red).toEqual(['PRACTICAL_ONLY']);
   });
 
   it('gives every category a distinct tone + appearance', () => {

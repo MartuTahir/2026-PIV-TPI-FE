@@ -1,6 +1,1 @@
-<generic-tooltip [text]="text()" position="top">
-  <!-- ui-kit#102: custom glyph button for field help -->
-  <button type="button" class="field-help" [attr.aria-label]="label()">
-    <span class="field-help-glyph" aria-hidden="true">?</span>
-  </button>
-</generic-tooltip>
+<app-help-hint placement="left" [title]="title()" [steps]="steps()" [buttonLabel]="label()" />

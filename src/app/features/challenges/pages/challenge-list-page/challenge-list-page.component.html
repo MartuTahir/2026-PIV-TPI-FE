@@ -1,12 +1,13 @@
 <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
   <header class="page-head">
-    <div>
-      <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+    <div class="page-heading">
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.catalog" />
+      </div>
+      <p class="intro">{{ 'teacherCatalog.subtitle' | t }}</p>
     </div>
     <div class="page-actions">
-      <generic-button variant="ghost" (click)="openTheoreticalPage()">
-        {{ 'teacherCatalog.theoretical' | t }}
-      </generic-button>
       <generic-button variant="ghost" (click)="openMarketplacePage()">
         {{ 'teacherCatalog.marketplace' | t }}
       </generic-button>
@@ -16,19 +17,21 @@
     </div>
   </header>
 
-  <generic-tabs
-    class="status-tabs"
-    idPrefix="challenge-catalog-status"
-    [tabs]="statusOptions()"
-    [activeId]="activeFilters().status"
-    (tabChange)="setStatus($event.id)"
-  />
+  <div class="status-tabs-viewport">
+    <generic-segmented
+      class="status-tabs"
+      [label]="'teacherCatalog.columns.status' | t"
+      [options]="statusOptions()"
+      [value]="activeFilters().status"
+      (valueChange)="setStatus($event)"
+    />
+  </div>
 
   <div class="filter-bar" role="search">
     <generic-search-field
       class="filter-search"
       [label]="'teacherCatalog.search' | t"
-      [placeholder]="'teacherCatalog.search' | t"
+      [placeholder]="'teacherCatalog.searchPlaceholder' | t"
       [clearLabel]="'teacherCatalog.clear' | t"
       [value]="activeFilters().search"
       (valueChange)="updateFilters({ search: $event })"
@@ -50,6 +53,7 @@
     </button>
     <generic-view-toggle
       class="view-toggle"
+      size="control"
       [mode]="viewMode()"
       (modeChange)="setViewMode($event)"
       [groupLabel]="'teacherCatalog.view.label' | t"
@@ -119,10 +123,12 @@
       </generic-callout>
     }
     @if (publishFeedback(); as feedback) {
-      <generic-callout
-        [tone]="feedback.tone"
-        [attr.role]="feedback.tone === 'danger' ? 'alert' : 'status'"
-      >
+      <generic-callout [tone]="feedback.tone">
+        {{ feedback.message }}
+      </generic-callout>
+    }
+    @if (archiveFeedback(); as feedback) {
+      <generic-callout [tone]="feedback.tone">
         {{ feedback.message }}
       </generic-callout>
     }
@@ -148,8 +154,14 @@
     [attr.aria-labelledby]="'challenge-catalog-status-tab-' + activeFilters().status"
     [attr.aria-busy]="itemsResource.isLoading()"
   >
+    <div class="visually-hidden" role="status" aria-live="polite">
+      @if (itemsResource.isLoading()) {
+        {{ 'teacherCatalog.loading' | t }}
+      }
+    </div>
+
     <!-- Keep existing rows mounted for normal reloads; replace them while title-search data loads. -->
-    @if (itemsResource.isLoading() && (!itemsResource.hasValue() || isSearchLoading())) {
+    @if (itemsResource.isLoading() && (!snapshot() || isSearchLoading())) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
       <div class="loading" [class.loading-cards]="viewMode() === 'cards'" aria-hidden="true">
         @for (placeholder of [0, 1, 2, 3]; track placeholder) {
@@ -183,6 +195,7 @@
               {{ 'teacherCatalog.reset' | t }}
             </generic-button>
           } @else {
+            <!-- ui-review: UI-035 empty-state action is the only primary action visible when catalog is empty -->
             <generic-button action variant="primary" (click)="openCreatePage()">
               {{ 'teacherCatalog.create' | t }}
             </generic-button>
@@ -190,7 +203,7 @@
         </generic-empty-state>
       } @else {
         <div class="catalog-layout">
-          <div class="table-area" #tableArea tabindex="-1">
+          <div class="table-area" #tableArea tabindex="-1" [inert]="itemsResource.isLoading()">
             <app-teacher-catalog-table
               [challenges]="currentChallenges()"
               [viewMode]="viewMode()"
@@ -207,11 +220,12 @@
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
               (preview)="openDrawerDetails($event)"
-              (publish)="publishChallenge($event)"
+              (publish)="requestPublish($event)"
               (remove)="openDelete($event)"
               (content)="openContent($event)"
               (share)="onShare($event)"
-              (unshare)="onUnshare($event)"
+              (unshare)="requestUnshare($event)"
+              (viewStudentAttempts)="openStudentAttempts($event)"
             />
           </div>
         </div>
@@ -228,6 +242,7 @@
           [closeLabel]="'teacherCatalog.closeDetails' | t"
           side="right"
           size="lg"
+          [dismissable]="!isPublishConfirmOpen() && !isUnshareConfirmOpen() && !isDeleteModalOpen()"
           (closed)="closeDrawer(true)"
         >
           <aside
@@ -239,6 +254,7 @@
               [challenge]="item"
               [drawerMode]="true"
               [readOnlyView]="true"
+              [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
               [currentUserId]="currentUserId()"
@@ -262,7 +278,7 @@
               (save)="saveFromPanel($event)"
               (closed)="closeDrawer(true)"
               (retryVersions)="versionsResource.reload()"
-              (publish)="publishChallenge($event)"
+              (publish)="requestPublish($event)"
               (content)="openContent($event)"
               (openFull)="openDetail($event)"
               (remove)="openDelete($event)"
@@ -272,29 +288,17 @@
       }
 
       @if (paginationInfo().totalPages > 1) {
-        @let pageSize = itemsResource.value()?.size ?? activeFilters().size;
         <div class="pager-row">
-          <p class="pager-summary">
-            {{
-              'teacherCatalog.rangeSummary'
-                | t
-                  : {
-                      from: resultSummary().from,
-                      to: resultSummary().to,
-                      total: resultSummary().total,
-                    }
-            }}
-          </p>
-          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
           <generic-pagination
             class="pager"
-            summaryText=" "
             [page]="paginationInfo().page"
             (pageChange)="setPage($event)"
-            [pageSize]="pageSize"
+            [pageSize]="pageSize()"
             [pageSizeOptions]="[]"
             [total]="paginationInfo().totalElements"
             [noun]="'teacherCatalog.noun' | t"
+            [showingLabel]="'teacherCatalog.showing' | t"
+            [ofLabel]="'teacherCatalog.of' | t"
             [navLabel]="'teacherCatalog.pagination' | t"
             [previousLabel]="'teacherCatalog.previous' | t"
             [nextLabel]="'teacherCatalog.next' | t"
@@ -310,7 +314,35 @@
       [(open)]="isDeleteModalOpen"
       [challengeId]="item.id"
       [challengeTitle]="item.title"
+      (confirmed)="onArchiveStarted()"
+      (cancelled)="onArchiveCancelled()"
       (deleted)="onChallengeDeleted()"
+      (failed)="onArchiveFailed($event)"
+    />
+  }
+
+  @if (publishCandidate(); as item) {
+    <generic-confirm-modal
+      [open]="true"
+      [title]="'challengeForm.publishConfirm.title' | t: { title: item.title }"
+      [message]="'challengeForm.publishConfirm.message' | t"
+      [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
+      [cancelLabel]="'challengeForm.cancel' | t"
+      (confirmed)="confirmPublish()"
+      (cancelled)="dismissPublish()"
+    />
+  }
+
+  @if (unshareCandidate(); as item) {
+    <generic-confirm-modal
+      destructive
+      [open]="true"
+      [title]="'teacherCatalog.sharing.confirmWithdraw.title' | t: { title: item.title }"
+      [message]="'teacherCatalog.sharing.confirmWithdraw.message' | t"
+      [confirmLabel]="'teacherCatalog.sharing.confirmWithdraw.confirm' | t"
+      [cancelLabel]="'challengeForm.cancel' | t"
+      (confirmed)="confirmUnshare()"
+      (cancelled)="dismissUnshare()"
     />
   }
 </section>

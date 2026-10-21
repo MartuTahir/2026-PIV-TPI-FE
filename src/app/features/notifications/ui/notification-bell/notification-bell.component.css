@@ -1,0 +1,206 @@
+/* Flex, not inline-block: no line box around the bell, so it centers like the chat icon. */
+:host {
+  display: inline-flex;
+  position: relative;
+}
+
+/* The bell trigger wears the kit ghost icon button frame, like the chat one; the unread bubble
+   pins on the corner of that frame. */
+.bell-trigger {
+  position: relative;
+}
+
+/* Content of the kit popover panel, which draws the surface, border and shadow. */
+.bell-panel {
+  display: grid;
+  gap: 0.75rem;
+  max-height: min(32rem, 80vh);
+  overflow: hidden auto;
+  padding: 1rem;
+}
+
+.bell-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.bell-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.bell-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bell-entry {
+  position: relative;
+}
+
+/* Every item reads as a card; unread ones add the primary tint below. */
+.bell-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  height: auto;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bell-item:hover {
+  border-color: var(--tpi-border);
+}
+
+.bell-item:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.bell-item-unread {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
+.bell-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.375rem;
+  border-radius: 50%;
+  background: var(--tpi-primary);
+}
+
+.bell-item-text,
+.bell-item-title,
+.bell-item-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The kit .tpi-btn sets white-space: nowrap; without this the text runs out of the card. */
+.bell-item-text {
+  display: grid;
+  gap: 0.125rem;
+  white-space: normal;
+}
+
+.bell-item-title,
+.bell-item-body {
+  overflow-wrap: anywhere;
+}
+
+.bell-item-title {
+  font-weight: 600;
+}
+
+.bell-item:not(.bell-item-unread) .bell-item-title {
+  font-weight: 400;
+}
+
+.bell-item-body {
+  overflow-wrap: anywhere;
+}
+
+/* Two lines at most, with an ellipsis; the full text shows in the card below. */
+.bell-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.bell-item-body.bell-clamp {
+  min-height: 2lh;
+}
+
+.bell-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.bell-list-item {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-control);
+  transition: background-color 0.15s ease;
+}
+
+.bell-list-item.bell-item-unread {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
+.bell-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 0.75rem 0.5rem 2rem;
+}
+
+.bell-error {
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.bell-clear {
+  justify-self: center;
+}
+
+/* Full card of a clamped item, over the list while the pointer or the keyboard focus is on it.
+   It lets the pointer through, so hovering it keeps the item underneath hovered. */
+.bell-peek {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--tpi-primary);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  box-shadow: var(--shadow-card);
+  pointer-events: none;
+}
+
+.bell-peek-above {
+  top: auto;
+  bottom: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bell-peek {
+    animation: bell-peek-in 0.12s ease-out;
+  }
+}
+
+@keyframes bell-peek-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.bell-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--tpi-border);
+}

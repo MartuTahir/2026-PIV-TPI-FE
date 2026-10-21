@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
-import { worldBiomeOf, worldSectionOf } from './from-nodes';
+import { isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
 import { genSectionWorld } from './world-gen';
 
 function node(id: string, type: NodeType, extra: Partial<Activity> = {}): Activity {
@@ -65,13 +65,25 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
   });
 
-  it('puts a section without challenges in one "Contenido de la unidad" tower', () => {
+  it('puts the chests of a section without challenges in one tower-less content stretch', () => {
     const world = worldSectionOf(section([node('a', 'theory'), node('b', 'milestone')]));
 
     expect(world.modules).toHaveLength(1);
-    expect(world.modules[0]).toMatchObject({ id: 'u1-contenido', title: 'Contenido de la unidad' });
+    expect(world.modules[0].id).toBe('__content_u1');
+    expect(isContentStretch(world.modules[0].id)).toBe(true);
     // 'b' (milestone) gets no chest: see worldSectionOf.
     expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('does not take a real challenge or a chest of a unit with challenges for a content stretch', () => {
+    const world = worldSectionOf(
+      section([node('a', 'theory'), node('d1', 'theoretical-challenge')]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['d1']);
+    expect(world.modules.some(m => isContentStretch(m.id))).toBe(false);
+    expect(isContentStretch('d1')).toBe(false);
+    expect(isContentStretch('__flag_u1')).toBe(false);
   });
 
   it('gives a milestone node (e.g. "Fundamentos") no chest at all', () => {

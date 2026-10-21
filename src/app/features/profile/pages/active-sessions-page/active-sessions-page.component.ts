@@ -19,6 +19,10 @@ import {
   GenericEmptyState,
   GenericModal,
   GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -27,6 +31,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
 import { ActiveSessionsService } from '../../data-access/active-sessions.service';
+import { formatRelative } from '../../data-access/relative-time';
+
+/** Back to the profile where the user came from: the security tab, scrolled to the sessions card. */
+export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
 
 /** Displays and manages the signed-in user's active sessions. */
 @Component({
@@ -42,6 +50,8 @@ import { ActiveSessionsService } from '../../data-access/active-sessions.service
     GenericEmptyState,
     GenericModal,
     GenericSpinner,
+    GenericTable,
+    GenericTableCell,
     GenericTitle,
     TPipe,
   ],
@@ -68,9 +78,61 @@ export class ActiveSessionsPageComponent {
   protected readonly sessions = computed(() =>
     this.sessionsResource.hasValue() ? (this.sessionsResource.value() ?? []) : [],
   );
-  protected readonly otherSessions = computed(() =>
-    this.sessions().filter(session => !session.current),
+  protected readonly currentSession = computed(() =>
+    this.sessions().find(session => session.current),
   );
+  /** Everything but this device, most recently used first. */
+  protected readonly otherSessions = computed(() =>
+    this.sessions()
+      .filter(session => !session.current)
+      .sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt)),
+  );
+
+  protected readonly pageSize = 20;
+  protected readonly profileReturnUrl = PROFILE_RETURN_URL;
+  private readonly headers = {
+    device: this.i18n.translate('profile.sessions.device'),
+    location: this.i18n.translate('profile.sessions.location'),
+    lastUsed: this.i18n.translate('profile.sessions.lastUsedAt'),
+    startedAt: this.i18n.translate('profile.sessions.startedAt'),
+    action: this.i18n.translate('profile.sessions.actions'),
+  };
+
+  /**
+   * Dates go in the rows as ISO strings, which sort chronologically; the cell templates show
+   * them formatted. Location is left out when no session has one: a column of "not available"
+   * says nothing.
+   */
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    const withLocation = this.otherSessions().some(session =>
+      [session.city, session.country].some(Boolean),
+    );
+    return [
+      { key: 'device', header: this.headers.device(), sortable: true },
+      ...(withLocation
+        ? [{ key: 'location', header: this.headers.location(), sortable: true }]
+        : []),
+      { key: 'lastUsed', header: this.headers.lastUsed(), sortable: true },
+      { key: 'startedAt', header: this.headers.startedAt(), sortable: true },
+      { key: 'action', header: this.headers.action(), align: 'right' as const },
+    ];
+  });
+
+  protected readonly rows = computed<GenericTableRow[]>(() => {
+    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-US';
+    const now = Date.now();
+    return this.otherSessions().map(session => ({
+      id: session.id,
+      device: this.sessionLabel(session),
+      location: this.locationLabel(session),
+      lastUsed: session.lastUsedAt,
+      lastUsedRelative: formatRelative(new Date(session.lastUsedAt), locale, now),
+      lastUsedExact: this.formatDateTime(session.lastUsedAt),
+      startedAt: session.startedAt,
+      startedAtExact: this.formatDateTime(session.startedAt),
+      action: '',
+    }));
+  });
 
   protected sessionLabel(session: ActiveSession): string {
     return `${session.device} · ${session.browser}`;
@@ -110,6 +172,11 @@ export class ActiveSessionsPageComponent {
     this.closeConfirmOpen.set(true);
   }
 
+  protected requestCloseById(id: unknown): void {
+    const session = this.otherSessions().find(other => other.id === id);
+    if (session) this.requestClose(session);
+  }
+
   protected requestCloseOthers(): void {
     if (!this.otherSessions().length || this.closing()) return;
     this.selectedSession.set(null);
@@ -130,7 +197,7 @@ export class ActiveSessionsPageComponent {
       return;
     }
     event.preventDefault();
-    void this.router.navigateByUrl('/profile');
+    void this.router.navigateByUrl(PROFILE_RETURN_URL);
   }
 
   protected confirmClose(): void {

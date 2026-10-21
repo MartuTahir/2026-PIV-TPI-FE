@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
   StudentCourse,
   StudentCourseSort,
@@ -257,7 +258,13 @@ export class StudentCoursesComponent {
   });
 
   readonly visible = computed(() =>
-    filterStudentCourses(this.courses(), this.tab(), this.sort(), this.search()),
+    filterStudentCourses(
+      this.courses(),
+      this.tab(),
+      this.sort(),
+      this.search(),
+      getCourseAccessTimestamps(),
+    ),
   );
 
   onTabChange(value: string): void {

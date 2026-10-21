@@ -68,6 +68,7 @@ export function isPublicationExpired(
 export interface PublicationSnapshot {
   readonly active: boolean;
   readonly publicationExpiresAt?: string;
+  readonly publicationExpiredAt?: string;
   /**
    * State already resolved by the container against its ticking clock; when
    * present it wins over a fresh computation with `new Date()`.
@@ -80,7 +81,7 @@ export function publicationState(
   offer: PublicationSnapshot,
   now: Date = new Date(),
 ): OfferPublicationState {
-  if (isPublicationExpired(offer.publicationExpiresAt, now)) {
+  if (offer.publicationExpiredAt || isPublicationExpired(offer.publicationExpiresAt, now)) {
     return 'EXPIRED';
   }
   return offer.active ? 'ACTIVE' : 'INACTIVE';

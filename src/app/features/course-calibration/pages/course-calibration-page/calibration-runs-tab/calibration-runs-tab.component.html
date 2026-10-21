@@ -1,0 +1,414 @@
+<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+<section class="block" aria-labelledby="calibration-active-title">
+  <h3 id="calibration-active-title">{{ 'courses.calibration.active.title' | t }}</h3>
+  @if (active.isLoading() && !active.value()) {
+    <generic-skeleton variant="text" [lines]="2" aria-busy="true" />
+  } @else if (activeFailed()) {
+    <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
+      {{ 'courses.calibration.errors.load' | t }}
+      <generic-button variant="ghost" size="sm" (click)="active.reload()">
+        {{ 'courses.calibration.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (active.value(); as current) {
+    <p class="status">
+      <generic-badge tone="success">{{ 'courses.calibration.active.badge' | t }}</generic-badge>
+      {{ 'courses.calibration.active.since' | t: { date: date(current.activated_at) } }}
+    </p>
+    <app-calibration-verification-panel [courseId]="courseId()" [canWrite]="canWrite()" />
+  } @else {
+    <p class="muted">{{ 'courses.calibration.active.none' | t }}</p>
+  }
+</section>
+
+<section class="block" aria-labelledby="calibration-ready-title">
+  <h3 id="calibration-ready-title">{{ 'courses.calibration.readiness.title' | t }}</h3>
+  <ul class="readiness">
+    <li>
+      <generic-badge [tone]="rubricReady() ? 'success' : 'neutral'">
+        {{
+          (rubricReady()
+            ? 'courses.calibration.readiness.done'
+            : 'courses.calibration.readiness.pending'
+          ) | t
+        }}
+      </generic-badge>
+      <span>{{ 'courses.calibration.readiness.rubric' | t }}</span>
+      @if (!rubricReady()) {
+        <generic-button variant="link" size="sm" (click)="open('rubric')">
+          {{ 'courses.calibration.readiness.goToRubric' | t }}
+        </generic-button>
+      }
+    </li>
+    <li>
+      <generic-badge [tone]="goldenSetReady() ? 'success' : 'neutral'">
+        {{
+          (goldenSetReady()
+            ? 'courses.calibration.readiness.done'
+            : 'courses.calibration.readiness.pending'
+          ) | t
+        }}
+      </generic-badge>
+      <span>{{ 'courses.calibration.readiness.goldenSet' | t }}</span>
+      @if (!goldenSetReady()) {
+        <generic-button variant="link" size="sm" (click)="open('golden-set')">
+          {{ 'courses.calibration.readiness.goToGoldenSet' | t }}
+        </generic-button>
+      }
+    </li>
+  </ul>
+</section>
+
+@if (canWrite()) {
+  <section class="block" aria-labelledby="calibration-start-title">
+    <h3 id="calibration-start-title">
+      {{
+        (latestFailed() ? 'courses.calibration.start.again' : 'courses.calibration.start.title') | t
+      }}
+    </h3>
+    @if (rubricReady() && goldenSetReady()) {
+      <div class="start">
+        <generic-select
+          [label]="'courses.calibration.start.rubric' | t"
+          [options]="rubricOptions()"
+          [(value)]="rubricId"
+        />
+        <generic-select
+          [label]="'courses.calibration.start.goldenSet' | t"
+          [options]="goldenSetOptions()"
+          [(value)]="goldenSetId"
+        />
+      </div>
+      <p class="muted">{{ 'courses.calibration.start.model' | t }}</p>
+      <p class="muted">
+        {{ 'courses.calibration.start.thresholds' | t: { mae: maxMae, error: maxError } }}
+      </p>
+      <app-calibration-context-panel [courseId]="courseId()" [goldenSetId]="goldenSetId()" />
+      @if (startError(); as error) {
+        <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
+      }
+      <div class="actions">
+        <generic-button
+          variant="primary"
+          [disabled]="starting() || anyRunning() || !rubricId() || !goldenSetId()"
+          (click)="start()"
+        >
+          {{
+            (starting()
+              ? 'courses.calibration.start.starting'
+              : latestFailed()
+                ? 'courses.calibration.start.submitAgain'
+                : 'courses.calibration.start.submit'
+            ) | t
+          }}
+        </generic-button>
+        @if (anyRunning()) {
+          <span class="muted">{{ 'courses.calibration.start.busy' | t }}</span>
+        }
+      </div>
+      <p class="muted">
+        {{ 'courses.calibration.wizard.entryHint' | t }}
+        <a
+          genericButton
+          variant="link"
+          size="sm"
+          [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'new']"
+          [queryParams]="{ rubricVersionId: rubricId(), goldenSetVersionId: goldenSetId() }"
+        >
+          {{ 'courses.calibration.wizard.entry' | t }}
+        </a>
+      </p>
+    } @else {
+      <p class="muted">{{ 'courses.calibration.start.notReady' | t }}</p>
+    }
+  </section>
+}
+
+<section
+  class="block"
+  aria-labelledby="calibration-groups-title"
+  [attr.aria-busy]="groups.isLoading()"
+>
+  <div class="groups-head">
+    <h3 id="calibration-groups-title">{{ 'courses.calibration.groups.heading' | t }}</h3>
+    <div class="head-links">
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'history']"
+      >
+        {{ 'courses.calibration.history.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'assignments']"
+      >
+        {{ 'courses.calibration.assignments.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'shadow-runs']"
+      >
+        {{ 'courses.calibration.shadow.link' | t }}
+      </a>
+      <a
+        genericButton
+        variant="ghost"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'skills']"
+      >
+        {{ 'courses.calibration.skillCatalog.link' | t }}
+      </a>
+    </div>
+  </div>
+  <p class="muted">{{ 'courses.calibration.groups.intro' | t }}</p>
+
+  <!-- A failed check keeps the groups already on screen: only an empty list shows the error. -->
+  @if (groups.isLoading() && sortedGroups().length === 0) {
+    <div class="skeletons" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (groups.error() && sortedGroups().length === 0) {
+    <generic-empty-state
+      [title]="'courses.calibration.errors.loadTitle' | t"
+      [description]="'courses.calibration.errors.load' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retryAll()">
+        {{ 'courses.calibration.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (sortedGroups().length === 0) {
+    <generic-empty-state
+      [title]="'courses.calibration.groups.empty' | t"
+      [description]="'courses.calibration.groups.emptyBody' | t"
+    />
+  } @else {
+    @if (groups.error()) {
+      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+        <p>{{ 'courses.calibration.errors.load' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="retryAll()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    <ul class="groups">
+      @for (group of sortedGroups(); track group.id) {
+        <li class="group">
+          <div class="group-head">
+            <h4>{{ groupTitle(group) }}</h4>
+            <generic-badge [tone]="groupTone(group.state)">
+              {{ groupStateText(group.state) }}
+            </generic-badge>
+            @if (isActive(group)) {
+              <generic-badge tone="success" appearance="outline">
+                {{ 'courses.calibration.groups.active' | t }}
+              </generic-badge>
+            }
+          </div>
+          @if (group.mae_spread !== undefined) {
+            <p class="muted">
+              {{ 'courses.calibration.groups.spread' | t: { spread: score(group.mae_spread) } }}
+            </p>
+          }
+
+          <ol class="runs">
+            @for (run of group.runs; track run.id; let i = $index) {
+              <li class="run">
+                <div class="run-head">
+                  <span class="run-label">{{ runLabel(i, group.runs.length) }}</span>
+                  <generic-badge size="sm" [tone]="runTone(run.state)">
+                    {{ runStateText(run) }}
+                  </generic-badge>
+                </div>
+                @if (run.state === 'RUNNING' || run.state === 'QUEUED') {
+                  <generic-progress
+                    [value]="run.progress ?? 0"
+                    [max]="100"
+                    [label]="runLabel(i, group.runs.length)"
+                    [valueText]="runStateText(run)"
+                  />
+                }
+                @if (isFinished(run) && run.mae_final !== undefined) {
+                  <dl class="numbers">
+                    <div>
+                      <dt>{{ 'courses.calibration.run.mae' | t: { max: maxMae } }}</dt>
+                      <dd>
+                        {{ score(run.mae_final) }} ·
+                        {{
+                          (maeOk(run)
+                            ? 'courses.calibration.run.pass'
+                            : 'courses.calibration.run.fail'
+                          ) | t
+                        }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{{ 'courses.calibration.run.maxError' | t: { max: maxError } }}</dt>
+                      <dd>
+                        {{ score(run.max_individual_error) }} ·
+                        {{
+                          (errorOk(run)
+                            ? 'courses.calibration.run.pass'
+                            : 'courses.calibration.run.fail'
+                          ) | t
+                        }}
+                      </dd>
+                    </div>
+                  </dl>
+                }
+                @if (run.state === 'FAILED') {
+                  <p class="failure">{{ failureText(run) }}</p>
+                }
+                @if (run.state === 'EXPIRED') {
+                  <p class="muted">{{ 'courses.calibration.run.expired' | t }}</p>
+                }
+                <a
+                  class="run-link"
+                  genericButton
+                  variant="link"
+                  size="sm"
+                  [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'runs', run.id]"
+                >
+                  {{ 'courses.calibration.runDetail.open' | t }}
+                </a>
+                @if (isFinished(run) && run.mae_final !== undefined) {
+                  <generic-disclosure
+                    [title]="'courses.calibration.run.metricsTitle' | t"
+                    [summary]="'courses.calibration.run.metricsSummary' | t"
+                    (openChange)="toggleMetrics(run, $event)"
+                  >
+                    @switch (metricsStatus(run.id)) {
+                      @case ('loading') {
+                        <generic-skeleton variant="text" [lines]="3" />
+                      }
+                      @case ('error') {
+                        <p class="failure">{{ 'courses.calibration.run.metricsError' | t }}</p>
+                      }
+                      @case ('ready') {
+                        <generic-table
+                          [caption]="'courses.calibration.run.metricsCaption' | t"
+                          [columns]="metricColumns()"
+                          [rows]="metricRows(run.id)"
+                          [emptyMessage]="'courses.calibration.run.metricsEmpty' | t"
+                        >
+                          <ng-template genericTableCell="status" let-row>
+                            <generic-badge size="sm" [tone]="row['over'] ? 'danger' : 'success'">
+                              {{ row['status'] }}
+                            </generic-badge>
+                          </ng-template>
+                        </generic-table>
+                      }
+                    }
+                  </generic-disclosure>
+                }
+              </li>
+            }
+          </ol>
+
+          @if (activation(); as state) {
+            @if (state.groupId === group.id) {
+              <section class="activation" aria-labelledby="activation-title">
+                <h4 id="activation-title">{{ 'courses.calibration.activation.title' | t }}</h4>
+                @if (state.message) {
+                  <generic-callout tone="warning" [live]="true">
+                    {{ state.message }}
+                  </generic-callout>
+                }
+                @if (state.phase === 'loading') {
+                  <generic-skeleton variant="text" [lines]="3" aria-busy="true" />
+                } @else if (state.preview; as preview) {
+                  <p>{{ 'courses.calibration.activation.intro' | t }}</p>
+                  @if (
+                    preview.migrable_challenge_ids.length === 0 &&
+                    preview.locked_challenge_ids.length === 0
+                  ) {
+                    <p class="muted">{{ 'courses.calibration.activation.noChallenges' | t }}</p>
+                  }
+                  @if (preview.migrable_challenge_ids.length > 0) {
+                    <fieldset class="challenges">
+                      <legend>
+                        {{
+                          'courses.calibration.activation.migrable'
+                            | t
+                              : {
+                                  selected: state.selected.size,
+                                  total: preview.migrable_challenge_ids.length,
+                                }
+                        }}
+                      </legend>
+                      @for (id of preview.migrable_challenge_ids; track id) {
+                        <generic-checkbox
+                          [label]="challengeLabel(id)"
+                          [checked]="state.selected.has(id)"
+                          [disabled]="state.phase === 'confirming'"
+                          (checkedChange)="toggleChallenge(id, $event)"
+                        />
+                      }
+                    </fieldset>
+                  }
+                  @if (preview.locked_challenge_ids.length > 0) {
+                    <fieldset class="challenges">
+                      <legend>{{ 'courses.calibration.activation.locked' | t }}</legend>
+                      @for (id of preview.locked_challenge_ids; track id) {
+                        <generic-checkbox
+                          [label]="challengeLabel(id)"
+                          [description]="'courses.calibration.activation.lockedReason' | t"
+                          [checked]="false"
+                          [disabled]="true"
+                        />
+                      }
+                    </fieldset>
+                  }
+                  <div class="actions">
+                    <!-- ui-review: the activation panel is its own region; Start lives in another one -->
+                    <generic-button
+                      variant="primary"
+                      [disabled]="state.phase === 'confirming'"
+                      (click)="confirmActivation()"
+                    >
+                      {{
+                        (state.phase === 'confirming'
+                          ? 'courses.calibration.activation.confirming'
+                          : 'courses.calibration.activation.confirm'
+                        ) | t
+                      }}
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      [disabled]="state.phase === 'confirming'"
+                      (click)="cancelActivation()"
+                    >
+                      {{ 'courses.calibration.cancel' | t }}
+                    </generic-button>
+                  </div>
+                } @else {
+                  <div class="actions">
+                    <generic-button variant="secondary" (click)="startActivation(group)">
+                      {{ 'courses.calibration.activation.retryPreview' | t }}
+                    </generic-button>
+                    <generic-button variant="ghost" (click)="cancelActivation()">
+                      {{ 'courses.calibration.cancel' | t }}
+                    </generic-button>
+                  </div>
+                }
+              </section>
+            }
+          } @else if (canActivate(group)) {
+            <div class="actions">
+              <generic-button variant="primary" (click)="startActivation(group)">
+                {{ 'courses.calibration.activation.activate' | t }}
+              </generic-button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

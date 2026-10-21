@@ -87,6 +87,12 @@
           <p class="muted">Sin motivos registrados.</p>
         }
       </section>
+
+      <div class="detail-actions wide">
+        <generic-button variant="primary" size="sm" type="button" (click)="remind.emit(student)">
+          {{ 'admin.teacherPanel.notice.open' | t }}
+        </generic-button>
+      </div>
     </div>
   }
 </generic-drawer>

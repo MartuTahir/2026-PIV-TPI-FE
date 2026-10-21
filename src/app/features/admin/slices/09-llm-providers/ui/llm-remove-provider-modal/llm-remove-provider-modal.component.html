@@ -1,0 +1,36 @@
+<generic-modal
+  [open]="true"
+  size="sm"
+  [title]="'admin.llm.providers.remove.title' | t: { name: name() }"
+  [subtitle]="protocolName()"
+  [dismissable]="!busy()"
+  [closeLabel]="'admin.llm.common.close' | t"
+  (closed)="closed.emit()"
+>
+  @if (usages().length) {
+    <generic-callout
+      tone="danger"
+      [title]="'admin.llm.providers.remove.inUseTitle' | t: { usages: usages().join(', ') }"
+    >
+      {{ 'admin.llm.providers.remove.inUseBody' | t }}
+    </generic-callout>
+  } @else {
+    <p class="text">{{ 'admin.llm.providers.remove.body' | t }}</p>
+  }
+  <div footer class="foot">
+    <generic-button variant="ghost" cdkFocusInitial (click)="closed.emit()">
+      {{ 'admin.llm.common.cancel' | t }}
+    </generic-button>
+    @if (usages().length) {
+      <generic-button variant="primary" (click)="goToModels.emit()">
+        {{ 'admin.llm.providers.remove.goToModels' | t }}
+      </generic-button>
+    } @else {
+      <generic-button variant="danger" [disabled]="busy()" (click)="confirmed.emit()">
+        {{
+          (busy() ? 'admin.llm.providers.remove.removing' : 'admin.llm.providers.card.remove') | t
+        }}
+      </generic-button>
+    }
+  </div>
+</generic-modal>

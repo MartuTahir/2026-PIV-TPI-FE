@@ -1,0 +1,231 @@
+<section class="page" aria-labelledby="golden-set-editor-title">
+  <header class="header">
+    <generic-back-link
+      [href]="backHref()"
+      [label]="'courses.calibration.goldenSetEditor.back' | t"
+    />
+    @if (detail.value(); as version) {
+      <div class="title-row">
+        <h2 id="golden-set-editor-title">{{ version.name }}</h2>
+        <generic-badge [tone]="state() === 'DRAFT' ? 'secondary' : 'success'">
+          {{ 'courses.calibration.states.' + state() | t }} ·
+          {{ 'courses.calibration.goldenSetEditor.version' | t: { version: version.version } }}
+        </generic-badge>
+      </div>
+    } @else {
+      <h2 id="golden-set-editor-title">{{ 'courses.calibration.goldenSetEditor.title' | t }}</h2>
+    }
+    <p class="intro">{{ 'courses.calibration.goldenSetEditor.intro' | t }}</p>
+  </header>
+
+  @if (detail.isLoading() && !detail.value()) {
+    <div class="loading" aria-busy="true">
+      <generic-skeleton variant="text" [lines]="2" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (detail.error() && !detail.value()) {
+    <generic-empty-state
+      [title]="'courses.calibration.goldenSetEditor.loadError' | t"
+      [description]="'courses.calibration.goldenSetEditor.loadErrorBody' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="reload()">
+        {{ 'courses.calibration.goldenSetEditor.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    @if (!editable()) {
+      <generic-callout
+        tone="info"
+        [title]="'courses.calibration.goldenSetEditor.readOnlyTitle' | t"
+      >
+        {{
+          (state() === 'DRAFT'
+            ? 'courses.calibration.goldenSetEditor.readOnlyNoPermission'
+            : 'courses.calibration.goldenSetEditor.readOnlyPublished'
+          ) | t
+        }}
+      </generic-callout>
+    }
+
+    <div class="rule" role="status" aria-live="polite">
+      <p class="rule-count" [class.rule-ok]="countOk()">
+        <generic-icon [name]="countOk() ? 'check' : 'alert'" [size]="14" />
+        {{
+          'courses.calibration.goldenSetEditor.caseCount'
+            | t: { count: cases().length, min: minCases, max: maxCases }
+        }}
+      </p>
+      @if (incomplete() > 0) {
+        <p>
+          {{ 'courses.calibration.goldenSetEditor.incomplete' | t: { count: incomplete() } }}
+        </p>
+      }
+    </div>
+
+    @if (cases().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.goldenSetEditor.emptyTitle' | t"
+        [description]="'courses.calibration.goldenSetEditor.emptyBody' | t: { min: minCases }"
+      >
+        @if (canAdd()) {
+          <div action class="empty-actions">
+            <a genericButton variant="primary" size="sm" [routerLink]="casesBase() + '/new'">
+              {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
+            </a>
+            <generic-button variant="ghost" size="sm" (click)="importOpen.set(true)">
+              {{ 'courses.calibration.import.open' | t }}
+            </generic-button>
+          </div>
+        }
+      </generic-empty-state>
+    } @else {
+      <ul class="cases" [attr.aria-label]="'courses.calibration.goldenSetEditor.casesLabel' | t">
+        @for (item of cases(); track item.id) {
+          <li class="case">
+            <div class="case-head">
+              <h3>
+                {{ 'courses.calibration.goldenSetEditor.caseTitle' | t: { order: item.order + 1 } }}
+              </h3>
+              <generic-badge [tone]="isComplete(item) ? 'success' : 'gold'">
+                {{
+                  (isComplete(item)
+                    ? 'courses.calibration.goldenSetEditor.scoresComplete'
+                    : 'courses.calibration.goldenSetEditor.scoresMissing'
+                  ) | t
+                }}
+              </generic-badge>
+            </div>
+            <p class="excerpt">
+              {{ excerptOf(item) || ('courses.calibration.goldenSetEditor.noMessages' | t) }}
+            </p>
+            <div class="case-actions">
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="casesBase() + '/' + item.id"
+                [attr.aria-label]="
+                  (editable()
+                    ? 'courses.calibration.goldenSetEditor.editCase'
+                    : 'courses.calibration.goldenSetEditor.viewCase'
+                  ) | t: { order: item.order + 1 }
+                "
+              >
+                {{
+                  (editable()
+                    ? 'courses.calibration.goldenSetEditor.edit'
+                    : 'courses.calibration.goldenSetEditor.view'
+                  ) | t
+                }}
+              </a>
+              @if (editable()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy()"
+                  [ariaLabel]="
+                    'courses.calibration.goldenSetEditor.removeCase' | t: { order: item.order + 1 }
+                  "
+                  (click)="askRemove(item)"
+                >
+                  {{ 'courses.calibration.goldenSetEditor.remove' | t }}
+                </generic-button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="feedback" aria-live="polite">
+      @if (problem(); as message) {
+        <generic-callout
+          tone="danger"
+          [title]="'courses.calibration.goldenSetEditor.errors.title' | t"
+        >
+          {{ message }}
+        </generic-callout>
+      }
+    </div>
+
+    <div class="actions">
+      @if (editable()) {
+        @if (canAdd()) {
+          <a genericButton variant="ghost" [routerLink]="casesBase() + '/new'">
+            {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
+          </a>
+          <generic-button variant="ghost" (click)="importOpen.set(true)">
+            {{ 'courses.calibration.import.open' | t }}
+          </generic-button>
+        } @else {
+          <span class="limit">
+            {{ 'courses.calibration.goldenSetEditor.limit' | t: { max: maxCases } }}
+          </span>
+        }
+        <generic-button
+          variant="primary"
+          [disabled]="busy() || checkingActive()"
+          (click)="requestPublish()"
+        >
+          {{
+            (busy()
+              ? 'courses.calibration.goldenSetEditor.publishing'
+              : 'courses.calibration.goldenSetEditor.publish'
+            ) | t
+          }}
+        </generic-button>
+      } @else if (canCreateNext()) {
+        <!-- ui-review: Publish and Create next version are exclusive branches; only one primary shows -->
+        <generic-button variant="primary" [disabled]="busy()" (click)="createNextVersion()">
+          {{ 'courses.calibration.goldenSetEditor.createNext' | t }}
+        </generic-button>
+      }
+    </div>
+  }
+
+  <generic-modal
+    [open]="removeOpen()"
+    (openChange)="setRemoveOpen($event)"
+    [title]="
+      'courses.calibration.goldenSetEditor.removeTitle' | t: { order: (removing()?.order ?? 0) + 1 }
+    "
+    size="sm"
+    [closeLabel]="'courses.calibration.goldenSetEditor.cancel' | t"
+  >
+    <p>{{ 'courses.calibration.goldenSetEditor.removeBody' | t }}</p>
+    <div footer class="modal-actions">
+      <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="cancelRemove()">
+        {{ 'courses.calibration.goldenSetEditor.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="confirmRemove()">
+        {{ 'courses.calibration.goldenSetEditor.removeConfirm' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+
+  <app-publish-confirm
+    [(open)]="confirmOpen"
+    [subject]="'courses.calibration.goldenSetEditor.subject' | t"
+    [busy]="busy()"
+    (confirmed)="publish()"
+  />
+
+  @if (courseId(); as id) {
+    <app-golden-set-runs-panel
+      [courseId]="id"
+      [goldenSetVersionId]="versionId()"
+      [published]="state() === 'PUBLISHED'"
+      [canWrite]="canCreateNext()"
+    />
+  }
+</section>
+
+@if (importOpen() && courseId(); as id) {
+  <app-golden-set-import-modal
+    [(open)]="importOpen"
+    [courseId]="id"
+    [versionId]="versionId()"
+    [existingCases]="cases().length"
+    (imported)="onImported($event)"
+  />
+}

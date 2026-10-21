@@ -1,0 +1,773 @@
+import '@angular/compiler';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { Injector, ResourceStatus, computed, signal, untracked } from '@angular/core';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { Observable, Subject, Subscription, of, throwError } from 'rxjs';
+
+import { HttpGenericService, RequestOptions } from '../../../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+
+import { GradingProfilesWire } from './auto-grading.models';
+import {
+  AutoGradingStore,
+  SANDBOX_API_PATH,
+  gradingProfilesEndpoint,
+  validOptions,
+} from './auto-grading.store';
+
+class FakeHttpGenericService {
+  lastEndpoint?: string;
+  lastOptions?: RequestOptions;
+  lastRequestFn?: () => string | HttpResourceRequest | undefined;
+  readonly reloadSpy = vi.fn();
+  private response$: Observable<unknown> = of({ profiles: [] });
+
+  setResponse(response$: Observable<unknown>): void {
+    this.response$ = response$;
+  }
+
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
+    this.lastEndpoint = endpoint;
+    this.lastOptions = options;
+    return this.response$ as Observable<T>;
+  }
+
+  resource<T>(
+    requestFn: () => string | HttpResourceRequest | undefined,
+  ): Pick<
+    HttpResourceRef<T | undefined>,
+    'value' | 'status' | 'isLoading' | 'error' | 'reload' | 'hasValue'
+  > {
+    this.lastRequestFn = requestFn;
+    const valueSig = signal<T | undefined>(undefined, { equal: () => false });
+    const statusSig = signal<ResourceStatus>('idle');
+    const errorSig = signal<Error | undefined>(undefined);
+    const hasValueSig = signal(false);
+    let activeSub: Subscription | null = null;
+    let wasEnabled = false;
+
+    const startFetch = (req: string | HttpResourceRequest): void => {
+      activeSub?.unsubscribe();
+      statusSig.set('loading');
+      errorSig.set(undefined);
+
+      const endpoint = typeof req === 'string' ? req : req.url;
+      const options: RequestOptions | undefined =
+        typeof req === 'string' ? undefined : { context: req.context };
+
+      activeSub = this.get<T>(endpoint, options).subscribe({
+        next: val => {
+          valueSig.set(val);
+          hasValueSig.set(true);
+          statusSig.set('resolved');
+        },
+        error: (err: unknown) => {
+          errorSig.set(err instanceof Error ? err : new Error(String(err)));
+          hasValueSig.set(false);
+          statusSig.set('error');
+        },
+      });
+    };
+
+    const sync = (): void => {
+      const req = requestFn();
+      untracked(() => {
+        if (!req) {
+          if (wasEnabled) {
+            wasEnabled = false;
+            activeSub?.unsubscribe();
+            activeSub = null;
+            valueSig.set(undefined);
+            hasValueSig.set(false);
+            errorSig.set(undefined);
+            statusSig.set('idle');
+          }
+          return;
+        }
+        if (!wasEnabled) {
+          wasEnabled = true;
+          startFetch(req);
+        }
+      });
+    };
+
+    const status = computed((): ResourceStatus => {
+      sync();
+      return statusSig();
+    });
+    const isLoading = computed((): boolean => {
+      const currentStatus = status();
+      return currentStatus === 'loading' || currentStatus === 'reloading';
+    });
+    const error = computed((): Error | undefined => {
+      sync();
+      return errorSig();
+    });
+    const value = computed((): T | undefined => {
+      sync();
+      return valueSig();
+    });
+    const hasValue = (): boolean => {
+      sync();
+      return hasValueSig();
+    };
+    const reload = (): boolean => {
+      this.reloadSpy();
+      sync();
+      const currentStatus = statusSig();
+      if (currentStatus === 'idle' || currentStatus === 'loading') {
+        return false;
+      }
+      const req = requestFn();
+      if (!req) {
+        return false;
+      }
+      untracked(() => startFetch(req));
+      return true;
+    };
+
+    return {
+      value: value as HttpResourceRef<T | undefined>['value'],
+      status,
+      isLoading,
+      error,
+      reload,
+      hasValue: hasValue as HttpResourceRef<T | undefined>['hasValue'],
+    };
+  }
+}
+
+const SAMPLE_WIRE_PAYLOAD: GradingProfilesWire = {
+  profiles: [
+    {
+      id: 'java21-junit',
+      display_name: 'Java 21 + JUnit 5',
+      image: 'ghcr.io/lautarogperez/ms-sandbox-java21-runner@sha256:ebc3',
+      desktop_toolchain_image: null,
+      card_types: [
+        {
+          id: 'methods',
+          label: 'Métodos específicos de una clase',
+          selectors: [
+            {
+              field: 'classes',
+              label: 'Clase',
+              format: 'java-binary-name',
+              min: 1,
+              max: 1,
+            },
+          ],
+        },
+      ],
+      limits: {
+        default_timeout_sec: 120,
+        max_timeout_sec: 120,
+        timeout_options_sec: [30, 60, 120],
+        default_memory_mb: 1024,
+        max_memory_mb: 1024,
+        memory_options_mb: [256, 512, 1024],
+      },
+    },
+    {
+      id: 'python3-pytest',
+      display_name: 'Python 3 + PyTest',
+      image: 'ghcr.io/lautarogperez/ms-sandbox-python3-runner@sha256:abcd',
+      desktop_toolchain_image: null,
+      card_types: [],
+      limits: {
+        default_timeout_sec: 30,
+        max_timeout_sec: 60,
+        timeout_options_sec: [10, 30, 60],
+        default_memory_mb: 256,
+        max_memory_mb: 512,
+        memory_options_mb: [256, 512],
+      },
+    },
+  ],
+};
+
+describe('AutoGradingStore (without TestBed)', () => {
+  let fakeHttp: FakeHttpGenericService;
+  let store: InstanceType<typeof AutoGradingStore>;
+
+  beforeEach(() => {
+    fakeHttp = new FakeHttpGenericService();
+    const injector = Injector.create({
+      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: fakeHttp }],
+    });
+    store = injector.get(AutoGradingStore);
+  });
+
+  it('starts with initial idle state', () => {
+    expect(store.profiles()).toEqual([]);
+    expect(store.profilesStatus()).toBe('idle');
+    expect(store.selectedProfileId()).toBeNull();
+    expect(store.timeoutSec()).toBeNull();
+    expect(store.memoryMb()).toBeNull();
+    expect(store.selectedProfile()).toBeNull();
+    expect(store.timeoutOptions()).toEqual([]);
+    expect(store.memoryOptions()).toEqual([]);
+    expect(store.imageOfSelectedProfile()).toBeNull();
+  });
+
+  it('1. happy load: loads profiles and picks the first profile with its defaults', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+
+    store.loadProfiles();
+
+    // The resource is lazy: reading the status is what starts the request, as the page does.
+    expect(store.profilesStatus()).toBe('loaded');
+    expect(fakeHttp.lastEndpoint).toBe(gradingProfilesEndpoint());
+    expect(gradingProfilesEndpoint()).toBe(`${SANDBOX_API_PATH}/grading/profiles`);
+    expect(fakeHttp.lastOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+
+    expect(store.profiles().length).toBe(2);
+    expect(store.selectedProfileId()).toBe('java21-junit');
+    expect(store.timeoutSec()).toBe(120);
+    expect(store.memoryMb()).toBe(1024);
+    expect(store.selectedProfile()?.id).toBe('java21-junit');
+    expect(store.imageOfSelectedProfile()).toBe(
+      'ghcr.io/lautarogperez/ms-sandbox-java21-runner@sha256:ebc3',
+    );
+    expect(store.timeoutOptions()).toEqual([30, 60, 120]);
+    expect(store.memoryOptions()).toEqual([256, 512, 1024]);
+  });
+
+  it('2. empty list: leaves profilesStatus as loaded and selectedProfileId null', () => {
+    fakeHttp.setResponse(of({ profiles: [] }));
+
+    store.loadProfiles();
+
+    expect(store.profilesStatus()).toBe('loaded');
+    expect(store.profiles()).toEqual([]);
+    expect(store.selectedProfileId()).toBeNull();
+    expect(store.timeoutSec()).toBeNull();
+    expect(store.memoryMb()).toBeNull();
+    expect(store.selectedProfile()).toBeNull();
+    expect(store.timeoutOptions()).toEqual([]);
+    expect(store.memoryOptions()).toEqual([]);
+    expect(store.imageOfSelectedProfile()).toBeNull();
+  });
+
+  it('3. HTTP error: sets profilesStatus to error and preserves previously loaded state', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+    expect(store.profiles().length).toBe(2);
+
+    fakeHttp.setResponse(throwError(() => new Error('Server connection lost')));
+    store.loadProfiles();
+
+    expect(store.profilesStatus()).toBe('error');
+    expect(store.profiles().length).toBe(2);
+    expect(store.selectedProfileId()).toBe('java21-junit');
+    expect(store.timeoutSec()).toBe(120);
+    expect(store.memoryMb()).toBe(1024);
+  });
+
+  it('4. selectProfile with limits invalid for new profile: resets to new profile defaults', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    // Initial is java21-junit with timeout=120, memory=1024.
+    // python3-pytest options are timeout [10, 30, 60], memory [256, 512].
+    // Neither 120 nor 1024 is an option in python3-pytest.
+    store.selectProfile('python3-pytest');
+
+    expect(store.selectedProfileId()).toBe('python3-pytest');
+    expect(store.timeoutSec()).toBe(30); // python3-pytest default
+    expect(store.memoryMb()).toBe(256); // python3-pytest default
+  });
+
+  it('5. selectProfile with limits valid for both profiles: keeps them', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    // java21-junit: timeouts [30, 60, 120], memory [256, 512, 1024]
+    // python3-pytest: timeouts [10, 30, 60], memory [256, 512]
+    // Common limits: timeout 60 and memory 512 exist in both.
+    store.setTimeoutSec(60);
+    store.setMemoryMb(512);
+
+    expect(store.timeoutSec()).toBe(60);
+    expect(store.memoryMb()).toBe(512);
+
+    store.selectProfile('python3-pytest');
+
+    expect(store.selectedProfileId()).toBe('python3-pytest');
+    expect(store.timeoutSec()).toBe(60); // kept!
+    expect(store.memoryMb()).toBe(512); // kept!
+  });
+
+  it('6. setTimeoutSec and setMemoryMb ignore values that are not options', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    // Current timeout is 120
+    store.setTimeoutSec(45);
+    expect(store.timeoutSec()).toBe(120);
+
+    // Current memory is 1024
+    store.setMemoryMb(999);
+    expect(store.memoryMb()).toBe(1024);
+  });
+
+  it('7. timeoutOptions and memoryOptions never exceed maximum limits', () => {
+    const wireWithOverflow: GradingProfilesWire = {
+      profiles: [
+        {
+          id: 'capped-profile',
+          display_name: 'Capped Profile',
+          image: 'capped-image',
+          desktop_toolchain_image: null,
+          card_types: [],
+          limits: {
+            default_timeout_sec: 30,
+            max_timeout_sec: 60,
+            timeout_options_sec: [10, 30, 60, 120, 240],
+            default_memory_mb: 256,
+            max_memory_mb: 512,
+            memory_options_mb: [128, 256, 512, 1024, 2048],
+          },
+        },
+      ],
+    };
+
+    fakeHttp.setResponse(of(wireWithOverflow));
+    store.loadProfiles();
+
+    expect(store.timeoutOptions()).toEqual([10, 30, 60]);
+    expect(store.memoryOptions()).toEqual([128, 256, 512]);
+  });
+
+  it('8. a second loadProfiles() does not duplicate state and preserves active selection', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    store.selectProfile('python3-pytest');
+    expect(store.selectedProfileId()).toBe('python3-pytest');
+
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    expect(store.profiles().length).toBe(2);
+    expect(store.selectedProfileId()).toBe('python3-pytest');
+  });
+
+  it('9. reset() restores the store to its initial state', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    expect(store.profiles().length).toBe(2);
+    expect(store.selectedProfileId()).toBe('java21-junit');
+
+    store.reset();
+
+    expect(store.profiles()).toEqual([]);
+    expect(store.profilesStatus()).toBe('idle');
+    expect(store.selectedProfileId()).toBeNull();
+    expect(store.timeoutSec()).toBeNull();
+    expect(store.memoryMb()).toBeNull();
+    expect(store.selectedProfile()).toBeNull();
+    expect(store.timeoutOptions()).toEqual([]);
+    expect(store.memoryOptions()).toEqual([]);
+  });
+
+  it('10. selectProfile with unknown id is ignored', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    expect(store.selectedProfileId()).toBe('java21-junit');
+
+    store.selectProfile('non-existent-profile');
+
+    expect(store.selectedProfileId()).toBe('java21-junit');
+    expect(store.timeoutSec()).toBe(120);
+    expect(store.memoryMb()).toBe(1024);
+  });
+
+  describe('challenge A then challenge B (point 1)', () => {
+    it('B opens with the first profile and its defaults, not the profile and limits chosen on A', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      // Challenge A: the user picks the second profile and a custom limit.
+      store.selectProfile('python3-pytest');
+      store.setTimeoutSec(60);
+      store.setMemoryMb(512);
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+
+      // Challenge B: the page resets the store and loads again.
+      store.reset();
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('drops a response from challenge A that arrives after reset()', () => {
+      const pending = new Subject<unknown>();
+      fakeHttp.setResponse(pending.asObservable());
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loading');
+
+      store.reset();
+      pending.next(SAMPLE_WIRE_PAYLOAD);
+
+      expect(store.profilesStatus()).toBe('idle');
+      expect(store.profiles()).toEqual([]);
+      expect(store.selectedProfileId()).toBeNull();
+    });
+  });
+
+  describe('in-flight guard and limits re-validation on reload (point 2)', () => {
+    it('ignores loadProfiles() when status is already loading', () => {
+      const pending = new Subject<unknown>();
+      fakeHttp.setResponse(pending.asObservable());
+      const getSpy = vi.spyOn(fakeHttp, 'get');
+
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('loading');
+      expect(getSpy).toHaveBeenCalledTimes(1);
+
+      store.loadProfiles();
+      expect(getSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-validates limits against reloaded profile options and falls back if they no longer fit', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      store.setTimeoutSec(120);
+      store.setMemoryMb(1024);
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+
+      const updatedPayload: GradingProfilesWire = {
+        profiles: [
+          {
+            ...SAMPLE_WIRE_PAYLOAD.profiles[0],
+            limits: {
+              default_timeout_sec: 60,
+              max_timeout_sec: 60,
+              timeout_options_sec: [30, 60],
+              default_memory_mb: 512,
+              max_memory_mb: 512,
+              memory_options_mb: [256, 512],
+            },
+          },
+        ],
+      };
+      fakeHttp.setResponse(of(updatedPayload));
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(60);
+      expect(store.memoryMb()).toBe(512);
+    });
+  });
+
+  describe('default limits validation against filtered options (point 3)', () => {
+    it('falls back to the first valid option when defaultTimeoutSec or defaultMemoryMb is not in the options', () => {
+      const payloadWithInvalidDefaults: GradingProfilesWire = {
+        profiles: [
+          {
+            id: 'custom-runner',
+            display_name: 'Custom Runner',
+            image: 'ghcr.io/example/custom@sha256:1111',
+            desktop_toolchain_image: null,
+            card_types: [],
+            limits: {
+              default_timeout_sec: 45,
+              max_timeout_sec: 120,
+              timeout_options_sec: [30, 60, 120],
+              default_memory_mb: 768,
+              max_memory_mb: 1024,
+              memory_options_mb: [256, 512, 1024],
+            },
+          },
+        ],
+      };
+
+      fakeHttp.setResponse(of(payloadWithInvalidDefaults));
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('custom-runner');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('falls back to first valid option when selecting a profile whose defaults are not in the options', () => {
+      const payload: GradingProfilesWire = {
+        profiles: [
+          SAMPLE_WIRE_PAYLOAD.profiles[0],
+          {
+            id: 'second-runner',
+            display_name: 'Second Runner',
+            image: 'ghcr.io/example/second@sha256:2222',
+            desktop_toolchain_image: null,
+            card_types: [],
+            limits: {
+              default_timeout_sec: 45,
+              max_timeout_sec: 60,
+              timeout_options_sec: [30, 60],
+              default_memory_mb: 768,
+              max_memory_mb: 512,
+              memory_options_mb: [256, 512],
+            },
+          },
+        ],
+      };
+
+      fakeHttp.setResponse(of(payload));
+      store.loadProfiles();
+
+      store.selectProfile('second-runner');
+      expect(store.selectedProfileId()).toBe('second-runner');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+  });
+
+  describe('validOptions helper (point 4)', () => {
+    it('filters out options that exceed max value', () => {
+      expect(validOptions([10, 30, 60, 120], 60)).toEqual([10, 30, 60]);
+      expect(validOptions([256, 512, 1024], 512)).toEqual([256, 512]);
+      expect(validOptions([], 100)).toEqual([]);
+    });
+  });
+
+  describe('mapping error handling (point 5)', () => {
+    it('sets profilesStatus to error if mapping throws in next callback', () => {
+      const corruptWire = {
+        get profiles() {
+          throw new Error('Mapping corrupted');
+        },
+      } as unknown as GradingProfilesWire;
+      fakeHttp.setResponse(of(corruptWire));
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('error');
+    });
+
+    it('sets profilesStatus to error when a payload has missing limits', () => {
+      const wireWithoutLimits = {
+        profiles: [
+          {
+            id: 'broken-profile',
+            display_name: 'Broken Profile',
+            image: 'ghcr.io/example/broken@sha256:0000',
+            desktop_toolchain_image: null,
+            card_types: [],
+            limits: undefined,
+          },
+        ],
+      } as unknown as GradingProfilesWire;
+      fakeHttp.setResponse(of(wireWithoutLimits));
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('error');
+    });
+  });
+
+  describe('resource lifecycle', () => {
+    it('starts disabled (request function returns undefined) and reset() disables the request again', () => {
+      expect(fakeHttp.lastRequestFn?.()).toBeUndefined();
+
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+
+      const activeRequest = fakeHttp.lastRequestFn?.() as HttpResourceRequest | undefined;
+      expect(activeRequest?.url).toBe(gradingProfilesEndpoint());
+      expect(activeRequest?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+
+      store.reset();
+
+      expect(fakeHttp.lastRequestFn?.()).toBeUndefined();
+      expect(store.profilesStatus()).toBe('idle');
+    });
+
+    it('a rapid double loadProfiles() makes only one request', () => {
+      const pending = new Subject<unknown>();
+      fakeHttp.setResponse(pending.asObservable());
+      const getSpy = vi.spyOn(fakeHttp, 'get');
+
+      store.loadProfiles();
+      store.loadProfiles();
+
+      expect(getSpy).toHaveBeenCalledTimes(1);
+      expect(store.profilesStatus()).toBe('loading');
+
+      pending.next(SAMPLE_WIRE_PAYLOAD);
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.profiles().length).toBe(2);
+    });
+
+    it('reloads the resource when retrying after an error', () => {
+      fakeHttp.setResponse(throwError(() => new Error('Network error')));
+      store.loadProfiles();
+      expect(store.profilesStatus()).toBe('error');
+      expect(fakeHttp.reloadSpy).not.toHaveBeenCalled();
+
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+
+      expect(fakeHttp.reloadSpy).toHaveBeenCalledTimes(1);
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.profiles().length).toBe(2);
+      expect(store.selectedProfileId()).toBe('java21-junit');
+    });
+  });
+
+  describe('grading YAML initialization', () => {
+    const VALID_PYTHON_YAML = `
+schemaVersion: 1
+profile: python3-pytest
+limits:
+  timeoutSec: 30
+  memoryMb: 256
+`;
+
+    it('initializes selection from gradingYaml when valid profile and limits are present', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(VALID_PYTHON_YAML);
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+      expect(store.selectedProfile()?.id).toBe('python3-pytest');
+    });
+
+    it('allows passing gradingYaml directly into loadProfiles(yaml)', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles(VALID_PYTHON_YAML);
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('falls back to first catalog profile when gradingYaml contains unknown profile', () => {
+      const UNKNOWN_PROFILE_YAML = `
+schemaVersion: 1
+profile: rust-cargo
+limits:
+  timeoutSec: 30
+  memoryMb: 256
+`;
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(UNKNOWN_PROFILE_YAML);
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('falls back to default behaviour without throwing when gradingYaml has invalid syntax', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(': [invalid yaml @#$');
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('falls back to profile limits when limits in gradingYaml are invalid for that profile', () => {
+      const INVALID_LIMITS_YAML = `
+schemaVersion: 1
+profile: python3-pytest
+limits:
+  timeoutSec: 999
+  memoryMb: 999
+`;
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(INVALID_LIMITS_YAML);
+      store.loadProfiles();
+
+      expect(store.profilesStatus()).toBe('loaded');
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('updates selection immediately when applyGradingYaml is called after profiles loaded', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.selectedProfileId()).toBe('java21-junit');
+
+      store.applyGradingYaml(VALID_PYTHON_YAML);
+
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+      expect(store.timeoutSec()).toBe(30);
+      expect(store.memoryMb()).toBe(256);
+    });
+
+    it('clears stored gradingYaml on reset()', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(VALID_PYTHON_YAML);
+      store.loadProfiles();
+      expect(store.selectedProfileId()).toBe('python3-pytest');
+
+      store.reset();
+      store.loadProfiles();
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+    });
+
+    it('resets selection to profile defaults when gradingYaml changes to baseline text without a profile', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+
+      store.setTimeoutSec(30);
+      expect(store.timeoutSec()).toBe(30);
+
+      const BASELINE_WITHOUT_PROFILE = 'schemaVersion: 1\nsuites: []\n';
+      store.applyGradingYaml(BASELINE_WITHOUT_PROFILE);
+
+      expect(store.selectedProfileId()).toBe('java21-junit');
+      expect(store.timeoutSec()).toBe(120);
+      expect(store.memoryMb()).toBe(1024);
+    });
+
+    it('sets yamlInvalid to true when gradingYaml cannot be parsed and clears it when valid', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.yamlInvalid()).toBe(false);
+
+      store.applyGradingYaml(': [invalid yaml syntax');
+      expect(store.yamlInvalid()).toBe(true);
+
+      store.applyGradingYaml('schemaVersion: 1\nprofile: java21-junit\n');
+      expect(store.yamlInvalid()).toBe(false);
+    });
+
+    it('sets yamlInvalid to true when gradingYaml root is not a mapping', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      expect(store.yamlInvalid()).toBe(false);
+
+      store.applyGradingYaml('- list item 1\n- list item 2\n');
+      expect(store.yamlInvalid()).toBe(true);
+    });
+
+    it('clears yamlInvalid on reset()', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.applyGradingYaml(': [invalid yaml syntax');
+      store.loadProfiles();
+      expect(store.yamlInvalid()).toBe(true);
+
+      store.reset();
+      expect(store.yamlInvalid()).toBe(false);
+    });
+  });
+});

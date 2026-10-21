@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TotpSetup, TotpStatus } from '../../data-access/totp.api';
 import { TotpCardComponent } from './totp-card.component';
@@ -42,11 +43,21 @@ describe('TotpCardComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('says it is loading until the status arrives', () => {
+  it('shows a labelled spinner until the status arrives', () => {
     create(null);
 
-    expect(host.textContent).toContain('Cargando');
+    const spinner = host.querySelector('generic-spinner [role="status"]');
+    expect(spinner?.getAttribute('aria-label')).toBe(es.profile.totp.loading);
     expect(button('Activar')).toBeUndefined();
+  });
+
+  it('names the busy action while the password is checked', () => {
+    create();
+    click('Activar');
+    set('busy', true);
+
+    expect(button(es.profile.busy.verifying)).toBeDefined();
+    expect(button(es.profile.busy.verifying)?.disabled).toBe(true);
   });
 
   it('offers to turn it on when it is off', () => {
@@ -101,6 +112,40 @@ describe('TotpCardComponent', () => {
     click('Ya la agregué');
     expect(host.textContent).toContain('muestra la app');
     expect(button('Confirmar')?.disabled).toBe(true);
+  });
+
+  it('draws the otpauth link as a QR code and keeps the key as text for who cannot scan', () => {
+    create();
+    click('Activar');
+    set('setup', SETUP);
+
+    const qr = host.querySelector('generic-qr-code svg');
+    expect(qr?.getAttribute('role')).toBe('img');
+    expect(qr?.getAttribute('aria-label')).toBe(es.profile.totp.qrLabel);
+    expect(host.textContent).toContain(es.profile.totp.keyLeadScan);
+    expect(host.textContent).toContain(es.profile.totp.keyManual);
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+  });
+
+  it('asks to type the key, and not to scan, when the setup has no link', () => {
+    create();
+    click('Activar');
+    set('setup', { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: '' });
+
+    expect(host.querySelector('generic-qr-code')).toBeNull();
+    expect(host.textContent).toContain(es.profile.totp.keyLead);
+    expect(host.textContent).not.toContain(es.profile.totp.keyLeadScan);
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
+  });
+
+  it('says so and points to the key when the link is too long to draw', () => {
+    create();
+    click('Activar');
+    set('setup', { secret: 'JBSWY3DPEHPK3PXP', otpauthUri: `otpauth://totp/${'x'.repeat(3000)}` });
+
+    expect(host.querySelector('generic-qr-code svg')).toBeNull();
+    expect(host.textContent).toContain(es.profile.totp.qrUnavailable);
+    expect(host.textContent).toContain('JBSWY3DPEHPK3PXP');
   });
 
   it('sends the code of the app to confirm the setup', () => {
@@ -382,6 +427,36 @@ describe('TotpCardComponent', () => {
 
       expect(inner().code()).toBe('');
       expect(host.textContent).not.toContain('XXXXX-XXXXX');
+    });
+  });
+  it('keeps outer password spaces for setup', () => {
+    create();
+    const submitted = vi.fn();
+    fixture.componentInstance.setupSubmit.subscribe(submitted);
+    click('Activar');
+    const inner = fixture.componentInstance as never as { password: { set(value: string): void } };
+    inner.password.set('  Secret123!  ');
+    fixture.detectChanges();
+    click('Siguiente');
+    expect(submitted).toHaveBeenCalledExactlyOnceWith('  Secret123!  ');
+  });
+
+  it('keeps outer password spaces when disabling', () => {
+    create(ON);
+    const disabled = vi.fn();
+    fixture.componentInstance.disableSubmit.subscribe(disabled);
+    click('Desactivar');
+    const disableInner = fixture.componentInstance as never as {
+      password: { set(value: string): void };
+      code: { set(value: string): void };
+      submitDisable(): void;
+    };
+    disableInner.password.set('  Secret123!  ');
+    disableInner.code.set('123456');
+    disableInner.submitDisable();
+    expect(disabled).toHaveBeenCalledExactlyOnceWith({
+      password: '  Secret123!  ',
+      code: '123456',
     });
   });
 });

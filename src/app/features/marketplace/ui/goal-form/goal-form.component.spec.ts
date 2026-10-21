@@ -1,0 +1,996 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { textOf } from '../../../../testing/dom.testing';
+import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
+import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { GoalFormComponent } from './goal-form.component';
+
+describe('GoalFormComponent', () => {
+  let component: GoalFormComponent;
+  let fixture: ComponentFixture<GoalFormComponent>;
+
+  const mockTemplates: BaseTemplate[] = [
+    {
+      templateId: 'tpl-shield',
+      name: 'Escudo Base',
+      itemType: 'SHIELD',
+      defaultCoinPrice: 100,
+      parameters: [],
+      defaultConfiguration: {},
+    },
+    {
+      templateId: 'tpl-boost-exam',
+      name: 'Boost Examen',
+      itemType: 'BOOST_XP',
+      defaultCoinPrice: 200,
+      parameters: [],
+      defaultConfiguration: { boostMode: 'PER_EXAM' },
+    },
+    {
+      templateId: 'tpl-boost-ttl',
+      name: 'Boost Tiempo',
+      itemType: 'BOOST_XP',
+      defaultCoinPrice: 150,
+      parameters: [],
+      defaultConfiguration: { boostMode: 'TTL' },
+    },
+    {
+      templateId: 'tpl-life',
+      name: 'Poción de Vida',
+      itemType: 'LIFE',
+      defaultCoinPrice: 300,
+      parameters: [],
+      defaultConfiguration: {},
+    },
+  ];
+
+  const mockOffers: CourseCatalogManageOffer[] = [
+    {
+      id: 1,
+      courseId: 'C1',
+      templateId: 'tpl-shield',
+      itemType: 'SHIELD',
+      customName: 'Escudo Oferta',
+      coinPrice: 50,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+    },
+    {
+      id: 2,
+      courseId: 'C1',
+      templateId: 'tpl-boost-ttl',
+      itemType: 'BOOST_XP',
+      customName: 'Boost TTL Oferta',
+      coinPrice: 80,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'BOOST_XP', multiplier: 2, boostMode: 'TTL' },
+    },
+    {
+      id: 3,
+      courseId: 'C1',
+      templateId: 'tpl-life',
+      itemType: 'LIFE',
+      customName: 'Vida Oferta',
+      coinPrice: 150,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'LIFE', livesGranted: 1 },
+    },
+  ];
+
+  afterEach(() => vi.useRealTimers());
+
+  beforeEach(async () => {
+    // Deadlines in these specs are relative to this fixed "today" (max two months ahead).
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-18T12:00:00') });
+    await TestBed.configureTestingModule({
+      imports: [GoalFormComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GoalFormComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('courseId', 'C1');
+    fixture.componentRef.setInput('templates', mockTemplates);
+    fixture.componentRef.setInput('courseOffers', mockOffers);
+    fixture.detectChanges();
+  });
+
+  it('filters reward items to only SHIELD and PER_EXAM boosts (CA2, D28)', () => {
+    expect(component.eligibleTemplates()).toHaveLength(2);
+    expect(component.eligibleTemplates().map(t => t.templateId)).toEqual([
+      'tpl-shield',
+      'tpl-boost-exam',
+    ]);
+
+    expect(component.eligibleOffers()).toHaveLength(1);
+    expect(component.eligibleOffers()[0].id).toBe(1);
+  });
+
+  it('recognizes create mode when initialGoal is null', () => {
+    expect(component.isEdit()).toBe(false);
+    expect(component.hasContributions()).toBe(false);
+  });
+
+  it('is clean when created and dirty once a field changes', () => {
+    expect(component.isDirty()).toBe(false);
+
+    component.title.set('Meta nueva');
+    expect(component.isDirty()).toBe(true);
+
+    component.title.set('');
+    expect(component.isDirty()).toBe(false);
+  });
+
+  it('is clean with the loaded goal and dirty only when it differs from it', () => {
+    const goal: GoalProfessorView = {
+      goalId: 10,
+      title: 'Meta en edición',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+    expect(component.isDirty()).toBe(false);
+
+    component.targetAmountStr.set('600');
+    expect(component.isDirty()).toBe(true);
+
+    component.targetAmountStr.set('500');
+    expect(component.isDirty()).toBe(false);
+  });
+
+  it('recognizes edit mode and populates values', () => {
+    const goal: GoalProfessorView = {
+      goalId: 10,
+      title: 'Meta en edición',
+      description: 'Descripción de prueba',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FIXED',
+      fixedAmount: 50,
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 100,
+      committedAmount: 150,
+      progressPercent: 20,
+      contributorsCount: 2,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: true,
+    };
+
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+
+    expect(component.isEdit()).toBe(true);
+    expect(component.hasContributions()).toBe(true);
+    expect(component.title()).toBe('Meta en edición');
+    expect(component.targetAmountStr()).toBe('500');
+    expect(component.fixedAmountStr()).toBe('50');
+    expect(component.externalBenefitTitle()).toBe('Puntos extra');
+  });
+
+  it('emits saveDraft on submitCreate with publish=false', () => {
+    let emitted: unknown = null;
+    component.saveDraft.subscribe(val => (emitted = val));
+
+    component.title.set('Meta borrador');
+    component.targetAmountStr.set('1000');
+    component.benefitType.set('EXTERNAL');
+    component.externalBenefitTitle.set('Beneficio prueba');
+    component.contributionMode.set('FREE');
+    component.closesAt.set('2026-12-01T12:00:00');
+
+    component.submitCreate(false);
+
+    expect(emitted).not.toBeNull();
+    const req = emitted as Record<string, unknown>;
+    expect(req['title']).toBe('Meta borrador');
+    expect(req['publish']).toBe(false);
+  });
+
+  it('emits publishGoal on submitCreate with publish=true', () => {
+    let emitted: unknown = null;
+    component.publishGoal.subscribe(val => (emitted = val));
+
+    component.title.set('Meta para publicar');
+    component.targetAmountStr.set('500');
+    component.benefitType.set('EXTERNAL');
+    component.externalBenefitTitle.set('Beneficio');
+    component.contributionMode.set('FIXED');
+    component.fixedAmountStr.set('100');
+    component.closesAt.set('2026-12-01T12:00:00');
+
+    component.submitCreate(true);
+
+    expect(emitted).not.toBeNull();
+    const req = emitted as Record<string, unknown>;
+    expect(req['publish']).toBe(true);
+  });
+
+  it('emits saveChanges on submitUpdate', () => {
+    const goal: GoalProfessorView = {
+      goalId: 10,
+      title: 'Meta en edición',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+
+    let emitted: unknown = null;
+    component.saveChanges.subscribe(val => (emitted = val));
+
+    component.title.set('Meta con nuevo título');
+    component.submitUpdate();
+
+    expect(emitted).not.toBeNull();
+    const req = emitted as Record<string, unknown>;
+    expect(req['title']).toBe('Meta con nuevo título');
+  });
+
+  it('displays server-side field errors with priority', () => {
+    fixture.componentRef.setInput('serverFieldErrors', {
+      title: 'El título ya está en uso',
+    });
+    fixture.detectChanges();
+
+    expect(component.fieldError('title')).toBe('El título ya está en uso');
+  });
+
+  it('emits cancelled when cancel action is triggered', () => {
+    let cancelled = false;
+    component.cancelled.subscribe(() => (cancelled = true));
+    component.cancelled.emit();
+    expect(cancelled).toBe(true);
+  });
+
+  it('displays FORFEIT warning callout when onFailure is FORFEIT', () => {
+    component.onFailure.set('FORFEIT');
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Atención: política sin reembolso');
+  });
+
+  it('displays student favor help text under restricted fields when hasContributions is true', () => {
+    const goal: GoalProfessorView = {
+      goalId: 10,
+      title: 'Meta en edición',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      contributionMode: 'FREE',
+      minContribution: 10,
+      maxPerStudent: 100,
+      onFailure: 'FORFEIT',
+      targetAmount: 500,
+      confirmedAmount: 50,
+      committedAmount: 50,
+      progressPercent: 10,
+      contributorsCount: 1,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      hasContributions: true,
+    };
+
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Solo podés cambiarlo a favor de los alumnos');
+  });
+
+  describe('rendered behaviour (CA1, CA3, CA4, BDD-2)', () => {
+    function root(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function inputLabelled(label: string): HTMLInputElement {
+      const field = Array.from(root().querySelectorAll('generic-input')).find(
+        candidate => candidate.querySelector('label')?.textContent?.trim() === label,
+      );
+      const input = field?.querySelector('input');
+      if (!input) throw new Error(`No input labelled "${label}"`);
+      return input;
+    }
+
+    function typeInto(input: HTMLInputElement, value: string): void {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function leave(input: HTMLInputElement): void {
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    /** Text of every element an `aria-describedby` points to. */
+    function descriptionOf(element: Element): string {
+      return (element.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
+        .join(' | ');
+    }
+
+    function clickButton(label: string): void {
+      Array.from(root().querySelectorAll<HTMLButtonElement>('button'))
+        .find(button => button.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+    }
+
+    const contributedGoal: GoalProfessorView = {
+      goalId: 40,
+      title: 'Meta con aportes',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      minContribution: 20,
+      maxPerStudent: 100,
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 200,
+      committedAmount: 200,
+      progressPercent: 40,
+      contributorsCount: 4,
+      closesAt: '2026-12-01T23:59:00',
+      publishedAt: '2026-10-10T10:00:00',
+      remainingSeconds: 3600,
+      hasContributions: true,
+    };
+
+    function editContributed(overrides: Partial<GoalProfessorView> = {}): void {
+      fixture.componentRef.setInput('initialGoal', { ...contributedGoal, ...overrides });
+      fixture.detectChanges();
+    }
+
+    it('moves real focus to the first invalid control after a failed submit', () => {
+      inputLabelled('Título de la meta');
+      typeInto(inputLabelled('Título de la meta'), 'Meta con título');
+
+      clickButton('Publicar meta');
+
+      // The title is valid, so focus lands on the next invalid control: the target.
+      expect(document.activeElement).toBe(inputLabelled('Meta total de monedas'));
+      expect(inputLabelled('Meta total de monedas').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    describe('max closing date (issue #11153)', () => {
+      it('limits the date picker to two months from today, to the minute', () => {
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-18T12:00',
+        );
+      });
+
+      it('limits an edited goal to two months from its publication', () => {
+        editContributed({ hasContributions: false, committedAmount: 0 });
+
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-10T10:00',
+        );
+      });
+
+      it('names the exact max date and time when the closing date passes it', () => {
+        const closesAt = inputLabelled('Fecha y hora de cierre');
+
+        typeInto(closesAt, '2026-12-18T12:01');
+        clickButton('Publicar meta');
+
+        expect(descriptionOf(closesAt)).toContain(
+          'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
+            'La fecha máxima es 18/12/2026, 12:00.',
+        );
+      });
+
+      it('accepts the max date and time itself', () => {
+        const closesAt = inputLabelled('Fecha y hora de cierre');
+
+        typeInto(closesAt, '2026-12-18T12:00');
+        clickButton('Publicar meta');
+
+        expect(descriptionOf(closesAt)).not.toContain('La fecha máxima');
+      });
+
+      it('keeps the picker limit and the message on the boundary the validation checks', () => {
+        const closesAt = inputLabelled('Fecha y hora de cierre');
+        typeInto(closesAt, '2026-12-18T12:02');
+        clickButton('Publicar meta');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:00.');
+
+        // A minute later, editing another field re-runs the validation on the new clock.
+        vi.setSystemTime(new Date('2026-10-18T12:01:10'));
+        typeInto(inputLabelled('Título de la meta'), 'Meta editada');
+
+        expect(closesAt.getAttribute('max')).toBe('2026-12-18T12:01');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
+      });
+    });
+
+    it.each([
+      ['1e3', 'El monto objetivo debe ser un número entero de monedas.'],
+      ['-5', 'El monto objetivo debe ser un número entero de monedas.'],
+      ['1.5', 'El monto objetivo debe ser un número entero de monedas.'],
+      ['10000000000', 'El monto objetivo no puede superar las 9.999.999.999 monedas.'],
+    ])('flags the target %j instead of coercing it (G11)', (typed, message) => {
+      const target = inputLabelled('Meta total de monedas');
+      typeInto(target, typed);
+      clickButton('Publicar meta');
+
+      expect(target.value).toBe(typed);
+      expect(descriptionOf(target)).toContain(message);
+    });
+
+    it('accepts the cap and refuses non-digit insertions in every amount (G11)', () => {
+      const fields = [
+        'Meta total de monedas',
+        'Aporte mínimo por alumno (opcional)',
+        'Aporte máximo por alumno (opcional)',
+      ];
+      fields.forEach(label => typeInto(inputLabelled(label), '9999999999'));
+      clickButton('Publicar meta');
+
+      const init = { bubbles: true, cancelable: true };
+      const key = (k: string): Event => new KeyboardEvent('keydown', { key: k, ...init });
+      const typed = (data: string): Event =>
+        new InputEvent('beforeinput', { data, inputType: 'insertText', ...init });
+      const paste = (text: string): Event =>
+        Object.assign(new Event('paste', init), { clipboardData: { getData: () => text } });
+      // Fresh events per field: a dispatched event keeps its canceled flag.
+      const insertions = (): [Event, boolean][] => [
+        ...['e', '-', '.', '+', '5'].map((k): [Event, boolean] => [key(k), k !== '5']),
+        ...['e', '1.5', '7'].map((d): [Event, boolean] => [typed(d), d !== '7']),
+        [paste('1e3'), true],
+        [paste(' 12\n'), false],
+      ];
+      for (const label of fields) {
+        const input = inputLabelled(label);
+        expect(input.getAttribute('aria-invalid')).not.toBe('true');
+        for (const [event, refused] of insertions()) {
+          input.dispatchEvent(event);
+          expect([event.type, event.defaultPrevented]).toEqual([event.type, refused]);
+        }
+      }
+    });
+
+    it('leaves invalid text for validation in a goal with contributions (G11)', () => {
+      editContributed();
+      const target = inputLabelled('Meta total de monedas');
+      typeInto(target, '1e3');
+      leave(target);
+      clickButton('Guardar cambios');
+
+      expect(target.value).toBe('1e3');
+      expect(descriptionOf(target)).toContain(
+        'El monto objetivo debe ser un número entero de monedas.',
+      );
+    });
+
+    it('shows the fixed quota cap error in Spanish (G11)', () => {
+      component.onContributionModeChange('FIXED');
+      fixture.detectChanges();
+      const fixed = inputLabelled('Monto fijo por alumno');
+      typeInto(fixed, '10000000000');
+      clickButton('Publicar meta');
+
+      expect(descriptionOf(fixed)).toContain(
+        'La cuota fija no puede superar las 9.999.999.999 monedas.',
+      );
+    });
+
+    it('groups the thousands of an offer price in its option label (G11)', () => {
+      fixture.componentRef.setInput('courseOffers', [{ ...mockOffers[0], coinPrice: 1500 }]);
+      expect(component.offerSelectOptions()[0].label).toBe('Escudo Oferta (1.500 monedas)');
+    });
+
+    it('clamps the target between the committed and the original amount on leaving the field', () => {
+      editContributed();
+      const target = inputLabelled('Meta total de monedas');
+
+      typeInto(target, '800');
+      leave(target);
+      expect(target.value).toBe('500');
+
+      typeInto(target, '150');
+      leave(target);
+      expect(target.value).toBe('200');
+
+      typeInto(target, '400');
+      leave(target);
+      expect(target.value).toBe('400');
+    });
+
+    it('only lets the minimum go down and the cap go up', () => {
+      editContributed();
+      const min = inputLabelled('Aporte mínimo por alumno (opcional)');
+      const cap = inputLabelled('Aporte máximo por alumno (opcional)');
+
+      typeInto(min, '50');
+      leave(min);
+      expect(min.value).toBe('20');
+
+      typeInto(cap, '40');
+      leave(cap);
+      expect(cap.value).toBe('100');
+
+      typeInto(min, '10');
+      leave(min);
+      typeInto(cap, '150');
+      leave(cap);
+      expect([min.value, cap.value]).toEqual(['10', '150']);
+    });
+
+    it('locks absent minimum and cap whether the API sends null or omits them', () => {
+      editContributed({ minContribution: null, maxPerStudent: undefined });
+
+      const min = inputLabelled('Aporte mínimo por alumno (opcional)');
+      const cap = inputLabelled('Aporte máximo por alumno (opcional)');
+      expect(min.disabled).toBe(true);
+      expect(cap.disabled).toBe(true);
+      expect(descriptionOf(min)).toContain('Parámetro bloqueado porque la meta ya tiene aportes.');
+      expect(descriptionOf(cap)).toContain('Parámetro bloqueado porque la meta ya tiene aportes.');
+    });
+
+    it('links the exact help text to every restricted control and group', () => {
+      editContributed();
+
+      expect(descriptionOf(inputLabelled('Meta total de monedas'))).toContain(
+        'Solo podés cambiarlo a favor de los alumnos',
+      );
+      expect(descriptionOf(inputLabelled('Aporte mínimo por alumno (opcional)'))).toContain(
+        'Solo podés cambiarlo a favor de los alumnos',
+      );
+      expect(descriptionOf(inputLabelled('Descripción del beneficio externo'))).toContain(
+        'Parámetro bloqueado porque la meta ya tiene aportes.',
+      );
+
+      const groups = Array.from(root().querySelectorAll('.control-group[role="group"]'));
+      const byLabel = (label: string): Element | undefined =>
+        groups.find(g => g.getAttribute('aria-label') === label);
+      expect(descriptionOf(byLabel('Tipo de beneficio')!)).toContain('Parámetro bloqueado');
+      expect(descriptionOf(byLabel('Modalidad de aporte')!)).toContain('Parámetro bloqueado');
+      expect(descriptionOf(byLabel('Política si no se alcanza la meta')!)).toContain(
+        'Solo podés cambiarlo a favor de los alumnos',
+      );
+    });
+
+    it('BDD-2: with contributions it can neither raise the amount nor switch to FORFEIT', () => {
+      editContributed();
+      let emitted: unknown = null;
+      component.saveChanges.subscribe(patch => (emitted = patch));
+
+      const forfeit = Array.from(
+        root().querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+      ).find(radio => radio.value === 'FORFEIT');
+      expect(forfeit?.disabled).toBe(true);
+
+      typeInto(inputLabelled('Meta total de monedas'), '900');
+      clickButton('Guardar cambios');
+
+      expect(emitted).toBeNull();
+      expect(root().textContent).toContain(
+        'El monto objetivo solo puede reducirse en una meta con aportes.',
+      );
+    });
+
+    it('shows nested backend errors on their own field, never on the goal title', () => {
+      component.benefitType.set('EXTERNAL');
+      fixture.componentRef.setInput('serverFieldErrors', {
+        'external_benefit.title': 'El beneficio necesita un título',
+      });
+      fixture.detectChanges();
+
+      const external = inputLabelled('Descripción del beneficio externo');
+      expect(external.getAttribute('aria-invalid')).toBe('true');
+      expect(descriptionOf(external)).toContain('El beneficio necesita un título');
+      expect(inputLabelled('Título de la meta').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    function sourceGroup(): Element | undefined {
+      return Array.from(root().querySelectorAll('.control-group[role="group"]')).find(
+        group => group.getAttribute('aria-label') === 'Origen del ítem de recompensa',
+      );
+    }
+
+    it('focuses the reward source when no eligible offer exists and none was chosen', () => {
+      fixture.componentRef.setInput('courseOffers', []);
+      fixture.detectChanges();
+      typeInto(inputLabelled('Título de la meta'), 'Meta con ítem');
+      typeInto(inputLabelled('Meta total de monedas'), '500');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      clickButton('Publicar meta');
+
+      const firstSource = sourceGroup()?.querySelector('input[type="radio"]');
+      expect(document.activeElement).toBe(firstSource);
+      expect(descriptionOf(sourceGroup()!)).toContain(
+        'Tenés que configurar un ítem de recompensa.',
+      );
+    });
+
+    it('links the locked help to the reward source group of a contributed ITEM goal', () => {
+      editContributed({
+        benefitType: 'ITEM',
+        externalBenefit: undefined,
+        rewardItem: { sourceOfferId: 1 },
+      });
+
+      expect(descriptionOf(sourceGroup()!)).toContain(
+        'Parámetro bloqueado porque la meta ya tiene aportes.',
+      );
+    });
+
+    it('shows the backend reward specification error on the reward source group', () => {
+      fixture.componentRef.setInput('serverFieldErrors', {
+        rewardItem: 'La recompensa está incompleta',
+      });
+      fixture.detectChanges();
+
+      expect(descriptionOf(sourceGroup()!)).toContain('La recompensa está incompleta');
+      expect(sourceGroup()?.hasAttribute('data-invalid')).toBe(true);
+    });
+
+    it('sends an explicit empty description for a template without one (GoalRewardItemDto)', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.publishGoal.subscribe(request => (emitted = request));
+      component.title.set('Meta con escudo');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      component.rewardCustomName.set('Escudo del curso');
+      component.rewardChargesStr.set('2');
+      component.closesAt.set('2026-11-20T12:00');
+
+      component.submitCreate(true);
+
+      expect(emitted).not.toBeNull();
+      expect(emitted!.rewardItem).toMatchObject({
+        templateId: 'tpl-shield',
+        customName: 'Escudo del curso',
+        customDescription: '',
+      });
+    });
+
+    it('renders a backend policy error inside the linked policy group', () => {
+      fixture.componentRef.setInput('serverFieldErrors', { on_failure: 'Política no permitida' });
+      fixture.detectChanges();
+
+      const policy = Array.from(root().querySelectorAll('.control-group[role="group"]')).find(
+        group => group.getAttribute('aria-label') === 'Política si no se alcanza la meta',
+      );
+      expect(descriptionOf(policy!)).toContain('Política no permitida');
+    });
+  });
+
+  describe('reward policy round trip (R1-6)', () => {
+    const templateGoal: GoalProfessorView = {
+      goalId: 50,
+      title: 'Meta con escudo',
+      status: 'DRAFT',
+      benefitType: 'ITEM',
+      rewardItem: {
+        templateId: 'tpl-shield',
+        itemType: 'SHIELD',
+        customName: 'Escudo Pro',
+        customDescription: 'Protege en teóricos',
+        configuration: {
+          charges: 3,
+          applicableChallenges: 'THEORETICAL_ONLY',
+          consumptionRule: 'CONSUME_ON_PASS_ONLY',
+        },
+      },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 300,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:00',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+
+    function emittedPatch(): Record<string, unknown> | null {
+      let emitted: Record<string, unknown> | null = null;
+      component.saveChanges.subscribe(patch => (emitted = patch as Record<string, unknown>));
+      component.submitUpdate();
+      return emitted;
+    }
+
+    it('omits an unchanged reward from a title-only PATCH', () => {
+      fixture.componentRef.setInput('initialGoal', templateGoal);
+      fixture.detectChanges();
+
+      component.title.set('Meta con escudo renombrada');
+      const patch = emittedPatch();
+
+      expect(patch?.['title']).toBe('Meta con escudo renombrada');
+      expect(patch?.['rewardItem']).toBeUndefined();
+    });
+
+    it('keeps the non-default applicability and consumption when the mechanics change', () => {
+      fixture.componentRef.setInput('initialGoal', templateGoal);
+      fixture.detectChanges();
+
+      component.rewardChargesStr.set('4');
+      const reward = emittedPatch()?.['rewardItem'] as { configuration: Record<string, unknown> };
+
+      expect(reward.configuration['charges']).toBe(4);
+      expect(reward.configuration['applicableChallenges']).toBe('THEORETICAL_ONLY');
+      expect(reward.configuration['consumptionRule']).toBe('CONSUME_ON_PASS_ONLY');
+    });
+  });
+
+  it('serializes offer-based reward item as sourceOfferId alone (Finding 2)', () => {
+    component.benefitType.set('ITEM');
+    component.rewardItemSource.set('offer');
+    component.selectedOfferIdStr.set('1');
+
+    const payload = component.currentCreatePayload();
+    expect(payload.rewardItem).toEqual({
+      sourceOfferId: 1,
+    });
+  });
+
+  it('resets and omits mutually exclusive fields when toggling contribution modes (Finding 4)', () => {
+    component.contributionMode.set('FREE');
+    component.minContributionStr.set('25');
+    component.maxPerStudentStr.set('100');
+
+    let payload = component.currentCreatePayload();
+    expect(payload.contributionMode).toBe('FREE');
+    expect(payload.minContribution).toBe(25);
+    expect(payload.maxPerStudent).toBe(100);
+    expect(payload.fixedAmount).toBeUndefined();
+
+    // Switch to FIXED
+    component.onContributionModeChange('FIXED');
+    component.fixedAmountStr.set('50');
+
+    payload = component.currentCreatePayload();
+    expect(payload.contributionMode).toBe('FIXED');
+    expect(payload.fixedAmount).toBe(50);
+    expect(payload.minContribution).toBeUndefined();
+    expect(payload.maxPerStudent).toBeUndefined();
+  });
+
+  it('populates reward template configuration on edit initialization (Finding 6)', () => {
+    const goal: GoalProfessorView = {
+      goalId: 20,
+      title: 'Meta con plantilla',
+      status: 'DRAFT',
+      benefitType: 'ITEM',
+      rewardItem: {
+        templateId: 'tpl-shield',
+        itemType: 'SHIELD',
+        customName: 'Escudo Pro',
+        configuration: {
+          charges: 3,
+        },
+      },
+      contributionMode: 'FREE',
+      targetAmount: 300,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      onFailure: 'REFUND',
+      hasContributions: false,
+    };
+
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+
+    expect(component.rewardItemSource()).toBe('template');
+    expect(component.selectedTemplateId()).toBe('tpl-shield');
+    expect(component.rewardCustomName()).toBe('Escudo Pro');
+    expect(component.rewardChargesStr()).toBe('3');
+  });
+
+  it('builds effective patch and prevents invalid restricted updates (Finding 1 & 3)', () => {
+    const goal: GoalProfessorView = {
+      goalId: 30,
+      title: 'Meta con contribuciones',
+      status: 'OPEN',
+      benefitType: 'ITEM',
+      rewardItem: { sourceOfferId: 1 },
+      contributionMode: 'FREE',
+      targetAmount: 500,
+      confirmedAmount: 200,
+      committedAmount: 200,
+      progressPercent: 40,
+      contributorsCount: 2,
+      closesAt: '2026-12-01T23:59:59',
+      remainingSeconds: 3600,
+      onFailure: 'REFUND',
+      hasContributions: true,
+    };
+
+    fixture.componentRef.setInput('initialGoal', goal);
+    fixture.detectChanges();
+
+    let emittedPatch: unknown = null;
+    component.saveChanges.subscribe(val => (emittedPatch = val));
+
+    // Attempting to increase targetAmount with contributions
+    component.targetAmountStr.set('800');
+    component.submitUpdate();
+    expect(emittedPatch).toBeNull(); // Should fail validation
+
+    // Valid downward reduction
+    component.targetAmountStr.set('400');
+    component.submitUpdate();
+    expect(emittedPatch).not.toBeNull();
+    const patch = emittedPatch as Record<string, unknown>;
+    expect(patch['targetAmount']).toBe(400);
+    expect(patch['benefitType']).toBeUndefined(); // Immutable field omitted
+    expect(patch['rewardItem']).toBeUndefined(); // Immutable field omitted
+  });
+
+  describe('offer publication state in the reward select (Issue-11167)', () => {
+    const shield = (
+      id: number,
+      name: string,
+      extra: Partial<CourseCatalogManageOffer> = {},
+    ): CourseCatalogManageOffer => ({
+      id,
+      courseId: 'C1',
+      templateId: 'tpl-shield',
+      itemType: 'SHIELD',
+      customName: name,
+      coinPrice: 10,
+      unitsSold: 0,
+      active: true,
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      ...extra,
+    });
+
+    const offers = [
+      shield(10, 'Pausada', { active: false }),
+      shield(11, 'Vencida', { publicationExpiresAt: '2026-10-01T10:00:00Z' }),
+      shield(12, 'Vigente A'),
+      shield(13, 'Ambas', { active: false, publicationExpiresAt: '2026-10-01T10:00:00Z' }),
+      shield(14, 'Futura', { publicationExpiresAt: '2026-12-01T10:00:00Z' }),
+    ];
+
+    const draftGoal = (sourceOfferId: number): GoalProfessorView => ({
+      goalId: 70,
+      title: 'Borrador',
+      status: 'DRAFT',
+      benefitType: 'ITEM',
+      rewardItem: { sourceOfferId, itemType: 'SHIELD', customName: 'Copia guardada' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 300,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-12-01T23:59:00',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    });
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('courseOffers', offers);
+      fixture.detectChanges();
+    });
+
+    it('labels paused and expired offers and lists active ones first', () => {
+      const labels = component.offerSelectOptions().map(o => o.label);
+      expect(labels).toEqual([
+        'Vigente A (10 monedas)',
+        'Futura (10 monedas)',
+        'Pausada (10 monedas) (pausada)',
+        'Vencida (10 monedas) (vencida)',
+        'Ambas (10 monedas) (vencida)',
+      ]);
+    });
+
+    it('explains that a paused or expired selection is still copied', () => {
+      component.selectedOfferIdStr.set('12');
+      expect(component.offerStatusNotice()).toBe('');
+      component.selectedOfferIdStr.set('10');
+      expect(component.offerStatusNotice()).toContain('pausada');
+      expect(component.offerStatusNotice()).toContain('copiará');
+      component.selectedOfferIdStr.set('13');
+      expect(component.offerStatusNotice()).toContain('vencida');
+    });
+
+    it('shows the offer status as a danger notice under the select, not as its hint', () => {
+      component.selectedOfferIdStr.set('10');
+      fixture.detectChanges();
+      const callout = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-callout[tone="danger"]',
+      );
+      expect(callout?.textContent).toContain('pausada');
+      expect(component.offerSelectHint()).toBe('');
+
+      component.selectedOfferIdStr.set('12');
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="danger"]'),
+      ).toBeNull();
+    });
+
+    it('keeps a draft goal offer that became paused selected and labelled', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(10));
+      fixture.detectChanges();
+      expect(component.selectedOfferIdStr()).toBe('10');
+      expect(component.offerSelectOptions().find(o => o.value === '10')?.label).toContain(
+        '(pausada)',
+      );
+      expect(component.offerStatusNotice()).toContain('pausada');
+    });
+
+    it('falls back to the stored copy name when the offer left the catalog', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      expect(component.selectedOfferIdStr()).toBe('99');
+      const missing = component.offerSelectOptions().find(o => o.value === '99');
+      expect(missing?.label).toBe('Copia guardada (ya no está en la vitrina)');
+      expect(component.offerStatusNotice()).toContain('ya no está en la vitrina');
+    });
+
+    it('renders the stored offer instead of the empty warning when the catalog is empty', () => {
+      fixture.componentRef.setInput('courseOffers', []);
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).not.toContain('No hay ofertas de escudos');
+      expect(text).toContain('Copia guardada');
+    });
+
+    it('keeps the stored offer pickable after choosing another one', () => {
+      fixture.componentRef.setInput('initialGoal', draftGoal(99));
+      fixture.detectChanges();
+      component.selectedOfferIdStr.set('12');
+      expect(component.offerSelectOptions().some(o => o.value === '99')).toBe(true);
+      expect(component.offerStatusNotice()).toBe('');
+    });
+
+    it('relabels an offer whose deadline passes while the form is open', () => {
+      expect(component.offerSelectOptions().find(o => o.value === '14')?.label).not.toContain(
+        'vencida',
+      );
+      vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+      component.now.set(new Date());
+      expect(component.offerSelectOptions().find(o => o.value === '14')?.label).toContain(
+        '(vencida)',
+      );
+    });
+  });
+});

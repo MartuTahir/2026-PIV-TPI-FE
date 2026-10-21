@@ -5,10 +5,10 @@ import { AuthoringParametersService } from './authoring-parameters.service';
 
 /** Every field that explains itself: the basic ones and each advanced option. */
 export type HelpField =
+  | 'type'
   | 'retries'
   | 'approvalThreshold'
   | 'difficulty'
-  | 'mandatory'
   | 'timeLimitMinutes'
   | 'onTimeLimit'
   | 'cooldownMinutes'
@@ -32,10 +32,10 @@ export type HelpField =
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
+  type: 'challengeForm.fields.type',
   retries: 'challengeForm.fields.retries',
   approvalThreshold: 'challengeHelp.names.approvalThreshold',
   difficulty: 'challengeForm.fields.difficulty',
-  mandatory: 'challengeForm.fields.mandatory',
   timeLimitMinutes: 'challengeSettings.window.timeLimitMinutes',
   onTimeLimit: 'challengeSettings.window.onTimeLimit',
   cooldownMinutes: 'challengeSettings.window.cooldownMinutes',
@@ -69,12 +69,28 @@ export class FieldHelpService {
   private readonly i18n = inject(I18nPort);
   private readonly parameters = inject(AuthoringParametersService);
 
-  /** Help text of a field, with the live Backoffice line appended when it is known. */
+  /** Help text of a field, with the live Backoffice figure as a last line when it is known. */
   text(field: HelpField): string {
     this.i18n.lang();
     const base = this.i18n.t(`challengeHelp.${field}`);
     const live = this.liveLine(field);
-    return live ? `${base} ${live}` : base;
+    return live ? `${base}\n${live}` : base;
+  }
+
+  /**
+   * The help text cut into steps, one per idea: a line break, or a sentence end followed by a
+   * short capitalized label and a colon, starts a new step.
+   */
+  steps(field: HelpField): string[] {
+    return this.text(field)
+      .split(/\n|(?<=\.)\s+(?=\p{Lu}[\p{L} ]{0,12}:)/u)
+      .filter(step => step.trim() !== '');
+  }
+
+  /** Name of the field, as its label shows it; the title of its help. */
+  name(field: HelpField): string {
+    this.i18n.lang();
+    return this.i18n.t(LABEL_KEYS[field]);
   }
 
   /** Accessible name of the help button of a field. */
@@ -95,7 +111,6 @@ export class FieldHelpService {
       case 'retries':
         return t('retries', { max: parameters.maxRetries });
       case 'difficulty':
-      case 'xpMultiplier':
         return t('xp', {
           easy: parameters.xpByDifficulty['easy'] ?? '—',
           medium: parameters.xpByDifficulty['medium'] ?? '—',

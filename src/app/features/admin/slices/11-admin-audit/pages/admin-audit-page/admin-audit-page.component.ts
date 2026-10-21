@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   LOCALE_ID,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, filter, map, of, switchMap, take, timeout } from 'rxjs';
 
 import {
   GenericButton,
@@ -17,6 +20,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AuditExport,
@@ -27,7 +32,11 @@ import {
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
-import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
+import {
+  AUDIT_CSV_COLUMNS,
+  personIdsOf,
+  toAuditExportRow,
+} from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
@@ -35,6 +44,9 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
+
+/** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
+export const EXPORT_NAMES_TIMEOUT_MS = 10_000;
 
 /** File name of an export, without extension: one per local day, the zone of the dates inside. */
 export function auditExportFileName(today: Date = new Date()): string {
@@ -61,6 +73,8 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
   ],
+  // The page owns the lookup, so the names it has read live as long as the page does.
+  providers: [UserLookupService],
   templateUrl: './admin-audit-page.component.html',
   styleUrl: './admin-audit-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,8 +84,11 @@ export class AdminAuditPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
+  protected readonly userLookup = inject(UserLookupService);
 
-  readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7];
+  readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
   readonly pageSize = AUDIT_PAGE_SIZE;
@@ -84,6 +101,22 @@ export class AdminAuditPageComponent {
   readonly entries = computed(() => this.auditResource.value()?.items ?? []);
   readonly total = computed(() => this.auditResource.value()?.total ?? null);
   readonly nextOffset = computed(() => this.auditResource.value()?.nextOffset ?? null);
+
+  /** Full name of each account the page has read, by account id: the screen never shows the id. */
+  readonly personNames = computed<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        [...this.userLookup.users()].map(([id, user]) => [
+          id,
+          `${user.firstNames} ${user.lastNames}`.trim(),
+        ]),
+      ),
+  );
+
+  constructor() {
+    // The actors (and account-id resources) of the page on screen are asked for by name.
+    effect(() => this.userLookup.request(personIdsOf(this.entries())));
+  }
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
@@ -163,7 +196,11 @@ export class AdminAuditPageComponent {
     this.exportFailure.set(null);
     this.service
       .fetchForExport(this.appliedFilters())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        // The CSV names every actor of the export, not only the ones of the page on screen.
+        switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: result => {
           this.saveExport(result, format);
@@ -177,13 +214,44 @@ export class AdminAuditPageComponent {
       });
   }
 
+  /**
+   * Asks for the names of the accounts the export mentions and waits until each one is answered
+   * (named, unknown or failed), so the CSV does not call "unnamed" an actor whose name was simply
+   * not read yet. After {@link EXPORT_NAMES_TIMEOUT_MS} it goes on with the names it has.
+   */
+  private withNames(result: AuditExport): Observable<AuditExport> {
+    const ids = personIdsOf(result.entries);
+    this.userLookup.request(ids);
+    const answered = computed(() =>
+      ids.every(
+        id =>
+          this.userLookup.users().has(id) ||
+          this.userLookup.unknown().has(id) ||
+          this.userLookup.failed().has(id),
+      ),
+    );
+    if (answered()) {
+      return of(result);
+    }
+    return toObservable(answered, { injector: this.injector }).pipe(
+      filter(Boolean),
+      take(1),
+      timeout({ first: EXPORT_NAMES_TIMEOUT_MS, with: () => of(true) }),
+      map(() => result),
+    );
+  }
+
   private saveExport(result: AuditExport, format: AuditExportFormat): void {
     const fileName = auditExportFileName();
     if (format === 'json') {
       this.exportService.exportToJson(result.entries, fileName);
       return;
     }
-    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale));
+    const naming = {
+      names: this.personNames(),
+      unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+    };
+    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale, naming));
     this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
   }
 }

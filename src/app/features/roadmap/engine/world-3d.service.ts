@@ -39,8 +39,14 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
+import {
+  biomeAccessory,
+  DEFAULT_MENTOR_LOOK,
+  type MentorLook,
+  type MentorProp,
+  mentorAvatarConfig,
+} from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
   ZOMBIE_DEAD_TREE,
@@ -230,6 +236,10 @@ const SPACE_SCALE: Record<string, number> = {
   [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
   [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
   [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  // Castle and market come from free packs and are far from the hexagon pack's size: the rocket is
+  // ~24u raw and the lander ~1.2u tall, so each one gets its own factor (castle adds its 1.5x)
+  [`${SPACE}/rocket_ship.glb`]: 0.09,
+  [`${SPACE}/lander_a.glb`]: 0.8,
   [`${SPACE}/rover_1.glb`]: 0.174,
   [`${SPACE}/round_rover_1.glb`]: 0.155,
   [`${SPACE}/pickup_crate_1.glb`]: 0.45,
@@ -310,7 +320,7 @@ const PIRATE_SINK: Record<string, number> = {
 };
 const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
 const PIRATE_SHIP_BIG = `${PIRATE}/ship.glb`;
-const PIRATE_CAPTAIN = `${PIRATE}/pirate_captain.glb`;
+
 const PIRATE_TENTACLE = `${PIRATE}/tentacle.glb`;
 const PIRATE_TENTACLE_Y = -0.25; // arms rise from just below the ocean surface
 const PIRATE_PRINT_Y = 0.05; // decals float above the sand tiles, polygon offset as backup
@@ -408,25 +418,43 @@ const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
   astronaut: 0.45,
   mech: 0.41,
 };
-/** The librarian: always the same mage, built like the student's avatar (same KayKit pieces). */
-const LIBRARIAN_LOOK = sanitizeConfigModular({
-  characterClass: 'Mage',
-  headStyle: 'Mage',
-  topStyle: 'Mage',
-  pantsStyle: 'Mage',
-  shoesStyle: 'Mage',
-  hairColor: '#d4d4d8',
-  beardStyle: 'long',
-  beardColor: '#d4d4d8',
-  showCape: false,
-  backItem: 'none',
-  headItem: 'none',
-  pet: 'none',
-  rightHandItem: 'none',
-  leftHandItem: 'none',
-});
+/**
+ * Models of the guide's biome props (T-69.2) and how they sit: in the right hand, or on the guide
+ * at `at` (share of its height: side, up, forward). `share` is the prop's size as a share of the
+ * guide's height and `turn` its rotation in radians.
+ */
+const MENTOR_PROP_MODELS: Record<
+  MentorProp,
+  {
+    file: string;
+    hand: boolean;
+    share: number;
+    at: [number, number, number];
+    turn: [number, number, number];
+  }
+> = {
+  cutlass: {
+    file: `${PIRATE}/cutlass.glb`,
+    hand: true,
+    share: 0.4,
+    at: [0, 0, 0],
+    turn: [0, 0, 0],
+  },
+};
 const LIBRARIAN_BOOK =
   '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Transform of the open spellbook so pages face upwards in the librarian's hand. */
+const LIBRARIAN_BOOK_SCALE = 0.7;
+const LIBRARIAN_BOOK_POS: [number, number, number] = [-0.08, 0.05, -0.08];
+const LIBRARIAN_BOOK_ROT: [number, number, number] = [Math.PI, 0, -Math.PI / 2];
+
+/** Left arm reading pose rotations (quaternion [x, y, z, w]) for the librarian holding the book forward. */
+const LIBRARIAN_ARM_LEFT_POSE: Record<string, [number, number, number, number]> = {
+  'upperarm.l': [0.7199, -0.0757, -0.0795, 0.6853],
+  'lowerarm.l': [0, 0, -0.1098, 0.994],
+  'wrist.l': [0, 0, 0.027, 0.9996],
+  'hand.l': [0, 0, 0, 1],
+};
 /** Animations of the student's avatar rig, shared by the librarian. */
 const ADVENTURER_CLIPS = [
   '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
@@ -665,6 +693,17 @@ export class World3dService {
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
   private lastAtCastle = false;
+
+  // Navigation ring around character's legs/feet pointing to the next section/tower/annex
+  private guideIndicator: {
+    group: THREE.Group;
+    ringMesh: THREE.Mesh;
+    arrowMesh: THREE.Mesh;
+    ringBlockedMesh: THREE.Mesh;
+    arrowBlockedMesh: THREE.Mesh;
+    material: THREE.MeshBasicMaterial;
+  } | null = null;
+  private guideTarget: { nodeId: string; status: 'blocked' | 'ready' } | null = null;
 
   ax(q: number, r: number, ox = 0, oz = 0): [number, number] {
     return [this.sx * (q + r / 2 + ox), this.sz * (r + oz)];
@@ -2441,6 +2480,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
@@ -2612,18 +2652,21 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
-      // The marker model is the one that asks for the avatar-built librarian; any other model
-      // (the Japan panda is an adventurer with its own glTF) is loaded like a kit character
-      const [model, clips] =
-        this.biome === 'pirate' && spot.role === 'librarian'
-          ? await this.buildPirateCaptain()
-          : spot.model === ADVENTURER_NPC_MODEL
-            ? await this.buildLibrarian()
-            : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
-      const baseScale = this.npcBaseScale(kind, spot.model);
+      // The librarian is the course's guide in every biome (T-69.2): the same teacher, with the
+      // look its teacher chose (Hernán's by default) and the biome's accessory. The keepers of
+      // the moon are kit characters
+      const isGuide = spot.role === 'librarian';
+      const [model, clips] = isGuide
+        ? await this.buildLibrarian(layout.mentorLook ?? DEFAULT_MENTOR_LOOK)
+        : spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian(DEFAULT_MENTOR_LOOK)
+          : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
+      // The guide is already sized like the student: the kit models' own scale and colors do
+      // not apply to it
+      const baseScale = isGuide ? undefined : this.npcBaseScale(kind, spot.model);
       if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
-      if (tint !== undefined) this.tintNpc(model, tint);
-      if (spot.model === JAPAN_KIT.panda) colorizePanda(model);
+      if (tint !== undefined && !isGuide) this.tintNpc(model, tint);
+      if (spot.model === JAPAN_KIT.panda && !isGuide) colorizePanda(model);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
       const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
@@ -2783,6 +2826,7 @@ export class World3dService {
       }
     }
     this.charController.char?.position.set(sx0, 0, sz0);
+    this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
 
@@ -2892,9 +2936,54 @@ export class World3dService {
 
   /** Toggles first/third person / free camera (hides the body in first). */
   toggleView(): View {
-    const view = this.camController?.toggleView() ?? 'free';
-    this.charController?.setViewFirst(view === 'first');
-    return view;
+    const next = this.camController?.toggleView() ?? 'free';
+    return this.setView(next);
+  }
+
+  /** Sets a specific camera view: first, third, or free (hides the body in first). */
+  setView(view: View): View {
+    const active = this.camController?.setView(view) ?? 'free';
+    this.charController?.setViewFirst(active === 'first');
+    return active;
+  }
+
+  /** Current character position, orientation, and camera yaw. */
+  characterPose(): { x: number; z: number; rotY: number; camYaw: number } | null {
+    const char = this.charController?.char;
+    if (!char) return null;
+    return {
+      x: char.position.x,
+      z: char.position.z,
+      rotY: char.rotation.y,
+      camYaw: this.camController?.yaw ?? 0,
+    };
+  }
+
+  /**
+   * Places the character at a specific position if the tile is walkable, and immediately
+   * aligns the camera without swoop/interpolation from spawn.
+   */
+  placeCharacter(x: number, z: number, rotY: number, camYaw?: number): boolean {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return false;
+    if (!this.walk.has(ctl.hexAt(x, z))) return false;
+
+    ctl.clearTarget();
+    char.position.set(x, 0, z);
+    char.rotation.y = rotY;
+
+    if (this.guideIndicator?.group.visible) {
+      this.guideIndicator.group.position.set(x, 0.05, z);
+    }
+
+    if (this.camController) {
+      if (typeof camYaw === 'number') {
+        this.camController.yaw = camYaw;
+      }
+      this.camController.snapTo(char);
+    }
+    return true;
   }
 
   /**
@@ -3060,6 +3149,159 @@ export class World3dService {
     return true;
   }
 
+  /**
+   * Updates the navigation ring target pointing to the next annex or challenge tower.
+   * Beyond color (#ef4444 vs #22c55e), 'blocked' and 'ready' use distinct geometries
+   * (segmented dashed ring + stop-gate bar >| vs continuous ring + double chevron >>)
+   * so students with protanopia or deuteranopia can clearly distinguish both states.
+   */
+  setGuideNode(nodeId: string | null, status: 'blocked' | 'ready' = 'ready'): void {
+    if (!nodeId) {
+      this.guideTarget = null;
+      if (this.guideIndicator) {
+        this.guideIndicator.group.visible = false;
+      }
+      return;
+    }
+    this.guideTarget = { nodeId, status };
+    if (!this.guideIndicator && this.scene) {
+      this.initGuideIndicator();
+    }
+    if (this.guideIndicator) {
+      const isBlocked = status === 'blocked';
+      const color = isBlocked ? 0xef4444 : 0x22c55e;
+      this.guideIndicator.material.color.setHex(color);
+      this.guideIndicator.ringMesh.visible = !isBlocked;
+      this.guideIndicator.arrowMesh.visible = !isBlocked;
+      this.guideIndicator.ringBlockedMesh.visible = isBlocked;
+      this.guideIndicator.arrowBlockedMesh.visible = isBlocked;
+    }
+  }
+
+  /** Builds the 3D floor ring and directional chevron arrow around the character's feet/legs. */
+  private initGuideIndicator(): void {
+    if (this.guideIndicator || !this.scene) return;
+
+    const group = new THREE.Group();
+    group.name = 'character-guide-indicator';
+    group.visible = false;
+
+    // 1. 'ready' geometries: continuous solid ring + double forward chevron (>>)
+    const ringGeo = new THREE.RingGeometry(0.42, 0.52, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    const arrowGeo = new THREE.BufferGeometry();
+    const readyVertices = new Float32Array([
+      // Inner chevron (first >)
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.76, 0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.76,
+      // Outer leading chevron (second >)
+      -0.14, 0, 0.68, 0, 0, 0.76, 0, 0, 0.94, 0, 0, 0.76, 0.14, 0, 0.68, 0, 0, 0.94,
+    ]);
+    arrowGeo.setAttribute('position', new THREE.BufferAttribute(readyVertices, 3));
+    arrowGeo.computeVertexNormals();
+
+    // 2. 'blocked' geometries: 8-segment dashed ring + chevron with perpendicular stop/gate bar (>|)
+    const ringBlockedGeo = new THREE.BufferGeometry();
+    const dashCount = 8;
+    const subSteps = 3;
+    const innerR = 0.42;
+    const outerR = 0.52;
+    const dashVerts: number[] = [];
+    for (let d = 0; d < dashCount; d++) {
+      const aStart = (d / dashCount) * Math.PI * 2;
+      const aEnd = ((d + 0.62) / dashCount) * Math.PI * 2;
+      for (let s = 0; s < subSteps; s++) {
+        const a0 = aStart + ((aEnd - aStart) * s) / subSteps;
+        const a1 = aStart + ((aEnd - aStart) * (s + 1)) / subSteps;
+        const c0 = Math.cos(a0);
+        const s0 = Math.sin(a0);
+        const c1 = Math.cos(a1);
+        const s1 = Math.sin(a1);
+        dashVerts.push(
+          c0 * innerR,
+          0,
+          s0 * innerR,
+          c1 * innerR,
+          0,
+          s1 * innerR,
+          c1 * outerR,
+          0,
+          s1 * outerR,
+          c0 * innerR,
+          0,
+          s0 * innerR,
+          c1 * outerR,
+          0,
+          s1 * outerR,
+          c0 * outerR,
+          0,
+          s0 * outerR,
+        );
+      }
+    }
+    ringBlockedGeo.setAttribute('position', new THREE.Float32BufferAttribute(dashVerts, 3));
+    ringBlockedGeo.computeVertexNormals();
+
+    const arrowBlockedGeo = new THREE.BufferGeometry();
+    const blockedVertices = new Float32Array([
+      // Left wing triangle
+      -0.18, 0, 0.46, 0, 0, 0.56, 0, 0, 0.8,
+      // Right wing triangle
+      0, 0, 0.56, 0.18, 0, 0.46, 0, 0, 0.8,
+      // Perpendicular gate/stop bar across the tip (two triangles forming a horizontal bar)
+      -0.22, 0, 0.84, 0.22, 0, 0.84, 0.22, 0, 0.91, -0.22, 0, 0.84, 0.22, 0, 0.91, -0.22, 0, 0.91,
+    ]);
+    arrowBlockedGeo.setAttribute('position', new THREE.BufferAttribute(blockedVertices, 3));
+    arrowBlockedGeo.computeVertexNormals();
+
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+
+    const ringMesh = new THREE.Mesh(ringGeo, material);
+    ringMesh.renderOrder = 25;
+    ringMesh.visible = false;
+    group.add(ringMesh);
+
+    const arrowMesh = new THREE.Mesh(arrowGeo, material);
+    arrowMesh.renderOrder = 25;
+    arrowMesh.visible = false;
+    group.add(arrowMesh);
+
+    const ringBlockedMesh = new THREE.Mesh(ringBlockedGeo, material);
+    ringBlockedMesh.renderOrder = 25;
+    group.add(ringBlockedMesh);
+
+    const arrowBlockedMesh = new THREE.Mesh(arrowBlockedGeo, material);
+    arrowBlockedMesh.renderOrder = 25;
+    group.add(arrowBlockedMesh);
+
+    this.scene.add(group);
+    this.guideIndicator = {
+      group,
+      ringMesh,
+      arrowMesh,
+      ringBlockedMesh,
+      arrowBlockedMesh,
+      material,
+    };
+    if (this.guideTarget) {
+      const isBlocked = this.guideTarget.status === 'blocked';
+      material.color.setHex(isBlocked ? 0xef4444 : 0x22c55e);
+      ringMesh.visible = !isBlocked;
+      arrowMesh.visible = !isBlocked;
+      ringBlockedMesh.visible = isBlocked;
+      arrowBlockedMesh.visible = isBlocked;
+    }
+  }
+
   startReading(): void {
     this.camController?.startReading();
   }
@@ -3103,41 +3345,108 @@ export class World3dService {
   }
 
   /**
-   * The librarian, assembled like the student's avatar (same modular service and rig clips) with a
-   * fixed mage look and an open book in the left hand. Sized like the student, a bit taller.
+   * The course's guide (T-69.2), assembled like the student's avatar (same modular service and rig
+   * clips): the teacher's look in the mage's robe, an open book in the left hand and the biome's
+   * accessory. Sized like the student, a bit taller.
+   * @param look the teacher's look (Hernán's by default)
    */
-  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+  private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
-      this.avatarModular.buildAvatar(LIBRARIAN_LOOK),
+      this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
       this.assets.load(LIBRARIAN_BOOK).catch(() => null),
       ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
     ]);
     const g = build.group;
+    g.updateMatrixWorld(true);
     const h =
       build.baseHeight > 0
         ? build.baseHeight
         : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
+    const leftHand = this.findPart(g, n => n.includes('handslot') && n.endsWith('l'));
+    if (book && leftHand) {
+      book.scale.setScalar(LIBRARIAN_BOOK_SCALE);
+      book.position.set(...LIBRARIAN_BOOK_POS);
+      book.rotation.set(...LIBRARIAN_BOOK_ROT);
+      leftHand.add(book);
+    }
+    await this.attachMentorProps(g, h, biomeAccessory(this.biome).props);
     g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    let hand: THREE.Object3D | null = null;
-    g.traverse(o => {
-      const n = o.name.toLowerCase();
-      if (!hand && n.includes('handslot') && n.endsWith('l')) hand = o;
-    });
-    if (book && hand) (hand as THREE.Object3D).add(book);
-    return [g, clipSets.flat()];
+    const preparedClips = this.prepareLibrarianClips(clipSets.flat());
+    return [g, preparedClips];
   }
 
   /**
-   * Archibaldo's pirate skin: the kit captain as-is (the file carries no
-   * clips, so it stands and turns without animation). Sized like the student
-   * with the same formula as the mage. Pirate biome only.
+   * Adapts the general adventurer rig clips for the librarian: pins the left arm bones
+   * into a forward reading pose holding the spellbook while preserving locomotion, idle body
+   * breathing and head/torso movement.
    */
-  private async buildPirateCaptain(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
-    const g = await this.assets.load(PIRATE_CAPTAIN);
-    g.updateMatrixWorld(true);
-    const h = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
-    g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
-    return [g, await this.assets.loadClips(PIRATE_CAPTAIN).catch(() => [])];
+  private prepareLibrarianClips(clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
+    return clips.map(clip => {
+      const cloned = clip.clone();
+      cloned.tracks = cloned.tracks.map(track => {
+        const trackNameLower = track.name.toLowerCase();
+        const boneMatch = Object.entries(LIBRARIAN_ARM_LEFT_POSE).find(([bone]) => {
+          const dotless = bone.replace('.', '');
+          return (
+            (trackNameLower.startsWith(bone) || trackNameLower.startsWith(dotless)) &&
+            trackNameLower.endsWith('quaternion')
+          );
+        });
+        if (!boneMatch) return track;
+        const [, quat] = boneMatch;
+        const newTrack = track.clone();
+        for (let i = 0; i < newTrack.values.length; i += 4) {
+          newTrack.values[i] = quat[0];
+          newTrack.values[i + 1] = quat[1];
+          newTrack.values[i + 2] = quat[2];
+          newTrack.values[i + 3] = quat[3];
+        }
+        return newTrack;
+      });
+      return cloned;
+    });
+  }
+
+  /** First part of a model whose lower-cased name matches (bones, hand slots...). */
+  private findPart(root: THREE.Object3D, match: (name: string) => boolean): THREE.Object3D | null {
+    let hit: THREE.Object3D | null = null;
+    root.traverse(o => {
+      if (!hit && match(o.name.toLowerCase())) hit = o;
+    });
+    return hit;
+  }
+
+  /**
+   * Props of the biome that are not avatar pieces (pirate: a cutlass in the right hand). The
+   * pirate kit has another scale than the avatar's, so each prop is sized as a share of the
+   * guide's height, measured before the guide is scaled.
+   * @param g the guide, still unscaled
+   * @param height the guide's height in its own units
+   * @param props props of the biome
+   */
+  private async attachMentorProps(
+    g: THREE.Group,
+    height: number,
+    props: MentorProp[],
+  ): Promise<void> {
+    for (const prop of props) {
+      const spec = MENTOR_PROP_MODELS[prop];
+      const model = await this.assets.load(spec.file).catch(() => null);
+      if (!model) continue;
+      const anchor = spec.hand
+        ? this.findPart(g, n => n.includes('handslot') && n.endsWith('r'))
+        : null;
+      (anchor ?? g).add(model);
+      g.updateMatrixWorld(true);
+      // Fit the prop to its share of the guide's height, whatever the scale of its parent
+      const worldSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      const guideSize = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || height;
+      const longest = Math.max(worldSize.x, worldSize.y, worldSize.z) || 1;
+      model.scale.multiplyScalar((guideSize * spec.share) / longest);
+      if (!anchor)
+        model.position.set(height * spec.at[0], height * spec.at[1], height * spec.at[2]);
+      model.rotation.set(spec.turn[0], spec.turn[1], spec.turn[2]);
+    }
   }
 
   /** Multiplies a color over a character's texture (materials cloned: SkeletonUtils shares them). */
@@ -3572,6 +3881,52 @@ export class World3dService {
         const bob = this.reducedMotion ? 0 : Math.sin(t * 4) * 0.12;
         mesh.position.set(p.x, top + 0.45 + bob, p.z);
         mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
+      }
+
+      // Character navigation compass / guide indicator
+      if (this.guideIndicator) {
+        if (!this.guideTarget || !char) {
+          this.guideIndicator.group.visible = false;
+        } else {
+          const spot = this.nodeSpot(this.guideTarget.nodeId);
+          if (!spot) {
+            this.guideIndicator.group.visible = false;
+          } else {
+            this.guideIndicator.group.visible = true;
+            const py = (char.position.y || 0) + 0.06;
+            this.guideIndicator.group.position.set(char.position.x, py, char.position.z);
+
+            const dx = spot.x - char.position.x;
+            const dz = spot.z - char.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist > 0.05) {
+              this.guideIndicator.group.rotation.y = Math.atan2(dx, dz);
+            }
+
+            const isBlocked = this.guideTarget.status === 'blocked';
+
+            // Distinct pulse cadence per status (colorblind-accessible non-color temporal cue)
+            const isNear = dist < 2.5;
+            if (this.reducedMotion) {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.85;
+            } else if (isBlocked) {
+              // Double-beat alert pulse for blocked prerequisite annexes
+              const beat = Math.max(0, Math.sin(t * 7)) * Math.max(0, Math.sin(t * 3.5));
+              const pulse = 1.0 + (isNear ? 0.14 : 0.06) * beat;
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = (isNear ? 0.55 : 0.72) + 0.25 * beat;
+            } else if (isNear) {
+              const pulse = 1.0 + 0.12 * Math.sin(t * 6);
+              this.guideIndicator.group.scale.set(pulse, 1, pulse);
+              this.guideIndicator.material.opacity = 0.5 + 0.35 * Math.abs(Math.sin(t * 6));
+            } else {
+              this.guideIndicator.group.scale.set(1, 1, 1);
+              this.guideIndicator.material.opacity = 0.8;
+            }
+          }
+        }
       }
 
       // Final castle
@@ -5743,5 +6098,16 @@ export class World3dService {
     // The avatar clones share geometry/materials with the module caches, which the traverse above
     // just disposed: drop them so the next build reloads instead of reusing disposed resources.
     this.avatarModular.resetCaches();
+
+    if (this.guideIndicator) {
+      this.scene.remove(this.guideIndicator.group);
+      this.guideIndicator.ringMesh.geometry.dispose();
+      this.guideIndicator.arrowMesh.geometry.dispose();
+      this.guideIndicator.ringBlockedMesh.geometry.dispose();
+      this.guideIndicator.arrowBlockedMesh.geometry.dispose();
+      this.guideIndicator.material.dispose();
+      this.guideIndicator = null;
+    }
+    this.guideTarget = null;
   }
 }

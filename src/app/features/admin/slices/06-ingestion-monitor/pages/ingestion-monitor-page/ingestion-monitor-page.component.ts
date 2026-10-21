@@ -11,13 +11,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
-  GenericSpinner,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -25,9 +19,9 @@ import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/i
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
   describeAge,
-  describeFreshness,
   IngestionSummaryPanelComponent,
 } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
+import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 60_000;
@@ -51,13 +45,13 @@ function readFine(resource: {
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
+    SourceHealthBadgeComponent,
   ],
   template: `
     <section class="ingestion-monitor-page">
@@ -65,7 +59,7 @@ function readFine(resource: {
       <generic-title class="visually-hidden" [level]="2">Monitor de datos</generic-title>
 
       @if (refreshFailed()) {
-        <generic-callout tone="warning" title="Sin actualizar">
+        <generic-callout tone="warning" [title]="'Sin actualizar'">
           <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
           <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
             Reintentar
@@ -79,9 +73,7 @@ function readFine(resource: {
           <generic-button variant="ghost" size="sm" (click)="closeSource()">← Temas</generic-button>
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
-            <generic-badge [tone]="freshnessOf(stats).tone" size="sm">
-              {{ freshnessOf(stats).label }}
-            </generic-badge>
+            <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
           }
           @if (updatedAtText(); as updated) {
@@ -90,7 +82,7 @@ function readFine(resource: {
         </div>
 
         @if (eventsRefreshFailed()) {
-          <generic-callout tone="warning" title="Sin actualizar">
+          <generic-callout tone="warning" [title]="'Sin actualizar'">
             <p>No se pudieron actualizar los eventos; se muestran los últimos recibidos.</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
               Reintentar
@@ -100,16 +92,19 @@ function readFine(resource: {
 
         <!-- A background reload keeps the table: spinner and error only without events to show. -->
         @if (!hasEvents() && eventsResource.isLoading()) {
-          <generic-spinner label="Cargando eventos de ingesta..." />
+          <div role="status" aria-busy="true">
+            <span class="tpi-sr-only">Cargando eventos de ingesta...</span>
+            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+          </div>
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" title="Error">
+          <generic-callout tone="danger" [title]="'Error'">
             <p>No se pudieron cargar los eventos de ingesta.</p>
             <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
               Reintentar
             </generic-button>
           </generic-callout>
         } @else {
-          <app-ingestion-events-table [events]="events()" />
+          <app-ingestion-events-table [events]="events()" [sourceTeam]="team" />
         }
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
@@ -126,9 +121,12 @@ function readFine(resource: {
             (sourceSelect)="openSource($event)"
           />
         } @else if (freshnessResource.isLoading()) {
-          <generic-spinner label="Cargando frescura por tema..." />
+          <div role="status" aria-busy="true">
+            <span class="tpi-sr-only">Cargando frescura por tema...</span>
+            <generic-skeleton variant="card" aria-hidden="true" />
+          </div>
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" title="Error">
+          <generic-callout tone="danger" [title]="'Error'">
             <p>No se pudo cargar la frescura por tema.</p>
             <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
               Reintentar
@@ -153,7 +151,7 @@ function readFine(resource: {
       .ingestion-monitor-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: 1rem;
+        gap: var(--page-gap);
       }
 
       .view-head {
@@ -279,7 +277,6 @@ export class IngestionMonitorPageComponent {
   });
 
   protected readonly sourceName = sourceLabel;
-  protected readonly freshnessOf = describeFreshness;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>
     describeAge(stats.minutesSinceLastEvent);
 

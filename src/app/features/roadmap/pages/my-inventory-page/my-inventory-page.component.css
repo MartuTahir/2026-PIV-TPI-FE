@@ -1,14 +1,13 @@
 :host {
   display: block;
-  padding: 1.5rem;
 }
 
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 
 .bar-title {

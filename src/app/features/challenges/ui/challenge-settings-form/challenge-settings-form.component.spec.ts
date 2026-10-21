@@ -29,17 +29,6 @@ describe('ChallengeSettingsFormComponent', () => {
     fixture.componentRef.setInput('settings', settings());
   });
 
-  it('normalizes the late penalty when the policy does not penalize', () => {
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ latePolicy: 'ACCEPT_WITH_PENALTY', latePenaltyPercent: 20 }),
-    );
-
-    component.setLatePolicy('ACCEPT');
-
-    expect(component.settings().latePenaltyPercent).toBeNull();
-  });
-
   it('drops item options when items are disabled', () => {
     fixture.componentRef.setInput(
       'settings',
@@ -52,185 +41,61 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
-  it('toggles the LLM assistant variant', () => {
-    fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
-
-    component.setBoolean('llmAllowed', false);
-
-    expect(component.settings().llmAllowed).toBe(false);
-  });
-
-  it('falls back to the engine default when a required integer is emptied', () => {
-    component.setInteger('maxScore', '');
-
-    expect(component.settings().maxScore).toBe(CHALLENGE_SETTINGS_DEFAULTS.maxScore);
-  });
-
   it('keeps an emptied optional integer as null', () => {
     component.setInteger('coins', '');
 
     expect(component.settings().coins).toBeNull();
   });
 
-  it('requires the late penalty while the policy penalizes', () => {
-    fixture.componentRef.setInput('settings', settings({ latePolicy: 'ACCEPT_WITH_PENALTY' }));
-
-    expect(component.latePenaltyError()).not.toBe('');
-
-    component.setInteger('latePenaltyPercent', '25');
-
-    expect(component.latePenaltyError()).toBe('');
-  });
-
-  it('allows and forbids each effect with its checkbox', () => {
-    component.setEffect('SHIELD', true);
-    component.setEffect('BOOST_XP', true);
-
-    expect(component.settings().allowedItemEffects).toEqual(['SHIELD', 'BOOST_XP']);
-    expect(component.effectChecked('SHIELD')).toBe(true);
-    expect(component.effectChecked('BOOST_COINS')).toBe(false);
-
-    component.setEffect('SHIELD', false);
-
-    expect(component.settings().allowedItemEffects).toEqual(['BOOST_XP']);
-  });
-
-  it('treats an effect saved with its Accounting code as the same effect and keeps its name', () => {
-    fixture.componentRef.setInput('settings', settings({ allowedItemEffects: ['XP_MULTIPLIER'] }));
-
-    expect(component.effectChecked('BOOST_XP')).toBe(true);
-
-    component.setEffect('SHIELD', true);
-
-    expect(component.settings().allowedItemEffects).toEqual(['XP_MULTIPLIER', 'SHIELD']);
-
-    component.setEffect('BOOST_XP', false);
-
-    expect(component.settings().allowedItemEffects).toEqual(['SHIELD']);
-  });
-
-  describe('effects saved before the engine restricted them', () => {
-    it('reports them and blocks saving instead of quietly allowing every effect', async () => {
-      fixture.componentRef.setInput('settings', settings({ allowedItemEffects: ['PROTECT_LIFE'] }));
-      await fixture.whenStable();
-
-      const message =
-        'Este desafío limitaba los items a efectos que ya no existen (PROTECT_LIFE). Marcá los efectos que querés permitir para poder guardar.';
-      expect(component.effectsError()).toBe(message);
-      expect(component.hasErrors()).toBe(true);
-      const effects = (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>(
-        'fieldset.settings-effects',
-      );
-      expect(effects?.getAttribute('aria-invalid')).toBe('true');
-      expect(effects?.getAttribute('aria-describedby')).toContain(component.effectsErrorId);
-      expect(effects?.querySelector('#' + component.effectsErrorId)?.textContent?.trim()).toBe(
-        message,
-      );
-    });
-
-    it('drops them once the professor checks an effect', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ allowedItemEffects: ['PROTECT_LIFE', 'XP_MULTIPLIER'] }),
-      );
-
-      component.setEffect('SHIELD', true);
-
-      expect(component.settings().allowedItemEffects).toEqual(['XP_MULTIPLIER', 'SHIELD']);
-      expect(component.hasErrors()).toBe(false);
-    });
-
-    it('allows every effect only when the professor unchecks the last one', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ allowedItemEffects: ['PROTECT_LIFE', 'SHIELD'] }),
-      );
-
-      component.setEffect('SHIELD', false);
-
-      expect(component.settings().allowedItemEffects).toEqual([]);
-      expect(component.hasErrors()).toBe(false);
-    });
-  });
-
-  it('allows at most three items per attempt, as the engine does', () => {
-    component.setInteger('maxItemsPerAttempt', '4');
-
-    expect(component.errorFor('maxItemsPerAttempt')).toBe('Ingresá un valor entre 0 y 3.');
-
-    component.setInteger('maxItemsPerAttempt', '3');
-
-    expect(component.errorFor('maxItemsPerAttempt')).toBe('');
-    expect(component.hasErrors()).toBe(false);
-  });
-
-  it('no longer offers the options the engine stopped applying', async () => {
-    await fixture.whenStable();
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
-    expect(text).not.toContain('Apertura de intentos');
-    expect(text).not.toContain('Vida en juego');
-    expect(text).not.toContain('desafío de recuperación');
-    expect(text).not.toContain('Visible antes de la apertura');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('input[type="datetime-local"]'),
-    ).toBeNull();
-  });
-
   it('accepts the default settings as valid', () => {
     expect(component.hasErrors()).toBe(false);
   });
 
-  it('rejects values outside the ranges the engine validates', () => {
-    component.setInteger('maxScore', '0');
-    component.setInteger('cooldownMinutes', '20000');
+  describe('experience in points', () => {
+    const withBase = (baseXp: number | null): void =>
+      fixture.componentRef.setInput('context', { ...EMPTY_SETTINGS_CONTEXT, baseXp });
 
-    expect(component.errorFor('maxScore')).not.toBe('');
-    expect(component.errorFor('cooldownMinutes')).not.toBe('');
-    expect(component.hasErrors()).toBe(true);
-  });
+    it('stays blank and locked until the difficulty gives a base', () => {
+      withBase(null);
 
-  it('rejects an XP multiplier with more decimals than the engine stores', () => {
-    component.setXpMultiplier('1.005');
+      expect(component.xpPoints()).toBe('');
+      component.setXpPoints('150');
+      expect(component.settings().xpMultiplier).toBeNull();
+    });
 
-    expect(component.errorFor('xpMultiplier')).not.toBe('');
+    it('shows the base of the difficulty while the professor chooses nothing', () => {
+      withBase(202);
 
-    component.setXpMultiplier('1.05');
+      expect(component.xpPoints()).toBe('202');
+      expect(component.settings().xpMultiplier).toBeNull();
+    });
 
-    expect(component.errorFor('xpMultiplier')).toBe('');
-  });
+    it('stores the points as the multiplier the engine expects', () => {
+      withBase(200);
 
-  it('retains edited values when a settings group is closed and reopened', async () => {
-    await fixture.whenStable();
-    const root = fixture.nativeElement as HTMLElement;
-    const grading = root.querySelectorAll('details')[1];
-    const toggle = grading.querySelector('summary')!;
-    toggle.click();
-    await fixture.whenStable();
+      component.setXpPoints('300');
+      expect(component.settings().xpMultiplier).toBe(1.5);
+      expect(component.xpPoints()).toBe('300');
 
-    const field = Array.from(grading.querySelectorAll('generic-input')).find(input =>
-      input.textContent?.includes('Escala de puntaje'),
-    )!;
-    const input = field.querySelector('input')!;
-    input.value = '80';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    await fixture.whenStable();
+      component.setXpPoints('0');
+      expect(component.settings().xpMultiplier).toBe(0);
 
-    toggle.click();
-    await fixture.whenStable();
-    expect(grading.open).toBe(false);
-    toggle.click();
-    await fixture.whenStable();
+      component.setXpPoints('200');
+      expect(component.settings().xpMultiplier).toBeNull();
 
-    expect(grading.open).toBe(true);
-    expect(component.settings().maxScore).toBe(80);
-    expect(input.value).toBe('80');
-  });
+      component.setXpPoints('');
+      expect(component.settings().xpMultiplier).toBeNull();
+    });
 
-  it('renders the translated field labels', async () => {
-    await fixture.whenStable();
+    it('refuses more than ten times the base, in points', () => {
+      withBase(500);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Escala de puntaje');
+      component.setXpPoints('5100');
+      expect(component.errorFor('xpMultiplier')).toBe('Ingresá entre 0 y 5000 puntos.');
+
+      component.setXpPoints('5000');
+      expect(component.errorFor('xpMultiplier')).toBe('');
+    });
   });
 
   it('disables onTimeLimit and applies control-disabled when timeLimitMinutes has no value', async () => {
@@ -273,369 +138,93 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().onTimeLimit).toBe('CLOSE');
   });
 
-  it('disables latePenaltyPercent when latePolicy is not ACCEPT_WITH_PENALTY', async () => {
-    fixture.componentRef.setInput('settings', settings({ latePolicy: 'ACCEPT' }));
-    await fixture.whenStable();
+  it('rejects values outside the ranges the engine validates', () => {
+    component.setInteger('timeLimitMinutes', '0');
+    component.setInteger('coins', '200000');
 
-    expect(component.isLatePenaltyDisabled()).toBe(true);
-
-    const root = fixture.nativeElement as HTMLElement;
-    const latePenaltyInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.includes('Penalización por entrega tardía'),
-    );
-    expect(latePenaltyInput).not.toBeNull();
-    expect(latePenaltyInput?.classList.contains('control-disabled')).toBe(true);
-    const nativeInput = latePenaltyInput?.querySelector('input');
-    expect(nativeInput?.disabled).toBe(true);
+    expect(component.errorFor('timeLimitMinutes')).not.toBe('');
+    expect(component.errorFor('coins')).not.toBe('');
+    expect(component.hasErrors()).toBe(true);
   });
 
-  it('enables latePenaltyPercent only when latePolicy is ACCEPT_WITH_PENALTY', async () => {
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ latePolicy: 'ACCEPT_WITH_PENALTY', latePenaltyPercent: 20 }),
-    );
+  it('offers only the settings the professor can still choose', async () => {
     await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(component.isLatePenaltyDisabled()).toBe(false);
-
-    const root = fixture.nativeElement as HTMLElement;
-    const latePenaltyInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.includes('Penalización por entrega tardía'),
-    );
-    expect(latePenaltyInput?.classList.contains('control-disabled')).toBe(false);
-    const nativeInput = latePenaltyInput?.querySelector('input');
-    expect(nativeInput?.disabled).toBe(false);
+    expect(text).toContain('Quién corrige');
+    expect(text).toContain('Redondeo del puntaje');
+    expect(text).not.toContain('Escudo');
+    for (const removed of [
+      'Espera entre intentos',
+      'Entregas tardías',
+      'Penalización por entrega tardía',
+      'Escala de puntaje',
+      'Intento que cuenta',
+      'Penalización por reintento',
+      'El umbral aprueba con igualdad',
+      'PAR-04',
+      'PAR-05',
+      'items por intento',
+      'Uso de IA',
+      'Restablecer valores estándar',
+    ]) {
+      expect(text).not.toContain(removed);
+    }
+    expect((fixture.nativeElement as HTMLElement).querySelector('details')).toBeNull();
   });
 
-  it('disables item fields when itemsAllowed is false', async () => {
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null }),
-    );
+  it('shows the items switch without the list of effects', async () => {
     await fixture.whenStable();
-
-    expect(component.isItemsDisabled()).toBe(true);
-
     const root = fixture.nativeElement as HTMLElement;
-    const effects = root.querySelector<HTMLFieldSetElement>('fieldset.settings-effects');
-    const maxItemsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.includes('items por intento'),
-    );
 
-    expect(effects?.classList.contains('control-disabled')).toBe(true);
-    const effectBoxes = Array.from(effects?.querySelectorAll('input[type="checkbox"]') ?? []);
-    expect(effectBoxes.length).toBe(3);
-    expect(effectBoxes.every(box => (box as HTMLInputElement).disabled)).toBe(true);
-    expect(maxItemsInput?.classList.contains('control-disabled')).toBe(true);
-    expect(maxItemsInput?.querySelector('input')?.disabled).toBe(true);
-
-    component.setEffect('SHIELD', true);
-    expect(component.settings().allowedItemEffects).toEqual([]);
-
-    component.setInteger('maxItemsPerAttempt', 2);
-    expect(component.settings().maxItemsPerAttempt).toBeNull();
+    expect(root.textContent).toContain('Permitir uso de items');
+    expect(root.textContent).not.toContain('Permitir items del inventario');
+    expect(root.querySelector('fieldset')).toBeNull();
+    expect(root.textContent).not.toContain('Efectos permitidos');
   });
 
-  it('enables item fields when itemsAllowed is true', async () => {
-    fixture.componentRef.setInput(
-      'settings',
-      settings({ itemsAllowed: true, allowedItemEffects: ['SHIELD'], maxItemsPerAttempt: 2 }),
-    );
+  it('toggles the items switch only from its box, not from its text', async () => {
     await fixture.whenStable();
+    const field = (fixture.nativeElement as HTMLElement).querySelector('.settings-checkbox')!;
+    const box = field.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(box.checked).toBe(true);
 
-    expect(component.isItemsDisabled()).toBe(false);
+    field.querySelector<HTMLElement>('.tpi-check-text span')!.click();
+    await fixture.whenStable();
+    expect(box.checked).toBe(true);
+    expect(component.settings().itemsAllowed).toBe(true);
 
-    const root = fixture.nativeElement as HTMLElement;
-    const effects = root.querySelector<HTMLFieldSetElement>('fieldset.settings-effects');
-    const maxItemsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.includes('items por intento'),
-    );
-
-    expect(effects?.classList.contains('control-disabled')).toBe(false);
-    expect(effects?.textContent).toContain('Escudo');
-    const shield = Array.from(effects?.querySelectorAll('generic-checkbox') ?? []).find(box =>
-      box.textContent?.includes('Escudo'),
-    );
-    expect(shield?.querySelector('input')?.checked).toBe(true);
-    expect(shield?.querySelector('input')?.disabled).toBe(false);
-    expect(maxItemsInput?.classList.contains('control-disabled')).toBe(false);
-    expect(maxItemsInput?.querySelector('input')?.disabled).toBe(false);
-
-    component.setInteger('maxItemsPerAttempt', 3);
-    expect(component.settings().maxItemsPerAttempt).toBe(3);
+    box.click();
+    await fixture.whenStable();
+    expect(component.settings().itemsAllowed).toBe(false);
   });
 
-  it('does not render the complexity field in the lives section', async () => {
+  it('splits the settings into two cards, the scoring one taking the projected lead field', async () => {
     await fixture.whenStable();
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-card');
 
-    const root = fixture.nativeElement as HTMLElement;
-    const complexityField = Array.from(root.querySelectorAll('generic-input')).find(el =>
-      el.textContent?.toLowerCase().includes('complejidad'),
-    );
-    expect(complexityField).toBeUndefined();
-  });
-
-  describe('sections (disclosure layout)', () => {
-    it('starts with only the first group open', () => {
-      expect(component.isOpen('window')).toBe(true);
-      for (const id of ['grading', 'rewards', 'items', 'lives', 'visibility'] as const) {
-        expect(component.isOpen(id)).toBe(false);
-      }
-      expect(component.allOpen()).toBe(false);
-    });
-
-    it('opens and closes a group without touching the others', () => {
-      component.setOpen('items', true);
-      expect(component.isOpen('items')).toBe(true);
-      expect(component.isOpen('window')).toBe(true);
-
-      component.setOpen('items', false);
-      component.setOpen('window', false);
-      expect(component.isOpen('items')).toBe(false);
-      expect(component.isOpen('window')).toBe(false);
-      expect(component.isOpen('grading')).toBe(false);
-    });
-
-    it('expands and collapses every group', () => {
-      component.expandAll();
-      expect(component.allOpen()).toBe(true);
-
-      component.collapseAll();
-      expect(component.allOpen()).toBe(false);
-      expect(component.isOpen('window')).toBe(false);
-    });
-
-    it('summarizes each group with the values it holds', () => {
-      const summaries = component.summaries();
-
-      expect(summaries.window).toBe('Aceptar · Sin límite de tiempo');
-      expect(summaries.grading).toBe('Automática · Máx. 100 pts · Mejor intento');
-      expect(summaries.rewards).toBe('Monedas estándar · XP estándar');
-      expect(summaries.items).toBe('Todos los efectos');
-      expect(summaries.lives).toBe('IA permitida');
-      expect(summaries.visibility).toBe('Al corregir');
-    });
-
-    it('follows the settings in the summaries', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({
-          timeLimitMinutes: 45,
-          latePolicy: 'REJECT',
-          coins: 120,
-          xpMultiplier: 1.5,
-          itemsAllowed: false,
-          llmAllowed: false,
-          resultsVisibility: 'AFTER_CLOSE',
-        }),
-      );
-
-      const summaries = component.summaries();
-      expect(summaries.window).toBe('Rechazar · 45 min · Modificado');
-      expect(summaries.rewards).toBe('120 monedas · XP ×1.5 · Modificado');
-      expect(summaries.items).toBe('Sin ítems · Modificado');
-      expect(summaries.lives).toBe('Sin IA · Modificado');
-      expect(summaries.visibility).toBe('Después de la fecha límite · Modificado');
-    });
-
-    it('counts the allowed effects instead of listing them', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ allowedItemEffects: ['SHIELD', 'BOOST_XP'] }),
-      );
-
-      expect(component.summaries().items).toBe('2 efectos permitidos · Modificado');
-    });
-
-    it('replaces the summary of a group with its error count', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ timeLimitMinutes: 99999, cooldownMinutes: 99999 }),
-      );
-
-      expect(component.summaries().window).toBe('Revisá los campos (2)');
-      expect(component.summaries().grading).toBe('Automática · Máx. 100 pts · Mejor intento');
-    });
-
-    it('reports no group with errors for valid settings', () => {
-      expect(component.sectionsWithErrors()).toEqual([]);
-      expect(component.revealErrors()).toBeNull();
-      expect(component.isOpen('grading')).toBe(false);
-    });
-
-    it('lists the groups with errors in display order', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ xpMultiplier: 99, timeLimitMinutes: 0, maxScore: 5000 }),
-      );
-
-      expect(component.sectionsWithErrors()).toEqual(['window', 'grading', 'rewards']);
-    });
-
-    it('opens every group with an error and returns the first one', () => {
-      fixture.componentRef.setInput('settings', settings({ xpMultiplier: 99, maxScore: 5000 }));
-      component.collapseAll();
-
-      const first = component.revealErrors();
-
-      expect(first).toBe('grading');
-      expect(component.isOpen('grading')).toBe(true);
-      expect(component.isOpen('rewards')).toBe(true);
-      expect(component.isOpen('window')).toBe(false);
-      expect(component.isOpen('items')).toBe(false);
-    });
-
-    it('keeps the groups the professor already had open when revealing errors', () => {
-      fixture.componentRef.setInput('settings', settings({ xpMultiplier: 99 }));
-      component.setOpen('visibility', true);
-
-      component.revealErrors();
-
-      expect(component.isOpen('visibility')).toBe(true);
-      expect(component.isOpen('rewards')).toBe(true);
-    });
-
-    it('maps the items errors to the items group', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ allowedItemEffects: ['NOT_AN_EFFECT'] }),
-      );
-
-      expect(component.sectionsWithErrors()).toEqual(['items']);
-    });
+    expect(cards.length).toBe(2);
+    expect(cards[0].textContent).toContain('Quién corrige');
+    expect(cards[1].textContent).toContain('Redondeo del puntaje');
+    expect(cards[1].textContent).toContain('Experiencia');
   });
 
   describe('standard values and optional fields', () => {
     it('says which value the engine applies when a control is left alone', () => {
       const standards = component.standards();
 
-      expect(standards.latePolicy).toBe('Estándar: Aceptar');
       expect(standards.gradingMode).toBe('Estándar: Automática');
-      expect(standards.countedAttempt).toBe('Estándar: Mejor intento');
-      expect(standards.resultsVisibility).toBe('Estándar: Al corregir');
-      expect(standards.thresholdInclusive).toBe('Estándar: desactivado');
-      expect(standards.qualityVariationEnabled).toBe('Estándar: activado');
-      expect(standards.itemsAllowed).toBe('Estándar: activado');
-      expect(standards.llmAllowed).toBe('Estándar: activado');
     });
 
-    it('does not mark a group as modified while it holds the standard values', () => {
-      for (const id of ['window', 'grading', 'rewards', 'items', 'lives', 'visibility'] as const) {
-        expect(component.customizedIn(id)).toBe(false);
-      }
-      expect(component.summaries().window).not.toContain('Modificado');
-    });
+    it('renders placeholders that say what an empty field means', async () => {
+      await fixture.whenStable();
+      const placeholders = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('input'),
+      ].map(input => input.getAttribute('placeholder'));
 
-    it('marks only the group that holds a changed value', () => {
-      fixture.componentRef.setInput('settings', settings({ coins: 10 }));
-
-      expect(component.customizedIn('rewards')).toBe(true);
-      expect(component.customizedIn('window')).toBe(false);
-      expect(component.customizedIn('grading')).toBe(false);
-      expect(component.summaries().rewards).toBe('10 monedas · XP estándar · Modificado');
-    });
-
-    it('does not count the order of the allowed effects as a change', () => {
-      fixture.componentRef.setInput('settings', settings({ allowedItemEffects: [] }));
-      expect(component.customizedIn('items')).toBe(false);
-
-      fixture.componentRef.setInput('settings', settings({ allowedItemEffects: ['BOOST_XP'] }));
-      expect(component.customizedIn('items')).toBe(true);
-    });
-
-    it('restores a group to the standard values without touching the others', () => {
-      fixture.componentRef.setInput(
-        'settings',
-        settings({
-          timeLimitMinutes: 30,
-          latePolicy: 'ACCEPT_WITH_PENALTY',
-          latePenaltyPercent: 20,
-          maxScore: 200,
-        }),
-      );
-
-      component.resetSection('window');
-
-      const current = component.settings();
-      expect(current.timeLimitMinutes).toBeNull();
-      expect(current.latePolicy).toBe('ACCEPT');
-      expect(current.latePenaltyPercent).toBeNull();
-      expect(current.maxScore).toBe(200);
-      expect(component.customizedIn('window')).toBe(false);
-      expect(component.customizedIn('grading')).toBe(true);
-    });
-
-    it('resets the effect list to a fresh empty list, not the shared default one', () => {
-      fixture.componentRef.setInput('settings', settings({ allowedItemEffects: ['SHIELD'] }));
-
-      component.resetSection('items');
-
-      expect(component.settings().allowedItemEffects).toEqual([]);
-      expect(component.settings().allowedItemEffects).not.toBe(
-        CHALLENGE_SETTINGS_DEFAULTS.allowedItemEffects,
-      );
-    });
-
-    it('does not reset anything while the form is disabled', () => {
-      fixture.componentRef.setInput('settings', settings({ coins: 10 }));
-      fixture.componentRef.setInput('disabled', true);
-
-      component.resetSection('rewards');
-
-      expect(component.settings().coins).toBe(10);
-    });
-
-    it('renders placeholders that say what an empty field means', () => {
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-
-      const placeholders = [...root.querySelectorAll('input')].map(input =>
-        input.getAttribute('placeholder'),
-      );
       expect(placeholders).toContain('Sin límite');
-      expect(placeholders).toContain('Estándar de desafío obligatorio');
-      expect(placeholders).toContain('Estándar (PAR-01)');
-      expect(placeholders).toContain('0 (sin espera)');
-    });
-
-    it('shows the standard value next to the controls that have one', () => {
-      component.expandAll();
-      fixture.detectChanges();
-      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
-      expect(text).toContain('Estándar: Aceptar');
-      expect(text).toContain('Estándar: Automática');
-      expect(text).toContain('Estándar: Al corregir');
-    });
-
-    it('marks the late penalty as required only with the policy that needs it', () => {
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      const text = (): string => root.textContent ?? '';
-      expect(text()).not.toContain('Obligatorio con esta política.');
-
-      fixture.componentRef.setInput(
-        'settings',
-        settings({ latePolicy: 'ACCEPT_WITH_PENALTY', latePenaltyPercent: 10 }),
-      );
-      fixture.detectChanges();
-
-      expect(text()).toContain('Obligatorio con esta política.');
-    });
-
-    it('shows the reset action only for a modified group', () => {
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.textContent).not.toContain('Restablecer valores estándar');
-
-      fixture.componentRef.setInput('settings', settings({ retryPenaltyPercent: 15 }));
-      fixture.detectChanges();
-
-      const matches = (root.textContent ?? '').split('Restablecer valores estándar').length - 1;
-      expect(matches).toBe(1);
+      expect(placeholders).toContain('Estándar del motor');
+      expect(placeholders).toContain('Elegí la dificultad');
     });
   });
 
@@ -647,7 +236,6 @@ describe('ChallengeSettingsFormComponent', () => {
 
     it('treats a missing context as "more than one attempt"', () => {
       expect(component.singleAttempt()).toBe(false);
-      expect(component.isRetryOptionDisabled()).toBe(false);
     });
 
     it('only retries 0 means a single attempt', () => {
@@ -700,135 +288,22 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(component.settings().countedAttempt).toBe('LAST');
     });
 
-    it('keeps the standard values, and unlocks the controls, when retries come back', () => {
-      fixture.componentRef.setInput('context', context({ retries: 2 }));
-      fixture.componentRef.setInput('settings', settings({ cooldownMinutes: 30 }));
-      fixture.detectChanges();
-      fixture.componentRef.setInput('context', context({ retries: 0 }));
-      fixture.detectChanges();
-
-      fixture.componentRef.setInput('context', context({ retries: 3 }));
-      fixture.detectChanges();
-
-      expect(component.isRetryOptionDisabled()).toBe(false);
-      expect(component.settings().cooldownMinutes).toBe(0);
-      component.setInteger('cooldownMinutes', '15');
-      expect(component.settings().cooldownMinutes).toBe(15);
-    });
-
-    it('ignores edits to the retry-only options while there is a single attempt', () => {
-      fixture.componentRef.setInput('context', context({ retries: 0 }));
-
-      component.setInteger('cooldownMinutes', '45');
-      component.setInteger('retryPenaltyPercent', '10');
-      component.setCountedAttempt('LAST');
-
-      expect(component.settings().cooldownMinutes).toBe(0);
-      expect(component.settings().retryPenaltyPercent).toBe(0);
-      expect(component.settings().countedAttempt).toBe('BEST');
-    });
-
-    it('still lets the other options be edited with a single attempt', () => {
-      fixture.componentRef.setInput('context', context({ retries: 0 }));
-
-      component.setInteger('maxScore', '200');
-      component.setInteger('coins', '30');
-
-      expect(component.settings().maxScore).toBe(200);
-      expect(component.settings().coins).toBe(30);
-    });
-
-    it('says "single attempt" in the grading summary instead of the counted attempt', () => {
-      fixture.componentRef.setInput('context', context({ retries: 0 }));
-
-      expect(component.summaries().grading).toBe('Automática · Máx. 100 pts · Intento único');
-
-      fixture.componentRef.setInput('context', context({ retries: 1 }));
-
-      expect(component.summaries().grading).toBe('Automática · Máx. 100 pts · Mejor intento');
-    });
-
-    it('renders the locked controls disabled, each with its reason', () => {
-      fixture.componentRef.setInput('context', context({ retries: 0 }));
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-
-      const cooldown = root.querySelector<HTMLInputElement>('input[placeholder="0 (sin espera)"]');
-      const penalty = root.querySelector<HTMLInputElement>(
-        'input[placeholder="0 (sin penalización)"]',
-      );
-      expect(cooldown?.disabled).toBe(true);
-      expect(penalty?.disabled).toBe(true);
-      const text = root.textContent ?? '';
-      expect(text).toContain('Con 0 reintentos hay un solo intento: no hay espera entre intentos.');
-      expect(text).toContain('Con 0 reintentos no hay reintentos que penalizar.');
-      expect(text).toContain('Con un solo intento, ese es el que cuenta.');
-    });
-
-    it('enables them again, with the standard value shown, when there can be retries', () => {
-      fixture.componentRef.setInput('context', context({ retries: 2 }));
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-
-      const cooldown = root.querySelector<HTMLInputElement>('input[placeholder="0 (sin espera)"]');
-      expect(cooldown?.disabled).toBe(false);
-      expect(root.textContent).not.toContain('Con 0 reintentos');
-      expect(root.textContent).toContain('Estándar: Mejor intento');
-    });
-
-    it('does not lock them while the form is disabled for a different reason', () => {
-      fixture.componentRef.setInput('disabled', true);
-      fixture.componentRef.setInput('context', context({ retries: 2 }));
-      fixture.detectChanges();
-
-      expect(component.isRetryOptionDisabled()).toBe(true);
-      expect(component.singleAttempt()).toBe(false);
-    });
-
-    it('names the standard coins after the challenge being mandatory or optional', () => {
-      expect(component.coinsPlaceholder()).toBe('Estándar de desafío obligatorio');
-
-      fixture.componentRef.setInput('context', context({ mandatory: false }));
-
-      expect(component.coinsPlaceholder()).toBe('Estándar de desafío opcional');
-    });
-
-    it('reminds the minimum score scale only when the approval threshold is known', () => {
-      expect(component.maxScoreHint()).toBe('');
-
-      fixture.componentRef.setInput('context', context({ approvalThreshold: 70 }));
-
-      expect(component.maxScoreHint()).toBe(
-        'Tiene que ser al menos el puntaje de aprobación (70).',
-      );
+    it('names the standard coins after the engine, since the catalog no longer decides it', () => {
+      expect(component.coinsPlaceholder()).toBe('Estándar del motor');
     });
   });
 
   describe('field help', () => {
-    it('gives every advanced option its own help button, with a name that says which', () => {
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
+    it('gives every option its own help button, with a name that says which', async () => {
+      await fixture.whenStable();
+      const names = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll('app-field-help button'),
+      ].map(button => button.getAttribute('aria-label'));
 
-      const names = [...root.querySelectorAll('app-field-help button')].map(button =>
-        button.getAttribute('aria-label'),
-      );
-
-      expect(names.length).toBe(20);
-      expect(new Set(names).size).toBe(20);
+      expect(names.length).toBe(7);
+      expect(new Set(names).size).toBe(7);
       expect(names).toContain('Ayuda sobre: Límite de tiempo (minutos)');
-      expect(names).toContain('Ayuda sobre: Multiplicador de experiencia');
-    });
-
-    it('gives the effects fieldset its help inside the legend, not as a loose control', () => {
-      component.expandAll();
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-
-      const legend = root.querySelector('fieldset legend');
-      expect(legend?.querySelector('app-field-help button')).not.toBeNull();
+      expect(names).toContain('Ayuda sobre: Experiencia');
     });
   });
 });

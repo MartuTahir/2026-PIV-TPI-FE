@@ -7,7 +7,13 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { GenericCountdownTimer } from '@2026-p4-fe/ui';
+import {
+  AppearanceService,
+  GenericCountdownTimer,
+  PaletteService,
+  ThemeService,
+} from '@2026-p4-fe/ui';
+import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
@@ -22,6 +28,7 @@ import {
   Difficulty,
   PracticalChallengeDetail,
   ProgrammingLanguage,
+  ResolutionMode,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
@@ -68,6 +75,7 @@ const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail =>
   challengeRepositoryUrl: null,
   challengeVersionCommitSha: null,
   status: AttemptStatus.Started,
+  resolutionMode: ResolutionMode.Workspace,
   creationDatetime: '2026-10-01T10:00:00Z',
   ...overrides,
 });
@@ -208,6 +216,36 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   }
 
   describe('launch flow', () => {
+    it('includes the current web appearance and recomputes it when settings change', () => {
+      render();
+      click('request-command');
+      TestBed.inject(ThemeService).theme.set('light');
+      TestBed.inject(AppearanceService).appearance.set('arcade');
+      TestBed.inject(PaletteService).palette.set('neon');
+      TestBed.inject(AccentService).accent.set('#10b981');
+      fixture.detectChanges();
+      const initial = fixture.componentInstance.runCommand();
+      if (!initial?.ok) throw new Error('Expected a valid launch command');
+      expect(initial.value).toContain('TPI_APPEARANCE=light:arcade:neon:10b981');
+      TestBed.inject(ThemeService).theme.set('dark');
+      fixture.detectChanges();
+      const updated = fixture.componentInstance.runCommand();
+      if (!updated?.ok) throw new Error('Expected an updated launch command');
+      expect(updated.value).toContain('TPI_APPEARANCE=dark:arcade:neon:10b981');
+    });
+
+    it('keeps the launch command available when cosmetic settings are invalid', () => {
+      render();
+      click('request-command');
+      TestBed.inject(AccentService).accent.set('#invalid');
+      fixture.detectChanges();
+      const command = fixture.componentInstance.runCommand();
+      if (!command?.ok) throw new Error('Expected the launch command without appearance');
+      expect(command.value).not.toContain('TPI_APPEARANCE');
+      expect(command.value).toContain('TPI_PAIRING_CODE=');
+      expect(requestCode).toHaveBeenCalledTimes(1);
+    });
+
     it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
       render();
       click('request-command');
@@ -455,7 +493,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      const another = query('.step__validity [data-testid="request-command"] button');
+      const another = query('.step-validity [data-testid="request-command"] button');
       expect(another).not.toBeNull();
       expect(getComputedStyle(another!).display).not.toBe('none');
     });
@@ -633,13 +671,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   });
 
   describe('what to solve', () => {
-    it('uses the challenge title as the only h1, with the eyebrow above it', () => {
+    it('uses the challenge title as the only h1, followed by launch guidance', () => {
       render();
 
       const headings = elementOf(fixture).querySelectorAll('h1');
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent?.trim()).toBe('Suma de números pares');
-      expect(textOf(fixture)).toContain('Desafío práctico');
+      expect(query('.launch-intro')?.textContent).toContain('Prepará tu computadora');
     });
 
     it('shows a title skeleton while the attempt loads', () => {
@@ -857,12 +895,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      const polite = elementOf(fixture).querySelectorAll('[aria-live]');
+      // aria-live="off" (the kit countdown's role="timer") announces nothing, so it is not a live region.
+      const polite = elementOf(fixture).querySelectorAll('[aria-live]:not([aria-live="off"])');
       expect(polite).toHaveLength(1);
       expect(polite[0]?.textContent?.trim()).toBe('La app está vinculada y conectada.');
       expect(polite[0]?.contains(query('[data-testid="session-status"]'))).toBe(true);
       const live = elementOf(fixture).querySelectorAll(
-        '[aria-live], [role="status"], [role="alert"]',
+        '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"]',
       );
       for (const region of Array.from(live)) {
         expect(region.querySelector('generic-countdown-timer')).toBeNull();

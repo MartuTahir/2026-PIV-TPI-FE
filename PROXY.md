@@ -90,8 +90,34 @@ Entrá con `admin@utn.edu.ar` / `admin123` (código 2FA `000000`) y abrí `/admi
 - **Datos:** `src/app/features/admin/slices/17-ai-consumption/testing/ai-consumption.dataset.json` (hechos crudos en el formato del contrato: snake_case, montos con 4 decimales). Las respuestas se calculan desde ahí en `mock-server/ai-consumption-api.mjs`.
 - **Specs:** importan `testing/ai-consumption.responses.json`, las mismas respuestas que muestra el mock. Si editás el dataset, corré `npm run mock:ai-snapshot` (y `npm run mock:ai-snapshot -- --check` para verificar que esté al día).
 - **Estados:** `AI_MOCK_SCENARIO=empty|error503|forbidden npm run mock:auth` muestra vacío, servicio caído (503 con `retry_after`) o sin permiso. `AI_MOCK_DELAY_MS` cambia la demora (400 ms por defecto, para ver la carga).
+
+### Proveedores y modelos LLM (ADR-027)
+
+El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve también **Proveedores LLM** (`/admin/llm/providers`), **Modelos LLM** (`/admin/llm/models`) e **IA del curso** (`/courses/:cohortId/settings/ai`), desde `mock-server/llm-keys-api.mjs`, con los mismos datos de la maqueta (Groq, Anthropic, OpenAI y Local ONNX). Sirve también "Mis claves" (`/api/llm/me/**`) y "Usar en este curso" (`POST /api/llm/courses/:courseId/ai-setup`), como un único docente.
+
+- Una clave que empieza con `bad` la rechaza el "proveedor" (422) y no se guarda nada.
+- Nombre o URL repetidos dan 409 `credential_duplicated`; más de 3 modelos por proveedor, 409 `model_limit`; quitar algo en uso, 409 `credential_in_use`.
+- `LLM_KEYS_MOCK_SCENARIO=vault-down npm run mock:auth` simula el vault caído (alta y rotación bloqueadas).
+- Las rutas de curso aceptan `ADMIN` y `PROFESSOR` (`profesor@utn.edu.ar` / `profesor123`).
 - **Escrituras:** cargar fondos y fijar el total de un curso cambian los datos en memoria hasta reiniciar el mock. Respeta el `Idempotency-Key` del contrato (misma clave y cuerpo = mismo resultado; otro cuerpo = `409`).
 - **Usuarios** usa el contrato 3.7.0 de Tema 07, todavía sin mergear: puede cambiar.
+
+### Calibración del evaluador por curso y por desafío (OpenAPI 3.21.0)
+
+El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve la **calibración del docente** desde `mock-server/llm-calibration-api.mjs`: la página del curso (`/courses/:cohortId/settings/calibration`, con la rúbrica, el Golden Set y las corridas) y la pestaña **Calibración** del editor de un desafío práctico. Entrá como `profesor@utn.edu.ar` / `profesor123` (2FA `000000`).
+
+- **Rúbrica:** una plantilla institucional publicada con las cinco dimensiones. Guardar exige `If-Match` con la `revision` (otra da 409); publicar valida pesos > 0 que sumen 100 y anclas completas y crecientes (422).
+- **Golden Set:** un Golden Set base de la plataforma con 3 casos para "copiar del base"; publicar exige entre 3 y 5 casos (409). Los casos se agregan, editan y quitan solo en un borrador.
+- **Calibración:** iniciar crea un grupo de 3 corridas que avanzan solas (en cola 1 s y corriendo hasta los 10 s, `LLM_CALIBRATION_MOCK_RUN_MS` lo cambia). Activar pide primero la vista previa: dos desafíos migrables y uno bloqueado; un token inválido o vencido da 409 `CALIBRATION_PREVIEW_INVALID`. `active-calibration` da 404 hasta activar.
+- **Historial y detalle:** `calibration-history` pagina todas las corridas del curso, de la más nueva a la más vieja (`/courses/:cohortId/settings/calibration/history`). El detalle de una corrida (`/courses/:cohortId/settings/calibration/runs/:runId`) la sigue hasta que termina y permite corregir puntajes de referencia: publica la versión siguiente del Golden Set con los motivos.
+- **Asignaciones y pendientes:** `/courses/:cohortId/settings/calibration/assignments` lista la corrida que corrige cada desafío y los intentos que esperan una calibración (dos hasta activar una).
+- **Importar casos:** el editor de un Golden Set borrador importa casos desde CSV o JSON (`golden-set-imports`: crear, `validate` y `commit`). El front revisa cada fila con las reglas del servicio antes de enviar; el mock aplica las mismas y no deja pasar de 5 casos.
+- **Skills y contexto:** en el formulario de inicio, `evaluator-skills` del curso lista tres skills (una activa); guardar otra selección hace `PUT` (una clave inexistente da 422 `UNKNOWN_SKILL_KEY`). La estimación (`evaluator-skill-context/estimate`) cuenta unos 4 caracteres por token contra un límite de 8192. Lo sirve `mock-server/llm-calibration-catalog-api.mjs`.
+- **Catálogos:** desde la pestaña Rúbrica se llega a los **presets** (`/courses/:cohortId/settings/calibration/presets`: dos públicos; clonar uno crea un pack en borrador y, si trae casos, un Golden Set en borrador) y a los **packs** (`.../rubric-packs`: crear, editar con `If-Match`, publicar con un Golden Set publicado que puntúe cada clave del pack, preparar un Golden Set para el pack, nueva versión y retirar). Desde Calibración se llega a las **corridas shadow** (`.../shadow-runs`: piden una calibración activa, si no dan 409; una candidata igual a la rúbrica activa da 422; un pack como candidata termina `FAILED` con `UNSUPPORTED_MODULAR_RUBRIC`, como hoy en llm-service) y al **catálogo de skills** (`.../skills`, filtrable por etiqueta).
+- **Gobierno (ADMIN, `admin@utn.edu.ar` / `admin123`):** `/admin/llm/golden-set/governance` lee la auditoría y los borradores de calibración (piden `reason`, sin él dan 400) y la política de verificación de un curso (404 hasta guardarla; apagarla pide motivo).
+- **Desafío:** sin calibración activa del curso, `governing` responde `NONE`. Con una activa, crear el borrador, elegir un Golden Set publicado, calibrar (una corrida) y activarla deja `CHALLENGE`; volver a heredar deja `COURSE`.
+- **Escenarios** (`LLM_CALIBRATION_MOCK_SCENARIO=<valor> npm run mock:auth`): `fail` (la tercera corrida de cada grupo queda fuera de tolerancia, y la del desafío también), `no-model` (iniciar da 409 `CALIBRATION_MODEL_NOT_SELECTED`), `estimate-fail` (la estimación del contexto da 503 y el inicio sigue habilitado).
+- Los errores traen `code` como el servicio real; los datos viven en memoria hasta reiniciar el mock y respetan el `Idempotency-Key` (misma clave, misma respuesta).
 
 ## 🧪 Probar contra una variante de un backend
 

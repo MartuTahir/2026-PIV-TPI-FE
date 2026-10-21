@@ -4,13 +4,14 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 
@@ -23,7 +24,7 @@ import { SourceFreshness, StudentActivitySummary } from '../../../../data-access
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
-import { COURSE_APPLY_DELAY_MS } from '../../ui/course-form/course-form.component';
+import { StudentRowView } from '../../data-access/teacher-panel.view';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -133,6 +134,8 @@ describe('TeacherPanelPageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        // The course picker words its own texts; the rest of the page echoes its keys.
+        provideFakeI18n(spanishSubset('admin.courseCatalog')),
         { provide: Router, useValue: { navigate } },
       ],
     }).compileComponents();
@@ -155,15 +158,6 @@ describe('TeacherPanelPageComponent', () => {
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
-  }
-
-  /** Entries of the open kit menu, which renders in a CDK overlay outside the component. */
-  function menuItems(): HTMLButtonElement[] {
-    return Array.from(
-      TestBed.inject(OverlayContainer)
-        .getContainerElement()
-        .querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-    );
   }
 
   /**
@@ -308,24 +302,36 @@ describe('TeacherPanelPageComponent', () => {
     );
   }
 
-  /** Opens the menu called `menu` ("Riesgo" or "Evolución") and picks the item whose text contains `text`. */
+  /** The filter select called `menu` ("Riesgo" or "Evolución"). */
+  function filterSelect(menu: string): HTMLSelectElement | undefined {
+    return (
+      Array.from(element().querySelectorAll('app-teacher-panel-filter-menu'))
+        .find(host => host.querySelector('label')?.textContent?.trim() === menu)
+        ?.querySelector<HTMLSelectElement>('select') ?? undefined
+    );
+  }
+
+  /** Picks, in the select called `menu`, the option whose text contains `text`. */
   function pickFilter(text: string, menu = 'Riesgo'): void {
-    const trigger = Array.from(
-      element().querySelectorAll<HTMLElement>(
-        'app-teacher-panel-filter-menu button[aria-haspopup="menu"]',
-      ),
-    ).find(candidate => candidate.textContent?.trim().startsWith(menu));
-    trigger?.click();
-    fixture.detectChanges();
-    const item = menuItems().find(candidate => candidate.textContent?.includes(text));
-    item?.click();
+    const select = filterSelect(menu);
+    const option = Array.from(select?.options ?? []).find(candidate =>
+      candidate.textContent?.includes(text),
+    );
+    if (select && option) {
+      select.value = option.value;
+      select.dispatchEvent(new Event('change'));
+    }
     fixture.detectChanges();
   }
 
+  /** Each filter as "label: chosen option", as the admin reads it. */
   const filterMenus = (): string[] =>
-    Array.from(
-      element().querySelectorAll('app-teacher-panel-filter-menu button[aria-haspopup="menu"]'),
-    ).map(button => button.textContent?.trim() ?? '');
+    Array.from(element().querySelectorAll('app-teacher-panel-filter-menu')).map(host => {
+      const label = host.querySelector('label')?.textContent?.trim() ?? '';
+      const select = host.querySelector('select');
+      const chosen = select?.selectedOptions[0]?.textContent?.trim() ?? '';
+      return `${label}: ${chosen}`;
+    });
 
   /** Clicks the Detail button of the student listed at `position` (0-based). */
   function openDetailOf(position: number): void {
@@ -825,6 +831,49 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rosa Rojo']);
   });
 
+  it('should have pageSize fixed to ten', () => {
+    // THEN
+    expect(fixture.componentInstance.pageSize).toBe(10);
+  });
+
+  it('should hide pagination controls when there are ten or fewer students', async () => {
+    // GIVEN: exactly 10 students
+    const tenStudents = Array.from({ length: 10 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    // WHEN
+    await answer(
+      panel({
+        students: tenStudents,
+        riskDistribution: { GREEN: 10 },
+      }),
+    );
+
+    // THEN: exactly 1 page means no pagination controls are rendered
+    expect(element().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('should render pagination controls when there are more than ten students', async () => {
+    // GIVEN: 11 students (2 pages)
+    const elevenStudents = Array.from({ length: 11 }, (_, index) =>
+      student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
+    );
+    openCourse();
+
+    // WHEN
+    await answer(
+      panel({
+        students: elevenStudents,
+        riskDistribution: { GREEN: 11 },
+      }),
+    );
+
+    // THEN: pagination controls appear to navigate pages
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('should look up only the page of the table on screen, and each student once', async () => {
     // GIVEN: 25 students on a table of ten per page
     const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
@@ -1214,17 +1263,10 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN: the risk menu counts only that student, like the table shows
     expect(filterMenus()[0]).toBe('Riesgo: Todos (1)');
-    element()
-      .querySelector<HTMLElement>('app-teacher-panel-filter-menu button[aria-haspopup="menu"]')
-      ?.click();
-    fixture.detectChanges();
-    const labels = menuItems().map(item => item.textContent?.trim());
-    expect(labels).toEqual([
-      '✓ Todos (1)',
-      'Riesgo alto (1)',
-      'Riesgo medio (0)',
-      'Riesgo bajo (0)',
-    ]);
+    const labels = Array.from(filterSelect('Riesgo')?.options ?? [], option =>
+      option.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Todos (1)', 'Riesgo alto (1)', 'Riesgo medio (0)', 'Riesgo bajo (0)']);
   });
 
   it('should not claim the user only sees their own course while only an ADMIN gets in', async () => {
@@ -1332,20 +1374,46 @@ describe('TeacherPanelPageComponent', () => {
     await settle();
 
     // THEN
-    expect(element().querySelector('app-teacher-panel-course-form generic-select')).not.toBeNull();
+    expect(
+      element().querySelector('app-teacher-panel-course-form app-course-picker'),
+    ).not.toBeNull();
+    expect(pickerOptions()).toEqual(['Programación IV']);
   });
+
+  /** The input of the course picker, where the course on screen is shown by its name. */
+  function pickerInput(): HTMLInputElement {
+    const input = element().querySelector<HTMLInputElement>(
+      'app-teacher-panel-course-form app-course-picker input',
+    );
+    if (!input) {
+      throw new Error('The course picker was not rendered');
+    }
+    return input;
+  }
+
+  /** Opens the list of the course picker and reads the names it offers, in order. */
+  function pickerOptions(): string[] {
+    pickerInput().click();
+    fixture.detectChanges();
+    return Array.from(element().querySelectorAll('[role="option"]')).map(
+      option => option.textContent?.trim() ?? '',
+    );
+  }
+
+  /** Opens the list and picks a course by the name it shows. */
+  function pickCourse(name: string): void {
+    pickerOptions();
+    Array.from(element().querySelectorAll<HTMLElement>('[role="option"]'))
+      .find(option => option.textContent?.trim() === name)
+      ?.click();
+    fixture.detectChanges();
+  }
 
   describe('course picker', () => {
     // A role T02 serves `/course-cohorts/me` to.
     beforeEach(() => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     });
-
-    /** Texts of the options of the kit select, without its placeholder. */
-    const optionTexts = (): string[] =>
-      Array.from(element().querySelectorAll('generic-select option'))
-        .filter(option => (option as HTMLOptionElement).value !== '')
-        .map(option => option.textContent?.trim() ?? '');
 
     it('should ask for the courses of the user once, whatever the route', async () => {
       // GIVEN / WHEN
@@ -1360,77 +1428,67 @@ describe('TeacherPanelPageComponent', () => {
       await settle();
     });
 
-    it('should offer the courses of the user in a list, running ones first', async () => {
+    it('should offer the courses of the user by name, in alphabetical order', async () => {
       // GIVEN
       fixture.detectChanges();
       answerMyCourses([
-        cohort({ id: 'OLD', courseBaseName: 'Programación III', status: 'ARCHIVED' }),
+        cohort({ id: 'OLD', courseBaseName: 'Redes', status: 'ARCHIVED' }),
         cohort({ id: 'CURS-1', courseBaseName: 'Programación IV' }),
+        cohort({ id: 'CURS-2', courseBaseName: 'Bases de Datos' }),
       ]);
 
       // WHEN
       await settle();
 
-      // THEN
-      expect(optionTexts()).toEqual([
-        'Programación IV · En curso · 03/08/2026 – 27/11/2026',
-        'Programación III · Finalizado · 03/08/2026 – 27/11/2026',
-      ]);
+      // THEN: alphabetical, not running-first; an identifier is never typed nor shown
+      expect(pickerOptions()).toEqual(['Bases de Datos', 'Programación IV', 'Redes']);
       expect(element().querySelector('app-teacher-panel-course-form generic-input')).toBeNull();
       expect(element().textContent).toContain(
-        'Elegí un curso de la lista o indicá su identificador',
+        'Elegí un curso de la lista para ver el panel de sus alumnos.',
       );
+      expect(element().textContent).not.toContain('identificador');
     });
 
-    it('should keep the typed identifier when the user has no courses', async () => {
+    it('should tell the user has no courses to pick, instead of asking for an identifier', async () => {
       // GIVEN / WHEN: settle() answers with no courses
       await settle();
 
       // THEN
-      const form = element().querySelector('app-teacher-panel-course-form');
-      expect(form?.querySelector('generic-input')).not.toBeNull();
-      expect(form?.querySelector('generic-select')).toBeNull();
-      expect(element().textContent).toContain(
-        'Indicá el identificador del curso para ver el panel de sus alumnos.',
-      );
+      expect(pickerInput().disabled).toBe(true);
+      expect(
+        element().querySelector('app-teacher-panel-course-form .control')?.getAttribute('title'),
+      ).toBe('Todavía no hay cursos para elegir.');
     });
 
-    it('should keep the typed identifier, and the panel working, when the courses cannot be read', async () => {
+    it('should keep the panel working, with the course unnamed, when the courses cannot be read', async () => {
       // GIVEN
       openCourse();
       const courses = http.expectOne(req => req.url.startsWith(MY_COURSES_URL));
-      // The picker is optional, so its failure must not raise the global toast.
+      // The list is optional, so its failure must not raise the global toast.
       expect(courses.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       courses.flush({ message: 'down' }, { status: 503, statusText: 'x' });
 
       // WHEN
       await answer(panel());
 
-      // THEN
-      expect(element().querySelector('app-teacher-panel-course-form generic-input')).not.toBeNull();
+      // THEN: no list to pick from, but the course of the route still opens its panel, and the
+      // field says it has no name instead of showing the identifier
+      expect(pickerInput().value).toBe('Curso sin nombre');
+      expect(pickerOptions()).toEqual(['Curso sin nombre']);
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
+      expect(element().textContent).not.toContain('CURS-1');
     });
 
-    it('should navigate to the panel of the course picked in the list once the picks pause', async () => {
+    it('should navigate to the panel of the course picked in the list at once', async () => {
       // GIVEN
       fixture.detectChanges();
-      answerMyCourses([cohort({ id: 'CURS-5' })]);
+      answerMyCourses([cohort({ id: 'CURS-5', courseBaseName: 'Redes' })]);
       await settle();
-      const select = element().querySelector<HTMLSelectElement>('generic-select select');
-      if (!select) {
-        throw new Error('The kit select was not rendered');
-      }
 
-      // WHEN: choosing it is enough, there is no button to confirm, and the pause passes
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      select.value = 'CURS-5';
-      select.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-      const beforeThePause = navigate.mock.calls.length;
-      vi.advanceTimersByTime(COURSE_APPLY_DELAY_MS);
+      // WHEN: choosing it is enough, there is no button to confirm and no pause to wait
+      pickCourse('Redes');
 
       // THEN
-      expect(beforeThePause).toBe(0);
       expect(navigate).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-5']);
     });
@@ -1457,27 +1515,6 @@ describe('TeacherPanelPageComponent', () => {
 
   const retryButton = (): HTMLElement | null =>
     element().querySelector<HTMLElement>('generic-callout generic-button');
-
-  /** The real field of the course form. */
-  function courseField(): HTMLInputElement {
-    const input = element().querySelector<HTMLInputElement>('app-teacher-panel-course-form input');
-    if (!input) {
-      throw new Error('The course field was not rendered');
-    }
-    return input;
-  }
-
-  /** Types the course and sends it with Enter, which is a native submit of the form. */
-  function submitCourse(value: string): void {
-    const input = courseField();
-    input.value = value;
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    element()
-      .querySelector('app-teacher-panel-course-form form')
-      ?.dispatchEvent(new Event('submit', { cancelable: true }));
-    fixture.detectChanges();
-  }
 
   it('should show a spinner and announce the loading while the panel is first read', async () => {
     // GIVEN / WHEN: the request is out and nothing answered yet
@@ -2430,22 +2467,15 @@ describe('TeacherPanelPageComponent', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('should show the course of the route, trimmed, in the course field', async () => {
+  it('should show the course of the route, trimmed, by its name in the course field', async () => {
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     fixture.componentRef.setInput('courseId', '  CURS-1  ');
     fixture.detectChanges();
+    answerMyCourses([cohort({ courseBaseName: 'Programación IV' })]);
 
     await answer(panel());
 
-    expect(courseField().value).toBe('CURS-1');
-  });
-
-  it('should navigate to the course typed in the form, without its spaces', async () => {
-    await settle();
-
-    submitCourse('  CURS-9 ');
-
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
+    expect(pickerInput().value).toBe('Programación IV');
   });
 
   describe('name of the course on screen', () => {
@@ -2480,7 +2510,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(heading()?.querySelector('code')).toBeNull();
     });
 
-    it('should show an ADMIN the id, with no read by id, when the course is not in their list', async () => {
+    it('should say the course has no name, with no read by id, when an ADMIN looks at one the list lacks', async () => {
       // GIVEN: an ADMIN looking at a cohort beyond the list of `/me`
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       openCourse();
@@ -2490,9 +2520,13 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
 
       // THEN: T02 would answer the read by id with a 403 (tpi-course#139), so it is not sent; the
-      // panel still works and the course is named by its id
+      // panel still works and the course says it has no name, never its id
       http.expectNone(request => isCohortRead(request.url));
-      expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+        'Curso sin nombre',
+      );
+      expect(heading()?.querySelector('code')).toBeNull();
+      expect(heading()?.textContent).not.toContain('CURS-1');
       expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
       expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
     });
@@ -2529,7 +2563,7 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     for (const status of [403, 404, 500]) {
-      it(`should show the id, as code, and say the name could not be read on a ${status}`, async () => {
+      it(`should say the course has no name, and why, on a ${status}, never showing its id`, async () => {
         // GIVEN
         TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
         openCourse();
@@ -2539,14 +2573,17 @@ describe('TeacherPanelPageComponent', () => {
         answerCohort(status);
         await answer(panel());
 
-        // THEN: the panel still works; the course is named by its id
-        expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+        // THEN: the panel still works; the course says it has no name
+        expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+          'Curso sin nombre',
+        );
+        expect(heading()?.textContent).not.toContain('CURS-1');
         expect(heading()?.textContent).toContain('No se pudo leer el nombre del curso.');
         expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
       });
     }
 
-    it('should show the id when T02 sends the cohort without a name', async () => {
+    it('should say the course has no name when T02 sends the cohort without one', async () => {
       // GIVEN
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
       openCourse();
@@ -2557,7 +2594,10 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
 
       // THEN
-      expect(heading()?.querySelector('code')?.textContent).toBe('CURS-1');
+      expect(heading()?.querySelector('generic-title')?.textContent?.trim()).toBe(
+        'Curso sin nombre',
+      );
+      expect(heading()?.textContent).not.toContain('CURS-1');
     });
 
     it('should name the course from the list of a PROFESSOR, with no extra request', async () => {
@@ -2599,6 +2639,166 @@ describe('TeacherPanelPageComponent', () => {
       await settle();
 
       expect(heading()).toBeNull();
+    });
+  });
+
+  describe('manual notice modal', () => {
+    const testRow = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
+      studentId: 'stu-1',
+      name: 'Ana Pérez',
+      email: 'ana@example.com',
+      hasAccount: true,
+      legajo: 'L-1234',
+      riskWords: 'Riesgo bajo',
+      riskTone: 'success',
+      progressTone: 'success',
+      factorList: [],
+      evolution: {
+        trend: 'SAME',
+        words: 'Sin cambios',
+        symbol: '=',
+        from: null,
+        to: 'Riesgo bajo',
+      },
+      computedAt: '2026-10-16 20:00',
+      lastActivity: '2026-10-16 20:00',
+      attempts: 5,
+      passed: 5,
+      passedText: '5 aprobados',
+      progressMax: 5,
+      failed: 0,
+      failedText: '0 fallidos',
+      livesExhausted: 0,
+      livesExhaustedText: '0 veces',
+      ...overrides,
+    });
+
+    it('openRemindModal_whenTriggeredByDetail_opensModalAndSetsStudent', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+
+      // WHEN
+      comp.openRemindModal(testStudent);
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindStudent()).toEqual(testStudent);
+    });
+
+    it('closeRemindModal_whenNotSending_closesModal', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      comp.remindModalOpen.set(true);
+
+      // WHEN
+      comp.closeRemindModal();
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(false);
+    });
+
+    it('closeRemindModal_whenSending_keepsModalOpen', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      comp.remindModalOpen.set(true);
+      comp.remindSending.set(true);
+
+      // WHEN
+      comp.closeRemindModal();
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(true);
+    });
+
+    it('confirmRemindNotice_whenSuccessful_dispatchesNoticeAndClosesModal', async () => {
+      // GIVEN
+      const toastService = TestBed.inject(ToastService);
+      const toastSpy = vi.spyOn(toastService, 'success');
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.openRemindModal(testStudent);
+      const keyBeforeSend = comp.remindIdempotencyKey();
+
+      // WHEN
+      comp.confirmRemindNotice('Por favor completar la entrega');
+
+      // THEN
+      const req = http.expectOne('/api/backoffice/reports/notices');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get('Idempotency-Key')).toBe(keyBeforeSend);
+      expect(req.request.body).toEqual({
+        courseId: 'CURS-1',
+        studentId: 'stu-1',
+        reason: 'Por favor completar la entrega',
+      });
+
+      req.flush({
+        noticeId: 'not-1',
+        eventId: 'evt-1',
+        createdAt: '2026-10-16T20:00:00Z',
+        replayed: false,
+      });
+
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindIdempotencyKey()).toBe('');
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
+    });
+
+    it('confirmRemindNotice_whenFailed_reusesIdempotencyKeyAndShowsError', async () => {
+      // GIVEN
+      const toastService = TestBed.inject(ToastService);
+      const toastErrorSpy = vi.spyOn(toastService, 'error');
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.openRemindModal(testStudent);
+      const initialKey = comp.remindIdempotencyKey();
+
+      // WHEN - first try fails
+      comp.confirmRemindNotice('Error test');
+      const req1 = http.expectOne('/api/backoffice/reports/notices');
+      req1.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
+
+      // THEN
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindIdempotencyKey()).toBe(initialKey);
+      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+
+      // WHEN - retry within the same modal session
+      comp.confirmRemindNotice('Error test');
+      const req2 = http.expectOne('/api/backoffice/reports/notices');
+
+      // THEN
+      expect(req2.request.headers.get('Idempotency-Key')).toBe(initialKey);
+      req2.flush({
+        noticeId: 'not-1',
+        eventId: 'evt-1',
+        createdAt: '2026-10-16T20:00:00Z',
+        replayed: false,
+      });
+      expect(comp.remindSending()).toBe(false);
+      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindIdempotencyKey()).toBe('');
+    });
+
+    it('closeDetail_whenRemindModalIsOpen_doesNotCloseDrawer', () => {
+      // GIVEN
+      const comp = fixture.componentInstance;
+      const testStudent = testRow();
+      comp.selectedStudentId.set('stu-1');
+      comp.openRemindModal(testStudent);
+
+      // WHEN
+      comp.closeDetail();
+
+      // THEN
+      expect(comp.selectedStudentId()).toBe('stu-1');
     });
   });
 });

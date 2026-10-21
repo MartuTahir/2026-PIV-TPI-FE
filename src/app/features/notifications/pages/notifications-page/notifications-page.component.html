@@ -1,0 +1,129 @@
+<section class="history">
+  <header class="history-header">
+    <div class="history-heading">
+      <div class="history-title-row">
+        <h2 class="history-title">{{ 'notifications.title' | t }}</h2>
+        <span class="history-count" role="status">
+          @if (resultCount() === 1) {
+            {{ 'common.filters.resultsOne' | t }}
+          } @else if (resultCount() !== null) {
+            {{ 'common.filters.results' | t: { count: resultCount() ?? 0 } }}
+          }
+        </span>
+      </div>
+      <p class="history-lead">{{ 'notifications.page.lead' | t }}</p>
+    </div>
+    <generic-button
+      variant="ghost"
+      size="sm"
+      type="button"
+      [disabled]="service.unreadCount() === 0"
+      (click)="service.markAllAsRead()"
+    >
+      {{ 'notifications.markAllRead' | t }}
+    </generic-button>
+  </header>
+
+  <app-list-filter-bar
+    [label]="'notifications.page.searchRegion' | t"
+    [activeCount]="activeCount()"
+    (cleared)="clearFilters()"
+  >
+    <div ngProjectAs="[filters]" class="history-filters-panel">
+      <app-notification-filters
+        class="history-filters"
+        variant="full"
+        [showClear]="false"
+        [filters]="filters()"
+        [categories]="service.categories()"
+        (filtersChange)="applyFilters($event)"
+      />
+    </div>
+    <generic-view-toggle
+      end
+      class="history-view-toggle"
+      [mode]="viewMode()"
+      (modeChange)="setViewMode($event)"
+      [groupLabel]="'notifications.page.view.label' | t"
+      [cardsLabel]="'notifications.page.view.cards' | t"
+      [cardsTitle]="'notifications.page.view.cards' | t"
+      [listLabel]="'notifications.page.view.list' | t"
+      [listTitle]="'notifications.page.view.list' | t"
+    />
+  </app-list-filter-bar>
+
+  <h3 #listHeading class="tpi-sr-only" tabindex="-1">{{ 'notifications.page.listHeading' | t }}</h3>
+
+  @if (feed.loadError(); as message) {
+    <generic-empty-state
+      [title]="message | t"
+      [description]="'notifications.page.errorDescription' | t"
+    >
+      <generic-button action variant="ghost" size="sm" type="button" (click)="reload()">
+        {{ 'notifications.page.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (feed.isLoading() && feed.items().length === 0) {
+    <div
+      class="history-loading"
+      [class.history-loading-cards]="viewMode() === 'cards'"
+      aria-busy="true"
+    >
+      @for (placeholder of placeholders; track placeholder) {
+        <generic-skeleton [variant]="viewMode() === 'cards' ? 'card' : 'text'" [lines]="3" />
+      }
+    </div>
+  } @else if (visibleItems().length === 0) {
+    @if (isFiltered()) {
+      <generic-empty-state
+        [title]="'notifications.empty.filteredTitle' | t"
+        [description]="'notifications.empty.filteredDescription' | t"
+      >
+        <generic-button action variant="ghost" size="sm" type="button" (click)="clearFilters()">
+          {{ 'notifications.filters.clear' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else {
+      <generic-empty-state
+        [title]="'notifications.empty.title' | t"
+        [description]="'notifications.empty.description' | t"
+      />
+    }
+  } @else {
+    <ul
+      class="history-list"
+      [class.history-cards]="viewMode() === 'cards'"
+      [attr.aria-busy]="feed.isLoading()"
+    >
+      @for (item of visibleItems(); track item.id) {
+        <li>
+          <app-notification-card
+            [item]="item"
+            [category]="itemCategory(item)"
+            [senderName]="cardSenderName(item)"
+            (actionSelected)="onNotificationSelected($event)"
+          />
+        </li>
+      }
+    </ul>
+
+    @if (feed.total() > pageSize) {
+      <div class="history-pagination">
+        <generic-pagination
+          [page]="page()"
+          (pageChange)="setPage($event)"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[]"
+          [total]="feed.total()"
+          [noun]="'notifications.page.noun' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
+      </div>
+    }
+  }
+</section>

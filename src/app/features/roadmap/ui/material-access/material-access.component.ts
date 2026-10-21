@@ -1,50 +1,112 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  resource,
+} from '@angular/core';
+import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 
-import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericDrawer,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
-import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
+import {
+  embeddedViewerOf,
+  isMaterialUrlExpired,
+  isSameOriginUrl,
+  loadMaterialPdf,
+  openableUrlOf,
+  probeMaterialDisposition,
+  type MaterialDisposition,
+} from '../../domain/material-access';
 import { materialTypeLabel } from '../labels';
+
+/** How the published material is offered: viewer, direct download or a new tab. */
+type MaterialMode = 'view' | 'download' | 'external';
 
 /**
  * How a student reaches the material Courses holds for a content node (T-42.3). Every state is
- * written in text, never only as color: published shows title, type and an "Abrir material" link;
- * a draft and an unavailable material say so; no material shows nothing.
+ * written in text, never only as color: published shows title, type and its action; a draft and
+ * an unavailable material say so; no material shows nothing.
  *
- * The material opens in a NEW TAB with the signed URL Courses returned. No iframe on purpose: the
- * embedded mode is evaluated once Courses confirms its URLs can be embedded (Content-Disposition /
- * X-Frame-Options); embedding a third-party URL without knowing that is a risk. Only `https://`
- * URLs are linked.
+ * A file served from the app's own origin (the `/_s3` rewrite of the front edge) adapts to how
+ * Courses signed its URL (T-33.4, CA3 of HU-46): signed `inline`, a PDF, video or image opens in a
+ * viewer inside the page (`generic-drawer`); signed `attachment` (or unknown), it downloads at once.
+ * The page asks the storage on its own, so the viewer turns on when Courses signs `inline` with no
+ * change here. A URL on another origin (an external link) opens in a NEW TAB: it may refuse to be
+ * framed, and an uploaded HTML page is never framed with the app's session. Only absolute
+ * `https://` or `http://` URLs are linked (the platform storage signs plain http over the tailnet).
  *
  * It is reusable (T-46.3 listens to `opened` to mark the reading). When the URL is expired, or
- * about to be, the click is cancelled and `renewalRequested` asks the parent for a fresh one.
+ * about to be, the action is cancelled and `renewalRequested` asks the parent for a fresh one.
  */
 @Component({
   selector: 'app-material-access',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericCallout, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericDrawer,
+    GenericSpinner,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   styles: `
     .material {
       display: grid;
-      gap: 0.5rem;
-      margin: 0 0 1rem;
+      gap: var(--space-3);
+      margin: var(--space-3) 0 0;
+      padding: var(--space-3);
+      border: 1px solid var(--tpi-border);
+      border-radius: 0.5rem;
       font-size: 0.875rem;
-      color: var(--text-primary);
+      color: var(--tpi-text);
+    }
+    .material-head {
+      display: flex;
+      gap: var(--space-2);
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
     }
     .material-title {
       margin: 0;
+      overflow: hidden;
       font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .material-link {
-      justify-self: start;
-      min-height: 1.5rem;
-      color: var(--accent-primary-fill);
-      text-decoration: underline;
+    .material-actions {
+      display: grid;
+      gap: var(--space-2);
     }
-    .material-link:focus-visible {
-      outline: 2px solid currentColor;
-      outline-offset: 2px;
+    .viewer {
+      display: block;
+      width: 100%;
+      max-height: 75vh;
+      border: 0;
+    }
+    .viewer-frame {
+      height: 75vh;
+    }
+    .viewer-fallback {
+      margin: var(--space-3) 0 0;
     }
     .material-error {
       margin: 0;
@@ -56,20 +118,116 @@ import { materialTypeLabel } from '../labels';
       <section class="material" [attr.aria-label]="'materialAccess.aria' | t">
         @switch (view()) {
           @case ('published') {
-            <p class="material-title">{{ m.title }}</p>
-            @if (m.type; as type) {
-              <generic-badge tone="cyan" size="sm">{{ typeLabel(type) }}</generic-badge>
+            <div class="material-head">
+              <p class="material-title" [attr.title]="m.title">{{ m.title }}</p>
+              @if (m.type; as type) {
+                <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
+              }
+            </div>
+            <div class="material-actions">
+              @switch (mode()) {
+                @case ('view') {
+                  <generic-button variant="primary" size="sm" block (click)="openViewer()">
+                    {{ 'materialAccess.view' | t }}
+                  </generic-button>
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    block
+                    [href]="url()"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [attr.aria-label]="linkLabel()"
+                    (click)="onOpen($event)"
+                  >
+                    {{ 'materialAccess.openInNewTab' | t }}
+                  </a>
+                }
+                @case ('download') {
+                  <a
+                    genericButton
+                    variant="primary"
+                    size="sm"
+                    block
+                    [href]="url()"
+                    download
+                    [attr.aria-label]="downloadLabel()"
+                    (click)="onOpen($event)"
+                  >
+                    {{ 'materialAccess.download' | t }}
+                  </a>
+                }
+                @default {
+                  <a
+                    genericButton
+                    variant="primary"
+                    size="sm"
+                    block
+                    [href]="url()"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [attr.aria-label]="linkLabel()"
+                    (click)="onOpen($event)"
+                  >
+                    {{ 'materialAccess.open' | t }}
+                  </a>
+                }
+              }
+            </div>
+            @if (viewerOpen()) {
+              <generic-drawer
+                side="right"
+                size="xl"
+                [open]="true"
+                [title]="m.title ?? ('materialAccess.material' | t)"
+                [closeLabel]="'materialAccess.closeViewer' | t"
+                (closed)="viewerOpen.set(false)"
+              >
+                @switch (viewer()) {
+                  @case ('pdf') {
+                    @if (frameUrl(); as frame) {
+                      <iframe
+                        class="viewer viewer-frame"
+                        [src]="frame"
+                        [title]="m.title ?? ('materialAccess.material' | t)"
+                      ></iframe>
+                    } @else if (pdf.error()) {
+                      <p class="material-error" role="alert">
+                        {{ 'materialAccess.pdfFailed' | t }}
+                      </p>
+                    } @else {
+                      <generic-spinner [label]="'materialAccess.pdfLoading' | t" />
+                    }
+                  }
+                  @case ('video') {
+                    <video class="viewer" controls preload="metadata" [src]="url()">
+                      {{ 'materialAccess.videoUnsupported' | t }}
+                    </video>
+                  }
+                  @case ('image') {
+                    <img
+                      class="viewer"
+                      [src]="url()"
+                      [alt]="m.title ?? ('materialAccess.material' | t)"
+                    />
+                  }
+                }
+                <p class="viewer-fallback">
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [href]="url()"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [attr.aria-label]="linkLabel()"
+                  >
+                    {{ 'materialAccess.openInNewTab' | t }}
+                  </a>
+                </p>
+              </generic-drawer>
             }
-            <a
-              class="material-link"
-              [href]="url()"
-              target="_blank"
-              rel="noopener noreferrer"
-              [attr.aria-label]="linkLabel()"
-              (click)="onOpen($event)"
-            >
-              {{ 'materialAccess.open' | t }}
-            </a>
           }
           @case ('draft') {
             <generic-callout tone="warning" [title]="m.title ?? ('materialAccess.material' | t)">
@@ -91,6 +249,8 @@ import { materialTypeLabel } from '../labels';
 })
 export class MaterialAccessComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly document = inject(DOCUMENT);
 
   /** Material of the node; absent when it has none linked, and then nothing is shown. */
   readonly material = input<NodeMaterial | undefined>();
@@ -98,13 +258,91 @@ export class MaterialAccessComponent {
   readonly failed = input(false);
   /** Clock used to tell whether the URL expired; replaceable in tests. */
   readonly now = input<() => number>(() => Date.now());
+  /** Asks the storage how it serves a file; replaceable in tests. */
+  readonly probe = input<(url: string) => Promise<MaterialDisposition>>(url =>
+    probeMaterialDisposition(url),
+  );
 
-  /** The student opened the material (the browser opens the new tab). */
+  /** The student opened the material (viewer, download or new tab). */
   readonly opened = output<void>();
   /** The URL is expired or about to be: the parent must fetch the node detail again and open the new one. */
   readonly renewalRequested = output<void>();
 
   protected readonly url = computed(() => openableUrlOf(this.material()));
+
+  private readonly sameOrigin = computed(() =>
+    isSameOriginUrl(this.url(), this.document.location.origin),
+  );
+
+  /** Viewer for the file inside the page, if the browser can render it. */
+  protected readonly viewer = computed(() =>
+    embeddedViewerOf(this.url(), this.document.location.origin),
+  );
+
+  /** How the storage serves a file that has a viewer; only asked for those. */
+  private readonly disposition = resource({
+    params: () => (this.viewer() ? this.url() : undefined),
+    loader: ({ params }) => this.probe()(params),
+  });
+
+  /** Viewer only when the storage serves the file `inline`; any other own-origin file downloads. */
+  protected readonly mode = computed((): MaterialMode => {
+    if (!this.sameOrigin()) return 'external';
+    return this.viewer() && this.disposition.value() === 'inline' ? 'view' : 'download';
+  });
+
+  /**
+   * Whether the in-page viewer is showing. It closes when the mode changes: a URL renewed while
+   * the viewer is open may come back signed `attachment`, and then there is nothing to show.
+   */
+  protected readonly viewerOpen = linkedSignal({ source: this.mode, computation: () => false });
+
+  /**
+   * The PDF the viewer shows, read only while it is open. The storage may answer the iframe's own
+   * request with `Content-Disposition: attachment` even when a `fetch` of the same URL gets none
+   * (the probe above), and then the browser downloads it and leaves the viewer blank. So the bytes
+   * are fetched here and shown from a local copy typed `application/pdf`, which the browser always
+   * renders in its PDF viewer and never as a page.
+   */
+  protected readonly pdf = resource({
+    params: () => (this.viewerOpen() && this.viewer() === 'pdf' ? this.url() : undefined),
+    loader: async ({ params, abortSignal }) => {
+      const bytes = await this.loadPdf()(params, abortSignal);
+      return this.keepObjectUrl(
+        URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
+      );
+    },
+  });
+
+  /** Reads the bytes of the PDF; replaceable in tests. */
+  readonly loadPdf = input<(url: string, signal: AbortSignal) => Promise<Blob>>((url, signal) =>
+    loadMaterialPdf(url, signal),
+  );
+
+  /** The local copy of the PDF on screen, released when replaced or when the page goes away. */
+  private objectUrl: string | undefined;
+
+  /**
+   * The local copy trusted for the iframe. Only built for a URL `embeddedViewerOf` accepted (an
+   * http(s) URL on the app's own origin whose file is a PDF) and always typed `application/pdf`.
+   */
+  protected readonly frameUrl = computed((): SafeResourceUrl | undefined => {
+    const local = this.pdf.hasValue() ? this.pdf.value() : undefined;
+    return local && this.viewerOpen()
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(local)
+      : undefined;
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.keepObjectUrl(undefined));
+  }
+
+  /** Swaps the local copy on screen, releasing the previous one. */
+  private keepObjectUrl<T extends string | undefined>(next: T): T {
+    if (this.objectUrl && this.objectUrl !== next) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = next;
+    return next;
+  }
 
   /** What to show: a published material without an openable URL reads as unavailable. */
   protected readonly view = computed((): 'published' | 'draft' | 'unavailable' => {
@@ -122,11 +360,30 @@ export class MaterialAccessComponent {
     return `${open} ${this.i18n.t('materialAccess.newTab')}`;
   });
 
+  protected readonly downloadLabel = computed(() => {
+    this.i18n.lang();
+    const title = this.material()?.title;
+    return title
+      ? this.i18n.t('materialAccess.downloadNamed', { title })
+      : this.i18n.t('materialAccess.download');
+  });
+
   protected typeLabel(type: string): string {
     this.i18n.lang();
     return materialTypeLabel(this.i18n, type);
   }
 
+  /** Opens the in-page viewer, or asks for a fresh URL first when it is expired or about to be. */
+  protected openViewer(): void {
+    if (isMaterialUrlExpired(this.material()?.accessUrlExpiresAt, this.now()())) {
+      this.renewalRequested.emit();
+      return;
+    }
+    this.viewerOpen.set(true);
+    this.opened.emit();
+  }
+
+  /** Follows the link (new tab or download), or asks for a fresh URL when it is about to expire. */
   protected onOpen(event: MouseEvent): void {
     if (isMaterialUrlExpired(this.material()?.accessUrlExpiresAt, this.now()())) {
       event.preventDefault();

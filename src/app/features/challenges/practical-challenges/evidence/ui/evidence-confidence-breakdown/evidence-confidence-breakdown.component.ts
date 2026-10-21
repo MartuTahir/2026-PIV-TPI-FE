@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -22,7 +22,7 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
 @Component({
   selector: 'app-evidence-confidence-breakdown',
   standalone: true,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, TPipe],
   template: `
     <div class="summary__confidence-bar" role="img" [attr.aria-label]="confidenceBarLabel()">
       @for (label of labels; track label) {
@@ -61,6 +61,9 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
               aria-hidden="true"
             ></i>
             {{ counts()[label] }}
+            @if (confidenceFilter() === label) {
+              <span class="summary__ckey-check"><generic-icon name="check" [size]="14" /></span>
+            }
           </span>
           <span class="summary__ckey-t">{{ confidenceName(label) }}</span>
           <span class="summary__ckey-d">{{ confidenceDescription(label) }}</span>
@@ -140,9 +143,17 @@ const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
         background: var(--bg-surface-alt);
       }
 
+      /* Thicker frame plus a check, so the active filter does not rely on its color. */
       .summary__ckey--active {
         border-color: var(--accent-primary-fill);
         background: color-mix(in srgb, var(--accent-primary-fill) 10%, transparent);
+        box-shadow: inset 0 0 0 1px var(--accent-primary-fill);
+      }
+
+      .summary__ckey-check {
+        display: flex;
+        margin-left: auto;
+        color: var(--accent-primary-fill);
       }
 
       .summary__ckey:focus-visible {

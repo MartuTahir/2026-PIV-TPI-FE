@@ -1,4 +1,3 @@
-import { revealAdvancedSettings, toggleAllSections } from '../../utils/advanced-settings.util';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -21,18 +20,19 @@ import {
   GenericTitle,
   GenericCallout,
   GenericEmptyState,
+  GenericDateTimeField,
   GenericInput,
-  GenericModal,
+  GenericConfirmModal,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
-  GenericCheckbox,
+  GenericSkeleton,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
@@ -48,12 +48,10 @@ import {
   ChallengeSettings,
   CHALLENGE_SETTINGS_DEFAULTS,
   allowsSingleAttempt,
-  changedSettings,
   resolveChallengeSettings,
   withoutRetryOptions,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -69,6 +67,7 @@ import {
   opensAtProblem,
   opensAtToSend,
   toDateTimeLocal,
+  baseXpFor,
   settingsContext,
 } from '../../utils/challenge-authoring.util';
 
@@ -88,13 +87,12 @@ import {
     TPipe,
     GenericCallout,
     GenericEmptyState,
+    GenericDateTimeField,
     GenericInput,
-    GenericModal,
+    GenericConfirmModal,
     GenericSelect,
-    GenericSpinner,
-    GenericCheckbox,
+    GenericSkeleton,
     GenericTextarea,
-    OverlayFocusDirective,
   ],
   templateUrl: './challenge-detail-page.component.html',
   styleUrls: ['./challenge-detail-page.component.css'],
@@ -123,11 +121,10 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
-  readonly mandatory = signal<boolean>(true);
   readonly retries = signal<string>('2');
   readonly approvalThreshold = signal<string>('70');
   readonly baseVersion = signal<number>(1);
-  /** Engine due date (HU33), as the local value a datetime-local input handles. */
+  /** Engine due date (G09-HU39), as the local value a datetime-local input handles. */
   readonly deadline = signal<string>('');
   /** Due date of the loaded version as the engine sent it; keeping it is always allowed. */
   private readonly loadedDueDate = signal<string | null>(null);
@@ -137,6 +134,26 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly loadedOpensAt = signal<string | null>(null);
   /** The opening date comes from its own read; without it an edit would erase it. */
   readonly openingResource = this.service.getChallengeOpeningResource(() => this.challengeId());
+  private readonly resourceRetries = watchChallengeResourceRetries({
+    catalog: {
+      error: () => this.catalogResource.error(),
+      isLoading: () => this.catalogResource.isLoading(),
+      hasValue: () => this.catalogResource.hasValue?.() ?? false,
+      reload: () => this.catalogResource.reload(),
+    },
+    versions: {
+      error: () => this.versionsResource.error(),
+      isLoading: () => this.versionsResource.isLoading(),
+      hasValue: () => this.versionsResource.hasValue?.() ?? false,
+      reload: () => this.versionsResource.reload(),
+    },
+    opening: {
+      error: () => this.openingResource.error(),
+      isLoading: () => this.openingResource.isLoading(),
+      hasValue: () => this.openingResource.hasValue?.() ?? false,
+      reload: () => this.openingResource.reload(),
+    },
+  });
   /** Whether the saved opening date still lies ahead: publishing then asks how to open. */
   readonly scheduledOpening = computed(() => isFutureOpening(this.loadedOpensAt()));
   /** Opening date shown in the publish choice. */
@@ -150,16 +167,19 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     return problem ? this.i18n.t('challengeForm.validation.' + problem) : '';
   });
   /** Saving is held while the opening date could not be read, so it is never erased by accident. */
-  readonly openingUnknown = computed(() => !!this.challengeId() && !!this.openingResource.error());
+  readonly openingUnknown = computed(
+    () =>
+      !!this.challengeId() && (this.openingResource.isLoading() || !!this.openingResource.error()),
+  );
   /** Configurable behavior of the loaded version (G09-HU37). */
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
-  readonly isAdvancedMode = signal(false);
-  readonly showResetModal = signal(false);
-  readonly customizedCount = computed(() => changedSettings(this.settings()).length);
-  readonly allSectionsOpen = computed(() => this.settingsForm()?.allOpen() ?? false);
-  /** What the advanced settings need to know of the basic fields right now. */
+  /** What the settings need to know of the basic fields right now. */
   readonly settingsContext = computed(() =>
-    settingsContext(this.retries(), this.approvalThreshold(), this.mandatory()),
+    settingsContext(
+      this.retries(),
+      this.approvalThreshold(),
+      baseXpFor(this.authoringParameters.parameters()?.xpByDifficulty, this.difficulty()),
+    ),
   );
 
   /** Form status and UX signals */
@@ -182,7 +202,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     title: string;
     description: string;
     difficulty: ChallengeDifficulty;
-    mandatory: boolean;
     retries: string;
     approvalThreshold: string;
     deadline: string;
@@ -205,7 +224,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         title: string;
         description: string;
         difficulty: ChallengeDifficulty;
-        mandatory: boolean;
         retries: number;
         approvalThreshold: number;
         settings: ChallengeSettings;
@@ -228,7 +246,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       title: latestVersion.title,
       description: latestVersion.description ?? '',
       difficulty: latestVersion.difficulty,
-      mandatory: latestVersion.mandatory,
       retries: latestVersion.retries,
       approvalThreshold: latestVersion.approvalThreshold,
       settings: resolveChallengeSettings(latestVersion.settings),
@@ -263,7 +280,49 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       !this.isSubmitting(),
   );
 
-  /** Publishes the saved definition in Motor without notifying students. */
+  /**
+   * Publication waiting for the author's confirmation, with the opening choice that
+   * triggered it. Publishing is a one-way transition, so every publish button asks first.
+   */
+  readonly pendingPublish = signal<{ opening?: ChallengeOpeningMode } | null>(null);
+  readonly isPublishConfirmOpen = computed(() => this.pendingPublish() !== null);
+
+  /** Consequence shown in the confirmation: a kept future opening names its date. */
+  readonly publishConfirmMessage = computed(() => {
+    this.i18n.lang();
+    return this.pendingPublish()?.opening === 'SCHEDULED'
+      ? this.i18n.t('challengeForm.publishConfirm.messageScheduled', {
+          date: this.scheduledOpeningLabel(),
+        })
+      : this.i18n.t('challengeForm.publishConfirm.message');
+  });
+
+  /** Opens the publication confirmation; it never opens while a publication is running. */
+  requestPublish(opening?: ChallengeOpeningMode): void {
+    if (!this.canPublish()) {
+      return;
+    }
+    this.pendingPublish.set({ opening });
+  }
+
+  /** Runs the publication the author just confirmed. */
+  confirmPublish(): void {
+    const pending = this.pendingPublish();
+    this.dismissPublish();
+    if (pending) {
+      this.onPublishChallenge(pending.opening);
+    }
+  }
+
+  /** Drops the pending publication; the challenge stays a draft. */
+  dismissPublish(): void {
+    this.pendingPublish.set(null);
+  }
+
+  /**
+   * Publishes the saved definition in Motor without notifying students.
+   * The template reaches it only through `requestPublish` and its confirmation.
+   */
   onPublishChallenge(opening?: ChallengeOpeningMode): void {
     const id = this.challengeId();
     if (!id || !this.canPublish()) {
@@ -393,7 +452,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     return this.refusal('approvalThreshold', this.approvalThreshold());
   });
 
-  /** The engine refuses an edit without a due date, or with a new one that already passed. */
+  /** The engine refuses only a new or moved due date that already passed (G09-HU39). */
   readonly deadlineError = computed<string>(() => {
     this.i18n.lang();
     const problem = dueDateProblem(this.deadline(), this.loadedDueDate());
@@ -440,7 +499,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.basicFieldsValid() &&
       !this.opensAtError() &&
       !this.openingUnknown() &&
-      !(this.isAdvancedMode() && this.settingsForm()?.hasErrors()),
+      !this.settingsForm()?.hasErrors(),
   );
 
   /** Explains a disabled Save while nothing is in flight. */
@@ -451,7 +510,9 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Points the blocked notice at the advanced settings when only they hold the problem. */
   readonly saveBlockedKey = computed(() => {
     if (this.openingUnknown()) {
-      return 'challengeForm.saveBlockedOpening';
+      return this.openingResource.isLoading()
+        ? 'challengeForm.openingLoading'
+        : 'challengeForm.saveBlockedOpening';
     }
     return this.basicFieldsValid()
       ? 'challengeForm.saveBlockedSettings'
@@ -475,7 +536,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.title() !== baseline.title ||
       this.description() !== baseline.description ||
       this.difficulty() !== baseline.difficulty ||
-      this.mandatory() !== baseline.mandatory ||
       this.retries() !== baseline.retries ||
       this.approvalThreshold() !== baseline.approvalThreshold ||
       this.deadline() !== baseline.deadline ||
@@ -490,7 +550,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       title: this.title(),
       description: this.description(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: this.retries(),
       approvalThreshold: this.approvalThreshold(),
       deadline: this.deadline(),
@@ -524,7 +583,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.savedChallengeTitle.set(challenge.title);
         this.description.set(challenge.description);
         this.difficulty.set(challenge.difficulty);
-        this.mandatory.set(challenge.mandatory);
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
         this.deadline.set(toDateTimeLocal(challenge.deadline));
@@ -532,7 +590,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.opensAt.set(toDateTimeLocal(challenge.opensAt));
         this.loadedOpensAt.set(challenge.opensAt);
         this.settings.set(challenge.settings);
-        this.isAdvancedMode.set(changedSettings(challenge.settings).length > 0);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
@@ -550,35 +607,17 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Reveals or resets advanced settings, confirming before discarding custom values. */
-  toggleAdvancedMode(checked: boolean): void {
-    if (this.fieldsLocked() || this.publishing()) return;
-    if (checked) {
-      this.isAdvancedMode.set(true);
-      revealAdvancedSettings(this.host.nativeElement, this.injector);
-    } else if (this.customizedCount() > 0) {
-      this.showResetModal.set(true);
-    } else {
-      this.isAdvancedMode.set(false);
-    }
+  /** Retries initial challenge reads after a transient network or server failure. */
+  retryInitialLoad(): void {
+    this.resourceRetries.retryAll();
   }
 
-  toggleAllSections(): void {
-    toggleAllSections(this.settingsForm());
-  }
-
-  confirmResetToStandard(): void {
-    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
-    this.isAdvancedMode.set(false);
-    this.showResetModal.set(false);
-  }
-
-  cancelResetModal(): void {
-    this.showResetModal.set(false);
+  /** Retries only the opening-date read, which must succeed before a safe save. */
+  retryOpeningDate(): void {
+    this.resourceRetries.retry('opening');
   }
 
   private settingsToSend(): ChallengeSettings {
-    if (!this.isAdvancedMode()) return { ...CHALLENGE_SETTINGS_DEFAULTS };
     const current = this.settings();
     return allowsSingleAttempt(this.settingsContext()) ? withoutRetryOptions(current) : current;
   }
@@ -602,8 +641,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       this.goBack();
       return;
     }
-    // One dialog at a time: the reset confirmation would be orphaned behind the leave one.
-    this.cancelResetModal();
     this.pendingNavigation.set({ cancel: true });
   }
 
@@ -618,7 +655,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       return true;
     }
     if (!this.pendingNavigation()) {
-      this.cancelResetModal();
       this.pendingNavigation.set({ url: targetUrl });
     }
     return false;
@@ -680,7 +716,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
       title: this.title().trim(),
       description: this.description().trim(),
       difficulty: this.difficulty(),
-      mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: dueDateToSend(this.deadline(), this.loadedDueDate()),
@@ -706,7 +741,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.savedChallengeTitle.set(updated.title);
         this.description.set(updated.description ?? '');
         this.difficulty.set(updated.difficulty);
-        this.mandatory.set(updated.mandatory);
         this.retries.set(String(updated.retries));
         this.approvalThreshold.set(String(updated.approvalThreshold));
         this.deadline.set(toDateTimeLocal(updated.dueDate));
@@ -715,7 +749,6 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
         this.loadedOpensAt.set(updated.opensAt ?? null);
         const updatedSettings = resolveChallengeSettings(updated.settings);
         this.settings.set(updatedSettings);
-        this.isAdvancedMode.set(changedSettings(updatedSettings).length > 0);
         this.snapshotDraft();
         this.versionsResource.reload();
         this.catalogResource.reload();
@@ -746,11 +779,8 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Opens any advanced group holding an error and moves focus to the first marked field. */
+  /** Moves focus to the first marked field. */
   private focusFirstInvalidField(): void {
-    if (this.isAdvancedMode()) {
-      this.settingsForm()?.revealErrors();
-    }
     afterNextRender(
       () => {
         this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();

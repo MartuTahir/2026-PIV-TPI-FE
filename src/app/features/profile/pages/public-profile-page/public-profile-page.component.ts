@@ -17,12 +17,17 @@ import {
   GenericBreadcrumb,
   GenericBreadcrumbItem,
   GenericCard,
-  GenericSpinner,
+  GenericEmptyState,
+  GenericPageLoading,
   GenericTitle,
   GenericIcon,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
+import { MiniProfile } from '../../../../core/models/mini-profile.model';
+import { PublicProfile } from '../../../../core/models/auth.model';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import { countryOptions } from '../../data-access/profile-details.options';
 import { ProfileService } from '../../data-access/profile.service';
@@ -43,6 +48,25 @@ function textOrNotSet(value: string | null | undefined): string {
   return value !== null && value !== undefined && value.trim() !== '' ? value : NOT_SET;
 }
 
+/**
+ * What a STUDENT may see of a classmate: `GET /profile/{id}` is closed to them, so the page is
+ * built from the mini profile alone, with the fields only staff receive left empty.
+ */
+function publicProfileFromMini(mini: MiniProfile): PublicProfile {
+  return {
+    id: mini.id,
+    firstNames: mini.firstNames,
+    lastNames: mini.lastNames,
+    githubUsername: mini.githubUsername ?? undefined,
+    avatarUrl: mini.avatarUrl ?? null,
+    bannerUrl: mini.bannerUrl ?? null,
+    description: mini.description ?? null,
+    email: null,
+    legajo: null,
+    accountStatus: null,
+  };
+}
+
 function formatDateTime(value: string | null | undefined): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -60,7 +84,8 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericBadge,
     GenericBreadcrumb,
     GenericCard,
-    GenericSpinner,
+    GenericEmptyState,
+    GenericPageLoading,
     GenericTitle,
     TPipe,
   ],
@@ -71,33 +96,49 @@ function formatDateTime(value: string | null | undefined): string | null {
 export class PublicProfilePageComponent {
   private readonly router = inject(Router);
   private readonly profileService = inject(ProfileService);
+  private readonly miniProfiles = inject(MiniProfileService);
+  private readonly auth = inject(AuthService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
   private readonly countries = countryOptions();
 
   readonly id = input.required<string>();
 
   protected readonly avatarError = signal(false);
+  protected readonly bannerError = signal(false);
+
+  // `currentUser().role` keeps the legacy spelling ('student', 'teacher'), not the API's `STUDENT`.
+  private readonly viewerIsStudent = computed(
+    () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
+  );
 
   protected readonly profile = toSignal(
     toObservable(this.id).pipe(
       switchMap(id => {
         this.avatarError.set(false);
-        const publicReq = this.profileService.getPublicProfile(id).pipe(catchError(() => of(null)));
-        const adminReq = this.adminUsersService
-          ? this.adminUsersService.listUsers().pipe(catchError(() => of([])))
-          : of([]);
+        this.bannerError.set(false);
+        // Staff get the full profile; a STUDENT is refused it by design, so it is not even asked.
+        const publicReq = this.viewerIsStudent()
+          ? of(null)
+          : this.profileService.getPublicProfile(id).pipe(catchError(() => of(null)));
+        const miniReq = this.miniProfiles.get(id).pipe(catchError(() => of(null)));
+        const adminReq =
+          this.adminUsersService && !this.viewerIsStudent()
+            ? this.adminUsersService.listUsers().pipe(catchError(() => of([])))
+            : of([]);
 
-        return forkJoin({ publicProfile: publicReq, adminUsers: adminReq }).pipe(
-          map(({ publicProfile, adminUsers }) => {
-            if (!publicProfile) return null;
+        return forkJoin({ publicProfile: publicReq, mini: miniReq, adminUsers: adminReq }).pipe(
+          map(({ publicProfile, mini, adminUsers }) => {
+            const base = publicProfile ?? (mini ? publicProfileFromMini(mini) : null);
+            if (!base) return null;
             const adminUser = adminUsers.find(u => u.id === id);
-            if (!adminUser) return publicProfile;
             return {
-              ...publicProfile,
-              role: publicProfile.role ?? adminUser.role,
-              createdAt: publicProfile.createdAt ?? adminUser.createdAt,
-              legajo: publicProfile.legajo ?? adminUser.legajo,
-              accountStatus: publicProfile.accountStatus ?? adminUser.accountStatus,
+              ...base,
+              bannerUrl: mini?.bannerUrl ?? null,
+              description: base.description ?? mini?.description ?? null,
+              role: base.role ?? adminUser?.role,
+              createdAt: base.createdAt ?? adminUser?.createdAt,
+              legajo: base.legajo ?? adminUser?.legajo ?? null,
+              accountStatus: base.accountStatus ?? adminUser?.accountStatus ?? null,
             };
           }),
           catchError(() => of(null)),
@@ -116,10 +157,13 @@ export class PublicProfilePageComponent {
 
   protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
     const currentName = this.fullName() || 'Perfil';
-    return [
-      { id: 'users', label: 'Usuarios' },
-      { id: 'profile', label: currentName },
-    ];
+    // The users directory is closed to a STUDENT: their trail starts at the profile itself.
+    return this.viewerIsStudent()
+      ? [{ id: 'profile', label: currentName }]
+      : [
+          { id: 'users', label: 'Usuarios' },
+          { id: 'profile', label: currentName },
+        ];
   });
 
   protected readonly facts = computed<IdentityFact[]>(() => {

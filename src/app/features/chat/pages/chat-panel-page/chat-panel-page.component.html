@@ -1,0 +1,89 @@
+<app-chat-panel [view]="appealsOpen() ? 'conversation' : state.view()" (back)="goBack()">
+  @if (!appealsOpen() && (hasCourses() || isAdmin())) {
+    <div chatPanelTools class="panel-tools-row">
+      @if (!isAdmin() && hasCourses()) {
+        <app-chat-panel-course-picker
+          [courses]="data.courses()"
+          [selectedId]="state.courseId()"
+          [otherUnread]="otherUnread()"
+          (courseSelect)="selectCourse($event)"
+        />
+      }
+
+      <generic-search-field
+        class="panel-search"
+        [value]="state.query()"
+        [label]="'chat.panel.search.label' | t"
+        [placeholder]="'chat.panel.search.placeholder' | t"
+        [clearLabel]="'chat.panel.search.clear' | t"
+        (valueChange)="state.setQuery($event)"
+      />
+
+      @if (state.view() === 'list' && state.tab() === 'individual') {
+        <generic-segmented
+          class="role-filters"
+          size="sm"
+          [label]="'chat.panel.filters.label' | t"
+          [options]="roleFilterOptions()"
+          [value]="roleFilter()"
+          (valueChange)="selectRoleFilter($event)"
+        />
+      }
+
+      @if (canReviewAppeals()) {
+        <button
+          genericButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="appeals-link"
+          (click)="openAppeals()"
+        >
+          {{ 'chat.panel.appeals.open' | t }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (appealsOpen()) {
+    <app-professor-appeals-inbox [courseIdInput]="state.courseId()" [compact]="true" />
+  } @else if (state.view() === 'list') {
+    @if (showsNoCourses() && !isAdmin()) {
+      <generic-empty-state
+        [title]="'chat.panel.empty.noCourses.title' | t"
+        [description]="'chat.panel.empty.noCourses.description' | t"
+      />
+    } @else if (isSearching()) {
+      <app-chat-panel-search-results
+        [results]="filteredSearch()"
+        [loading]="searchLoading()"
+        [busy]="opening()"
+        (personSelect)="openResult($event)"
+      />
+    } @else {
+      <app-chat-panel-list
+        [tab]="state.tab()"
+        [individualRows]="individualRows()"
+        [groupRows]="groupRows()"
+        [individualUnread]="individualUnread()"
+        [groupUnread]="groupUnread()"
+        [status]="listStatus()"
+        [presence]="presenceByUser()"
+        [directory]="state.tab() === 'individual' ? directoryPeople() : null"
+        [showGroup]="!isAdmin()"
+        (tabChange)="state.selectTab($event)"
+        (rowSelect)="state.openTarget($event.target)"
+        (personSelect)="openResult($event)"
+        (retry)="reload()"
+      />
+    }
+  } @else {
+    <div class="panel-conversation">
+      @if (directConversationId(); as conversationId) {
+        <app-direct-conversation-page [conversationId]="conversationId" />
+      } @else if (courseRoomId(); as courseId) {
+        <app-course-channel-page [courseId]="courseId" [focusMessageId]="courseRoomMessageId()" />
+      }
+    </div>
+  }
+</app-chat-panel>

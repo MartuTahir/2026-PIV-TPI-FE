@@ -7,6 +7,7 @@ import type {
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
+import { combinedRuleOf, ruleLeaves } from './rule-tree';
 
 /**
  * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
@@ -21,6 +22,11 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
   return [];
 }
 
+/** Unit that owns the node, or undefined when no unit has it. */
+function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
+  return sections.find(section => section.activities.some(activity => activity.id === nodeId));
+}
+
 /** Something a rule can require: a node or a unit, with what to show under its name. */
 export interface RuleCandidate {
   readonly id: string;
@@ -28,43 +34,68 @@ export interface RuleCandidate {
   readonly detail?: string;
   /** Requiring it would close a cycle. */
   readonly blocked: boolean;
+  /**
+   * A saved prerequisite that no longer comes before the node (one of them was moved). It cannot
+   * be required anymore, but it stays enabled so the teacher can take it out of the rule.
+   */
+  readonly misplaced?: boolean;
 }
 
 /**
  * What the rule of a node can require: the nodes above it in its unit, plus any prerequisite saved
- * before (so it can be removed). A node that would close a cycle comes blocked unless saved.
+ * before (so it can be removed). A node that would close a cycle comes blocked unless saved. A saved
+ * one that no longer comes before the node comes `misplaced`: a rule can only look backwards, so it
+ * is flagged, but never blocked, since a blocked one could not be taken out of the rule.
  */
 export function nodeRuleCandidates(
   sections: Section[],
   connections: Connection[],
   nodeId: string,
 ): RuleCandidate[] {
-  const before = new Set(nodesBefore(sections, nodeId).map(node => node.id));
+  const beforeList = nodesBefore(sections, nodeId);
+  const before = new Set(beforeList.map(node => node.id));
   const saved = new Set(prerequisitesOf(connections, nodeId));
   const blocked = nodesThatWouldCloseCycle(connections, nodeId);
-  return sections.flatMap(section =>
-    section.activities
+  const editedUnitId = unitOfNode(sections, nodeId)?.id;
+  // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
+  const editedIndex = beforeList.length;
+  return sections.flatMap(section => {
+    // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
+    // its own position there, so this one never judges it.
+    const sameUnit = section.id === editedUnitId;
+    return section.activities
       .filter(node => before.has(node.id) || saved.has(node.id))
-      .map(node => ({
-        id: node.id,
-        name: node.name,
-        detail: section.name,
-        blocked: blocked.has(node.id) && !saved.has(node.id),
-      })),
-  );
+      .map(node => {
+        const index = section.activities.findIndex(activity => activity.id === node.id);
+        return {
+          id: node.id,
+          name: node.name,
+          detail: section.name,
+          blocked: blocked.has(node.id) && !saved.has(node.id),
+          misplaced: sameUnit && index >= editedIndex,
+        };
+      });
+  });
 }
 
 /**
  * What the rule of a unit can require: the units before it in the course, plus any unit saved
- * before (so it can be removed). Requiring a later unit never makes sense, so it is not offered.
+ * before (so it can be removed, marked `misplaced`). Requiring a later unit never makes sense, so
+ * it is not offered.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
   const index = sections.findIndex(section => section.id === sectionId);
   if (index < 0) return [];
   const saved = new Set(sections[index].prerequisiteSectionIds ?? []);
   return sections
-    .filter((section, i) => (i < index || saved.has(section.id)) && section.id !== sectionId)
-    .map(section => ({ id: section.id, name: section.name, blocked: false }));
+    .map((section, i) => ({ section, i }))
+    .filter(({ section, i }) => (i < index || saved.has(section.id)) && section.id !== sectionId)
+    .map(({ section, i }) => ({
+      id: section.id,
+      name: section.name,
+      blocked: false,
+      misplaced: i > index,
+    }));
 }
 
 /** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */
@@ -76,6 +107,41 @@ export function previousInUnit(section: Section, nodeId: string): Activity | und
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: readonly Connection[], nodeId: string): string[] {
   return connections.filter(c => c.nodeDestinationId === nodeId).map(c => c.nodeOriginId);
+}
+
+/**
+ * Prerequisites a move leaves pointing forward: moving `movedId` before/after `targetId` (as
+ * `reorderActivity` does) breaks every edge of the moved node whose origin no longer sits above its
+ * destination. Edges between other nodes keep their direction, and edges to another unit are not
+ * judged. An edge of the moved node that already pointed forward before the move goes too, on
+ * purpose: it can never unlock, and the teacher just touched that node. Maps each destination node
+ * to the origins to unlink; empty when nothing breaks. A grouped rule (HU-59) keeps its
+ * prerequisites in `node.rule`, so they are read from there.
+ */
+export function prerequisitesBrokenByMove(
+  activities: readonly Activity[],
+  connections: readonly Connection[],
+  movedId: string,
+  targetId: string,
+  before: boolean,
+): Map<string, string[]> {
+  const order = activities.filter(activity => activity.id !== movedId).map(activity => activity.id);
+  const at = order.indexOf(targetId);
+  if (at < 0 || !activities.some(activity => activity.id === movedId)) return new Map();
+  order.splice(before ? at : at + 1, 0, movedId);
+  const broken = new Map<string, string[]>();
+  for (const node of activities) {
+    const grouped = combinedRuleOf(node);
+    const origins = grouped ? ruleLeaves(grouped) : prerequisitesOf(connections, node.id);
+    const gone = origins.filter(
+      origin =>
+        (origin === movedId || node.id === movedId) &&
+        order.includes(origin) &&
+        order.indexOf(origin) >= order.indexOf(node.id),
+    );
+    if (gone.length > 0) broken.set(node.id, gone);
+  }
+  return broken;
 }
 
 /**
@@ -244,6 +310,28 @@ export function unitLockOf(
   };
 }
 
+/**
+ * Reasons that stop the student from attempting a node but not from entering its unit: without lives
+ * they can still read and look around, and the mandatory material is read inside the unit. A unit
+ * whose nodes are only locked by these is open, or it could never be unlocked from within.
+ */
+const IN_UNIT_REASONS: ReadonlySet<NodeBlockReason> = new Set(['no_lives', 'content_not_read']);
+
+/** Whether a node locked for this reason can still be reached (only attempting it is blocked). */
+export function blocksOnlyTheAttempt(reason: NodeBlockReason | undefined): boolean {
+  return reason !== undefined && IN_UNIT_REASONS.has(reason);
+}
+
+/**
+ * Dictionary key of the message of a locked unit, by the reason `sectionLockState` gives. A pending
+ * prerequisite from another unit keeps the generic text; any other reason says itself.
+ */
+export function unitLockReasonKey(reason: NodeBlockReason): string {
+  return reason === 'prerequisite_pending' || reason === 'unknown'
+    ? 'worldsPage.unitLocked.generic'
+    : `roadmapLabels.blockReason.${reason}`;
+}
+
 /** Whether the student can enter a unit and, when they cannot, the reason that explains it. */
 export interface SectionLockState {
   readonly locked: boolean;
@@ -279,6 +367,10 @@ export function sectionLockState(
     if (rows.some(row => (row?.status ?? 'locked') !== 'locked')) {
       return { locked: false, reason: 'unknown' };
     }
+    // Every node is locked, but some only for lives or reading: the student can still go in.
+    if (rows.some(row => row?.blockReason && IN_UNIT_REASONS.has(row.blockReason))) {
+      return { locked: false, reason: 'unknown' };
+    }
     const reason = rows.find(row => row?.status === 'locked' && row.blockReason)?.blockReason;
     return { locked: true, reason: reason ?? 'prerequisite_pending' };
   }
@@ -296,7 +388,7 @@ export function sectionLockState(
       continue;
     }
     const gate = nodeGateReason(roadmap, section, activity, progress, completed);
-    if (gate === null) return { locked: false, reason: 'unknown' };
+    if (gate === null || IN_UNIT_REASONS.has(gate)) return { locked: false, reason: 'unknown' };
     reasons.push(gate);
   }
   return { locked: true, reason: reasons[0] ?? 'prerequisite_pending' };

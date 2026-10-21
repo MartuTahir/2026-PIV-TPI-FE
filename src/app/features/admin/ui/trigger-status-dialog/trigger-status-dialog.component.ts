@@ -4,23 +4,23 @@ import {
   Component,
   computed,
   ElementRef,
-  HostListener,
   inject,
   input,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
+import { FormControl, FormGroup, NonNullableFormBuilder, Validators } from '@angular/forms';
+
 import {
-  FormControl,
-  FormGroup,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericModal,
+  GenericTextarea,
+  Tone,
+} from '@2026-p4-fe/ui';
 
-import { GenericBadge, GenericButton, GenericCallout } from '@2026-p4-fe/ui';
-
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { NotificationTrigger, TriggerStatus } from '../../data-access/notification-trigger.models';
 
 const NON_WHITESPACE_REGEX = /.*\S.*/;
@@ -31,142 +31,91 @@ interface StatusForm {
 
 /**
  * Accessible confirmation dialog for activating or deactivating a notification trigger (T18, T19).
- * Enforces keyboard trap, Esc dismissal, focus restoration, screen reader announcements,
- * and prevents deactivation of systemRequired triggers.
+ * Built on `GenericModal` (focus in, trap, Esc and focus return come from the kit and
+ * `OverlayFocusDirective`); it asks for an audit reason, so it is not a `GenericConfirmModal`.
+ * Prevents deactivation of systemRequired triggers.
  */
 @Component({
   selector: 'app-trigger-status-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, GenericButton, GenericBadge, GenericCallout],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericTextarea,
+    OverlayFocusDirective,
+  ],
   template: `
-    <div class="modal-backdrop" (click)="onCancel()" aria-hidden="true"></div>
-    <div
-      #dialogElement
-      class="modal-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="status-dialog-title"
-      [attr.aria-describedby]="
-        isBlockedBySystem() ? 'system-blocked-callout' : 'trigger-summary-info'
-      "
+    <generic-modal
+      [open]="true"
+      size="sm"
+      [title]="isDeactivating() ? 'Pausar Disparador' : 'Activar Disparador'"
+      closeLabel="Cerrar diálogo de cambio de estado"
+      [dismissable]="!isSubmitting()"
+      (closed)="onCancel()"
     >
-      <header class="modal-header">
-        <h2 id="status-dialog-title" class="modal-title">
-          {{ isDeactivating() ? 'Pausar Disparador' : 'Activar Disparador' }}
-        </h2>
-        <button
-          type="button"
-          class="close-button"
-          (click)="onCancel()"
-          aria-label="Cerrar diálogo de cambio de estado"
-          [disabled]="isSubmitting()"
-        >
-          &times;
-        </button>
-      </header>
-
-      <div class="modal-body">
-        <div
-          id="trigger-summary-info"
-          class="trigger-summary"
-          role="region"
-          aria-label="Datos del disparador seleccionado"
-        >
+      <div class="dialog-body">
+        <div id="trigger-summary-info" class="trigger-summary">
           <p class="summary-label">Disparador:</p>
           <p class="summary-title">{{ trigger().triggerName }}</p>
           <code class="summary-id">{{ trigger().triggerId }}</code>
         </div>
 
-        <div class="transition-indicator" aria-label="Cambio de estado planeado">
+        <div class="transition-indicator">
           <span class="transition-label">Transición de estado:</span>
-          <div class="transition-flow" aria-live="polite">
-            <generic-badge
-              [tone]="trigger().status === 'ACTIVO' ? 'green' : 'neutral'"
-              appearance="solid"
-              size="sm"
-              [attr.aria-label]="'Estado actual: ' + trigger().status"
-            >
+          <div class="transition-flow">
+            <generic-badge [tone]="statusTone(trigger().status)" size="sm">
               {{ trigger().status }}
             </generic-badge>
             <span class="arrow" aria-hidden="true">&rarr;</span>
-            <generic-badge
-              [tone]="targetStatus() === 'ACTIVO' ? 'green' : 'neutral'"
-              appearance="solid"
-              size="sm"
-              [attr.aria-label]="'Nuevo estado proyectado: ' + targetStatus()"
-            >
+            <generic-badge [tone]="statusTone(targetStatus())" size="sm">
               {{ targetStatus() }}
             </generic-badge>
           </div>
         </div>
 
         @if (isBlockedBySystem()) {
-          <div
+          <generic-callout
             id="system-blocked-callout"
             class="warning-callout"
-            role="alert"
-            aria-live="assertive"
+            tone="danger"
+            [title]="'Operación no permitida'"
           >
-            <generic-callout tone="red" title="Operación no permitida">
-              <p>
-                Este disparador es obligatorio por política del sistema y no puede desactivarse.
-              </p>
-            </generic-callout>
-          </div>
+            Este disparador es obligatorio por política del sistema y no puede desactivarse.
+          </generic-callout>
         }
 
-        <form [formGroup]="form" (ngSubmit)="onConfirm()" id="status-form" class="status-form">
-          <div class="form-field">
-            <label for="statusModificationReason" class="field-label">
-              Motivo del cambio de estado (Auditoría)
-              <span class="required-indicator" aria-hidden="true">*</span>
-            </label>
-            <textarea
-              #reasonInput
-              id="statusModificationReason"
-              formControlName="modificationReason"
-              rows="3"
-              class="field-textarea"
-              [class.input-error]="isReasonInvalid()"
-              [disabled]="isBlockedBySystem() || isSubmitting()"
-              placeholder="Describa el motivo por el cual se activa o desactiva este disparador..."
-              aria-required="true"
-              [attr.aria-invalid]="isReasonInvalid() ? 'true' : 'false'"
-              [attr.aria-describedby]="isReasonInvalid() ? 'status-reason-error' : null"
-            ></textarea>
-            @if (isReasonInvalid()) {
-              <span id="status-reason-error" class="error-message" role="alert" aria-live="polite">
-                El motivo del cambio de estado es obligatorio para auditoría.
-              </span>
-            }
-          </div>
-        </form>
+        <generic-textarea
+          class="reason-field"
+          label="Motivo del cambio de estado (Auditoría)"
+          placeholder="Describa el motivo por el cual se activa o desactiva este disparador..."
+          [required]="true"
+          [rows]="3"
+          [value]="form.controls.modificationReason.value"
+          [disabled]="isBlockedBySystem() || isSubmitting()"
+          [error]="
+            isReasonInvalid() ? 'El motivo del cambio de estado es obligatorio para auditoría.' : ''
+          "
+          (valueChange)="onReasonChange($event)"
+        />
       </div>
 
-      <footer class="modal-footer">
-        <generic-button
-          #cancelButton
-          variant="ghost"
-          size="md"
-          (click)="onCancel()"
-          [disabled]="isSubmitting()"
-          aria-label="Cancelar cambio de estado"
-        >
+      <div footer class="modal-footer">
+        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="onCancel()">
           Cancelar
         </generic-button>
         <generic-button
-          [variant]="isDeactivating() ? 'secondary' : 'primary'"
-          size="md"
-          type="submit"
-          form="status-form"
+          variant="primary"
           [disabled]="isBlockedBySystem() || isSubmitting()"
-          [attr.aria-label]="
+          [ariaLabel]="
             isBlockedBySystem()
               ? 'Acción deshabilitada: disparador obligatorio del sistema'
               : isDeactivating()
                 ? 'Confirmar desactivación del disparador'
                 : 'Confirmar activación del disparador'
           "
+          (click)="onConfirm()"
         >
           @if (isSubmitting()) {
             Procesando...
@@ -174,198 +123,71 @@ interface StatusForm {
             {{ isDeactivating() ? 'Confirmar Desactivación' : 'Confirmar Activación' }}
           }
         </generic-button>
-      </footer>
-    </div>
+      </div>
+    </generic-modal>
   `,
   styles: [
     `
-      .modal-backdrop {
-        position: fixed;
-        inset: 0;
-        background: rgba(17, 24, 39, 0.6);
-        backdrop-filter: blur(2px);
-        z-index: 110;
-      }
-
-      .modal-dialog {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        width: 90%;
-        max-width: 480px;
-        background: var(--tpi-surface, #ffffff);
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-lg);
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        z-index: 111;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .modal-header {
-        padding: 1.25rem 1.5rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-
-      .modal-title {
-        font-size: 1.25rem;
-        font-weight: 700;
-        margin: 0;
-        color: var(--tpi-text, #111827);
-      }
-
-      .close-button {
-        background: none;
-        border: none;
-        font-size: 1.5rem;
-        line-height: 1;
-        cursor: pointer;
-        color: var(--tpi-text-secondary, #6b7280);
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        transition: color 0.15s ease-in-out;
-      }
-
-      .close-button:hover:not(:disabled) {
-        color: var(--tpi-text, #111827);
-      }
-
-      .close-button:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 2px;
-      }
-
-      .modal-body {
-        padding: 1.5rem;
+      .dialog-body {
         display: grid;
-        gap: 1.25rem;
+        gap: var(--space-4);
       }
 
       .trigger-summary {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-        background: var(--tpi-surface-alt);
-        padding: 0.75rem 1rem;
-        border-radius: var(--tpi-radius-md);
-        border: 1px solid var(--tpi-border, #e5e7eb);
+        display: grid;
+        gap: var(--space-1);
       }
 
       .summary-label {
-        font-size: 0.75rem;
+        margin: 0;
+        font-size: var(--fs-micro);
         font-weight: 600;
         text-transform: uppercase;
-        color: var(--tpi-text-secondary, #6b7280);
-        margin: 0;
+        color: var(--tpi-text-secondary);
       }
 
       .summary-title {
-        font-size: 0.9375rem;
-        font-weight: 600;
-        color: var(--tpi-text, #111827);
         margin: 0;
+        font-weight: 600;
+        color: var(--tpi-text);
       }
 
       .summary-id {
-        font-family: monospace;
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary, #4b5563);
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        color: var(--tpi-text-secondary);
       }
 
       .transition-indicator {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        padding: 0.25rem 0;
+        gap: var(--space-2);
       }
 
       .transition-label {
-        font-size: 0.875rem;
+        font-size: var(--fs-small);
         font-weight: 500;
-        color: var(--tpi-text, #374151);
+        color: var(--tpi-text);
       }
 
       .transition-flow {
         display: flex;
         align-items: center;
-        gap: 0.5rem;
+        gap: var(--space-2);
       }
 
       .arrow {
-        color: var(--tpi-text-secondary, #6b7280);
+        color: var(--tpi-text-secondary);
         font-weight: 700;
       }
 
-      .warning-callout {
-        margin-top: 0.25rem;
-      }
-
-      .status-form {
-        display: grid;
-        gap: 1rem;
-      }
-
-      .form-field {
-        display: flex;
-        flex-direction: column;
-        gap: 0.375rem;
-      }
-
-      .field-label {
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: var(--tpi-text, #374151);
-      }
-
-      .required-indicator {
-        color: var(--tpi-danger, #ef4444);
-        margin-left: 0.125rem;
-      }
-
-      .field-textarea {
-        padding: 0.625rem 0.75rem;
-        border: 1px solid var(--tpi-border, #d1d5db);
-        border-radius: var(--tpi-radius-md);
-        background: var(--tpi-surface, #ffffff);
-        color: var(--tpi-text, #111827);
-        font-size: 0.875rem;
-        transition: border-color 0.15s ease-in-out;
-      }
-
-      .field-textarea:focus-visible {
-        outline: 2px solid var(--tpi-primary, #2563eb);
-        outline-offset: 1px;
-        border-color: var(--tpi-primary, #2563eb);
-      }
-
-      .field-textarea:disabled {
-        background: var(--tpi-surface-alt);
-        color: var(--tpi-text-secondary, #6b7280);
-        cursor: not-allowed;
-      }
-
-      .input-error {
-        border-color: var(--tpi-danger, #ef4444);
-      }
-
-      .error-message {
-        font-size: 0.75rem;
-        color: var(--tpi-danger, #ef4444);
-      }
-
       .modal-footer {
-        padding: 1rem 1.5rem;
-        border-top: 1px solid var(--tpi-border, #e5e7eb);
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
-        gap: 0.75rem;
-        background: var(--tpi-surface-alt);
-        border-bottom-left-radius: var(--tpi-radius-lg);
-        border-bottom-right-radius: var(--tpi-radius-lg);
+        gap: var(--space-3);
       }
     `,
   ],
@@ -386,11 +208,7 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   /** Progress indicator for pending network request */
   readonly isSubmitting = signal(false);
 
-  /** Reference to modal dialog container for focus trapping */
-  readonly dialogElement = viewChild<ElementRef<HTMLElement>>('dialogElement');
-
-  /** Reference to textarea for initial focus */
-  readonly reasonInput = viewChild<ElementRef<HTMLTextAreaElement>>('reasonInput');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Target status after transition */
   readonly targetStatus = computed<TriggerStatus>(() => {
@@ -412,66 +230,26 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   });
 
   ngAfterViewInit(): void {
-    // Focus the reason textarea or cancel button if blocked (A11Y-13)
+    // Focus the reason field, or the close button when the change is blocked (A11Y-13). Runs
+    // after the overlay's own initial focus, which would otherwise land on the close button.
     setTimeout(() => {
-      if (this.isBlockedBySystem()) {
-        const dialog = this.dialogElement()?.nativeElement;
-        const closeBtn = dialog?.querySelector<HTMLElement>('.close-button');
-        closeBtn?.focus();
-      } else {
-        this.reasonInput()?.nativeElement.focus();
-      }
+      const target = this.isBlockedBySystem()
+        ? this.host.nativeElement.querySelector<HTMLElement>('generic-modal header button')
+        : this.host.nativeElement.querySelector<HTMLElement>('.reason-field textarea');
+      target?.focus();
     });
   }
 
-  /**
-   * Closes dialog when Escape key is pressed (A11Y-04).
-   */
-  @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: Event): void {
-    if (!this.isSubmitting()) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.onCancel();
-    }
+  /** Badge tone of a trigger status, always next to its text. */
+  statusTone(status: TriggerStatus): Tone {
+    return status === 'ACTIVO' ? 'success' : 'neutral';
   }
 
-  /**
-   * Traps Tab focus inside the active dialog (A11Y-01, A11Y-13).
-   */
-  @HostListener('keydown', ['$event'])
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Tab') {
-      return;
-    }
-
-    const dialog = this.dialogElement()?.nativeElement;
-    if (!dialog) {
-      return;
-    }
-
-    const focusables = dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-
-    if (focusables.length === 0) {
-      return;
-    }
-
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-
-    if (event.shiftKey) {
-      if (document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else {
-      if (document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
+  /** Keeps the audit reason typed in the kit textarea in the form, which owns validation. */
+  onReasonChange(value: string): void {
+    const control = this.form.controls.modificationReason;
+    control.setValue(value);
+    control.markAsDirty();
   }
 
   isReasonInvalid(): boolean {

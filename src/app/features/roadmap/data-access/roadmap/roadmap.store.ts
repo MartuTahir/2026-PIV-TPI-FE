@@ -1,16 +1,29 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  type Observable,
+  type Subscription,
+} from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
+import { roadmapErrorMessage } from './roadmap-error-message';
 import {
   Activity,
   CONTENT_LINK_FAILED,
   CourseOverview,
   CourseSummary,
+  GroupOption,
+  GroupSelection,
   MaterialChoices,
   NewActivity,
   NewSection,
   PrerequisiteMode,
+  RuleGroup,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -20,11 +33,20 @@ import {
   SectionSyncState,
   sortOrderOf,
 } from './roadmap.models';
-import { prerequisitesOf } from '../../domain/unlock-rules';
+import {
+  asFlatRule,
+  combinedRuleOf,
+  replaceElement,
+  ruleLeaves,
+  withoutElement,
+} from '../../domain/rule-tree';
+import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
+import { RoadmapSelection } from './roadmap-selection';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding
@@ -45,6 +67,26 @@ function isNotFound(err: unknown): boolean {
   return statusOf(err) === 404;
 }
 
+/**
+ * Groups to choose from when the backend needs the student to pick one (HU-44, T-33.1): the 400
+ * `group.selection-required` lists them. Its problem+json has no `type` (see `isNotFound`), so the
+ * 400 with a list of groups is what tells it apart. Null for any other error.
+ */
+export function groupChoicesOf(err: unknown): GroupOption[] | null {
+  if (typeof err !== 'object' || err === null || statusOf(err) !== 400) return null;
+  const { availableGroups } = err as { availableGroups?: unknown };
+  if (!Array.isArray(availableGroups)) return null;
+  const groups = availableGroups.filter(
+    (group): group is GroupOption =>
+      typeof group === 'object' &&
+      group !== null &&
+      typeof (group as { id?: unknown }).id === 'string' &&
+      typeof (group as { name?: unknown }).name === 'string',
+  );
+  // No valid group to offer is not "pick a group": the student would be left with an empty picker.
+  return groups.length > 0 ? groups : null;
+}
+
 function statusOf(err: unknown): number | undefined {
   return typeof err === 'object' &&
     err !== null &&
@@ -55,8 +97,37 @@ function statusOf(err: unknown): number | undefined {
 }
 
 /**
- * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
- * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
+ * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_ORDER_INVALID` of the backend: Courses answered the
+ * units with a position the backend rejects. A 400 alone is not enough — request validation or
+ * the gateway also answer 400 — so the sync failure is told apart by this code.
+ */
+const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
+
+/** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
+function codeOf(err: unknown): string | undefined {
+  return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
+    ? err.code
+    : undefined;
+}
+
+/**
+ * The `trace_id` the backend stamps on a rejected request. It is read structurally (like the
+ * status) so the store does not depend on the HTTP adapter, and it is the only handle support
+ * has to correlate a sync failure with the backend logs.
+ */
+function traceIdOf(err: unknown): string | undefined {
+  return typeof err === 'object' &&
+    err !== null &&
+    'traceId' in err &&
+    typeof err.traceId === 'string'
+    ? err.traceId
+    : undefined;
+}
+
+/**
+ * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status and
+ * the backend code are read, for the same reason as `isNotFound`. Nothing was changed in any of
+ * these cases.
  */
 function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
   switch (statusOf(err)) {
@@ -83,6 +154,19 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
         status: 'error',
         message: i18n.t('roadmapStore.syncDown'),
         retryable: true,
+      };
+    // A 400 is the subject being inconsistent only when the backend stamps its own code (Courses
+    // answered the units with an invalid or duplicated position). Any other 400 — request
+    // validation or the gateway — gets a generic message instead of blaming the subject. Neither
+    // is worth a retry: asking again would fail the same way.
+    case 400:
+      return {
+        status: 'error',
+        message:
+          codeOf(err) === SECTION_ORDER_INVALID_CODE
+            ? i18n.t('roadmapStore.syncInconsistent')
+            : i18n.t('roadmapStore.syncRejected'),
+        retryable: false,
       };
     default:
       return {
@@ -131,16 +215,30 @@ export class RoadmapStore {
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
+  private readonly logger = inject(LoggerService);
+  private readonly selection = inject(RoadmapSelection, { optional: true });
 
   /** Real id of the logged-in student, or undefined if no session is active. */
   private get studentId(): string | undefined {
     return this.auth.currentUser()?.id;
   }
 
+  /**
+   * Whether a student reads the roadmap: their screens show the group picker or the error in
+   * place, so the read skips the global error toast (T-33.1). Teachers keep the toast.
+   */
+  private get studentReading(): boolean {
+    // `roles()`, like RoadmapRoleService: it is the session role and the one test sessions provide.
+    return this.auth.roles() === 'student';
+  }
+
   // Course whose roadmap is open. Starts at null, and its roadmap/sections are not
   // loaded until something calls `open()` — see `_hasOpened` below.
   private readonly _courseCohortId = signal<string | null>(null);
   readonly courseCohortId = this._courseCohortId.asReadonly();
+  // Non-primary roadmap the teacher map opened (`?roadmap=<id>`, T-57.3); null is the primary one.
+  private readonly _roadmapId = signal<string | null>(null);
+  readonly roadmapId = this._roadmapId.asReadonly();
   // Gates `progress` so it does not fetch before a screen calls
   // `open()` with the real courseCohortId of its route.
   private readonly _hasOpened = signal(false);
@@ -152,10 +250,25 @@ export class RoadmapStore {
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
   // How the read of the open course ended, so a screen tells "still loading" from "it failed":
   // without it, a failure other than 404 looked the same as a read still in flight.
-  private readonly _roadmapStatus = signal<'idle' | 'loading' | 'ready' | 'missing' | 'error'>(
-    'idle',
-  );
+  // 'group-required': the student is in several groups and has to pick one first (HU-44).
+  private readonly _roadmapStatus = signal<
+    'idle' | 'loading' | 'ready' | 'missing' | 'error' | 'group-required'
+  >('idle');
   readonly roadmapStatus = this._roadmapStatus.asReadonly();
+  // Group the student chose (HU-44, T-33.1); null while the backend picks it or none applies.
+  private readonly _chosenGroupId = signal<string | null>(null);
+  /** Group the student picked in the selector; null while the backend's default applies. */
+  readonly chosenGroupId = this._chosenGroupId.asReadonly();
+  // Latest roadmap request: a newer reload() cancels it and ignores its late answer (T-33.1).
+  private reloadRequest?: Subscription;
+  private reloadSeq = 0;
+  private readonly _groupSelection = signal<GroupSelection | null>(null);
+  /** Groups of the student in the open course; empty when the roadmap is not filtered by group. */
+  readonly availableGroups = computed(() => this._groupSelection()?.availableGroups ?? []);
+  /** Group the roadmap and the progress are read with. */
+  readonly selectedGroupId = computed(
+    () => this._chosenGroupId() ?? this._groupSelection()?.selectedGroupId ?? null,
+  );
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
   // Courses files each unit can link to its content nodes (HU-04, T-04.3), by section id. Only
@@ -177,13 +290,27 @@ export class RoadmapStore {
     studentId: this.studentId,
     tick: this._progressTick(),
     opened: this._hasOpened(),
+    // The same group the roadmap is read with (the chosen one or the backend's), and only once the
+    // roadmap says which one it is: the progress never goes out with a different group (T-33.1).
+    groupId: this.selectedGroupId(),
+    // While the backend still asks for a group, the progress would only answer the same 400.
+    groupKnown: this._roadmapStatus() !== 'loading' && this._roadmapStatus() !== 'group-required',
   }));
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
-      switchMap(({ courseCohortId, studentId, opened }) =>
-        !opened || !studentId || !courseCohortId
+      distinctUntilChanged(
+        (a, b) =>
+          a.courseCohortId === b.courseCohortId &&
+          a.studentId === b.studentId &&
+          a.tick === b.tick &&
+          a.opened === b.opened &&
+          a.groupId === b.groupId &&
+          a.groupKnown === b.groupKnown,
+      ),
+      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) =>
+        !opened || !studentId || !courseCohortId || !groupKnown
           ? of(undefined)
-          : this.port.getProgress(studentId, courseCohortId).pipe(
+          : this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
@@ -197,8 +324,14 @@ export class RoadmapStore {
    * or when it is not available (teachers/admins get 403, so does a student not enrolled yet):
    * the level HUD simply stays hidden instead of crashing the screen.
    */
+  // The level is the cohort's, not the group's: switching groups must not refetch it (T-33.1).
+  private readonly levelQuery = computed(() => ({
+    courseCohortId: this._courseCohortId(),
+    tick: this._progressTick(),
+    opened: this._hasOpened(),
+  }));
   readonly level = toSignal(
-    toObservable(this.progressQuery).pipe(
+    toObservable(this.levelQuery).pipe(
       switchMap(({ courseCohortId, opened }) =>
         !opened || !courseCohortId
           ? of(undefined)
@@ -294,12 +427,22 @@ export class RoadmapStore {
 
   /**
    * Opens the roadmap of another course-cohort; every later read and mutation targets it.
+   * `roadmapId` opens one of its non-primary roadmaps instead (T-57.3); without it, the primary.
    * The previous course's roadmap is cleared right away, so a screen never shows it under the
    * new course while loading, nor if the new course has no roadmap yet.
    */
-  open(courseCohortId: string): void {
+  open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
+    // The chosen group belongs to its course: reopening the same course (the unit page does it)
+    // keeps it, another course starts without one (T-33.1).
+    if (courseCohortId !== this._courseCohortId()) {
+      this._chosenGroupId.set(null);
+      this._groupSelection.set(null);
+    }
     this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    // Always overwritten, so a roadmap picked before never leaks into another course or page.
+    this.selection?.select(courseCohortId, roadmapId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
     this._roadmapStatus.set('loading');
@@ -331,6 +474,9 @@ export class RoadmapStore {
     if (this._sectionSync().status === 'syncing') return;
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
+    // The sync mirrors Courses into the primary roadmap and answers it: it would replace a
+    // non-primary roadmap open on the map (T-57.3).
+    if (this._roadmapId()) return;
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
@@ -347,6 +493,14 @@ export class RoadmapStore {
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
+        const traceId = traceIdOf(err);
+        if (traceId) {
+          this.logger.error('Courses unit sync was rejected with a trace id', {
+            courseCohortId,
+            status: statusOf(err),
+            traceId,
+          });
+        }
         this._sectionSync.set(
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );
@@ -403,20 +557,51 @@ export class RoadmapStore {
   reload(): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port.getRoadmap(courseCohortId).subscribe({
+    // Only the latest request counts: switching groups (or courses) quickly cancels the previous
+    // one, so an answer for group A arriving after B was chosen never paints A's units (T-33.1).
+    // A late answer for another course or for another picked roadmap is ignored too (T-57.3).
+    this.reloadRequest?.unsubscribe();
+    const request = ++this.reloadSeq;
+    const roadmapId = this._roadmapId();
+    const stale = (): boolean =>
+      request !== this.reloadSeq ||
+      this.courseCohortId() !== courseCohortId ||
+      this._roadmapId() !== roadmapId;
+    const groupId = this._chosenGroupId() ?? undefined;
+    const options = this.studentReading ? { quiet: true } : undefined;
+    this.reloadRequest = this.port.getRoadmap(courseCohortId, groupId, options).subscribe({
       next: r => {
-        if (this.courseCohortId() !== courseCohortId) return;
+        if (stale()) return;
+        this._groupSelection.set(r.groupSelection ?? null);
         this._roadmap.set(r);
         this._roadmapMissing.set(false);
         this._roadmapStatus.set('ready');
       },
       error: (err: unknown) => {
-        if (this.courseCohortId() !== courseCohortId) return;
+        if (stale()) return;
         this._roadmap.set(null);
+        const choices = groupChoicesOf(err);
+        if (choices) {
+          this._groupSelection.set({ availableGroups: choices, selectedGroupId: null });
+          this._roadmapMissing.set(false);
+          this._roadmapStatus.set('group-required');
+          return;
+        }
         this._roadmapMissing.set(isNotFound(err));
         this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
       },
     });
+  }
+
+  /**
+   * Reads the roadmap and the progress with another group of the student (HU-44, T-33.1). The
+   * XP is the cohort's, so it stays; the units are the ones open for that group.
+   */
+  selectGroup(groupId: string): void {
+    if (!groupId || groupId === this.selectedGroupId()) return;
+    this._chosenGroupId.set(groupId);
+    this._roadmapStatus.set('loading');
+    this.reload();
   }
 
   /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
@@ -575,7 +760,10 @@ export class RoadmapStore {
     onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const total = activities.length;
     // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
@@ -616,7 +804,20 @@ export class RoadmapStore {
           if (previousId) {
             rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
-          if (nextId) {
+          const nextCombined = nextActivity && combinedRuleOf(nextActivity);
+          if (nextId && nextCombined) {
+            // A rule with groups is never flattened: the new node takes the place of the previous
+            // one inside it, and a rule that did not name the previous one stays as it is.
+            if (previousId && ruleLeaves(nextCombined).includes(previousId)) {
+              rules.push(
+                this.port.updateRuleTree(
+                  courseCohortId,
+                  nextId,
+                  replaceElement(nextCombined, previousId, created.id),
+                ),
+              );
+            }
+          } else if (nextId) {
             const nextPrereqs =
               previousId && nextCurrentPrereqs.includes(previousId)
                 ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
@@ -692,13 +893,22 @@ export class RoadmapStore {
     });
   }
 
-  moveActivity(sectionId: string, activityId: string, direction: 'up' | 'down'): void {
+  moveActivity(
+    sectionId: string,
+    activityId: string,
+    direction: 'up' | 'down',
+    onOk: () => void = noop,
+    onError: () => void = noop,
+  ): void {
     // One step is the same as dropping the node next to its neighbor.
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
     const neighbor = from < 0 ? undefined : activities[direction === 'up' ? from - 1 : from + 1];
-    if (!neighbor) return;
-    this.moveActivityTo(sectionId, activityId, neighbor.id, direction === 'up');
+    if (!neighbor) {
+      onError();
+      return;
+    }
+    this.moveActivityTo(sectionId, activityId, neighbor.id, direction === 'up', onOk, onError);
   }
 
   /**
@@ -711,21 +921,79 @@ export class RoadmapStore {
     activityId: string,
     targetActivityId: string,
     before: boolean,
+    onOk: () => void = noop,
+    onError: () => void = noop,
   ): void {
     const activities = this.sectionById(sectionId)?.activities ?? [];
     const from = activities.findIndex(activity => activity.id === activityId);
     const to = activities.findIndex(activity => activity.id === targetActivityId);
     const courseCohortId = this.courseCohortId();
-    if (from < 0 || to < 0 || from === to || !courseCohortId) return;
+    if (from < 0 || to < 0 || from === to || !courseCohortId) {
+      onError();
+      return;
+    }
+    // A rule can only look backwards: the edges this move leaves pointing forward are unlinked after
+    // the order is saved, in one batch with a single reload and a single toast.
+    const broken = prerequisitesBrokenByMove(
+      activities,
+      this.connections(),
+      activityId,
+      targetActivityId,
+      before,
+    );
+    const count = [...broken.values()].reduce((sum, origins) => sum + origins.length, 0);
     this.port
       .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
+      .pipe(
+        switchMap(() => {
+          const unlinks: Observable<unknown>[] = [];
+          for (const [nodeId, origins] of broken) {
+            const node = activities.find(activity => activity.id === nodeId);
+            if (!node) continue;
+            const grouped = combinedRuleOf(node);
+            if (grouped) {
+              const rule = origins.reduce((pruned, id) => withoutElement(pruned, id), grouped);
+              // A tree left flat (or empty) goes back to the flat body, as `saveRules` does.
+              const flat = asFlatRule(rule);
+              unlinks.push(
+                flat
+                  ? this.port.updateRules(courseCohortId, nodeId, flat.mode, flat.prerequisiteIds)
+                  : this.port.updateRuleTree(courseCohortId, nodeId, rule),
+              );
+            } else {
+              const remaining = prerequisitesOf(this.connections(), nodeId).filter(
+                id => !origins.includes(id),
+              );
+              unlinks.push(
+                this.port.updateRules(courseCohortId, nodeId, prerequisiteModeOf(node), remaining),
+              );
+            }
+          }
+          return unlinks.length
+            ? forkJoin(unlinks).pipe(
+                map(() => true),
+                catchError(() => of(false)),
+              )
+            : of(true);
+        }),
+      )
       .subscribe({
-        next: () => {
+        next: pruned => {
           this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+          if (!pruned) this.feedback.error(this.i18n.t('roadmapStore.unlinkAfterMoveFailed'));
+          else if (count > 0) {
+            const key =
+              count === 1
+                ? 'roadmapStore.orderSavedUnlinked.one'
+                : 'roadmapStore.orderSavedUnlinked.many';
+            this.feedback.ok(this.i18n.t(key, { count }));
+          } else this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+          onOk();
         },
-        error: err =>
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
+        error: err => {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
+          onError();
+        },
       });
   }
 
@@ -754,16 +1022,24 @@ export class RoadmapStore {
     });
   }
 
-  addConnection(nodeOriginId: string, nodeDestinationId: string): void {
+  addConnection(
+    nodeOriginId: string,
+    nodeDestinationId: string,
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+  ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.addConnection(courseCohortId, nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.connectionAdded'));
+        onOk?.();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionAddFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionAddFailed')));
+        onError?.(err);
+      },
     });
   }
 
@@ -807,6 +1083,42 @@ export class RoadmapStore {
   }
 
   /**
+   * Saves a rule with groups (HU-59, `A y (B o C)`). Same feedback as {@link updateRules}; a flat
+   * rule goes through `updateRules` instead, so the flat body the backend already knows is kept.
+   */
+  updateRuleTree(
+    nodeId: string,
+    rule: RuleGroup,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateRuleTree(courseCohortId, nodeId, rule).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.rulesSaved'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
+        onError(err);
+      },
+    });
+  }
+
+  /** Saves what the rules editor produced: the tree when it has groups, the flat rule otherwise. */
+  saveRules(
+    nodeId: string,
+    choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    if (choice.rule) this.updateRuleTree(nodeId, choice.rule, onOk, onError);
+    else this.updateRules(nodeId, choice.mode, choice.prerequisiteIds, onOk, onError);
+  }
+
+  /**
    * Replaces the rules of a unit: the units the student has to complete (every mandatory node
    * passed) before entering it. Reloads the roadmap on success; on error the editor stays open.
    */
@@ -819,19 +1131,60 @@ export class RoadmapStore {
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port
-      .updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds)
-      .subscribe({
-        next: () => {
-          this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
-          onOk();
-        },
-        error: err => {
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
-          onError(err);
-        },
-      });
+    this.finishUnitRules(
+      this.port.updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds),
+      onOk,
+      onError,
+    );
+  }
+
+  /**
+   * Saves a unit rule that a flat one cannot say (HU-58): units plus a minimum XP. Same feedback as
+   * {@link updateSectionRules}.
+   */
+  updateSectionRuleTree(
+    sectionId: string,
+    rule: RuleGroup,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.finishUnitRules(
+      this.port.updateSectionRuleTree(courseCohortId, sectionId, rule),
+      onOk,
+      onError,
+    );
+  }
+
+  /** Saves what the rules editor produced for a unit: the tree with a minimum XP, the flat rule otherwise. */
+  saveUnitRules(
+    sectionId: string,
+    choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError);
+    else this.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, onOk, onError);
+  }
+
+  /** Reloads and tells the teacher when a unit rule was saved, or why it was not. */
+  private finishUnitRules(
+    request: Observable<void>,
+    onOk: () => void,
+    onError: (err: unknown) => void,
+  ): void {
+    request.subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.unitRulesSaved'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+        onError(err);
+      },
+    });
   }
 
   /**
@@ -931,7 +1284,8 @@ export class RoadmapStore {
     );
   }
 
+  /** Message for a failed request: never the adapter's technical text (see `roadmapErrorMessage`). */
   private message(err: unknown, fallback: string): string {
-    return err instanceof Error && err.message ? err.message : fallback;
+    return roadmapErrorMessage(err, fallback, this.i18n);
   }
 }

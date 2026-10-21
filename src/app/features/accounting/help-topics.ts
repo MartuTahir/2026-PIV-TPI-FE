@@ -1,0 +1,48 @@
+import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
+
+/**
+ * Help of each concept of the economy screens (wallet and inventory). The texts live in the
+ * `accounting.help.*` dictionaries; XP has no help because Accounting does not handle it. The
+ * evidence behind each text is in `help-sources.ts`, which only the spec reads, so it does not
+ * travel in the bundle.
+ */
+export const ACCOUNTING_HELP_TOPICS: Readonly<
+  Record<'coins' | 'lives' | 'movements' | 'items', HelpTopic>
+> = {
+  coins: {
+    id: 'coins',
+    titleKey: 'accounting.help.coins.title',
+    stepKeys: [
+      'accounting.help.coins.step1',
+      'accounting.help.coins.step2',
+      'accounting.help.coins.step3',
+    ],
+  },
+  lives: {
+    id: 'lives',
+    titleKey: 'accounting.help.lives.title',
+    stepKeys: [
+      'accounting.help.lives.step1',
+      'accounting.help.lives.step2',
+      'accounting.help.lives.step3',
+    ],
+  },
+  movements: {
+    id: 'movements',
+    titleKey: 'accounting.help.movements.title',
+    stepKeys: [
+      'accounting.help.movements.step1',
+      'accounting.help.movements.step2',
+      'accounting.help.movements.step3',
+    ],
+  },
+  items: {
+    id: 'items',
+    titleKey: 'accounting.help.items.title',
+    stepKeys: [
+      'accounting.help.items.step1',
+      'accounting.help.items.step2',
+      'accounting.help.items.step3',
+    ],
+  },
+};

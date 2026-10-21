@@ -10,6 +10,11 @@ export interface CreateCohortGroupRequest {
   name: string;
 }
 
+/** Payload used to update a cohort group name. */
+export interface UpdateCohortGroupRequest {
+  name: string;
+}
+
 /** Payload used to add or move one participant to a group. */
 export interface AssignParticipantGroupRequest {
   cohortGroupId: string;
@@ -84,4 +89,11 @@ export function participantBelongsToGroup(
   groupId: string,
 ): boolean {
   return participant.groups?.some(group => group.id === groupId) ?? false;
+}
+
+/** Whether a participant is enrolled and in an active status. */
+export function isParticipantActive(participant: CohortParticipant): boolean {
+  if (!participant.id) return false;
+  const norm = (participant.status ?? '').trim().toUpperCase();
+  return norm === 'ACTIVE' || norm === 'VALIDATED' || norm === 'CONFIRMED' || norm === 'ENROLLED';
 }

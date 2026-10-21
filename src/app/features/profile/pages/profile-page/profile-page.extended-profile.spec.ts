@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -15,6 +16,7 @@ import {
   UpdateProfileDetailsRequest,
 } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
+import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfilePageComponent } from './profile-page.component';
@@ -106,6 +108,22 @@ describe('ProfilePageComponent (extended profile)', () => {
         },
         { provide: AuthService, useValue: { logout: (): Observable<void> => of(undefined) } },
         { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: PersonalPreferencesService,
+          useValue: {
+            createPreferencesResource: () => ({
+              value: () => ({
+                telegram_linked: false,
+                discord_linked: false,
+                telegram_categories: [],
+                discord_categories: [],
+              }),
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+            getPreferences: () => of({}),
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(ProfilePageComponent);
@@ -182,12 +200,18 @@ describe('ProfilePageComponent (extended profile)', () => {
       fixture.detectChanges();
     }
 
+    /** The tab that names the panel through aria-labelledby, after checking it controls it. */
+    function tabNamingPanel(root: HTMLElement): Element | null {
+      const panel = root.querySelector('[role="tabpanel"]');
+      const tab = root.querySelector(`[id="${panel?.getAttribute('aria-labelledby')}"]`);
+      expect(tab?.getAttribute('aria-controls')).toBe(panel?.id);
+      return tab;
+    }
+
     it('starts on the account tab', () => {
       const root = setUp();
 
-      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
-        'Mi cuenta y cursada',
-      );
+      expect(tabNamingPanel(root)?.textContent?.trim()).toBe('Mi cuenta y cursada');
       expect(root.textContent).toContain('Datos del perfil');
     });
 
@@ -196,9 +220,7 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       openTab(root, 'Apariencia y color');
 
-      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
-        'Apariencia y color',
-      );
+      expect(tabNamingPanel(root)?.textContent?.trim()).toBe('Apariencia y color');
       expect(root.querySelector('app-language-switcher')).not.toBeNull();
       expect(root.textContent).not.toContain('Datos del perfil');
     });
@@ -209,6 +231,8 @@ describe('ProfilePageComponent (extended profile)', () => {
       openTab(root, 'Seguridad y sesión');
 
       expect(root.textContent).toContain('Cambiar contraseña');
+      expect(root.textContent).not.toContain('Gestioná la contraseña de tu cuenta institucional.');
+      expect(root.querySelector('.security-row.compact app-help-hint')).not.toBeNull();
       expect(root.textContent).toContain('Cerrar sesión');
       expect(root.textContent).not.toContain('Datos del perfil');
     });

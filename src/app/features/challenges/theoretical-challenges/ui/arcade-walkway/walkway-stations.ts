@@ -205,9 +205,10 @@ const doorSpots = (question: StudentQuestion, words: BooleanWords): DoorSpot[] |
 };
 
 /**
- * The bridge of a `MISSING_WORD` question: first the planks, gap by gap, lying
- * on the floor before the drop; then the holes, one per gap, side by side over
- * it. Only when the text has one marker per gap and the bridge stays short.
+ * The bridges of a `MISSING_WORD` question, one short bridge per gap: the planks of the gap
+ * lie on the floor, then comes its hole over its own drop, then the planks of the next gap.
+ * Each bridge takes one answer, so the student follows the sentence gap by gap. Only when
+ * the text has one marker per gap and the bridges stay short.
  * @param question the question
  * @returns its planks and holes, or null when it keeps the dialog
  */
@@ -229,16 +230,15 @@ const bridgeSpots = (question: StudentQuestion): Spot[] | null => {
   if (!fits) {
     return null;
   }
-  const planks = (options as unknown[][]).flatMap((words, gap) =>
-    words.map((word, option): PlankSpot => ({
+  return (options as unknown[][]).flatMap((words, gap): Spot[] => [
+    ...words.map((word, option): PlankSpot => ({
       kind: 'plank',
       gap,
       option,
       label: String(word),
     })),
-  );
-  const holes = gaps.map((_, gap): HoleSpot => ({ kind: 'hole', gap }));
-  return [...planks, ...holes];
+    { kind: 'hole', gap } satisfies HoleSpot,
+  ]);
 };
 
 /** The types a calculator answers: a `NUMERIC` and the two calculated kinds with one value. */
@@ -246,20 +246,20 @@ const CALCULATOR_TYPES: readonly string[] = ['NUMERIC', 'CALCULATED', 'CALCULATE
 
 /**
  * The machine of a `SHORT_ANSWER` (a typewriter), of a `NUMERIC` or calculated one (a
- * calculator) or of an `OPEN_ANSWER` (a lectern): one piece of furniture after the character,
- * to use with E.
+ * calculator) or of an `OPEN_ANSWER` (a lectern). It has no spot on the walkway: E on the
+ * character opens the machine in front of the scene, so there is no furniture to walk to.
  * @param question the question
  * @returns its station, or null when it is another type
  */
 const machineStation = (question: StudentQuestion): Station | null => {
   if (question.type === 'SHORT_ANSWER') {
-    return { mechanic: 'TYPEWRITER', spots: [{ kind: 'typewriter' }] };
+    return { mechanic: 'TYPEWRITER', spots: [] };
   }
   if (CALCULATOR_TYPES.includes(question.type)) {
-    return { mechanic: 'CALCULATOR', spots: [{ kind: 'calculator' }] };
+    return { mechanic: 'CALCULATOR', spots: [] };
   }
   if (question.type === 'OPEN_ANSWER') {
-    return { mechanic: 'LECTERN', spots: [{ kind: 'lectern' }] };
+    return { mechanic: 'LECTERN', spots: [] };
   }
   return null;
 };

@@ -41,7 +41,7 @@
     </div>
   } @else {
     @if (failure(); as error) {
-      <generic-callout tone="danger" title="No se pudo cargar la auditoría">
+      <generic-callout tone="danger" [title]="'No se pudo cargar la auditoría'">
         <p>{{ error.message }}</p>
         @if (error.detail) {
           <p class="detail">{{ error.detail }}</p>
@@ -52,37 +52,41 @@
       </generic-callout>
     } @else {
       @if (exportNotice(); as notice) {
-        <generic-callout tone="warning" title="Exportación parcial">
+        <generic-callout tone="warning" [title]="'Exportación parcial'">
           <p>{{ notice }}</p>
         </generic-callout>
       }
       @if (exportFailure(); as error) {
-        <generic-callout tone="danger" title="No se pudo exportar la auditoría">
+        <generic-callout tone="danger" [title]="'No se pudo exportar la auditoría'">
           <p>{{ error.message }}</p>
           @if (error.detail) {
             <p class="detail">{{ error.detail }}</p>
           }
         </generic-callout>
       }
-      <app-admin-audit-table [entries]="entries()" />
-      <!-- Summary left, page numbers centred: one row under the table, as on the users list.
-           The kit's own summary is blanked so it is not said twice. -->
-      <div class="pager-row">
-        <p class="pager-summary" aria-live="polite">{{ rangeLabel() }}</p>
-        @if (entries().length > 0) {
+      <app-admin-audit-table
+        [entries]="entries()"
+        [names]="personNames()"
+        [resolving]="userLookup.pending()"
+      />
+      <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
+      <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
+           summary left and the page numbers centred in one row, and stacks them only when its own
+           box is narrow. The summary is the page's own, since the backend may not send a total. -->
+      @if (pagerTotal() > pageSize) {
+        <div class="pager-row">
           <generic-pagination
-            class="pager"
             noun="registros"
-            summaryText=" "
             navLabel="Paginación de la auditoría"
+            [summaryText]="rangeLabel()"
             [page]="pageIndex()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"
             [total]="pagerTotal()"
             (pageChange)="goToPage($event)"
           />
-        }
-      </div>
+        </div>
+      }
     }
   }
 </section>

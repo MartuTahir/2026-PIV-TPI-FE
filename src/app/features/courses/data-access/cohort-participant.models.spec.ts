@@ -126,9 +126,9 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(roleBadge('PROFESSOR')).toEqual({ tone: 'cyan', label: 'Profesor' });
       expect(roleBadge('PROFESSOR_READ_ONLY')).toEqual({
         tone: 'cyan',
-        label: 'Profesor (Lectura)',
+        label: 'Profesor de solo lectura',
       });
-      expect(roleBadge('GESTOR')).toEqual({ tone: 'magenta', label: 'Gestor' });
+      expect(roleBadge('GESTOR')).toEqual({ tone: 'cyan', label: 'Gestor' });
       expect(roleBadge('STUDENT')).toEqual({ tone: 'neutral', label: 'Estudiante' });
     });
   });

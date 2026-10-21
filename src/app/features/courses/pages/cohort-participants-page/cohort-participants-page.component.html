@@ -26,10 +26,59 @@
   @if (activeViewTab() === 'participants') {
     <header class="page-header">
       <div class="title-group">
-        <h1 class="page-title">{{ 'courses.participants.title' | t }}</h1>
+        <div class="title-row">
+          <h2 class="page-title">{{ 'courses.participants.title' | t }}</h2>
+          <app-help-hint [topic]="help.participants" />
+        </div>
         <p class="page-subtitle">{{ 'courses.participants.subtitle' | t }}</p>
       </div>
     </header>
+
+    @if (invitationCode() && !isStudent()) {
+      <section
+        class="invitation-section"
+        [attr.aria-label]="'courses.participants.invitationSectionAria' | t"
+      >
+        <div class="invitation-heading">
+          <div class="invitation-heading-text">
+            <div class="title-row">
+              <h2 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h2>
+              <app-help-hint [topic]="help.invitationCode" />
+            </div>
+            <p class="invitation-hint">{{ 'courses.card.invitationHint' | t }}</p>
+          </div>
+          @if (canWrite()) {
+            <div class="invitation-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isRegeneratingCode() || isSavingCode()"
+                (click)="regenerateInvitationCode()"
+              >
+                {{
+                  (isRegeneratingCode()
+                    ? 'courses.header.regenerating'
+                    : 'courses.header.regenerate'
+                  ) | t
+                }}
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isRegeneratingCode() || isSavingCode()"
+                (click)="openCodeModal()"
+              >
+                {{ 'courses.header.customize' | t }}
+              </generic-button>
+            </div>
+          }
+        </div>
+        <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
+        @if (regenerateCodeError()) {
+          <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
+        }
+      </section>
+    }
     <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
       <div class="toolbar-primary-row">
         <generic-search-field
@@ -112,14 +161,8 @@
       <generic-callout tone="danger">
         <div class="alert-row">
           <span>{{ actionError() }}</span>
-          <generic-button
-            variant="quiet"
-            size="sm"
-            iconOnly
-            [ariaLabel]="'courses.common.close' | t"
-            (click)="dismissActionError()"
-          >
-            <generic-icon name="close" [size]="14" label="" />
+          <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
+            {{ 'common.actions.close' | t }}
           </generic-button>
         </div>
       </generic-callout>
@@ -141,6 +184,8 @@
         [pageSize]="pageSize()"
         [totalPages]="totalPages()"
         [total]="totalElements()"
+        [sortKey]="sortKey()"
+        [sortDir]="sortDir()"
         [canEdit]="canWrite()"
         [emptyTitle]="
           hasActiveFilters()
@@ -152,6 +197,7 @@
             ? 'courses.participants.noMatchesDescription'
             : 'courses.participants.emptyDescription'
         "
+        (sortChange)="onSortChange($event)"
         (pageChange)="onPageChange($event)"
         (changeRole)="onDirectRoleChange($event)"
         (toggleGroup)="onToggleParticipantGroup($event)"
@@ -250,6 +296,16 @@
       [open]="isSummaryOpen()"
       (openChange)="isSummaryOpen.set($event)"
       (closed)="closeSummary()"
+    />
+  }
+
+  @if (isCodeModalOpen()) {
+    <app-invitation-code-modal
+      [currentCode]="invitationCode()"
+      [submitting]="isSavingCode()"
+      [requestError]="saveCodeError()"
+      (cancelled)="closeCodeModal()"
+      (submitted)="saveInvitationCode($event)"
     />
   }
 </div>

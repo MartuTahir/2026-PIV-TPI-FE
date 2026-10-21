@@ -1,27 +1,35 @@
-import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
+
+import { TimelineItem } from '../../evidence-panel.models';
+import { EVIDENCE_MAX_LIMIT } from '../../evidence-panel.service';
+import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 
-/**
- * Pagination of the teacher evidence timeline (#6578): pages must append without
- * duplicating or dropping items, stop when the backend returns a null cursor,
- * never fire concurrent requests, survive a failed page, and discard a stale
- * response after a filter change.
- */
-describe('EvidencePanelPageComponent pagination', () => {
-  const summary = {
-    attemptId: 'intento-1',
+/** Real HTTP wiring: hydrate all metadata once, filter locally, read payloads lazily. */
+describe('EvidencePanelPageComponent metadata hydration', () => {
+  let http: HttpTestingController;
+  let fixture: ComponentFixture<EvidencePanelPageComponent>;
+  let component: EvidencePanelPageComponent;
+  let stubbedScrollTo = false;
+
+  const summary = (attemptId = 'attempt-1'): object => ({
+    attemptId,
     sessions: [
       {
         sessionId: 's-1',
         state: 'ENDED',
         startedAt: '2026-01-01T00:00:00Z',
-        endedAt: null,
+        endedAt: '2026-01-01T01:00:00Z',
         chainVerdict: 'OK',
       },
     ],
@@ -29,320 +37,370 @@ describe('EvidencePanelPageComponent pagination', () => {
     gaps: [],
     flags: [],
     capturers: [],
-    confidenceCounts: { ATTESTED: 2, CORROBORATED: 0, CLIENT_REPORTED: 1 },
     anchors: [],
-  };
-
-  /** A timeline page response, with one item per id. */
-  const page = (eventIds: readonly string[], nextCursor: string | null): unknown => ({
-    items: eventIds.map((eventId, index) => ({
-      eventId,
-      sessionId: 's-1',
-      type: 'FILE_CHANGED',
-      serverTs: `2026-01-01T00:0${index}:00Z`,
-      clientTs: null,
-      confidence: 'ATTESTED',
-      confidenceExplanation: 'observed',
-      confidenceReferences: [],
-      source: 'SERVER',
-      summary: `evento ${eventId}`,
-      payloadAvailable: false,
-      payloadErased: false,
-      flagCodes: [],
-    })),
-    nextCursor,
+    confidenceCounts: { ATTESTED: 1, CORROBORATED: 0, CLIENT_REPORTED: 0 },
   });
-
-  // The real service exposes its read state as getters over the resource's
-  // signals; backing the stub with signals keeps the component's effects
-  // reactive when a test flips a value after the first detection.
-  const summaryValue = signal<unknown>(undefined);
-  const summaryError = signal<unknown>(undefined);
-  const timelinePageValue = signal<unknown>(undefined);
-  const timelinePageError = signal<unknown>(undefined);
-  const payloadValue = signal<unknown>(undefined);
-  const payloadError = signal<unknown>(undefined);
-  const auditValue = signal<unknown>(undefined);
-  const auditError = signal<unknown>(undefined);
-
-  const serviceStub = {
-    get summaryValue(): unknown {
-      return summaryValue();
-    },
-    set summaryValue(value: unknown) {
-      summaryValue.set(value);
-    },
-    get summaryError(): unknown {
-      return summaryError();
-    },
-    set summaryError(value: unknown) {
-      summaryError.set(value);
-    },
-    get timelinePageValue(): unknown {
-      return timelinePageValue();
-    },
-    set timelinePageValue(value: unknown) {
-      timelinePageValue.set(value);
-    },
-    get timelinePageError(): unknown {
-      return timelinePageError();
-    },
-    set timelinePageError(value: unknown) {
-      timelinePageError.set(value);
-    },
-    get payloadValue(): unknown {
-      return payloadValue();
-    },
-    set payloadValue(value: unknown) {
-      payloadValue.set(value);
-    },
-    get payloadError(): unknown {
-      return payloadError();
-    },
-    set payloadError(value: unknown) {
-      payloadError.set(value);
-    },
-    get auditValue(): unknown {
-      return auditValue();
-    },
-    set auditValue(value: unknown) {
-      auditValue.set(value);
-    },
-    get auditError(): unknown {
-      return auditError();
-    },
-    set auditError(value: unknown) {
-      auditError.set(value);
-    },
-    select: vi.fn(),
-    reload: vi.fn(),
-    setTimelineQuery: vi.fn(),
-    clearTimelineQuery: vi.fn(),
-    selectDetailEvent: vi.fn(),
-    clearDetailEvent: vi.fn(),
-    reloadDetail: vi.fn(),
+  const item = (
+    eventId: string,
+    type = 'FILE_CHANGED',
+    serverTs = '2026-01-01T00:10:00Z',
+  ): TimelineItem => ({
+    eventId,
+    sessionId: 's-1',
+    type,
+    serverTs,
+    clientTs: null,
+    confidence: 'ATTESTED',
+    confidenceExplanation: '',
+    confidenceReferences: [],
+    source: 'AGENT',
+    summary: '',
+    payloadAvailable: true,
+    payloadErased: false,
+    flagCodes: [],
+  });
+  const ids = (): string[] => component.items().map(row => row.eventId);
+  const settle = async (): Promise<void> => {
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+    TestBed.tick();
   };
-
-  let fixture: ComponentFixture<EvidencePanelPageComponent>;
-  let component: EvidencePanelPageComponent;
-
-  const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
-  const ids = (): string[] => component.items().map(i => i.eventId);
+  const timelineRequest = (): TestRequest =>
+    http.expectOne(req => req.url.endsWith('/evidence/timeline'));
+  const flushPage = async (
+    items: readonly TimelineItem[],
+    nextCursor: string | null = null,
+  ): Promise<void> => {
+    timelineRequest().flush({ items, nextCursor });
+    await settle();
+  };
+  const open = async (): Promise<void> => {
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summary());
+    await settle();
+  };
+  const focusHeading = (): HTMLElement => {
+    const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '#evidence-timeline-title',
+    )!;
+    title.scrollIntoView = vi.fn();
+    return title;
+  };
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    serviceStub.summaryValue = undefined;
-    serviceStub.summaryError = undefined;
-    serviceStub.timelinePageValue = undefined;
-    serviceStub.timelinePageError = undefined;
+    // jsdom does not implement Element.prototype.scrollTo, which the CDK
+    // virtual-scroll viewport calls when the container reveals a row.
+    if (!('scrollTo' in Element.prototype)) {
+      Object.defineProperty(Element.prototype, 'scrollTo', {
+        value: () => undefined,
+        configurable: true,
+        writable: true,
+      });
+      stubbedScrollTo = true;
+    }
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
-      providers: [{ provide: EvidencePanelService, useValue: serviceStub }, provideSpanishI18n()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        { provide: EVIDENCE_TELEMETRY_CONFIG, useValue: { enabled: false } },
+      ],
     });
+    http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('intentoId', 'intento-1');
-    serviceStub.summaryValue = summary;
+    fixture.componentRef.setInput('intentoId', 'attempt-1');
+  });
+  afterEach(() => {
+    try {
+      fixture.destroy();
+      http.verify();
+    } finally {
+      if (stubbedScrollTo) Reflect.deleteProperty(Element.prototype, 'scrollTo');
+      TestBed.resetTestingModule();
+    }
   });
 
-  it('loads the first page on detectChanges and accumulates completed pages', () => {
-    fixture.detectChanges();
-    expect(ids()).toEqual([]);
-
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-
-    expect(ids()).toEqual(['evt-1']);
-    expect(component.loading()).toBe(false);
-    expect(component.hasMore()).toBe(true);
-
-    serviceStub.timelinePageValue = undefined;
-    component.loadNextPage();
-    serviceStub.timelinePageValue = page(['evt-2'], null);
-    fixture.detectChanges();
-
-    expect(ids()).toEqual(['evt-1', 'evt-2']);
-    expect(component.hasMore()).toBe(false);
-  });
-
-  it('appends pages without duplicating or dropping items', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1', 'evt-2'], 'c1');
-    fixture.detectChanges();
-
-    serviceStub.timelinePageValue = undefined;
-    component.loadNextPage();
-    serviceStub.timelinePageValue = page(['evt-3', 'evt-4'], null);
-    fixture.detectChanges();
-
-    expect(ids()).toEqual(['evt-1', 'evt-2', 'evt-3', 'evt-4']);
-  });
-
-  it('asks the backend with the cursor of the previous page', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-
-    serviceStub.timelinePageValue = undefined;
-    component.loadNextPage();
-
-    const lastQuery = serviceStub.setTimelineQuery.mock.calls.at(-1);
-    expect(lastQuery?.[0]).toEqual({
-      cursor: 'c1',
-      limit: EVIDENCE_DEFAULT_LIMIT,
-      type: null,
-      confidence: null,
-    });
-  });
-
-  it('stops asking once the backend returns a null cursor', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = undefined;
-    component.loadNextPage();
-    serviceStub.timelinePageValue = page(['evt-2'], null);
-    fixture.detectChanges();
-    const calls = serviceStub.setTimelineQuery.mock.calls.length;
-
+  it('loads each metadata page once and deduplicates overlapping pages without eager payloads', async () => {
+    await open();
+    // Two local reveals while the first metadata page is in flight must leave
+    // exactly one cursor request, capped at the backend's maximum page size.
     component.loadNextPage();
     component.loadNextPage();
-
-    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(calls);
-    expect(ids()).toEqual(['evt-1', 'evt-2']);
-    expect(component.hasMore()).toBe(false);
-  });
-
-  it('never fires a concurrent page request while one is in flight', () => {
-    fixture.detectChanges();
-    const calls = serviceStub.setTimelineQuery.mock.calls.length;
-
-    component.loadNextPage();
-    component.loadNextPage();
-
-    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(calls);
-
-    // The in-flight page still applies.
-    serviceStub.timelinePageValue = page(['evt-1'], null);
-    fixture.detectChanges();
-    expect(ids()).toEqual(['evt-1']);
-  });
-
-  it('keeps loaded items and offers a retry after a failed page', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-
-    serviceStub.timelinePageValue = undefined;
-    component.loadNextPage();
-    serviceStub.timelinePageError = {
-      slug: 'service-unavailable',
-      problem: { status: 503, type: 'https://tpi.utn.frc/errors/service-unavailable' },
-    };
-    fixture.detectChanges();
-
-    expect(component.pageFailed()).toBe(true);
-    expect(component.loading()).toBe(false);
-    expect(ids()).toEqual(['evt-1']);
-
-    serviceStub.timelinePageError = undefined;
-    component.loadNextPage();
-    expect(component.pageFailed()).toBe(false);
+    const first = http.match(req => req.url.endsWith('/evidence/timeline'));
+    expect(first.length).toBe(1);
+    expect(first[0].request.params.get('limit')).toBe(String(EVIDENCE_MAX_LIMIT));
+    expect(first[0].request.params.get('include_registrations')).toBe('true');
+    first[0].flush({ items: [item('a')], nextCursor: 'c1' });
+    await settle();
+    expect(ids()).toEqual(['a']);
     expect(component.loading()).toBe(true);
+    const second = timelineRequest();
+    expect(second.request.params.get('cursor')).toBe('c1');
+    second.flush({ items: [item('a'), item('b', 'HEARTBEAT')], nextCursor: null });
+    await settle();
+    expect(ids()).toEqual(['a', 'b']);
+    expect(component.loading()).toBe(false);
+    expect(component.hasMore()).toBe(false);
+    component.loadNextPage();
+    await settle();
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
 
-    serviceStub.timelinePageValue = page(['evt-2'], null);
-    fixture.detectChanges();
-    expect(ids()).toEqual(['evt-1', 'evt-2']);
+  it('filters across every hydrated page and restores the cached history without HTTP', async () => {
+    await open();
+    await flushPage([item('file'), item('heartbeat', 'HEARTBEAT')], 'c1');
+    // Filtering while hydration runs must neither cancel nor replace its next request.
+    component.onFiltersChanged({
+      type: null,
+      groups: ['connection', 'workspace'],
+      confidence: null,
+    });
+    await flushPage([item('request', 'AI_REQUEST'), item('pty', 'PTY_COMMAND')]);
+    expect(ids()).toEqual(['file', 'heartbeat', 'pty']);
+    component.onFiltersChanged({
+      type: null,
+      groups: ['connection', 'workspace'],
+      types: ['HEARTBEAT', 'PTY_COMMAND'],
+      confidence: null,
+    });
+    await settle();
+    expect(ids()).toEqual(['heartbeat', 'pty']);
+    component.onFiltersChanged({ type: null, groups: [], types: [], confidence: null });
+    await settle();
+    expect(ids()).toEqual(['file', 'heartbeat', 'request', 'pty']);
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
+
+  it('uses half-open local UTC bounds and prunes unavailable range-wide selections', async () => {
+    await open();
+    await flushPage([
+      item('before', 'HEARTBEAT', '2026-01-01T00:09:59Z'),
+      item('from', 'FILE_CHANGED', '2026-01-01T00:10:00Z'),
+      item('to', 'HEARTBEAT', '2026-01-01T00:20:00Z'),
+    ]);
+    component.onRecordedTypesChanged(['HEARTBEAT', 'FILE_CHANGED']);
+    component.onFiltersChanged({ type: 'HEARTBEAT', groups: ['connection'], confidence: null });
+    component.onRangeChanged({ fromTs: '2026-01-01T00:10:00Z', toTs: '2026-01-01T00:20:00Z' });
+    component.onRecordedTypesChanged(['FILE_CHANGED']);
+    await settle();
+    expect(component.typeSelections()).toEqual([]);
+    expect(component.groupSelections()).toEqual([]);
+    expect(ids()).toEqual(['from']);
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
+
+  it('retains metadata after a failed page and retries only that cursor', async () => {
+    await open();
+    await flushPage([item('a')], 'c1');
+    timelineRequest().flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(ids()).toEqual(['a']);
+    expect(component.pageFailed()).toBe(true);
+    component.onFiltersChanged({ type: 'FILE_CHANGED', groups: ['workspace'], confidence: null });
+    await settle();
+    http.expectNone(req => req.url.endsWith('/evidence/timeline'));
+    component.loadNextPage(true);
+    await settle();
+    const retry = timelineRequest();
+    expect(retry.request.params.get('cursor')).toBe('c1');
+    retry.flush({ items: [item('b')], nextCursor: null });
+    await settle();
+    expect(ids()).toEqual(['a', 'b']);
     expect(component.pageFailed()).toBe(false);
   });
 
-  it('does not re-request on every change detection', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], null);
-    fixture.detectChanges();
-    const calls = serviceStub.setTimelineQuery.mock.calls.length;
-
-    fixture.detectChanges();
-    fixture.detectChanges();
-
-    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(calls);
-    expect(ids()).toEqual(['evt-1']);
+  it('cancels hydration and discards old metadata when the route changes', async () => {
+    await open();
+    await flushPage([item('old')], 'c1');
+    expect(http.match(req => req.url.endsWith('/evidence/timeline')).length).toBe(1);
+    fixture.componentRef.setInput('intentoId', 'attempt-2');
+    await settle();
+    // The in-flight cursor read is aborted and no new metadata is retained.
+    expect(http.match(req => req.url.endsWith('/evidence/timeline')).length).toBe(0);
+    expect(ids()).toEqual([]);
+    http
+      .expectOne(req => req.url.endsWith('/attempt-2/evidence/summary'))
+      .flush(summary('attempt-2'));
+    await settle();
+    await flushPage([item('new')]);
+    expect(ids()).toEqual(['new']);
   });
 
-  it('resets the timeline and starts a fresh query on a filter change', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-    expect(ids()).toEqual(['evt-1']);
+  it('renders additional cached rows without HTTP and reveals flag targets beyond the slice', async () => {
+    await open();
+    await flushPage(Array.from({ length: 120 }, (_, index) => item(`e-${index}`)));
+    expect(ids().length).toBe(100);
+    component.loadNextPage();
+    await settle();
+    expect(ids().length).toBe(120);
+    component.onFiltersChanged({ type: 'HEARTBEAT', groups: ['connection'], confidence: null });
+    await settle();
+    expect(ids()).toEqual([]);
+    component.onFlagClicked({
+      code: 'CLOCK_SKEW',
+      severity: 'REVIEW',
+      evidenceEventIds: ['e-119'],
+      detail: {},
+    });
+    await settle();
+    expect(ids()).toContain('e-119');
+    expect(component.highlightEventId()).toBe('e-119');
+    component.onFlagClicked({
+      code: 'CLOCK_SKEW',
+      severity: 'REVIEW',
+      evidenceEventIds: ['e-119'],
+      detail: {},
+    });
+    expect(component.highlightEventId()).toBeNull();
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
 
-    // httpResource clears the value stream whenever the request changes, so the
-    // component can only ever observe the page of the current query.
-    serviceStub.timelinePageValue = undefined;
-    component.onFiltersChanged({ type: 'AI_RESPONSE', confidence: null });
-    fixture.detectChanges();
+  it('keeps exact chart provenance server-side, then returns to cached group filtering', async () => {
+    await open();
+    await flushPage([item('cached')]);
+    const title = focusHeading();
+    const selection = {
+      type: 'FILE_CHANGED',
+      stream: 'CLIENT',
+      origin: 'AGENT',
+      fromTs: '2026-01-01T00:10:00Z',
+      toTs: '2026-01-01T00:11:00Z',
+    };
+    component.onRangeChanged({ fromTs: '2026-01-01T00:00:00Z', toTs: '2026-01-01T01:00:00Z' });
+    component.onChartSelection(selection);
+    await settle();
+    const request = timelineRequest();
+    expect(request.request.params.get('from_ts')).toBe(selection.fromTs);
+    expect(request.request.params.get('to_ts')).toBe(selection.toTs);
+    expect(request.request.params.get('stream')).toBe('CLIENT');
+    expect(request.request.params.get('origin')).toBe('AGENT');
+    expect(component.selectionLabel()).toBe(
+      'Filtros del gráfico: Cambio de archivo capturado · Informado por el agente de captura',
+    );
+    expect(document.activeElement).toBe(title);
+    request.flush({ items: [item('exact')], nextCursor: 'selected-cursor' });
+    await settle();
+    component.loadNextPage();
+    await settle();
+    const next = timelineRequest();
+    expect(next.request.params.get('cursor')).toBe('selected-cursor');
+    component.onFiltersChanged({ type: 'FILE_CHANGED', groups: ['workspace'], confidence: null });
+    await settle();
+    expect(ids()).toEqual(['cached']);
+    // Back to the cached history: no remote query and no further cursor read.
+    component.loadNextPage();
+    await settle();
+    http.expectNone(req => req.url.endsWith('/evidence/timeline'));
+    component.clearChartSelection();
+    await settle();
+    expect(ids()).toEqual(['cached']);
+    expect(component.chartSelection()).toBeNull();
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
 
+  it('filters pie/bar type selections locally and keeps carry-in source events outside the visible range', async () => {
+    await open();
+    await flushPage([
+      item('carry-in', 'SESSION_STARTED', '2026-01-01T00:00:00Z'),
+      item('heartbeat', 'HEARTBEAT'),
+      item('file'),
+    ]);
+    focusHeading();
+    const range = { fromTs: '2026-01-01T00:10:00Z', toTs: '2026-01-01T00:20:00Z' };
+    component.onRangeChanged(range);
+    component.onChartSelection({ type: 'HEARTBEAT', ...range });
+    await settle();
+    expect(ids()).toEqual(['heartbeat']);
+    component.onChartSelection({ type: null, sessionId: 's-1', eventId: 'carry-in' });
+    await settle();
+    expect(ids()).toEqual(['carry-in']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Sesión iniciada por el servidor',
+    );
+    component.chartSelection.set({ type: null, ...range });
+    expect(component.selectionLabel()).toBe('Filtros del gráfico: Todos los eventos del período');
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
+
+  it('explicitly reloads metadata once after renewed summary authorization', async () => {
+    await open();
+    await flushPage([item('old')]);
+    component.reload();
+    await settle();
+    expect(ids()).toEqual([]);
+    http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summary());
+    await settle();
+    await flushPage([item('new')]);
+    expect(ids()).toEqual(['new']);
+    await settle();
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
+
+  it('keeps tutor metadata and literal content on their separate authorized endpoints', async () => {
+    await open();
+    await flushPage([item('signed-ai', 'AI_REQUEST')]);
+    focusHeading();
+    component.onChartSelection({ type: 'TUTOR_INTERACTION', outcome: 'completed' });
+    await settle();
+    const tutor = http.expectOne(req => req.url.endsWith('/evidence/tutor-interactions'));
+    expect(tutor.request.params.get('metadata_only')).toBe('true');
+    tutor.flush({
+      items: [{ id: 'tutor-1', createdAt: '2026-01-01T00:10:00Z', outcome: 'completed' }],
+      nextCursor: null,
+    });
+    await settle();
+    expect(ids()).toEqual(['tutor-1']);
+    expect(component.items()[0].confidence).toBeNull();
+    http.expectNone(
+      req => req.url.includes('/payload') || req.url.endsWith('/tutor-interactions/tutor-1'),
+    );
+    component.onDetailRequested(component.items()[0]);
+    await settle();
+    http
+      .expectOne(req => req.url.endsWith('/tutor-interactions/tutor-1'))
+      .flush({ message: 'Authorized content' });
+    await settle();
+    component.clearChartSelection();
+    await settle();
+    expect(ids()).toEqual(['signed-ai']);
+    http.expectNone(req => req.url.includes('/evidence/'));
+  });
+
+  it('terminates an empty history and a missing reference without repeated requests', async () => {
+    await open();
+    await flushPage([]);
+    component.onFlagClicked({
+      code: 'CLOCK_SKEW',
+      severity: 'REVIEW',
+      evidenceEventIds: ['absent'],
+      detail: {},
+    });
+    component.loadNextPage();
+    await settle();
     expect(ids()).toEqual([]);
     expect(component.hasMore()).toBe(false);
-    const lastQuery = serviceStub.setTimelineQuery.mock.calls.at(-1);
-    expect(lastQuery?.[0]).toEqual({
-      cursor: null,
-      limit: EVIDENCE_DEFAULT_LIMIT,
-      type: 'AI_RESPONSE',
-      confidence: null,
-    });
+    expect(component.loading()).toBe(false);
+    http.expectNone(req => req.url.includes('/evidence/'));
   });
 
-  it('shows the load-more affordance and drives pagination by clicking it', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-
-    expect(nativeText()).toContain('Cargar más eventos');
-
-    const button = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find(el => (el.textContent ?? '').includes('Cargar más eventos'))!;
-
-    serviceStub.timelinePageValue = undefined;
-    button.click();
-    const lastQuery = serviceStub.setTimelineQuery.mock.calls.at(-1);
-    expect(lastQuery?.[0]).toEqual({
-      cursor: 'c1',
-      limit: EVIDENCE_DEFAULT_LIMIT,
-      type: null,
-      confidence: null,
-    });
-
-    serviceStub.timelinePageValue = page(['evt-2'], null);
-    fixture.detectChanges();
-    expect(ids()).toEqual(['evt-1', 'evt-2']);
-  });
-
-  it('does not loop when the attempt is ready but has no events', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page([], null);
-    fixture.detectChanges();
-    const calls = serviceStub.setTimelineQuery.mock.calls.length;
-
-    component.loadNextPage();
-    component.loadNextPage();
-
-    expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(calls);
-    expect(nativeText()).not.toContain('Cargando más eventos');
-  });
-
-  it('resets the accumulated timeline when the attempt changes', () => {
-    fixture.detectChanges();
-    serviceStub.timelinePageValue = page(['evt-1'], 'c1');
-    fixture.detectChanges();
-    expect(ids()).toEqual(['evt-1']);
-
-    // The new attempt clears the value stream, as httpResource does.
-    serviceStub.timelinePageValue = undefined;
-    fixture.componentRef.setInput('intentoId', 'intento-2');
-    fixture.detectChanges();
-
-    expect(component.items()).toEqual([]);
-    expect(component.hasMore()).toBe(false);
+  it('stops on a repeated cursor instead of silently claiming the metadata is complete', async () => {
+    await open();
+    await flushPage([item('a')], 'c1');
+    await flushPage([item('b')], 'c1');
+    expect(ids()).toEqual(['a', 'b']);
+    expect(component.loading()).toBe(false);
+    expect(component.pageFailed()).toBe(true);
+    http.expectNone(req => req.url.endsWith('/evidence/timeline'));
+    component.loadNextPage(true);
+    await settle();
+    const restarted = timelineRequest();
+    expect(restarted.request.params.has('cursor')).toBe(false);
+    restarted.flush({ items: [item('a'), item('b')], nextCursor: null });
+    await settle();
+    expect(component.pageFailed()).toBe(false);
+    expect(ids()).toEqual(['a', 'b']);
   });
 });

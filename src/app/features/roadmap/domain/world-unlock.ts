@@ -1,5 +1,9 @@
-import type { Connection, PrerequisiteMode } from '../data-access/roadmap/roadmap.models';
-import { prerequisitesOf } from './unlock-rules';
+import type {
+  Connection,
+  PrerequisiteMode,
+  NodeProgress,
+} from '../data-access/roadmap/roadmap.models';
+import { blocksOnlyTheAttempt, prerequisitesOf } from './unlock-rules';
 
 /**
  * What the student's progress tells the 3D world about the fog. The world used to reveal a stretch
@@ -58,5 +62,28 @@ export function worldUnlockOf(input: WorldUnlockInput): WorldUnlock {
           : prerequisites.every(id => completed.has(id));
     if (unlocked) open.add(towerId);
   });
+  return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
+}
+
+/**
+ * The fog once the backend reported the unit's nodes. It follows each tower's status, with two
+ * exceptions that would otherwise trap the student in front of the wall: a tower locked only for
+ * lives or reading is still reachable (only the attempt is blocked), and one waiting for a node of
+ * its own stretch (a chest feeding its challenge) opens when the graph derivation `derived` says so,
+ * since that chest has to be reachable to unblock it. A tower with no progress row reads as locked.
+ */
+export function worldUnlockWithProgress(
+  towerIds: readonly string[],
+  rows: ReadonlyMap<string, NodeProgress>,
+  derived: WorldUnlock,
+): WorldUnlock {
+  const open = new Set(
+    towerIds.filter(id => {
+      const row = rows.get(id);
+      if ((row?.status ?? 'locked') !== 'locked') return true;
+      if (blocksOnlyTheAttempt(row?.blockReason)) return true;
+      return row?.blockReason === 'prerequisite_pending' && derived.open.has(id);
+    }),
+  );
   return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
 }

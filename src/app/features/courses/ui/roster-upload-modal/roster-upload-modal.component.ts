@@ -242,7 +242,7 @@ type ChannelState = 'idle' | 'success' | 'error';
       cursor: pointer;
     }
     .dropzone.dragging {
-      border-color: var(--tpi-secondary);
+      border-color: var(--tpi-primary);
     }
     .dropzone.has-file {
       border-style: solid;

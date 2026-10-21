@@ -1,21 +1,22 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { GOLDEN_SET_API_BASE } from '../../../data-access/calibration-facade';
+import { toRunDetail } from './calibration-run.models';
 
-/** Endpoint of the calibration runs facade owned by the Backoffice (#3539). */
-export const CALIBRATION_RUNS_ENDPOINT = '/backoffice/llm/golden-set/runs';
+/** Endpoint of the institutional calibration runs of llm-service (T07). */
+export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
 
 /**
  * Data-access service of the golden set runs slice (S13, HU06).
  *
- * T07 owns the institutional calibration: the Backoffice facade forwards what T07
- * answers (a free object, the schema is not closed yet), so the pages read the
- * answers through the tolerant helpers of `calibration-run.models`. Every call
- * skips the case converter: the answer must arrive exactly as T07 sent it, or the
- * per-dimension error keys (which are data, not field names) would be deformed.
+ * llm-service (T07) owns the institutional calibration and is called through the
+ * Gateway. The pages read the answers through the tolerant helpers of
+ * `calibration-run.models`. Every call skips the case converter: the per-dimension
+ * error keys are data, not field names, and must arrive as T07 sent them.
  */
 @Injectable({ providedIn: 'root' })
 export class CalibrationRunsService {
@@ -38,14 +39,16 @@ export class CalibrationRunsService {
   }
 
   /**
-   * Starts an institutional calibration. The request carries no body: T07 selects
-   * the target model.
+   * Starts an institutional calibration. The request carries no body: T07 calibrates
+   * the evaluator candidate with the institutional profile. A fresh `Idempotency-Key`
+   * per click: llm-service requires it so a retried request does not queue twice.
    *
    * @returns the started run, as T07 reports it.
    */
   startRun(): Observable<unknown> {
     return this.httpService.post<unknown, void>(CALIBRATION_RUNS_ENDPOINT, undefined, {
       context: this.keepWireCase,
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
     });
   }
 
@@ -53,14 +56,13 @@ export class CalibrationRunsService {
    * Loads one calibration run with its per-dimension errors.
    *
    * @param runId the run id.
-   * @returns the run detail, as T07 reports it.
+   * @returns the run with its errors, flattened by `toRunDetail`.
    */
   getRun(runId: string): Observable<unknown> {
-    return this.httpService.get<unknown>(
-      `${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`,
-      {
+    return this.httpService
+      .get<unknown>(`${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`, {
         context: this.keepWireCase,
-      },
-    );
+      })
+      .pipe(map(toRunDetail));
   }
 }

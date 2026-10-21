@@ -4,10 +4,18 @@
 }
 
 .offer-preview {
-  position: sticky;
+  position: relative;
+  min-width: 0;
+}
 
-  /* Clears the shell's top bar, as the mock does. */
-  top: 5rem;
+.preview-heading {
+  position: absolute;
+  bottom: calc(100% + var(--space-3));
+  inset-inline: 0;
+}
+
+.preview-content {
+  min-width: 0;
 }
 
 h2 {
@@ -26,7 +34,7 @@ h2 {
 }
 
 .sub {
-  margin: var(--space-1) 0 var(--space-3);
+  margin: var(--space-1) 0 0;
   font-size: var(--fs-small);
   color: var(--text-muted);
 }
@@ -45,6 +53,13 @@ generic-offer-card {
   font-size: var(--fs-small);
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+.desc-collapsed {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 
 /* Pending-price card: GenericOfferCard has no pending-price input or price slot (UI-kit gap). */
@@ -158,7 +173,8 @@ generic-offer-card {
 }
 
 @media (width <= 61.25rem) {
-  .offer-preview {
+  .preview-heading {
     position: static;
+    margin-bottom: var(--space-3);
   }
 }

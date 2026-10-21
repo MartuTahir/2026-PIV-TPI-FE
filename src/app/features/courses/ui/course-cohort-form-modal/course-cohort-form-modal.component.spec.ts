@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
@@ -11,6 +13,16 @@ import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from './course-cohort-form-modal.component';
+
+class MockAuthService {
+  readonly currentUser = signal<{
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    role: string;
+  } | null>(null);
+}
 
 const MOCK_COURSE_BASES: CourseBaseResponse[] = [
   {
@@ -46,10 +58,12 @@ const MOCK_PROFESSORS: ProfessorOption[] = [
 describe('CourseCohortFormModalComponent', () => {
   let component: CourseCohortFormModalComponent;
   let fixture: ComponentFixture<CourseCohortFormModalComponent>;
+  let authMock: MockAuthService;
 
   beforeEach(async () => {
+    authMock = new MockAuthService();
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), { provide: AuthService, useValue: authMock }],
       imports: [CourseCohortFormModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseCohortFormModalComponent);
@@ -63,6 +77,62 @@ describe('CourseCohortFormModalComponent', () => {
   it('filters course bases when courseBaseSearch is typed in searchable dropdown', () => {
     component.courseBaseSearch.set('datos');
     expect(component.filteredCourseBases()).toEqual([MOCK_COURSE_BASES[1]]);
+  });
+
+  it('lists the course bases in alphabetical order', () => {
+    fixture.componentRef.setInput('courseBases', [
+      ...MOCK_COURSE_BASES,
+      { ...MOCK_COURSE_BASES[0], id: 'course-base-3', name: 'álgebra' },
+    ]);
+
+    expect(component.filteredCourseBases().map(course => course.name)).toEqual([
+      'álgebra',
+      'Bases de Datos',
+      'Programación IV',
+    ]);
+  });
+
+  it('shows the year of the start date in the name placeholder example', () => {
+    component.startDate.set('2028-03-01');
+    fixture.detectChanges();
+
+    const placeholders = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
+    ).map(input => input.getAttribute('placeholder'));
+    expect(placeholders).toContain('Ej. PROGRAMACION-IV-2028');
+    expect(placeholders).toContain('Ej. organizacion-2028');
+  });
+
+  it('limits the course name to 100 characters and shows how many are used', () => {
+    component.startDate.set('2028-03-01');
+    component.displayName.set('PIV-2028');
+    fixture.detectChanges();
+
+    const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[placeholder="Ej. PROGRAMACION-IV-2028"]',
+    );
+    const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
+    expect(nameInput?.maxLength).toBe(100);
+    expect(count?.textContent).toContain('8/100');
+  });
+
+  it('keeps the course base chosen to create a course after trying the clone mode', () => {
+    component.selectCourseBase(MOCK_COURSE_BASES[1]);
+
+    component.setCreationMode('CLONE');
+    expect(component.courseBaseId()).toBe('course-base-1');
+
+    component.setCreationMode('NEW');
+    expect(component.courseBaseId()).toBe('course-base-2');
+    expect(component.courseBaseSearch()).toBe('Bases de Datos');
+  });
+
+  it('leaves the course base empty again when none was chosen before cloning', () => {
+    component.setCreationMode('CLONE');
+    component.setCreationMode('NEW');
+
+    expect(component.courseBaseId()).toBe('');
+    expect(component.courseBaseSearch()).toBe('');
   });
 
   it('selects course base and sets search input on selectCourseBase', () => {
@@ -162,7 +232,7 @@ describe('CourseCohortFormModalComponent', () => {
       professorIds: ['prof-1', 'prof-2'],
       settings: {
         modality: 'HYBRID',
-        displayName: 'Programación IV',
+        displayName: 'Programación IV-2027',
         startTime: '18:30',
         endTime: '22:30',
         classroom: 'Aula 304',
@@ -186,6 +256,143 @@ describe('CourseCohortFormModalComponent', () => {
       },
       aiEnabled: true,
     });
+  });
+
+  it('suggests MATERIA-AÑO as the course name and lets the user replace it', () => {
+    let payload: CreateCourseCohortRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    expect(component.suggestedDisplayName()).toBe('Programación IV-2027');
+
+    component.displayName.set('PROG4-2027-INTENSIVO');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload?.settings?.['displayName']).toBe('PROG4-2027-INTENSIVO');
+  });
+
+  it('explains the suggested name in a hint instead of the placeholder', () => {
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Si lo dejás vacío, se usa Programación IV-2027.');
+  });
+
+  it('shows a taken name on the name field and goes back to the first step', () => {
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.currentStep.set(2);
+
+    fixture.componentRef.setInput('nameConflict', true);
+    fixture.detectChanges();
+
+    expect(component.currentStep()).toBe(0);
+    expect(component.nameConflictError()).toBe(
+      'Ya existe un curso con ese nombre. Elegí otro nombre.',
+    );
+
+    component.displayName.set('PROG4-2027-B');
+    expect(component.nameConflictError()).toBe('');
+  });
+
+  it('keeps the clone name on MATERIA-AÑO of the start date until the user edits it', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.startDate.set('2027-04-01');
+    fixture.detectChanges();
+    expect(component.cohortName()).toBe('Programación IV-2027');
+
+    component.startDate.set('2028-04-01');
+    fixture.detectChanges();
+    expect(component.cohortName()).toBe('Programación IV-2028');
+
+    component.cohortName.set('PROG4-INTENSIVO');
+    component.startDate.set('2029-04-01');
+    fixture.detectChanges();
+    expect(component.cohortName()).toBe('PROG4-INTENSIVO');
+  });
+
+  describe('descriptions', () => {
+    const englishBase: CourseBaseResponse = {
+      id: 'course-base-3',
+      institutionId: 'institution-1',
+      name: 'Inglés',
+      shortDescription: 'Inglés técnico',
+      longDescription: 'Lectura de textos técnicos',
+      createdAt: '2026-09-20T00:00:00Z',
+    };
+    const frenchBase: CourseBaseResponse = {
+      ...englishBase,
+      id: 'course-base-4',
+      name: 'Francés',
+      shortDescription: 'Francés inicial',
+      longDescription: 'Comprensión oral',
+    };
+
+    function chooseBase(base: CourseBaseResponse): void {
+      const others = [englishBase, frenchBase].filter(other => other.id !== base.id);
+      fixture.componentRef.setInput('courseBases', [...MOCK_COURSE_BASES, ...others, base]);
+      component.selectCourseBase(base);
+      fixture.detectChanges();
+    }
+
+    it('cuts descriptions of an older course base to the cohort limits', () => {
+      chooseBase({
+        ...englishBase,
+        shortDescription: 'a'.repeat(200),
+        longDescription: 'b'.repeat(1600),
+      });
+
+      expect(component.description()).toBe('a'.repeat(150));
+      expect(component.longDescription()).toBe('b'.repeat(1500));
+    });
+
+    it('starts with the descriptions of the chosen course base', () => {
+      chooseBase(englishBase);
+
+      expect(component.description()).toBe('Inglés técnico');
+      expect(component.longDescription()).toBe('Lectura de textos técnicos');
+    });
+
+    it('replaces untouched descriptions when the course base changes and keeps edited ones', () => {
+      chooseBase(englishBase);
+      component.longDescription.set('Mi propia descripción larga');
+      chooseBase(frenchBase);
+
+      expect(component.description()).toBe('Francés inicial');
+      expect(component.longDescription()).toBe('Mi propia descripción larga');
+    });
+
+    it('sends the long description', () => {
+      let payload: CreateCourseCohortRequest | undefined;
+      component.submitted.subscribe(value => (payload = value));
+      chooseBase(englishBase);
+      component.startDate.set('2027-04-01');
+      component.endDate.set('2027-07-31');
+
+      component.submit(new Event('submit') as SubmitEvent);
+
+      expect(payload?.settings?.['shortDescription']).toBe('Inglés técnico');
+      expect(payload?.settings?.['longDescription']).toBe('Lectura de textos técnicos');
+    });
+  });
+
+  it('sends the description as the short description', () => {
+    let payload: CreateCourseCohortRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.description.set('  Inglés para ingeniería  ');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload?.settings?.['shortDescription']).toBe('Inglés para ingeniería');
+    expect(payload?.settings?.['description']).toBe('Inglés para ingeniería');
   });
 
   it('sends the AI choice made in the last step', () => {
@@ -321,5 +528,62 @@ describe('CourseCohortFormModalComponent', () => {
 
     expect(clonePayload?.payload.organization).toBe('utn-frc-piv-2026-cloned');
     expect(clonePayload?.payload.gitOrganization).toBe('utn-frc-piv-2026-cloned');
+  });
+
+  it('auto-assigns the logged-in user when opening as a professor (role teacher) for a new cohort', () => {
+    authMock.currentUser.set({
+      id: 'prof-user-1',
+      email: 'prof@utn.edu.ar',
+      firstName: 'Juan',
+      lastName: 'Pérez',
+      role: 'teacher',
+    });
+
+    const profFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    profFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    profFixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    profFixture.detectChanges();
+
+    const profComp = profFixture.componentInstance;
+    expect(profComp.assignedProfessors().length).toBe(1);
+    expect(profComp.assignedProfessors()[0].id).toBe('prof-user-1');
+    expect(profComp.assignedProfessors()[0].name).toBe('Juan Pérez');
+    expect(profComp.canAddSelf()).toBe(false);
+
+    let submittedPayload: CreateCourseCohortRequest | undefined;
+    profComp.submitted.subscribe(p => (submittedPayload = p));
+    profComp.selectCourseBase(MOCK_COURSE_BASES[0]);
+    profComp.startDate.set('2027-04-01');
+    profComp.endDate.set('2027-07-31');
+    profComp.submit(new Event('submit') as SubmitEvent);
+
+    expect(submittedPayload?.professorId).toBe('prof-user-1');
+    expect(submittedPayload?.professorIds).toEqual(['prof-user-1']);
+  });
+
+  it('auto-assigns teacher after initial null user loads', () => {
+    authMock.currentUser.set(null);
+
+    const delayedFixture = TestBed.createComponent(CourseCohortFormModalComponent);
+    delayedFixture.componentRef.setInput('courseBases', MOCK_COURSE_BASES);
+    delayedFixture.componentRef.setInput('professors', MOCK_PROFESSORS);
+    delayedFixture.detectChanges();
+
+    const delayedComp = delayedFixture.componentInstance;
+    expect(delayedComp.assignedProfessors().length).toBe(0);
+
+    // Later the user session finishes loading
+    authMock.currentUser.set({
+      id: 'prof-user-delayed',
+      email: 'delayed@utn.edu.ar',
+      firstName: 'María',
+      lastName: 'Gómez',
+      role: 'teacher',
+    });
+    delayedFixture.detectChanges();
+
+    expect(delayedComp.assignedProfessors().length).toBe(1);
+    expect(delayedComp.assignedProfessors()[0].id).toBe('prof-user-delayed');
+    expect(delayedComp.assignedProfessors()[0].name).toBe('María Gómez');
   });
 });

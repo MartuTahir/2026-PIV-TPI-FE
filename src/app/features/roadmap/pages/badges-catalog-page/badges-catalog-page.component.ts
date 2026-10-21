@@ -1,18 +1,32 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { distinctUntilChanged, skip } from 'rxjs';
+import { type Observable, defer, distinctUntilChanged, skip } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
+  GenericSubtitle,
+  GenericText,
+  GenericTextarea,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -20,8 +34,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import {
+  BADGE_DESCRIPTION_MAX_LENGTH,
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
+  isBadgeEditable,
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
@@ -30,6 +46,7 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
@@ -39,15 +56,18 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
-function createErrorKey(err: unknown): string {
+function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
     if (err.status === 409 || err.code === 'badge.duplicate-name') return DUPLICATE_NAME_KEY;
     if (err.status === 403 || err.code === 'course.not-owner') {
       return 'badges.catalog.errors.forbidden';
     }
-    if (err.status === 400) return 'badges.catalog.errors.invalid';
+    // An edit only changes name, description and icon: the criterion is not the teacher's to fix.
+    if (err.status === 400) {
+      return editing ? 'badges.catalog.errors.invalidEdit' : 'badges.catalog.errors.invalid';
+    }
   }
-  return 'badges.catalog.errors.generic';
+  return editing ? 'badges.catalog.errors.genericEdit' : 'badges.catalog.errors.generic';
 }
 
 /**
@@ -59,350 +79,31 @@ function createErrorKey(err: unknown): string {
   selector: 'app-badges-catalog-page',
   imports: [
     PixelIconComponent,
+    StudentBadgesComponent,
     RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
+    GenericSubtitle,
+    GenericText,
+    GenericTextarea,
+    GenericTitle,
     TPipe,
   ],
-  template: `
-    <div class="catalog-bar">
-      <div class="catalog-title-row">
-        <h2 class="rm-bar-title title-font">{{ 'badges.catalog.bar' | t }}</h2>
-        @if (!loadError() && !loading()) {
-          <span class="catalog-count ui-font">
-            {{ 'badges.catalog.total' | t: { n: badges().length } }}
-          </span>
-        }
-      </div>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [routerLink]="['/courses', courseCohortId(), 'general']"
-      >
-        {{ 'badges.catalog.back' | t }}
-      </generic-button>
-    </div>
-
-    @if (roles.role() === 'TEACHER') {
-      @if (showForm()) {
-        <form class="catalog-form" (submit)="create($event)">
-          <div class="catalog-form-body">
-            <h3 class="catalog-form-title ui-font">{{ 'badges.catalog.newTitle' | t }}</h3>
-
-            @if (errorKey(); as key) {
-              <generic-callout
-                id="badge-form-error"
-                tone="danger"
-                [title]="'badges.catalog.errors.title' | t"
-              >
-                <p>{{ key | t }}</p>
-              </generic-callout>
-            }
-
-            <generic-input
-              #nameInput
-              class="field field-md"
-              name="nombre"
-              [required]="true"
-              [label]="'badges.catalog.name' | t"
-              [error]="nameRejected() ? (errorKey()! | t) : ''"
-              [value]="name()"
-              (valueChange)="name.set($event)"
-            />
-
-            <div>
-              <span class="field-label field-label-block ui-font">
-                {{ 'badges.catalog.icon' | t }}
-              </span>
-              <div class="icon-options">
-                @for (code of genericIcons; track code) {
-                  <button
-                    type="button"
-                    genericButton
-                    class="icon-option"
-                    [variant]="iconSel() === code ? 'primary' : 'ghost'"
-                    [attr.aria-pressed]="iconSel() === code"
-                    [attr.aria-label]="code"
-                    [attr.title]="code"
-                    (click)="iconSel.set(code)"
-                  >
-                    <app-pixel-icon
-                      [grid]="genericIcon(code).grid"
-                      [colors]="genericIcon(code).colors"
-                      [size]="32"
-                    />
-                    @if (genericIcon(code).needsRework) {
-                      <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                        {{ 'badges.catalog.iconPending' | t }}
-                      </generic-badge>
-                    }
-                  </button>
-                }
-              </div>
-            </div>
-
-            <generic-select
-              class="field field-sm"
-              [label]="'badges.catalog.type' | t"
-              [options]="typeOptions()"
-              [value]="type()"
-              (valueChange)="changeType(toBadgeType($event))"
-            />
-
-            @if (type() === 'CROSS_CUTTING') {
-              <div class="field-row">
-                <generic-select
-                  class="field field-wide"
-                  [label]="'badges.catalog.criterion' | t"
-                  [placeholder]="'badges.catalog.pickCriterion' | t"
-                  [options]="criterionOptions()"
-                  [value]="criterion() ?? ''"
-                  (valueChange)="changeCriterion(toCriterion($event))"
-                />
-
-                @if (needsValue()) {
-                  <generic-input
-                    class="field field-input-number tabular"
-                    type="number"
-                    name="valor"
-                    [min]="1"
-                    [label]="'badges.catalog.value' | t"
-                    [value]="valueCriterion()?.toString() ?? ''"
-                    (valueChange)="valueCriterion.set(toPositiveNumber($event))"
-                  />
-                }
-              </div>
-            }
-
-            @if (showNode()) {
-              <generic-select
-                class="field field-md"
-                [label]="'badges.catalog.node' | t"
-                [placeholder]="'badges.catalog.pickNode' | t"
-                [options]="nodeOptions()"
-                [value]="nodeId() ?? ''"
-                (valueChange)="nodeId.set($event || null)"
-              />
-            }
-
-            <div class="form-actions">
-              <generic-button
-                variant="cyan"
-                size="sm"
-                type="submit"
-                [disabled]="!formValid() || saving()"
-              >
-                {{ (saving() ? 'badges.catalog.creating' : 'badges.catalog.create') | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" type="button" (click)="cancelForm()">
-                {{ 'badges.catalog.cancel' | t }}
-              </generic-button>
-            </div>
-          </div>
-        </form>
-      } @else {
-        <generic-button variant="cyan" size="md" class="new-badge" (click)="showForm.set(true)">
-          {{ 'badges.catalog.new' | t }}
-        </generic-button>
-      }
-    }
-
-    @if (loading()) {
-      <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
-    } @else if (loadError()) {
-      <generic-empty-state
-        [title]="'badges.catalog.loadErrorTitle' | t"
-        [description]="'badges.catalog.loadErrorDescription' | t"
-      >
-        <generic-button action variant="secondary" size="sm" (click)="retry()">
-          {{ 'badges.catalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
-    } @else if (badges().length === 0) {
-      <generic-empty-state
-        [title]="'badges.catalog.emptyTitle' | t"
-        [description]="'badges.catalog.emptyDescription' | t"
-      />
-    } @else {
-      <div class="catalog-grid">
-        @for (i of badges(); track i.badgeId) {
-          <div class="catalog-card">
-            <div class="catalog-card-body">
-              <div class="catalog-card-head">
-                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
-                <h3 class="catalog-card-name title-font">{{ i.name }}</h3>
-              </div>
-              <p class="catalog-card-desc">{{ i.description }}</p>
-              <div class="catalog-tags">
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ typeLabel(i) }}
-                </generic-badge>
-                <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ 'badges.catalog.origin.' + i.origin | t }}
-                </generic-badge>
-                @if (i.pendingIcon) {
-                  <generic-badge tone="gold" size="sm">
-                    {{ 'badges.catalog.pendingIcon' | t }}
-                  </generic-badge>
-                }
-              </div>
-            </div>
-          </div>
-        }
-      </div>
-    }
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding: 1.5rem;
-    }
-    .catalog-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    .catalog-title-row {
-      display: flex;
-      align-items: baseline;
-      gap: 1rem;
-    }
-    .catalog-count {
-      font-size: 0.75rem;
-      opacity: 0.8;
-    }
-    .catalog-form {
-      display: block;
-      margin-bottom: 1.5rem;
-      padding: 1.25rem;
-      border: 2px solid var(--accent-primary-fill);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .catalog-form-body {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-    .catalog-form-title {
-      font-size: 0.875rem;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-    .field-md {
-      max-width: 24rem;
-    }
-    .field-sm {
-      max-width: 20rem;
-    }
-    .field-wide {
-      min-width: 16rem;
-    }
-    .field-label {
-      font-size: 0.75rem;
-    }
-    .field-label-block {
-      display: block;
-      margin-bottom: 0.5rem;
-    }
-    .field-input-number {
-      width: 7rem;
-    }
-    .field-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      gap: 0.75rem;
-    }
-    .icon-options {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .icon-option {
-      position: relative;
-    }
-    .icon-option-flag {
-      position: absolute;
-      top: -0.5rem;
-      right: -0.5rem;
-    }
-    .form-actions {
-      display: flex;
-      gap: 0.75rem;
-    }
-    .dim {
-      opacity: 0.6;
-    }
-    .catalog-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 1rem;
-    }
-    .catalog-card {
-      padding: 1rem;
-      border: 2px solid var(--border-subtle);
-      border-radius: 0.5rem;
-      background: var(--bg-surface-alt);
-    }
-    .catalog-card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .catalog-card-head {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-    .catalog-card-name {
-      font-size: 0.75rem;
-      line-height: 1.6;
-    }
-    .catalog-card-desc {
-      font-size: 0.875rem;
-      opacity: 0.8;
-    }
-    .catalog-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
-    }
-    @media (min-width: 640px) {
-      .catalog-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-    @media (min-width: 1024px) {
-      .catalog-grid {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-    .new-badge {
-      display: flex;
-      width: 100%;
-      margin-bottom: 1.5rem;
-    }
-    .new-badge ::ng-deep .btn {
-      flex: 1;
-      border-style: dashed;
-    }
-  `,
+  templateUrl: './badges-catalog-page.component.html',
+  styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
+  /** A student sees «Mis insignias» instead of the catalog. */
+  protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
   private readonly route = inject(ActivatedRoute);
@@ -432,6 +133,11 @@ export class BadgesCatalogPageComponent {
   }
 
   load(): void {
+    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
+    if (this.isStudent()) {
+      this.loading.set(false);
+      return;
+    }
     const id = this.courseCohortId();
     if (!id) {
       this._badges.set([]);
@@ -462,7 +168,15 @@ export class BadgesCatalogPageComponent {
 
   // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
+  /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
+  protected readonly editing = signal<BadgeCatalog | null>(null);
+  /** Description the teacher writes when editing; on create it is built from the rule. */
+  protected readonly description = signal('');
+  protected readonly descriptionMax = BADGE_DESCRIPTION_MAX_LENGTH;
+  protected readonly isBadgeEditable = isBadgeEditable;
   protected readonly saving = signal(false);
+  /** Grows each time a form opens, closes or sends: an answer only touches the form it came from. */
+  private formAttempt = 0;
   /** i18n key of the last create error, shown in the form's danger callout. */
   protected readonly errorKey = signal<string | null>(null);
   /** The backend rejected the name (409): the Nombre field is marked invalid and linked to the error. */
@@ -516,6 +230,8 @@ export class BadgesCatalogPageComponent {
 
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
+    // Editing only changes the name, the description and the icon: the rule stays as it was.
+    if (this.editing()) return true;
     if (this.type() === 'CROSS_CUTTING') {
       if (!this.criterion()) return false;
       if (this.needsValue() && !(this.valueCriterion() && this.valueCriterion()! > 0)) return false;
@@ -525,9 +241,15 @@ export class BadgesCatalogPageComponent {
     return !!this.nodeId();
   });
 
-  protected create(e: Event): void {
+  protected submit(e: Event): void {
     e.preventDefault();
-    if (!this.formValid()) return;
+    // Enter in a field while a save is pending must not send a second request.
+    if (!this.formValid() || this.saving()) return;
+    const editing = this.editing();
+    if (editing) {
+      this.saveEdit(editing);
+      return;
+    }
 
     const dto: NewBadge = {
       name: this.name().trim(),
@@ -537,18 +259,66 @@ export class BadgesCatalogPageComponent {
       valueCriterion: this.needsValue() ? this.valueCriterion()! : undefined,
       nodeId: this.showNode() ? this.nodeId()! : undefined,
     };
+    this.persist(() => this.data.create(this.courseCohortId(), dto), false);
+  }
 
+  /** Opens the form with the badge of the course to edit its name, description and icon. */
+  protected startEdit(badge: BadgeCatalog): void {
+    // A badge whose rule could not be sent back (see isBadgeEditable) is never opened.
+    if (!isBadgeEditable(badge)) return;
+    this.cancelForm();
+    this.editing.set(badge);
+    this.name.set(badge.name);
+    this.description.set(badge.description ?? '');
+    // The backend stores the icon code in upper case; the picker's keys are lower case. A code
+    // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
+    const icon = badge.code?.toLowerCase();
+    this.iconSel.set(icon && this.genericIcons.includes(icon) ? icon : null);
+    this.type.set(badge.type);
+    this.criterion.set(badge.criterion ?? null);
+    this.valueCriterion.set(badge.valueCriterion ?? null);
+    this.nodeId.set(badge.nodeId ?? null);
+    this.showForm.set(true);
+    // The form opens at the top of the page, maybe far from the card: take the focus to it.
+    afterNextRender(() => this.nameInput()?.nativeElement.querySelector('input')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** PUT is a full replacement: the rule goes as the badge had it, with the edited texts and icon. */
+  private saveEdit(badge: BadgeCatalog): void {
+    const dto: NewBadge = {
+      name: this.name().trim(),
+      description: this.description().trim(),
+      icon: this.iconSel()!,
+      type: badge.type,
+      criterion: badge.criterion,
+      valueCriterion: badge.valueCriterion,
+      nodeId: badge.nodeId,
+    };
+    this.persist(() => this.data.update(this.courseCohortId(), badge.badgeId, dto), true);
+  }
+
+  /**
+   * Sends a create or an edit. The request is built inside `defer`, so a mapper that throws
+   * synchronously (a badge from the backend without the criterion its type needs) still ends in
+   * the error branch instead of leaving the form stuck in "saving". The answer only touches the
+   * form it was sent from: if another one was opened meanwhile, it only reloads the catalog.
+   */
+  private persist(request: () => Observable<unknown>, editing: boolean): void {
+    const attempt = ++this.formAttempt;
     this.saving.set(true);
     this.errorKey.set(null);
-    this.data.create(this.courseCohortId(), dto).subscribe({
+    defer(request).subscribe({
       next: () => {
         this.saving.set(false);
-        this.cancelForm();
+        if (attempt === this.formAttempt) this.cancelForm();
         this.load();
       },
       error: (err: unknown) => {
         this.saving.set(false);
-        this.errorKey.set(createErrorKey(err));
+        if (attempt !== this.formAttempt) return;
+        this.errorKey.set(createErrorKey(err, editing));
         // Move focus to the field the error is about, so keyboard users can fix it right away.
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
@@ -585,7 +355,11 @@ export class BadgesCatalogPageComponent {
   }
 
   protected cancelForm(): void {
+    // A save still pending belongs to the form being closed: its answer must not reach the next one.
+    this.formAttempt++;
     this.showForm.set(false);
+    this.editing.set(null);
+    this.description.set('');
     this.errorKey.set(null);
     this.name.set('');
     this.iconSel.set(null);

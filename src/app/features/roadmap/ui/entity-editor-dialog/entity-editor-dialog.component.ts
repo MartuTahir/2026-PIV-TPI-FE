@@ -1,11 +1,25 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericIcon,
   GenericInput,
+  type GenericOptionCard,
+  GenericOptionCards,
+  GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
@@ -21,12 +35,14 @@ import {
   type ChallengePoolChoices,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
-import type {
-  IconKey,
-  LivesPolicy,
-  MaterialChoices,
-  NodeType,
-  PrerequisiteMode,
+import {
+  XP_BY_DIFFICULTY,
+  type Difficulty,
+  type IconKey,
+  type LivesPolicy,
+  type MaterialChoices,
+  type NodeType,
+  type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
@@ -53,6 +69,12 @@ const ICON_KEYS: readonly IconKey[] = [
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
 
+/** Length a unit or node name must have, as the backend validates it (`GraphValidation`). */
+const NAME_MIN_LENGTH = 3;
+const NAME_MAX_LENGTH = 80;
+/** A node name can be shorter than a unit's (`GraphValidation.NODE_NAME_MIN_LENGTH`). */
+const NODE_NAME_MIN_LENGTH = 2;
+
 /** Biomes a section can be set to, in the editor's order (T-41.2). */
 const BIOME_VALUES: readonly Biome[] = [
   'meadow',
@@ -73,6 +95,8 @@ function normalizeBiome(value: string): Biome {
 }
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
+
+type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
 export interface EditorResult {
   title: string;
@@ -97,18 +121,35 @@ export interface EditorResult {
   // keep the current rule.
   ruleIds?: string[];
   ruleMode?: PrerequisiteMode;
+  // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
+  difficulty?: Difficulty;
 }
+
+/**
+ * A new reading coming back from uploading its resource: the dialog links it on its own once the
+ * unit's files show one that was not there when the teacher left (`knownIds`).
+ */
+export interface PendingLink {
+  readonly knownIds: readonly string[];
+}
+
+/** Where the content of a new reading comes from: the unit's files, or one uploaded now. */
+type MaterialSource = 'unit' | 'new';
 
 @Component({
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
     OverlayFocusDirective,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericIcon,
     GenericInput,
+    GenericOptionCards,
+    GenericSearchField,
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
@@ -132,6 +173,8 @@ export class EntityEditorDialogComponent {
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
+  /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
+  readonly challengeUnavailable = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
@@ -143,6 +186,14 @@ export class EntityEditorDialogComponent {
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
+  /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
+  readonly hideNodeType = input(false);
+
+  /**
+   * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
+   * store other per-course parameters yet, and the retries belong to the Motor (P-23).
+   */
+  readonly initialDifficulty = input<Difficulty | undefined>(undefined);
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
@@ -150,13 +201,32 @@ export class EntityEditorDialogComponent {
   readonly initialRuleIds = input<readonly string[]>([]);
   /** Saved mode of the rule, the starting point of the rule section. */
   readonly initialRuleMode = input<PrerequisiteMode>('AND');
+  /**
+   * The node has a rule with groups (HU-59): the checkboxes here cannot say it, so the rule is
+   * left alone and the teacher is sent to the rules editor.
+   */
+  readonly rulesCombined = input(false);
+
+  /** A new reading can send the teacher to upload its resource (the host handles it). */
+  readonly canAddResource = input(false);
+  /** The reading comes back from uploading its resource: link it once it is listed. */
+  readonly pendingLink = input<PendingLink | null>(null);
 
   readonly saveResult = output<EditorResult>();
+  /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
+  readonly addResource = output<EditorResult>();
+  /** The resource uploaded meanwhile got linked on its own: the host confirms it (a toast). */
+  readonly materialLinked = output<string>();
   readonly cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
+  /**
+   * The teacher asks to author a new challenge for this node, starting from what the dialog
+   * already holds (title, description and node type); the modality is still chosen in the form.
+   */
+  readonly createChallenge = output<EditorResult>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -177,22 +247,109 @@ export class EntityEditorDialogComponent {
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
 
+  readonly difficulty = signal<Difficulty>('MEDIUM');
+
+  // Filters of the challenge list: name, modality and difficulty.
+  readonly challengeSearch = signal('');
+  readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
+  readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
+
+  readonly materialSource = signal<MaterialSource>('unit');
+  /** Title of the resource linked on the way back, for the notice. */
+  readonly linkedName = signal('');
+  /** File linked on its own on the way back: marked as linked while it stays the chosen one. */
+  readonly linkedContentId = signal('');
+  readonly showLinkedMark = computed(
+    () => !!this.linkedContentId() && this.contentId() === this.linkedContentId(),
+  );
+  /** Set once the initial values are applied, so linking on the way back is not overwritten. */
+  private readonly initialized = signal(false);
+
   /**
-   * Options of the material selector: none, the files of the unit and, when the linked material
-   * is no longer listed by Courses, an entry for it so opening the dialog does not unlink it.
+   * A new reading opened from «Añadir contenido → Actividad o recurso»: the menu already chose
+   * the type, so the dialog does not offer changing it.
+   */
+  readonly contentFromMenu = computed(
+    () =>
+      this.kind() === 'node' &&
+      this.isNew() &&
+      this.canAddResource() &&
+      this.initialNodeType() === 'theory',
+  );
+
+  /**
+   * Offers uploading the resource of a new reading, besides picking a file of the unit. Not while
+   * the unit has no Courses section: an upload would have nowhere to go.
+   */
+  readonly offerResourceChoice = computed(
+    () =>
+      this.kind() === 'node' &&
+      this.isNew() &&
+      this.canAddResource() &&
+      this.materials().status !== 'unmatched',
+  );
+
+  readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'unit',
+        icon: 'folder',
+        title: this.i18n.t('entityEditor.materialSourceUnit'),
+        description: this.i18n.t('entityEditor.materialSourceUnitHint'),
+      },
+      {
+        value: 'new',
+        icon: 'upload',
+        title: this.i18n.t('entityEditor.materialSourceNew'),
+        description: this.i18n.t('entityEditor.materialSourceNewHint'),
+      },
+    ];
+  });
+
+  /**
+   * Notice of a reading coming back from uploading its resource: what was linked or, once the
+   * files are listed without it, why it is not there.
+   */
+  readonly linkNotice = computed<'linked' | 'missing' | null>(() => {
+    if (!this.pendingLink()) return null;
+    if (this.linkedName()) return 'linked';
+    return this.materials().status === 'loading' ? null : 'missing';
+  });
+
+  /**
+   * Options of the material selector: the files of the unit and, when the linked material is no
+   * longer listed by Courses, an entry for it so opening the dialog does not unlink it. There is
+   * no "no material" option: a reading node always has its content.
    */
   readonly materialOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSelectOption[] = [
-      { value: NO_MATERIAL, label: this.i18n.t('entityEditor.noMaterial') },
-      ...this.materials().materials.map(m => ({ value: m.contentId, label: m.title })),
-    ];
+    const options: GenericSelectOption[] = this.materials().materials.map(m => ({
+      value: m.contentId,
+      label: m.title,
+    }));
     const current = this.contentId();
     if (current !== NO_MATERIAL && !options.some(option => option.value === current)) {
       options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
     }
     return options;
   });
+
+  /** The archived challenge is still the chosen one: the teacher has to pick another (T-32.2). */
+  readonly archivedChallengeChosen = computed(
+    () =>
+      this.challengeUnavailable() &&
+      !!this.initialChallengeId() &&
+      this.challengeId() === this.initialChallengeId(),
+  );
+
+  /**
+   * Another challenge was picked for an archived one but the node is still off: the backend does
+   * not turn it on by itself, so the dialog reminds it (T-32.2).
+   */
+  readonly reenableHint = computed(
+    () => this.challengeUnavailable() && !this.archivedChallengeChosen() && !this.available(),
+  );
 
   /** Explains where the options come from, or why there are none. */
   readonly materialHint = computed(() => {
@@ -216,6 +373,76 @@ export class EntityEditorDialogComponent {
   });
 
   /**
+   * Both modalities of the catalog together: the list filters by type itself, and choosing a
+   * challenge sets the node type. It waits while either modality loads, and a failed modality is
+   * reported unless the other one still has challenges to offer.
+   */
+  readonly challengeCatalog = computed<ChallengePoolChoices>(() => {
+    const { PRACTICAL, THEORETICAL } = this.challengePool();
+    if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
+      return { status: 'loading', challenges: [] };
+    }
+    const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    if (challenges.length) return { status: 'ready', challenges };
+    const failed = PRACTICAL.status === 'error' || THEORETICAL.status === 'error';
+    return { status: failed ? 'error' : 'empty', challenges };
+  });
+
+  /** Challenges that pass the filters, ordered by type and then by name. */
+  readonly filteredChallenges = computed(() => {
+    const query = this.challengeSearch().trim().toLowerCase();
+    const type = this.challengeTypeFilter();
+    const difficulty = this.challengeDifficultyFilter();
+    return this.challengeCatalog()
+      .challenges.filter(
+        c =>
+          (type === 'ALL' || c.type === type) &&
+          (difficulty === 'ALL' || c.difficulty === difficulty) &&
+          (!query || (c.title || c.challengeId).toLowerCase().includes(query)),
+      )
+      .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
+  });
+
+  readonly challengeTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['ALL', 'THEORETICAL', 'PRACTICAL'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`entityEditor.challengeList.types.${value}`),
+    }));
+  });
+
+  readonly challengeDifficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('entityEditor.challengeList.allDifficulties') },
+      ...(['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
+        value,
+        label: this.i18n.t(`entityEditor.difficulties.${value}`),
+      })),
+    ];
+  });
+
+  setChallengeDifficultyFilter(value: string): void {
+    if (value === 'ALL' || value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+      this.challengeDifficultyFilter.set(value);
+    }
+  }
+
+  setChallengeTypeFilter(value: string): void {
+    if (value === 'ALL' || value === 'THEORETICAL' || value === 'PRACTICAL') {
+      this.challengeTypeFilter.set(value);
+    }
+  }
+
+  /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
+  readonly selectedChallengeLabel = computed(() => {
+    const id = this.challengeId();
+    const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+    if (match?.title) return match.title;
+    return this.challengeOptions().find(o => o.value === id)?.label ?? id;
+  });
+
+  /**
    * Options of the challenge selector: the challenges of the current modality and, when the linked
    * challenge is no longer in the catalog, an entry for it so opening the dialog does not unlink it.
    */
@@ -235,7 +462,14 @@ export class EntityEditorDialogComponent {
       current === this.initialChallengeId() &&
       !options.some(option => option.value === current)
     ) {
-      options.unshift({ value: current, label: this.i18n.t('challengePool.currentMissing') });
+      options.unshift({
+        value: current,
+        label: this.i18n.t(
+          this.challengeUnavailable()
+            ? 'challengePool.currentArchived'
+            : 'challengePool.currentMissing',
+        ),
+      });
     }
     return options;
   });
@@ -266,7 +500,61 @@ export class EntityEditorDialogComponent {
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
+
+      this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+      this.initialized.set(true);
     });
+    // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
+    // arrives); a challenge out of the catalog keeps the one the node was saved with.
+    effect(() => {
+      const id = this.challengeId();
+      const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+      if (match) untracked(() => this.difficulty.set(match.difficulty));
+    });
+
+    // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
+    // when exactly one is new (two would be a guess) and the teacher chose nothing yet.
+    effect(() => {
+      const pending = this.pendingLink();
+      if (!pending || !this.initialized()) return;
+      const materials = this.materials();
+      if (materials.status !== 'ready' || this.contentId() !== NO_MATERIAL) return;
+      const known = new Set(pending.knownIds);
+      const fresh = materials.materials.filter(m => !known.has(m.contentId));
+      if (fresh.length !== 1) return;
+      untracked(() => {
+        this.pickMaterial(fresh[0].contentId);
+        this.linkedName.set(fresh[0].title);
+        this.linkedContentId.set(fresh[0].contentId);
+        this.materialLinked.emit(fresh[0].title);
+      });
+    });
+  }
+
+  /** Switches between picking a file of the unit and uploading a new resource. */
+  setMaterialSource(value: string | undefined): void {
+    // Uploading takes the teacher straight to the section resources; what was typed waits.
+    if (value === 'new') {
+      this.goAddResource();
+      return;
+    }
+    this.materialSource.set('unit');
+  }
+
+  /** Leaves to upload the resource, handing over what was typed so it comes back. */
+  goAddResource(): void {
+    this.addResource.emit(this.snapshot());
+  }
+
+  /**
+   * A file of the unit was picked. A reading still without a name takes the file's, so the
+   * teacher does not type it twice; a name already typed is kept.
+   */
+  pickMaterial(contentId: string): void {
+    this.contentId.set(contentId);
+    if (this.title().trim()) return;
+    const material = this.materials().materials.find(m => m.contentId === contentId);
+    if (material) this.title.set(material.title.slice(0, NAME_MAX_LENGTH));
   }
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
@@ -274,13 +562,79 @@ export class EntityEditorDialogComponent {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
   }
 
+  /** Picks a challenge of the list; its modality becomes the node type. */
+  selectChallenge(challenge: { challengeId: string; type: ChallengePoolType }): void {
+    this.nodeType.set(
+      challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+    );
+    this.challengeId.set(challenge.challengeId);
+  }
+
+  /**
+   * Whether the form can be saved: it needs a title and, for a challenge node, a challenge of the
+   * Motor. Without one the backend rejects the node (400), so saving is not offered; the pool
+   * callout already says why (no challenges of that type, or the catalog did not load). A reading
+   * node needs its material too: there are no nodes without content.
+   */
+  readonly canSave = computed(() => {
+    if (!this.title().trim() || this.titleError()) return false;
+    if (this.kind() !== 'node') return true;
+    if (this.isChallengeType()) return !!this.challengeId();
+    return this.nodeType() !== 'theory' || this.hasMaterial();
+  });
+
+  /**
+   * Whether the reading node has its content: a link of the course (its URL) or a file of the
+   * unit. A file has to be picked once the files are listed. While they cannot be (Courses down,
+   * or the unit has no section there) a new node cannot get one, and an existing node keeps what
+   * it had, since nothing was chosen.
+   */
+  readonly hasMaterial = computed(() => {
+    if (this.url().trim()) return true;
+    if (this.materials().status === 'ready') return this.contentId() !== NO_MATERIAL;
+    return !this.isNew();
+  });
+
+  /** Says the material is missing once the unit's files are listed and the node has none. */
+  readonly materialError = computed(() => {
+    this.i18n.lang();
+    if (this.materials().materials.length === 0 || this.hasMaterial()) return '';
+    return this.i18n.t('entityEditor.materialRequired');
+  });
+
+  /**
+   * Native `maxlength` of the kit input for unit and node names, so the field never takes more
+   * than the backend accepts; other kinds keep no limit.
+   */
+  readonly nameMaxLength = computed(() =>
+    this.kind() === 'section' || this.kind() === 'node' ? NAME_MAX_LENGTH : undefined,
+  );
+
+  /**
+   * The backend accepts unit names of 3 to 80 characters and node names of 2 to 80
+   * (`GraphValidation`); the field says so before saving instead of letting the request fail with
+   * a 400. The kit input has no `minlength` (ui-kit#161), so the minimum is checked here and shown
+   * through its `error` (the maximum is already enforced by its `maxlength`). Empty is not
+   * flagged: saving is just not offered yet.
+   */
+  readonly titleError = computed(() => {
+    const kind = this.kind();
+    const length = this.title().trim().length;
+    if ((kind !== 'section' && kind !== 'node') || length === 0) return '';
+    const min = kind === 'node' ? NODE_NAME_MIN_LENGTH : NAME_MIN_LENGTH;
+    return length < min || length > NAME_MAX_LENGTH
+      ? this.i18n.t('entityEditor.titleLength', { min, max: NAME_MAX_LENGTH })
+      : '';
+  });
+
   /**
    * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
     this.nodeType.set(type);
-    this.challengeId.set(type === this.initialNodeType() ? this.initialChallengeId() : '');
+    const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
+    this.challengeId.set(restoredId);
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
@@ -415,8 +769,27 @@ export class EntityEditorDialogComponent {
     this.ruleIds.set(checked ? [...new Set([...current, id])] : current.filter(x => x !== id));
   }
 
+  /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
+  readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+
+  /** Hands the current choices to the challenge creation form; nothing is saved here. */
+  requestNewChallenge(): void {
+    if (!this.isChallengeType()) return;
+    this.createChallenge.emit({
+      title: this.title().trim(),
+      description: this.description().trim(),
+      nodeType: this.nodeType(),
+    });
+  }
+
   save(): void {
-    this.saveResult.emit({
+    if (!this.canSave()) return;
+    this.saveResult.emit(this.snapshot());
+  }
+
+  /** What the form holds right now, as the host saves it. */
+  private snapshot(): EditorResult {
+    return {
       title: this.title().trim(),
       description: this.description(),
       color: this.color(),
@@ -431,8 +804,14 @@ export class EntityEditorDialogComponent {
       iconKey: this.iconKey(),
       // Without the list nothing was chosen: keep the current material instead of unlinking it.
       contentId: this.materials().status === 'ready' ? this.contentId() || null : undefined,
-      ruleIds: this.showRules() ? this.ruleIds() : undefined,
-      ruleMode: this.showRules() ? (this.ruleModeApplies() ? this.ruleMode() : 'AND') : undefined,
-    });
+      ruleIds: this.showRules() && !this.rulesCombined() ? this.ruleIds() : undefined,
+      ruleMode:
+        this.showRules() && !this.rulesCombined()
+          ? this.ruleModeApplies()
+            ? this.ruleMode()
+            : 'AND'
+          : undefined,
+      difficulty: this.isChallengeType() ? this.difficulty() : undefined,
+    };
   }
 }

@@ -127,7 +127,7 @@ import { CourseContent } from '../../data-access/course-content.models';
     .resource-title,
     .resource-title-link {
       overflow: hidden;
-      color: var(--tpi-text);
+      color: var(--tpi-primary);
       font-weight: 700;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -137,6 +137,9 @@ import { CourseContent } from '../../data-access/course-content.models';
       max-width: 100%;
       color: var(--tpi-primary);
       text-decoration: underline;
+    }
+    .resource-title-link ::ng-deep .tpi-linkbtn {
+      color: var(--tpi-primary);
     }
     .resource-details {
       color: var(--tpi-text-secondary);

@@ -1,0 +1,128 @@
+<section
+  class="auto-grading-page"
+  [attr.aria-busy]="store.profilesStatus() === 'loading' ? 'true' : null"
+>
+  <generic-title [level]="2">{{ 'autoGrading.title' | t }}</generic-title>
+
+  @switch (store.profilesStatus()) {
+    @case ('loading') {
+      <div class="auto-grading-page-loading" role="status" aria-live="polite">
+        <p class="auto-grading-page-loading-text">{{ 'autoGrading.loading' | t }}</p>
+        <div class="auto-grading-skeleton" aria-hidden="true">
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-control" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="2" class="auto-grading-skeleton-code" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-segmented" />
+          </div>
+
+          <div class="auto-grading-skeleton-field">
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
+            <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-segmented" />
+          </div>
+        </div>
+      </div>
+    }
+    @case ('error') {
+      <generic-callout tone="danger" [title]="'autoGrading.errorTitle' | t">
+        <p class="auto-grading-page-error-text">{{ 'autoGrading.errorDescription' | t }}</p>
+        <generic-button action variant="secondary" size="sm" (click)="store.loadProfiles()">
+          {{ 'autoGrading.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    @case ('loaded') {
+      @if (isYamlInvalid()) {
+        <generic-callout tone="danger" [title]="'autoGrading.invalidYamlTitle' | t">
+          <p class="auto-grading-page-error-text">{{ 'autoGrading.invalidYamlDescription' | t }}</p>
+        </generic-callout>
+      } @else if (store.profiles().length === 0) {
+        <div class="auto-grading-page-empty" role="status" aria-live="polite">
+          <generic-empty-state
+            [title]="'autoGrading.emptyTitle' | t"
+            [description]="'autoGrading.emptyDescription' | t"
+          />
+        </div>
+      } @else {
+        <section class="auto-grading-summary" [attr.aria-label]="'autoGrading.title' | t">
+          <div class="auto-grading-summary-list">
+            <div class="auto-grading-summary-item">
+              <div class="title-row">
+                <span class="auto-grading-summary-term">{{ 'autoGrading.profile' | t }}</span>
+                <app-help-hint [topic]="help.profile" />
+              </div>
+              <p class="auto-grading-summary-value">
+                {{ selectedProfileName() ?? ('autoGrading.notConfigured' | t) }}
+              </p>
+            </div>
+            <div class="auto-grading-summary-item">
+              <div class="title-row">
+                <span class="auto-grading-summary-term">{{ 'autoGrading.timeout' | t }}</span>
+              </div>
+              <p class="auto-grading-summary-value">
+                @let seconds = store.timeoutSec();
+                {{
+                  seconds !== null
+                    ? ('autoGrading.summary.seconds' | t: { value: seconds })
+                    : ('autoGrading.summary.notSet' | t)
+                }}
+              </p>
+            </div>
+            <div class="auto-grading-summary-item">
+              <div class="title-row">
+                <span class="auto-grading-summary-term">{{ 'autoGrading.memory' | t }}</span>
+              </div>
+              <p class="auto-grading-summary-value">
+                @let megabytes = store.memoryMb();
+                {{
+                  megabytes !== null
+                    ? ('autoGrading.summary.megabytes' | t: { value: megabytes })
+                    : ('autoGrading.summary.notSet' | t)
+                }}
+              </p>
+            </div>
+          </div>
+          <generic-button variant="secondary" (click)="drawerOpen.set(true)">
+            {{ 'autoGrading.configure' | t }}
+          </generic-button>
+        </section>
+
+        <generic-drawer
+          [open]="drawerOpen()"
+          side="right"
+          size="md"
+          [title]="'autoGrading.title' | t"
+          [subtitle]="'autoGrading.drawerSubtitle' | t"
+          (closed)="drawerOpen.set(false)"
+        >
+          <app-execution-limits-form
+            [profiles]="store.profiles()"
+            [selectedProfileId]="store.selectedProfileId()"
+            [image]="store.imageOfSelectedProfile()"
+            [timeoutSec]="store.timeoutSec()"
+            [memoryMb]="store.memoryMb()"
+            [timeoutOptions]="store.timeoutOptions()"
+            [memoryOptions]="store.memoryOptions()"
+            (profileChange)="onProfileChange($event)"
+            (timeoutChange)="onTimeoutChange($event)"
+            (memoryChange)="onMemoryChange($event)"
+          />
+          <div footer>
+            <generic-button variant="primary" (click)="drawerOpen.set(false)">
+              {{ 'autoGrading.done' | t }}
+            </generic-button>
+          </div>
+        </generic-drawer>
+        <app-test-cards-section [testFiles]="testFiles()" />
+      }
+    }
+  }
+</section>

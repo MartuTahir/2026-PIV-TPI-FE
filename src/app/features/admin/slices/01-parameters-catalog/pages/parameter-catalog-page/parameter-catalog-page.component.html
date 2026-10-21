@@ -9,103 +9,110 @@
         placeholder="Buscar por clave, nombre o descripción"
         [(value)]="searchQuery"
       />
-      <generic-segmented
-        label="Filtrar por estado"
-        [options]="stateOptions()"
-        [value]="selectedTab()"
-        (valueChange)="selectTab($event)"
-      />
     </div>
 
-    @if (exportableRows().length > 0) {
-      <generic-dropdown
-        align="right"
-        [label]="'admin.backoffice.parameters.export' | t"
-        [items]="exportFormats"
-        (itemSelect)="exportCatalog($event.id)"
-      />
-    }
-  </header>
+    <div class="head-actions">
+      @if (!isReadOnly()) {
+        <generic-button variant="primary" (click)="openCreateDrawer()">
+          + {{ 'admin.backoffice.parameters.create.button' | t }}
+        </generic-button>
+      }
 
-  <div class="catalog-layout" [class.has-side-panel]="!!selectedParamForEdit() || !!historyKey()">
-    <div class="table-area" #tableArea>
-      @if (parametersResource.isLoading() && !parametersResource.value()) {
-        <div class="loading-state">
-          <generic-spinner size="lg" label="Cargando catálogo de parámetros..." />
-        </div>
-      } @else if (errorMessage()) {
-        <div class="error-state">
-          <generic-callout tone="danger" title="Error al cargar parámetros">
-            <p>{{ errorMessage() }}</p>
-            <generic-button variant="ghost" size="sm" (click)="loadCatalog()">
-              Reintentar
-            </generic-button>
-          </generic-callout>
-        </div>
-      } @else {
-        <generic-table
-          [columns]="columns"
-          [rows]="rows()"
-          [searchable]="false"
-          [pageSize]="pageSize"
-          emptyMessage="Ningún parámetro coincide con la búsqueda."
-        >
-          <ng-template genericTableCell="key" let-row>
-            <span class="param-key" [class.is-editing]="row.key === editingKey()">
-              {{ row.key }}
-            </span>
-          </ng-template>
-
-          <ng-template genericTableCell="name" let-row>
-            <div class="param-title">
-              <span>{{ row.name }}</span>
-              @if (row.status === 'CANDIDATE') {
-                <generic-badge tone="gold" size="sm">{{ statusLabel(row.status) }}</generic-badge>
-              }
-            </div>
-            @if (row.description) {
-              <p class="param-desc" [title]="row.description">{{ row.description }}</p>
-            }
-          </ng-template>
-
-          <ng-template genericTableCell="value" let-row>
-            <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
-          </ng-template>
-
-          <ng-template genericTableCell="actions" let-row>
-            <app-row-actions-menu
-              [label]="'Acciones de ' + row.key"
-              [items]="rowActions"
-              [disabled]="isReadOnly()"
-              [attr.title]="isReadOnly() ? 'Solo ADMIN puede editar parámetros' : null"
-              (itemSelect)="runRowAction(row.key, $event.id)"
-            />
-          </ng-template>
-        </generic-table>
+      @if (exportableRows().length > 0) {
+        <generic-dropdown
+          align="right"
+          [label]="'admin.backoffice.parameters.export' | t"
+          [items]="exportFormats"
+          (itemSelect)="exportCatalog($event.id)"
+        />
       }
     </div>
+  </header>
 
-    @if (selectedParamForEdit(); as param) {
-      <aside class="side-panel-area" aria-label="Edición de parámetro">
-        <app-parameter-edit-modal
-          [parameter]="param"
-          [submitting]="saving()"
-          [requestError]="saveError()"
-          (confirmed)="saveParameter($event)"
-          (cancelled)="closeEditModal()"
-        />
-      </aside>
-    } @else if (historyKey(); as key) {
-      <aside class="side-panel-area" aria-label="Historial de parámetro">
-        <app-parameter-history-panel
-          [parameterKey]="key"
-          [versions]="historyVersions()"
-          [loading]="historyResource.isLoading()"
-          [error]="historyError()"
-          (closed)="closeHistory()"
-          (retry)="reloadHistory()"
-        />
-      </aside>
+  <div class="table-area">
+    @if (parametersResource.isLoading() && !parametersResource.value()) {
+      <div class="loading-state">
+        <generic-spinner size="lg" [label]="'admin.backoffice.parameters.catalog.loading' | t" />
+      </div>
+    } @else if (errorMessage()) {
+      <div class="error-state">
+        <generic-callout
+          tone="danger"
+          [title]="'admin.backoffice.parameters.catalog.errorTitle' | t"
+        >
+          <p>{{ errorMessage() }}</p>
+          <generic-button variant="ghost" size="sm" (click)="loadCatalog()">
+            {{ 'admin.backoffice.parameters.catalog.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      </div>
+    } @else {
+      <generic-table
+        [caption]="'admin.backoffice.parameters.catalog.caption' | t"
+        [columns]="columns"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="pageSize"
+        emptyMessage="Ningún parámetro coincide con la búsqueda."
+      >
+        <ng-template genericTableCell="key" let-row>
+          <span class="param-key" [class.is-editing]="row.key === editingKey()">
+            {{ row.key }}
+          </span>
+        </ng-template>
+
+        <ng-template genericTableCell="name" let-row>
+          <div class="param-title">
+            <span>{{ row.name }}</span>
+          </div>
+          @if (row.description) {
+            <p class="param-desc" [title]="row.description">{{ row.description }}</p>
+          }
+        </ng-template>
+
+        <ng-template genericTableCell="value" let-row>
+          <app-parameter-value [value]="valueOf(row.key)" [parameterKey]="row.key" />
+        </ng-template>
+
+        <ng-template genericTableCell="actions" let-row>
+          <generic-dropdown
+            iconOnly
+            align="right"
+            [attr.data-row-key]="row.key"
+            [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
+            [items]="rowMenuItems()"
+            [attr.title]="isReadOnly() ? 'Solo ADMIN puede editar parámetros' : null"
+            (itemSelect)="runRowAction(row.key, $event.id)"
+          />
+        </ng-template>
+      </generic-table>
     }
   </div>
+
+  @if (selectedParamForEdit(); as param) {
+    <app-parameter-edit-modal
+      [parameter]="param"
+      [submitting]="saving()"
+      [requestError]="saveError()"
+      (confirmed)="saveParameter($event)"
+      (cancelled)="closeEditModal()"
+    />
+  } @else if (historyKey(); as key) {
+    <app-parameter-history-panel
+      [parameterKey]="key"
+      [versions]="historyVersions()"
+      [loading]="historyResource.isLoading()"
+      [error]="historyError()"
+      (closed)="closeHistory()"
+      (retry)="reloadHistory()"
+    />
+  }
+
+  <app-parameter-create-drawer
+    [open]="isCreateDrawerOpen()"
+    [submitting]="isCreating()"
+    [requestError]="createError()"
+    (created)="createParameter($event)"
+    (cancelled)="closeCreateDrawer()"
+  />
 </section>

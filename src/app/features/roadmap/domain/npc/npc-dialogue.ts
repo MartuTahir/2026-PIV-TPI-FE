@@ -14,6 +14,11 @@ export type NpcKind = 'alien' | 'astronaut' | 'mech' | 'adventurer';
 export interface NpcCharacter {
   /** Dictionary key of its name. */
   name: string;
+  /**
+   * Name the teacher gave it, shown as typed instead of the dictionary one (T-69.2: the course's
+   * guide, e.g. «Marta» instead of Hernán). Read it through `npcName`.
+   */
+  displayName?: string;
   kind: NpcKind;
   /** File in the space decoration folder (gltf/decoration/space/); empty for an adventurer. */
   file: string;
@@ -159,6 +164,8 @@ export interface NpcChallengeContext {
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
   unit: NpcUnitProgress;
+  /** The course's librarian, named by the keepers (T-69.2); Hernán when not given. */
+  librarian?: NpcCharacter;
 }
 
 /** What picking an option does: continue, go to the challenge, leave, or open an annex. */
@@ -166,14 +173,28 @@ export type NpcAction = 'next' | 'go' | 'bye' | `annex:${string}`;
 
 export interface NpcLine {
   text: string;
-  options: { id: NpcAction; label: string }[];
+  options: { id: NpcAction; label: string; hidden?: boolean }[];
 }
 
 const t = (i18n: I18nPort, key: string, params?: Record<string, string | number>): string =>
   i18n.t(`npc.talk.${key}`, params);
 
+/**
+ * Name to show of a character: the one the teacher gave it, or its dictionary name.
+ * @param i18n translation port
+ * @param character the character
+ * @returns its name, ready to show
+ */
+export function npcName(i18n: I18nPort, character: NpcCharacter): string {
+  return character.displayName ?? i18n.t(character.name);
+}
+
 const next = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'next', label: t(i18n, 'next') });
-const bye = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'bye', label: t(i18n, 'bye') });
+const bye = (i18n: I18nPort): NpcLine['options'][0] => ({
+  id: 'bye',
+  label: t(i18n, 'bye'),
+  hidden: true,
+});
 
 const annexCount = (i18n: I18nPort, n: number): string =>
   t(i18n, n === 1 ? 'annexOne' : 'annexMany', { n });
@@ -270,7 +291,7 @@ export function challengeTalk(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine
   const intro: NpcLine = {
     text: t(i18n, 'intro', {
       greeting: i18n.t(ctx.character.greeting),
-      name: i18n.t(ctx.character.name),
+      name: npcName(i18n, ctx.character),
       kind: t(i18n, ctx.challenge === 'theoretical' ? 'kindTheoretical' : 'kindPractical'),
       title: ctx.challengeTitle,
     }),
@@ -289,7 +310,7 @@ export function afterReadingLine(
   return {
     text: t(i18n, 'afterReading', {
       annex: annexTitle,
-      librarian: i18n.t(LIBRARIAN.name),
+      librarian: npcName(i18n, ctx.librarian ?? LIBRARIAN),
       next: step.text,
     }),
     options: step.options,
@@ -327,13 +348,15 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
   const intro: NpcLine = {
     text: t(i18n, 'libraryIntro', {
       greeting: i18n.t(character.greeting),
-      name: i18n.t(character.name),
+      name: npcName(i18n, character),
       section: ctx.sectionTitle,
     }),
     options: [next(i18n)],
   };
   const pending = ctx.held.filter(a => !a.read);
-  const again = ctx.read.map(a => annexOption(a, `🔁 ${a.emoji} ${a.title}`));
+  const again = ctx.read.map(a =>
+    annexOption(a, t(i18n, 'annexAgain', { title: `${a.emoji} ${a.title}` })),
+  );
   if (pending.length === 0 && again.length === 0) {
     return [
       intro,
@@ -369,5 +392,5 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
  * @returns the hint
  */
 export function towerHint(i18n: I18nPort, keeper: NpcCharacter): string {
-  return t(i18n, 'towerHint', { name: i18n.t(keeper.name), emoji: keeper.emoji });
+  return t(i18n, 'towerHint', { name: npcName(i18n, keeper), emoji: keeper.emoji });
 }

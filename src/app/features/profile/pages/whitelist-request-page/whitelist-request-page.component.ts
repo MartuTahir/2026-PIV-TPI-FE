@@ -76,6 +76,11 @@ export class WhitelistRequestPageComponent {
     });
   }
 
+  /** Leaves the form without sending it, back to where the user came from. */
+  protected cancel(): void {
+    this.location.back();
+  }
+
   protected onNoticeOpen(open: boolean): void {
     if (!open) this.closeNotice();
   }

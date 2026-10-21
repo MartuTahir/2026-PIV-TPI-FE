@@ -3,12 +3,9 @@ import { Injectable, Signal, computed, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
-import {
-  toCourseAccounting,
-  toEquipSummary,
-  toPendingPurchases,
-} from './accounting-http/accounting-mapper';
-import { CourseAccounting, CourseRef, EquipSummary, PendingPurchase } from './accounting.models';
+import { toCourseAccounting } from './accounting-http/accounting-mapper';
+import type { BackendItemStatus } from './accounting-http/backend-accounting.dto';
+import { CourseAccounting, CourseRef } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
 import {
   BackendCourseEnrollment,
@@ -33,22 +30,33 @@ export interface CourseAccountingRef {
   /** Error of the account or inventory request, the ones the course cannot do without. */
   readonly error: Signal<unknown>;
   reload(): void;
+  /**
+   * Marks as EQUIPPED exactly the instances Accounting says are equipped now, and the rest
+   * that were as AVAILABLE, without asking again: only what changed is drawn again.
+   */
+  applyEquipped(equipped: readonly string[]): void;
+  /** Asks for the inventory again, keeping what is shown until it answers. */
+  reloadItems(): void;
 }
 
-/** Equipment summary of one course, read with `httpResource`. */
-export interface EquipSummaryRef {
-  readonly value: Signal<EquipSummary | undefined>;
-  readonly isLoading: Signal<boolean>;
-  readonly error: Signal<unknown>;
-  reload(): void;
-}
-
-/** Purchases in progress of one course, read with `httpResource`. */
-export interface PendingPurchasesRef {
-  readonly value: Signal<PendingPurchase[] | undefined>;
-  readonly isLoading: Signal<boolean>;
-  readonly error: Signal<unknown>;
-  reload(): void;
+/**
+ * The instances in their state after an equipment change: the listed ones become EQUIPPED
+ * and an EQUIPPED one left out goes back to AVAILABLE. Reserved and consumed ones stay.
+ */
+export function withEquipped<T extends { itemInstanceId: string; status: BackendItemStatus }>(
+  items: readonly T[],
+  equipped: readonly string[],
+): T[] {
+  const on = new Set(equipped);
+  return items.map(item => {
+    if (item.status === 'AVAILABLE' && on.has(item.itemInstanceId)) {
+      return { ...item, status: 'EQUIPPED' };
+    }
+    if (item.status === 'EQUIPPED' && !on.has(item.itemInstanceId)) {
+      return { ...item, status: 'AVAILABLE' };
+    }
+    return item;
+  });
 }
 
 /**
@@ -108,51 +116,14 @@ export class CourseAccountingService {
         items.reload();
         xp.reload();
       },
-    };
-  }
-
-  /**
-   * Equipment summary of the signed-in student in the course `courseId` names, from
-   * Accounting `equip-summary` (the student may only ask for their own id). Like the course
-   * accounting, it is only asked for a course the student is enrolled in, so a stale or
-   * unrelated id never reaches Accounting. Must be called in an injection context.
-   */
-  equipSummary(courseId: () => string | undefined): EquipSummaryRef {
-    const summary = this.api.studentEquipSummaryResource(() => {
-      const id = this.courses().find(c => c.courseId === courseId())?.courseId;
-      const studentId = this.studentId();
-      return id && studentId ? { courseId: id, studentId } : undefined;
-    });
-    return {
-      value: computed(() => {
-        const raw = valueOf(summary);
-        return raw ? toEquipSummary(raw) : undefined;
-      }),
-      isLoading: summary.isLoading,
-      error: summary.error,
-      reload: (): void => {
-        summary.reload();
+      applyEquipped: (equipped): void => {
+        if (!items.hasValue()) return;
+        items.value.update(inventory =>
+          inventory ? { ...inventory, items: withEquipped(inventory.items, equipped) } : inventory,
+        );
       },
-    };
-  }
-
-  /**
-   * Coins the signed-in student has reserved in the course `courseId` names for Market
-   * orders still in progress (PENDING coin holds). Must be called in an injection context.
-   */
-  pendingPurchases(courseId: () => string | undefined): PendingPurchasesRef {
-    const holds = this.api.myCoinHoldsResource(() =>
-      this.studentId() !== undefined ? courseId() : undefined,
-    );
-    return {
-      value: computed(() => {
-        const raw = valueOf(holds);
-        return raw ? toPendingPurchases(raw) : undefined;
-      }),
-      isLoading: holds.isLoading,
-      error: holds.error,
-      reload: (): void => {
-        holds.reload();
+      reloadItems: (): void => {
+        items.reload();
       },
     };
   }

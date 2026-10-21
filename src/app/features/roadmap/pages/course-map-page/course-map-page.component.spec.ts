@@ -1,15 +1,16 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
@@ -227,6 +228,124 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.store.connections()).toEqual(before);
   });
 
+  describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
+    /**
+     * Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED, or with
+     * another state (a node turned off by hand) when given.
+     */
+    async function createWithArchivedNode(
+      state: Partial<Activity> = { available: false, challengeUnavailable: true },
+    ): Promise<{
+      fixture: ComponentFixture<CourseMapPageComponent>;
+      nodeId: string;
+    }> {
+      const fixture = await create();
+      const store = TestBed.inject(RoadmapStore);
+      const target = store
+        .sections()
+        .flatMap(s => s.activities)
+        .find(a => a.type === 'practical-challenge');
+      if (!target) throw new Error('the seed has no practical node');
+      const port = TestBed.inject(RoadmapDataPort);
+      const original = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        original(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map(s => ({
+              ...s,
+              activities: s.activities.map(a => (a.id === target.id ? { ...a, ...state } : a)),
+            })),
+          })),
+        ),
+      );
+      store.reload();
+      fixture.detectChanges();
+      return { fixture, nodeId: target.id };
+    }
+
+    it('flags the selected node and says how to fix it', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const root = fixture.nativeElement as HTMLElement;
+
+      fixture.componentInstance.select(nodeId);
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain('Desafío dado de baja');
+      expect(root.textContent).toContain('Editalo, elegí otro desafío y volvé a marcarlo');
+      expect(root.querySelector('.map-side')?.textContent).not.toContain('No disponible');
+    });
+
+    it('opens the editor with the real availability and turns the node on after a new challenge', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const component = fixture.componentInstance;
+      const availability = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateAvailability');
+
+      component.select(nodeId);
+      component.openEdit();
+      expect(component.dlg()?.available).toBe(false);
+      expect(component.dlg()?.challengeUnavailable).toBe(true);
+
+      component.onSave({
+        title: component.dlg()?.title ?? '',
+        description: '',
+        challengeId: 'challenge-new',
+        available: true,
+      });
+
+      expect(availability).toHaveBeenCalledWith(COURSE_SEED_ID, nodeId, true);
+      expect(component.dlg()).toBeNull();
+    });
+
+    it('does not touch the availability when the dialog leaves it as it was', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const component = fixture.componentInstance;
+      const availability = vi.spyOn(TestBed.inject(RoadmapDataPort), 'updateAvailability');
+
+      component.select(nodeId);
+      component.openEdit();
+      component.onSave({ title: 'Renombrado', description: '', available: false });
+
+      expect(availability).not.toHaveBeenCalled();
+      expect(component.dlg()).toBeNull();
+    });
+
+    it('keeps the node off and the editor open when the backend refuses the edit', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode();
+      const component = fixture.componentInstance;
+      const port = TestBed.inject(RoadmapDataPort);
+      vi.spyOn(port, 'updateActivity').mockReturnValue(
+        throwError(() => new Error('challenge rejected')),
+      );
+      const availability = vi.spyOn(port, 'updateAvailability');
+
+      component.select(nodeId);
+      component.openEdit();
+      component.onSave({
+        title: component.dlg()?.title ?? '',
+        description: '',
+        challengeId: 'challenge-new',
+        available: true,
+      });
+
+      // Turning it on with the archived challenge still linked would show students a dead node.
+      expect(availability).not.toHaveBeenCalled();
+      expect(component.dlg()).not.toBeNull();
+    });
+
+    it('shows a node turned off by hand as unavailable, not as archived', async () => {
+      const { fixture, nodeId } = await createWithArchivedNode({ available: false });
+      const side = (): string =>
+        (fixture.nativeElement as HTMLElement).querySelector('.map-side')?.textContent ?? '';
+
+      fixture.componentInstance.select(nodeId);
+      fixture.detectChanges();
+
+      expect(side()).toContain('No disponible');
+      expect(side()).not.toContain('Desafío dado de baja');
+    });
+  });
+
   it('offers no rules for a section', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;
@@ -239,5 +358,151 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       button => button.textContent ?? '',
     );
     expect(labels.some(label => label.includes('Reglas'))).toBe(false);
+  });
+
+  it('titles the side panel at level 2, right below the h1 of the course editor (a11y, T-26.2)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+
+    component.select(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    const headings = [...root.querySelectorAll('.map-side [role="heading"]')];
+    expect(headings.length).toBeGreaterThan(0);
+    expect(headings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
+  });
+
+  it('toggles the minimap visibility', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    expect(component.showMinimap()).toBe(true);
+    component.toggleMinimap();
+    expect(component.showMinimap()).toBe(false);
+  });
+
+  it('computes group bounds and catalog edge types', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const groups = component.groupBounds();
+    expect(groups.length).toBe(component.sections().length);
+    const prereqEdges = component.edges().filter(e => e.kind === 'prereq');
+    expect(prereqEdges.every(e => e.relationType === 'REQUIRES')).toBe(true);
+  });
+
+  it('handles connect mode and validates connections with canConnect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const s1Nodes = component.sections()[0].activities.map(a => a.id);
+    const s2Nodes = component.sections()[1].activities.map(a => a.id);
+    const src = s1Nodes[0];
+    const dst = s2Nodes[0];
+
+    expect(component.canConnect(src, src)).toBe(false);
+    expect(component.canConnect(src, dst)).toBe(true);
+    component.select(src);
+    component.startConnectMode();
+    expect(component.connectSourceId()).toBe(src);
+
+    component.cancelConnectMode();
+    expect(component.connectSourceId()).toBeNull();
+  });
+
+  it('prevents duplicate connections and cycles in canConnect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const s1Nodes = component.sections()[0].activities.map(a => a.id);
+    const s2Nodes = component.sections()[1].activities.map(a => a.id);
+    const s3Nodes = component.sections()[2].activities.map(a => a.id);
+    const a = s1Nodes[0];
+    const b = s2Nodes[0];
+    const c = s3Nodes[0];
+
+    component.store.addConnection(a, b);
+    fixture.detectChanges();
+
+    // Duplicate connection a -> b
+    expect(component.canConnect(a, b)).toBe(false);
+
+    component.store.addConnection(b, c);
+    fixture.detectChanges();
+
+    // Cycle connection c -> a
+    expect(component.canConnect(c, a)).toBe(false);
+  });
+
+  it('updates live announcement on successful and failed connect', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const s1Nodes = component.sections()[0].activities.map(a => a.id);
+    const s2Nodes = component.sections()[1].activities.map(a => a.id);
+    const src = s1Nodes[0];
+    const dst = s2Nodes[0];
+
+    // Success flow
+    component.select(src);
+    component.startConnectMode();
+    component.confirmConnect(dst);
+    expect(component.liveAnnouncement()).toBe('Relación creada con éxito');
+    expect(component.connectSourceId()).toBeNull();
+
+    // Rejection on invalid connect
+    component.select(src);
+    component.startConnectMode();
+    component.confirmConnect(src);
+    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+
+    // Error from store / API
+    const storeSpy = vi
+      .spyOn(component.store, 'addConnection')
+      .mockImplementation((_orig, _dest, _ok, err) => err?.(new Error('fail')));
+    const dst2 = s2Nodes[1];
+    component.select(src);
+    component.startConnectMode();
+    component.confirmConnect(dst2);
+    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+    storeSpy.mockRestore();
+  });
+
+  it('removes selected edge with removeSelectedEdge', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const ids = component.sections().flatMap(s => s.activities.map(a => a.id));
+    const [src, dst] = ids.slice(0, 2);
+
+    component.store.addConnection(src, dst);
+    fixture.detectChanges();
+
+    const edge = component.edges().find(e => e.kind === 'prereq');
+    expect(edge).toBeDefined();
+    if (!edge) return;
+
+    component.selectEdge(edge.id);
+    expect(component.selectedEdgeId()).toBe(edge.id);
+
+    const removeSpy = vi.spyOn(component.store, 'removeConnection');
+    component.removeSelectedEdge();
+    expect(removeSpy).toHaveBeenCalledWith(edge.id);
+    expect(component.selectedEdgeId()).toBeNull();
+  });
+
+  it('handles keyboard navigation and canvas shortcuts', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const node = component.nodes().find(n => n.kind === 'node');
+    expect(node).toBeDefined();
+    if (!node) return;
+
+    // Node key ' ' selects
+    component.handleNodeKey(node, new KeyboardEvent('keydown', { key: ' ' }));
+    expect(component.selected()?.id).toBe(node.id);
+
+    // Node key 'c' starts connect mode
+    component.handleNodeKey(node, new KeyboardEvent('keydown', { key: 'c' }));
+    expect(component.connectSourceId()).toBe(node.id);
+
+    // Escape in canvas cancels connect mode
+    component.handleCanvasKey(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(component.connectSourceId()).toBeNull();
   });
 });

@@ -68,7 +68,7 @@ export interface TeacherCohortOption {
           @if (isLoading()) {
             <generic-spinner [label]="'chat.teacherDirect.loadingStudents' | t" />
           } @else if (loadError(); as message) {
-            <generic-callout tone="red" [title]="'chat.teacherDirect.errorTitle' | t">
+            <generic-callout tone="danger" [title]="'chat.teacherDirect.errorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           } @else if (students().length === 0) {

@@ -197,6 +197,27 @@ describe('RankingDetailComponent', () => {
     expect(compiled.textContent).toContain('—');
   });
 
+  it('an earned badge says why it was earned, not only when', () => {
+    badgesDataMock.getStudentBadges.mockReturnValue(
+      of({
+        earned: [
+          {
+            ...MOCK_STUDENT_BADGES.earned[0],
+            criterion: 'SECTION_NO_LIVES_LOST',
+            grantedIn: '2026-10-12T15:00:00Z',
+          },
+        ],
+        pending: [],
+      }),
+    );
+    fixture.componentRef.setInput('row', { ...fixture.componentInstance.row() });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Sección completada sin perder vidas · Obtenida el 12/10/2026',
+    );
+  });
+
   it('displays GenericEmptyState with retry button when getStudentBadges fails (e.g. 403 or 500)', () => {
     badgesDataMock.getStudentBadges = vi.fn(() =>
       throwError(() => new Error('500 Internal Server Error')),
@@ -332,5 +353,36 @@ describe('RankingDetailComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Abrí el ranking desde uno de tus cursos',
     );
+  });
+
+  describe('in SCORE mode (T-45.11)', () => {
+    it('shows average score stat card when score is available', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: 92.5 });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Promedio de notas');
+      expect(text).toContain('92.5');
+    });
+
+    it('shows "Sin nota" placeholder when avgScore is null', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, avgScore: null });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('Promedio de notas');
+      expect(text).toContain('Sin nota');
+    });
+
+    it('displays score gap in SCORE mode', () => {
+      fixture.componentRef.setInput('order', 'SCORE');
+      fixture.componentRef.setInput('gap', { kind: 'behind', position: 1, score: 3.5 });
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('3.5 puntos de nota');
+    });
   });
 });

@@ -233,6 +233,9 @@ export interface ExternalContentFormValue {
       overflow-wrap: anywhere;
       color: var(--tpi-text);
     }
+    .selected-file strong {
+      color: var(--tpi-primary);
+    }
     .loading {
       display: grid;
       min-height: 8rem;

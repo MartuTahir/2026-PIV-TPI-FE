@@ -1,8 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { GenericButton } from '@2026-p4-fe/ui';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import {
+  GenericBackLink,
+  GenericNavTabItem,
+  GenericNavTabLink,
+  GenericNavTabs,
+} from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { GENERATOR_ENABLED } from '../../generator-flag';
 
 /**
  * The professor's entry points of the theoretical slice, shown on top of
@@ -10,61 +16,76 @@ import { TPipe } from '../../../../../core/i18n';
  */
 @Component({
   selector: 'app-theory-nav',
-  imports: [GenericButton, RouterLink, RouterLinkActive, TPipe],
+  imports: [
+    GenericBackLink,
+    GenericNavTabLink,
+    GenericNavTabs,
+    RouterLink,
+    RouterLinkActive,
+    TPipe,
+  ],
   template: `
-    <generic-button class="back" variant="link" size="sm" (click)="backToCatalog()">
-      <span aria-hidden="true">&larr;</span>
-      {{ 'theoryNav.back' | t }}
-    </generic-button>
-    <nav class="theory-nav" [attr.aria-label]="'theoryNav.aria' | t">
-      <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
-        {{ 'theoryNav.quizzes' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">
-        {{ 'theoryNav.bank' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">
-        {{ 'theoryNav.generate' | t }}
-      </a>
-      <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
-        {{ 'theoryNav.corrections' | t }}
-      </a>
-    </nav>
+    <generic-back-link class="back" link="/challenges" [label]="'theoryNav.back' | t" />
+    <generic-nav-tabs class="theory-nav" [items]="items()" [navLabel]="'theoryNav.aria' | t">
+      <ng-template genericNavTabLink let-item>
+        <a
+          class="tpi-tab"
+          [routerLink]="item.href"
+          routerLinkActive
+          #active="routerLinkActive"
+          [attr.aria-current]="active.isActive ? 'page' : null"
+        >
+          {{ item.label }}
+        </a>
+      </ng-template>
+    </generic-nav-tabs>
   `,
   styles: [
     `
+      :host {
+        display: block;
+        min-width: 0;
+      }
+
       .back {
         display: inline-block;
-        margin-bottom: 0.5rem;
+        margin-bottom: var(--space-2);
       }
 
       .theory-nav {
-        display: flex;
-        gap: 1.25rem;
-        border-bottom: 1px solid var(--tpi-border, #374151);
-        margin-bottom: 1rem;
-      }
-
-      a {
-        padding: 0.5rem 0;
-        color: var(--tpi-text-secondary, #9ca3af);
-        text-decoration: none;
-        border-bottom: 2px solid transparent;
-      }
-
-      a.active {
-        color: var(--tpi-primary);
-        border-bottom-color: currentcolor;
+        display: block;
+        margin-bottom: var(--space-4);
+        min-width: 0;
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryNavComponent {
-  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
-  /** Returns to the challenge catalog without reloading the page. */
-  backToCatalog(): void {
-    void this.router.navigate(['/challenges']);
-  }
+  /** Whether the AI generator tab shows, like its route (HU85: hidden until it works). */
+  readonly generatorEnabled = GENERATOR_ENABLED;
+
+  /** The entry points, in the order the professor walks them. */
+  readonly items = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    const generator: GenericNavTabItem[] = this.generatorEnabled
+      ? [
+          {
+            id: 'generate',
+            label: this.i18n.t('theoryNav.generate'),
+            href: '/challenges/theoretical/generator',
+          },
+        ]
+      : [];
+    return [
+      ...generator,
+      {
+        id: 'corrections',
+        label: this.i18n.t('theoryNav.corrections'),
+        href: '/challenges/theoretical/corrections',
+      },
+    ];
+  });
 }

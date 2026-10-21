@@ -14,6 +14,7 @@ interface GatesState {
   accountStatus?: AccountStatus | null;
   mustChangePassword?: boolean;
   onboardingPending?: boolean;
+  termsReacceptanceRequired?: boolean;
 }
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
@@ -26,6 +27,7 @@ function stubStore(authenticated: boolean, roles: Role[] = [], gates: GatesState
     accountStatus: () => gates.accountStatus ?? 'ACTIVE',
     mustChangePassword: () => gates.mustChangePassword ?? false,
     onboardingPending: () => gates.onboardingPending ?? false,
+    termsReacceptanceRequired: () => gates.termsReacceptanceRequired ?? false,
   };
 }
 
@@ -141,6 +143,25 @@ describe('gatesGuard', () => {
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/onboarding');
+  });
+
+  it('sends a pending terms reacceptance to /accept-terms', () => {
+    setup(true, ['STUDENT'], { termsReacceptanceRequired: true });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/accept-terms');
+  });
+
+  it('sends terms AND onboarding pending at once to /accept-terms, not /onboarding', () => {
+    // DEC-T01: first acceptance is always blocking, no exception - nobody
+    // sees the welcome tour before deciding on the terms, bootstrap ADMIN
+    // included (both pending at once is exactly that account's birth state).
+    setup(true, ['STUDENT'], { onboardingPending: true, termsReacceptanceRequired: true });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/accept-terms');
   });
 
   it('lets an ACTIVE, gate-clear visitor through', () => {

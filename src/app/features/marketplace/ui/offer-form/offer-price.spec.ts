@@ -87,6 +87,7 @@ describe('offer coin price boundaries', () => {
       providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(OfferFormComponent);
+    fixture.componentRef.setInput('cohortEndDate', '2099-11-30');
     component = fixture.componentInstance;
     load();
   });
@@ -94,11 +95,11 @@ describe('offer coin price boundaries', () => {
   it('uses a text field with numeric keyboard and persistent format help', () => {
     expect(field().type).toBe('text');
     expect(field().getAttribute('inputmode')).toBe('numeric');
-    expect(text()).toContain('Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas');
+    expect(text()).toContain('1 a 999.999 monedas, sin puntos ni comas.');
   });
 
   it('replaces the hint with the accessible UI Kit rejection error and restores it after valid input', () => {
-    const hint = 'Entre 1 - 999.999 monedas. Ingresá el valor sin puntos ni comas';
+    const hint = '1 a 999.999 monedas, sin puntos ni comas.';
     const rejection = 'No están permitidos caracteres especiales';
     insert('paste', '-1');
     const element = field();
@@ -279,6 +280,10 @@ describe('offer coin price boundaries', () => {
     expect(text()).not.toContain('Llegaste al máximo');
     input('999999');
     expect(text()).toContain('Llegaste al máximo de 999.999 monedas');
+    const feedback = host().querySelector('.price-field > p.note');
+    expect(feedback?.textContent).toContain('Llegaste al máximo de 999.999 monedas');
+    expect(feedback?.getAttribute('role')).toBe('status');
+    expect(feedback?.getAttribute('aria-live')).toBe('polite');
     expect(submit().length).toBe(1);
     component.activeStepId.set('pricing');
     input('999998');

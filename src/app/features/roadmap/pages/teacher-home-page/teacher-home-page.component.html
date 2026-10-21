@@ -70,6 +70,13 @@
                   >
                     {{ 'teacherHome.badges' | t }}
                   </generic-button>
+                  <generic-button
+                    size="sm"
+                    variant="secondary"
+                    [routerLink]="['/roadmap/teacher/progress', a.courseCohortId]"
+                  >
+                    {{ 'groupProgress.openFromCourse' | t }}
+                  </generic-button>
                 }
               </div>
             </div>

@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -24,6 +24,8 @@ import {
 } from '../../../../core/accent/accent-color';
 import { CohortColorPreviewComponent } from '../cohort-color-preview/cohort-color-preview.component';
 
+let nextPickerId = 0;
+
 /**
  * Advanced color picker for course cohorts.
  * Follows the design of the profile accent picker:
@@ -34,7 +36,7 @@ import { CohortColorPreviewComponent } from '../cohort-color-preview/cohort-colo
 @Component({
   selector: 'app-cohort-color-picker',
   standalone: true,
-  imports: [GenericButton, CohortColorPreviewComponent, TPipe],
+  imports: [GenericButton, GenericIcon, CohortColorPreviewComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cohort-color-picker.component.html',
   styleUrl: './cohort-color-picker.component.css',
@@ -61,6 +63,7 @@ export class CohortColorPickerComponent {
   protected readonly hueDegrees = computed(() => Math.round(this.hsv().h));
   protected readonly saturationPercent = computed(() => Math.round(this.hsv().s * 100));
   protected readonly hexValid = computed(() => normalizeHex(this.hexDraft()) !== null);
+  protected readonly hexErrorId = `cohort-hex-error-${nextPickerId++}`;
   protected readonly spectrumBackground = computed(() => `hsl(${this.hsv().h}, 100%, 50%)`);
 
   constructor() {

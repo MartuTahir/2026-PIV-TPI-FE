@@ -1,0 +1,525 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import {
+  LlmScope,
+  needsKey,
+  NewProvider,
+  ProviderCard,
+  ProviderProblem,
+  ProviderProtocol,
+  toProviderProblem,
+  usageLabel,
+} from '../../data-access/llm-provider.models';
+import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
+import { LlmProvidersService } from '../../data-access/llm-providers.service';
+import {
+  LlmProviderCardComponent,
+  ProviderCardAction,
+  ProviderTestState,
+} from '../../ui/llm-provider-card/llm-provider-card.component';
+import {
+  DrawerError,
+  LlmProviderDrawerComponent,
+  ProviderChanges,
+  ProviderDrawerMode,
+} from '../../ui/llm-provider-drawer/llm-provider-drawer.component';
+import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
+
+/** Open overlay: a drawer (add, edit, rotate) or the remove confirmation. */
+type Overlay =
+  | { readonly kind: ProviderDrawerMode; readonly card: ProviderCard | null }
+  | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
+
+const VIEW_KEY = 'tpi.view.admin.llmProviders';
+/** Providers per page, so the screen fits without much scrolling: cards are taller than rows. */
+const CARDS_PAGE_SIZE = 6;
+const LIST_PAGE_SIZE = 10;
+
+function savedView(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+/**
+ * The providers of a scope, as the approved mockup shows them: Vault status line, one card per
+ * provider and the add / edit / rotate / test / remove flows. The Backoffice page uses it with
+ * the platform scope and the course settings with the course scope (ADR-027). Default view: cards.
+ */
+/** Translation keys of the panel texts that change with the scope. */
+const PANEL_COPY: Readonly<
+  Record<
+    LlmScope['kind'],
+    {
+      readonly title: string;
+      readonly lede: string;
+      readonly note: string;
+      readonly emptyTitle: string;
+      readonly empty: string;
+    }
+  >
+> = {
+  global: {
+    title: 'admin.llm.providers.title',
+    lede: 'admin.llm.providers.lede',
+    note: 'admin.llm.providers.globalNote',
+    emptyTitle: 'admin.llm.providers.emptyTitle',
+    empty: 'admin.llm.providers.empty',
+  },
+  course: {
+    title: 'admin.llm.providers.courseTitle',
+    lede: 'admin.llm.providers.courseLede',
+    note: 'admin.llm.providers.courseBudget',
+    emptyTitle: 'admin.llm.providers.emptyCourseTitle',
+    empty: 'admin.llm.providers.emptyCourse',
+  },
+  mine: {
+    title: 'admin.llm.providers.mineTitle',
+    lede: 'admin.llm.providers.mineLede',
+    note: 'admin.llm.providers.mineNote',
+    emptyTitle: 'admin.llm.providers.emptyMineTitle',
+    empty: 'admin.llm.providers.emptyMine',
+  },
+};
+
+@Component({
+  selector: 'app-llm-providers-panel',
+  imports: [
+    GenericButton,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSkeleton,
+    GenericViewToggle,
+    LlmProviderCardComponent,
+    LlmProviderDrawerComponent,
+    LlmRemoveProviderModalComponent,
+    TPipe,
+  ],
+  templateUrl: './llm-providers-panel.component.html',
+  styleUrl: './llm-providers-panel.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LlmProvidersPanelComponent {
+  private readonly service = inject(LlmProvidersService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly scope = input.required<LlmScope>();
+  /** "Ir a Modelos LLM" from the remove confirmation. */
+  readonly goToModels = output<void>();
+  /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */
+  readonly changed = output<void>();
+
+  readonly cards = this.service.cardsResource(() => this.scope());
+  readonly protocols = this.service.protocolsResource(() => this.scope());
+  readonly status = this.service.statusResource(() => this.scope());
+
+  readonly mode = signal<ViewMode>(savedView());
+  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /**
+   * Keeps the first visible provider on screen when the page size changes with the view (cards
+   * to list), and is clamped to the last page, so removing the last card of a page does not
+   * leave it empty.
+   */
+  readonly page = linkedSignal<{ total: number; size: number }, number>({
+    source: () => ({ total: this.cards.value().length, size: this.pageSize() }),
+    computation: ({ total, size }, previous) => {
+      const firstVisible = previous ? previous.value * previous.source.size : 0;
+      return Math.min(Math.floor(firstVisible / size), Math.max(0, Math.ceil(total / size) - 1));
+    },
+  });
+  readonly overlay = signal<Overlay | null>(null);
+  readonly busy = signal(false);
+  readonly drawerTest = signal<ProviderTestState | null>(null);
+  readonly drawerError = signal<DrawerError | null>(null);
+  readonly fieldErrors = signal<Readonly<Record<string, string>>>({});
+  readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
+
+  readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
+  readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
+  readonly vaultDown = computed(() => this.status.value()?.reachable === false);
+  readonly total = computed(() => this.cards.value().length);
+  readonly visible = computed(() =>
+    this.cards.value().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
+  );
+  readonly keyCount = computed(
+    () => this.cards.value().filter(card => this.needsKeyFor(card)).length,
+  );
+  /** Built-in protocols already present cannot be added again. */
+  readonly present = computed(() =>
+    this.protocols
+      .value()
+      .filter(protocol => !needsKey(protocol))
+      .map(protocol => protocol.key)
+      .filter(key => this.cards.value().some(card => card.providerKey === key)),
+  );
+
+  readonly overlayCard = computed(() => this.overlay()?.card ?? null);
+  readonly overlayUsedBy = computed(() => [
+    ...new Set((this.overlayCard()?.usage ?? []).map(usage => usage.function)),
+  ]);
+  readonly removeUsages = computed(() => {
+    const overlay = this.overlay();
+    return overlay?.kind === 'remove' ? overlay.usages : [];
+  });
+
+  /**
+   * @param key protocol key
+   * @returns the installed protocol, if known
+   */
+  protocolOf(key: string): ProviderProtocol | undefined {
+    return this.protocols.value().find(protocol => protocol.key === key);
+  }
+
+  /** @param card a provider */
+  protocolName(card: ProviderCard): string {
+    return this.protocolOf(card.providerKey)?.displayName ?? card.providerKey;
+  }
+
+  /** @param card a provider */
+  needsKeyFor(card: ProviderCard): boolean {
+    const protocol = this.protocolOf(card.providerKey);
+    return protocol ? needsKey(protocol) : true;
+  }
+
+  /** @param card a provider */
+  destination(card: ProviderCard): string {
+    const baseUrl = card.configuration['baseUrl'];
+    if (baseUrl) {
+      return hostOf(baseUrl);
+    }
+    const fixed = FIXED_DESTINATIONS[card.providerKey];
+    return fixed ? hostOf(fixed) : this.i18n.t('admin.llm.providers.insideService');
+  }
+
+  /** @param mode cards or list, remembered for this screen */
+  setMode(mode: ViewMode): void {
+    this.mode.set(mode);
+    try {
+      localStorage.setItem(VIEW_KEY, mode);
+    } catch {
+      // The preference is a convenience: without storage the default view is used.
+    }
+  }
+
+  openAdd(): void {
+    this.openOverlay({ kind: 'add', card: null });
+  }
+
+  /**
+   * @param card the provider
+   * @param action what the admin picked in its menu
+   */
+  onAction(card: ProviderCard, action: ProviderCardAction): void {
+    switch (action) {
+      case 'test':
+        this.testExisting(card);
+        return;
+      case 'remove':
+        this.openOverlay({
+          kind: 'remove',
+          card,
+          usages: card.usage.map(usage => usageLabel(usage, this.i18n)),
+        });
+        return;
+      default:
+        this.openOverlay({ kind: action, card });
+    }
+  }
+
+  closeOverlay(): void {
+    this.overlay.set(null);
+  }
+
+  /** @param provider what step 2 has so far */
+  testNew(provider: Omit<NewProvider, 'displayName'>): void {
+    this.drawerTest.set({ status: 'running' });
+    this.drawerError.set(null);
+    this.service
+      .testNew(this.scope(), provider)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => this.drawerTest.set({ status: 'ok', latencyMs: result.latencyMs }),
+        error: (failure: unknown) => {
+          const problem = toProviderProblem(failure);
+          this.drawerTest.set({ status: 'error', message: this.shortReason(problem) });
+          this.showDrawerProblem(problem, 'add');
+        },
+      });
+  }
+
+  /** "Agregar proveedor": test first, then save; a rejected key stores nothing. */
+  add(provider: NewProvider): void {
+    this.startSaving();
+    let found = 0;
+    this.service
+      .testNew(this.scope(), provider)
+      .pipe(
+        switchMap(result => {
+          found = result.models.length;
+          this.drawerTest.set({ status: 'ok', latencyMs: result.latencyMs });
+          return this.service.create(this.scope(), provider);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: card => {
+          this.finishSaving();
+          this.toast.success(
+            this.i18n.t('admin.llm.providers.toast.added', { name: card.displayName }),
+            this.i18n.t('admin.llm.providers.toast.addedBody', { count: found }),
+          );
+          this.refresh();
+        },
+        error: (failure: unknown) => this.failSaving(failure, 'add'),
+      });
+  }
+
+  /** @param changes new name and configuration */
+  edit(changes: ProviderChanges): void {
+    const card = this.overlayCard();
+    if (!card) {
+      return;
+    }
+    // The key cannot leave the Vault, so a new URL is tested with it right after saving.
+    const urlChanged =
+      (changes.configuration['baseUrl'] ?? '') !== (card.configuration['baseUrl'] ?? '');
+    this.startSaving();
+    this.service
+      .update(this.scope(), card.id, changes)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.finishSaving();
+          this.toast.success(
+            this.i18n.t('admin.llm.providers.toast.edited'),
+            this.i18n.t('admin.llm.providers.toast.editedBody', { name: updated.displayName }),
+          );
+          if (urlChanged) {
+            this.testExisting(updated);
+          }
+          this.refresh();
+        },
+        error: (failure: unknown) => this.failSaving(failure, 'edit'),
+      });
+  }
+
+  /** @param secrets the new key */
+  rotate(secrets: Readonly<Record<string, string>>): void {
+    const card = this.overlayCard();
+    if (!card) {
+      return;
+    }
+    this.startSaving();
+    this.service
+      .rotate(this.scope(), card.id, secrets)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.finishSaving();
+          this.toast.success(
+            this.i18n.t('admin.llm.providers.toast.rotated', { name: card.displayName }),
+            this.i18n.t('admin.llm.providers.toast.rotatedBody'),
+          );
+          this.refresh();
+        },
+        error: (failure: unknown) => this.failSaving(failure, 'rotate'),
+      });
+  }
+
+  /** Confirmed "Quitar proveedor". */
+  remove(): void {
+    const card = this.overlayCard();
+    if (!card) {
+      return;
+    }
+    this.busy.set(true);
+    this.service
+      .remove(this.scope(), card.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.overlay.set(null);
+          this.toast.success(
+            this.i18n.t('admin.llm.providers.toast.removed', { name: card.displayName }),
+            this.i18n.t('admin.llm.providers.toast.removedBody'),
+          );
+          this.refresh();
+        },
+        error: (failure: unknown) => {
+          this.busy.set(false);
+          const problem = toProviderProblem(failure);
+          if (problem.error === 'credential_in_use') {
+            this.overlay.set({ kind: 'remove', card, usages: problem.usages });
+            return;
+          }
+          this.overlay.set(null);
+          this.toastProblem(problem);
+          if (problem.status === 404) {
+            this.refresh();
+          }
+        },
+      });
+  }
+
+  onGoToModels(): void {
+    this.overlay.set(null);
+    this.goToModels.emit();
+  }
+
+  private openOverlay(overlay: Overlay): void {
+    this.drawerTest.set(null);
+    this.drawerError.set(null);
+    this.fieldErrors.set({});
+    this.busy.set(false);
+    this.overlay.set(overlay);
+  }
+
+  private testExisting(card: ProviderCard): void {
+    this.tests.update(current => ({ ...current, [card.id]: { status: 'running' } }));
+    this.service
+      .testExisting(this.scope(), card.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result =>
+          this.tests.update(current => ({
+            ...current,
+            [card.id]: { status: 'ok', latencyMs: result.latencyMs },
+          })),
+        error: (failure: unknown) =>
+          this.tests.update(current => ({
+            ...current,
+            [card.id]: { status: 'error', message: this.shortReason(toProviderProblem(failure)) },
+          })),
+      });
+  }
+
+  private refresh(): void {
+    this.cards.reload();
+    this.changed.emit();
+  }
+
+  private startSaving(): void {
+    this.busy.set(true);
+    this.drawerError.set(null);
+    this.fieldErrors.set({});
+  }
+
+  /** Closing the drawer destroys it, and with it every key that was typed. */
+  private finishSaving(): void {
+    this.busy.set(false);
+    this.overlay.set(null);
+  }
+
+  private failSaving(failure: unknown, mode: ProviderDrawerMode): void {
+    this.busy.set(false);
+    const problem = toProviderProblem(failure);
+    if (problem.status === 422 && mode === 'add') {
+      this.drawerTest.set({ status: 'error', message: this.shortReason(problem) });
+    }
+    this.showDrawerProblem(problem, mode);
+  }
+
+  private showDrawerProblem(problem: ProviderProblem, mode: ProviderDrawerMode): void {
+    if (problem.error === 'credential_duplicated') {
+      const field = problem.field === 'baseUrl' ? 'baseUrl' : 'displayName';
+      this.fieldErrors.set({
+        [field]: this.i18n.t(
+          field === 'baseUrl'
+            ? 'admin.llm.providers.errors.duplicatedUrl'
+            : 'admin.llm.providers.errors.duplicatedName',
+        ),
+      });
+      return;
+    }
+    if (problem.status === 404) {
+      this.overlay.set(null);
+      this.toastProblem(problem);
+      this.refresh();
+      return;
+    }
+    this.drawerError.set(this.drawerProblem(problem, mode));
+    if (problem.error === 'secret_store_unavailable') {
+      this.status.reload();
+    }
+  }
+
+  private drawerProblem(problem: ProviderProblem, mode: ProviderDrawerMode): DrawerError {
+    if (problem.error === 'secret_store_unavailable') {
+      return {
+        title: this.i18n.t('admin.llm.providers.errors.vaultDownTitle'),
+        body: this.i18n.t(
+          mode === 'rotate'
+            ? 'admin.llm.providers.errors.vaultDownRotate'
+            : 'admin.llm.providers.errors.vaultDownBody',
+        ),
+      };
+    }
+    if (problem.status === 422) {
+      return mode === 'rotate'
+        ? {
+            title: this.i18n.t('admin.llm.providers.errors.rotateRejectedTitle'),
+            body: this.i18n.t('admin.llm.providers.errors.rotateRejectedBody'),
+          }
+        : {
+            title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
+            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
+              detail: problem.detail ?? '',
+            }),
+          };
+    }
+    return { title: this.i18n.t('admin.llm.common.failedTitle'), body: this.generic(problem) };
+  }
+
+  private toastProblem(problem: ProviderProblem): void {
+    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), this.generic(problem));
+  }
+
+  private shortReason(problem: ProviderProblem): string {
+    if (problem.status === 429) {
+      return this.i18n.t('admin.llm.providers.errors.rateLimitedShort');
+    }
+    return problem.status === 422
+      ? this.i18n.t('admin.llm.providers.errors.rejectedShort')
+      : this.i18n.t('admin.llm.providers.errors.unreachableShort');
+  }
+
+  /** What the user reads for any other failure: the back's own text, or a plain one by status. */
+  private generic(problem: ProviderProblem): string {
+    if (problem.status === 429) {
+      return this.i18n.t('admin.llm.common.rateLimited');
+    }
+    if (problem.status === 0 || problem.status >= 500) {
+      return problem.detail ?? this.i18n.t('admin.llm.common.unavailable');
+    }
+    return problem.detail ?? this.i18n.t('admin.llm.common.unexpected');
+  }
+}

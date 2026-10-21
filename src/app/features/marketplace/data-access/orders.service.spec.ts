@@ -102,4 +102,25 @@ describe('OrdersService', () => {
     vi.advanceTimersByTime(1);
     expect(failure).toBeInstanceOf(TimeoutError);
   });
+
+  it('posts cancel order to /api/market/orders/{orderId}/cancel with URL encoding', () => {
+    let response: unknown;
+
+    service.cancelOrder('order/special 1').subscribe(res => (response = res));
+
+    const req = http.expectOne('/api/market/orders/order%2Fspecial%201/cancel');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush({
+      order_id: 'order/special 1',
+      status: 'CANCELLED',
+      cancellation_reason: 'CANCELLED_BY_STUDENT',
+    });
+
+    expect(response).toEqual({
+      orderId: 'order/special 1',
+      status: 'CANCELLED',
+      cancellationReason: 'CANCELLED_BY_STUDENT',
+    });
+  });
 });

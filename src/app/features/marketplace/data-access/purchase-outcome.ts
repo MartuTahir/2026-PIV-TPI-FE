@@ -39,7 +39,7 @@ export function describePurchaseOutcome(
   const view = translateOrderStatus(i18n, event);
   return {
     kind: event.status === 'SETTLED_UNCREDITED' ? 'warning' : 'failure',
-    title: view.title,
-    detail: view.detail,
+    title: view?.title ?? '',
+    detail: view?.detail ?? '',
   };
 }

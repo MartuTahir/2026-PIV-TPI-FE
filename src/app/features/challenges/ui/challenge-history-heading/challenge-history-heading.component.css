@@ -1,0 +1,30 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+generic-breadcrumb {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+  color: var(--text-secondary);
+}

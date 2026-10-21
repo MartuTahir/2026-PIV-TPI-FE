@@ -130,7 +130,8 @@ describe('StudentCoursesComponent', () => {
     fixture.componentInstance.onViewChange('3d');
 
     expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
-    
+  });
+
   it('re-emits the Adventure Mode cohort id', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));

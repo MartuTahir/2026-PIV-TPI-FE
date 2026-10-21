@@ -20,6 +20,30 @@
   }
 }
 
+/*
+ * Page content (e.g. its breadcrumb) placed by the current page through TopbarSlotService.
+ * Only on desktop: narrower bars have no room for it, and the page shows it itself.
+ */
+.page-slot {
+  display: none;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* With page content in the bar, the hidden brand gives up its space so the content lines up with the page. */
+@media (width > 820px) {
+  .brand:has(+ .page-slot) {
+    display: none;
+  }
+
+  /* The page content area is indented a bit more than the bar. */
+  .page-slot {
+    display: flex;
+    margin-left: var(--space-3);
+  }
+}
+
 .actions {
   display: flex;
   align-items: center;
@@ -32,6 +56,7 @@
 }
 
 .me-chip {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -49,6 +74,17 @@
 .me-chip:hover,
 .me-chip[aria-expanded='true'] {
   background: var(--bg-surface-alt);
+}
+
+.chip-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  pointer-events: none;
+}
+
+.item-dot {
+  margin-left: auto;
 }
 
 .me-name {
@@ -240,4 +276,15 @@
   .menu {
     animation: none;
   }
+}
+
+.chat-panel-host {
+  height: min(640px, 70vh);
+}
+
+/* The chat trigger wears what the bell wears: the kit ghost icon button (frame, hover and press
+   animation). The popover owns the real button, so the classes go on the element it projects. The
+   unread bubble pins on the corner of that frame. */
+.chat-trigger {
+  position: relative;
 }

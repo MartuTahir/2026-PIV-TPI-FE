@@ -1,0 +1,223 @@
+/* The layout follows the width the form gets, not the window's: the sidebar can take part of it. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+/* minmax(0, 1fr): a long time zone or label wraps inside its column instead of widening the page
+   past a phone screen. */
+.settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/*
+ * Wide: the settings lead on the left and the preview with the actions supports on the right,
+ * fixed while the settings scroll, so saving never needs a scroll. It stops under the app's top
+ * bar (56 px, sticky) with the same air the page keeps: 3rem + 2rem.
+ */
+@container (inline-size >= 60rem) {
+  .settings-form {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    align-items: start;
+    gap: var(--space-7);
+  }
+
+  /* Never taller than the screen left under the top bar: on a very short screen the panel scrolls
+     inside instead of hiding its buttons. The confirmation opens in a drawer, never in here. */
+  .summary {
+    position: sticky;
+    top: calc(var(--space-7) + var(--space-6));
+    max-height: calc(100dvh - var(--space-7) - var(--space-6) - var(--space-5));
+    overflow-y: auto;
+  }
+}
+
+.summary-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Each row: what the setting is, then how it looks. The samples read as data. */
+.preview {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.preview-row {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.preview-row dt {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.preview-row dd {
+  margin: 0;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.preview-sample {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The groups are separated by a rule, not boxed: they are parts of one form, not cards. */
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--tpi-border);
+  min-width: 0;
+}
+
+/* A heading and its help, side by side: the button is beside the heading, never inside it. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.organization-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  max-width: 40rem;
+}
+
+.domains-wrapper {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 40rem;
+}
+
+.domain-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.domain-badge-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.domain-text {
+  margin-inline-end: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.domain-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+.domain-remove-btn:hover,
+.domain-remove-btn:focus-visible {
+  opacity: 1;
+}
+
+.add-domain-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.add-domain-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.add-domain-btn {
+  margin-top: var(--space-6);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+}
+
+/* Three short numbers read better side by side, at a width that fits a number. */
+.fields-days {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  max-width: 40rem;
+}
+
+/* Side by side, a narrow column wraps a message into three lines: each field keeps that room, so
+   a hint turning into an error never pushes the actions. Stacked on a phone, the message fits in
+   one or two lines and the reserve would only leave gaps. */
+@media (width >= 48rem) {
+  .fields-days generic-input {
+    min-height: 8rem;
+  }
+}
+
+.group generic-callout {
+  max-width: 40rem;
+}
+
+/* The switch with what it does and who changed it last, read as one field. */
+.switch-field {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+}
+
+.switch-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+/* The actions close the preview: what is pending first, then the buttons that act on it. */
+.actions {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actions-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

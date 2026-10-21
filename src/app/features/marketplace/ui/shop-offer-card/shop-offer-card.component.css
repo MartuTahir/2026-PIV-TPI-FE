@@ -1,0 +1,259 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  container-type: inline-size;
+}
+
+.card {
+  height: 100%;
+  overflow-wrap: anywhere;
+}
+
+.is-deal {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 var(--border-width) var(--accent-gold);
+}
+
+.tone-primary {
+  --offer: var(--accent-primary-fill);
+}
+
+.tone-secondary {
+  --offer: var(--accent-secondary-fill);
+}
+
+.tone-gold {
+  --offer: var(--accent-gold-fill);
+}
+
+.tone-danger {
+  --offer: var(--accent-danger-fill);
+}
+
+.tpi-offer-name,
+.tpi-offer-effect {
+  margin: 0;
+}
+
+/* Secondary to the name: the effect is supporting text. */
+.tpi-offer-effect {
+  color: var(--text-secondary);
+}
+
+.art {
+  position: relative;
+}
+
+/* Discount label on the corner of the object. */
+.art-deal {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+}
+
+/* Price, info line and action sit at the bottom, so they line up across a row of cards. */
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: auto;
+}
+
+.prices {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* Each term/value pair centres its content: inline-flex values would sit on the text baseline. */
+.prices > div,
+.prices dd {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.was {
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.info {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* A close deadline is urgent: full colour and weight, not a whisper. */
+.ends {
+  color: var(--urgent);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+.tpi-offer-cta {
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.lack {
+  min-height: 1lh;
+}
+
+.lack b {
+  color: var(--urgent);
+}
+
+/* List row: the body becomes a grid; the bottom block opens up into fixed columns. */
+.is-row .tpi-offer-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11rem 11rem 10rem max-content;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  padding-block: var(--space-1);
+}
+
+.is-row .tpi-offer-meta,
+.is-row .tpi-offer-name,
+.is-row .tpi-offer-effect {
+  grid-column: 1;
+}
+
+.is-row .bottom,
+.is-row .notes {
+  display: contents;
+}
+
+.is-row .prices,
+.is-row .info,
+.is-row .lack,
+.is-row .tpi-offer-cta {
+  grid-row: 1 / span 3;
+  margin: 0;
+  padding: 0;
+}
+
+.is-row .prices {
+  grid-column: 2;
+}
+
+/* One line: "Termina en 24 h" must not push the unit to a second line. */
+.is-row .info {
+  grid-column: 4;
+  white-space: nowrap;
+}
+
+.is-row .lack {
+  grid-column: 3;
+  min-height: 0;
+}
+
+.is-row .tpi-offer-cta {
+  grid-column: 5;
+}
+
+/* Compact card: long titles get a second line; the full text stays in the title tooltip. */
+.is-compact .tpi-offer-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+.is-compact .tpi-offer-effect {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Compact: notes first, then the full price and buy action aligned on one row. */
+.is-compact .bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-rows: minmax(1lh, auto) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: end;
+}
+
+.is-compact.tpi-offer-card {
+  grid-template-columns: 6rem minmax(0, 1fr);
+}
+
+.is-compact .tpi-offer-price {
+  font-size: var(--fs-h2);
+}
+
+/* Keep a discounted price beside its original price on the dedicated price row. */
+.is-compact .prices {
+  grid-row: 2;
+  grid-column: 1;
+  flex-direction: column;
+  align-items: start;
+  gap: 0;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.is-compact .notes {
+  display: flex;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  min-width: 0;
+  align-self: start;
+}
+
+.is-compact .info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-compact .tpi-offer-cta {
+  grid-row: 2;
+  grid-column: 2;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0;
+}
+
+/* Narrower than a grouped seven-digit price ("2.000.000") beside the button, 348px (a phone): the
+   art column hugs its 64px object and the button drops below the price instead of covering it. */
+@container (width < 21.75rem) {
+  .is-compact.tpi-offer-card {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .is-compact .bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-compact .tpi-offer-cta {
+    grid-row: 3;
+    grid-column: 1;
+    justify-self: end;
+  }
+}
+
+/* Why the buy button is off: the coins missing. */
+.lack-short {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.is-compact .lack-short {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.lack-short b {
+  color: var(--urgent);
+}

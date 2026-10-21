@@ -1,9 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PublicProfile } from '../../../../core/models/auth.model';
+import { MiniProfile } from '../../../../core/models/mini-profile.model';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { AdminUser } from '../../../admin/data-access/admin-users.model';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import { ProfileService } from '../../data-access/profile.service';
@@ -43,15 +46,48 @@ describe('PublicProfilePageComponent', () => {
     lastAccessAt: '2026-10-09T00:19:00Z',
   };
 
-  function setUp(profile: PublicProfile, adminUsers: AdminUser[] = []): void {
+  let profileRequests = 0;
+  let adminListings = 0;
+
+  function miniOf(profile: PublicProfile): MiniProfile {
+    return {
+      id: profile.id,
+      firstNames: profile.firstNames,
+      lastNames: profile.lastNames,
+      githubUsername: profile.githubUsername ?? null,
+      avatarUrl: profile.avatarUrl ?? null,
+      bannerUrl: profile.bannerUrl ?? null,
+      description: profile.description ?? null,
+    };
+  }
+
+  function setUp(
+    profile: PublicProfile,
+    adminUsers: AdminUser[] = [],
+    viewerRole = 'ADMIN',
+    mini: MiniProfile | null = miniOf(profile),
+  ): void {
+    profileRequests = 0;
+    adminListings = 0;
+
     class ProfileServiceStub {
       getPublicProfile(_id: string): Observable<PublicProfile> {
-        return of(profile);
+        profileRequests += 1;
+        return viewerRole === 'STUDENT'
+          ? throwError(() => new Error('403: closed to a STUDENT'))
+          : of(profile);
+      }
+    }
+
+    class MiniProfileServiceStub {
+      get(_id: string): Observable<MiniProfile> {
+        return mini ? of(mini) : throwError(() => new Error('404'));
       }
     }
 
     class AdminUsersServiceStub {
       listUsers(): Observable<AdminUser[]> {
+        adminListings += 1;
         return of(adminUsers);
       }
     }
@@ -61,7 +97,13 @@ describe('PublicProfilePageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ProfileService, useClass: ProfileServiceStub },
+        { provide: MiniProfileService, useClass: MiniProfileServiceStub },
         { provide: AdminUsersService, useClass: AdminUsersServiceStub },
+        // Same spelling as `AuthService.storeCurrentUser`: the legacy role, in lower case.
+        {
+          provide: AuthService,
+          useValue: { currentUser: (): { role: string } => ({ role: viewerRole.toLowerCase() }) },
+        },
         provideSpanishI18n(),
       ],
     });
@@ -79,6 +121,14 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Perez');
     expect(compiled.textContent).toContain('perfil público');
     expect(compiled.querySelector('.admin-fields')).toBeFalsy();
+  });
+
+  it('keeps the page loading status mounted once the profile is shown', () => {
+    setUp(publicProfile);
+
+    expect(compiled.querySelector('generic-page-loading [role="status"]')).not.toBeNull();
+    expect(compiled.querySelector('generic-page-loading generic-spinner')).toBeNull();
+    expect(compiled.textContent).toContain('Ana');
   });
 
   it('adds email, legajo and accountStatus for an ADMIN caller', () => {
@@ -101,5 +151,77 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Córdoba');
     expect(compiled.textContent).toContain('America/Argentina/Cordoba');
     expect(compiled.textContent).toContain('Actividad de la cuenta');
+  });
+
+  it('shows the public banner without depending on the mini-profile flow', () => {
+    setUp({ ...adminViewOfProfile, bannerUrl: 'https://storage.example/banner.webp' });
+
+    const banner = compiled.querySelector<HTMLImageElement>('.profile-banner img');
+    expect(banner?.src).toBe('https://storage.example/banner.webp');
+    expect(banner?.alt).toBe('');
+  });
+
+  it('falls back to the same banner surface when the image cannot be loaded', () => {
+    setUp({ ...adminViewOfProfile, bannerUrl: 'https://storage.example/missing.webp' });
+
+    compiled
+      .querySelector<HTMLImageElement>('.profile-banner img')
+      ?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.profile-banner')?.classList).toContain('fallback');
+    expect(compiled.querySelector('.profile-banner img')).toBeNull();
+  });
+
+  describe('a STUDENT looking at a classmate', () => {
+    const classmate: PublicProfile = {
+      ...publicProfile,
+      id: 'u-3',
+      firstNames: 'Bruno',
+      lastNames: 'Diaz',
+      githubUsername: 'brunod',
+      description: 'Cursando Programación IV.',
+      bannerUrl: 'https://storage.example/classmate-banner.webp',
+    };
+
+    it('shows the public profile built from the mini profile', () => {
+      setUp(classmate, [], 'STUDENT');
+
+      expect(compiled.textContent).toContain('Bruno');
+      expect(compiled.textContent).toContain('Diaz');
+      expect(compiled.textContent).toContain('brunod');
+      expect(compiled.textContent).toContain('Cursando Programación IV.');
+      expect(compiled.textContent).toContain('perfil público');
+      expect(compiled.querySelector('.admin-fields')).toBeFalsy();
+      expect(compiled.querySelector<HTMLImageElement>('.profile-banner img')?.src).toBe(
+        'https://storage.example/classmate-banner.webp',
+      );
+    });
+
+    it('does not ask for the staff profile or the users directory, which are closed to them', () => {
+      setUp(classmate, [], 'STUDENT');
+
+      expect(profileRequests).toBe(0);
+      expect(adminListings).toBe(0);
+    });
+
+    it('starts the breadcrumb at the profile, not at the users directory', () => {
+      setUp(classmate, [], 'STUDENT');
+
+      expect(compiled.textContent).not.toContain('Usuarios');
+    });
+
+    it('says the profile was not found when the account does not exist', () => {
+      setUp(classmate, [], 'STUDENT', null);
+
+      expect(compiled.textContent).toContain('No encontramos este perfil.');
+    });
+  });
+
+  it('still asks staff for the full profile and the directory', () => {
+    setUp(adminViewOfProfile, [], 'ADMIN');
+
+    expect(profileRequests).toBe(1);
+    expect(adminListings).toBe(1);
   });
 });

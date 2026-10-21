@@ -26,6 +26,8 @@ export const API = {
   logout: `${API_BASE}/api/users/auth/logout`,
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
+  trustedDevices: `${API_BASE}/api/users/auth/trusted-devices`,
+  trustedDevice: (id: string) => `${API_BASE}/api/users/auth/trusted-devices/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
   passwordResetConfirm: `${API_BASE}/api/users/public/auth/password/reset/confirm`,
@@ -53,6 +55,24 @@ export const API = {
   googleLink: `${API_BASE}/api/users/me/google-link`,
   resendActivation: `${API_BASE}/api/users/public/registration/resend-activation`,
   terms: `${API_BASE}/api/users/public/legal/terms`,
+  termsVersion: (versionCode: string) =>
+    `${API_BASE}/api/users/public/legal/terms/${encodeURIComponent(versionCode)}`,
+  termsHistory: `${API_BASE}/api/users/public/legal/terms/history`,
+  myTermsHistory: `${API_BASE}/api/users/me/terms/history`,
+  acceptTerms: `${API_BASE}/api/users/me/terms/accept`,
+  dismissTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-notice`,
+  dismissCancelledTermsNotice: `${API_BASE}/api/users/me/terms/dismiss-cancelled-notice`,
+  revokeTerms: `${API_BASE}/api/users/me/terms/revoke`,
+  withdrawPreAcceptance: `${API_BASE}/api/users/me/terms/withdraw-pre-acceptance`,
+  adminTermsVersions: `${API_BASE}/api/users/admin/legal/terms-versions`,
+  adminTermsVersion: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}`,
+  adminTermsVersionSchedule: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/schedule`,
+  adminTermsVersionCancel: (id: string) =>
+    `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
+  adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
+  adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -69,7 +89,11 @@ export const API = {
   accessHistory: `${API_BASE}/api/users/me/access-history`,
   avatarUploadUrl: `${API_BASE}/api/users/me/avatar/upload-url`,
   avatar: `${API_BASE}/api/users/me/avatar`,
+  bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
+  banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  // Profile card of another account; any signed-in role may read it, a STUDENT included.
+  miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,

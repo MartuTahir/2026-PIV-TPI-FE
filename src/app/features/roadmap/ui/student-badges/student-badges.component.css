@@ -1,0 +1,11 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.mine-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

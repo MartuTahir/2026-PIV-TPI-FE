@@ -1,5 +1,5 @@
-/** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100): 8 rows fit the screen without scrolling. */
-export const AUDIT_PAGE_SIZE = 8;
+/** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100): 10 rows, the default of every Backoffice table. */
+export const AUDIT_PAGE_SIZE = 10;
 
 /** Page size of the export requests: the largest one the backend accepts. */
 export const AUDIT_EXPORT_PAGE_SIZE = 100;
@@ -41,6 +41,8 @@ export interface AuditFilters {
   resource: string;
   actorId: string;
   eventType: string;
+  /** UI entity / topic grouping; optional for backward compatibility with dashboard widgets. */
+  entity?: string;
   from: string;
   to: string;
 }
@@ -50,6 +52,7 @@ export const EMPTY_AUDIT_FILTERS: AuditFilters = {
   resource: '',
   actorId: '',
   eventType: '',
+  entity: '',
   from: '',
   to: '',
 };

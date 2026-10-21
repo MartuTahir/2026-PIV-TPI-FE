@@ -1,14 +1,12 @@
-import { DOCUMENT, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
-  untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -19,7 +17,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericProgress,
-  GenericSelectOption,
   GenericSkeleton,
   GenericStat,
 } from '@2026-p4-fe/ui';
@@ -27,11 +24,13 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { teamName } from '../../data-access/team-names';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
+import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
 import { CsatKpi } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
@@ -39,8 +38,9 @@ import { TeacherPanel, countAtLevel } from '../16-teacher-panel/data-access/teac
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
-import { SearchableSelectComponent } from '../../ui/searchable-select/searchable-select.component';
+import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
+import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
 /** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
 export type BlockState = 'loading' | 'error' | 'ready';
@@ -77,8 +77,8 @@ const MAX_CSAT_COURSES = 3;
 /** Latest changes listed next to the attention queue. */
 const MAX_RECENT_CHANGES = 3;
 
-/** How often an ADMIN's overview reads every block again while it stays open (as the data monitor). */
-export const HOME_REFRESH_MS = 60_000;
+/** How often an ADMIN's overview reads every block again while it stays open, silently. */
+export const HOME_REFRESH_MS = DEFAULT_POLL_MS;
 
 /** One bar of a block: what it measures, how much, and the color of its tone. */
 interface MeterRow {
@@ -134,10 +134,11 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericEmptyState,
     GenericIcon,
     GenericProgress,
-    SearchableSelectComponent,
+    CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
+    ManagerHomeComponent,
     TPipe,
   ],
   templateUrl: './admin-dashboard-home.component.html',
@@ -151,8 +152,6 @@ export class AdminDashboardHomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly status = inject(BackofficeStatusService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly document = inject(DOCUMENT);
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
@@ -183,26 +182,19 @@ export class AdminDashboardHomeComponent {
     return { ids: [...ids].sort(), busiest };
   });
 
-  /** Course whose risk is shown: the one with the most open alerts until the admin picks another. */
-  readonly selectedCourse = linkedSignal<{ ids: string[]; busiest: string | null }, string | null>({
-    source: this.courseChoice,
-    computation: ({ ids, busiest }, previous) =>
-      previous?.value && ids.includes(previous.value)
-        ? previous.value
-        : (busiest ?? ids[0] ?? null),
+  /** Ids of the courses that already show up in the surveys or in the alerts. */
+  readonly seenCourseIds = computed(() => this.courseChoice().ids);
+
+  /** The course the admin picked, whichever it is: the catalog lists courses with no data yet. */
+  private readonly pickedCourse = signal<string | null>(null);
+
+  /** Course whose risk is shown: the one the admin picked or, until then, the one with most alerts. */
+  readonly selectedCourse = computed<string | null>(() => {
+    const { ids, busiest } = this.courseChoice();
+    return this.pickedCourse() ?? busiest ?? ids[0] ?? null;
   });
 
-  readonly courseOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return this.courseChoice()
-      .ids.map(id => ({
-        value: id,
-        label: this.i18n.t('admin.backoffice.home.course.option', { name: this.courses.label(id) }),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  });
-
-  /** Name of the course on screen (its short id until T02 (Cursos) answers), for the risk hint. */
+  /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
   readonly selectedCourseName = computed(() => {
     const id = this.selectedCourse();
     return id ? this.courses.label(id) : '';
@@ -425,13 +417,10 @@ export class AdminDashboardHomeComponent {
       return {
         eventId: entry.eventId,
         occurredAt: entry.occurredAt,
-        label: key ? this.i18n.t(key) : entry.eventType,
+        label: this.changeLabel(entry, key),
       };
     });
   });
-
-  // ── When the data was last read ───────────────────────────────────────────────────────────────
-  readonly updatedAt = signal<Date | null>(null);
 
   readonly loading = computed(
     () =>
@@ -439,15 +428,6 @@ export class AdminDashboardHomeComponent {
       (this.satisfaction?.isLoading() ?? false) ||
       (this.panel?.isLoading() ?? false) ||
       (this.audit?.isLoading() ?? false),
-  );
-
-  /** Whether any request of the overview failed in its latest read. */
-  private readonly anyFailed = computed(
-    () =>
-      this.status.failed() ||
-      Boolean(this.satisfaction?.error()) ||
-      Boolean(this.panel?.error()) ||
-      Boolean(this.audit?.error()),
   );
 
   constructor() {
@@ -459,42 +439,35 @@ export class AdminDashboardHomeComponent {
           ids.add(kpi.courseId);
         }
       }
+      const selected = this.selectedCourse();
+      if (selected) {
+        ids.add(selected);
+      }
       this.courses.request(ids);
     });
-    // "Actualizado HH:mm" says when every block was last read fine: a failed read does not move it.
-    effect(() => {
-      const read =
-        (this.status.activeAlerts?.hasValue() ?? false) ||
-        (this.status.freshness?.hasValue() ?? false);
-      if (this.isAdmin && read && !this.loading() && !this.anyFailed()) {
-        untracked(() => this.updatedAt.set(new Date()));
-      }
-    });
     // The blocks are a live picture of the platform (open alerts, minutes without events), so an
-    // overview left open reads them again on its own. A GESTOR has no blocks, so nothing is polled.
-    // While the tab is hidden nobody looks at it: the tick is skipped, and the blocks are read
-    // again as soon as the tab comes back.
+    // overview left open reads them again on its own, silently: nothing on screen says it. A GESTOR
+    // has no blocks, so nothing is polled. The blocks keep their data while they reload.
     if (this.isAdmin) {
-      let skippedTick = false;
-      const timer = setInterval(() => {
-        if (this.document.visibilityState === 'hidden') {
-          skippedTick = true;
-          return;
-        }
-        this.reloadAll();
-      }, HOME_REFRESH_MS);
-      const onVisibilityChange = (): void => {
-        if (this.document.visibilityState === 'visible' && skippedTick) {
-          skippedTick = false;
-          this.reloadAll();
-        }
-      };
-      this.document.addEventListener('visibilitychange', onVisibilityChange);
-      this.destroyRef.onDestroy(() => {
-        clearInterval(timer);
-        this.document.removeEventListener('visibilitychange', onVisibilityChange);
-      });
+      pollEvery(() => this.reloadAll(), { isBusy: () => this.loading() });
     }
+  }
+
+  /**
+   * Readable line for a change of the audit: the name of the event and, for a parameter, which one
+   * (e.g. "Cambio de parámetro PAR-01"). An event without a name is shown as its code.
+   */
+  private changeLabel(entry: AuditEntry, key: string | null): string {
+    const parameter = resourceOf(entry);
+    const parameterKey =
+      parameter !== MISSING_VALUE && !isUuid(parameter) ? { key: parameter } : null;
+    if (parameterKey && entry.eventType === 'PARAMETER_CHANGED') {
+      return this.i18n.t('admin.backoffice.home.changes.parameterChanged', parameterKey);
+    }
+    if (parameterKey && entry.eventType === 'PARAMETER_CONFIRMED') {
+      return this.i18n.t('admin.backoffice.home.changes.parameterConfirmed', parameterKey);
+    }
+    return key ? this.i18n.t(key) : entry.eventType;
   }
 
   /**
@@ -504,7 +477,7 @@ export class AdminDashboardHomeComponent {
    */
   selectCourse(courseId: string): void {
     if (courseId) {
-      this.selectedCourse.set(courseId);
+      this.pickedCourse.set(courseId);
     }
   }
 

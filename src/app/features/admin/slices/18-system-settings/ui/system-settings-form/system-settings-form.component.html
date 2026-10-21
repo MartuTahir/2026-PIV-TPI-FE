@@ -1,0 +1,358 @@
+<form class="settings-form" novalidate (submit)="onSubmit($event)">
+  <div class="groups">
+    <fieldset class="group" role="group" aria-labelledby="h-settings-organization">
+      <div class="title-row">
+        <generic-title id="h-settings-organization" [level]="3">
+          {{ 'admin.settings.groups.organization' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().organization" />
+      </div>
+
+      <p class="organization-hint">
+        {{ 'admin.settings.fields.institutionalDomain.hint' | t }}
+      </p>
+
+      <div class="domains-wrapper">
+        <ul
+          class="domain-badges"
+          [attr.aria-label]="'admin.settings.fields.institutionalDomain.configuredList' | t"
+        >
+          @for (domain of draft().institutionalDomains; track domain) {
+            <li class="domain-badge-item">
+              <generic-badge tone="neutral" size="md">
+                <span class="domain-text">{{ domain }}</span>
+                <button
+                  genericIconButton
+                  type="button"
+                  size="sm"
+                  class="domain-remove-btn"
+                  [attr.aria-label]="
+                    'admin.settings.fields.institutionalDomain.remove' | t: { domain: domain }
+                  "
+                  [disabled]="saving()"
+                  (click)="removeDomain(domain)"
+                >
+                  <generic-icon name="close" [size]="12" />
+                </button>
+              </generic-badge>
+            </li>
+          }
+        </ul>
+
+        @if (errors().institutionalDomains) {
+          <generic-callout tone="danger" [live]="true">
+            {{ errors().institutionalDomains! | t }}
+          </generic-callout>
+        }
+
+        <div class="add-domain-row">
+          <div class="add-domain-input">
+            <generic-input
+              type="text"
+              [label]="'admin.settings.fields.institutionalDomain.addInputLabel' | t"
+              [hint]="
+                newDomainError() ? '' : ('admin.settings.fields.institutionalDomain.addHint' | t)
+              "
+              [placeholder]="'admin.settings.fields.institutionalDomain.addPlaceholder' | t"
+              [error]="newDomainError() ? (newDomainError()! | t) : ''"
+              [value]="newDomain()"
+              [disabled]="saving()"
+              (valueChange)="onNewDomainInput($event)"
+              (keydown.enter)="$event.preventDefault(); addDomain()"
+              (focusout)="domainBlur.emit()"
+            />
+          </div>
+          <generic-button
+            type="button"
+            variant="secondary"
+            class="add-domain-btn"
+            [disabled]="saving() || !newDomain().trim()"
+            (click)="addDomain()"
+          >
+            <generic-icon name="plus" [size]="14" />
+            {{ 'admin.settings.fields.institutionalDomain.add' | t }}
+          </generic-button>
+        </div>
+      </div>
+    </fieldset>
+
+    <!-- Saved with the rest through the actions beside the form, though it lives in users-service:
+         one way to save on the whole screen. It loads and fails on its own, without the others. -->
+    <fieldset class="group" role="group" aria-labelledby="h-settings-git-link">
+      <div class="title-row">
+        <generic-title id="h-settings-git-link" [level]="3">
+          {{ 'admin.settings.groups.gitLink' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().gitLink" />
+      </div>
+
+      @let gitLinkField = gitLink();
+      @if (gitLinkField.status === 'ready') {
+        <div class="switch-field">
+          <generic-switch
+            [label]="'admin.settings.fields.gitLinkRequired.label' | t"
+            [checked]="gitLinkField.required"
+            [disabled]="saving()"
+            (checkedChange)="gitLinkChange.emit($event)"
+          />
+          <p class="switch-hint">{{ 'admin.settings.fields.gitLinkRequired.hint' | t }}</p>
+          @if (gitLinkField.updatedAt) {
+            <p class="switch-hint">
+              {{
+                'admin.settings.gitLink.lastChange'
+                  | t
+                    : {
+                        by:
+                          gitLinkField.updatedByName ??
+                          ('admin.settings.gitLink.unknownAuthor' | t),
+                        date: (gitLinkField.updatedAt | date: 'medium') ?? '',
+                      }
+              }}
+            </p>
+          }
+        </div>
+        @if (gitLinkField.error) {
+          <!-- Focusable: the switch has no invalid state, so focus comes here after a failed save. -->
+          <generic-callout #gitLinkError tone="danger" [live]="true" tabindex="-1">
+            {{ gitLinkField.error | t }}
+          </generic-callout>
+        }
+      } @else if (gitLinkField.status === 'failed') {
+        <generic-callout tone="danger">
+          {{ 'admin.settings.gitLink.loadError' | t }}
+        </generic-callout>
+        <div>
+          <generic-button type="button" variant="secondary" size="sm" (click)="gitLinkRetry.emit()">
+            {{ 'admin.settings.load.retry' | t }}
+          </generic-button>
+        </div>
+      } @else {
+        <generic-skeleton variant="text" [lines]="2" />
+      }
+    </fieldset>
+
+    <!-- Each group is named by its heading and not by a legend: a help button inside the legend
+         would join the group's name ("… Ayuda: Idioma y región"). The button sits beside it. -->
+    <fieldset class="group" role="group" aria-labelledby="h-settings-region">
+      <div class="title-row">
+        <generic-title id="h-settings-region" [level]="3">
+          {{ 'admin.settings.groups.region' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().region" />
+      </div>
+
+      <div class="fields">
+        <generic-select
+          [label]="'admin.settings.fields.language.label' | t"
+          [hint]="'admin.settings.fields.language.hint' | t"
+          [error]="errors().language ? (errors().language! | t) : ''"
+          [options]="languageOptions()"
+          [value]="draft().language"
+          [disabled]="saving()"
+          (valueChange)="fieldChange.emit({ field: 'language', value: $event })"
+        />
+
+        <generic-select
+          [label]="'admin.settings.fields.timeZone.label' | t"
+          [hint]="'admin.settings.fields.timeZone.hint' | t"
+          [error]="errors().timeZone ? (errors().timeZone! | t) : ''"
+          [options]="timeZoneOptions()"
+          [value]="draft().timeZone"
+          [disabled]="saving()"
+          (valueChange)="fieldChange.emit({ field: 'timeZone', value: $event })"
+        />
+      </div>
+    </fieldset>
+
+    <fieldset class="group" role="group" aria-labelledby="h-settings-formats">
+      <div class="title-row">
+        <generic-title id="h-settings-formats" [level]="3">
+          {{ 'admin.settings.groups.formats' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().formats" />
+      </div>
+
+      <div class="fields">
+        <generic-select
+          [label]="'admin.settings.fields.dateTimeFormat.label' | t"
+          [hint]="'admin.settings.fields.dateTimeFormat.hint' | t"
+          [error]="errors().dateTimeFormat ? (errors().dateTimeFormat! | t) : ''"
+          [options]="dateTimeFormatOptions()"
+          [value]="draft().dateTimeFormat"
+          [disabled]="saving()"
+          (valueChange)="fieldChange.emit({ field: 'dateTimeFormat', value: $event })"
+        />
+
+        <generic-select
+          [label]="'admin.settings.fields.numberLocale.label' | t"
+          [hint]="'admin.settings.fields.numberLocale.hint' | t"
+          [error]="errors().numberLocale ? (errors().numberLocale! | t) : ''"
+          [options]="numberLocaleOptions()"
+          [value]="draft().numberLocale"
+          [disabled]="saving()"
+          (valueChange)="fieldChange.emit({ field: 'numberLocale', value: $event })"
+        />
+      </div>
+    </fieldset>
+
+    <fieldset class="group" role="group" aria-labelledby="h-settings-reports">
+      <div class="title-row">
+        <generic-title id="h-settings-reports" [level]="3">
+          {{ 'admin.settings.groups.reports' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().reportPeriod" />
+      </div>
+
+      <!-- An error takes the place of its field's hint, so a field never grows when it shows one. -->
+      <div class="fields fields-days">
+        <generic-input
+          type="number"
+          inputmode="numeric"
+          [min]="1"
+          [max]="maxDays"
+          [step]="1"
+          [label]="'admin.settings.fields.minDays.label' | t"
+          [hint]="errors().minDays ? '' : ('admin.settings.fields.minDays.hint' | t)"
+          [error]="errors().minDays ? (errors().minDays! | t: { max: maxDays }) : ''"
+          [value]="draft().reportLimits.minDays"
+          [disabled]="saving()"
+          (valueChange)="limitChange.emit({ field: 'minDays', value: $event })"
+          (focusout)="limitBlur.emit('minDays')"
+        />
+
+        <generic-input
+          type="number"
+          inputmode="numeric"
+          [min]="1"
+          [max]="maxDays"
+          [step]="1"
+          [label]="'admin.settings.fields.defaultDays.label' | t"
+          [hint]="errors().defaultDays ? '' : ('admin.settings.fields.defaultDays.hint' | t)"
+          [error]="errors().defaultDays ? (errors().defaultDays! | t: { max: maxDays }) : ''"
+          [value]="draft().reportLimits.defaultDays"
+          [disabled]="saving()"
+          (valueChange)="limitChange.emit({ field: 'defaultDays', value: $event })"
+          (focusout)="limitBlur.emit('defaultDays')"
+        />
+
+        <generic-input
+          type="number"
+          inputmode="numeric"
+          [min]="1"
+          [max]="maxDays"
+          [step]="1"
+          [label]="'admin.settings.fields.maxDays.label' | t"
+          [hint]="errors().maxDays ? '' : ('admin.settings.fields.maxDays.hint' | t)"
+          [error]="errors().maxDays ? (errors().maxDays! | t: { max: maxDays }) : ''"
+          [value]="draft().reportLimits.maxDays"
+          [disabled]="saving()"
+          (valueChange)="limitChange.emit({ field: 'maxDays', value: $event })"
+          (focusout)="limitBlur.emit('maxDays')"
+        />
+      </div>
+
+      @if (errors().reportLimits) {
+        <!-- Focusable: a rejected period marks no single field, so focus comes here instead. -->
+        <generic-callout #limitsError tone="danger" [live]="true" tabindex="-1">
+          {{ errors().reportLimits! | t }}
+        </generic-callout>
+      }
+    </fieldset>
+  </div>
+
+  <!-- Beside the settings on a wide screen, and fixed while they scroll: what the choices look
+       like, what is pending and the actions. Below them on a narrow one. -->
+  <aside class="summary" aria-labelledby="h-settings-preview">
+    <generic-card padding="md">
+      <div class="summary-body">
+        <generic-title id="h-settings-preview" [level]="3">
+          {{ 'admin.settings.preview.title' | t }}
+        </generic-title>
+
+        <dl class="preview">
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.institutionalDomain' | t }}</dt>
+            <dd class="preview-sample">
+              @if (preview().institutionalDomains && preview().institutionalDomains!.length > 0) {
+                {{ preview().institutionalDomains!.join(', ') }}
+              } @else if (preview().institutionalDomain) {
+                {{ preview().institutionalDomain }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.gitLink' | t }}</dt>
+            <dd>
+              @switch (preview().gitLinkRequired) {
+                @case (true) {
+                  {{ 'admin.settings.preview.gitLinkRequired' | t }}
+                }
+                @case (false) {
+                  {{ 'admin.settings.preview.gitLinkOptional' | t }}
+                }
+                @default {
+                  —
+                }
+              }
+            </dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.language' | t }}</dt>
+            <dd>{{ preview().language }}</dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.timeZone' | t }}</dt>
+            <dd>{{ preview().timeZone }}</dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.date' | t }}</dt>
+            <dd class="preview-sample">{{ preview().date ?? '—' }}</dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.number' | t }}</dt>
+            <dd class="preview-sample">{{ preview().number ?? '—' }}</dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.period' | t }}</dt>
+            <dd>
+              @if (preview().period; as period) {
+                {{ 'admin.settings.preview.periodValue' | t: period }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+        </dl>
+
+        <div class="actions">
+          <!-- Focused after a save, so the result is read where the admin is. -->
+          <p #status class="actions-note" tabindex="-1">
+            @if (dirty()) {
+              {{ pendingSummary() }}
+            } @else if (savedNote()) {
+              {{ savedNote() }}
+            } @else {
+              {{ 'admin.settings.actions.upToDate' | t }}
+            }
+          </p>
+          <!-- Cancel-like action first and quiet, the main action last (UI standards). -->
+          <div class="action-buttons">
+            <generic-button
+              type="button"
+              variant="ghost"
+              [disabled]="!dirty() || saving()"
+              (click)="discard.emit()"
+            >
+              {{ 'admin.settings.actions.discard' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
+              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
+            </generic-button>
+          </div>
+        </div>
+      </div>
+    </generic-card>
+  </aside>
+</form>

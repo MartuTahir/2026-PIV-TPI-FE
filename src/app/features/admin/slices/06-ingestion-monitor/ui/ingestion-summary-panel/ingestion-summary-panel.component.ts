@@ -1,41 +1,38 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 
-import { ArcadeTone, GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
+import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
+import {
+  attentionRank,
+  formatErrorRatio,
+  SourceHealthBadgeComponent,
+  sourceHealth,
+} from '../source-health-badge/source-health-badge.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 
-/** Freshness badge content; the label always carries text, never color alone. */
-export interface FreshnessBadge {
-  tone: ArcadeTone;
-  label: string;
-}
-
-/** Stats of a single source enriched with its freshness badge and age. */
+/** Stats of a single source enriched with its health, age and rates. */
 export interface SourceSummaryCard {
   stats: SourceIngestionStats;
   /** Readable name of the source; its code stays the identifier. */
   name: string;
-  freshness: FreshnessBadge;
+  health: SourceHealthStatus;
   /** How long ago the last event arrived, e.g. "hace 1 h 19 min"; "—" if it never published. */
   age: string;
+  /** Events accepted in the last hour; `null` when the backend does not send it or it never published. */
+  eventsLastHour: number | null;
+  /** Cumulative error ratio, e.g. "20 %"; `null` when the backend does not send it or it never published. */
+  errorRatio: string | null;
 }
 
 /**
- * Maps the backend freshness flags of a source to a short state. How late it is
- * goes beside it (`describeAge`) and the threshold once under the list, so the
- * badge never repeats them. A source that never published is stale for the backend.
+ * True once the source sent something. A silent one keeps its rates hidden, so "0 % de errores"
+ * never sits beside "Sin eventos".
  */
-export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
-  if (stats.minutesSinceLastEvent === null) {
-    return { tone: 'gold', label: 'Sin eventos' };
-  }
-  if (stats.stale) {
-    return { tone: 'gold', label: 'Atrasado' };
-  }
-  return { tone: 'success', label: 'Al día' };
+function published(stats: SourceIngestionStats): boolean {
+  return stats.minutesSinceLastEvent !== null && stats.eventsProcessed + stats.deadLettered > 0;
 }
 
 /** Readable age of the last event: minutes, then hours and minutes, then days. */
@@ -55,70 +52,92 @@ export function describeAge(minutes: number | null): string {
 }
 
 /**
- * Overview of the ingestion monitor (S7, HU08/HU10): one card per source, the ones
- * that need attention first, each with its state, the age of its last event and its
+ * Overview of the ingestion monitor (S7, HU08/HU10/HU21): one card per source, the ones
+ * that need attention first, each with its health light, the age of its last event, its
+ * events in the last hour and error ratio (when the backend sends them) and its
  * processed / duplicate / failed counters. A card opens that source's events.
  */
 @Component({
   selector: 'app-ingestion-summary-panel',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericEmptyState],
+  imports: [DatePipe, GenericEmptyState, SourceHealthBadgeComponent],
   template: `
     @if (cards().length === 0) {
       <generic-empty-state
-        title="Sin fuentes de ingesta"
+        [title]="'Sin fuentes de ingesta'"
         description="El backend no informó ninguna fuente de eventos."
       />
     } @else {
-      <p class="sources-summary" [class.is-late]="lateCount() > 0" aria-live="polite">
+      <p class="sources-summary" [class.needs-attention]="attentionCount() > 0" aria-live="polite">
         {{ summaryLabel() }}
       </p>
 
+      <!-- The card opens through its button, stretched over the whole card; the health light
+           stays above it as its own control, since a tooltip trigger cannot sit inside a button. -->
       <ul class="source-grid">
         @for (card of cards(); track card.stats.sourceTeam) {
-          <li>
-            <button
-              type="button"
-              class="source-card"
-              [class.is-late]="card.stats.stale"
-              [attr.aria-label]="'Ver eventos de ' + card.name"
-              (click)="sourceSelect.emit(card.stats.sourceTeam)"
-            >
-              <span class="source-top">
+          <li
+            class="source-card"
+            [class.is-late]="card.health === 'STALE'"
+            [class.is-degraded]="card.health === 'DEGRADED'"
+          >
+            <span class="source-top">
+              <button
+                type="button"
+                class="source-open"
+                [attr.aria-label]="'Ver eventos de ' + card.name"
+                (click)="sourceSelect.emit(card.stats.sourceTeam)"
+              >
                 <span class="source-name">{{ card.name }}</span>
-                <generic-badge [tone]="card.freshness.tone" size="sm">
-                  {{ card.freshness.label }}
-                </generic-badge>
+              </button>
+              <app-source-health-badge class="source-health" [stats]="card.stats" />
+            </span>
+            <time
+              class="last-event"
+              [attr.datetime]="card.stats.lastEventAt"
+              [attr.title]="
+                card.stats.lastEventAt
+                  ? 'Último evento: ' + (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
+                  : null
+              "
+            >
+              Último evento {{ card.age }}
+            </time>
+            @if (card.eventsLastHour !== null || card.errorRatio !== null) {
+              <span class="counters">
+                @if (card.eventsLastHour !== null) {
+                  <span>
+                    <b>{{ card.eventsLastHour }}</b>
+                    en la última hora
+                  </span>
+                }
+                @if (card.errorRatio !== null) {
+                  <span [class.has-dead-letters]="card.health === 'DEGRADED'">
+                    <b>{{ card.errorRatio }}</b>
+                    de errores (histórico)
+                  </span>
+                }
+              </span>
+            }
+            <span class="counters">
+              <span>
+                <b>{{ card.stats.eventsProcessed }}</b>
+                procesados
+              </span>
+              <span>
+                <b>{{ card.stats.duplicatesDiscarded }}</b>
+                duplicados
               </span>
               <span
-                class="last-event"
-                [attr.title]="
-                  card.stats.lastEventAt
-                    ? 'Último evento: ' + (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
-                    : null
-                "
+                class="dead-letters"
+                [class.has-dead-letters]="card.stats.deadLettered > 0"
+                title="Eventos que no se pudieron procesar"
               >
-                Último evento {{ card.age }}
+                <b>{{ card.stats.deadLettered }}</b>
+                con error
               </span>
-              <span class="counters">
-                <span>
-                  <b>{{ card.stats.eventsProcessed }}</b>
-                  procesados
-                </span>
-                <span>
-                  <b>{{ card.stats.duplicatesDiscarded }}</b>
-                  duplicados
-                </span>
-                <span
-                  [class.has-dead-letters]="card.stats.deadLettered > 0"
-                  title="Eventos que no se pudieron procesar"
-                >
-                  <b>{{ card.stats.deadLettered }}</b>
-                  con error
-                </span>
-              </span>
-              <span class="open-hint" aria-hidden="true">Ver eventos →</span>
-            </button>
+            </span>
+            <span class="open-hint" aria-hidden="true">Ver eventos →</span>
           </li>
         }
       </ul>
@@ -141,7 +160,7 @@ export function describeAge(minutes: number | null): string {
         color: var(--tpi-success);
       }
 
-      .sources-summary.is-late {
+      .sources-summary.needs-attention {
         color: var(--tpi-warning);
       }
 
@@ -156,17 +175,16 @@ export function describeAge(minutes: number | null): string {
       }
 
       .source-card {
+        position: relative;
         display: grid;
+        align-content: start;
         gap: 0.5rem;
-        width: 100%;
         height: 100%;
         padding: 1rem 1.25rem;
         border: 1px solid var(--tpi-border);
         border-radius: var(--radius-card, 0.5rem);
         background: var(--tpi-surface);
         color: var(--tpi-text);
-        font: inherit;
-        text-align: left;
         cursor: pointer;
         transition:
           border-color 0.15s ease,
@@ -177,20 +195,53 @@ export function describeAge(minutes: number | null): string {
         border-left: 3px solid var(--tpi-warning);
       }
 
+      .source-card.is-degraded {
+        border-left: 3px solid var(--tpi-danger);
+      }
+
       .source-card:hover {
         border-color: var(--tpi-primary);
         background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
       }
 
-      .source-card:focus-visible {
+      .source-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .source-open {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      /* The whole card is the click target of its button. */
+      .source-open::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius-card, 0.5rem);
+      }
+
+      .source-open:focus-visible {
+        outline: none;
+      }
+
+      .source-open:focus-visible::after {
         outline: 2px solid var(--tpi-primary);
         outline-offset: 2px;
       }
 
-      .source-top {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
+      /* Above the stretched button, so its tooltip opens instead of the source. */
+      .source-health {
+        position: relative;
+        z-index: 1;
       }
 
       .source-name {
@@ -198,7 +249,15 @@ export function describeAge(minutes: number | null): string {
         font-weight: 700;
       }
 
+      /* Above the stretched button too, so their exact-value titles show on hover. */
+      .last-event,
+      .dead-letters {
+        position: relative;
+        z-index: 1;
+      }
+
       .last-event {
+        justify-self: start;
         font-size: 0.875rem;
         color: var(--tpi-text-secondary);
       }
@@ -242,29 +301,55 @@ export class IngestionSummaryPanelComponent {
   /** Emits the source team whose events the admin wants to see. */
   readonly sourceSelect = output<string>();
 
-  /** Sources that need attention (late or never published) first, then by name. */
+  /** Sources that need attention first (late or never published, then with errors), then by name. */
   readonly cards = computed<SourceSummaryCard[]>(() =>
     this.stats()
       .map(stats => ({
         stats,
         name: sourceLabel(stats.sourceTeam),
-        freshness: describeFreshness(stats),
+        health: sourceHealth(stats),
         age: describeAge(stats.minutesSinceLastEvent),
+        eventsLastHour:
+          published(stats) && typeof stats.eventsLastHour === 'number'
+            ? stats.eventsLastHour
+            : null,
+        errorRatio:
+          published(stats) && typeof stats.errorRatio === 'number'
+            ? formatErrorRatio(stats.errorRatio)
+            : null,
       }))
       .sort(
-        (a, b) => Number(b.stats.stale) - Number(a.stats.stale) || a.name.localeCompare(b.name),
+        (a, b) => attentionRank(a.health) - attentionRank(b.health) || a.name.localeCompare(b.name),
       ),
   );
 
-  readonly lateCount = computed(() => this.stats().filter(stats => stats.stale).length);
+  /** Late sources, including the ones that never published. */
+  readonly lateCount = computed(() => this.cards().filter(card => card.health === 'STALE').length);
+  /** On time but with more than 5 % of their events failed. */
+  readonly degradedCount = computed(
+    () => this.cards().filter(card => card.health === 'DEGRADED').length,
+  );
+  readonly attentionCount = computed(() => this.lateCount() + this.degradedCount());
 
-  /** One line for every source: "Todos al día" or "1 de 2 atrasado". */
+  /**
+   * One line for every source: "Todos al día", "1 de 6 atrasado", "1 de 6 con errores" or
+   * "2 de 6 atrasados y 1 con errores". A source counts once, by its state.
+   */
   readonly summaryLabel = computed(() => {
     const late = this.lateCount();
-    if (late === 0) {
+    const degraded = this.degradedCount();
+    const total = this.stats().length;
+    const lateWord = late === 1 ? 'atrasado' : 'atrasados';
+    if (late === 0 && degraded === 0) {
       return 'Todos al día';
     }
-    return `${late} de ${this.stats().length} ${late === 1 ? 'atrasado' : 'atrasados'}`;
+    if (degraded === 0) {
+      return `${late} de ${total} ${lateWord}`;
+    }
+    if (late === 0) {
+      return `${degraded} de ${total} con errores`;
+    }
+    return `${late} de ${total} ${lateWord} y ${degraded} con errores`;
   });
 
   /** PAR-23 is global: the backend sends the same threshold in every source. */

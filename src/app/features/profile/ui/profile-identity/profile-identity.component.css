@@ -2,12 +2,74 @@
   display: block;
 }
 
+.banner {
+  position: relative;
+
+  /* Same ratio as the crop dialog, so the banner shows what the user framed. */
+  width: 100%;
+  aspect-ratio: 6 / 1;
+  min-height: 5rem;
+  overflow: hidden;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--accent-primary-fill) 72%, var(--bg-surface)),
+    color-mix(in srgb, var(--accent-secondary-fill) 48%, var(--bg-surface-alt))
+  );
+}
+
+.banner.fallback::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    155deg,
+    transparent 30%,
+    color-mix(in srgb, var(--bg-surface) 48%, transparent)
+  );
+}
+
+.banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.banner-actions {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  box-shadow: var(--shadow-card);
+}
+
+.banner-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+.upload-hint {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
 .identity {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--space-4);
   align-items: start;
-  padding: var(--space-4) var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-4);
 }
 
 .photo-col {
@@ -16,14 +78,21 @@
   align-items: center;
   gap: var(--space-2);
   max-width: 180px;
+
+  /* Half of the avatar rides over the banner; it must paint above the positioned banner. */
+  position: relative;
+  z-index: 1;
+  margin-top: -3.5rem;
 }
 
-.photo-error {
-  margin: 0;
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  text-align: center;
-  color: var(--urgent);
+/* The ring around the avatar follows the avatar's own shape: square in arcade, round in sober. */
+.photo-col generic-avatar {
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 4px var(--bg-surface);
+}
+
+:host-context([data-appearance='sober']) .photo-col generic-avatar {
+  border-radius: 50%;
 }
 
 .main {
@@ -41,18 +110,12 @@
   flex-wrap: wrap;
 }
 
-.titles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .name-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 h1 {
@@ -77,15 +140,10 @@ h1 {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+  margin: 0;
   font-size: var(--fs-small);
   color: var(--text-muted);
   overflow-wrap: anywhere;
-}
-
-.verified {
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--good);
 }
 
 .unverified {
@@ -132,6 +190,16 @@ dd {
 }
 
 @media (width <= 700px) {
+  .banner-actions {
+    top: var(--space-2);
+    right: var(--space-2);
+  }
+
+  .banner-status {
+    justify-content: center;
+    text-align: center;
+  }
+
   .identity {
     grid-template-columns: 1fr;
     justify-items: center;
@@ -139,14 +207,14 @@ dd {
     text-align: center;
   }
 
+  .photo-col {
+    margin-top: -3rem;
+  }
+
   .head,
   .name-row,
   .email,
   .facts {
     justify-content: center;
-  }
-
-  .titles {
-    align-items: center;
   }
 }

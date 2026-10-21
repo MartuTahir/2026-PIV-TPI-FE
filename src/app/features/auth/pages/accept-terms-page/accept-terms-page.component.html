@@ -1,0 +1,33 @@
+<div class="accept-terms">
+  <div class="accept-terms-card">
+    <div class="language-row">
+      <app-language-switcher />
+    </div>
+    <generic-title [level]="1" class="title">{{ 'auth.acceptTerms.title' | t }}</generic-title>
+    <p class="lead">{{ 'auth.acceptTerms.lead' | t }}</p>
+
+    <app-terms-acceptance
+      [role]="role()"
+      [showCheckbox]="false"
+      (versionResolved)="termsVersion.set($event)"
+    />
+
+    @if (errorMessage()) {
+      <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
+    }
+
+    <div class="actions">
+      <generic-button variant="ghost" size="lg" [disabled]="busy()" (click)="reject()">
+        {{ 'auth.acceptTerms.reject' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        size="lg"
+        [disabled]="busy() || !termsVersion()"
+        (click)="accept()"
+      >
+        {{ 'auth.acceptTerms.accept' | t }}
+      </generic-button>
+    </div>
+  </div>
+</div>

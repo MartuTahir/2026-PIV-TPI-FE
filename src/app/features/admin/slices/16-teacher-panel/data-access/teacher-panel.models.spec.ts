@@ -8,6 +8,7 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 
 import {
   NO_DATA_LABEL,
+  NOTICES_ENDPOINT,
   RISK_FACTOR_LABELS,
   RISK_TREND_LABELS,
   RiskTrend,
@@ -139,6 +140,11 @@ describe('teacherPanelEndpoint', () => {
 
     // THEN
     expect(endpoint).toBe('/backoffice/reports/courses/a%2Fb/teacher');
+  });
+
+  it('NOTICES_ENDPOINT_matchesContractPath', () => {
+    // GIVEN / WHEN / THEN
+    expect(NOTICES_ENDPOINT).toBe('/backoffice/reports/notices');
   });
 });
 

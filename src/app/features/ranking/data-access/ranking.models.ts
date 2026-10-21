@@ -11,8 +11,12 @@ import { AvatarConfig } from '../../roadmap/data-access/avatar/avatar.models';
 
 export type Zone = 'none' | 'p90' | 'p10';
 
+/** Order criterion of the ranking: XP (total XP) or SCORE (average score) (T-45.11). */
+export type RankingOrder = 'XP' | 'SCORE';
+
 /** Criterion that settled an XP tie between two neighbouring rows (RF-RNK-11, HU-25). */
-export type TiebreakCriterion = 'badges' | 'lostLives' | 'completedExercises' | 'shared';
+export type TiebreakCriterion =
+  'badges' | 'lostLives' | 'completedExercises' | 'reachedFirst' | 'shared';
 
 /**
  * Identified row. Only received by: PROFESOR (all of them, RF-RNK-10) or the ALUMNO
@@ -51,8 +55,18 @@ export interface RankingRow {
   /** null = not available. It never means zero: an unknown value is not a clean record. */
   lostLives: number | null;
   completedExercises: number;
+  /**
+   * ISO instant of the last movement that added XP, to the second: last tiebreaker, the one who
+   * got there first goes above. null or absent when the student never earned XP.
+   */
+  xpReachedAt?: string | null;
   /** 0..100 — input for the promotion candidate (RF-RNK-05). */
   mandatoryPassedPct: number;
+  /** Mandatory challenges passed and in the cohort; null when the source does not bring them. */
+  mandatoryPassed?: number | null;
+  mandatoryTotal?: number | null;
+  /** Average of the best score per challenge (0..100); null if none attempted (T-45.11). */
+  avgScore?: number | null;
   /** Set when the row is tied on XP with a neighbour; null or absent otherwise. */
   tiebreak?: TiebreakCriterion | null;
 }
@@ -63,8 +77,31 @@ export type RankingAnonRow = Omit<RankingRow, 'studentId' | 'name' | 'lastName' 
   pseudonym: string;
 };
 
+/**
+ * How complete the ranking is (T-45.7): `DEGRADED` when a source was missing (lives, level or
+ * profiles), `STALE` when the backend served its fallback cache.
+ */
+export type RankingDataStatus = 'FRESH' | 'DEGRADED' | 'STALE';
+
+export interface RankingGroup {
+  id: string;
+  name: string;
+}
+
+/** Freshness of a view. Optional: a backend older than T-45.7 does not send it. */
+interface RankingDataState {
+  dataStatus?: RankingDataStatus;
+  /** ISO instant the view was built; on `STALE`, the original one. */
+  generatedAt?: string;
+  availableGroups?: RankingGroup[];
+  /** Ranking order criterion (XP or SCORE, T-45.11). Defaults to 'XP'. */
+  rankingOrder?: RankingOrder;
+  /** Roadmap that stores the ranking order setting (T-45.11). */
+  roadmapId?: string;
+}
+
 /** STUDENT view (RF-RNK-03): strict anonymity except the own row. */
-export interface StudentRankingView {
+export interface StudentRankingView extends RankingDataState {
   role: 'STUDENT';
   /** Own row with full identity; null if the student is not in the cohort. */
   me: RankingRow | null;
@@ -81,7 +118,7 @@ export interface StudentRankingView {
 }
 
 /** PROFESOR view (RF-RNK-10): zero anonymity, to audit before archiving. */
-export interface StaffRankingView {
+export interface StaffRankingView extends RankingDataState {
   role: 'TEACHER';
   rows: RankingRow[];
   /** Cutoff positions (e.g. 2 and 11); null if < 10 enrolled (RF-RNK-09). */

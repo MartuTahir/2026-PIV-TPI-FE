@@ -1,12 +1,42 @@
 import { ErrorHandler, Injectable, inject } from '@angular/core';
+
+import { I18nPort } from '../i18n';
 import { LoggerService } from '../logger/logger.service';
+import { ApiError } from '../models/problem-details.model';
+import { ToastService } from '../services/toast.service';
+
+/**
+ * Minimum time between two fallback toasts. A rendering error can repeat on every
+ * change detection pass; without this the screen would fill with duplicate toasts.
+ * The cooldown is global, not per error: a different error that arrives inside the
+ * window is only logged.
+ */
+const TOAST_COOLDOWN_MS = 2000;
+
+/**
+ * Whether the error is a cancellation the user cannot act on (an aborted fetch, an
+ * interrupted media `play()`, a dismissed share sheet). These are logged only.
+ * @param error The unhandled error
+ */
+function isBenignError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
 
 /**
  * Global application error handler.
+ *
+ * HTTP failures already surface through `authInterceptor` (inline or toast), so
+ * this handler only reports errors nothing else claimed: it always logs and, at
+ * most once per cooldown, shows a generic message to the user. Benign
+ * cancellations are logged without a toast.
  */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
   private readonly logger = inject(LoggerService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
+
+  private lastToastAt = 0;
 
   /**
    * Handle an unhandled application error.
@@ -15,7 +45,16 @@ export class GlobalErrorHandler implements ErrorHandler {
   handleError(error: unknown): void {
     this.logger.error('Unhandled application error', error);
 
-    // In a real application, you would inject a toast or notification service here
-    // to display a user-friendly message.
+    if (error instanceof ApiError || isBenignError(error)) {
+      return;
+    }
+
+    const now = Date.now();
+    if (now - this.lastToastAt < TOAST_COOLDOWN_MS) {
+      return;
+    }
+
+    this.lastToastAt = now;
+    this.toast.error(this.i18n.t('errors.unexpected'));
   }
 }

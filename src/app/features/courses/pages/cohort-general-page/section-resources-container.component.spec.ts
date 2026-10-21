@@ -1,14 +1,19 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 
 import { Observable, Subject, of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -57,6 +62,7 @@ class CourseContentServiceStub {
 describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
+  let browserWindow: Window;
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -68,6 +74,7 @@ describe('SectionResourcesContainerComponent', () => {
         { provide: CourseContentService, useValue: service },
       ],
     }).compileComponents();
+    browserWindow = TestBed.inject(DOCUMENT).defaultView ?? window;
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
@@ -89,12 +96,12 @@ describe('SectionResourcesContainerComponent', () => {
   it('opens a file in a new tab and requests an inline download URL', () => {
     const replace = vi.fn();
     const popup = {
-      opener: window,
+      opener: browserWindow,
       document: { title: '' },
       location: { replace },
       close: vi.fn(),
     } as unknown as Window;
-    vi.spyOn(window, 'open').mockReturnValue(popup);
+    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
@@ -107,7 +114,7 @@ describe('SectionResourcesContainerComponent', () => {
   });
 
   it('shows an error without requesting a URL when the browser blocks the popup', () => {
-    vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.spyOn(browserWindow, 'open').mockReturnValue(null);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
@@ -120,12 +127,12 @@ describe('SectionResourcesContainerComponent', () => {
     const download = new Subject<CourseContentDownload>();
     service.getDownloadUrl.mockReturnValue(download);
     const popup = {
-      opener: window,
+      opener: browserWindow,
       document: { title: '' },
       location: { replace: vi.fn() },
       close: vi.fn(),
     } as unknown as Window;
-    vi.spyOn(window, 'open').mockReturnValue(popup);
+    vi.spyOn(browserWindow, 'open').mockReturnValue(popup);
 
     fixture.componentInstance.openFile(FILE_CONTENT);
 
@@ -145,7 +152,9 @@ describe('SectionResourcesContainerComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('app-section-resource-list')).toBeNull();
-    expect(host.querySelector('app-roadmap-section-nodes h4')?.textContent).toContain('Nodos');
+    expect(host.querySelector('app-roadmap-section-nodes .nodes-heading')?.textContent).toContain(
+      'Nodos',
+    );
     expect(fixture.componentInstance.resources()).toEqual([
       {
         id: FILE_CONTENT.id,
@@ -160,6 +169,27 @@ describe('SectionResourcesContainerComponent', () => {
     expect(host.textContent).toContain('Editar');
   });
 
+  it('opens the challenge of a clicked node read-only, with a way back to the section', () => {
+    fixture.componentRef.setInput('editNodes', true);
+    fixture.componentRef.setInput('sectionTitle', 'Unidad sin roadmap');
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+
+    nodes.openChallenge.emit({ id: 'node-1', challengeId: 'challenge-1' } as Activity);
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'view'], {
+      queryParams: {
+        origin: 'course',
+        courseCohortId: 'cohort-1',
+        sectionId: 'section-1',
+        returnUrl: router.url,
+      },
+    });
+  });
+
   it('keeps the plain resource list for whoever only reads the course', () => {
     const host = fixture.nativeElement as HTMLElement;
 
@@ -169,6 +199,38 @@ describe('SectionResourcesContainerComponent', () => {
 
   it('opens the cohort roadmap for a read-only viewer so the unit challenges can be listed', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
+  });
+
+  describe('line under a challenge of the unit', () => {
+    const challenge = (overrides: Partial<Activity>): Activity =>
+      ({
+        id: 'node-1',
+        name: 'Java 21',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+        ...overrides,
+      }) as Activity;
+
+    it('names a practical challenge by its kind only', () => {
+      expect(fixture.componentInstance.challengeDetails(challenge({}))).toBe('Desafío práctico');
+    });
+
+    it('names a theoretical challenge by its kind only', () => {
+      const node = challenge({ type: 'theoretical-challenge' });
+
+      expect(fixture.componentInstance.challengeDetails(node)).toBe('Desafío teórico');
+    });
+
+    it('leaves out the difficulty and the XP of the challenge', () => {
+      const details = fixture.componentInstance.challengeDetails(
+        challenge({ difficulty: 'MEDIUM' }),
+      );
+
+      expect(details).toBe('Desafío práctico');
+      expect(details).not.toContain('XP');
+      expect(details).not.toContain('MEDIUM');
+      expect(details).not.toContain('·');
+    });
   });
 
   it('does not reopen the cohort roadmap the page already opened', () => {

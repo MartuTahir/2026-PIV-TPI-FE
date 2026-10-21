@@ -20,6 +20,14 @@
   min-width: 0;
 }
 
+/* Same size as the profile's other section headings (the panels' h2). */
+.section-title {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .card-subtitle {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-ui);
@@ -64,14 +72,14 @@
   font-family: var(--font-arcade);
   font-size: var(--fs-ui);
   font-weight: 700;
-  color: var(--accent-secondary);
+  color: var(--tpi-text);
 }
 
 .control {
   width: 100%;
   background: color-mix(in srgb, var(--bg-app) 80%, transparent);
   border: var(--border-width) solid var(--border-subtle);
-  color: var(--accent-secondary);
+  color: var(--tpi-text);
   font-family: var(--font-arcade);
   font-size: var(--fs-title-3);
   padding: var(--space-2) var(--space-3);
@@ -128,26 +136,25 @@
 .details-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  margin: 0;
   font-size: var(--fs-ui);
   background: color-mix(in srgb, var(--tpi-surface) 50%, var(--tpi-bg));
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-card);
   border: 1px solid var(--tpi-border);
 }
 
-@media (width >= 520px) {
-  .details-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.details-rows {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: inherit;
-  gap: inherit;
+/* Each fact as wide as its text, with the same gap between all of them; wraps when it runs out of room. */
+.details-rows,
+.social-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
   margin: 0;
+
+  /* The profile facts and the networks spread across the whole row, lined up the same way. */
+  justify-content: space-between;
 }
 
 .visually-hidden {
@@ -178,16 +185,12 @@
 .socials {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-1);
-}
-
-.form .socials {
-  margin-top: 0;
+  gap: var(--space-4);
 }
 
 .details-grid > .socials {
-  grid-column: 1 / -1;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--tpi-border);
 }
 
 .pair-grid > .email-line {
@@ -202,18 +205,6 @@
   font-size: var(--fs-micro);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-.social-list {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-}
-
-@media (width >= 520px) {
-  .social-list {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 
 .social-link {
@@ -250,7 +241,7 @@
 }
 
 .social-visible {
-  color: var(--accent-secondary);
+  color: var(--tpi-text);
   font-size: var(--fs-ui);
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -263,13 +254,10 @@
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-flow: column nowrap;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: var(--space-3);
-}
-
-.detail-item.wide {
-  grid-column: 1 / -1;
 }
 
 .extra {
@@ -277,8 +265,11 @@
   color: var(--tpi-text-secondary);
 }
 
-.activity {
-  display: flex;
-  flex-direction: column;
-  margin-top: var(--space-2);
+/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+.card-header > generic-button,
+.form > .actions > generic-button {
+  display: block;
+  width: var(--profile-action-width, 16rem);
+  max-width: 100%;
+  margin-left: auto;
 }

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { Observable, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ACCENT_PRESETS } from '../../../../core/accent/accent-color';
 import { AccentService } from '../../../../core/accent/accent.service';
@@ -11,6 +12,7 @@ import { MeResponse } from '../../../../core/models/auth.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
+import { PersonalPreferencesService } from '../../../notifications/data-access/services/personal-preferences.service';
 import { ProfilePageComponent } from './profile-page.component';
 
 const me: MeResponse = {
@@ -66,8 +68,27 @@ describe('ProfilePageComponent accent colour', () => {
         {
           provide: ToastService,
           useValue: {
-            success: (title: string): void => void toasts.push({ kind: 'success', title }),
-            info: (title: string): void => void toasts.push({ kind: 'info', title }),
+            show: (kind: string, title: string): string => {
+              toasts.push({ kind, title });
+              return String(toasts.length);
+            },
+            dismiss: (id: string): void => void toasts.splice(Number(id) - 1, 1),
+          },
+        },
+        {
+          provide: PersonalPreferencesService,
+          useValue: {
+            createPreferencesResource: () => ({
+              value: () => ({
+                telegram_linked: false,
+                discord_linked: false,
+                telegram_categories: [],
+                discord_categories: [],
+              }),
+              isLoading: () => false,
+              reload: vi.fn(),
+            }),
+            getPreferences: () => of({}),
           },
         },
       ],
@@ -131,9 +152,20 @@ describe('ProfilePageComponent accent colour', () => {
     expect(toasts).toEqual([
       {
         kind: 'success',
-        title: `Color guardado: ${ACCENT_PRESETS[2].hex.toUpperCase()}`,
+        title: 'Color guardado',
       },
     ]);
+  });
+
+  it('keeps a single notice on screen when the colour is saved again and again', () => {
+    openTab('Apariencia y color');
+    pickPreset(2);
+    button('Guardar').click();
+    button('Guardar').click();
+    button('Guardar').click();
+    fixture.detectChanges();
+
+    expect(toasts).toEqual([{ kind: 'success', title: 'Color guardado' }]);
   });
 
   it('goes back to the theme accent on reset and says so', () => {

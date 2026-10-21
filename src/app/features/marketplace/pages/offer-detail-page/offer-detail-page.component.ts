@@ -15,7 +15,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { isMarketForbidden, marketProblemOf } from '../../data-access/market-api-error';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
-import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
@@ -40,13 +40,13 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
-    CourseMarketHeaderComponent,
+    MarketHeaderComponent,
     DevGodModePanelComponent,
     TPipe,
   ],
   template: `
     @if (courseId(); as id) {
-      <app-course-market-header
+      <app-market-header
         [courseId]="id"
         [courseName]="courseName()"
         [showInventory]="showInventory()"

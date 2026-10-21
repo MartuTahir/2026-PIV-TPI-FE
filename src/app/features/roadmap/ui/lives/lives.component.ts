@@ -54,7 +54,7 @@ const EMPTY_COLORS: Record<number, string> = {
     .lives {
       display: inline-flex;
       align-items: center;
-      gap: 0.25rem;
+      gap: var(--space-1);
     }
   `,
 })

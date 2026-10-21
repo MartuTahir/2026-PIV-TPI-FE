@@ -109,14 +109,17 @@ export function resolveChallengeSettings(
 }
 
 /**
- * Settings that differ from the engine defaults, so a form can say what was customized.
+ * Settings that differ from the engine defaults (or from `baseline`), so a form can say what changed.
  * The effect list is compared as a set: the order the professor ticked them in is not a change.
  */
-export function changedSettings(settings: ChallengeSettings): (keyof ChallengeSettings)[] {
-  const keys = Object.keys(CHALLENGE_SETTINGS_DEFAULTS) as (keyof ChallengeSettings)[];
+export function changedSettings(
+  settings: ChallengeSettings,
+  baseline: ChallengeSettings = CHALLENGE_SETTINGS_DEFAULTS,
+): (keyof ChallengeSettings)[] {
+  const keys = Object.keys(baseline) as (keyof ChallengeSettings)[];
   return keys.filter(key => {
     const current = settings[key];
-    const standard = CHALLENGE_SETTINGS_DEFAULTS[key];
+    const standard = baseline[key];
     if (Array.isArray(current) && Array.isArray(standard)) {
       return current.length !== standard.length || current.some(item => !standard.includes(item));
     }
@@ -130,14 +133,14 @@ export interface SettingsContext {
   retries: number | null;
   /** Approval threshold typed, or null while the field holds no whole number. */
   approvalThreshold: number | null;
-  /** Whether the challenge is mandatory, which decides the standard coin amount. */
-  mandatory: boolean;
+  /** Experience Backoffice gives for the chosen difficulty (PAR-01), or null when it is not known. */
+  baseXp: number | null;
 }
 
 export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
   retries: null,
   approvalThreshold: null,
-  mandatory: true,
+  baseXp: null,
 };
 
 /** Retries 0 means one attempt only: nothing is waited for, penalized or chosen between. */

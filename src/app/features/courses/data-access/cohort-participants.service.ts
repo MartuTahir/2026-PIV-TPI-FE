@@ -71,7 +71,7 @@ export class CohortParticipantsService {
     payload: ChangeParticipantRoleRequest,
   ): Observable<CohortParticipant> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     if (!participantId) {
       return throwError(() => new Error('Falta el identificador del participante.'));
@@ -95,7 +95,7 @@ export class CohortParticipantsService {
     payload: AssignParticipantGroupRequest,
   ): Observable<CohortParticipant> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     if (!participantId) {
       return throwError(() => new Error('Falta el identificador del participante.'));
@@ -119,7 +119,7 @@ export class CohortParticipantsService {
     payload: ChangeParticipantStatusRequest,
   ): Observable<CohortParticipant> {
     if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+      return throwError(() => new Error('Falta el identificador del curso.'));
     }
     if (!participantId) {
       return throwError(() => new Error('Falta el identificador del participante.'));

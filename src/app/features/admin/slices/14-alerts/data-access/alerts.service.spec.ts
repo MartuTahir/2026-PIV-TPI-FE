@@ -152,18 +152,6 @@ describe('AlertsService', () => {
       ]);
     });
 
-    it('triggers evaluation via post() to evaluate endpoint', () => {
-      service.evaluateThresholds().subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: `${ALERTS_ENDPOINT}/evaluate`,
-          body: {},
-          options: undefined,
-        },
-      ]);
-    });
-
     it('resolves alert via post() to resolve endpoint', () => {
       service.resolveAlert('al-1').subscribe();
       expect(httpStub.capturedCalls).toEqual([
@@ -171,6 +159,34 @@ describe('AlertsService', () => {
           method: 'POST',
           endpoint: `${ALERTS_ENDPOINT}/al-1/resolve`,
           body: {},
+          options: undefined,
+        },
+      ]);
+    });
+
+    it('notifies alert without payload via post() to notify endpoint', () => {
+      service.notifyAlert('al-1').subscribe();
+      expect(httpStub.capturedCalls).toEqual([
+        {
+          method: 'POST',
+          endpoint: `${ALERTS_ENDPOINT}/al-1/notify`,
+          body: {},
+          options: undefined,
+        },
+      ]);
+    });
+
+    it('notifies alert with payload containing student IDs and reason', () => {
+      const payload = {
+        studentIds: ['stu-1', 'stu-2'],
+        reason: 'Riesgo académico detectado',
+      };
+      service.notifyAlert('al-1', payload).subscribe();
+      expect(httpStub.capturedCalls).toEqual([
+        {
+          method: 'POST',
+          endpoint: `${ALERTS_ENDPOINT}/al-1/notify`,
+          body: payload,
           options: undefined,
         },
       ]);

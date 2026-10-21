@@ -2,12 +2,6 @@
   display: block;
 }
 
-.page {
-  max-width: 64rem;
-  margin: 0 auto;
-  padding: 2.5rem 1rem 4rem;
-}
-
 .page-header {
   display: flex;
   align-items: flex-end;
@@ -33,45 +27,45 @@ generic-back-link {
   padding: 5rem 0;
 }
 
-.sessions-list {
+/* This device, pinned above the others: name and hint on the left, its facts on the right. */
+.current-card {
   display: grid;
-  gap: var(--space-4);
+  grid-template-areas:
+    'head facts'
+    'hint facts';
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+}
+
+.current-head {
+  grid-area: head;
+}
+
+.current-head,
+.others-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.current-head h2,
+.others-head h2 {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.session-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.session-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.session-heading h2 {
-  margin: 0 0 var(--space-2);
   color: var(--tpi-text);
   font-size: var(--fs-title-3);
 }
 
-.session-details {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+.current-facts {
+  grid-area: facts;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
   margin: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--tpi-surface) 50%, var(--tpi-bg));
 }
 
-.session-details dt {
+.current-facts dt {
   margin-bottom: var(--space-1);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
@@ -79,7 +73,7 @@ generic-back-link {
   text-transform: uppercase;
 }
 
-.session-details dd {
+.current-facts dd {
   margin: 0;
   color: var(--tpi-text);
   font-size: var(--fs-ui);
@@ -88,9 +82,26 @@ generic-back-link {
 }
 
 .current-hint {
+  grid-area: hint;
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-ui);
+}
+
+.others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .confirm-actions {
@@ -105,11 +116,12 @@ generic-back-link {
     flex-direction: column;
   }
 
-  .session-heading {
-    flex-direction: column;
-  }
-
-  .session-details {
+  .current-card {
+    grid-template-areas:
+      'head'
+      'facts'
+      'hint';
     grid-template-columns: 1fr;
+    gap: var(--space-4);
   }
 }

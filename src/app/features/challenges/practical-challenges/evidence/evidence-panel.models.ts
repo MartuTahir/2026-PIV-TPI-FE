@@ -20,7 +20,7 @@ export type GapKind = 'SEQ_GAP' | 'HEARTBEAT_GAP';
 /** CON-108. Reconciled is information, not a flag. */
 export type GapStatus = 'RECONCILED' | 'UNEXPLAINED';
 
-/** CON-501 lists nine codes, but an unknown code must render verbatim. */
+/** Known flag codes; presentation uses a human fallback for future codes. */
 export type KnownFlagCode =
   | 'CHAIN_BREAK'
   | 'UNEXPLAINED_GAP'
@@ -94,12 +94,15 @@ export interface EvidenceCapturerHealth {
 
 /** One timeline item (CON-502). */
 export interface TimelineItem {
+  /** A tutor-store row is not a signed event; its content uses the separate authorized reader. */
+  readonly recordKind?: 'TUTOR_INTERACTION';
+  readonly outcome?: string;
   readonly eventId: string;
   readonly sessionId: string;
   readonly type: string;
   readonly serverTs: string;
   readonly clientTs: string | null;
-  readonly confidence: ConfidenceLabel;
+  readonly confidence: ConfidenceLabel | null;
   readonly confidenceExplanation: string;
   readonly confidenceReferences: readonly string[];
   readonly source: string;

@@ -8,9 +8,16 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericDropdown,
+  GenericIcon,
+  GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -21,6 +28,7 @@ import {
 } from '../../data-access/cohort-tutors.util';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortStudentPanelComponent } from '../cohort-student-panel/cohort-student-panel.component';
 import { CourseTeamChipsComponent } from '../course-team-chips/course-team-chips.component';
 
@@ -51,7 +59,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
 /**
  * Presentational header component for the professor and student cohort layout.
- * Shows cohort metadata, lifecycle status, role badge, roadmap navigation, gamification HUD, and invitation code.
+ * Shows cohort metadata, lifecycle status, role badge, the teaching team and the
+ * student gamification HUD. Occasional administrative actions (assign professors,
+ * manage the storefront, invitations) live behind the "Manage course" menu so the
+ * header stays a compact identity block.
  */
 @Component({
   selector: 'app-cohort-professor-header',
@@ -59,9 +70,11 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   imports: [
     GenericBadge,
     GenericButton,
+    GenericDropdown,
     GenericIcon,
     CohortStudentPanelComponent,
     CourseTeamChipsComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './cohort-professor-header.component.html',
@@ -78,15 +91,19 @@ export class CohortProfessorHeaderComponent {
   readonly roleLabel = input<string>('courses.roles.professor');
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
-  readonly regenerating = input<boolean>(false);
-  readonly regenerateError = input<string>('');
 
   readonly back = output<void>();
-  readonly regenerate = output<void>();
+  /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
+  /** Asks the host to open the marketplace storefront manager. */
   readonly manageVitrina = output<void>();
+  /** Asks the host to jump to the invitations tab under Participants. */
+  readonly manageInvitations = output<void>();
 
-  readonly copySuccess = signal(false);
+  readonly teamExpanded = signal(false);
+
+  /** Help of the course status, beside the course name. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
 
@@ -134,22 +151,57 @@ export class CohortProfessorHeaderComponent {
     return extractTutorsList(this.cohort().settings, this.currentUser());
   });
 
+  /** Single-line team summary: lead teacher plus how many more there are. */
+  readonly teamSummary = computed<string>(() => {
+    this.i18n.lang();
+    const members = this.tutorsList();
+    if (members.length === 0) return '';
+    const lead = members[0];
+    const extra = members.length - 1;
+    const leadLabel = lead.isCurrentUser
+      ? `${lead.name} (${this.i18n.t('courses.card.you')})`
+      : lead.name;
+    if (extra <= 0) {
+      return this.i18n.t('courses.header.teamSummaryOnly', { lead: leadLabel });
+    }
+    return this.i18n.t('courses.header.teamSummary', { lead: leadLabel, count: extra });
+  });
+
+  /** Administrative actions grouped behind the "Manage course" menu. */
+  readonly adminItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [];
+    if (this.isGestor() && !this.isArchived()) {
+      items.push({ id: 'assign-professors', label: this.i18n.t('courses.header.assign') });
+    }
+    if (this.canWrite() && !this.isArchived()) {
+      items.push({ id: 'manage-vitrina', label: this.i18n.t('courses.header.vitrina') });
+      items.push({ id: 'invitations', label: this.i18n.t('courses.header.invitations') });
+    }
+    return items;
+  });
+
+  readonly showAdminMenu = computed(() => this.adminItems().length > 0);
+
   onBack(): void {
     this.back.emit();
   }
 
-  async copyCode(): Promise<void> {
-    const code = this.cohort().invitationCode;
-    if (!code) return;
+  toggleTeam(): void {
+    this.teamExpanded.update(expanded => !expanded);
+  }
 
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(code);
-        this.copySuccess.set(true);
-        setTimeout(() => this.copySuccess.set(false), 2000);
-      }
-    } catch {
-      this.copySuccess.set(false);
+  onAdminAction(item: GenericMenuItem): void {
+    if (item.id === 'assign-professors') {
+      this.assignProfessors.emit();
+      return;
+    }
+    if (item.id === 'manage-vitrina') {
+      this.manageVitrina.emit();
+      return;
+    }
+    if (item.id === 'invitations') {
+      this.manageInvitations.emit();
     }
   }
 

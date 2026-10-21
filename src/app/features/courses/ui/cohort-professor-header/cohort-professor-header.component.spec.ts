@@ -34,27 +34,37 @@ describe('CohortProfessorHeaderComponent', () => {
     fixture.detectChanges();
   });
 
+  function compiled(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
   it('renders the course title', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const title = compiled.querySelector('.course-title');
-    expect(title?.textContent).toContain('Algoritmos y Estructuras de Datos');
+    expect(compiled().querySelector('.course-title')?.textContent).toContain(
+      'Algoritmos y Estructuras de Datos',
+    );
+  });
+
+  it('explains the course status next to the course name, not inside it', () => {
+    const labels = [...compiled().querySelectorAll('.titles-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Estado del curso']);
+    expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
   });
 
   it('renders status badge and role badge', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Activa');
-    expect(compiled.textContent).toContain('Profesor');
+    expect(compiled().textContent).toContain('Activo');
+    expect(compiled().textContent).toContain('Profesor');
   });
 
   it('renders formatted period dates', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('15/03/2026 — 20/07/2026');
+    expect(compiled().textContent).toContain('15/03/2026 — 20/07/2026');
   });
 
-  it('renders the invitation code and copy button', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const codeEl = compiled.querySelector('.invitation-code');
-    expect(codeEl?.textContent).toContain('ALGO-2026');
+  it('no longer renders the invitation code in the header', () => {
+    expect(compiled().querySelector('.invitation-code')).toBeNull();
+    expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
   });
 
   it('emits back event when clicking return button', () => {
@@ -63,9 +73,7 @@ describe('CohortProfessorHeaderComponent', () => {
       backEmitted = true;
     });
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const backBtn = compiled.querySelector<HTMLElement>('generic-button')!;
-    backBtn.click();
+    compiled().querySelector<HTMLElement>('generic-button[aria-label]')!.click();
 
     expect(backEmitted).toBe(true);
   });
@@ -77,29 +85,40 @@ describe('CohortProfessorHeaderComponent', () => {
     });
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.course-title')?.textContent).toContain('Comisión 1 - Mañana');
-    expect(compiled.querySelector<HTMLElement>('.color-mark')?.style.background).toBeTruthy();
+    expect(compiled().querySelector('.course-title')?.textContent).toContain('Comisión 1 - Mañana');
+    expect(compiled().querySelector<HTMLElement>('.color-mark')?.style.background).toBeTruthy();
   });
 
   it('keeps the course base name as title when no display name is configured', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.course-title')?.textContent).toContain(
+    expect(compiled().querySelector('.course-title')?.textContent).toContain(
       mockCohort.courseBaseName,
     );
-    expect(compiled.querySelector('.course-base-name')).toBeNull();
-    expect(compiled.querySelector('.color-mark')).toBeNull();
+    expect(compiled().querySelector('.course-base-name')).toBeNull();
+    expect(compiled().querySelector('.color-mark')).toBeNull();
   });
 
   it('renders the backpack (mochila) link inside the course for students', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    const mochilaLink = compiled.querySelector<HTMLAnchorElement>('.hud-inventory-link');
+    const mochilaLink = compiled().querySelector<HTMLAnchorElement>('.hud-inventory-link');
     expect(mochilaLink).not.toBeNull();
     expect(mochilaLink?.textContent).toContain('Mochila');
     expect(mochilaLink?.getAttribute('href')).toContain('/accounting/inventory');
+  });
+
+  it('puts the student badges link right under the backpack', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const links = [...compiled().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a')];
+    expect(links.map(a => a.textContent?.trim())).toEqual(['Mochila', 'Mis insignias']);
+    expect(links[1].getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
+    expect(links[1].getAttribute('title')).toBe('Ver insignias obtenidas');
+  });
+
+  it('does not show the badges link to the teaching staff', () => {
+    expect(compiled().textContent).not.toContain('Mis insignias');
   });
 
   it('renders student stats when accounting balance is present', () => {
@@ -115,10 +134,87 @@ describe('CohortProfessorHeaderComponent', () => {
     });
     fixture.detectChanges();
 
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('4/5');
-    expect(compiled.textContent).toContain('300');
-    expect(compiled.textContent).toContain('Nivel 2');
-    expect(compiled.textContent).toContain('50/100 XP');
+    expect(compiled().textContent).toContain('4/5');
+    expect(compiled().textContent).toContain('300');
+    expect(compiled().textContent).toContain('Nivel 2');
+    expect(compiled().textContent).toContain('50/100 XP');
+  });
+
+  describe('teaching team summary', () => {
+    function withTutors(): void {
+      fixture.componentRef.setInput('cohort', {
+        ...mockCohort,
+        settings: {
+          professors: [
+            { name: 'Gestor Demo', role: 'GESTOR' },
+            { name: 'Profesor Dos', role: 'PROFESSOR' },
+          ],
+        },
+      });
+      fixture.detectChanges();
+    }
+
+    it('collapses the team into a single summary line with the extra count', () => {
+      withTutors();
+
+      expect(compiled().querySelector('.team-summary-text')?.textContent).toContain('Gestor Demo');
+      expect(compiled().querySelector('.team-summary-text')?.textContent).toContain('1 profesores');
+      expect(compiled().querySelector('app-course-team-chips')).toBeNull();
+    });
+
+    it('reveals the full team list only after expanding', () => {
+      withTutors();
+
+      compiled().querySelector<HTMLElement>('.team-summary generic-button')!.click();
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('app-course-team-chips')).not.toBeNull();
+    });
+  });
+
+  describe('admin menu', () => {
+    it('groups the write actions for a professor who can write', () => {
+      expect(component.adminItems().map(item => item.id)).toEqual([
+        'manage-vitrina',
+        'invitations',
+      ]);
+      expect(compiled().textContent).toContain('Administrar curso');
+    });
+
+    it('includes the professor assignment entry for a gestor', () => {
+      fixture.componentRef.setInput('isGestor', true);
+      fixture.detectChanges();
+
+      expect(component.adminItems().map(item => item.id)).toEqual([
+        'assign-professors',
+        'manage-vitrina',
+        'invitations',
+      ]);
+    });
+
+    it('hides the menu from a read-only professor', () => {
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+
+      expect(component.adminItems()).toEqual([]);
+      expect(compiled().textContent).not.toContain('Administrar curso');
+    });
+
+    it('emits the matching output when an entry is picked', () => {
+      let assigned = false;
+      let vitrina = false;
+      let invitations = false;
+      component.assignProfessors.subscribe(() => (assigned = true));
+      component.manageVitrina.subscribe(() => (vitrina = true));
+      component.manageInvitations.subscribe(() => (invitations = true));
+
+      component.onAdminAction({ id: 'assign-professors', label: '' });
+      component.onAdminAction({ id: 'manage-vitrina', label: '' });
+      component.onAdminAction({ id: 'invitations', label: '' });
+
+      expect(assigned).toBe(true);
+      expect(vitrina).toBe(true);
+      expect(invitations).toBe(true);
+    });
   });
 });

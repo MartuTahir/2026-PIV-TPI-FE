@@ -47,14 +47,34 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('generic-progress')).toBeNull();
   });
 
-  it('renders the compact row in list view with the course and chat actions', () => {
+  it('renders the compact row in list view with the course actions', () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(3);
+    expect(element().querySelectorAll('.row-action generic-button').length).toBe(2);
+  });
+
+  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
+    // Grid view (default)
+    const gridLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    expect(gridLink).not.toBeNull();
+    expect(gridLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Metodología de Sistemas II',
+    );
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+
+    // List view
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    const rowLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    expect(rowLink).not.toBeNull();
+    expect(rowLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Metodología de Sistemas II',
+    );
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -149,20 +169,8 @@ describe('StudentCourseCardComponent', () => {
     expect(opened).toEqual(['cohort-1']);
   });
 
-  it('emits the cohort id when clicking chat from list and grid', () => {
-    const chats: string[] = [];
-    fixture.componentInstance.chatOpened.subscribe(id => chats.push(id));
-
-    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="secondary"]')!.click();
-    expect(chats).toEqual(['cohort-1']);
-
-    fixture.componentRef.setInput('view', 'list');
-    fixture.detectChanges();
-
-    element()
-      .querySelector<HTMLElement>('.row-action generic-button[variant="secondary"]')!
-      .click();
-    expect(chats).toEqual(['cohort-1', 'cohort-1']);
+  it('does not offer a chat button on the course card', () => {
+    expect(element().textContent).not.toContain('Chat');
   });
 
   it('renders gamification HUD, professors team, sections and description when available', () => {

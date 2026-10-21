@@ -1,7 +1,7 @@
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import { Activity, Roadmap } from './roadmap.models';
+import { Activity, Roadmap, RuleGroup } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
@@ -229,6 +229,258 @@ describe('InMemoryRoadmapAdapter', () => {
         firstValueFrom(adapter.updateRules(COURSE_SEED_ID, 'no-existe', 'AND', [])),
       );
       expect(err.status).toBe(404);
+    });
+  });
+
+  describe('updateSectionRuleTree (HU-58, mirror of PATCH /sections/{id}/rules with { rule })', () => {
+    const unitRule = (op: 'AND' | 'OR', ids: string[], minXp?: number): RuleGroup => ({
+      op,
+      operands: ids.map(elementId => ({ elementId })),
+      ...(minXp === undefined ? {} : { minXp }),
+    });
+    const save = (sectionId: string, rule: RuleGroup): Promise<void> =>
+      firstValueFrom(adapter.updateSectionRuleTree(COURSE_SEED_ID, sectionId, rule));
+    const unit = async (sectionId: string) =>
+      (await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).sections.find(
+        s => s.id === sectionId,
+      )!;
+
+    it('builds the example of the teachers: 3 needs 1 and 2, 4 needs 2 and XP, 5 needs all before', async () => {
+      await firstValueFrom(
+        adapter.addSection(COURSE_SEED_ID, { name: 'Unidad 5', xpThreshold: 0 }),
+      );
+      const ids = (await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).sections.map(
+        s => s.id,
+      );
+      const [s1, s2, s3, s4, s5] = ids;
+
+      await save(s3, unitRule('AND', [s1, s2]));
+      await save(s4, unitRule('AND', [s2], 500));
+      await save(s5, unitRule('AND', [s1, s2, s3, s4]));
+
+      expect((await unit(s3)).prerequisiteSectionIds).toEqual([s1, s2]);
+      expect((await unit(s3)).rule).toBeUndefined();
+      expect((await unit(s4)).rule).toEqual(unitRule('AND', [s2], 500));
+      expect((await unit(s4)).prerequisiteSectionIds).toEqual([s2]);
+      expect((await unit(s5)).prerequisiteSectionIds).toEqual([s1, s2, s3, s4]);
+      expect((await unit(s5)).prerequisiteMode).toBe('AND');
+    });
+
+    it('keeps a rule that only asks for XP, and a zero minimum', async () => {
+      const s2 = seed.sections[1].id;
+
+      await save(s2, unitRule('AND', [], 300));
+      expect((await unit(s2)).rule).toEqual(unitRule('AND', [], 300));
+      expect((await unit(s2)).prerequisiteSectionIds).toEqual([]);
+
+      await save(s2, unitRule('AND', [], 0));
+      expect((await unit(s2)).rule?.minXp).toBe(0);
+    });
+
+    it('drops the XP when the unit is saved again without it, in either form', async () => {
+      const [s1, s2, s3] = seed.sections.map(s => s.id);
+      await save(s3, unitRule('OR', [s1, s2], 100));
+
+      await save(s3, unitRule('OR', [s1, s2]));
+      expect((await unit(s3)).rule).toBeUndefined();
+      expect((await unit(s3)).prerequisiteMode).toBe('OR');
+
+      await save(s3, unitRule('AND', [s1], 50));
+      await firstValueFrom(adapter.updateSectionRules(COURSE_SEED_ID, s3, 'AND', [s1]));
+      expect((await unit(s3)).rule).toBeUndefined();
+    });
+
+    it('clears the rules of a unit with an empty root and no XP', async () => {
+      const [s1, s2] = seed.sections.map(s => s.id);
+      await save(s2, unitRule('AND', [s1], 200));
+
+      await save(s2, unitRule('AND', []));
+
+      const cleared = await unit(s2);
+      expect(cleared.rule).toBeUndefined();
+      expect(cleared.prerequisiteSectionIds).toEqual([]);
+    });
+
+    it('rejects a minimum XP that is negative or has decimals with 400, without saving', async () => {
+      const [s1, s2] = seed.sections.map(s => s.id);
+
+      for (const minXp of [-1, 2.5]) {
+        const err = await failure(save(s2, unitRule('AND', [s1], minXp)));
+        expect(err.status).toBe(400);
+        expect(err.message).toContain('invalid-min-xp');
+      }
+      expect((await unit(s2)).rule).toBeUndefined();
+    });
+
+    it('rejects an unknown or own unit with 400, a cycle with 409 and a missing unit with 404', async () => {
+      const [s1, s2] = seed.sections.map(s => s.id);
+      await save(s2, unitRule('AND', [s1], 100));
+
+      expect((await failure(save(s2, unitRule('AND', [s2])))).status).toBe(400);
+      expect((await failure(save(s2, unitRule('AND', ['no-existe'])))).status).toBe(400);
+      expect((await failure(save(s1, unitRule('AND', [s2], 10)))).status).toBe(409);
+      expect((await failure(save('no-existe', unitRule('AND', [s1])))).status).toBe(404);
+      expect((await unit(s2)).rule).toEqual(unitRule('AND', [s1], 100));
+    });
+  });
+
+  describe('a node rule that asks for XP (backend accepts min_xp on nodes too)', () => {
+    it('keeps the flat rule with XP as a tree and reports it, and drops it when saved without XP', async () => {
+      const [a, b, target] = nodeIds.slice(-3);
+      const withXp: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: a }, { elementId: b }],
+        minXp: 200,
+      };
+
+      const saved = await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, withXp));
+      expect(saved.rule).toEqual(withXp);
+      const after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(after, target)?.rule).toEqual(withXp);
+
+      await firstValueFrom(
+        adapter.updateRuleTree(COURSE_SEED_ID, target, { op: 'AND', operands: [{ elementId: a }] }),
+      );
+      expect(
+        node(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID)), target)?.rule,
+      ).toBeUndefined();
+    });
+
+    it('does not rewrite it flat when an edge is added, and keeps the XP when a node goes away', async () => {
+      const [a, b, target] = nodeIds.slice(-3);
+      await firstValueFrom(
+        adapter.updateRuleTree(COURSE_SEED_ID, target, {
+          op: 'AND',
+          operands: [{ elementId: a }, { elementId: b }],
+          minXp: 200,
+        }),
+      );
+      const sectionOf = (id: string): string =>
+        seed.sections.find(s => s.activities.some(x => x.id === id))!.id;
+
+      await firstValueFrom(adapter.removeActivity(COURSE_SEED_ID, sectionOf(b), b));
+
+      const after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(after, target)?.rule).toEqual({
+        op: 'AND',
+        operands: [{ elementId: a }],
+        minXp: 200,
+      });
+    });
+  });
+
+  describe('updateRuleTree (HU-59, mirror of PATCH /nodes/{id}/rules with { rule })', () => {
+    const combined = (a: string, b: string, c: string): RuleGroup => ({
+      op: 'AND',
+      operands: [{ elementId: a }, { op: 'OR', operands: [{ elementId: b }, { elementId: c }] }],
+    });
+
+    it('saves A y (B o C), keeps the tree and draws an edge per node of it', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      const rule = combined(a, b, c);
+
+      const rules = await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, rule));
+
+      expect(rules).toEqual({ nodeId: target, mode: 'AND', prerequisiteNodeIds: [a, b, c], rule });
+      const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(saved, target)?.rule).toEqual(rule);
+      expect(prerequisitesOf(saved, target).sort()).toEqual([a, b, c].sort());
+    });
+
+    it('drops the tree when the rule is saved flat afterwards', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, combined(a, b, c)));
+
+      await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'AND', [a]));
+
+      const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(saved, target)?.rule).toBeUndefined();
+      expect(prerequisitesOf(saved, target)).toEqual([a]);
+    });
+
+    it('clears the rules with an empty root', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, combined(a, b, c)));
+
+      await firstValueFrom(
+        adapter.updateRuleTree(COURSE_SEED_ID, target, { op: 'AND', operands: [] }),
+      );
+
+      const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(prerequisitesOf(saved, target)).toEqual([]);
+      expect(node(saved, target)?.rule).toBeUndefined();
+    });
+
+    it('rejects with 400 an empty group, a repeated node and too much nesting, saving nothing', async () => {
+      const [a, b, target] = nodeIds.slice(-3);
+      const invalid: RuleGroup[] = [
+        { op: 'AND', operands: [{ elementId: a }, { op: 'OR', operands: [] }] },
+        { op: 'AND', operands: [{ elementId: a }, { elementId: a }] },
+        {
+          op: 'AND',
+          operands: [
+            { op: 'OR', operands: [{ elementId: a }, { op: 'AND', operands: [{ elementId: b }] }] },
+          ],
+        },
+      ];
+
+      for (const rule of invalid) {
+        const err = await failure(
+          firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, rule)),
+        );
+        expect(err.status).toBe(400);
+      }
+      expect(await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).toEqual(seed);
+    });
+
+    it('rejects with 400 a node that is not in the roadmap and with 409 a cycle', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      const unknown = await failure(
+        firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, combined(a, 'no-existe', c))),
+      );
+      await firstValueFrom(adapter.updateRules(COURSE_SEED_ID, target, 'AND', [a]));
+      const cycle = await failure(
+        firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, a, combined(b, c, target))),
+      );
+
+      expect(unknown.status).toBe(400);
+      expect(cycle.status).toBe(409);
+    });
+
+    it('does not flatten the groups when an edge is added or removed', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, combined(a, b, c)));
+      const saved = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      const edge = saved.connections.find(x => x.nodeDestinationId === target)!;
+
+      const added = await failure(
+        firstValueFrom(adapter.addConnection(COURSE_SEED_ID, nodeIds[0], target)),
+      );
+      const removed = await failure(
+        firstValueFrom(adapter.removeConnection(COURSE_SEED_ID, edge.id)),
+      );
+
+      expect([added.status, removed.status]).toEqual([409, 409]);
+      expect(node(saved, target)?.rule).toEqual(combined(a, b, c));
+    });
+
+    it('takes a deleted node out of the groups, and drops the tree once nothing is nested', async () => {
+      const [a, b, c, target] = nodeIds.slice(-4);
+      await firstValueFrom(adapter.updateRuleTree(COURSE_SEED_ID, target, combined(a, b, c)));
+      const sectionOf = (id: string): string =>
+        seed.sections.find(s => s.activities.some(x => x.id === id))!.id;
+
+      await firstValueFrom(adapter.removeActivity(COURSE_SEED_ID, sectionOf(b), b));
+      let after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(after, target)?.rule).toEqual({
+        op: 'AND',
+        operands: [{ elementId: a }, { op: 'OR', operands: [{ elementId: c }] }],
+      });
+
+      await firstValueFrom(adapter.removeActivity(COURSE_SEED_ID, sectionOf(c), c));
+      after = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      expect(node(after, target)?.rule).toBeUndefined();
+      expect(prerequisitesOf(after, target)).toEqual([a]);
     });
   });
 

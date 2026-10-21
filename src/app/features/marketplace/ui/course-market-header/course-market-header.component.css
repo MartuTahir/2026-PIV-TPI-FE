@@ -1,58 +1,28 @@
 :host {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
-.head-block {
-  /* Breadcrumb above the subtitle. */
-  display: grid;
-  gap: var(--space-2);
-}
-
-.icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.page-head {
+.head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
 }
 
-.head-text {
-  min-width: 0;
-}
-
-/* The course name lives in the breadcrumb; the heading stays for assistive tech. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.subtitle {
-  max-width: 64ch;
-  margin: var(--space-1) 0 0;
-  color: var(--text-muted);
-}
-
-.head-tools {
+.tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
+
+  /*
+   * Lets the course switcher shrink and scroll instead of pushing the header off a phone; when
+   * it and the wallet chip do not fit side by side, the chip goes to the next line instead of
+   * squeezing the switcher.
+   */
+  min-width: 0;
 }
 
 .wallet {
@@ -60,22 +30,31 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control, 6px);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
   background: var(--bg-surface);
   color: var(--accent-gold);
-  font-size: var(--fs-ui);
+  font-size: var(--fs-body);
   font-weight: 700;
   text-decoration: none;
 }
 
-.wallet:hover {
-  border-color: var(--border-highlight);
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.wallet:focus-visible {
-  outline: 2px solid var(--border-highlight);
-  outline-offset: 2px;
+/* Reserved coins: muted, after a divider, so the available amount stays the headline. */
+.reserved {
+  padding-left: var(--space-2);
+  border-left: var(--border-width) solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.wallet:hover {
+  border-color: var(--border-highlight);
 }
 
 .tpi-tabs {
@@ -85,7 +64,13 @@
 
 /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */
 .tpi-tab[aria-current='page'] {
+  border-color: var(--accent-primary-fill);
   color: var(--accent-primary);
   font-weight: 700;
-  border-color: var(--accent-primary-fill);
+}
+
+@media (width <= 600px) {
+  .head {
+    flex-wrap: wrap;
+  }
 }

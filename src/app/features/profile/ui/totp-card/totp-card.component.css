@@ -16,6 +16,8 @@
 
 /* Actions sit on the right edge of the card, like the other security cards'. */
 .stack > .actions {
+  flex-flow: column nowrap;
+  align-items: flex-end;
   justify-content: flex-end;
 }
 
@@ -32,4 +34,47 @@
 generic-card {
   display: grid;
   flex: 1;
+}
+
+.qr {
+  display: flex;
+  justify-content: center;
+}
+
+/* A flex child will not shrink below its content; without this a 256 px code overflows a narrow drawer. */
+.qr generic-qr-code {
+  min-width: 0;
+}
+
+.title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+.stack > generic-button,
+.stack > .actions > generic-button {
+  display: block;
+  width: var(--profile-action-width, 16rem);
+  max-width: 100%;
+  margin-left: auto;
+}
+
+/* Same heading as the other profile cards, so every title and its help sit in the same place. */
+h2 {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
 }

@@ -1,0 +1,347 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { GoalProfessorView, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
+import {
+  CourseGoalsManageService,
+  mapGoalApiError,
+} from '../../data-access/course-goals-manage.service';
+import {
+  isCourseClosedError,
+  isMarketForbidden,
+  marketErrorMessage,
+} from '../../data-access/market-api-error';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+
+/**
+ * Container page for editing an existing collective goal (with D12 restricted edit support).
+ * US-9480, Taiga #9545.
+ */
+@Component({
+  selector: 'app-edit-goal-page',
+  standalone: true,
+  imports: [
+    RouterLink,
+    GenericButton,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericEmptyState,
+    GenericSkeleton,
+    CourseClosedNoticeComponent,
+    GoalFormComponent,
+    ManageForbiddenStateComponent,
+    TPipe,
+  ],
+  template: `
+    @if (forbidden()) {
+      <app-manage-forbidden-state />
+    } @else {
+      <section class="editor-page">
+        <div class="head-block">
+          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </svg>
+            {{ 'marketplace.goals.manage.backToGoals' | t }}
+          </a>
+          <header>
+            <h1>{{ 'marketplace.goals.manage.editTitle' | t }}</h1>
+            <p class="subtitle">{{ subtitle() }}</p>
+          </header>
+        </div>
+
+        @if (errorDetail(); as message) {
+          <generic-callout tone="danger" [title]="'marketplace.goals.manage.editFailedTitle' | t">
+            <p>{{ message }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retry()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
+        @if (closed()) {
+          <app-course-closed-notice audience="professor" />
+        } @else if (professorReadOnly()) {
+          <generic-callout tone="info" [title]="'marketplace.manage.readOnlyTitle' | t">
+            {{ 'marketplace.goals.manage.readOnlyEdit' | t }}
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <generic-callout tone="danger" [title]="'marketplace.manage.cohortFailedTitle' | t">
+            <p>{{ 'marketplace.goals.manage.cohortFailedEdit' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (
+          !canMutate() || goalResource.isLoading() || catalog.isLoading() || templates.isLoading()
+        ) {
+          <div class="loading" aria-busy="true">
+            <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+            <p class="tpi-sr-only" role="status">
+              {{
+                (canMutate()
+                  ? 'marketplace.goals.manage.loadingDetail'
+                  : 'marketplace.manage.loadingCohort'
+                ) | t
+              }}
+            </p>
+          </div>
+        } @else if (loadError(); as message) {
+          <generic-callout
+            tone="danger"
+            [title]="'marketplace.goals.manage.goalLoadFailedTitle' | t"
+          >
+            <p>{{ message }}</p>
+            <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (catalogError(); as message) {
+          <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
+            <p>{{ message }}</p>
+            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (templatesError(); as message) {
+          <generic-callout tone="danger" [title]="'marketplace.manage.templatesFailedTitle' | t">
+            <p>{{ message }}</p>
+            <generic-button variant="ghost" size="sm" (click)="templates.reload()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (!goal()) {
+          <generic-empty-state
+            [title]="'marketplace.goals.manage.notFoundTitle' | t"
+            [description]="'marketplace.goals.manage.notFoundDescription' | t: { id: goalId() }"
+          />
+        } @else {
+          <app-goal-form
+            [courseId]="courseId()"
+            [initialGoal]="goal()"
+            [templates]="templateList()"
+            [courseOffers]="offers()"
+            [serverFieldErrors]="fieldErrors()"
+            [submitting]="isSubmitting()"
+            (saveChanges)="onSubmit({ request: $event })"
+            (cancelled)="goBack()"
+          />
+        }
+      </section>
+    }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
+    }
+  `,
+  styleUrl: './edit-goal-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class EditGoalPageComponent implements FormLeaveConfirmable {
+  private readonly i18n = inject(I18nPort);
+  private readonly goalsService = inject(CourseGoalsManageService);
+  private readonly catalogManage = inject(CatalogManageService);
+  private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService);
+  private readonly context = inject(CourseMarketContextService);
+
+  readonly courseId = input.required<string>();
+
+  private readonly form = viewChild(GoalFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
+  readonly goalId = input.required<string>();
+
+  private readonly courseClosed = this.context.courseClosed(() => this.courseId());
+  readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
+  readonly canMutate = this.context.canMutate(() => this.courseId());
+  readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** The cohort lookup failed: without it nobody knows what may be changed here. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
+
+  readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
+
+  readonly goalResource = this.goalsService.get(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => Number(this.goalId()),
+  );
+
+  readonly goal = computed<GoalProfessorView | undefined>(() => {
+    if (this.goalResource.error()) return undefined;
+    return this.goalResource.value();
+  });
+
+  readonly catalog = this.catalogManage.catalogResource(() =>
+    this.canEdit() ? this.courseId() : undefined,
+  );
+  readonly templates = this.catalogManage.templatesResource(() => this.canEdit());
+  readonly offers = computed(() =>
+    this.catalog.error() ? [] : (this.catalog.value()?.map(mapOffer) ?? []),
+  );
+  /** A resource in error state throws on `value()`, so it is only read without one. */
+  readonly templateList = computed(() =>
+    this.templates.error() ? [] : (this.templates.value() ?? []),
+  );
+
+  /**
+   * Why the course offers could not be loaded. Without them the reward source
+   * picker would look like a course with no eligible items, so the form waits.
+   */
+  readonly catalogError = computed(() => {
+    const error = this.catalog.error();
+    if (!error || isMarketForbidden(error)) return undefined;
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.manage.loadCatalogFallback'),
+    );
+  });
+
+  /** Why the base templates could not be loaded; the form is only rendered without it. */
+  readonly templatesError = computed(() => {
+    const error = this.templates.error();
+    if (!error || isMarketForbidden(error)) return undefined;
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.manage.templatesFallback'),
+    );
+  });
+
+  private readonly closedByServer = signal(false);
+  readonly closed = computed(() => this.courseClosed() || this.closedByServer());
+
+  private readonly submitForbidden = signal(false);
+  readonly forbidden = computed(
+    () =>
+      !this.canEdit() ||
+      this.submitForbidden() ||
+      isMarketForbidden(this.goalResource.error()) ||
+      isMarketForbidden(this.catalog.error()) ||
+      isMarketForbidden(this.templates.error()),
+  );
+
+  readonly loadError = computed(() => {
+    const err = this.goalResource.error();
+    if (!err || isMarketForbidden(err)) return undefined;
+    this.i18n.lang();
+    return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error'));
+  });
+
+  readonly subtitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.goals.manage.editSubtitle', {
+      name: this.courseName() ?? this.i18n.t('marketplace.manage.cohortFallback'),
+    });
+  });
+
+  readonly isSubmitting = signal(false);
+  readonly errorDetail = signal<string | undefined>(undefined);
+  readonly fieldErrors = signal<Record<string, string>>({});
+
+  private lastPayload: GoalUpdateRequest | null = null;
+
+  constructor() {
+    effect(() => {
+      this.courseId();
+      this.goalId();
+      this.submitForbidden.set(false);
+      this.closedByServer.set(false);
+    });
+  }
+
+  goBack(): void {
+    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
+  }
+
+  onSubmit(event: { request: GoalUpdateRequest; asDraft?: boolean }): void {
+    if (this.isSubmitting() || !this.canMutate()) return;
+    this.lastPayload = event.request;
+    this.sendUpdate(event.request);
+  }
+
+  retry(): void {
+    if (this.lastPayload && !this.isSubmitting()) {
+      this.sendUpdate(this.lastPayload);
+    }
+  }
+
+  private sendUpdate(req: GoalUpdateRequest): void {
+    this.isSubmitting.set(true);
+    this.errorDetail.set(undefined);
+    this.fieldErrors.set({});
+
+    this.goalsService.update(this.courseId(), Number(this.goalId()), req).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.saved'));
+        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId(), 'goals']);
+      },
+      error: (err: unknown) => {
+        this.isSubmitting.set(false);
+        if (isCourseClosedError(err)) {
+          this.closedByServer.set(true);
+        } else if (isMarketForbidden(err)) {
+          this.submitForbidden.set(true);
+        } else {
+          this.errorDetail.set(
+            marketErrorMessage(
+              this.i18n,
+              err,
+              this.i18n.t('marketplace.goals.manage.toasts.error'),
+            ),
+          );
+          this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+        }
+      },
+    });
+  }
+}

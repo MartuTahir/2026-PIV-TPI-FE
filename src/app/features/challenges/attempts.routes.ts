@@ -22,4 +22,15 @@ export const ATTEMPTS_ROUTES: Routes = [
         m => m.MyAttemptsPageComponent,
       ),
   },
+  {
+    // Review of a corrected practical attempt. The challenge id travels as a query param
+    // because Motor reads an attempt through its challenge and the route only has the attempt.
+    path: ':attemptId/review',
+    canMatch: [permissionGuard('viewOwnAttempts')],
+    title: () => inject(I18nPort).t('practicalReview.title'),
+    loadComponent: () =>
+      import('./practical-review/pages/practical-review-page/practical-review-page.component').then(
+        m => m.PracticalReviewPageComponent,
+      ),
+  },
 ];

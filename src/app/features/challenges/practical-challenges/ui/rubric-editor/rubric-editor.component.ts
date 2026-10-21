@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
@@ -14,15 +15,19 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   EvaluationRubricRequest,
   EvaluationRubricResponse,
+  RUBRIC_COMMON_STYLE_CHECKS,
   RUBRIC_DIMENSIONS,
+  RUBRIC_STYLE_CHECKS,
   RubricDimension,
   RubricMode,
+  RubricStyleCheck,
   RubricWeights,
 } from '../../data-access/rubric-authoring.models';
 import {
   normalizeRubricWeights,
   rescaleRubricWeightsForDisplay,
 } from '../../data-access/rubric-weights';
+import { RubricStyleDialogComponent } from '../rubric-style-dialog/rubric-style-dialog.component';
 import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weight-slider.component';
 
 /** Value of the profile select that unlocks the weights; no catalog preset uses it. */
@@ -36,11 +41,30 @@ interface RubricDraft {
   readonly weights: RubricWeights;
   /** Sliders the professor left in custom mode, kept while a preset is previewed. */
   readonly customWeights: RubricWeights | null;
+  /** Style criteria chosen for custom mode. In preset mode the preset decides them. */
+  readonly styleChecks: readonly RubricStyleCheck[];
+  /** Criteria of custom mode, kept with the weights while a preset is previewed. */
+  readonly customStyleChecks: readonly RubricStyleCheck[] | null;
 }
 
 const presetKeyOf = (
   preset: Pick<EvaluationRubricResponse, 'presetName' | 'presetVersion'>,
 ): string => `${preset.presetName}@${preset.presetVersion}`;
+
+/** The draft that mirrors the stored rubric: where editing starts and what cancel goes back to. */
+const initialDraft = (rubric: EvaluationRubricResponse): RubricDraft => ({
+  presetKey: presetKeyOf(rubric),
+  mode: rubric.mode,
+  weights: rescaleRubricWeightsForDisplay(rubric.weights),
+  customWeights: null,
+  styleChecks: rubric.styleChecks,
+  customStyleChecks: null,
+});
+
+const sameChecks = (
+  left: readonly RubricStyleCheck[],
+  right: readonly RubricStyleCheck[],
+): boolean => left.length === right.length && left.every(check => right.includes(check));
 
 /**
  * Presentational editor of the evaluation rubric of a challenge. It receives
@@ -50,10 +74,24 @@ const presetKeyOf = (
  * dimension and the editor normalizes them to integers that add up to 100 just
  * before emitting. Stored weights are rescaled for display only (the biggest
  * one reads 100), so reopening keeps the proportion, not the absolute values.
+ *
+ * The Style row carries a summary and a button that open a popup with the
+ * style criteria. Like the weights, the criteria can only be changed in custom
+ * mode; with a preset the popup shows the criteria that preset uses and starts
+ * custom mode from them. A custom rubric whose Style weighs something but has no
+ * active criterion cannot be saved, and one whose Style weighs nothing sends an
+ * empty list. A preset never sends criteria: the backend rejects them.
  */
 @Component({
   selector: 'app-rubric-editor',
-  imports: [GenericButton, GenericCallout, GenericSelect, RubricWeightSliderComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericSelect,
+    RubricStyleDialogComponent,
+    RubricWeightSliderComponent,
+    TPipe,
+  ],
   template: `
     <form class="rubric-editor" novalidate (submit)="submit($event)">
       <header class="rubric-heading">
@@ -88,10 +126,40 @@ const presetKeyOf = (
               [value]="displayedWeights()[dimension]"
               [disabled]="draft().mode !== 'custom'"
               (valueChange)="changeWeight(dimension, $event)"
-            />
+            >
+              @if (dimension === 'style') {
+                <span class="style-summary" [class.style-summary-off]="styleWeightless()">
+                  @if (styleWeightless()) {
+                    {{ 'rubricAuthoring.style.weightless' | t }}
+                  } @else {
+                    {{
+                      'rubricAuthoring.style.summary'
+                        | t: { active: activeStyleChecks().length, total: allStyleChecks.length }
+                    }}
+                  }
+                </span>
+                <generic-button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  [disabled]="styleWeightless()"
+                  (click)="styleDialogOpen.set(true)"
+                >
+                  {{ 'rubricAuthoring.style.open' | t }}
+                </generic-button>
+              }
+            </app-rubric-weight-slider>
           }
         </div>
       </fieldset>
+
+      @if (styleBlocked()) {
+        <generic-callout tone="warning" [title]="'rubricAuthoring.style.blockedTitle' | t">
+          <p class="style-blocked">
+            {{ 'rubricAuthoring.style.blocked' | t: { weight: styleWeightPercent() } }}
+          </p>
+        </generic-callout>
+      }
 
       <div class="rubric-footer">
         <generic-callout
@@ -112,11 +180,20 @@ const presetKeyOf = (
             <p>{{ 'rubricAuthoring.split.allZero' | t }}</p>
           }
         </generic-callout>
-        <generic-button type="submit" variant="gold" size="md" [disabled]="!canSave()">
+        <generic-button type="submit" variant="primary" size="md" [disabled]="!canSave()">
           {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
         </generic-button>
       </div>
     </form>
+
+    <app-rubric-style-dialog
+      [open]="styleDialogOpen()"
+      [selected]="activeStyleChecks()"
+      [readOnly]="styleReadOnly()"
+      [styleWeight]="styleWeightPercent()"
+      (applied)="applyStyleChecks($event)"
+      (closed)="styleDialogOpen.set(false)"
+    />
   `,
   styleUrl: './rubric-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,6 +211,10 @@ export class RubricEditorComponent {
   readonly saved = output<EvaluationRubricRequest>();
 
   readonly dimensions = RUBRIC_DIMENSIONS;
+  readonly allStyleChecks = RUBRIC_STYLE_CHECKS;
+
+  /** Whether the popup with the style criteria is open. */
+  readonly styleDialogOpen = signal(false);
 
   /** Presets of the catalog, plus the stored one when the catalog no longer lists it. */
   private readonly presets = computed<readonly EvaluationRubricResponse[]>(() => {
@@ -147,13 +228,56 @@ export class RubricEditorComponent {
   /** Draft that starts over every time the stored rubric changes (save, conflict reload). */
   readonly draft = linkedSignal<EvaluationRubricResponse, RubricDraft>({
     source: this.rubric,
-    computation: rubric => ({
-      presetKey: presetKeyOf(rubric),
-      mode: rubric.mode,
-      weights: rescaleRubricWeightsForDisplay(rubric.weights),
-      customWeights: null,
-    }),
+    computation: initialDraft,
   });
+
+  /**
+   * How many things differ from the stored rubric: the scheme (preset or custom) counts as one,
+   * each slider that moved counts one and the style criteria count one. Zero means nothing to save.
+   */
+  readonly pendingChanges = computed(() => {
+    const stored = this.rubric();
+    const draft = this.draft();
+    // The base preset travels in the request in custom mode too, so it counts whatever the mode.
+    const profileChanged = draft.mode !== stored.mode || draft.presetKey !== presetKeyOf(stored);
+    if (draft.mode !== 'custom') return profileChanged ? 1 : 0;
+    const storedWeights = rescaleRubricWeightsForDisplay(stored.weights);
+    const moved = RUBRIC_DIMENSIONS.filter(
+      dimension => draft.weights[dimension] !== storedWeights[dimension],
+    ).length;
+    const styleChanged = sameChecks(draft.styleChecks, stored.styleChecks) ? 0 : 1;
+    return (profileChanged ? 1 : 0) + moved + styleChanged;
+  });
+
+  /** Whether the draft differs from the stored rubric. */
+  readonly isDirty = computed(() => this.pendingChanges() > 0);
+
+  /** The criteria follow the weights: they can only be changed in custom mode. */
+  readonly styleReadOnly = computed(() => this.draft().mode !== 'custom');
+
+  /** Criteria in force: the chosen ones in custom mode, the preset's own otherwise. */
+  readonly activeStyleChecks = computed<readonly RubricStyleCheck[]>(() =>
+    this.draft().mode === 'custom'
+      ? this.draft().styleChecks
+      : (this.selectedPreset()?.styleChecks ?? this.draft().styleChecks),
+  );
+
+  /** Share of the final split that Style takes, in percent. */
+  readonly styleWeightPercent = computed(() => this.normalized()?.style ?? 0);
+
+  /** Style weighs nothing: there is nothing to choose and an empty list is sent. */
+  readonly styleWeightless = computed(() => this.styleWeightPercent() === 0);
+
+  /**
+   * A custom rubric where Style weighs something but no criterion is left to evaluate it. It is
+   * judged on the normalized split, the same value the backend checks before it accepts the rubric.
+   */
+  readonly styleBlocked = computed(
+    () =>
+      this.draft().mode === 'custom' &&
+      this.draft().styleChecks.length === 0 &&
+      this.styleWeightPercent() > 0,
+  );
 
   /** Catalog presets plus a last "custom" entry that unlocks the weights. */
   readonly profileOptions = computed<GenericSelectOption[]>(() => {
@@ -193,6 +317,7 @@ export class RubricEditorComponent {
   readonly canSave = computed(
     () =>
       !this.saving() &&
+      !this.styleBlocked() &&
       this.selectedPreset() !== undefined &&
       (this.draft().mode === 'preset' || this.normalized() !== null),
   );
@@ -209,36 +334,78 @@ export class RubricEditorComponent {
   chooseProfile(key: string): void {
     this.draft.update(draft => {
       if (key !== CUSTOM_PROFILE_KEY) {
-        // Leaving custom keeps the sliders so coming back does not lose the edits.
-        const customWeights = draft.mode === 'custom' ? draft.weights : draft.customWeights;
-        return { ...draft, mode: 'preset', presetKey: key, customWeights };
+        // Leaving custom keeps the sliders and the criteria together, so coming back neither loses
+        // the edits nor mixes the weights of one scheme with the criteria of another.
+        const isCustom = draft.mode === 'custom';
+        return {
+          ...draft,
+          mode: 'preset',
+          presetKey: key,
+          customWeights: isCustom ? draft.weights : draft.customWeights,
+          customStyleChecks: isCustom ? draft.styleChecks : draft.customStyleChecks,
+        };
       }
       if (draft.mode === 'custom') return draft;
-      // Back in custom: the edited sliders, or the last real preset (the base the backend asks for).
+      // Back in custom: what the professor edited, or the last real preset (the base the backend
+      // asks for): its weights and the criteria it brings are the starting point.
       return {
         ...draft,
         mode: 'custom',
         weights: draft.customWeights ?? this.seedWeights(draft.presetKey),
+        styleChecks: draft.customStyleChecks ?? this.seedStyleChecks(draft.presetKey),
       };
     });
   }
 
   changeWeight(dimension: RubricDimension, value: number): void {
     if (this.draft().mode !== 'custom') return;
-    this.draft.update(draft => ({ ...draft, weights: { ...draft.weights, [dimension]: value } }));
+    this.draft.update(draft => {
+      // A rubric saved with Style at 0 has no criteria: turning Style on brings the usual ones back.
+      const reviveStyle =
+        dimension === 'style' &&
+        draft.weights.style === 0 &&
+        value > 0 &&
+        draft.styleChecks.length === 0;
+      return {
+        ...draft,
+        weights: { ...draft.weights, [dimension]: value },
+        styleChecks: reviveStyle ? RUBRIC_COMMON_STYLE_CHECKS : draft.styleChecks,
+      };
+    });
+  }
+
+  /**
+   * Takes the criteria the popup applied. Ignored outside custom mode, like the weights.
+   * @param styleChecks the chosen criteria, in catalog order
+   */
+  applyStyleChecks(styleChecks: readonly RubricStyleCheck[]): void {
+    if (this.styleReadOnly()) return;
+    this.draft.update(draft => ({ ...draft, styleChecks }));
   }
 
   submit(event: Event): void {
     event.preventDefault();
+    this.save();
+  }
+
+  /** Goes back to the stored rubric, dropping every unsaved edit. */
+  reset(): void {
+    this.draft.set(initialDraft(this.rubric()));
+  }
+
+  /** Emits the rubric to save, the same way the form's own button does. */
+  save(): void {
     const preset = this.selectedPreset();
     if (!this.canSave() || !preset) return;
-    const { mode } = this.draft();
+    const { mode, styleChecks } = this.draft();
     const weights = this.normalized();
     this.saved.emit({
       mode,
       presetName: preset.presetName,
       presetVersion: preset.presetVersion,
       ...(mode === 'custom' && weights ? { weights } : {}),
+      // Only a custom rubric sends the criteria; with no weight on Style there is nothing to choose.
+      ...(mode === 'custom' ? { styleChecks: this.styleWeightless() ? [] : styleChecks } : {}),
     });
   }
 
@@ -249,5 +416,15 @@ export class RubricEditorComponent {
         ? stored
         : this.presets().find(preset => presetKeyOf(preset) === presetKey);
     return rescaleRubricWeightsForDisplay((source ?? stored).weights);
+  }
+
+  /** Criteria a custom rubric starts from: the ones the stored rubric or the chosen preset has. */
+  private seedStyleChecks(presetKey: string): readonly RubricStyleCheck[] {
+    const stored = this.rubric();
+    const source =
+      stored.mode === 'custom' && presetKeyOf(stored) === presetKey
+        ? stored
+        : this.presets().find(preset => presetKeyOf(preset) === presetKey);
+    return (source ?? stored).styleChecks;
   }
 }

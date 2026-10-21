@@ -40,38 +40,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
       }
     </header>
   `,
-  styles: `
-    :host {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.5rem;
-      min-width: 0;
-    }
-
-    .breadcrumbs {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      min-width: 0;
-      flex-wrap: wrap;
-    }
-
-    generic-breadcrumb {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-
-    header {
-      display: grid;
-      gap: 0.5rem;
-      overflow-wrap: anywhere;
-    }
-
-    p {
-      margin: 0;
-      color: var(--text-secondary);
-    }
-  `,
+  styleUrl: './challenge-history-heading.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeHistoryHeadingComponent {

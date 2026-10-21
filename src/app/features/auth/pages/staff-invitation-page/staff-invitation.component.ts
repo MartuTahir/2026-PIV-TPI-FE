@@ -3,19 +3,11 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@ang
 import { Title } from '@angular/platform-browser';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
 
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericCheckbox,
-  GenericInput,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { TermsOfService } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
@@ -23,13 +15,16 @@ import {
   StaffInvitationPeek,
   StaffInvitationService,
 } from '../../data-access/staff-invitation.service';
+import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
 type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
 
 function passwordsMatch(group: {
   value: { password: string; passwordConfirmation: string };
 }): ValidationErrors | null {
-  return group.value.password === group.value.passwordConfirmation ? null : { mismatch: true };
+  return group.value.password.trim() === group.value.passwordConfirmation.trim()
+    ? null
+    : { mismatch: true };
 }
 
 @Component({
@@ -42,9 +37,9 @@ function passwordsMatch(group: {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCheckbox,
     GenericInput,
     TPipe,
+    TermsAcceptanceComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './staff-invitation.component.html',
@@ -59,8 +54,8 @@ export class StaffInvitationComponent {
   private readonly authService = inject(AuthService);
   private readonly i18n = inject(I18nPort);
   private readonly title = inject(Title);
-  protected readonly terms = signal<TermsOfService | null>(null);
-  protected readonly termsFailed = signal(false);
+  /** `versionCode` the shared terms widget resolved; null while it is unknown/unavailable. */
+  protected readonly termsVersion = signal<string | null>(null);
 
   protected readonly token = consumeInvitationToken(this.route.snapshot.fragment, () =>
     this.location.replaceState('/staff-invitation'),
@@ -122,13 +117,6 @@ export class StaffInvitationComponent {
     if (!this.token || this.busy()) return;
     this.busy.set(true);
     this.state.set('loading');
-    this.authService
-      .terms()
-      .pipe(catchError(() => of(null)))
-      .subscribe(terms => {
-        this.terms.set(terms);
-        this.termsFailed.set(terms === null);
-      });
     this.invitationService.peek(this.token).subscribe({
       next: response => {
         this.busy.set(false);
@@ -145,11 +133,15 @@ export class StaffInvitationComponent {
   }
 
   protected submitRegistration(): void {
+    this.form.controls.password.setValue(this.form.controls.password.value.trim());
+    this.form.controls.passwordConfirmation.setValue(
+      this.form.controls.passwordConfirmation.value.trim(),
+    );
     if (this.form.invalid || this.busy()) {
       this.form.markAllAsTouched();
       return;
     }
-    const termsVersion = this.terms()?.version;
+    const termsVersion = this.termsVersion();
     if (!termsVersion) {
       this.message.set(this.i18n.t('auth.staffInvitation.errors.termsUnavailable'));
       return;

@@ -59,7 +59,7 @@ import { TPipe } from '../../../../core/i18n';
         </generic-button>
         <generic-button
           type="button"
-          variant="magenta"
+          variant="danger"
           [disabled]="submitting()"
           [attr.aria-label]="'courses.sectionDelete.confirmAria' | t: { title: section().title }"
           (click)="confirmed.emit()"

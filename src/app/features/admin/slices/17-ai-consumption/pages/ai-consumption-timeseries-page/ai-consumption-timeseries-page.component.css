@@ -11,7 +11,7 @@
 .timeseries-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: var(--page-gap);
 }
 
 .page-head {
@@ -27,8 +27,9 @@
 }
 
 .scope-item {
+  margin: 0;
   color: var(--tpi-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
 }
 
 .results {
@@ -66,16 +67,20 @@
   justify-self: start;
 }
 
-/* Pager under the chart, centered in the content column (list-views skill). */
+/* Pager under the chart. A plain block on purpose: the pager measures its own box to choose its layout, and a flex or
+   grid parent that shrinks it to its content makes it stack the page numbers vertically. The kit
+   already centres the numbers inside it. */
 .pagination {
-  display: flex;
-  justify-content: center;
   padding-block: 0.25rem 0;
 }
 
-.pagination generic-pagination {
-  min-width: 0;
-  max-width: 100%;
+/* Heading on the left, the chart/table switch on the right; the switch wraps under it when narrow. */
+.block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
 }
 
 /* The focus lands on the heading of the chart after a page change: it must be seen, and clear the

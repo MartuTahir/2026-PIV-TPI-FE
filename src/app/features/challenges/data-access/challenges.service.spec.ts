@@ -17,6 +17,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   Challenge,
+  ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeVersion,
   CreateChallengeRequest,
@@ -55,7 +56,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       description: 'Resolver ejercicios de ordenamiento',
       type: 'PRACTICAL',
       difficulty: 'MEDIUM',
-      mandatory: true,
       retries: 2,
       approvalThreshold: 70,
       dueDate: '2099-12-31T23:59',
@@ -70,7 +70,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       description: 'Resolver ejercicios de ordenamiento',
       type: 'PRACTICAL',
       difficulty: 'MEDIUM',
-      mandatory: true,
       retries: 2,
       approval_threshold: 70,
       due_date: '2099-12-31T23:59',
@@ -146,7 +145,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       title: 'Updated Challenge',
       description: 'Updated Desc',
       difficulty: 'ADVANCED',
-      mandatory: false,
       retries: 3,
       approvalThreshold: 85,
       baseVersion: 1,
@@ -160,7 +158,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       title: 'Updated Challenge',
       description: 'Updated Desc',
       difficulty: 'ADVANCED',
-      mandatory: false,
       retries: 3,
       approval_threshold: 85,
       base_version: 1,
@@ -176,7 +173,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       title: 'Updated Challenge',
       description: 'Updated Desc',
       difficulty: 'ADVANCED',
-      mandatory: false,
       retries: 3,
       approval_threshold: 85,
       created_at: '2026-09-27T12:00:00Z',
@@ -193,7 +189,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       title: 'Desafío',
       description: '',
       difficulty: 'MEDIUM' as const,
-      mandatory: true,
       retries: 2,
       approvalThreshold: 70,
       dueDate: '2099-12-31T23:59',
@@ -229,7 +224,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       title: 'Test Challenge',
       description: 'Desc',
       difficulty: 'MEDIUM',
-      mandatory: true,
       retries: 2,
       approval_threshold: 70,
       created_at: '2026-09-27T12:00:00Z',
@@ -471,6 +465,82 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
       expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['published']);
     });
 
+    it('aggregates every page when loadAll turns on, and returns to single-page mode when cleared', async () => {
+      const loadAll = signal(false);
+      const resource = TestBed.runInInjectionContext(() =>
+        service.getCatalogResource(
+          (): ChallengeQueryFilters =>
+            loadAll()
+              ? { page: 0, size: 100, status: 'DRAFT' }
+              : { page: 0, size: 5, status: 'DRAFT' },
+          () => loadAll(),
+        ),
+      );
+
+      // Single-page mode: the catalog loads one narrow page.
+      TestBed.tick();
+      listRequest().flush({
+        content: [{ id: 'narrow-1' }],
+        page: 0,
+        size: 5,
+        totalElements: 6,
+        totalPages: 2,
+      });
+      await settleResource();
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['narrow-1']);
+
+      // The teacher starts a title search: loadAll turns on and fetches all pages.
+      loadAll.set(true);
+      TestBed.tick();
+      const widePage0 = listRequest();
+      expect(widePage0.request.params.get('size')).toBe('100');
+      widePage0.flush({
+        content: [{ id: 'wide-1' }],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+      await settleResource();
+      expect(resource.isLoading()).toBe(true);
+
+      const widePage1 = listRequest();
+      expect(widePage1.request.params.get('page')).toBe('1');
+      widePage1.flush({
+        content: [{ id: 'wide-2' }],
+        page: 1,
+        size: 100,
+        totalElements: 2,
+        totalPages: 2,
+      });
+      await settleResource();
+
+      expect(resource.isLoading()).toBe(false);
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual([
+        'wide-1',
+        'wide-2',
+      ]);
+
+      // Clearing the search turns loadAll off: it immediately resets aggregation and requests single-page.
+      loadAll.set(false);
+      TestBed.tick();
+      const narrowReset = listRequest();
+      expect(narrowReset.request.params.get('size')).toBe('5');
+      expect(narrowReset.request.params.get('page')).toBe('0');
+      narrowReset.flush({
+        content: [{ id: 'narrow-cleared' }],
+        page: 0,
+        size: 5,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      await settleResource();
+
+      expect(resource.isLoading()).toBe(false);
+      expect(resource.value()?.size).toBe(5);
+      expect(resource.value()?.content.map(challenge => challenge.id)).toEqual(['narrow-cleared']);
+    });
+
     it('does not expose partial search results when a later page fails', async () => {
       const resource = TestBed.runInInjectionContext(() =>
         service.getCatalogResource(
@@ -523,7 +593,6 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         description: 'Desc',
         type: 'PRACTICAL',
         difficulty: 'BASIC',
-        mandatory: true,
         retries: 1,
         approvalThreshold: 50,
         dueDate: '2099-12-31T23:59',

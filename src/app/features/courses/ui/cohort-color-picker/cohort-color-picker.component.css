@@ -146,6 +146,11 @@
   cursor: pointer;
 }
 
+.hue-slider:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
 .hue-slider::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
@@ -220,6 +225,23 @@
 }
 
 .hex-input-label.is-invalid input {
+  color: var(--tpi-danger);
+}
+
+.hex-chip:focus-within {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+/* Says why the field is invalid, so the state does not rely on the red text alone. */
+.hex-error {
+  display: flex;
+  flex-basis: 100%;
+  order: 1;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-micro);
   color: var(--tpi-danger);
 }
 

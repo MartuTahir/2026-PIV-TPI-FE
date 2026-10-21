@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { ReportRunResponse } from '../../../../data-access/reports.models';
 import { MISSING_VALUE, ReportResultsComponent } from './report-results.component';
 
@@ -24,7 +26,10 @@ describe('ReportResultsComponent', () => {
   let requestedPages: number[];
 
   async function render(value: ReportRunResponse): Promise<void> {
-    await TestBed.configureTestingModule({ imports: [ReportResultsComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [ReportResultsComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
     fixture = TestBed.createComponent(ReportResultsComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('response', value);
@@ -108,7 +113,8 @@ describe('ReportResultsComponent', () => {
     // THEN: one callout with the unicode cut-off and the human duration of the late source
     expect(text()).toContain('Datos posiblemente desactualizados');
     expect(text()).toContain('15 minutos');
-    expect(text()).toContain('hace 2 h');
+    expect(text()).toContain('Desafíos (hace 2 h)');
+    expect(text()).not.toContain('T03');
   });
 
   it('render_noSourcePublishedYet_saysSo', async () => {
@@ -165,61 +171,79 @@ describe('ReportResultsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
   });
 
-  it('previous_onTheFirstPage_requestsNothing', async () => {
+  it('requestPage_onTheFirstPage_askingForThePreviousOne_requestsNothing', async () => {
     // GIVEN
     await render(response());
 
     // WHEN
-    component.previous();
+    component.requestPage(-1);
 
     // THEN
     expect(requestedPages).toEqual([]);
   });
 
-  it('next_withMorePages_requestsTheNextOne', async () => {
+  it('requestPage_withMorePages_requestsThatPage', async () => {
     // GIVEN: 120 rows of 50 per page -> 3 pages
     await render(response({ totalElements: 120 }));
 
     // WHEN
-    component.next();
+    component.requestPage(1);
 
     // THEN
     expect(component.totalPages()).toBe(3);
     expect(requestedPages).toEqual([1]);
   });
 
-  it('next_onTheLastPage_requestsNothing', async () => {
+  it('requestPage_pastTheLastPage_requestsNothing', async () => {
     // GIVEN: page 2 of 3
     await render(response({ page: 2, totalElements: 120 }));
 
     // WHEN
-    component.next();
+    component.requestPage(3);
 
     // THEN
     expect(requestedPages).toEqual([]);
   });
 
-  it('previous_fromALaterPage_requestsThePreviousOne', async () => {
+  it('requestPage_theCurrentPage_requestsNothing', async () => {
     // GIVEN
     await render(response({ page: 2, totalElements: 120 }));
 
     // WHEN
-    component.previous();
+    component.requestPage(2);
 
     // THEN
-    expect(requestedPages).toEqual([1]);
+    expect(requestedPages).toEqual([]);
   });
 
-  it('next_whileLoading_requestsNothing', async () => {
-    // GIVEN
+  it('requestPage_whileLoading_stillRequestsThatPage', async () => {
+    // GIVEN: the pager moves on click, so ignoring it would leave the pager and the rows apart
     await render(response({ totalElements: 120 }));
     fixture.componentRef.setInput('loading', true);
 
     // WHEN
-    component.next();
+    component.requestPage(2);
 
     // THEN
-    expect(requestedPages).toEqual([]);
+    expect(requestedPages).toEqual([2]);
+  });
+
+  it('render_severalPages_showsTheKitPagerCentered', async () => {
+    // GIVEN / WHEN
+    await render(response({ totalElements: 120 }));
+
+    // THEN
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-pagination.pager')).not.toBeNull();
+    expect(host.querySelector('nav.pager generic-button')).toBeNull();
+  });
+
+  it('render_singlePage_hidesThePager', async () => {
+    // GIVEN / WHEN
+    await render(response({ totalElements: 10 }));
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
   });
 
   it('totalPages_withNoRows_isOne', async () => {
@@ -267,5 +291,68 @@ describe('ReportResultsComponent', () => {
       'UNKNOWN',
       MISSING_VALUE,
     ]);
+  });
+
+  it('rows_groupedByCourse_showTheCourseNameOrSayItIsUnnamed_neverAPieceOfTheId', async () => {
+    // GIVEN / WHEN
+    const c1 = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    const c2 = '34f19b88-1065-4f46-813c-74cf47113115';
+    await render(
+      response({
+        groupBy: ['COURSE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { COURSE: c1 }, values: { ACTIVE_STUDENTS: 18 } },
+          { dimensions: { COURSE: c2 }, values: { ACTIVE_STUDENTS: 9 } },
+          { dimensions: {}, values: { ACTIVE_STUDENTS: 2 } },
+        ],
+      }),
+    );
+    fixture.componentRef.setInput('courseNames', new Map([[c1, 'Programación IV']]));
+    fixture.detectChanges();
+
+    // THEN: resolved courses show their name, unresolved ones say they have none, missing ones show MISSING_VALUE
+    expect(component.rows().map(row => row['COURSE'])).toEqual([
+      'Programación IV',
+      'Curso sin nombre',
+      MISSING_VALUE,
+    ]);
+  });
+
+  it('rows_groupedByCourse_sentinelAll_showsTodosLosCursos', async () => {
+    // GIVEN / WHEN: the backend returns 'ALL' for a platform-wide course dimension
+    await render(
+      response({
+        groupBy: ['COURSE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [
+          { dimensions: { COURSE: 'ALL' }, values: { ACTIVE_STUDENTS: 50 } },
+          { dimensions: { COURSE: ' all ' }, values: { ACTIVE_STUDENTS: 25 } },
+        ],
+      }),
+    );
+
+    // THEN: 'ALL' (case-insensitive and trimmed) resolves to 'Todos los cursos'
+    expect(component.rows().map(row => row['COURSE'])).toEqual([
+      'Todos los cursos',
+      'Todos los cursos',
+    ]);
+  });
+
+  it('rows_groupedByCourse_trimsWhitespaceBeforeResolvingName', async () => {
+    // GIVEN
+    const courseId = '0776184b-9e91-4a76-b1b3-759eb057f97a';
+    await render(
+      response({
+        groupBy: ['COURSE'],
+        metrics: ['ACTIVE_STUDENTS'],
+        rows: [{ dimensions: { COURSE: `  ${courseId}  ` }, values: { ACTIVE_STUDENTS: 10 } }],
+      }),
+    );
+    fixture.componentRef.setInput('courseNames', new Map([[courseId, 'Programación IV']]));
+    fixture.detectChanges();
+
+    // THEN: whitespace is sanitized and the name resolves correctly
+    expect(component.rows()[0]['COURSE']).toBe('Programación IV');
   });
 });

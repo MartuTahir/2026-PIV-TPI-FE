@@ -1,0 +1,140 @@
+@if (state() !== 'disabled') {
+  <generic-card>
+    <section aria-labelledby="evidence-charts-title" [attr.aria-busy]="state() === 'loading'">
+      <header class="telemetry-header">
+        <h2 id="evidence-charts-title">{{ 'evidencePanel.charts.title' | t }}</h2>
+        <div class="telemetry-context">
+          <div class="telemetry-context-description">
+            <p>{{ 'evidencePanel.charts.intro' | t }}</p>
+            @if (state() !== 'denied') {
+              <p>{{ 'evidencePanel.charts.rangeScope' | t }}</p>
+            }
+          </div>
+          @if (state() !== 'denied') {
+            <div class="telemetry-context-range">
+              <p class="telemetry-context-label">{{ 'evidencePanel.charts.rangeTitle' | t }}</p>
+              <p class="telemetry-range">{{ rangeLabel() }}</p>
+              <p class="telemetry-context-refresh">{{ 'evidencePanel.charts.autoRefresh' | t }}</p>
+            </div>
+          }
+        </div>
+      </header>
+      @if (state() !== 'denied') {
+        <div class="range-selector">
+          <generic-segmented
+            [label]="'evidencePanel.charts.presets' | t"
+            [options]="rangeOptions()"
+            [value]="selectedRangePreset()"
+            (valueChange)="onRangePreset($event)"
+          />
+        </div>
+        <div>
+          <generic-disclosure [title]="'evidencePanel.charts.changeRange' | t" [(open)]="rangeOpen">
+            <fieldset #rangeForm aria-describedby="telemetry-range-hint telemetry-range-error">
+              <legend class="tpi-sr-only">{{ 'evidencePanel.charts.rangeTitle' | t }}</legend>
+              @for (boundary of ['from', 'to']; track boundary) {
+                <fieldset class="range-boundary">
+                  <legend>{{ 'evidencePanel.charts.' + boundary | t }}</legend>
+                  <generic-input
+                    type="date"
+                    [required]="true"
+                    [label]="'evidencePanel.charts.chooseDate' | t"
+                    [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].date"
+                    (valueChange)="
+                      setCalendarPart(boundary === 'from' ? 'from' : 'to', 'date', $event)
+                    "
+                    [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'date')"
+                  />
+                  <div class="range-time">
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [min]="0"
+                      [max]="23"
+                      [step]="1"
+                      [required]="true"
+                      [label]="'evidencePanel.charts.hour' | t"
+                      [hint]="'evidencePanel.charts.hourHint' | t"
+                      [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].hour"
+                      (valueChange)="
+                        setCalendarPart(boundary === 'from' ? 'from' : 'to', 'hour', $event)
+                      "
+                      [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'hour')"
+                    />
+                    <generic-input
+                      type="number"
+                      inputmode="numeric"
+                      [min]="0"
+                      [max]="59"
+                      [step]="1"
+                      [required]="true"
+                      [label]="'evidencePanel.charts.minute' | t"
+                      [hint]="'evidencePanel.charts.minuteHint' | t"
+                      [value]="calendarDraft()[boundary === 'from' ? 'from' : 'to'].minute"
+                      (valueChange)="
+                        setCalendarPart(boundary === 'from' ? 'from' : 'to', 'minute', $event)
+                      "
+                      [error]="calendarError(boundary === 'from' ? 'from' : 'to', 'minute')"
+                    />
+                  </div>
+                </fieldset>
+              }
+              <generic-button variant="primary" (click)="applyRange()">
+                {{ 'evidencePanel.charts.applyRange' | t }}
+              </generic-button>
+            </fieldset>
+            <p id="telemetry-range-hint">{{ 'evidencePanel.charts.rangeHint' | t }}</p>
+            <p id="telemetry-range-error" role="alert">
+              @if (rangeError()) {
+                {{ 'evidencePanel.charts.rangeError' | t }}
+              }
+            </p>
+          </generic-disclosure>
+        </div>
+      }
+      <div role="status" aria-live="polite">
+        @switch (state()) {
+          @case ('loading') {
+            <generic-spinner [label]="'evidencePanel.charts.loading' | t" />
+          }
+          @case ('denied') {
+            <generic-callout tone="danger" [title]="'evidencePanel.charts.denied' | t">
+              <generic-text [muted]="false">
+                {{ 'evidencePanel.charts.deniedDetail' | t }}
+              </generic-text>
+            </generic-callout>
+          }
+          @case ('error') {
+            <generic-empty-state
+              [title]="'evidencePanel.charts.error' | t"
+              [description]="'evidencePanel.charts.errorDetail' | t"
+            />
+          }
+          @case ('empty') {
+            <generic-empty-state
+              [title]="'evidencePanel.charts.noSeries' | t"
+              [description]="'evidencePanel.charts.noSeriesHelp' | t"
+            />
+          }
+        }
+      </div>
+      @if (state() === 'ready') {
+        @if (telemetryValue(); as data) {
+          <app-evidence-telemetry-charts
+            [data]="data"
+            (recordsSelected)="recordsSelected.emit($event)"
+          />
+          <generic-disclosure
+            [title]="'evidencePanel.charts.contextTitle' | t"
+            [summary]="'evidencePanel.charts.contextHint' | t"
+          >
+            <app-evidence-telemetry-context
+              [data]="data"
+              (referenceSelected)="referenceSelected.emit($event)"
+            />
+          </generic-disclosure>
+        }
+      }
+    </section>
+  </generic-card>
+}

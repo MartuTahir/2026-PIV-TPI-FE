@@ -1,0 +1,56 @@
+<section class="test-cards-section" [attr.aria-labelledby]="titleId">
+  <generic-title [id]="titleId" tabindex="-1" [level]="2">
+    {{ 'autoGrading.cards.sectionTitle' | t }}
+  </generic-title>
+
+  <app-test-totals [cards]="store.cards()" (split)="onSplit($event)" />
+
+  <div class="test-cards-section-toolbar">
+    @if (store.cards().length === 0) {
+      <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
+    }
+    <div class="test-cards-section-add">
+      @if (addDisabledReason(); as reason) {
+        <generic-button data-testid="add-card" variant="secondary" [disabled]="true">
+          {{ 'autoGrading.cards.add' | t }}
+        </generic-button>
+        <generic-text size="sm">{{ reason }}</generic-text>
+      } @else {
+        <generic-dropdown
+          [label]="'autoGrading.cards.add' | t"
+          [items]="addItems()"
+          (itemSelect)="onAdd($event)"
+        />
+      }
+    </div>
+  </div>
+
+  @if (store.cards().length > 0) {
+    <ol class="test-cards-section-list">
+      @for (card of store.cards(); track card.uid; let index = $index) {
+        <li>
+          <app-test-card
+            [card]="card"
+            [position]="index + 1"
+            [total]="store.cards().length"
+            [typeLabel]="typeLabels().get(card.typeId) ?? ''"
+            [errors]="store.cardErrors()[card.uid] ?? {}"
+            [canDuplicate]="store.canAddCard()"
+            [treeStatus]="treeStatus()"
+            [classes]="treeClasses()"
+            (patch)="store.updateCard(card.uid, $event)"
+            (move)="onMove(card.uid, $event, index + 1)"
+            (duplicate)="onDuplicate(card.uid)"
+            (remove)="onRemove(card.uid)"
+            (toggleCollapsed)="store.toggleCollapsed(card.uid)"
+          />
+        </li>
+      }
+    </ol>
+  }
+  <p class="test-cards-section-status" role="status" aria-live="polite">
+    @for (announcement of moveAnnouncement(); track announcement.id) {
+      <span>{{ announcement.text }}</span>
+    }
+  </p>
+</section>

@@ -89,6 +89,31 @@ describe('LaunchFlowComponent', () => {
     expect(requests.length).toBe(1);
   });
 
+  it('shows prerequisites before generating a code and keeps manual pairing secondary', () => {
+    const fixture = render('empty', { canRequest: true });
+    expect(text(fixture)).toContain(i18n.t('attemptLaunch.beforeStartBody'));
+    expect(host(fixture).querySelectorAll('.flow-overview li').length).toBe(3);
+    fixture.componentRef.setInput('state', 'live');
+    fixture.componentRef.setInput('code', CODE);
+    fixture.componentRef.setInput('runCommand', RUN);
+    fixture.detectChanges();
+    const manualPair = host(fixture).querySelector<HTMLDetailsElement>(
+      '[data-testid="pair-code"] details',
+    );
+    expect(manualPair?.open).toBe(false);
+    expect(text(fixture)).toContain(i18n.t('attemptLaunch.runHint'));
+  });
+
+  it('updates terminal instructions without requesting another pairing code', () => {
+    const fixture = render('live', { code: CODE, runCommand: RUN });
+    let requests = 0;
+    fixture.componentInstance.requestCode.subscribe(() => requests++);
+    fixture.componentRef.setInput('shell', 'bash');
+    fixture.detectChanges();
+    expect(text(fixture)).toContain(i18n.t('attemptLaunch.terminalHint', { terminal: 'Bash' }));
+    expect(requests).toBe(0);
+  });
+
   it('connected: shows the whole path as done and a way to ask again', () => {
     const fixture = render('connected');
     const done = Array.from(host(fixture).querySelectorAll('[data-testid="done-steps"] li'));

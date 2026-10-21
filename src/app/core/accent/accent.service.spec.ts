@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../a11y/vision.service';
 import { AccentService } from './accent.service';
 
 describe('AccentService', () => {
@@ -9,6 +10,7 @@ describe('AccentService', () => {
   beforeEach(() => {
     localStorage.clear();
     root.removeAttribute('style');
+    root.removeAttribute('data-vision');
     TestBed.configureTestingModule({});
   });
 
@@ -78,5 +80,26 @@ describe('AccentService', () => {
     appearance.set('arcade');
     TestBed.tick();
     expect(root.style.getPropertyValue('--accent-primary')).toBe('#10b981');
+  });
+
+  it('drops the accent in color blind mode and puts it back when the mode is off', () => {
+    const service = TestBed.inject(AccentService);
+    const vision = TestBed.inject(VisionService);
+    service.set('#10b981');
+    TestBed.tick();
+
+    vision.set('colorblind');
+    TestBed.tick();
+    expect(root.style.getPropertyValue('--accent-primary')).toBe('');
+    expect(root.style.getPropertyValue('--sidebar-bg')).toBe('');
+    expect(service.accent()).toBe('#10b981');
+    expect(localStorage.getItem('generic-ui-accent')).toBe('#10b981');
+
+    service.preview('#ef4444');
+    expect(root.style.getPropertyValue('--accent-primary')).toBe('');
+
+    vision.set('default');
+    TestBed.tick();
+    expect(root.style.getPropertyValue('--accent-primary')).toBe('#ef4444');
   });
 });

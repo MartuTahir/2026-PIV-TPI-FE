@@ -15,7 +15,7 @@ import { CommonModule } from '@angular/common';
       }
     </section>
   `,
-  styles: [':host { display: block; padding: 1.5rem; }'],
+  styles: [':host { display: block; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SurveyRespondPageComponent {

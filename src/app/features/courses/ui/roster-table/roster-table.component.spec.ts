@@ -37,7 +37,7 @@ describe('RosterTableComponent', () => {
 
   it('exposes an accessible region labeling the official roster', () => {
     const region = compiled.querySelector('[role="region"]');
-    expect(region?.getAttribute('aria-label')).toContain('Padrón oficial de la cohorte');
+    expect(region?.getAttribute('aria-label')).toContain('Padrón oficial del curso');
   });
 
   it('renders the email, legajo, channel and status columns', () => {

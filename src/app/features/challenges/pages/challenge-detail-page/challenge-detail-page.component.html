@@ -25,13 +25,20 @@
     </generic-button>
   </header>
 
-  @if ((versionsResource.isLoading() || catalogResource.isLoading()) && !resolvedChallenge()) {
-    <generic-spinner [label]="'challengeForm.loading' | t" />
+  @if (
+    (versionsResource.isLoading() || catalogResource.isLoading() || openingResource.isLoading()) &&
+    !resolvedChallenge()
+  ) {
+    <generic-skeleton variant="card" />
   } @else if (!resolvedChallenge()) {
     <generic-empty-state
       [title]="'challengeForm.loadError' | t"
       [description]="'challengeForm.loadErrorDescription' | t"
-    />
+    >
+      <generic-button action variant="ghost" size="sm" (click)="retryInitialLoad()">
+        {{ 'teacherCatalog.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
   } @else {
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
       @if (isArchived()) {
@@ -135,95 +142,37 @@
             />
             <app-field-help class="field-help-slot" field="approvalThreshold" />
           </div>
-          <generic-input
-            type="datetime-local"
-            [label]="'challengeForm.fields.deadline' | t"
-            [hint]="'challengeForm.fields.deadlineHint' | t"
-            [required]="true"
-            [(value)]="deadline"
-            [error]="isArchived() ? '' : deadlineError()"
-            [disabled]="fieldsLocked()"
-          />
-          <generic-input
-            type="datetime-local"
+          <generic-date-time-field
             [label]="'challengeForm.fields.opensAt' | t"
+            [dateLabel]="'challengeForm.fields.opensDate' | t"
+            [minuteStep]="1"
             [hint]="'challengeForm.fields.opensAtHint' | t"
             [(value)]="opensAt"
             [error]="isArchived() ? '' : opensAtError()"
             [disabled]="fieldsLocked() || openingUnknown()"
           />
-        </div>
-        <div class="field-with-help">
-          <generic-checkbox
-            [label]="'challengeForm.fields.mandatory' | t"
-            [description]="'challengeForm.fields.mandatoryHint' | t"
-            [checked]="mandatory()"
-            (checkedChange)="mandatory.set($event)"
+          <generic-date-time-field
+            [label]="'challengeForm.fields.deadline' | t"
+            [dateLabel]="'challengeForm.fields.deadlineDate' | t"
+            [minuteStep]="1"
+            [hint]="'challengeForm.fields.deadlineHint' | t"
+            [(value)]="deadline"
+            [error]="isArchived() ? '' : deadlineError()"
             [disabled]="fieldsLocked()"
           />
-          <app-field-help class="field-help-slot" field="mandatory" />
-        </div>
-
-        <div class="advanced-toggle-block">
-          <generic-checkbox
-            [label]="'challengeForm.advancedSettings.switchLabel' | t"
-            [checked]="isAdvancedMode() && !showResetModal()"
-            (checkedChange)="toggleAdvancedMode($event)"
-            [disabled]="fieldsLocked()"
-          />
-
-          @if (!isAdvancedMode()) {
-            <p class="standard-summary">
-              <span class="standard-summary-title">
-                {{ 'challengeForm.advancedSettings.standardSummaryTitle' | t }}
-              </span>
-              {{ 'challengeForm.advancedSettings.summaryGrading' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryWindow' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryLlm' | t }} ·
-              {{ 'challengeForm.advancedSettings.summaryResults' | t }}
-            </p>
-          }
         </div>
       </section>
 
-      @if (isAdvancedMode()) {
-        <section
-          id="challenge-advanced-settings"
-          class="form-section advanced-settings"
-          [attr.aria-label]="'challengeForm.advancedSettings.sectionsTitle' | t"
-        >
-          <div class="advanced-header">
-            <generic-title [level]="2">
-              {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
-            </generic-title>
-            <generic-button variant="link" size="sm" type="button" (click)="toggleAllSections()">
-              {{
-                (allSectionsOpen()
-                  ? 'challengeForm.advancedSettings.collapseAll'
-                  : 'challengeForm.advancedSettings.expandAll'
-                ) | t
-              }}
-            </generic-button>
-          </div>
-          <p class="advanced-note" role="note">
-            {{ 'challengeForm.advancedSettings.optionalNote' | t }}
-            <strong>
-              @if (customizedCount() > 0) {
-                {{
-                  'challengeForm.advancedSettings.customizedCount' | t: { count: customizedCount() }
-                }}
-              } @else {
-                {{ 'challengeForm.advancedSettings.allStandard' | t }}
-              }
-            </strong>
-          </p>
-          <app-challenge-settings-form
-            [(settings)]="settings"
-            [context]="settingsContext()"
-            [disabled]="fieldsLocked()"
-          />
-        </section>
-      }
+      <section class="form-section" aria-labelledby="challenge-settings-title">
+        <generic-title [level]="2" id="challenge-settings-title">
+          {{ 'challengeForm.advancedSettings.sectionsTitle' | t }}
+        </generic-title>
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [context]="settingsContext()"
+          [disabled]="fieldsLocked()"
+        />
+      </section>
 
       @if (showPublishSection()) {
         <section
@@ -260,7 +209,7 @@
                 type="button"
                 variant="primary"
                 [disabled]="!canPublish()"
-                (click)="onPublishChallenge('NOW')"
+                (click)="requestPublish('NOW')"
               >
                 {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishNow') | t }}
               </generic-button>
@@ -268,17 +217,18 @@
                 type="button"
                 variant="secondary"
                 [disabled]="!canPublish()"
-                (click)="onPublishChallenge('SCHEDULED')"
+                (click)="requestPublish('SCHEDULED')"
               >
                 {{ 'challengeForm.publishKeepOpening' | t: { date: scheduledOpeningLabel() } }}
               </generic-button>
             </div>
           } @else {
+            <!-- ui-review: UI-035 publish-section and page-actions are separate action zones -->
             <generic-button
               type="button"
               variant="primary"
               [disabled]="!canPublish()"
-              (click)="onPublishChallenge()"
+              (click)="requestPublish()"
             >
               {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
             </generic-button>
@@ -289,6 +239,11 @@
       <footer class="page-actions">
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ saveBlockedKey() | t }}</p>
+          @if (openingResource.error()) {
+            <generic-button type="button" variant="ghost" size="sm" (click)="retryOpeningDate()">
+              {{ 'teacherCatalog.retry' | t }}
+            </generic-button>
+          }
         }
         <generic-button
           type="button"
@@ -306,45 +261,31 @@
       </footer>
     </form>
 
-    @if (showResetModal()) {
-      <generic-modal
-        size="sm"
+    @if (pendingPublish()) {
+      <generic-confirm-modal
         [open]="true"
-        [title]="'challengeForm.advancedSettings.resetModalTitle' | t"
-        [closeLabel]="'challengeForm.advancedSettings.resetModalCancel' | t"
-        (closed)="cancelResetModal()"
-      >
-        <p>{{ 'challengeForm.advancedSettings.resetModalMessage' | t }}</p>
-        <div footer class="modal-actions">
-          <generic-button variant="quiet" (click)="cancelResetModal()">
-            {{ 'challengeForm.advancedSettings.resetModalCancel' | t }}
-          </generic-button>
-          <generic-button variant="danger" (click)="confirmResetToStandard()">
-            {{ 'challengeForm.advancedSettings.resetModalConfirm' | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+        [title]="'challengeForm.publishConfirm.title' | t: { title: challengeTitle() }"
+        [message]="publishConfirmMessage()"
+        [confirmLabel]="'challengeForm.publishConfirm.confirm' | t"
+        [cancelLabel]="'challengeForm.cancel' | t"
+        (confirmed)="confirmPublish()"
+        (cancelled)="dismissPublish()"
+      />
     }
 
     @if (pendingNavigation()) {
-      <generic-modal
-        size="sm"
+      <generic-confirm-modal
+        destructive
         [open]="true"
         [title]="'challengeForm.unsavedLeave.title' | t"
-        [subtitle]="'challengeForm.unsavedLeave.description' | t"
-        [closeLabel]="'challengeForm.unsavedLeave.stay' | t"
-        (closed)="cancelLeave()"
+        [message]="'challengeForm.unsavedLeave.description' | t"
+        [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
+        [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
+        (confirmed)="confirmLeave()"
+        (cancelled)="cancelLeave()"
       >
-        <generic-callout tone="warning" [title]="'challengeForm.unsavedLeave.warning' | t" />
-        <div footer class="modal-actions">
-          <generic-button variant="quiet" (click)="cancelLeave()">
-            {{ 'challengeForm.unsavedLeave.stay' | t }}
-          </generic-button>
-          <generic-button variant="danger" (click)="confirmLeave()">
-            {{ 'challengeForm.unsavedLeave.confirm' | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+        <p>{{ 'challengeForm.unsavedLeave.warning' | t }}</p>
+      </generic-confirm-modal>
     }
   }
 </section>

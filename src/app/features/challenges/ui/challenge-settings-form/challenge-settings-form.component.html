@@ -1,466 +1,100 @@
-<div class="settings">
-  <ng-template #windowFields>
-    <div class="settings-section">
-      <div class="settings-row">
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.window.timeLimitMinutes' | t"
-            [placeholder]="'challengeSettings.placeholders.timeLimitMinutes' | t"
-            [value]="numberValue('timeLimitMinutes')"
-            (valueChange)="setInteger('timeLimitMinutes', $event)"
-            [error]="errorFor('timeLimitMinutes')"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="timeLimitMinutes" />
-        </div>
-        <div class="field-with-help">
-          <generic-select
-            [label]="'challengeSettings.window.onTimeLimit' | t"
-            [options]="options().onTimeLimit"
-            [value]="settings().onTimeLimit ?? ''"
-            (valueChange)="setTimeLimitAction($any($event))"
-            [disabled]="isTimeLimitDisabled()"
-            [class.control-disabled]="isTimeLimitDisabled()"
-          />
-          <app-field-help class="field-help-slot" field="onTimeLimit" />
-        </div>
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.window.cooldownMinutes' | t"
-            [hint]="singleAttempt() ? singleAttemptHints().cooldown : ''"
-            [placeholder]="'challengeSettings.placeholders.cooldownMinutes' | t"
-            [value]="numberValue('cooldownMinutes')"
-            (valueChange)="setInteger('cooldownMinutes', $event)"
-            [error]="errorFor('cooldownMinutes')"
-            [disabled]="isRetryOptionDisabled()"
-            [class.control-disabled]="isRetryOptionDisabled()"
-          />
-          <app-field-help class="field-help-slot" field="cooldownMinutes" />
-        </div>
-      </div>
-
-      <div class="settings-row">
-        <div class="field-with-help">
-          <generic-select
-            [label]="'challengeSettings.window.latePolicy' | t"
-            [hint]="standards().latePolicy"
-            [options]="options().latePolicy"
-            [value]="settings().latePolicy"
-            (valueChange)="setLatePolicy($any($event))"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="latePolicy" />
-        </div>
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.window.latePenaltyPercent' | t"
-            [placeholder]="'challengeSettings.placeholders.latePenaltyPercent' | t"
-            [required]="settings().latePolicy === 'ACCEPT_WITH_PENALTY'"
-            [hint]="
-              settings().latePolicy === 'ACCEPT_WITH_PENALTY'
-                ? ('challengeSettings.window.latePenaltyRequiredHint' | t)
-                : ''
-            "
-            [value]="numberValue('latePenaltyPercent')"
-            (valueChange)="setInteger('latePenaltyPercent', $event)"
-            [error]="latePenaltyError()"
-            [disabled]="isLatePenaltyDisabled()"
-            [class.control-disabled]="isLatePenaltyDisabled()"
-          />
-          <app-field-help class="field-help-slot" field="latePenaltyPercent" />
-        </div>
-      </div>
-
-      @if (customizedIn('window')) {
-        <div class="settings-reset">
-          <generic-button
-            variant="link"
-            size="sm"
-            type="button"
-            [disabled]="disabled()"
-            (click)="resetSection('window')"
-          >
-            {{ 'challengeSettings.resetSection' | t }}
-          </generic-button>
-        </div>
-      }
+<generic-card padding="sm" data-settings-group="attempt">
+  <div class="settings-grid">
+    <div class="field-with-help">
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="1"
+        [max]="10080"
+        [step]="1"
+        [label]="'challengeSettings.window.timeLimitMinutes' | t"
+        [placeholder]="'challengeSettings.placeholders.timeLimitMinutes' | t"
+        [value]="numberValue('timeLimitMinutes')"
+        (valueChange)="setInteger('timeLimitMinutes', $event)"
+        [error]="errorFor('timeLimitMinutes')"
+        [disabled]="disabled()"
+      />
+      <app-field-help class="field-help-slot" field="timeLimitMinutes" />
     </div>
-  </ng-template>
-
-  <ng-template #gradingFields>
-    <div class="settings-section">
-      <div class="settings-row">
-        <div class="field-with-help">
-          <generic-select
-            [label]="'challengeSettings.grading.gradingMode' | t"
-            [hint]="standards().gradingMode"
-            [options]="options().gradingMode"
-            [value]="settings().gradingMode"
-            (valueChange)="setGradingMode($any($event))"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="gradingMode" />
-        </div>
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.grading.maxScore' | t"
-            [hint]="maxScoreHint()"
-            [placeholder]="'challengeSettings.placeholders.maxScore' | t"
-            [value]="numberValue('maxScore')"
-            (valueChange)="setInteger('maxScore', $event)"
-            [error]="errorFor('maxScore')"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="maxScore" />
-        </div>
-      </div>
-
-      <div class="settings-row">
-        <div class="field-with-help">
-          <generic-select
-            [label]="'challengeSettings.grading.scoreRounding' | t"
-            [hint]="standards().scoreRounding"
-            [options]="options().scoreRounding"
-            [value]="settings().scoreRounding"
-            (valueChange)="setScoreRounding($any($event))"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="scoreRounding" />
-        </div>
-        <div class="field-with-help">
-          <generic-select
-            [label]="'challengeSettings.grading.countedAttempt' | t"
-            [hint]="
-              singleAttempt() ? singleAttemptHints().countedAttempt : standards().countedAttempt
-            "
-            [options]="options().countedAttempt"
-            [value]="settings().countedAttempt"
-            (valueChange)="setCountedAttempt($any($event))"
-            [disabled]="isRetryOptionDisabled()"
-            [class.control-disabled]="isRetryOptionDisabled()"
-          />
-          <app-field-help class="field-help-slot" field="countedAttempt" />
-        </div>
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.grading.retryPenaltyPercent' | t"
-            [hint]="singleAttempt() ? singleAttemptHints().retryPenalty : ''"
-            [placeholder]="'challengeSettings.placeholders.retryPenaltyPercent' | t"
-            [value]="numberValue('retryPenaltyPercent')"
-            (valueChange)="setInteger('retryPenaltyPercent', $event)"
-            [error]="errorFor('retryPenaltyPercent')"
-            [disabled]="isRetryOptionDisabled()"
-            [class.control-disabled]="isRetryOptionDisabled()"
-          />
-          <app-field-help class="field-help-slot" field="retryPenaltyPercent" />
-        </div>
-      </div>
-
-      <div class="field-with-help">
-        <generic-checkbox
-          [label]="'challengeSettings.grading.thresholdInclusive' | t"
-          [description]="standards().thresholdInclusive"
-          [checked]="settings().thresholdInclusive"
-          (checkedChange)="setBoolean('thresholdInclusive', $event)"
-          [disabled]="disabled()"
-        />
-        <app-field-help class="field-help-slot" field="thresholdInclusive" />
-      </div>
-
-      @if (customizedIn('grading')) {
-        <div class="settings-reset">
-          <generic-button
-            variant="link"
-            size="sm"
-            type="button"
-            [disabled]="disabled()"
-            (click)="resetSection('grading')"
-          >
-            {{ 'challengeSettings.resetSection' | t }}
-          </generic-button>
-        </div>
-      }
+    <div class="field-with-help">
+      <generic-select
+        [label]="'challengeSettings.window.onTimeLimit' | t"
+        [options]="options().onTimeLimit"
+        [value]="settings().onTimeLimit ?? ''"
+        (valueChange)="setTimeLimitAction($any($event))"
+        [disabled]="isTimeLimitDisabled()"
+        [class.control-disabled]="isTimeLimitDisabled()"
+      />
+      <app-field-help class="field-help-slot" field="onTimeLimit" />
     </div>
-  </ng-template>
-
-  <ng-template #rewardsFields>
-    <div class="settings-section">
-      <div class="settings-row">
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.rewards.coins' | t"
-            [placeholder]="coinsPlaceholder()"
-            [value]="numberValue('coins')"
-            (valueChange)="setInteger('coins', $event)"
-            [error]="errorFor('coins')"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="coins" />
-        </div>
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="decimal"
-            [label]="'challengeSettings.rewards.xpMultiplier' | t"
-            [placeholder]="'challengeSettings.placeholders.xpMultiplier' | t"
-            [value]="xpValue()"
-            (valueChange)="setXpMultiplier($event)"
-            [error]="errorFor('xpMultiplier')"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="xpMultiplier" />
-        </div>
-      </div>
-
-      <div class="settings-switches">
-        <div class="field-with-help">
-          <generic-checkbox
-            [label]="'challengeSettings.rewards.qualityVariationEnabled' | t"
-            [description]="standards().qualityVariationEnabled"
-            [checked]="settings().qualityVariationEnabled"
-            (checkedChange)="setBoolean('qualityVariationEnabled', $event)"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="qualityVariationEnabled" />
-        </div>
-        <div class="field-with-help">
-          <generic-checkbox
-            [label]="'challengeSettings.rewards.aiAdjustmentEnabled' | t"
-            [description]="standards().aiAdjustmentEnabled"
-            [checked]="settings().aiAdjustmentEnabled"
-            (checkedChange)="setBoolean('aiAdjustmentEnabled', $event)"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="aiAdjustmentEnabled" />
-        </div>
-      </div>
-
-      @if (customizedIn('rewards')) {
-        <div class="settings-reset">
-          <generic-button
-            variant="link"
-            size="sm"
-            type="button"
-            [disabled]="disabled()"
-            (click)="resetSection('rewards')"
-          >
-            {{ 'challengeSettings.resetSection' | t }}
-          </generic-button>
-        </div>
-      }
+    <div class="field-with-help">
+      <generic-select
+        [label]="'challengeSettings.grading.gradingMode' | t"
+        [hint]="standards().gradingMode"
+        [options]="options().gradingMode"
+        [value]="settings().gradingMode"
+        (valueChange)="setGradingMode($any($event))"
+        [disabled]="disabled()"
+      />
+      <app-field-help class="field-help-slot" field="gradingMode" />
     </div>
-  </ng-template>
-
-  <ng-template #itemsFields>
-    <div class="settings-section">
-      <div class="field-with-help">
-        <generic-checkbox
-          [label]="'challengeSettings.items.itemsAllowed' | t"
-          [description]="standards().itemsAllowed"
-          [checked]="settings().itemsAllowed"
-          (checkedChange)="setBoolean('itemsAllowed', $event)"
-          [disabled]="disabled()"
-        />
-        <app-field-help class="field-help-slot" field="itemsAllowed" />
-      </div>
-
-      <div class="settings-row">
-        <fieldset
-          class="settings-effects"
-          [class.control-disabled]="isItemsDisabled()"
-          [attr.aria-describedby]="
-            effectsError() ? effectsHintId + ' ' + effectsErrorId : effectsHintId
-          "
-          [attr.aria-invalid]="effectsError() ? 'true' : null"
-          [attr.tabindex]="effectsError() ? -1 : null"
-        >
-          <legend>
-            {{ 'challengeSettings.items.allowedItemEffects' | t }}
-            <app-field-help field="allowedItemEffects" />
-          </legend>
-          <p class="settings-hint" [id]="effectsHintId">
-            {{ 'challengeSettings.items.effectsHint' | t }}
-          </p>
-          @if (effectsError()) {
-            <p class="settings-error" [id]="effectsErrorId">{{ effectsError() }}</p>
-          }
-          @for (effect of itemEffects; track effect) {
-            <generic-checkbox
-              [label]="'challengeSettings.items.effects.' + effect | t"
-              [checked]="effectChecked(effect)"
-              (checkedChange)="setEffect(effect, $event)"
-              [disabled]="isItemsDisabled()"
-            />
-          }
-        </fieldset>
-        <div class="field-with-help">
-          <generic-input
-            type="text"
-            inputmode="numeric"
-            [label]="'challengeSettings.items.maxItemsPerAttempt' | t"
-            [placeholder]="'challengeSettings.placeholders.maxItemsPerAttempt' | t"
-            [value]="numberValue('maxItemsPerAttempt')"
-            (valueChange)="setInteger('maxItemsPerAttempt', $event)"
-            [error]="errorFor('maxItemsPerAttempt')"
-            [disabled]="isItemsDisabled()"
-            [class.control-disabled]="isItemsDisabled()"
-          />
-          <app-field-help class="field-help-slot" field="maxItemsPerAttempt" />
-        </div>
-      </div>
-
-      @if (customizedIn('items')) {
-        <div class="settings-reset">
-          <generic-button
-            variant="link"
-            size="sm"
-            type="button"
-            [disabled]="disabled()"
-            (click)="resetSection('items')"
-          >
-            {{ 'challengeSettings.resetSection' | t }}
-          </generic-button>
-        </div>
-      }
+    <div class="field-with-help settings-checkbox">
+      <generic-checkbox
+        [label]="'challengeSettings.items.itemsAllowed' | t"
+        [checked]="settings().itemsAllowed"
+        (checkedChange)="setBoolean('itemsAllowed', $event)"
+        [disabled]="disabled()"
+      />
+      <app-field-help class="field-help-slot" field="itemsAllowed" />
     </div>
-  </ng-template>
+  </div>
+</generic-card>
 
-  <ng-template #livesFields>
-    <div class="settings-section">
-      <div class="field-with-help">
-        <generic-checkbox
-          [label]="'challengeSettings.lives.llmAllowed' | t"
-          [description]="standards().llmAllowed"
-          [checked]="settings().llmAllowed"
-          (checkedChange)="setBoolean('llmAllowed', $event)"
-          [disabled]="disabled()"
-        />
-        <app-field-help class="field-help-slot" field="llmAllowed" />
-      </div>
-
-      @if (customizedIn('lives')) {
-        <div class="settings-reset">
-          <generic-button
-            variant="link"
-            size="sm"
-            type="button"
-            [disabled]="disabled()"
-            (click)="resetSection('lives')"
-          >
-            {{ 'challengeSettings.resetSection' | t }}
-          </generic-button>
-        </div>
-      }
+<generic-card padding="sm" data-settings-group="scoring">
+  <div class="settings-grid">
+    <ng-content select="[settingsScoringLead]" />
+    <div class="field-with-help">
+      <generic-select
+        [label]="'challengeSettings.grading.scoreRounding' | t"
+        [hint]="standards().scoreRounding"
+        [options]="options().scoreRounding"
+        [value]="settings().scoreRounding"
+        (valueChange)="setScoreRounding($any($event))"
+        [disabled]="disabled()"
+      />
+      <app-field-help class="field-help-slot" field="scoreRounding" />
     </div>
-  </ng-template>
-
-  <ng-template #visibilityFields>
-    <div class="settings-section">
-      <div class="settings-row">
-        <div class="field-with-help">
-          <generic-select
-            [label]="'challengeSettings.visibility.resultsVisibility' | t"
-            [hint]="standards().resultsVisibility"
-            [options]="options().resultsVisibility"
-            [value]="settings().resultsVisibility"
-            (valueChange)="setResultsVisibility($any($event))"
-            [disabled]="disabled()"
-          />
-          <app-field-help class="field-help-slot" field="resultsVisibility" />
-        </div>
-      </div>
-
-      @if (customizedIn('visibility')) {
-        <div class="settings-reset">
-          <generic-button
-            variant="link"
-            size="sm"
-            type="button"
-            [disabled]="disabled()"
-            (click)="resetSection('visibility')"
-          >
-            {{ 'challengeSettings.resetSection' | t }}
-          </generic-button>
-        </div>
-      }
+    <div class="field-with-help">
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="0"
+        [max]="100000"
+        [step]="1"
+        [label]="'challengeSettings.rewards.coins' | t"
+        [placeholder]="coinsPlaceholder()"
+        [value]="numberValue('coins')"
+        (valueChange)="setInteger('coins', $event)"
+        [error]="errorFor('coins')"
+        [disabled]="disabled()"
+      />
+      <app-field-help class="field-help-slot" field="coins" />
     </div>
-  </ng-template>
-
-  <div data-settings-section="window">
-    <generic-disclosure
-      [title]="'challengeSettings.window.title' | t"
-      [summary]="summaries().window"
-      [open]="isOpen('window')"
-      (openChange)="setOpen('window', $event)"
-    >
-      <ng-container [ngTemplateOutlet]="windowFields" />
-    </generic-disclosure>
+    <div class="field-with-help">
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [min]="0"
+        [max]="maxXpPoints() ?? undefined"
+        [step]="1"
+        [label]="'challengeSettings.rewards.xpMultiplier' | t"
+        [placeholder]="'challengeSettings.placeholders.xpMultiplier' | t"
+        [value]="xpPoints()"
+        (valueChange)="setXpPoints($event)"
+        [error]="errorFor('xpMultiplier')"
+        [disabled]="disabled() || baseXp() === null"
+      />
+      <app-field-help class="field-help-slot" field="xpMultiplier" />
+    </div>
   </div>
-
-  <div data-settings-section="grading">
-    <generic-disclosure
-      [title]="'challengeSettings.grading.title' | t"
-      [summary]="summaries().grading"
-      [open]="isOpen('grading')"
-      (openChange)="setOpen('grading', $event)"
-    >
-      <ng-container [ngTemplateOutlet]="gradingFields" />
-    </generic-disclosure>
-  </div>
-
-  <div data-settings-section="rewards">
-    <generic-disclosure
-      [title]="'challengeSettings.rewards.title' | t"
-      [summary]="summaries().rewards"
-      [open]="isOpen('rewards')"
-      (openChange)="setOpen('rewards', $event)"
-    >
-      <ng-container [ngTemplateOutlet]="rewardsFields" />
-    </generic-disclosure>
-  </div>
-
-  <div data-settings-section="items">
-    <generic-disclosure
-      [title]="'challengeSettings.items.title' | t"
-      [summary]="summaries().items"
-      [open]="isOpen('items')"
-      (openChange)="setOpen('items', $event)"
-    >
-      <ng-container [ngTemplateOutlet]="itemsFields" />
-    </generic-disclosure>
-  </div>
-
-  <div data-settings-section="lives">
-    <generic-disclosure
-      [title]="'challengeSettings.lives.title' | t"
-      [summary]="summaries().lives"
-      [open]="isOpen('lives')"
-      (openChange)="setOpen('lives', $event)"
-    >
-      <ng-container [ngTemplateOutlet]="livesFields" />
-    </generic-disclosure>
-  </div>
-
-  <div data-settings-section="visibility">
-    <generic-disclosure
-      [title]="'challengeSettings.visibility.title' | t"
-      [summary]="summaries().visibility"
-      [open]="isOpen('visibility')"
-      (openChange)="setOpen('visibility', $event)"
-    >
-      <ng-container [ngTemplateOutlet]="visibilityFields" />
-    </generic-disclosure>
-  </div>
-</div>
+</generic-card>

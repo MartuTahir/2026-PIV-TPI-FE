@@ -24,6 +24,9 @@ import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/a
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
 import { GoldenSetProfilePageComponent } from './slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component';
 import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
+import { CalibrationGovernancePageComponent } from './slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component';
+import { RubricTemplateEditorPageComponent } from './slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component';
+import { RubricTemplatesPageComponent } from './slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
@@ -52,6 +55,9 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set/profile',
   'llm/golden-set/runs',
+  'llm/golden-set/governance',
+  'llm/golden-set/rubric-templates',
+  'llm/golden-set/rubric-templates/:id',
   'ai-consumption/timeseries',
   'ingestion',
   'audit',
@@ -148,6 +154,9 @@ describe('ADMIN_ROUTES', () => {
     ['alerts', AlertsPageComponent],
     ['llm/golden-set/profile', GoldenSetProfilePageComponent],
     ['llm/golden-set/runs', GoldenSetRunsPageComponent],
+    ['llm/golden-set/governance', CalibrationGovernancePageComponent],
+    ['llm/golden-set/rubric-templates', RubricTemplatesPageComponent],
+    ['llm/golden-set/rubric-templates/:id', RubricTemplateEditorPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
     ['reports/builder', ReportBuilderPageComponent],
@@ -216,6 +225,9 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/cases',
       'llm/golden-set/profile',
       'llm/golden-set/runs',
+      'llm/golden-set/governance',
+      'llm/golden-set/rubric-templates',
+      'llm/golden-set/rubric-templates/:id',
       'reports/kpis',
       'ingestion',
       // T07 llm-service answers /api/llm/admin/** to ADMIN only.

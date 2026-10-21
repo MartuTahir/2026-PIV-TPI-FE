@@ -1,0 +1,34 @@
+<div class="test-totals">
+  <div class="test-totals-head">
+    <p class="test-totals-summary" data-testid="totals-summary">
+      <generic-status-icon [tone]="statusTone()" [size]="16" />
+      <span>{{ summary() }}</span>
+    </p>
+    <div class="test-totals-split">
+      <generic-tooltip
+        position="top"
+        [text]="splitDisabledReason()"
+        [disabled]="!splitDisabledReason()"
+      >
+        <generic-button
+          data-testid="split-evenly"
+          variant="primary"
+          [disabled]="splitPoints() === null"
+          (click)="onSplit()"
+        >
+          {{ 'autoGrading.totals.splitEvenly' | t }}
+        </generic-button>
+      </generic-tooltip>
+    </div>
+  </div>
+
+  <generic-callout tone="warning" [title]="'autoGrading.totals.overlapsNotValidatedTitle' | t">
+    {{ 'autoGrading.totals.overlapsNotValidatedDescription' | t }}
+  </generic-callout>
+
+  @for (error of limitErrors(); track error) {
+    <generic-callout tone="danger">
+      {{ 'autoGrading.totals.' + error | t }}
+    </generic-callout>
+  }
+</div>

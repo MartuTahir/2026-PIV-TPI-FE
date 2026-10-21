@@ -56,7 +56,7 @@ function stockOf(
 
 /**
  * Resolves a storefront offer for the shop card. The student's contract carries
- * no sales and no validity, so the card shows the stock alone. `balance` is the
+ * no sales, so the card shows the stock and, when it has one, the publication expiry. `balance` is the
  * student's coins in the course: `undefined` or `null` when unknown.
  * @param i18n translation port, read in the active language
  * @param offer the storefront offer
@@ -91,7 +91,7 @@ export function toShopOffer(
       paused: false,
       stock,
       sold: '',
-      validity: expiry,
+      publicationExpiry: expiry,
       facts: [stock, ...(expiry ? [expiry] : [])],
     },
   };

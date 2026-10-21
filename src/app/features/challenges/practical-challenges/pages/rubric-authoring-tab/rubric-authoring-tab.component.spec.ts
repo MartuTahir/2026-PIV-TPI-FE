@@ -26,6 +26,7 @@ describe('RubricAuthoringTabComponent', () => {
     language: 'java',
     correctnessThreshold: 60,
     weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
+    styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
   };
   const request = { mode: 'preset' as const, presetName: 'introductory', presetVersion: 1 };
 
@@ -155,7 +156,7 @@ describe('RubricAuthoringTabComponent', () => {
   });
 
   it('shows an error toast and keeps the form editable on any other failure', () => {
-    api.save.mockReturnValue(throwError(() => new RubricWriteError(400, 'invalid')));
+    api.save.mockReturnValue(throwError(() => new RubricWriteError(500, 'down')));
     render();
 
     fixture.componentInstance.save(request);
@@ -163,6 +164,32 @@ describe('RubricAuthoringTabComponent', () => {
     expect(api.rubric.reload).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+      undefined,
+    );
+    expect(fixture.componentInstance.saving()).toBe(false);
+  });
+
+  it('shows the reason of a 400 exactly as the backend gives it', () => {
+    const detail =
+      "Unknown style check 'NAME_NOT_DESCRIPTIVE'; allowed: NAMING, LONG_METHOD, DUPLICATE_LITERAL";
+    api.save.mockReturnValue(
+      throwError(
+        () =>
+          new RubricWriteError(400, 'invalid', {
+            type: 'https://tpi.utn.frc/errors/invalid-evaluation-rubric',
+            title: 'invalid-evaluation-rubric',
+            detail,
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    render();
+
+    fixture.componentInstance.save(request);
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo guardar la rúbrica. Revisá los datos y volvé a intentar.',
+      detail,
     );
     expect(fixture.componentInstance.saving()).toBe(false);
   });
@@ -175,5 +202,91 @@ describe('RubricAuthoringTabComponent', () => {
     editor.saved.emit(request);
 
     expect(api.save).toHaveBeenCalledWith(request);
+  });
+
+  describe('state exposed to the page header', () => {
+    const editorOf = (): RubricEditorComponent =>
+      fixture.debugElement.query(By.directive(RubricEditorComponent))
+        .componentInstance as RubricEditorComponent;
+
+    it('has no changes until the editor changes', () => {
+      render();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(0);
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(true);
+    });
+
+    it('reports the editor changes and lets the header save them', () => {
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(true);
+    });
+
+    it('saves from the header with the same path as the editor button', () => {
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+
+      fixture.componentInstance.saveChanges();
+
+      expect(api.save).toHaveBeenCalledTimes(1);
+      expect((api.save.mock.calls[0][0] as { mode: string }).mode).toBe('custom');
+      expect(api.rubric.set).toHaveBeenCalledWith(stored);
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('reuses the conflict handling of the editor save', () => {
+      api.save.mockReturnValue(throwError(() => new RubricWriteError(409, 'conflict')));
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+
+      fixture.componentInstance.saveChanges();
+
+      expect(api.rubric.reload).toHaveBeenCalledTimes(1);
+      expect(toast.warning).toHaveBeenCalledTimes(1);
+    });
+
+    it('saves the unchanged preset from the header and ignores a duplicate in flight', () => {
+      api.save.mockReturnValue(new Observable<EvaluationRubricResponse>(() => undefined));
+      render();
+
+      fixture.componentInstance.saveChanges();
+      expect(api.save).toHaveBeenCalledWith(request);
+      fixture.componentInstance.saveChanges();
+
+      expect(api.save).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+    });
+
+    it('discards the edits and goes back to the saved rubric', () => {
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+
+      fixture.componentInstance.discardChanges();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(editorOf().draft().mode).toBe('preset');
+    });
+
+    it('keeps the edits when discarding while a save is in flight', () => {
+      api.save.mockReturnValue(new Observable<EvaluationRubricResponse>(() => undefined));
+      render();
+      editorOf().chooseProfile('custom');
+      fixture.detectChanges();
+      fixture.componentInstance.saveChanges();
+
+      fixture.componentInstance.discardChanges();
+
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
   });
 });

@@ -7,7 +7,9 @@ import {
   effect,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -18,6 +20,7 @@ import {
   GenericCallout,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericPagination,
@@ -26,8 +29,8 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericSwitch,
-  GenericTabs,
-  GenericTabItem,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericIcon,
   GenericTitle,
   GenericViewToggle,
@@ -40,10 +43,16 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
+import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
-import { Challenge, UpdateChallengeRequest } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeResponse,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
 import { isSharingRefusal } from '../../types/challenge-marketplace';
 import {
   challengeErrorMessage,
@@ -60,6 +69,7 @@ import {
 } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
+import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 
@@ -82,6 +92,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     GenericEmptyState,
     GenericCallout,
     GenericButton,
+    GenericConfirmModal,
     GenericDrawer,
     OverlayFocusDirective,
     GenericButtonStyle,
@@ -90,13 +101,14 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
-    GenericTabs,
+    GenericSegmented,
     GenericIcon,
     GenericSearchField,
     GenericSelect,
     GenericPagination,
     GenericSwitch,
     GenericViewToggle,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './challenge-list-page.component.html',
@@ -112,6 +124,8 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
  * is remembered per screen.
  */
 export class ChallengeListPageComponent {
+  protected readonly help = CHALLENGES_HELP_TOPICS;
+
   private readonly service = inject(ChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketplace = inject(ChallengeMarketplaceService);
@@ -122,6 +136,11 @@ export class ChallengeListPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
+  private readonly authoringParameters = inject(AuthoringParametersService);
+  /** Backoffice experience by difficulty, for the settings shown in the side panel. */
+  protected readonly xpByDifficulty = computed(
+    () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
+  );
   private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */
@@ -196,15 +215,61 @@ export class ChallengeListPageComponent {
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
+  /** Challenge whose archive request is in flight; another archive waits for it. */
+  readonly archivingChallengeId = signal<string | null>(null);
+  /** Outcome of the last archive request, announced above the catalog. */
+  readonly archiveFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   readonly publishingChallengeId = signal<string | null>(null);
   readonly publishFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
+  /** Draft waiting for the teacher to confirm its publication. */
+  readonly publishCandidate = signal<Challenge | null>(null);
+  readonly isPublishConfirmOpen = computed(() => this.publishCandidate() !== null);
+  /** Shared challenge waiting for the teacher to confirm its withdrawal. */
+  readonly unshareCandidate = signal<Challenge | null>(null);
+  readonly isUnshareConfirmOpen = computed(() => this.unshareCandidate() !== null);
+
+  /** Filter criteria that determine result composition. Page is intentionally excluded so page changes don't discard snapshot. */
+  readonly filterCriteria = computed(
+    () => {
+      const { status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      return {
+        search: this.appliedSearch(),
+        status,
+        type,
+        difficulty,
+        mandatoryOnly,
+        material: this.material(),
+      };
+    },
+    {
+      equal: (a, b) =>
+        a.search === b.search &&
+        a.status === b.status &&
+        a.type === b.type &&
+        a.difficulty === b.difficulty &&
+        a.mandatoryOnly === b.mandatoryOnly &&
+        a.material === b.material,
+    },
+  );
+
+  /** Page number, automatically reset to 0 whenever any search or filter criterion changes. */
+  readonly page = linkedSignal({
+    source: this.filterCriteria,
+    computation: () => 0,
+  });
+
+  /** Last successful catalog page snapshot, kept mounted during page navigation. Resets on filter changes. */
+  readonly snapshot = linkedSignal({
+    source: this.filterCriteria,
+    computation: (): ChallengeResponse | undefined => undefined,
+  });
 
   private readonly serverFilters = computed(
     () => {
-      const { page, size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
+      const { size, status, type, difficulty, mandatoryOnly } = this.activeFilters();
       const isSearching = this.appliedSearch().length > 0;
       return {
-        page: isSearching ? 0 : page,
+        page: isSearching ? 0 : this.page(),
         size: isSearching ? CATALOG_SEARCH_SIZE : size,
         status,
         type,
@@ -232,19 +297,32 @@ export class ChallengeListPageComponent {
     () => this.appliedSearch().length > 0,
   );
   readonly isSearchLoading = computed(
-    () =>
-      this.appliedSearch().length > 0 &&
-      this.itemsResource.isLoading() &&
-      this.itemsResource.value()?.size !== CATALOG_SEARCH_SIZE,
+    () => this.appliedSearch().length > 0 && this.itemsResource.isLoading(),
   );
 
   constructor() {
+    effect(() => {
+      const p = this.page();
+      untracked(() => {
+        if (this.activeFilters().page !== p) {
+          this.activeFilters.update(c => ({ ...c, page: p }));
+        }
+      });
+    });
+
+    effect(() => {
+      const current = this.itemsResource.value();
+      if (current && !this.itemsResource.error()) {
+        this.snapshot.set(current);
+      }
+    });
+
     effect(() => {
       if (this.itemsResource.isLoading() || this.itemsResource.error()) {
         return;
       }
       const current = this.itemsResource.value();
-      const page = this.activeFilters().page;
+      const page = this.page();
       const totalPages = this.paginationInfo().totalPages;
       if (current && totalPages > 0 && page >= totalPages) {
         this.setPage(totalPages - 1);
@@ -342,13 +420,13 @@ export class ChallengeListPageComponent {
     });
   }
 
-  readonly statusOptions = computed<GenericTabItem[]>(() => {
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
-      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
-      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
-      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { value: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { value: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { value: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
     ];
   });
 
@@ -386,7 +464,6 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({
       ...current,
       status: status as ChallengeFilters['status'],
-      page: 0,
     }));
   }
 
@@ -396,7 +473,6 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({
       ...current,
       type: type as ChallengeFilters['type'],
-      page: 0,
     }));
   }
 
@@ -406,7 +482,6 @@ export class ChallengeListPageComponent {
     this.activeFilters.update(current => ({
       ...current,
       difficulty: difficulty as ChallengeFilters['difficulty'],
-      page: 0,
     }));
   }
 
@@ -414,21 +489,27 @@ export class ChallengeListPageComponent {
     if (this.material() === material) return;
     this.clearSelection();
     this.material.set(material);
-    this.activeFilters.update(current => ({ ...current, page: 0 }));
   }
 
   setPage(page: number): void {
     if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages) {
       this.clearSelection();
+      this.page.set(page);
       this.activeFilters.update(current => ({ ...current, page }));
       this.focusCatalogTop();
     }
   }
 
-  /** Any criterion change restarts from the first page, so results never strand on an empty page. */
   updateFilters(partial: Partial<ChallengeFilters>): void {
     this.clearSelection();
-    this.activeFilters.update(current => ({ ...current, ...partial, page: partial.page ?? 0 }));
+    if (partial.page !== undefined) {
+      this.page.set(partial.page);
+    }
+    this.activeFilters.update(current => ({
+      ...current,
+      ...partial,
+      page: partial.page ?? this.page(),
+    }));
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */
@@ -588,7 +669,8 @@ export class ChallengeListPageComponent {
               const targetPage = Math.floor(
                 (page * CATALOG_RESTORE_PAGE_SIZE + index) / filters.size,
               );
-              if (targetPage !== this.activeFilters().page) {
+              if (targetPage !== this.page()) {
+                this.page.set(targetPage);
                 this.activeFilters.update(current => ({ ...current, page: targetPage }));
               } else if (!this.currentChallenges().some(item => item.id === challengeId)) {
                 // The row belongs to this page but is not in the loaded list (it changed since): stop looking.
@@ -646,13 +728,46 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
   }
 
-  /** Publishes a draft from the catalog using the same Motor transition as the detail page. */
+  /**
+   * Asks for confirmation before publishing a draft: publication makes it visible
+   * to students and no transition brings it back to draft. The confirmation never
+   * opens while another publication is running.
+   */
+  requestPublish(challenge: Challenge): void {
+    if (!this.canPublishFromCatalog(challenge)) {
+      return;
+    }
+    this.publishCandidate.set(challenge);
+  }
+
+  /** Runs the publication the teacher just confirmed. */
+  confirmPublish(): void {
+    const challenge = this.publishCandidate();
+    this.dismissPublish();
+    if (challenge) {
+      this.publishChallenge(challenge);
+    }
+  }
+
+  /** Drops the pending publication without touching the draft. */
+  dismissPublish(): void {
+    this.publishCandidate.set(null);
+  }
+
+  private canPublishFromCatalog(challenge: Challenge): boolean {
+    return (
+      !this.publishingChallengeId() &&
+      challenge.status === 'DRAFT' &&
+      canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
+    );
+  }
+
+  /**
+   * Publishes a draft from the catalog using the same Motor transition as the detail page.
+   * The template reaches it only through `requestPublish` and its confirmation.
+   */
   publishChallenge(challenge: Challenge): void {
-    if (
-      this.publishingChallengeId() ||
-      challenge.status !== 'DRAFT' ||
-      !canManageChallenge(challenge, this.currentUserId(), this.isAdmin())
-    ) {
+    if (!this.canPublishFromCatalog(challenge)) {
       return;
     }
 
@@ -705,15 +820,44 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/practical/edit', challenge.id]);
   }
 
+  /** Opens the archive confirmation; it never opens while another archive is running. */
   openDelete(challenge: Challenge): void {
+    if (this.archivingChallengeId()) {
+      return;
+    }
     this.selectedDeleteChallenge.set(challenge);
     this.isDeleteModalOpen.set(true);
+  }
+
+  /** The teacher confirmed the archive: the dialog closed and the request started. */
+  onArchiveStarted(): void {
+    this.archivingChallengeId.set(this.selectedDeleteChallenge()?.id ?? null);
+    this.archiveFeedback.set(null);
+  }
+
+  /** The teacher cancelled the archive confirmation. */
+  onArchiveCancelled(): void {
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
+  }
+
+  /** The archive request failed: announce why and keep the challenge as it was. */
+  onArchiveFailed(message: string): void {
+    this.archiveFeedback.set({ tone: 'danger', message });
+    this.archivingChallengeId.set(null);
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
+  }
+
+  openStudentAttempts(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id, 'attempts']);
   }
 
   /** Challenges returned by Motor that match the title query. */
   private readonly matchingChallenges = computed<Challenge[]>(() => {
     if (this.itemsResource.error()) return [];
-    const challenges = this.itemsResource.value()?.content ?? [];
+    const response = this.itemsResource.value() ?? this.snapshot();
+    const challenges = response?.content ?? [];
     const search = normalizeChallengeTitle(this.appliedSearch());
     return search
       ? challenges.filter(challenge => normalizeChallengeTitle(challenge.title).includes(search))
@@ -723,17 +867,28 @@ export class ChallengeListPageComponent {
   readonly currentChallenges = computed<Challenge[]>(() => {
     const challenges = this.matchingChallenges();
     if (!this.appliedSearch()) return challenges;
-    const { page, size } = this.activeFilters();
+    const page = this.page();
+    const size = this.activeFilters().size;
     return challenges.slice(page * size, (page + 1) * size);
+  });
+
+  /** Active page size, matching the active server request or local search view. */
+  readonly pageSize = computed(() => {
+    const response = this.itemsResource.value() ?? this.snapshot();
+    return this.appliedSearch()
+      ? this.activeFilters().size
+      : (response?.size ?? this.activeFilters().size);
   });
 
   /** Server pagination normally; local result pagination while title search is active. */
   readonly paginationInfo = computed(() => {
-    const response = this.itemsResource.error() ? undefined : this.itemsResource.value();
+    const response = this.itemsResource.error()
+      ? undefined
+      : (this.itemsResource.value() ?? this.snapshot());
     if (this.appliedSearch()) {
       const totalElements = this.matchingChallenges().length;
       return {
-        page: this.activeFilters().page,
+        page: this.page(),
         totalElements,
         totalPages: Math.ceil(totalElements / this.activeFilters().size),
       };
@@ -751,9 +906,7 @@ export class ChallengeListPageComponent {
   /** Range behind the pager for either server pages or locally filtered titles. */
   readonly resultSummary = computed(() => {
     const info = this.paginationInfo();
-    const size = this.appliedSearch()
-      ? this.activeFilters().size
-      : (this.itemsResource.value()?.size ?? this.activeFilters().size);
+    const size = this.pageSize();
     const count = this.currentChallenges().length;
     return { from: info.page * size + 1, to: info.page * size + count, total: info.totalElements };
   });
@@ -768,7 +921,33 @@ export class ChallengeListPageComponent {
     this.runSharing(item, () => this.marketplace.publish(item.id), 'teacherCatalog.sharing.shared');
   }
 
-  /** Withdraws a challenge from the professors' marketplace. */
+  /**
+   * Asks for confirmation before withdrawing a challenge from the marketplace,
+   * since other professors stop finding it there. Never opens while a request runs.
+   */
+  requestUnshare(item: Challenge): void {
+    if (this.sharingBusyId()) return;
+    this.unshareCandidate.set(item);
+  }
+
+  /** Runs the withdrawal the teacher just confirmed. */
+  confirmUnshare(): void {
+    const item = this.unshareCandidate();
+    this.dismissUnshare();
+    if (item) {
+      this.onUnshare(item);
+    }
+  }
+
+  /** Drops the pending withdrawal; the challenge stays shared. */
+  dismissUnshare(): void {
+    this.unshareCandidate.set(null);
+  }
+
+  /**
+   * Withdraws a challenge from the professors' marketplace.
+   * The template reaches it only through `requestUnshare` and its confirmation.
+   */
   onUnshare(item: Challenge): void {
     this.runSharing(
       item,
@@ -805,19 +984,22 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges/new']);
   }
 
-  /** Opens the theoretical challenges area (quizzes, question bank, AI generator). */
-  openTheoreticalPage(): void {
-    void this.router.navigate(['/challenges/theoretical']);
-  }
-
   /** Opens the professors' shared challenge marketplace (G09-HU46). */
   openMarketplacePage(): void {
     void this.router.navigate(['/challenges/marketplace']);
   }
 
-  /** Reloads the catalog after deleting or archiving a challenge. */
+  /** Announces the archived challenge and reloads the catalog. */
   onChallengeDeleted(): void {
-    if (this.selectedChallenge()?.id === this.selectedDeleteChallenge()?.id) {
+    const archived = this.selectedDeleteChallenge();
+    if (archived) {
+      this.archiveFeedback.set({
+        tone: 'success',
+        message: this.i18n.t('challengeForm.delete.success', { title: archived.title }),
+      });
+    }
+    this.archivingChallengeId.set(null);
+    if (this.selectedChallenge()?.id === archived?.id) {
       this.closeDrawer();
     }
     this.isDeleteModalOpen.set(false);
@@ -827,12 +1009,12 @@ export class ChallengeListPageComponent {
     const archivedChallengeLeavesCurrentTab =
       filters.status === 'DRAFT' || filters.status === 'PUBLISHED';
     const shouldStepBack =
-      archivedChallengeLeavesCurrentTab &&
-      this.currentChallenges().length === 1 &&
-      filters.page > 0;
+      archivedChallengeLeavesCurrentTab && this.currentChallenges().length === 1 && this.page() > 0;
 
     if (shouldStepBack) {
-      this.activeFilters.update(current => ({ ...current, page: current.page - 1 }));
+      const prev = this.page() - 1;
+      this.page.set(prev);
+      this.activeFilters.update(current => ({ ...current, page: prev }));
       return;
     }
 

@@ -6,6 +6,10 @@ import {
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
   formatAuditTimestamp,
+  isUuid,
+  personIdsOf,
+  personLabel,
+  resourceOf,
   toAuditExportRow,
 } from './audit-entry.view';
 
@@ -29,6 +33,7 @@ describe('toAuditExportRow', () => {
     expect(row).toEqual({
       occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
       actor: 'usr-admin-1',
+      actorId: 'usr-admin-1',
       role: 'ADMIN',
       action: 'PARAMETER_CHANGED',
       resource: 'PAR-13',
@@ -59,6 +64,106 @@ describe('toAuditExportRow', () => {
   });
 });
 
+const ACTOR_UUID = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+
+describe('isUuid', () => {
+  it('isUuid_uuidInAnyCase_isTrue', () => {
+    expect(isUuid(ACTOR_UUID)).toBe(true);
+    expect(isUuid(ACTOR_UUID.toUpperCase())).toBe(true);
+  });
+
+  it('isUuid_otherValues_isFalse', () => {
+    expect(isUuid('PAR-13')).toBe(false);
+    expect(isUuid('usr-admin-1')).toBe(false);
+    expect(isUuid(null)).toBe(false);
+    expect(isUuid(undefined)).toBe(false);
+  });
+});
+
+describe('personLabel', () => {
+  const names = new Map([[ACTOR_UUID, 'Ana Pérez']]);
+
+  it('personLabel_resolvedUuid_returnsTheName', () => {
+    expect(
+      personLabel(ACTOR_UUID, names, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('Ana Pérez');
+  });
+
+  it('personLabel_unresolvedUuid_neverReturnsTheUuid', () => {
+    const other = '11111111-2222-4333-8444-555555555555';
+
+    expect(personLabel(other, names, { unnamed: 'Usuario sin nombre', resolving: false })).toBe(
+      'Usuario sin nombre',
+    );
+    expect(personLabel(other, names, { unnamed: 'Usuario sin nombre', resolving: true })).toBe('…');
+  });
+
+  it('personLabel_blankName_fallsBackInsteadOfShowingAnEmptyCell', () => {
+    const blank = new Map([[ACTOR_UUID, '   ']]);
+
+    expect(
+      personLabel(ACTOR_UUID, blank, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('Usuario sin nombre');
+  });
+
+  it('personLabel_codeThatIsNotAUuid_isKeptAsItCame', () => {
+    expect(
+      personLabel('usr-admin-1', names, { unnamed: 'Usuario sin nombre', resolving: false }),
+    ).toBe('usr-admin-1');
+  });
+
+  it('personLabel_missing_isThePlaceholder', () => {
+    expect(personLabel(null, names, { unnamed: 'Usuario sin nombre', resolving: false })).toBe(
+      MISSING_VALUE,
+    );
+  });
+});
+
+describe('personIdsOf', () => {
+  it('personIdsOf_entries_collectsActorUuidsAndUuidResourcesOnce', () => {
+    const entries: AuditEntry[] = [
+      { ...entry, actorId: ACTOR_UUID, payload: { resource: 'PAR-13' } },
+      {
+        ...entry,
+        eventId: 'evt-2',
+        actorId: ACTOR_UUID,
+        payload: { targetKey: '22222222-2222-4222-8222-222222222222' },
+      },
+      { ...entry, eventId: 'evt-3', actorId: 'usr-admin-1' },
+    ];
+
+    expect(personIdsOf(entries)).toEqual([ACTOR_UUID, '22222222-2222-4222-8222-222222222222']);
+  });
+});
+
+describe('resourceOf', () => {
+  it('resourceOf_parameterChange_usesTheParamKey', () => {
+    expect(resourceOf({ ...entry, payload: { paramKey: 'PAR-01', newValue: '5' } })).toBe('PAR-01');
+  });
+});
+
+describe('toAuditExportRow with names', () => {
+  it('toAuditExportRow_uuidActor_namesThemAndKeepsTheIdInItsOwnColumn', () => {
+    const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
+      names: new Map([[ACTOR_UUID, 'Ana Pérez']]),
+      unnamed: 'Usuario sin nombre',
+    });
+
+    expect(row.actor).toBe('Ana Pérez');
+    expect(row.actorId).toBe(ACTOR_UUID);
+  });
+
+  it('toAuditExportRow_unresolvedUuidActor_isUnnamedInTheActorColumn', () => {
+    const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
+      names: new Map(),
+      unnamed: 'Usuario sin nombre',
+    });
+
+    expect(row.actor).toBe('Usuario sin nombre');
+    expect(row.actorId).toBe(ACTOR_UUID);
+  });
+});
+
 describe('formatAuditTimestamp', () => {
   it('formatAuditTimestamp_unparseableValue_returnsItAsIs', () => {
     // GIVEN / WHEN
@@ -78,6 +183,7 @@ describe('AUDIT_CSV_COLUMNS', () => {
     expect(headers).toEqual([
       'Fecha',
       'Actor',
+      'Id del actor',
       'Rol',
       'Acción',
       'Recurso',

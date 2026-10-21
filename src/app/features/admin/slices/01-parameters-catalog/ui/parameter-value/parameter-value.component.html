@@ -23,9 +23,8 @@
       }
     </dl>
   } @else if (current.kind === 'raw') {
-    <details class="value-raw">
-      <summary>Ver JSON</summary>
+    <generic-disclosure class="value-raw" flush [title]="'Ver JSON'">
       <pre>{{ current.json }}</pre>
-    </details>
+    </generic-disclosure>
   }
 }

@@ -19,45 +19,31 @@
     }
   </header>
 
-  <generic-card padding="md">
-    <app-teacher-panel-course-form
-      [courseId]="course()"
-      [courses]="courseOptions()"
-      (courseSelected)="onCourseSelected($event)"
-    />
-  </generic-card>
+  <!-- The course is picked in the page, not in a card of its own: it is one field. -->
+  <app-teacher-panel-course-form
+    [courseId]="course()"
+    (courseSelected)="onCourseSelected($event)"
+  />
 
   @if (courseHeading(); as heading) {
-    <!-- The course by its name, not the UUID an ADMIN typed; the UUID only when no name could be
-         read, as code so it is not taken for a name. -->
+    <!-- The course by its name; when no name could be read it says so, never the identifier. -->
     <div class="course-heading">
-      <generic-title [level]="3">
-        @if (heading.hasName) {
-          {{ heading.name }}
-        } @else {
-          Curso
-          <code class="course-id">{{ heading.name }}</code>
-        }
-      </generic-title>
+      <generic-title [level]="3">{{ heading.name }}</generic-title>
       <p class="course-detail">{{ heading.detail }}</p>
     </div>
   }
 
   @if (!course()) {
     <generic-empty-state
-      title="Elegí un curso"
-      [description]="
-        courseOptions().length > 0
-          ? 'Elegí un curso de la lista o indicá su identificador para ver el panel de sus alumnos.'
-          : 'Indicá el identificador del curso para ver el panel de sus alumnos.'
-      "
+      [title]="'Elegí un curso'"
+      description="Elegí un curso de la lista para ver el panel de sus alumnos."
     />
   } @else if (panelResource.isLoading() && !panel()) {
     <generic-spinner label="Cargando el panel del curso..." />
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="danger" title="">
+    <generic-callout tone="danger" [title]="''">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -72,7 +58,7 @@
       <generic-callout
         class="refresh-note"
         tone="warning"
-        title="No se pudo actualizar el panel"
+        [title]="'No se pudo actualizar el panel'"
         [live]="false"
       >
         <p>Se muestran los últimos datos.</p>
@@ -91,7 +77,7 @@
     />
 
     @if (directoryUnavailable()) {
-      <generic-callout class="names-warning" tone="warning" title="Alumnos sin nombre">
+      <generic-callout class="names-warning" tone="warning" [title]="'Alumnos sin nombre'">
         <p>
           No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su
           identificador.
@@ -102,7 +88,7 @@
 
     @if (data.students.length === 0) {
       <generic-empty-state
-        title="Sin alumnos con datos"
+        [title]="'Sin alumnos con datos'"
         description="Todavía no hay alumnos con actividad registrada en este curso."
       />
     } @else {
@@ -122,13 +108,13 @@
             (valueChange)="search.set($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Riesgo"
+            label="Riesgo"
             [options]="filterItems()"
             [selected]="filter()"
             (chosen)="onRiskFilterChange($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Evolución"
+            label="Evolución"
             [options]="trendItems()"
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"
@@ -146,7 +132,7 @@
       @if (rows().length === 0) {
         @if (searching()) {
           <generic-empty-state
-            title="Ningún alumno coincide con la búsqueda"
+            [title]="'Ningún alumno coincide con la búsqueda'"
             [description]="
               searchPending()
                 ? 'Todavía se están cargando los nombres de los alumnos.'
@@ -155,7 +141,7 @@
           />
         } @else {
           <generic-empty-state
-            title="Ningún alumno con esos filtros"
+            [title]="'Ningún alumno con esos filtros'"
             description="Elegí otras opciones o volvé a ver a todos los alumnos."
           />
         }
@@ -166,13 +152,26 @@
           [actions]="actions"
           [pageSize]="pageSize"
           [searchable]="false"
+          [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
         />
       }
     }
   }
 
-  <app-teacher-panel-student-detail [row]="selectedRow()" (closed)="closeDetail()" />
+  <app-teacher-panel-student-detail
+    [row]="selectedRow()"
+    (closed)="closeDetail()"
+    (remind)="openRemindModal($event)"
+  />
+
+  <app-manual-notice-modal
+    [open]="remindModalOpen()"
+    [studentName]="remindStudent()?.name ?? ''"
+    [sending]="remindSending()"
+    (closed)="closeRemindModal()"
+    (confirmed)="confirmRemindNotice($event)"
+  />
 
   <p class="visually-hidden" aria-live="polite">{{ status() }}</p>
 </section>

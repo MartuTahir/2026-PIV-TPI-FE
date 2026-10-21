@@ -36,13 +36,26 @@ describe('own attempt actions and status', () => {
   });
 
   it('does not offer unsupported result routes or a premature review', () => {
-    expect(myAttemptAction({ ...ownAttempt, type: 'PRACTICAL' })).toBeNull();
+    expect(
+      myAttemptAction({
+        ...ownAttempt,
+        type: 'PRACTICAL',
+        detail: { ...ownAttempt.detail, status: 'SUBMITTED' },
+      }),
+    ).toBeNull();
     expect(
       myAttemptAction({
         ...ownAttempt,
         detail: { ...ownAttempt.detail, status: 'PENDING_MANUAL' },
       }),
     ).toBeNull();
+  });
+
+  it('offers the practical review with the challenge id only for a corrected practical attempt', () => {
+    const action = myAttemptAction({ ...ownAttempt, type: 'PRACTICAL' });
+    expect(action?.url).toBe('/attempts/attempt-1/review');
+    expect(action?.queryParams).toEqual({ challengeId: 'challenge-1' });
+    expect(action?.key).toBe('myAttempts.reviewPractical');
   });
 
   it('uses the engine closure reasons consistently with tracking', () => {

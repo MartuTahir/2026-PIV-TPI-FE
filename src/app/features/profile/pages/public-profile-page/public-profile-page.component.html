@@ -1,26 +1,34 @@
 <div class="page">
-  @if (profile() === undefined) {
-    <div class="loading">
-      <generic-spinner size="md" [label]="'profile.loading' | t" />
-    </div>
-  } @else if (profile(); as p) {
+  <generic-page-loading [loading]="profile() === undefined" [title]="'profile.loading' | t" />
+
+  @if (profile(); as p) {
     <div class="profile-layout">
       <generic-breadcrumb
         [showHome]="true"
         [homeLabel]="'navbar.items.dashboard' | t"
-        navLabel="Miga de pan"
+        [navLabel]="'profile.breadcrumb' | t"
         [items]="breadcrumb()"
         (homeClick)="goHome()"
         (itemClick)="onBreadcrumbClick($event)"
       />
 
       <generic-card padding="none">
+        <div
+          class="profile-banner"
+          [class.fallback]="!p.bannerUrl || bannerError()"
+          aria-hidden="true"
+        >
+          @if (p.bannerUrl && !bannerError()) {
+            <img [src]="p.bannerUrl" alt="" (error)="bannerError.set(true)" />
+          }
+        </div>
+
         <section class="identity" aria-labelledby="profile-name">
           <div class="photo-col">
             <generic-avatar
               [name]="fullName()"
               [src]="avatarError() ? undefined : (p.avatarUrl ?? undefined)"
-              size="xl"
+              size="2xl"
             />
           </div>
 
@@ -131,9 +139,10 @@
         </div>
       }
     </div>
-  } @else {
-    <generic-card padding="md" class="error-card">
-      <p>No encontramos este perfil.</p>
-    </generic-card>
+  } @else if (profile() === null) {
+    <generic-empty-state
+      [title]="'profile.error.notFoundTitle' | t"
+      [description]="'profile.error.notFoundDescription' | t"
+    />
   }
 </div>

@@ -4,6 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import {
@@ -98,7 +100,10 @@ describe('IngestionMonitorPageComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [IngestionMonitorPageComponent],
-      providers: [{ provide: IngestionMonitorService, useValue: serviceStub }],
+      providers: [
+        { provide: IngestionMonitorService, useValue: serviceStub },
+        provideSpanishI18n(),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
     fixture.detectChanges();
@@ -138,12 +143,18 @@ describe('IngestionMonitorPageComponent', () => {
     await createFixture({ value: [stats] }, { value: [event] });
 
     // WHEN
-    element().querySelector<HTMLButtonElement>('.source-card')?.click();
+    element().querySelector<HTMLButtonElement>('.source-open')?.click();
     fixture.detectChanges();
 
     // THEN
     expect(capturedSourceTeam?.()).toBe('T03');
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-events-table thead')?.textContent).toContain(
+      'Evento',
+    );
+    expect(element().querySelector('app-ingestion-events-table thead')?.textContent).toContain(
+      'Fecha de Registro',
+    );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
     expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
 
@@ -167,12 +178,39 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('.view-head')?.textContent).toContain('Al día');
   });
 
+  it('detail_header_showsTheSameHealthLightAsTheCardWithItsRule', async () => {
+    // GIVEN
+    const degraded: SourceIngestionStats = {
+      ...stats,
+      eventsLastHour: 8,
+      errorRatio: 0.2,
+      healthStatus: 'DEGRADED',
+    };
+    await createFixture({ value: [degraded] }, { value: [event] });
+    const cardLight = element()
+      .querySelector('.source-card app-source-health-badge')
+      ?.textContent?.trim();
+
+    // WHEN
+    openSource();
+    const trigger = element().querySelector('.view-head app-source-health-badge button');
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(cardLight).toBe('Con errores');
+    expect(trigger?.textContent?.trim()).toBe(cardLight);
+    expect(element().querySelector('.view-head [role="tooltip"]')?.textContent).toBe(
+      'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
+    );
+  });
+
   it('overview_freshnessLoading_showsASpinner', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true }, { value: [] });
 
     // THEN
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
   });
 
@@ -191,7 +229,7 @@ describe('IngestionMonitorPageComponent', () => {
 
     // THEN
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('bothViews_dataLoaded_haveNoManualRefreshButton', async () => {
@@ -236,7 +274,7 @@ describe('IngestionMonitorPageComponent', () => {
 
     // THEN
     expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('eventsReloadFails_afterGoodData_keepsTheTableWithANoticeAndRetry', async () => {
@@ -277,7 +315,7 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN: T03 events are not shown as if they were T02's
     expect(fixture.componentInstance.events()).toEqual([]);
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
   });
 
   it('sourceOpened_midPeriod_restartsTheReloadPaceInsteadOfReloadingAgain', async () => {
@@ -460,7 +498,7 @@ describe('IngestionMonitorPageComponent', () => {
     openSource();
 
     // THEN
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
   });
 

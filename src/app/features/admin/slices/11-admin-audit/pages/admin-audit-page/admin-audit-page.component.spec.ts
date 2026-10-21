@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
@@ -21,6 +22,7 @@ import { AdminAuditService } from '../../data-access/admin-audit.service';
 import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
 import {
   AdminAuditPageComponent,
+  EXPORT_NAMES_TIMEOUT_MS,
   TRUNCATED_EXPORT_NOTICE,
   auditExportFileName,
 } from './admin-audit-page.component';
@@ -85,7 +87,22 @@ describe('AdminAuditPageComponent', () => {
     exportToCsv: ReturnType<typeof vi.fn>;
   };
 
+  let lookupStub: {
+    users: ReturnType<typeof signal<ReadonlyMap<string, UserLookup>>>;
+    unknown: ReturnType<typeof signal<ReadonlySet<string>>>;
+    failed: ReturnType<typeof signal<ReadonlySet<string>>>;
+    pending: ReturnType<typeof signal<boolean>>;
+    request: ReturnType<typeof vi.fn>;
+  };
+
   async function createFixture(state: FakeResourceState<AuditPage>): Promise<void> {
+    lookupStub = {
+      users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
+      unknown: signal<ReadonlySet<string>>(new Set()),
+      failed: signal<ReadonlySet<string>>(new Set()),
+      pending: signal(false),
+      request: vi.fn(),
+    };
     resource = stubResource(state);
     exportFilters = [];
     exportResult = of({ entries: [entry], truncated: false });
@@ -107,7 +124,12 @@ describe('AdminAuditPageComponent', () => {
         { provide: ExportService, useValue: exportService },
         provideSpanishI18n(),
       ],
-    }).compileComponents();
+    })
+      // The lookup is provided by the page itself: swap it for a stub that records the ids asked.
+      .overrideComponent(AdminAuditPageComponent, {
+        set: { providers: [{ provide: UserLookupService, useValue: lookupStub }] },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(AdminAuditPageComponent);
     fixture.detectChanges();
   }
@@ -149,6 +171,124 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
     expect(element().textContent).toContain('Mostrando 1–1 de 1');
+  });
+
+  describe('names instead of ids', () => {
+    const ACTOR_UUID = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+    const uuidEntry: AuditEntry = { ...entry, actorId: ACTOR_UUID };
+
+    it('page_entriesWithAccountIds_asksForTheirNames', async () => {
+      await createFixture({ value: { items: [uuidEntry, entry], total: 2, nextOffset: null } });
+
+      expect(lookupStub.request).toHaveBeenCalledWith([ACTOR_UUID]);
+    });
+
+    it('page_nameRead_theTableShowsItInsteadOfTheUuid', async () => {
+      await createFixture({ value: { items: [uuidEntry], total: 1, nextOffset: null } });
+
+      lookupStub.users.set(
+        new Map([
+          [ACTOR_UUID, { id: ACTOR_UUID, firstNames: 'Ana', lastNames: 'Pérez', email: null }],
+        ]),
+      );
+      fixture.detectChanges();
+
+      const text = element().textContent ?? '';
+      expect(text).toContain('Ana Pérez');
+      expect(text).not.toContain(ACTOR_UUID);
+    });
+
+    it('exportHistory_csv_namesTheActorAndKeepsTheIdInItsColumn', async () => {
+      await createFixture({ value: { items: [uuidEntry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [uuidEntry], truncated: false });
+      lookupStub.users.set(
+        new Map([
+          [ACTOR_UUID, { id: ACTOR_UUID, firstNames: 'Ana', lastNames: 'Pérez', email: null }],
+        ]),
+      );
+
+      fixture.componentInstance.exportHistory('csv');
+
+      const rows = exportService.exportToCsv.mock.calls[0][0] as {
+        actor: string;
+        actorId: string;
+      }[];
+      expect(rows[0].actor).toBe('Ana Pérez');
+      expect(rows[0].actorId).toBe(ACTOR_UUID);
+    });
+  });
+
+  describe('names of the accounts in an export', () => {
+    const OTHER = '33333333-3333-4333-8333-333333333333';
+    const otherEntry: AuditEntry = { ...entry, eventId: 'evt-other', actorId: OTHER };
+    const person = { id: OTHER, firstNames: 'Beto', lastNames: 'Gómez', email: null };
+
+    function csvRows(): { actor: string; actorId: string }[] {
+      return exportService.exportToCsv.mock.calls[0][0] as { actor: string; actorId: string }[];
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('exportHistory_csv_asksForTheNamesOfEveryAccountOfTheExportNotJustThePage', async () => {
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [otherEntry], truncated: false });
+
+      fixture.componentInstance.exportHistory('csv');
+
+      expect(lookupStub.request).toHaveBeenCalledWith([OTHER]);
+    });
+
+    it('exportHistory_csv_waitsUntilThoseNamesArriveAndThenNamesThem', async () => {
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [otherEntry], truncated: false });
+
+      fixture.componentInstance.exportHistory('csv');
+      expect(exportService.exportToCsv).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.exporting()).toBe(true);
+
+      lookupStub.users.set(new Map([[OTHER, person]]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(csvRows()[0].actor).toBe('Beto Gómez');
+      expect(csvRows()[0].actorId).toBe(OTHER);
+      expect(fixture.componentInstance.exporting()).toBe(false);
+    });
+
+    it('exportHistory_csv_anAccountUsersServiceDoesNotKnow_doesNotHoldTheExportBack', async () => {
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [otherEntry], truncated: false });
+
+      fixture.componentInstance.exportHistory('csv');
+      lookupStub.unknown.set(new Set([OTHER]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(csvRows()[0].actor).toBe('Usuario sin nombre');
+      expect(csvRows()[0].actorId).toBe(OTHER);
+    });
+
+    it('exportHistory_csv_namesTakingTooLong_goOnWithTheOnesItHas', async () => {
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [otherEntry], truncated: false });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+
+      fixture.componentInstance.exportHistory('csv');
+      vi.advanceTimersByTime(EXPORT_NAMES_TIMEOUT_MS);
+
+      expect(csvRows()[0].actor).toBe('Usuario sin nombre');
+      expect(fixture.componentInstance.exporting()).toBe(false);
+    });
+
+    it('exportHistory_json_doesNotWaitForNames', async () => {
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      exportResult = of({ entries: [otherEntry], truncated: false });
+
+      fixture.componentInstance.exportHistory('json');
+
+      expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
+      expect(lookupStub.request).not.toHaveBeenCalledWith([OTHER]);
+    });
   });
 
   it('init_nullItemsAndTotal_defaultsToEmptyListWithoutRange', async () => {

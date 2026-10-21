@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
+import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
+import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
+import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 
 /**
@@ -50,6 +55,7 @@ describe('EvidencePanelPageComponent', () => {
   };
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
+  let snapshot: EvidenceTimelineSnapshotStub;
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -57,12 +63,46 @@ describe('EvidencePanelPageComponent', () => {
     vi.clearAllMocks();
     serviceStub.summaryValue = undefined;
     serviceStub.summaryError = undefined;
+    snapshot = new EvidenceTimelineSnapshotStub();
+    TestBed.overrideComponent(EvidencePanelPageComponent, {
+      set: { providers: [{ provide: EvidenceTimelineSnapshot, useValue: snapshot }] },
+    });
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
-      providers: [{ provide: EvidencePanelService, useValue: serviceStub }, provideSpanishI18n()],
+      providers: [
+        { provide: EvidencePanelService, useValue: serviceStub },
+        provideSpanishI18n(),
+        provideRouter(
+          [
+            {
+              path: 'challenges/practical/attempts/:intentoId/evidence',
+              component: EvidencePanelPageComponent,
+            },
+          ],
+          withComponentInputBinding(),
+        ),
+        { provide: EVIDENCE_TELEMETRY_CONFIG, useValue: { enabled: false } },
+      ],
     });
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     fixture.componentRef.setInput('intentoId', 'intento-1');
+  });
+
+  it('opens the selected attempt outside the course layout and restores the same student on return', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl(
+      '/challenges/practical/attempts/intento-2/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+      EvidencePanelPageComponent,
+    );
+    expect(page.intentoId()).toBe('intento-2');
+    expect(serviceStub.select).toHaveBeenCalledWith('intento-2');
+    expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
+      '/courses/course-1/grades?studentId=student-1&challengeId=challenge-1',
+    );
+    const back = harness.routeNativeElement?.querySelector('a.evidence-back');
+    expect(back?.textContent?.trim()).toBe('Volver al desglose del alumno');
+    expect(back?.querySelector('generic-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(back?.classList.contains('tpi-btn-ghost')).toBe(true);
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {
@@ -72,8 +112,9 @@ describe('EvidencePanelPageComponent', () => {
 
     // Regression for the deadlock: the state is ready and a page was requested
     // without any timeline item existing beforehand.
-    expect(serviceStub.setTimelineQuery).toHaveBeenCalledTimes(1);
-    expect(nativeText()).toContain('Estado de la cadena');
+    expect(snapshot.select).toHaveBeenCalledWith('intento-1');
+    expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
+    expect(nativeText()).toContain('Cadena continua');
   });
 
   it('does not loop when the attempt is ready but has no events', () => {
@@ -82,7 +123,10 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
 
     // A ready attempt whose first page is empty must request exactly one page.
-    expect(serviceStub.setTimelineQuery).toHaveBeenCalledTimes(1);
+    const calls = snapshot.select.mock.calls.length;
+    fixture.detectChanges();
+    expect(snapshot.select).toHaveBeenCalledTimes(calls);
+    expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
   });
 
   it('shows the forbidden state for an ApiError carrying access-denied', () => {
@@ -129,5 +173,47 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
 
     expect(nativeText()).toContain('Sin evidencia');
+  });
+
+  it('offers recovery for an unexpected summary error and reloads without stale timeline items', () => {
+    serviceStub.summaryError = { status: 500 };
+    fixture.detectChanges();
+    expect(nativeText()).toContain('Reintentar');
+    const retry = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'generic-button button',
+    );
+    expect(retry).not.toBeNull();
+    retry!.click();
+    expect(serviceStub.reload).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.items()).toEqual([]);
+  });
+
+  it('does not request pages or detail when the route has no attempt', () => {
+    fixture.componentRef.setInput('intentoId', undefined);
+    fixture.detectChanges();
+    fixture.componentInstance.loadNextPage();
+    fixture.componentInstance.onDetailRequested({
+      eventId: 'evt-1',
+    } as import('../../evidence-panel.models').TimelineItem);
+    expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
+    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+  });
+
+  it('locates telemetry references without eager payload reads, clearing filters for a fresh search', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onTelemetryReference('../invalid');
+    expect(component.highlightEventId()).toBeNull();
+    component.typeFilter.set('FILE_CHANGED');
+    component.confidenceFilter.set('ATTESTED');
+    const eventId = '11111111-1111-4111-8111-111111111111';
+    component.onTelemetryReference(eventId);
+    expect(component.highlightEventId()).toBe(eventId);
+    expect(component.typeFilter()).toBeNull();
+    expect(component.confidenceFilter()).toBeNull();
+    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+    component.onTelemetryReference(eventId);
+    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
   });
 });

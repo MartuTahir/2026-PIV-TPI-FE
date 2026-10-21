@@ -1,5 +1,10 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { expect, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { AlertThreshold } from '../../data-access/alerts.models';
 import { AlertThresholdModalComponent } from './alert-threshold-modal.component';
 
@@ -10,10 +15,116 @@ describe('AlertThresholdModalComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AlertThresholdModalComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AlertThresholdModalComponent);
     component = fixture.componentInstance;
+  });
+
+  describe('drawer', () => {
+    const threshold: AlertThreshold = {
+      id: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: null,
+      minValue: 10,
+      maxValue: 80,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    };
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    function open(initial: AlertThreshold | null): void {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', initial);
+      fixture.detectChanges();
+    }
+
+    it('editing_opensTheFormInsideADrawer', () => {
+      open(threshold);
+
+      expect(root().querySelector('generic-drawer')).not.toBeNull();
+      expect(root().querySelector('app-side-panel')).toBeNull();
+      expect(root().textContent).toContain('Editar umbral de alerta');
+    });
+
+    it('creating_usesTheSameDrawerWithItsOwnTitle', () => {
+      open(null);
+
+      expect(root().querySelector('generic-drawer')).not.toBeNull();
+      expect(root().textContent).toContain('Nuevo umbral de alerta');
+    });
+
+    it('closed_nothingIsRendered', () => {
+      fixture.componentRef.setInput('isOpen', false);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-drawer')).toBeNull();
+    });
+
+    it('cancel_inTheFooter_closesIt', () => {
+      open(threshold);
+      const closed = vi.fn();
+      component.modalClosed.subscribe(closed);
+
+      const cancel = Array.from(root().querySelectorAll('[footer] button')).find(
+        button => button.textContent?.trim() === 'Cancelar',
+      ) as HTMLButtonElement;
+      cancel.click();
+
+      expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('submit_whileSaving_doesNotEmitASecondSave', () => {
+      open(threshold);
+      fixture.componentRef.setInput('isSaving', true);
+      fixture.detectChanges();
+      const saved = vi.fn();
+      component.save.subscribe(saved);
+
+      root()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(saved).not.toHaveBeenCalled();
+    });
+
+    it('saveError_isShownInsideTheDrawer', () => {
+      open(threshold);
+      fixture.componentRef.setInput('saveError', 'Ya existe un umbral configurado.');
+      fixture.detectChanges();
+
+      const callout = root().querySelector('generic-drawer generic-callout');
+      expect(callout?.textContent).toContain('Ya existe un umbral configurado.');
+    });
+
+    it('saveError_none_showsNoCallout', () => {
+      open(threshold);
+
+      expect(root().querySelector('generic-drawer generic-callout')).toBeNull();
+    });
+
+    it('save_inTheFooter_emitsTheThreshold', () => {
+      open(threshold);
+      const saved = vi.fn();
+      component.save.subscribe(saved);
+
+      const save = Array.from(root().querySelectorAll('[footer] button')).find(
+        button => button.textContent?.trim() === 'Guardar',
+      ) as HTMLButtonElement;
+      save.click();
+
+      expect(saved).toHaveBeenCalledWith(
+        expect.objectContaining({ indicator: 'FAILURE_RATE', minValue: 10, maxValue: 80 }),
+      );
+    });
   });
 
   it('validate_minGreaterThanMax_returnsError', () => {
@@ -105,32 +216,69 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.minError()).toBe('Ingresá un número válido.');
   });
 
-  it('validate_courseIdReservedAll_returnsError', () => {
-    // GIVEN
-    component.courseId.set('all');
-    component.minValue.set(10);
+  describe('course field', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-    // WHEN
-    const error = component.validationError();
+    function open(): void {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.detectChanges();
+    }
 
-    // THEN
-    expect(error).toBe('El ID de curso no puede ser "ALL" (palabra reservada).');
-    expect(component.courseIdError()).toBe(
-      'El ID de curso no puede ser "ALL" (palabra reservada).',
-    );
-  });
+    it('course_isPickedFromTheListOfCourses_notTypedAsAnIdentifier', () => {
+      open();
 
-  it('validate_courseIdExceeds64Characters_returnsError', () => {
-    // GIVEN
-    component.courseId.set('C'.repeat(65));
-    component.minValue.set(10);
+      expect(host().querySelector('app-course-picker')).not.toBeNull();
+      expect(host().querySelector('input[name="courseId"]')).toBeNull();
+    });
 
-    // WHEN
-    const error = component.validationError();
+    it('course_offersTheWholePlatformAsTheDefault', () => {
+      open();
 
-    // THEN
-    expect(error).toBe('El ID de curso no puede superar los 64 caracteres.');
-    expect(component.courseIdError()).toBe('El ID de curso no puede superar los 64 caracteres.');
+      const input = host().querySelector<HTMLInputElement>('app-course-picker input');
+      expect(input?.value).toBe('Toda la plataforma');
+    });
+
+    it('course_pickingOneKeepsItsIdAndShowsTheFormErrors', () => {
+      // WHEN
+      component.onCourseIdChange('c-redes');
+
+      // THEN
+      expect(component.courseId()).toBe('c-redes');
+      expect(component.showErrors()).toBe(true);
+    });
+
+    it('course_pickingTheWholePlatformSavesAGlobalThreshold', () => {
+      // GIVEN
+      let saved: unknown = null;
+      component.save.subscribe(request => (saved = request));
+      component.onCourseIdChange('c-redes');
+      component.onCourseIdChange('');
+      component.minValue.set(5);
+
+      // WHEN
+      component.onSave();
+
+      // THEN
+      expect(saved).toMatchObject({ courseId: null });
+    });
+
+    it('course_cannotBeChangedWhileEditing', () => {
+      fixture.componentRef.setInput('initialThreshold', {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: 'c-redes',
+        minValue: 0,
+        maxValue: 30,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      } satisfies AlertThreshold);
+      open();
+
+      expect(host().querySelector<HTMLInputElement>('app-course-picker input')?.disabled).toBe(
+        true,
+      );
+    });
   });
 
   it('validate_duplicateGlobalThresholdInCreateMode_returnsError', () => {
@@ -179,6 +327,36 @@ describe('AlertThresholdModalComponent', () => {
     ];
     fixture.componentRef.setInput('existingThresholds', existing);
     fixture.componentRef.setInput('initialThreshold', null);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-1', 'Programación IV']]));
+    component.indicator.set('INACTIVITY_DAYS');
+    component.courseId.set('CURS-1');
+    component.minValue.set(7);
+
+    // WHEN
+    const error = component.validationError();
+
+    // THEN: the course is named, never shown by its identifier
+    expect(error).toBe(
+      'Ya existe un umbral para el indicador "Días de inactividad" en el curso "Programación IV".',
+    );
+  });
+
+  it('validate_duplicateCourseThresholdWithAnUnknownName_doesNotShowTheIdentifier', () => {
+    // GIVEN
+    const existing: AlertThreshold[] = [
+      {
+        id: 'th-1',
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-1',
+        minValue: 0,
+        maxValue: 14,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ];
+    fixture.componentRef.setInput('existingThresholds', existing);
+    fixture.componentRef.setInput('initialThreshold', null);
     component.indicator.set('INACTIVITY_DAYS');
     component.courseId.set('CURS-1');
     component.minValue.set(7);
@@ -188,8 +366,9 @@ describe('AlertThresholdModalComponent', () => {
 
     // THEN
     expect(error).toBe(
-      'Ya existe un umbral para el indicador "Días de inactividad" en el curso "CURS-1".',
+      'Ya existe un umbral para el indicador "Días de inactividad" en el curso elegido.',
     );
+    expect(error).not.toContain('CURS-1');
   });
 
   it('validate_sameThresholdInEditMode_isAccepted', () => {
@@ -294,7 +473,7 @@ describe('AlertThresholdModalComponent', () => {
 
     // WHEN
     const submitBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
+      '[footer] generic-button[variant="primary"] button',
     );
 
     // THEN
@@ -319,7 +498,7 @@ describe('AlertThresholdModalComponent', () => {
 
     // WHEN
     const submitBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
+      '[footer] generic-button[variant="primary"] button',
     );
 
     // THEN
@@ -409,6 +588,7 @@ describe('AlertThresholdModalComponent', () => {
     ];
     fixture.componentRef.setInput('existingThresholds', existing);
     fixture.componentRef.setInput('initialThreshold', null);
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
     component.indicator.set('FAILURE_RATE');
     component.courseId.set('curs-2w2');
     component.minValue.set(5);
@@ -416,9 +596,9 @@ describe('AlertThresholdModalComponent', () => {
     // WHEN
     const error = component.duplicateError();
 
-    // THEN
+    // THEN: the course is named by the threshold that already exists, not by what was typed
     expect(error).toBe(
-      'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso "curs-2w2".',
+      'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso "Programación IV".',
     );
   });
 

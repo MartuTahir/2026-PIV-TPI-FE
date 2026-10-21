@@ -120,8 +120,11 @@ const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   ADVANCED: 'nodeWizard.difficulty.ADVANCED',
 };
 
+/** Length of a unit name, as the backend validates it (`GraphValidation`). */
 const NAME_MIN = 3;
 const NAME_MAX = 80;
+/** Shortest node name the backend accepts (`GraphValidation.NODE_NAME_MIN_LENGTH`). */
+const NODE_NAME_MIN = 2;
 
 /**
  * Four-step node creation assistant (HU-01, T-01.5): unit, type, detail and
@@ -189,7 +192,7 @@ const NAME_MAX = 80;
         <div class="pane">
           <h3>{{ 'nodeWizard.sectionQuestion' | t }}</h3>
           @if (sections().length === 0) {
-            <generic-callout tone="gold" [title]="'nodeWizard.noSectionsTitle' | t">
+            <generic-callout tone="warning" [title]="'nodeWizard.noSectionsTitle' | t">
               {{ 'nodeWizard.noSectionsBody' | t }}
             </generic-callout>
           } @else {
@@ -200,6 +203,21 @@ const NAME_MAX = 80;
               [(value)]="sectionId"
               [error]="sectionError()"
             />
+            <!-- Where the node goes: asked with the unit, the student walks it in this order -->
+            @if (sectionId()) {
+              @if (unitNodes().length === 0) {
+                <p class="field-hint">
+                  {{ 'nodeWizard.positionOnly' | t: { unit: sectionName() } }}
+                </p>
+              } @else {
+                <generic-select
+                  [label]="'nodeWizard.position' | t: { unit: sectionName() }"
+                  [hint]="'nodeWizard.positionHint' | t"
+                  [options]="positionOptions()"
+                  [(value)]="position"
+                />
+              }
+            }
           }
           <div class="actions">
             <span class="spacer"></span>
@@ -240,11 +258,14 @@ const NAME_MAX = 80;
             type="number"
             [(value)]="sectionXpValue"
           />
-          <generic-select
-            [label]="'nodeWizard.sectionPosition' | t"
-            [options]="sectionPositionOptions()"
-            [(value)]="sectionPositionValue"
-          />
+          @if (sections().length > 0) {
+            <generic-select
+              [label]="'nodeWizard.sectionPosition' | t"
+              [hint]="'nodeWizard.sectionPositionHint' | t"
+              [options]="sectionPositionOptions()"
+              [(value)]="sectionPositionValue"
+            />
+          }
           <fieldset class="rules-field">
             <legend>{{ 'nodeWizard.sectionRules' | t }}</legend>
             <p class="field-hint">{{ 'nodeWizard.sectionRulesHint' | t }}</p>
@@ -290,7 +311,7 @@ const NAME_MAX = 80;
             [options]="typeOptions()"
             [(value)]="nodeTypeValue"
           />
-          <generic-callout tone="neutral" [title]="TYPE_LABEL[nodeType()] | t">
+          <generic-callout tone="info" [title]="TYPE_LABEL[nodeType()] | t">
             {{ TYPE_DESCRIPTION[nodeType()] | t }}
           </generic-callout>
           <div class="actions">
@@ -298,7 +319,7 @@ const NAME_MAX = 80;
               {{ 'nodeWizard.backSection' | t }}
             </generic-button>
             <span class="spacer"></span>
-            <generic-button variant="cyan" (click)="goToStep('detail')">
+            <generic-button variant="primary" (click)="goToStep('detail')">
               {{ 'nodeWizard.nextDetail' | t }}
             </generic-button>
           </div>
@@ -316,7 +337,7 @@ const NAME_MAX = 80;
             [error]="nameError()"
           />
           <generic-textarea
-            [label]="'nodeWizard.description' | t"
+            [label]="'nodeWizard.descriptionOptional' | t"
             [placeholder]="'nodeWizard.descriptionPlaceholder' | t"
             [rows]="2"
             [(value)]="description"
@@ -342,8 +363,10 @@ const NAME_MAX = 80;
               @default {
                 <generic-select
                   [label]="'entityEditor.material' | t"
+                  [placeholder]="'entityEditor.materialPlaceholder' | t"
                   [options]="materialOptions()"
                   [hint]="materialHint()"
+                  [error]="materialError()"
                   [(value)]="contentId"
                 />
               }
@@ -405,9 +428,14 @@ const NAME_MAX = 80;
               [options]="difficultyOptions()"
               [(value)]="difficultyValue"
             />
-            <generic-callout tone="cyan" [title]="'nodeWizard.rewardTitle' | t">
+            <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
+            <generic-checkbox
+              [label]="'nodeWizard.challengeMandatoryLabel' | t"
+              [description]="'nodeWizard.challengeMandatoryHint' | t"
+              [(checked)]="isMandatory"
+            />
           }
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('type')">
@@ -472,16 +500,19 @@ const NAME_MAX = 80;
                     }}
                   </dd>
                 </div>
+                <div>
+                  <dt>{{ 'nodeWizard.reviewMandatory' | t }}</dt>
+                  <dd>{{ (isMandatory() ? 'nodeWizard.yes' : 'nodeWizard.no') | t }}</dd>
+                </div>
               }
+              <div>
+                <dt>{{ 'nodeWizard.reviewPosition' | t }}</dt>
+                <dd>{{ positionLabel() }}</dd>
+              </div>
             </dl>
           </generic-card>
-          <generic-select
-            [label]="'nodeWizard.position' | t"
-            [options]="positionOptions()"
-            [(value)]="position"
-          />
           @if (!canCreate()) {
-            <generic-callout tone="red" [title]="'nodeWizard.missingTitle' | t">
+            <generic-callout tone="danger" [title]="'nodeWizard.missingTitle' | t">
               {{ 'nodeWizard.missingBody' | t }}
             </generic-callout>
           }
@@ -508,8 +539,8 @@ const NAME_MAX = 80;
     }
     .pane {
       display: grid;
-      gap: 0.75rem;
-      margin-top: 1rem;
+      gap: var(--space-3);
+      margin-top: var(--space-4);
     }
     .pane h3 {
       margin: 0;
@@ -518,22 +549,22 @@ const NAME_MAX = 80;
     .actions {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.25rem;
+      gap: var(--space-2);
+      margin-top: var(--space-1);
     }
     .spacer {
       flex: 1;
     }
     .rules-field {
       display: grid;
-      gap: 0.5rem;
+      gap: var(--space-2);
       margin: 0;
-      padding: 0.75rem;
+      padding: var(--space-3);
       border: 1px solid var(--tpi-border);
       border-radius: var(--tpi-radius-md);
     }
     .rules-field legend {
-      padding: 0 0.25rem;
+      padding: 0 var(--space-1);
       font-size: var(--fs-small);
       font-weight: 600;
     }
@@ -549,7 +580,7 @@ const NAME_MAX = 80;
     }
     .review div {
       display: flex;
-      gap: 0.5rem;
+      gap: var(--space-2);
       font-size: var(--fs-small);
     }
     .review dt {
@@ -698,13 +729,23 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Where the new unit goes in the course: start, after an existing unit, or the end. */
   readonly sectionPositionOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    const units = this.sections();
+    const last = units.at(-1);
+    // "After the last unit" is the end of the course: offered once, as the end
     return [
       { value: '__start', label: this.i18n.t('nodeWizard.sectionPositionStart') },
-      ...this.sections().map(section => ({
+      ...units.slice(0, -1).map(section => ({
         value: section.id,
         label: this.i18n.t('nodeWizard.sectionPositionAfter', { name: section.name }),
       })),
-      { value: '__end', label: this.i18n.t('nodeWizard.sectionPositionEnd') },
+      ...(last
+        ? [
+            {
+              value: '__end',
+              label: this.i18n.t('nodeWizard.sectionPositionEnd', { name: last.name }),
+            },
+          ]
+        : []),
     ];
   });
 
@@ -781,15 +822,42 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Positions the assistant offers: start, after each existing node, or the end of the unit. */
   readonly positionOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const unit = this.sections().find(s => s.id === this.sectionId());
+    const nodes = this.unitNodes();
+    const last = nodes.at(-1);
+    // "After the last node" is the end of the unit: offered once, as the end
     return [
       { value: '__start', label: this.i18n.t('nodeWizard.positionStart') },
-      ...(unit?.activities ?? []).map(node => ({
+      ...nodes.slice(0, -1).map(node => ({
         value: node.id,
         label: this.i18n.t('nodeWizard.positionAfter', { name: node.name }),
       })),
-      { value: '__end', label: this.i18n.t('nodeWizard.positionEnd') },
+      ...(last
+        ? [{ value: '__end', label: this.i18n.t('nodeWizard.positionEnd', { name: last.name }) }]
+        : []),
     ];
+  });
+
+  /** Nodes already in the chosen unit, in the order the student walks them. */
+  readonly unitNodes = computed(
+    () => this.sections().find(s => s.id === this.sectionId())?.activities ?? [],
+  );
+
+  /**
+   * Chosen place inside the unit. A node of another unit (the teacher changed the unit after
+   * choosing) is not a place here: the node goes last.
+   */
+  readonly effectivePosition = computed(() =>
+    this.positionOptions().some(option => option.value === this.position())
+      ? this.position()
+      : '__end',
+  );
+
+  /** The chosen place in words, for the review step. */
+  readonly positionLabel = computed(() => {
+    this.i18n.lang();
+    if (this.unitNodes().length === 0) return this.i18n.t('nodeWizard.positionFirstNode');
+    const position = this.effectivePosition();
+    return this.positionOptions().find(option => option.value === position)?.label ?? '';
   });
 
   readonly sectionError = computed(() => {
@@ -833,10 +901,11 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Options of the material selector: none, the unit's files/links, and a missing linked one. */
   readonly materialOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSelectOption[] = [
-      { value: '', label: this.i18n.t('entityEditor.noMaterial') },
-      ...this.materials().materials.map(m => ({ value: m.contentId, label: m.title })),
-    ];
+    // A reading node always has its material: there is no "no material" option
+    const options: GenericSelectOption[] = this.materials().materials.map(m => ({
+      value: m.contentId,
+      label: m.title,
+    }));
     const current = this.contentId();
     if (current && !options.some(option => option.value === current)) {
       options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
@@ -869,9 +938,21 @@ export class NodeCreationWizardComponent implements OnInit {
     const length = this.name().trim().length;
     if (length === 0) return '';
     this.i18n.lang();
-    if (length < NAME_MIN || length > NAME_MAX)
-      return this.i18n.t('nodeWizard.nameRange', { min: NAME_MIN, max: NAME_MAX });
+    if (length < NODE_NAME_MIN || length > NAME_MAX)
+      return this.i18n.t('nodeWizard.nameRange', { min: NODE_NAME_MIN, max: NAME_MAX });
     return '';
+  });
+
+  /** A reading node needs its material: there are no nodes without content. */
+  readonly hasMaterial = computed(
+    () => this.materials().status === 'ready' && this.contentId() !== '',
+  );
+
+  /** Says the material is missing once the unit's files are listed and none is chosen. */
+  readonly materialError = computed(() => {
+    this.i18n.lang();
+    if (this.materials().materials.length === 0 || this.contentId()) return '';
+    return this.i18n.t('entityEditor.materialRequired');
   });
 
   readonly challengeError = computed(() => {
@@ -933,9 +1014,9 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly canLeaveDetail = computed(
     () =>
-      this.name().trim().length >= NAME_MIN &&
+      this.name().trim().length >= NODE_NAME_MIN &&
       this.name().trim().length <= NAME_MAX &&
-      (!this.isChallenge() || this.challengeId().trim() !== ''),
+      (this.isChallenge() ? this.challengeId().trim() !== '' : this.hasMaterial()),
   );
 
   readonly canCreate = computed(() => this.canLeaveSection() && this.canLeaveDetail());
@@ -995,14 +1076,13 @@ export class NodeCreationWizardComponent implements OnInit {
     const node: NewActivity = {
       name,
       type,
-      isMandatory: theory ? this.isMandatory() : true,
+      isMandatory: this.isMandatory(),
       allowedRetries: 1,
       description,
       difficulty: theory ? undefined : this.difficulty(),
-      contentId:
-        theory && this.materials().status === 'ready' ? this.contentId() || null : undefined,
+      contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
     };
-    this.completed.emit({ sectionId: this.sectionId(), node, position: this.position() });
+    this.completed.emit({ sectionId: this.sectionId(), node, position: this.effectivePosition() });
   }
 }

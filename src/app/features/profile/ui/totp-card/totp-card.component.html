@@ -1,20 +1,31 @@
 <generic-card>
   <div class="stack">
-    <generic-title [level]="2">{{ 'profile.totp.title' | t }}</generic-title>
+    <div class="title-row">
+      <div class="title-group">
+        <h2>{{ 'profile.totp.title' | t }}</h2>
+        @if (status(); as current) {
+          @if (current.enabled) {
+            <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
+          } @else {
+            <generic-badge tone="gold">{{ 'profile.totp.off' | t }}</generic-badge>
+          }
+        }
+      </div>
+      <app-help-hint [topic]="help.totp" />
+    </div>
 
     @if (loadFailed() && !status()) {
       <generic-callout tone="danger" [title]="'profile.totp.loadErrorTitle' | t">
         {{ 'profile.totp.loadErrorText' | t }}
       </generic-callout>
-      <generic-button variant="secondary" size="sm" (click)="retry.emit()">
+      <generic-button [block]="true" variant="ghost" size="md" (click)="retry.emit()">
         {{ 'profile.totp.retry' | t }}
       </generic-button>
     } @else if (!status()) {
-      <generic-text size="sm">{{ 'profile.totp.loading' | t }}</generic-text>
+      <generic-spinner size="sm" [label]="'profile.totp.loading' | t" />
     } @else if (status()?.enabled) {
-      <generic-badge tone="success">{{ 'profile.totp.on' | t }}</generic-badge>
-      <generic-text size="sm">{{ 'profile.totp.onHint' | t }}</generic-text>
-      <generic-text size="sm">
+      <generic-text size="md">{{ 'profile.totp.onHint' | t }}</generic-text>
+      <generic-text size="md">
         {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
       </generic-text>
       @if (lowOnCodes()) {
@@ -24,21 +35,33 @@
       }
       <div class="actions">
         <generic-button
+          [block]="true"
           variant="secondary"
-          size="sm"
+          size="md"
           [disabled]="busy()"
           (click)="openRegenerate()"
         >
           {{ 'profile.totp.regenerate' | t }}
         </generic-button>
-        <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="openDisable()">
+        <generic-button
+          [block]="true"
+          variant="danger"
+          size="md"
+          [disabled]="busy()"
+          (click)="openDisable()"
+        >
           {{ 'profile.totp.disable' | t }}
         </generic-button>
       </div>
     } @else {
-      <generic-badge tone="gold">{{ 'profile.totp.off' | t }}</generic-badge>
-      <generic-text size="sm">{{ 'profile.totp.offHint' | t }}</generic-text>
-      <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="openEnable()">
+      <generic-button
+        [block]="true"
+        variant="primary"
+        size="md"
+        [disabled]="busy()"
+        (click)="openEnable()"
+      >
+        <generic-icon name="lock" [size]="16" />
         {{ 'profile.totp.enable' | t }}
       </generic-button>
     }
@@ -76,8 +99,17 @@
       />
     }
     @case ('key') {
-      <generic-text size="sm">{{ 'profile.totp.keyLead' | t }}</generic-text>
-      <!-- ui-kit#107: replace with GenericQrCode when it exists. -->
+      @if (setup()?.otpauthUri; as link) {
+        <generic-text size="sm">{{ 'profile.totp.keyLeadScan' | t }}</generic-text>
+        <div class="qr">
+          <generic-qr-code [value]="link" [label]="'profile.totp.qrLabel' | t" size="lg">
+            <generic-text size="sm">{{ 'profile.totp.qrUnavailable' | t }}</generic-text>
+          </generic-qr-code>
+        </div>
+        <generic-text size="sm">{{ 'profile.totp.keyManual' | t }}</generic-text>
+      } @else {
+        <generic-text size="sm">{{ 'profile.totp.keyLead' | t }}</generic-text>
+      }
       <generic-code-block [code]="setup()?.secret ?? ''" />
       <generic-text size="sm">{{ 'profile.totp.keyHelp' | t }}</generic-text>
     }
@@ -132,7 +164,7 @@
             [disabled]="busy() || !password()"
             (click)="submitPassword()"
           >
-            {{ 'profile.totp.next' | t }}
+            {{ (busy() ? 'profile.busy.verifying' : 'profile.totp.next') | t }}
           </generic-button>
         }
         @case ('key') {
@@ -147,7 +179,7 @@
             [disabled]="busy() || code().length !== 6"
             (click)="submitCode()"
           >
-            {{ 'profile.totp.confirm' | t }}
+            {{ (busy() ? 'profile.busy.confirming' : 'profile.totp.confirm') | t }}
           </generic-button>
         }
       }
@@ -213,7 +245,7 @@
       [disabled]="busy() || !canDisable()"
       (click)="submitDisable()"
     >
-      {{ 'profile.totp.disable' | t }}
+      {{ (busy() ? 'profile.busy.disabling' : 'profile.totp.disable') | t }}
     </generic-button>
   </div>
 </generic-modal>

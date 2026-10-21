@@ -3,6 +3,7 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -15,10 +16,11 @@ import {
 } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { courseMarketContextDoubleWithEndDate as courseMarketContextDouble } from '../../data-access/course-market-context.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { EditOfferPageComponent } from './edit-offer-page.component';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
@@ -176,6 +178,161 @@ describe('EditOfferPageComponent', () => {
 
     expect(text()).toContain('No pudimos cargar la oferta');
     expect(text()).toContain('Mercado no está disponible en este momento.');
+  });
+
+  describe('browser prompt and history while leaving (US-11556)', () => {
+    function makeDirty(): void {
+      const form = fixture.debugElement.query(By.directive(OfferFormComponent));
+      (form.componentInstance as OfferFormComponent).coinPrice.set('999');
+      fixture.detectChanges();
+    }
+
+    function probeBeforeUnload(): boolean {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    it('arms the browser prompt only while there are unsaved changes', () => {
+      TestBed.tick();
+      expect(probeBeforeUnload()).toBe(false);
+
+      makeDirty();
+      TestBed.tick();
+      expect(probeBeforeUnload()).toBe(true);
+    });
+
+    it('stops arming the browser prompt once the page is destroyed', () => {
+      makeDirty();
+      TestBed.tick();
+      expect(probeBeforeUnload()).toBe(true);
+
+      fixture.destroy();
+      expect(probeBeforeUnload()).toBe(false);
+    });
+
+    it('navigates normally when a Back leave is confirmed and the browser reports no positions', async () => {
+      const router = TestBed.inject(Router);
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'popstate' }),
+      });
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+
+      expect(fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026')).toBe(
+        false,
+      );
+      fixture.componentInstance.leave.confirm();
+      await Promise.resolve();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+        replaceUrl: false,
+      });
+    });
+
+    it('keeps a later leave from the page as a normal push after the user stayed', async () => {
+      const router = TestBed.inject(Router);
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'popstate' }),
+      });
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.leave.stay();
+
+      Object.defineProperty(router, 'currentNavigation', {
+        value: () => ({ trigger: 'imperative' }),
+      });
+      fixture.componentInstance.canLeave('/marketplace/manage/COURSE_PROG4_2026');
+      fixture.componentInstance.leave.confirm();
+      await Promise.resolve();
+
+      expect(navigate).toHaveBeenCalledWith('/marketplace/manage/COURSE_PROG4_2026', {
+        replaceUrl: false,
+      });
+    });
+  });
+
+  describe('unsaved changes (US-11556)', () => {
+    const COURSE_URL = '/marketplace/manage/COURSE_PROG4_2026';
+
+    function makeDirty(): void {
+      const form = fixture.debugElement.query(By.directive(OfferFormComponent));
+      (form.componentInstance as OfferFormComponent).coinPrice.set('999');
+      fixture.detectChanges();
+    }
+
+    function modal(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    }
+
+    it('leaves without asking while the form is untouched', () => {
+      expect(fixture.componentInstance.canLeave(COURSE_URL)).toBe(true);
+      expect(modal()).toBeNull();
+    });
+
+    it('asks before leaving with changes and shows the destructive confirmation', () => {
+      makeDirty();
+
+      expect(fixture.componentInstance.canLeave(COURSE_URL)).toBe(false);
+      fixture.detectChanges();
+
+      expect(modal()).not.toBeNull();
+      expect(text()).toContain('Tenés cambios sin guardar. ¿Salir igual?');
+      expect(text()).toContain('Seguir editando');
+      expect(text()).toContain('Salir igual');
+    });
+
+    it('stays on the page with the form untouched when the user keeps editing', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+      fixture.componentInstance.canLeave(COURSE_URL);
+      fixture.detectChanges();
+
+      fixture.componentInstance.leave.stay();
+      fixture.detectChanges();
+
+      expect(modal()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-offer-form')).not.toBeNull();
+    });
+
+    it('resumes the held navigation when the user confirms', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      makeDirty();
+      fixture.componentInstance.canLeave(COURSE_URL);
+
+      fixture.componentInstance.leave.confirm();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(navigate).toHaveBeenCalledWith(COURSE_URL, { replaceUrl: false });
+      expect(modal()).toBeNull();
+    });
+
+    it('sends the form Back/Cancel action through the router, so the guard can ask', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      makeDirty();
+
+      fixture.debugElement.query(By.directive(OfferFormComponent)).triggerEventHandler('cancelled');
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+    });
+
+    it('leaves without asking after a successful save, even if the form still holds its values', async () => {
+      const router = TestBed.inject(Router);
+      makeDirty();
+      const navigate = vi.spyOn(router, 'navigate').mockImplementation(() => {
+        expect(fixture.componentInstance.canLeave(COURSE_URL)).toBe(true);
+        return Promise.resolve(true);
+      });
+      service.updateResult = of({ customName: 'x' });
+      submit();
+      await Promise.resolve();
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'COURSE_PROG4_2026']);
+      expect(modal()).toBeNull();
+    });
   });
 });
 
@@ -443,7 +600,7 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     });
 
     it('says so instead of spinning forever, and offers no form', () => {
-      expect(text()).toContain('No pudimos cargar la cohorte');
+      expect(text()).toContain('No pudimos cargar el curso');
       expect(host().querySelector('generic-skeleton')).toBeNull();
       expect(host().querySelector('app-offer-form')).toBeNull();
     });

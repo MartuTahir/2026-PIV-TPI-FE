@@ -2,105 +2,371 @@
   display: block;
 }
 
+/* Backpack, available items and the picked item side by side; they stack on smaller screens. */
 .inventory {
   display: grid;
-  grid-template-columns: 24rem minmax(0, 1fr);
-  gap: 1.5rem;
+  grid-template-areas: 'bag items detail';
+  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr) minmax(0, 18rem);
+  gap: var(--space-4);
   align-items: start;
 }
 
-.backpack {
+.muted,
+.meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* Suitcase: a card with one compartment per scope; the mascot peeks over it. */
+.suitcase {
+  --peek: 4.5rem;
+
+  position: sticky;
+  top: var(--space-4);
+  grid-area: bag;
+  padding-top: var(--peek);
+}
+
+/* The suitcase body hides the lower edge of the mascot, as the login card does. */
+.mascot {
+  position: absolute;
+  top: 0;
+  left: var(--space-4);
+  width: 110px;
+}
+
+.catalog {
+  grid-area: items;
+}
+
+/* The picked item stays in view while the student scrolls the list. */
+.detail {
+  position: sticky;
+  top: var(--space-4);
+  grid-area: detail;
+}
+
+.suitcase-body {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: var(--space-3);
+  padding: var(--space-4);
   background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.pack-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pack-art {
+  flex: none;
+  width: 6.5rem;
+}
+
+.slot-meter {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.slot-meter i {
+  width: 14px;
+  height: 6px;
+  background: var(--bg-surface-alt);
   border: 1px solid var(--border-subtle);
 }
 
-.backpack-head {
+.slot-meter i.on {
+  background: var(--accent-primary-fill);
+  border-color: var(--accent-primary-fill);
+}
+
+/* The title and its help button, side by side. */
+.title-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .title {
   margin: 0;
   color: var(--text-primary);
-  font-family: var(--font-retro);
-  font-size: 1.125rem;
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  line-height: 1.4;
 }
 
-.meta {
-  margin: 0.25rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-.equipped {
+.compartments {
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, var(--bg-app));
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
 }
 
-.equipped generic-badge {
-  flex: none;
-  min-width: 7rem;
+.compartment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+}
+
+.compartment + .compartment {
+  border-top: 2px dashed var(--border-subtle);
+}
+
+.comp-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.comp-label small {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
 }
 
 .slots {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
-.reserved {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem;
-  border: 1px dashed var(--border-subtle);
+.drop {
+  display: inline-flex;
 }
 
-.reserved .slots {
-  opacity: 0.6;
+/* Drop targets keep their own look while an item is dragged over them. */
+.drop .cdk-drag-placeholder,
+.pool .cdk-drag-placeholder {
+  opacity: 0.35;
 }
 
-.subhead {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
+  display: none;
+}
+
+.drag {
+  display: inline-flex;
+  touch-action: pan-y;
+}
+
+.cdk-drag-preview {
+  opacity: 0.9;
 }
 
 .hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--border-subtle);
   color: var(--text-muted);
+  font-size: var(--fs-micro);
 }
 
-.catalog {
+.hint generic-icon {
+  flex: none;
+  color: var(--accent-primary-fill);
+}
+
+/* Available items: search and order, filters, the list and its pager. */
+.toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .search {
-  max-width: 26rem;
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 
-.groups {
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  margin-top: var(--space-3);
+}
+
+.pool {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+  gap: var(--space-3) var(--space-2);
+  align-content: start;
+  min-height: 8.5rem;
+  padding: var(--space-3) var(--space-1);
+  border-block: 1px solid var(--border-subtle);
 }
 
-@media (width < 1000px) {
+.pool:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.pool .empty {
+  grid-column: 1 / -1;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-3);
+}
+
+/* The picked item, with its "Equipar" or "Quitar" action. */
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
+}
+
+.info-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.info-art {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--text-primary);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.info-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.status {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.status.error {
+  color: var(--urgent);
+}
+
+/* Side by side, the three panels are as tall as the tallest one. */
+@media (width >= 1400px) {
   .inventory {
+    align-items: stretch;
+  }
+
+  .suitcase,
+  .detail {
+    position: relative;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .suitcase-body,
+  .detail generic-section-card {
+    flex: 1;
+  }
+
+  .catalog,
+  .detail generic-section-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
+     ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
+  :is(.catalog, .detail) ::ng-deep generic-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
+  :is(.catalog, .detail) ::ng-deep .tpi-card {
+    flex: 1;
+  }
+}
+
+/* No room for three columns: the picked item goes under the list. */
+@media (width < 1400px) {
+  .inventory {
+    grid-template-areas:
+      'bag items'
+      'bag detail';
+    grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
+  }
+
+  .detail {
+    position: static;
+  }
+}
+
+@media (width < 900px) {
+  .inventory {
+    grid-template-areas:
+      'bag'
+      'items'
+      'detail';
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .suitcase {
+    position: relative;
+    top: 0;
+  }
+}
+
+/* On a phone the mascot would only push the suitcase down, so it stays out. */
+@media (width < 620px) {
+  .suitcase {
+    --peek: 0;
+  }
+
+  .mascot {
+    display: none;
+  }
+
+  .compartment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slots {
+    justify-content: flex-start;
   }
 }

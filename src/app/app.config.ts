@@ -14,6 +14,7 @@ import { firstValueFrom } from 'rxjs';
 import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { AccentService } from './core/accent/accent.service';
 import { VisionService } from './core/a11y/vision.service';
+import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 
 import { routes } from './app.routes';
 import { loggingInterceptor } from './core/interceptors/logging.interceptor';
@@ -55,6 +56,7 @@ export const appConfig: ApplicationConfig = {
       inject(AppearanceService);
       inject(AccentService);
       inject(VisionService);
+      inject(DyslexiaModeService);
     }),
   ],
 };

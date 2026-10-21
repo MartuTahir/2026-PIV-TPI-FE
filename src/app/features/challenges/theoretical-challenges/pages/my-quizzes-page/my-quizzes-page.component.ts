@@ -4,9 +4,10 @@ import { Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericPagination,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -33,9 +34,10 @@ const PAGE_SIZE = 20;
     TheoryNavComponent,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericPagination,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -43,15 +45,24 @@ const PAGE_SIZE = 20;
   ],
   template: `
     <app-theory-nav />
-    <section class="quizzes-page">
+    <section class="quizzes-page" [attr.aria-busy]="resource.isLoading()">
       <header class="quizzes-header">
         <generic-title [level]="2">{{ 'myQuizzes.title' | t }}</generic-title>
       </header>
 
+      <p class="tpi-sr-only" role="status">
+        @if (resource.isLoading()) {
+          {{ 'myQuizzes.searching' | t }}
+        }
+      </p>
       @if (resource.isLoading() && !resource.hasValue()) {
-        <generic-spinner [label]="'myQuizzes.searching' | t" />
+        <div class="quizzes-skeleton" aria-hidden="true">
+          @for (row of skeletonRows; track row) {
+            <generic-skeleton variant="text" [lines]="1" />
+          }
+        </div>
       } @else if (resource.error()) {
-        <generic-callout tone="red" [title]="'myQuizzes.loadFailedTitle' | t">
+        <generic-callout tone="danger" [title]="'myQuizzes.loadFailedTitle' | t">
           <p>{{ 'myQuizzes.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="resource.reload()">
             {{ 'myQuizzes.retry' | t }}
@@ -63,37 +74,42 @@ const PAGE_SIZE = 20;
           [description]="'myQuizzes.emptyDescription' | t"
         />
       } @else {
-        <div [attr.aria-busy]="resource.isLoading()">
-          <generic-table
-            [columns]="columns()"
-            [rows]="tableRows()"
-            [searchable]="false"
-            [pageSize]="tableRows().length"
-          >
-            <ng-template genericTableCell="title" let-value>
-              <strong>{{ rowFor(value).title }}</strong>
-            </ng-template>
-            <ng-template genericTableCell="difficulty" let-value>
-              {{ 'teacherCatalog.difficulties.' + rowFor(value).difficulty | t }}
-            </ng-template>
-            <ng-template genericTableCell="dueDate" let-value>
-              {{ dueDateLabel(rowFor(value)) }}
-            </ng-template>
-            <ng-template genericTableCell="status" let-value>
-              {{ 'teacherCatalog.statuses.' + rowFor(value).status | t }}
-            </ng-template>
-            <ng-template genericTableCell="actions" let-value>
-              @let item = rowFor(value);
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'myQuizzes.openNamed' | t: { title: item.title }"
-                (click)="openChallenge(item)"
-              >
-                {{ 'myQuizzes.open' | t }}
-              </generic-button>
-            </ng-template>
-          </generic-table>
+        <div class="quizzes-table-container" [attr.aria-busy]="resource.isLoading()">
+          <generic-card padding="none">
+            <generic-table
+              [caption]="'myQuizzes.title' | t"
+              [columns]="columns()"
+              [rows]="tableRows()"
+              [searchable]="false"
+              [pageSize]="tableRows().length"
+            >
+              <ng-template genericTableCell="title" let-value>
+                <strong>{{ rowFor(value).title }}</strong>
+              </ng-template>
+              <ng-template genericTableCell="difficulty" let-value>
+                {{ 'teacherCatalog.difficulties.' + rowFor(value).difficulty | t }}
+              </ng-template>
+              <ng-template genericTableCell="dueDate" let-value>
+                {{ dueDateLabel(rowFor(value)) }}
+              </ng-template>
+              <ng-template genericTableCell="status" let-value>
+                {{ 'teacherCatalog.statuses.' + rowFor(value).status | t }}
+              </ng-template>
+              <!-- ui-review: single primary navigation action (Abrir), not a multi-action row menu -->
+              <ng-template genericTableCell="actions" let-value>
+                <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
+                @let item = rowFor(value);
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'myQuizzes.openNamed' | t: { title: item.title }"
+                  (click)="openChallenge(item)"
+                >
+                  {{ 'myQuizzes.open' | t }}
+                </generic-button>
+              </ng-template>
+            </generic-table>
+          </generic-card>
           @if (totalElements() > pageSize) {
             <generic-pagination
               class="pager"
@@ -117,25 +133,39 @@ const PAGE_SIZE = 20;
     `
       :host {
         display: block;
-        padding: 1.5rem;
+        min-width: 0;
       }
 
       .quizzes-page {
         display: grid;
-        gap: 1.25rem;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--page-gap);
+        min-width: 0;
+      }
+
+      .quizzes-table-container {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        align-content: start;
+        min-width: 0;
       }
 
       .quizzes-header {
         display: flex;
         flex-wrap: wrap;
-        gap: 1rem;
-        align-items: flex-start;
+        gap: var(--space-4);
+        align-items: center;
         justify-content: space-between;
+        min-width: 0;
       }
 
+      generic-card,
+      generic-table,
       .pager {
         display: block;
-        margin-top: 1rem;
+        min-width: 0;
+        max-width: 100%;
       }
     `,
   ],
@@ -147,6 +177,9 @@ export class MyQuizzesPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly pageSize = PAGE_SIZE;
+
+  /** One placeholder row per quiz of a page while the first page loads. */
+  readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /** Zero-based page of the listing. */
   readonly page = signal(0);
@@ -174,10 +207,14 @@ export class MyQuizzesPageComponent {
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return ['title', 'difficulty', 'dueDate', 'status', 'actions'].map(key => ({
-      key,
-      header: this.i18n.t('teacherCatalog.columns.' + key),
-    }));
+    const header = (key: string): string => this.i18n.t('teacherCatalog.columns.' + key);
+    return [
+      { key: 'title', header: header('title') },
+      { key: 'difficulty', header: header('difficulty') },
+      { key: 'dueDate', header: header('dueDate') },
+      { key: 'status', header: header('status') },
+      { key: 'actions', header: header('actions'), align: 'right' },
+    ];
   });
 
   /**

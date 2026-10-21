@@ -13,12 +13,17 @@ import {
 } from '@angular/core';
 
 import {
+  AppearanceService,
+  ThemeService,
+  PaletteService,
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
+
+import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
@@ -90,9 +95,8 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
   ],
   template: `
     <section class="launch">
-      <header class="launch__head">
-        <p class="launch__eyebrow">{{ 'attemptLaunch.eyebrow' | t }}</p>
-        <h1 class="launch__title">
+      <header class="launch-head">
+        <h1 class="launch-title">
           @if (titleLoading()) {
             <span class="sr-only">{{ 'attemptLaunch.title' | t }}</span>
             <generic-skeleton variant="title" />
@@ -100,6 +104,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
             {{ title() }}
           }
         </h1>
+        <p class="launch-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
       </header>
 
       @if (roadmapLink) {
@@ -111,7 +116,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (!validAttempt()) {
-        <generic-callout tone="red" [title]="'attemptLaunch.notOpenTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
       } @else {
@@ -124,10 +129,10 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
           [chipsLoading]="chipsLoading()"
         />
 
-        <div class="launch__cols">
-          <div class="launch__flow">
+        <div class="launch-cols">
+          <div class="launch-flow">
             @if (failure(); as fail) {
-              <generic-callout tone="red" [title]="'attemptLaunch.requestFailedTitle' | t">
+              <generic-callout tone="danger" [title]="'attemptLaunch.requestFailedTitle' | t">
                 <p>{{ fail.message }}</p>
               </generic-callout>
             }
@@ -148,17 +153,17 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
             <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" />
           </div>
 
-          <aside class="launch__aside" aria-labelledby="launch-how-title">
+          <aside class="launch-aside" aria-labelledby="launch-how-title">
             <generic-card>
               <div class="how">
-                <h2 id="launch-how-title" class="how__title">{{ 'attemptLaunch.howTitle' | t }}</h2>
-                <p class="how__text">{{ 'attemptLaunch.howBody' | t }}</p>
+                <h2 id="launch-how-title" class="how-title">{{ 'attemptLaunch.howTitle' | t }}</h2>
+                <p class="how-text">{{ 'attemptLaunch.howBody' | t }}</p>
                 <!--
                   Only the status sentence goes in the live region: the last signal time and the
                   deadline change on their own and must never be announced.
                 -->
-                <div class="how__status">
-                  <p class="how__label">{{ 'attemptLaunch.statusTitle' | t }}</p>
+                <div class="how-status">
+                  <p class="how-label">{{ 'attemptLaunch.statusTitle' | t }}</p>
                   <div aria-live="polite">
                     <generic-badge [tone]="statusView().tone" data-testid="session-status">
                       {{ statusView().label }}
@@ -166,7 +171,7 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
                   </div>
                   <!-- Outside the live region on purpose: it changes on its own and is never announced. -->
                   @if (lastSignalText(); as lastSignal) {
-                    <p class="how__signal" data-testid="last-signal">
+                    <p class="how-signal" data-testid="last-signal">
                       {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
                     </p>
                   }
@@ -178,126 +183,14 @@ const DIFFICULTY_TONES: Record<Difficulty, LaunchBriefChip['tone']> = {
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .launch {
-        display: flex;
-        flex-direction: column;
-        gap: 1.25rem;
-        container-type: inline-size;
-        max-width: 70rem;
-        margin: 0 auto;
-        padding: 1.5rem 1rem;
-      }
-
-      .launch__head {
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-      }
-
-      .launch__eyebrow {
-        margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary);
-      }
-
-      .launch__title {
-        margin: 0;
-        font-size: 1.625rem;
-        line-height: 1.2;
-        text-wrap: balance;
-      }
-
-      .launch__cols {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 1.25rem;
-        align-items: start;
-      }
-
-      .launch__flow {
-        display: flex;
-        flex-direction: column;
-        gap: 1.125rem;
-        min-width: 0;
-      }
-
-      .how {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-      }
-
-      .how__title {
-        margin: 0;
-        font-size: 1.125rem;
-      }
-
-      .how__text {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      .how__status {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.5rem;
-        padding-top: 0.875rem;
-        border-top: 1px solid var(--tpi-border);
-      }
-
-      .how__signal {
-        margin: 0;
-        font-size: 0.875rem;
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
-      }
-
-      .how__label {
-        margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary);
-      }
-
-      @container (min-width: 56rem) {
-        .launch__cols {
-          grid-template-columns: minmax(0, 1fr) 21.25rem;
-        }
-
-        .launch__aside {
-          position: sticky;
-          top: 1rem;
-        }
-      }
-
-      .sr-only {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        padding: 0;
-        overflow: hidden;
-        clip: rect(0, 0, 0, 0);
-        white-space: nowrap;
-        border: 0;
-      }
-    `,
-  ],
+  styleUrl: './attempt-launch-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptLaunchPageComponent {
+  private readonly theme = inject(ThemeService);
+  private readonly appearance = inject(AppearanceService);
+  private readonly palette = inject(PaletteService);
+  private readonly accent = inject(AccentService);
   private readonly pairing = inject(AssessmentPairingService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly viewport = inject(ViewportService);
@@ -529,7 +422,11 @@ export class AttemptLaunchPageComponent {
       return null;
     }
     const command = buildRunCommand(
-      { imageRef: current.desktopImageRef, pairingCode: current.code },
+      {
+        imageRef: current.desktopImageRef,
+        pairingCode: current.code,
+        appearance: `${this.theme.theme()}:${this.appearance.appearance()}:${this.palette.palette()}:${this.accent.accent()?.slice(1) ?? 'default'}`,
+      },
       this.shell(),
     );
     return command.ok ? { ok: true, value: command.value.singleLine } : command;

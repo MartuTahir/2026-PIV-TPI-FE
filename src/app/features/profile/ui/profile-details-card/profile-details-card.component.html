@@ -1,11 +1,11 @@
 <generic-card padding="md" class="profile-card">
   <header class="card-header">
     <div class="card-heading">
-      <generic-title [level]="3">{{ 'profile.details.title' | t }}</generic-title>
+      <h2 class="section-title">{{ 'profile.details.title' | t }}</h2>
       <p class="card-subtitle">{{ 'profile.details.subtitle' | t }}</p>
     </div>
     @if (!editing()) {
-      <generic-button variant="ghost" size="md" (click)="editRequested.emit()">
+      <generic-button [block]="true" variant="ghost" size="md" (click)="editRequested.emit()">
         {{ 'profile.details.edit' | t }}
       </generic-button>
     }
@@ -118,7 +118,12 @@
       <!-- Always rendered so screen readers announce the message when it appears. -->
       <div id="profile-save-error" role="alert">
         @if (errorMessage()) {
-          <generic-callout tone="danger" [title]="'profile.details.saveErrorTitle' | t">
+          <!-- The wrapper is the always-mounted alert region, so the callout adds no role. -->
+          <generic-callout
+            tone="danger"
+            [live]="false"
+            [title]="'profile.details.saveErrorTitle' | t"
+          >
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }
@@ -127,6 +132,7 @@
       <div class="actions">
         <generic-button
           type="button"
+          [block]="true"
           variant="ghost"
           size="md"
           [disabled]="saving()"
@@ -134,7 +140,13 @@
         >
           {{ 'profile.details.cancel' | t }}
         </generic-button>
-        <generic-button type="submit" variant="primary" size="md" [disabled]="saving()">
+        <generic-button
+          type="submit"
+          [block]="true"
+          variant="primary"
+          size="md"
+          [disabled]="saving()"
+        >
           {{ (saving() ? 'profile.details.saving' : 'profile.details.save') | t }}
         </generic-button>
       </div>
@@ -195,37 +207,5 @@
         </div>
       </div>
     </div>
-  }
-
-  <!-- Its own section, outside the form/read-view split: visible while editing too, as before. -->
-  @if (activity(); as act) {
-    <section class="activity" aria-labelledby="profile-activity-title">
-      <header class="card-header">
-        <div class="card-heading">
-          <generic-title [level]="3" id="profile-activity-title">
-            {{ 'profile.activity.title' | t }}
-          </generic-title>
-        </div>
-        @if (historyEnabled()) {
-          <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">
-            {{ 'profile.activity.viewHistory' | t }}
-          </generic-button>
-        }
-      </header>
-      <dl class="details-grid">
-        @if (act.last; as last) {
-          <div class="detail-item">
-            <dt>{{ 'profile.activity.last' | t }}</dt>
-            <dd>{{ last.relative }}</dd>
-          </div>
-        }
-        @if (act.first; as first) {
-          <div class="detail-item">
-            <dt>{{ 'profile.activity.memberSince' | t }}</dt>
-            <dd>{{ first.relative }} ({{ first.exact }})</dd>
-          </div>
-        }
-      </dl>
-    </section>
   }
 </generic-card>

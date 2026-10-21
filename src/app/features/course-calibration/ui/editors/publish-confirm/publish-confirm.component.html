@@ -1,0 +1,22 @@
+<generic-modal
+  [(open)]="open"
+  [title]="'courses.calibration.publishConfirm.title' | t: { subject: subject() }"
+  size="sm"
+  [closeLabel]="'courses.calibration.publishConfirm.cancel' | t"
+>
+  <p>{{ 'courses.calibration.publishConfirm.consequence' | t }}</p>
+  <p>{{ 'courses.calibration.publishConfirm.undo' | t }}</p>
+  <div footer class="actions">
+    <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="cancel()">
+      {{ 'courses.calibration.publishConfirm.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="confirmed.emit()">
+      {{
+        (busy()
+          ? 'courses.calibration.publishConfirm.publishing'
+          : 'courses.calibration.publishConfirm.publish'
+        ) | t
+      }}
+    </generic-button>
+  </div>
+</generic-modal>

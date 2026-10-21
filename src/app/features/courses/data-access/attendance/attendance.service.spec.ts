@@ -1,0 +1,176 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of } from 'rxjs';
+
+import { HttpGenericService } from '../../../../core/http';
+
+import { DEFAULT_ALERT_RULES } from './attendance.models';
+import { AttendanceService } from './attendance.service';
+
+class HttpStub {
+  resourceUrls: (string | undefined)[] = [];
+  captured: { method: string; endpoint: string; body?: unknown }[] = [];
+
+  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
+    this.resourceUrls.push(urlFn());
+    return {} as HttpResourceRef<T | undefined>;
+  }
+
+  get<T>(endpoint: string): Observable<T> {
+    this.captured.push({ method: 'GET', endpoint });
+    return of([] as T);
+  }
+
+  post<T>(endpoint: string, body: unknown): Observable<T> {
+    this.captured.push({ method: 'POST', endpoint, body });
+    return of({} as T);
+  }
+
+  put<T>(endpoint: string, body: unknown): Observable<T> {
+    this.captured.push({ method: 'PUT', endpoint, body });
+    return of({} as T);
+  }
+
+  patch<T>(endpoint: string, body: unknown): Observable<T> {
+    this.captured.push({ method: 'PATCH', endpoint, body });
+    return of({} as T);
+  }
+
+  delete<T>(endpoint: string): Observable<T> {
+    this.captured.push({ method: 'DELETE', endpoint });
+    return of(undefined as T);
+  }
+}
+
+describe('AttendanceService', () => {
+  let http: HttpStub;
+  let service: AttendanceService;
+  const base = '/course/course-cohorts/cohort-1/attendance';
+
+  beforeEach(() => {
+    http = new HttpStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: HttpGenericService, useValue: http }],
+    });
+    service = TestBed.inject(AttendanceService);
+  });
+
+  it('reads the settings of the cohort, and nothing while there is no cohort', () => {
+    service.settings(() => 'cohort-1');
+    service.settings(() => undefined);
+
+    expect(http.resourceUrls).toEqual([`${base}/settings`, undefined]);
+  });
+
+  it('replaces the settings with a PUT', () => {
+    service.updateSettings('cohort-1', {
+      entryMode: 'KEYS',
+      nextStudentKey: 'ArrowDown',
+      absenceThresholdType: 'COUNT',
+      absenceThresholdCount: 3,
+      absenceThresholdPercent: 25,
+      qrStepSeconds: 4,
+      alertRules: [...DEFAULT_ALERT_RULES],
+    });
+
+    expect(http.captured[0].method).toBe('PUT');
+    expect(http.captured[0].endpoint).toBe(`${base}/settings`);
+  });
+
+  it('manages statuses under the cohort', () => {
+    service.createStatus('cohort-1', { name: 'Tarde', letter: 'T', color: 'AMBER' });
+    service.updateStatus('cohort-1', 's 1', { active: false });
+    service.deleteStatus('cohort-1', 's 1');
+    service.deleteStatus('cohort-1', 's 1', true);
+
+    expect(http.captured.map(call => `${call.method} ${call.endpoint}`)).toEqual([
+      `POST ${base}/statuses`,
+      `PATCH ${base}/statuses/s%201`,
+      `DELETE ${base}/statuses/s%201`,
+      `DELETE ${base}/statuses/s%201?force=true`,
+    ]);
+  });
+
+  it('looks for the classes of one day and creates classes', () => {
+    service.classesOfDay('cohort-1', '2026-10-15');
+    service.createClass('cohort-1', { method: 'MANUAL', label: 'Mañana' });
+
+    expect(http.captured[0]).toEqual({
+      method: 'GET',
+      endpoint: `${base}/classes?date=2026-10-15`,
+    });
+    expect(http.captured[1]).toEqual({
+      method: 'POST',
+      endpoint: `${base}/classes`,
+      body: { method: 'MANUAL', label: 'Mañana' },
+    });
+  });
+
+  it('reads a class without a cohort in the path and saves records in bulk', () => {
+    service.classDetail(() => 'class-1');
+    service.saveRecords('class-1', [{ studentId: 'st-1', statusId: 'present' }]);
+    service.history(() => 'cohort-1');
+
+    expect(http.resourceUrls).toEqual(['/course/attendance/classes/class-1', `${base}/history`]);
+    expect(http.captured[0]).toEqual({
+      method: 'PUT',
+      endpoint: '/course/attendance/classes/class-1/records',
+      body: { records: [{ studentId: 'st-1', statusId: 'present' }] },
+    });
+  });
+
+  it('reads the history of the student and the ranking of the cohort', () => {
+    service.myHistory(() => 'cohort-1');
+    service.ranking(() => 'cohort-1');
+    service.ranking(() => undefined);
+
+    expect(http.resourceUrls).toEqual([`${base}/me`, `${base}/ranking`, undefined]);
+  });
+
+  it('closes and reopens a QR class and asks for its code', () => {
+    service.closeClass('class-1');
+    service.reopenClass('class-1');
+    service.qrToken('class-1');
+
+    expect(http.captured.map(call => `${call.method} ${call.endpoint}`)).toEqual([
+      'POST /course/attendance/classes/class-1/close',
+      'POST /course/attendance/classes/class-1/reopen',
+      'GET /course/attendance/classes/class-1/qr',
+    ]);
+  });
+
+  it('reads the live state with the optional filters', () => {
+    service.live('class-1');
+    service.live('class-1', 'HIGH', 'EXTERNAL');
+
+    expect(http.captured.map(call => call.endpoint)).toEqual([
+      '/course/attendance/classes/class-1/live',
+      '/course/attendance/classes/class-1/live?level=HIGH&network=EXTERNAL',
+    ]);
+  });
+
+  it('reviews an alert, naming the student only when one is chosen', () => {
+    service.resolveAlert('class-1', 'alert-1', 'CONFIRM_PRESENT');
+    service.resolveAlert('class-1', 'alert-1', 'SET_ABSENT', 'st-2');
+
+    expect(http.captured[0].body).toEqual({ action: 'CONFIRM_PRESENT' });
+    expect(http.captured[1].body).toEqual({ action: 'SET_ABSENT', studentId: 'st-2' });
+    expect(http.captured[1].endpoint).toBe(
+      '/course/attendance/classes/class-1/alerts/alert-1/resolve',
+    );
+  });
+
+  it('claims through the public route and confirms through the student route', () => {
+    service.claim('class-1', 'token');
+    service.currentClaim();
+    service.confirm();
+
+    expect(http.captured[0]).toEqual({
+      method: 'POST',
+      endpoint: '/course/public/attendance/claims',
+      body: { classId: 'class-1', token: 'token' },
+    });
+    expect(http.captured[1]).toEqual({ method: 'GET', endpoint: '/course/attendance/claim' });
+    expect(http.captured[2].endpoint).toBe('/course/attendance/confirm');
+  });
+});

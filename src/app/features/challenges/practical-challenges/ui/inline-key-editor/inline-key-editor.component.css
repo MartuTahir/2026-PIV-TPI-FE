@@ -1,0 +1,54 @@
+.editor {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.editor h2,
+.editor h3 {
+  margin: 0;
+}
+
+.editor-pane {
+  height: 22rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.items {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.items-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.blank {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.blank legend {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+}
+
+.problems {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--tpi-text);
+}

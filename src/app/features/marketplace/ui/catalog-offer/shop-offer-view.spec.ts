@@ -108,7 +108,7 @@ describe('toShopOffer', () => {
       offer({ publicationExpiresAt: '2026-11-30T23:59:59Z' }),
       1000,
     );
-    expect(expiredShop.view.validity).toBe('Disponible hasta 30/11/2026');
+    expect(expiredShop.view.publicationExpiry).toBe('Disponible hasta 30/11/2026');
     expect(expiredShop.view.facts).toEqual([
       { text: 'Stock ilimitado', urgent: false },
       'Disponible hasta 30/11/2026',
@@ -117,7 +117,7 @@ describe('toShopOffer', () => {
 
   it('leaves validity null when publicationExpiresAt is absent', () => {
     const shop = toShopOffer(i18n, offer({ publicationExpiresAt: null }), 1000);
-    expect(shop.view.validity).toBeNull();
+    expect(shop.view.publicationExpiry).toBeNull();
     expect(shop.view.facts).toEqual([{ text: 'Stock ilimitado', urgent: false }]);
   });
 });

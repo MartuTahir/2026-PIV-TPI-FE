@@ -35,7 +35,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders navigation bar with accessible role and label', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const nav = compiled.querySelector('nav');
-    expect(nav?.getAttribute('aria-label')).toBe('Navegación de la cohorte');
+    expect(nav?.getAttribute('aria-label')).toBe('Navegación del curso');
 
     const menubar = compiled.querySelector('ul.nav-list');
     expect(menubar?.getAttribute('role')).toBe('menubar');
@@ -48,7 +48,7 @@ describe('CohortProfessorNavComponent', () => {
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
-    expect(textContent).toContain('Chat');
+    expect(textContent).not.toContain('Chat');
     expect(textContent).toContain('Participantes');
     expect(textContent).not.toContain('Invitaciones');
     expect(textContent).not.toContain('Secciones');
@@ -57,6 +57,8 @@ describe('CohortProfessorNavComponent', () => {
     expect(textContent).toContain('Asistencias');
     expect(textContent).toContain('Calificaciones');
     expect(textContent).toContain('Grupos');
+    // HU111: the professor's question bank of the course.
+    expect(textContent).toContain('Banco de preguntas');
     expect(textContent).toContain('Configuración');
 
     const participantsLink = Array.from(links).find(l =>
@@ -74,6 +76,7 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/general'))).toBe(true);
     expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/participants'))).toBe(true);
+    expect(hrefs.some(href => href?.includes('/courses/test-cohort-123/question-bank'))).toBe(true);
   });
 
   it('highlights the participants tab with active class when navigating to /courses/:cohortId/participants (CA-1)', async () => {
@@ -93,6 +96,24 @@ describe('CohortProfessorNavComponent', () => {
     expect(generalLink.classList.contains('active')).toBe(false);
   });
 
+  it('shows a student content, their own attempts and their own attendance', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const hrefs = Array.from(compiled.querySelectorAll('a.nav-link')).map(l =>
+      l.getAttribute('href'),
+    );
+
+    expect(hrefs).toEqual([
+      '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/my-attempts',
+      '/courses/test-cohort-123/my-attendance',
+    ]);
+    expect(compiled.textContent).toContain('Asistencias');
+    expect(compiled.textContent).toContain('Mis intentos');
+  });
+
   it('supports accessible keyboard navigation attributes (CA-2)', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll<HTMLAnchorElement>('a.nav-link');
@@ -102,5 +123,25 @@ describe('CohortProfessorNavComponent', () => {
       expect(link.getAttribute('aria-label')).toBeTruthy();
       expect(link.tabIndex).toBeGreaterThanOrEqual(0);
     });
+  });
+
+  it('does not render course name when not sticky even if courseName is provided', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', false);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.nav-course-identity')).toBeNull();
+  });
+
+  it('renders the course name and separator in the navigation bar when sticky and courseName is provided', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const nameEl = compiled.querySelector('.nav-course-name');
+    expect(nameEl?.textContent?.trim()).toBe('Arquitectura de Sistemas Operativos');
+    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
   });
 });

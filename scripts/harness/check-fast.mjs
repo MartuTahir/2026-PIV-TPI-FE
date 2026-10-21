@@ -44,15 +44,37 @@ const scriptFiles = files.filter(file => /\.(ts|html)$/.test(file));
 const styleFiles = files.filter(file => /\.(css|scss)$/.test(file));
 const formatFiles = files.filter(file => /\.(ts|html|css|scss|json|md)$/.test(file));
 
+// The caches live in node_modules/.cache: `ng serve` and `ng build` delete every folder in
+// .angular/cache except their own. Stylelint and Prettier share their cache files with
+// `lint:all`, so a commit warms the cache the pre-push run reads. Keep these paths in sync with
+// the `lint:all` script in package.json.
+// The ESLint cache lives only here: typed rules depend on other files, which the cache does not
+// track, so a type change elsewhere can leave a stale pass. `lint:all` runs ESLint cold and catches it.
+const ESLINT_CACHE = [
+  '--cache',
+  '--cache-strategy=content',
+  '--cache-location=node_modules/.cache/eslint/.eslintcache',
+];
+const STYLELINT_CACHE = [
+  '--cache',
+  '--cache-strategy=content',
+  '--cache-location=node_modules/.cache/stylelint/.stylelintcache',
+];
+// Prettier 3 keys its cache on file content by default.
+const PRETTIER_CACHE = ['--cache', '--cache-location=node_modules/.cache/prettier/.prettiercache'];
+
+// Each step: [label, command, flags, files].
 const steps = [
-  scriptFiles.length > 0 && ['eslint', ['eslint', ...scriptFiles]],
-  styleFiles.length > 0 && ['stylelint', ['stylelint', ...styleFiles]],
-  formatFiles.length > 0 && ['prettier', ['prettier', '--check', ...formatFiles]],
+  scriptFiles.length > 0 && ['eslint', 'eslint', ESLINT_CACHE, scriptFiles],
+  styleFiles.length > 0 && ['stylelint', 'stylelint', STYLELINT_CACHE, styleFiles],
+  formatFiles.length > 0 && ['prettier', 'prettier', ['--check', ...PRETTIER_CACHE], formatFiles],
   scriptFiles.length > 0 && [
     'ui-kit',
-    ['node:scripts/harness/check-ui-kit-usage.mjs', ...scriptFiles],
+    'node:scripts/harness/check-ui-kit-usage.mjs',
+    [],
+    scriptFiles,
   ],
-  styleFiles.length > 0 && ['tokens', ['node:scripts/harness/check-tokens.mjs', ...styleFiles]],
+  styleFiles.length > 0 && ['tokens', 'node:scripts/harness/check-tokens.mjs', [], styleFiles],
 ].filter(Boolean);
 
 if (steps.length === 0) {
@@ -63,24 +85,19 @@ if (steps.length === 0) {
 const NPX_BATCH_SIZE = 40;
 
 let failed = false;
-for (const [label, npxArgs] of steps) {
-  console.log(`[check:fast] ${label} (${npxArgs.length - 1} file(s))`);
-  const [command, ...rest] = npxArgs;
-  if (command.startsWith('node:')) {
-    const result = spawnSync('node', [command.slice(5), ...rest], { stdio: 'inherit' });
-    if (result.status !== 0) failed = true;
-    continue;
-  }
+for (const [label, command, flags, targets] of steps) {
+  console.log(`[check:fast] ${label} (${targets.length} file(s))`);
   // On Windows npx runs through cmd.exe, whose command line caps at ~8 KB: a merge that
-  // stages a hundred files overflows it, so the files go in batches.
-  const flags = rest.filter(arg => arg.startsWith('-'));
-  const targets = rest.filter(arg => !arg.startsWith('-'));
+  // stages a hundred files overflows it, so the files go in batches. Node processes also hit
+  // the Windows argument limit on large merges.
   for (let i = 0; i < targets.length; i += NPX_BATCH_SIZE) {
     const batch = targets.slice(i, i + NPX_BATCH_SIZE);
-    const result = spawnSync('npx', ['--no-install', command, ...flags, ...batch], {
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
+    const result = command.startsWith('node:')
+      ? spawnSync('node', [command.slice(5), ...flags, ...batch], { stdio: 'inherit' })
+      : spawnSync('npx', ['--no-install', command, ...flags, ...batch], {
+          stdio: 'inherit',
+          shell: process.platform === 'win32',
+        });
     if (result.status !== 0) failed = true;
   }
 }

@@ -68,7 +68,7 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.editorTabs()[1].disabled).not.toBe(true);
     expect(component.moreItems().map(item => item.label)).toEqual([
       'Permisos',
-      'Cohortes',
+      'Cursos',
       'Filtros',
       'Restaurar sección',
       'Plantillas de plan de aprendizaje',

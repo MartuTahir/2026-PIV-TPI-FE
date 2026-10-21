@@ -14,10 +14,10 @@ import {
   GenericButton,
   GenericCallout,
   GenericChatMessage,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericDrawer,
-  GenericModal,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -56,7 +56,7 @@ import {
 import { AttemptContextPanelComponent } from '../../ui/attempt-context-panel/attempt-context-panel.component';
 import { AttemptStatusBadgeComponent } from '../../ui/attempt-status-badge/attempt-status-badge.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
-import { DraftConflictDialogComponent } from '../../ui/draft-conflict-dialog/draft-conflict-dialog.component';
+import { DraftConflictPanelComponent } from '../../ui/draft-conflict-panel/draft-conflict-panel.component';
 import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel/evaluation-result-panel.component';
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
@@ -99,24 +99,28 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
     DatePipe,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericDrawer,
-    GenericModal,
-    GenericSpinner,
+    GenericPageLoading,
     AttemptContextPanelComponent,
     AttemptStatusBadgeComponent,
     AttemptTutorPanelComponent,
     DesktopOnlyNoticeComponent,
-    DraftConflictDialogComponent,
+    DraftConflictPanelComponent,
     EvaluationResultPanelComponent,
     ResolutionSpaceComponent,
     TPipe,
     WorkspaceDiffViewerComponent,
   ],
   template: `
+    <generic-page-loading
+      [title]="'attemptWorkspace.loading' | t"
+      [loading]="state() === 'loading'"
+    />
     @switch (state()) {
       @case ('invalid-notice') {
-        <generic-callout tone="red" [title]="'attemptWorkspace.invalidNoticeTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptWorkspace.invalidNoticeTitle' | t">
           <p>{{ 'attemptWorkspace.invalidNoticeBody' | t }}</p>
         </generic-callout>
       }
@@ -126,7 +130,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       }
 
       @case ('loading') {
-        <generic-spinner [label]="'attemptWorkspace.loading' | t" />
+        <!-- The page loading above covers the first load. -->
       }
 
       @case ('attempt-not-found') {
@@ -144,19 +148,19 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       }
 
       @case ('incomplete') {
-        <generic-callout tone="red" [title]="'attemptWorkspace.incompleteTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptWorkspace.incompleteTitle' | t">
           <p>{{ 'attemptWorkspace.incompleteBody' | t }}</p>
         </generic-callout>
       }
 
       @case ('unsupported-modality') {
-        <generic-callout tone="gold" [title]="'attemptWorkspace.unsupportedTitle' | t">
+        <generic-callout tone="warning" [title]="'attemptWorkspace.unsupportedTitle' | t">
           <p>{{ 'attemptWorkspace.unsupportedBody' | t }}</p>
         </generic-callout>
       }
 
       @case ('error') {
-        <generic-callout tone="red" [title]="'attemptWorkspace.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'attemptWorkspace.errorTitle' | t">
           <p>{{ 'attemptWorkspace.errorBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="retry()">
             {{ 'attemptWorkspace.retry' | t }}
@@ -168,14 +172,22 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
         @if (attemptDetail(); as attemptData) {
           @if (challengeDetail(); as challengeData) {
             @if (draftConflict(); as conflict) {
-              <app-draft-conflict-dialog
-                [open]="true"
-                [original]="serverFiles()"
-                [modified]="conflict.files"
-                [language]="monacoLanguageIds[challengeData.language]"
-                (keep)="onKeepDraft()"
-                (discard)="onDiscardDraft()"
-              />
+              <!-- Blocking decision shown inline: the editor stays out until it is taken. -->
+              <section class="workspace workspace--conflict">
+                <header class="workspace__header">
+                  <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
+                  <div class="workspace__header-actions">
+                    <app-attempt-status-badge [status]="attemptData.status" />
+                  </div>
+                </header>
+                <app-draft-conflict-panel
+                  [original]="serverFiles()"
+                  [modified]="conflict.files"
+                  [language]="monacoLanguageIds[challengeData.language]"
+                  (keep)="onKeepDraft()"
+                  (discard)="requestDiscardDraft()"
+                />
+              </section>
             } @else {
               <section class="workspace">
                 <header class="workspace__header">
@@ -205,7 +217,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
 
                 @if (evaluationError(); as message) {
                   <generic-callout
-                    tone="gold"
+                    tone="warning"
                     [title]="'attemptWorkspace.evaluationRegisteredTitle' | t"
                   >
                     <p>{{ message }}</p>
@@ -216,22 +228,22 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                 }
 
                 @if (saveError(); as message) {
-                  <generic-callout tone="red" [title]="'attemptWorkspace.saveFailedTitle' | t">
+                  <generic-callout tone="danger" [title]="'attemptWorkspace.saveFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (submitError(); as message) {
-                  <generic-callout tone="red" [title]="'attemptWorkspace.submitFailedTitle' | t">
+                  <generic-callout tone="danger" [title]="'attemptWorkspace.submitFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (resetError(); as message) {
-                  <generic-callout tone="red" [title]="'attemptWorkspace.resetFailedTitle' | t">
+                  <generic-callout tone="danger" [title]="'attemptWorkspace.resetFailedTitle' | t">
                     <p>{{ message }}</p>
                   </generic-callout>
                 }
                 @if (lastSavedAt(); as savedAt) {
-                  <generic-callout tone="gold" [title]="'attemptWorkspace.savedTitle' | t">
+                  <generic-callout tone="success" [title]="'attemptWorkspace.savedTitle' | t">
                     <p>
                       {{
                         'attemptWorkspace.lastSaved'
@@ -246,7 +258,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                 }
                 @if (hasUnsavedChanges() && attemptData.status !== AttemptStatus.Submitted) {
                   <div class="workspace__dirty">
-                    <generic-callout tone="gold" [title]="'attemptWorkspace.unsavedTitle' | t">
+                    <generic-callout tone="warning" [title]="'attemptWorkspace.unsavedTitle' | t">
                       <p>{{ 'attemptWorkspace.unsavedBody' | t }}</p>
                     </generic-callout>
                     <generic-button variant="ghost" size="sm" (click)="openChanges()">
@@ -284,7 +296,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
 
                   @if (!tutorOpen()) {
                     <div class="workspace__tutor-launcher">
-                      <generic-button variant="gold" size="sm" (click)="tutorOpen.set(true)">
+                      <generic-button variant="secondary" size="sm" (click)="tutorOpen.set(true)">
                         {{ 'attemptWorkspace.openTutor' | t }}
                       </generic-button>
                     </div>
@@ -311,27 +323,35 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
       />
     </generic-drawer>
 
-    <generic-modal
-      [open]="pendingAction() !== null"
-      (openChange)="onPendingOpenChange($event)"
-      [title]="pendingTitle()"
-      [subtitle]="pendingSubtitle()"
-    >
-      <p>{{ pendingMessage() }}</p>
-      <div footer class="workspace__modal-actions">
-        <generic-button variant="ghost" size="sm" (click)="pendingAction.set(null)">
-          {{ 'attemptWorkspace.cancel' | t }}
-        </generic-button>
-        <generic-button
-          variant="gold"
-          size="sm"
-          [disabled]="resetting()"
-          (click)="confirmPendingAction()"
-        >
-          {{ pendingConfirmLabel() }}
-        </generic-button>
-      </div>
-    </generic-modal>
+    <!--
+      The kit confirmation closes on confirm, so the reset runs after it is gone: its progress
+      shows on the disabled reset actions and a failure in the inline reset error callout.
+    -->
+    @if (pendingAction()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="pendingTitle()"
+        [message]="pendingMessage()"
+        [confirmLabel]="pendingConfirmLabel()"
+        [cancelLabel]="'attemptWorkspace.cancel' | t"
+        (confirmed)="confirmPendingAction()"
+        (cancelled)="pendingAction.set(null)"
+      />
+    }
+
+    @if (discardDraftConfirmOpen()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'practicalUi.draftConflict.discardConfirm.title' | t"
+        [message]="'practicalUi.draftConflict.discardConfirm.message' | t"
+        [confirmLabel]="'practicalUi.draftConflict.discardConfirm.confirm' | t"
+        [cancelLabel]="'practicalUi.draftConflict.discardConfirm.cancel' | t"
+        (confirmed)="confirmDiscardDraft()"
+        (cancelled)="discardDraftConfirmOpen.set(false)"
+      />
+    }
   `,
   styles: [
     `
@@ -393,12 +413,6 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
         .workspace__main--tutor-open {
           grid-template-columns: minmax(0, 1fr) 20rem;
         }
-      }
-
-      .workspace__modal-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
       }
     `,
   ],
@@ -496,6 +510,9 @@ export class AttemptWorkspacePageComponent {
    * student must decide whether to keep or discard the draft.
    */
   readonly draftConflict = signal<WorkspaceDraft | null>(null);
+
+  /** Whether the confirmation before discarding the conflicting local draft is open. */
+  readonly discardDraftConfirmOpen = signal(false);
 
   /**
    * Whether the "changes" comparison modal is open.
@@ -715,11 +732,6 @@ export class AttemptWorkspacePageComponent {
   readonly pendingTitle = computed(() => this.pendingText('title'));
 
   /**
-   * Subtitle of the pending confirmation dialog.
-   */
-  readonly pendingSubtitle = computed(() => this.pendingText('subtitle'));
-
-  /**
    * Message of the pending confirmation dialog.
    */
   readonly pendingMessage = computed(() => this.pendingText('message'));
@@ -734,7 +746,7 @@ export class AttemptWorkspacePageComponent {
    * @param part which text of the dialog to read
    * @returns the translated text for the pending action
    */
-  private pendingText(part: 'title' | 'subtitle' | 'message' | 'confirm'): string {
+  private pendingText(part: 'title' | 'message' | 'confirm'): string {
     this.i18n.lang();
     const action = this.pendingAction() === 'reset' ? 'reset' : 'discard';
     return this.i18n.t(`attemptWorkspace.pending.${action}.${part}`);
@@ -1027,6 +1039,21 @@ export class AttemptWorkspacePageComponent {
   }
 
   /**
+   * Asks before discarding the conflicting local draft: its changes are lost for good.
+   */
+  requestDiscardDraft(): void {
+    if (this.draftConflict()) this.discardDraftConfirmOpen.set(true);
+  }
+
+  /**
+   * Discards the local draft once the student confirmed it.
+   */
+  confirmDiscardDraft(): void {
+    this.discardDraftConfirmOpen.set(false);
+    this.onDiscardDraft();
+  }
+
+  /**
    * Opens the comparison between the working copy and the saved version.
    */
   openChanges(): void {
@@ -1037,37 +1064,28 @@ export class AttemptWorkspacePageComponent {
    * Asks for confirmation before discarding the unsaved changes.
    */
   requestDiscard(): void {
+    if (this.resetting()) return;
     this.pendingAction.set('discard');
   }
 
   /**
-   * Asks for confirmation before resetting the workspace to the original files.
+   * Asks for confirmation before resetting the workspace to the original files. The
+   * confirmation never opens while a reset is already running, since it cannot be disabled.
    */
   requestReset(): void {
+    if (this.resetting()) return;
     this.pendingAction.set('reset');
   }
 
   /**
-   * Keeps the pending action in sync with the confirmation dialog open state.
-   * @param open whether the dialog stays open
-   */
-  onPendingOpenChange(open: boolean): void {
-    if (!open) {
-      this.pendingAction.set(null);
-    }
-  }
-
-  /**
-   * Runs the destructive action the student confirmed.
+   * Runs the destructive action the student confirmed. The confirmation is already closed.
    */
   confirmPendingAction(): void {
     const action = this.pendingAction();
+    this.pendingAction.set(null);
     if (action === 'discard') {
       this.discardChanges();
-      this.pendingAction.set(null);
-      return;
-    }
-    if (action === 'reset') {
+    } else if (action === 'reset') {
       this.resetToOriginal();
     }
   }
@@ -1093,12 +1111,10 @@ export class AttemptWorkspacePageComponent {
         this.resetting.set(false);
         this.workingFiles.set([...files]);
         this.clearDraft();
-        this.pendingAction.set(null);
       },
       error: () => {
         this.resetting.set(false);
         this.resetError.set(this.i18n.t('attemptWorkspace.resetFailed'));
-        this.pendingAction.set(null);
       },
     });
   }

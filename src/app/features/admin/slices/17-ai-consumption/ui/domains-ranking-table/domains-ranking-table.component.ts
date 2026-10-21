@@ -49,6 +49,7 @@ export interface DomainsRankingRow extends GenericTableRow {
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="rows().length"
+        [caption]="'admin.aiConsumption.domainsRanking.tableCaption' | t"
       >
         <ng-template genericTableCell="domain" let-row>
           <a

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButtonStyle, GenericIconButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -9,23 +9,24 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 /** Compose kit controls until GenericTabs supports a close action for each file. */
 @Component({
   selector: 'app-authoring-open-files',
-  imports: [GenericButtonStyle, GenericIconButton, TPipe],
+  imports: [GenericButtonStyle, TPipe],
   template: `
     <!-- UI kit extension draft: docs/design/ui-kit-authoring-extensions.md -->
     <nav class="open-files" [attr.aria-label]="'practicalAuthoringV2.openFiles' | t">
       @if (explorerCollapsed()) {
         <button
-          genericIconButton
+          genericButton
+          variant="ghost"
           class="explorer-toggle"
           size="sm"
           type="button"
-          [attr.aria-label]="'practicalAuthoringV2.expandExplorer' | t"
           [title]="'practicalAuthoringV2.expandExplorer' | t"
           aria-controls="authoring-explorer"
           aria-expanded="false"
           (click)="explorerToggled.emit()"
         >
           <i class="codicon codicon-layout-sidebar-left" aria-hidden="true"></i>
+          {{ 'practicalAuthoringV2.expandExplorerShort' | t }}
         </button>
       }
       @for (file of files(); track file.path) {
@@ -48,14 +49,15 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
             }
           </button>
           <button
-            genericIconButton
+            genericButton
+            variant="ghost"
             size="sm"
             type="button"
             [attr.aria-label]="'practicalAuthoringV2.closeFile' | t: { path: file.path }"
             [title]="'practicalAuthoringV2.closeFile' | t: { path: file.path }"
             (click)="closed.emit(file.path)"
           >
-            <i class="codicon codicon-close" aria-hidden="true"></i>
+            {{ 'common.actions.close' | t }}
           </button>
         </div>
       }

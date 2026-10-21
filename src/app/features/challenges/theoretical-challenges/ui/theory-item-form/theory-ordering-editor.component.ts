@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 /** Presentational ordering editor; the parent owns the draft and request. */
 @Component({
   selector: 'app-theory-ordering-editor',
-  imports: [GenericButton, GenericInput, TPipe],
+  imports: [GenericButton, GenericCallout, GenericInput, TPipe],
   templateUrl: './theory-ordering-editor.component.html',
   styleUrl: './theory-ordering-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

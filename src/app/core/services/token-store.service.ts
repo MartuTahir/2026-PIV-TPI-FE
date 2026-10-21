@@ -12,6 +12,10 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     est: me.accountStatus,
     pwd: me.mustChangePassword,
     onb: me.firstLogin,
+    termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
+    newerTermsAvailable: me.newerTermsAvailable ?? false,
+    termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
+    gitLinkRequired: me.gitLinkRequired ?? true,
   };
 }
 
@@ -54,7 +58,20 @@ export class TokenStoreService {
   readonly accountStatus = computed(() => this._claims()?.est ?? null);
   readonly mustChangePassword = computed(() => this._claims()?.pwd ?? false);
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
+  readonly gitLinkRequired = computed(() => this._claims()?.gitLinkRequired ?? true);
   readonly userId = computed(() => this._claims()?.sub ?? null);
+  readonly termsReacceptanceRequired = computed(
+    () => this._claims()?.termsReacceptanceRequired ?? false,
+  );
+  readonly newerTermsAvailable = computed(() => this._claims()?.newerTermsAvailable ?? false);
+  /**
+   * A newer terms version is waiting that this account neither accepted nor dismissed, and
+   * nothing blocks it yet (a blocked account is sent to the gate instead). Drives the dots.
+   */
+  readonly termsNoticePending = computed(
+    () => this.newerTermsAvailable() && !this.termsReacceptanceRequired(),
+  );
+  readonly termsEnforcementDate = computed(() => this._claims()?.termsEnforcementDate ?? null);
 
   constructor() {
     this.channel?.addEventListener('message', (event: MessageEvent) => {

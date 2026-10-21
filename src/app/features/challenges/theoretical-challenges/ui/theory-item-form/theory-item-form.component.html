@@ -13,32 +13,22 @@
             [error]="getFieldError('statement')"
           />
         </div>
-        <div
-          class="tf-selector-group"
-          role="group"
-          [attr.aria-label]="'theoryForm.correctAnswer' | t"
-        >
-          <generic-button
-            size="sm"
-            [title]="'theoryForm.true' | t"
-            [variant]="tfCorrectValue() ? 'green' : 'ghost'"
-            (click)="tfCorrectValue.set(true)"
-          >
-            {{ 'theoryForm.trueShort' | t }}
-          </generic-button>
-          <generic-button
-            size="sm"
-            [title]="'theoryForm.false' | t"
-            [variant]="tfCorrectValue() ? 'ghost' : 'magenta'"
-            (click)="tfCorrectValue.set(false)"
-          >
-            {{ 'theoryForm.falseShort' | t }}
-          </generic-button>
-        </div>
+        <generic-segmented
+          size="sm"
+          [label]="'theoryForm.correctAnswer' | t"
+          [options]="[
+            { value: 'true', label: 'theoryForm.true' | t },
+            { value: 'false', label: 'theoryForm.false' | t },
+          ]"
+          [value]="tfCorrectValue() ? 'true' : 'false'"
+          (valueChange)="tfCorrectValue.set($event === 'true')"
+        />
       </div>
 
       @if (getFieldError('payload')) {
-        <div class="field-error-banner">{{ getFieldError('payload') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ getFieldError('payload') }}</p>
+        </generic-callout>
       }
 
       <generic-checkbox
@@ -53,13 +43,15 @@
         getFieldError('criterion.scoring.floor') ||
         getFieldError('criterion')
       ) {
-        <div class="field-error-banner">
-          {{
-            getFieldError('criterion.correct_value') ||
-              getFieldError('criterion.scoring.floor') ||
-              getFieldError('criterion')
-          }}
-        </div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>
+            {{
+              getFieldError('criterion.correct_value') ||
+                getFieldError('criterion.scoring.floor') ||
+                getFieldError('criterion')
+            }}
+          </p>
+        </generic-callout>
       }
     </fieldset>
   } @else {
@@ -75,7 +67,10 @@
     </fieldset>
   }
 
-  <!-- Code the student reads to answer: it travels inside the statement, never run. -->
+  <!--
+    Code belongs to the practical challenges, so a theoretical question no longer adds it. A
+    question saved with code still shows it, so the professor can edit or remove it.
+  -->
   @if (hasCode()) {
     <fieldset class="form-section statement-code">
       <legend class="section-legend">{{ 'theoryForm.code' | t }}</legend>
@@ -98,10 +93,6 @@
         (valueChange)="codeSource.set($event)"
       />
     </fieldset>
-  } @else {
-    <generic-button class="add-code" variant="ghost" size="sm" (click)="addCode()">
-      {{ 'theoryForm.addCode' | t }}
-    </generic-button>
   }
 </div>
 
@@ -112,8 +103,10 @@
       <app-theory-choice-editor
         [options]="mcOptions()"
         [mode]="mcMode()"
+        [kind]="mcKind()"
         [modeOptions]="mcModeOptions()"
         [modeHelp]="mcModeHelp()"
+        [partial]="mcPartial()"
         [penaltyLabel]="mcPenaltyLabel()"
         [penalty]="penalty()"
         [usesWeights]="mcUsesWeights()"
@@ -123,15 +116,18 @@
         [invalidWeightRange]="mcHasInvalidWeightRange()"
         [weightsValid]="mcWeightsValid()"
         [weights]="mcWeights()"
+        [weightLocks]="mcWeightLocks()"
         [correctIndexes]="mcCorrectSet()"
         [correctIndex]="mcCorrectIndex()"
         [errors]="fieldErrors()"
-        (modeChanged)="setMcMode($event)"
+        (kindChanged)="setMcKind($event)"
+        (partialChanged)="setMcPartial($event)"
         (penaltyChanged)="penalty.set($event)"
         (splitWeights)="splitMcWeightsEvenly()"
         (correctToggled)="toggleMcCorrectOption($event)"
         (optionChanged)="updateMcOption($event.index, $event.value)"
         (weightChanged)="updateMcWeight($event.index, $event.value)"
+        (weightLockToggled)="toggleMcWeightLock($event)"
         (optionRemoved)="removeMcOption($event)"
         (optionAdded)="addMcOption()"
       />
@@ -172,9 +168,9 @@
       <fieldset class="form-section">
         <legend class="section-legend">{{ 'theoryForm.acceptedAnswers' | t }}</legend>
         @if (getFieldError('criterion.answers') || getFieldError('criterion')) {
-          <div class="field-error-banner">
-            {{ getFieldError('criterion.answers') || getFieldError('criterion') }}
-          </div>
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>{{ getFieldError('criterion.answers') || getFieldError('criterion') }}</p>
+          </generic-callout>
         }
 
         <div class="col-items-list">
@@ -191,11 +187,12 @@
               @if (saAnswers().length > 1) {
                 <generic-button
                   variant="ghost"
+                  destructive
                   size="sm"
+                  [ariaLabel]="'theoryForm.removeAnswer' | t: { n: $index + 1 }"
                   (click)="removeSaAnswer($index)"
-                  [title]="'theoryForm.remove' | t"
                 >
-                  ✕
+                  {{ 'common.actions.delete' | t }}
                 </generic-button>
               }
             </div>
@@ -203,7 +200,7 @@
         </div>
 
         <div class="section-actions">
-          <generic-button variant="cyan" size="sm" (click)="addSaAnswer()">
+          <generic-button variant="secondary" size="sm" (click)="addSaAnswer()">
             {{ 'theoryForm.addVariant' | t }}
           </generic-button>
         </div>
@@ -221,13 +218,15 @@
           getFieldError('criterion.tolerance') ||
           getFieldError('criterion')
         ) {
-          <div class="field-error-banner">
-            {{
-              getFieldError('criterion.expected_value') ||
-                getFieldError('criterion.tolerance') ||
-                getFieldError('criterion')
-            }}
-          </div>
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>
+              {{
+                getFieldError('criterion.expected_value') ||
+                  getFieldError('criterion.tolerance') ||
+                  getFieldError('criterion')
+              }}
+            </p>
+          </generic-callout>
         }
 
         <div class="numeric-fields-row">
@@ -270,19 +269,21 @@
           getFieldError('payload') ||
           getFieldError('criterion')
         ) {
-          <div class="field-error-banner">
-            {{
-              getFieldError('payload.text') ||
-                getFieldError('payload.gaps') ||
-                getFieldError('criterion.gaps') ||
-                getFieldError('payload') ||
-                getFieldError('criterion')
-            }}
-          </div>
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>
+              {{
+                getFieldError('payload.text') ||
+                  getFieldError('payload.gaps') ||
+                  getFieldError('criterion.gaps') ||
+                  getFieldError('payload') ||
+                  getFieldError('criterion')
+              }}
+            </p>
+          </generic-callout>
         }
 
         <div class="mw-toolbar">
-          <generic-button variant="cyan" size="sm" (click)="insertMwMarker()">
+          <generic-button variant="secondary" size="sm" (click)="insertMwMarker()">
             {{ 'theoryForm.insertMarker' | t }}
           </generic-button>
         </div>
@@ -307,11 +308,12 @@
                   @if (mwGaps().length > 1) {
                     <generic-button
                       variant="ghost"
+                      destructive
                       size="sm"
                       (click)="removeMwGap(gapIdx)"
                       [title]="'theoryForm.removeGapTitle' | t"
                     >
-                      ✕ {{ 'theoryForm.removeGap' | t }}
+                      {{ 'theoryForm.removeGap' | t }}
                     </generic-button>
                   }
                 </div>
@@ -344,11 +346,12 @@
                       @if (gap.options.length > 2) {
                         <generic-button
                           variant="ghost"
+                          destructive
                           size="sm"
+                          [ariaLabel]="'theoryForm.removeOption' | t: { n: optIdx + 1 }"
                           (click)="removeMwGapOption(gapIdx, optIdx)"
-                          [title]="'theoryForm.removeOption' | t"
                         >
-                          ✕
+                          {{ 'common.actions.delete' | t }}
                         </generic-button>
                       }
                     </div>
@@ -365,7 +368,7 @@
           </div>
 
           <div class="section-actions">
-            <generic-button variant="cyan" size="sm" (click)="addMwGap()">
+            <generic-button variant="secondary" size="sm" (click)="addMwGap()">
               {{ 'theoryForm.addAnotherGap' | t }}
             </generic-button>
           </div>
@@ -432,9 +435,9 @@
       </p>
 
       @if (getFieldError('payload.variables') || getFieldError('payload')) {
-        <div class="field-error-banner">
-          {{ getFieldError('payload.variables') || getFieldError('payload') }}
-        </div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ getFieldError('payload.variables') || getFieldError('payload') }}</p>
+        </generic-callout>
       }
 
       @for (variable of calcVariables(); track $index; let v = $index) {
@@ -467,11 +470,12 @@
           @if (calcVariables().length > 1) {
             <generic-button
               variant="ghost"
+              destructive
               size="sm"
+              [ariaLabel]="'theoryForm.removeVariable' | t: { n: v + 1 }"
               (click)="removeCalcVariable(v)"
-              [title]="'theoryForm.removeVariable' | t"
             >
-              ✕
+              {{ 'common.actions.delete' | t }}
             </generic-button>
           }
         </div>
@@ -479,7 +483,7 @@
 
       @if (!isCalculatedSimple() && calcVariables().length < calcMaxVariables) {
         <div class="section-actions">
-          <generic-button variant="cyan" size="sm" (click)="addCalcVariable()">
+          <generic-button variant="secondary" size="sm" (click)="addCalcVariable()">
             {{ 'theoryForm.addVariable' | t }}
           </generic-button>
         </div>
@@ -500,7 +504,9 @@
       </p>
 
       @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
-        <div class="field-error-banner">{{ getFieldError('criterion') }}</div>
+        <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <p>{{ getFieldError('criterion') }}</p>
+        </generic-callout>
       }
 
       <generic-input

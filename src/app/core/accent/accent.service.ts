@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { ThemeService } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../a11y/vision.service';
 import { contrastOn, normalizeHex, sidebarBackground } from './accent-color';
 
 const STORAGE_KEY = 'generic-ui-accent';
@@ -21,10 +22,14 @@ const ACCENT_PROPERTIES = [
  * Overrides the accent tokens on `<html>` and persists the choice in `localStorage`.
  * `null` means the theme's own accent. Same shape as the service the ui-kit will ship,
  * so moving it there is a copy, not a rewrite.
+ *
+ * In color blind mode the saved accent stays saved but is not applied: any color could clash
+ * with the ui-kit's color blind palette, so the theme's accent is used until the mode is off.
  */
 @Injectable({ providedIn: 'root' })
 export class AccentService {
   private readonly themeService = inject(ThemeService);
+  private readonly visionService = inject(VisionService);
 
   /** Saved accent as `#rrggbb`, or `null` for the theme default. */
   readonly accent = signal<string | null>(this.read());
@@ -32,7 +37,8 @@ export class AccentService {
   readonly active = signal<string | null>(this.accent());
 
   constructor() {
-    // The sidebar tint depends on the theme, so the accent is applied again when it changes.
+    // The sidebar tint depends on the theme and the color blind mode drops the accent, so the
+    // accent is applied again when either changes (apply() reads the vision mode).
     effect(() => {
       this.themeService.theme();
       this.apply(this.active());
@@ -74,7 +80,7 @@ export class AccentService {
   private apply(hex: string | null): void {
     if (typeof document === 'undefined') return;
     const style = document.documentElement.style;
-    if (!hex) {
+    if (!hex || this.visionService.mode() === 'colorblind') {
       ACCENT_PROPERTIES.forEach(name => style.removeProperty(name));
       return;
     }

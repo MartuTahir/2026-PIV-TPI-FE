@@ -2,113 +2,190 @@
   display: block;
 }
 
-.stats {
+/* As tall as its host, so the wallet can match the XP cell with the card beside it. */
+.strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 100%;
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
 }
 
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem 1.25rem;
-  border-inline-start: 1px solid var(--border-subtle);
-}
+.res {
+  --c: var(--text-primary);
+  --cf: var(--text-primary);
 
-.stat:first-child {
-  border-inline-start: 0;
-}
-
-header {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 0 var(--space-3);
+  align-content: center;
   align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.res:last-child {
+  border-right: 0;
+}
+
+.res.active {
+  background: color-mix(in srgb, var(--cf) 11%, transparent);
+  box-shadow: inset 0 -3px 0 var(--cf);
+}
+
+.lives {
+  --c: var(--accent-danger);
+  --cf: var(--accent-danger-fill);
+}
+
+.coins {
+  --c: var(--accent-gold);
+  --cf: var(--accent-gold-fill);
+}
+
+.xp {
+  --c: var(--accent-primary);
+  --cf: var(--accent-primary-fill);
+}
+
+/* The name of the resource and its value, one under the other, measure as much as the icon. */
+.res-ico {
+  display: flex;
+  grid-row: 1 / span 2;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--c);
+  background: color-mix(in srgb, var(--cf) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.res-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--text-muted);
-  font-size: var(--fs-ui);
+/*
+ * The filter link sits on the right, centered in the cell and out of the flow, so the name and
+ * the value stay as tall as the icon beside them.
+ */
+.res-top generic-button {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  transform: translateY(-50%);
 }
 
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-primary);
-  font: inherit;
-  font-size: 0.8125rem;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--border-highlight);
-  outline-offset: 2px;
-}
-
-.hearts {
+/*
+ * The name of the resource and its help button, side by side. It never shrinks: on a narrow
+ * screen the filter link goes to the next line instead of overlapping the help button.
+ */
+.res-name {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-1);
 }
 
-.value {
+.res-k {
   margin: 0;
-  color: var(--text-primary);
-  font-family: var(--font-retro);
-  font-size: 1.5rem;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.res-v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.res-num {
+  margin: 0;
+  color: var(--c);
+  font-family: var(--font-display);
+  font-size: var(--fs-h3);
+  font-variant-numeric: tabular-nums;
   line-height: 1.3;
 }
 
-.value.gold {
-  color: var(--accent-gold);
-}
-
-.of {
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: var(--fs-ui);
-}
-
-.note {
+.res-sub {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-micro);
 }
 
-.note b {
-  color: var(--text-primary);
-}
+/* The XP card of the wallet fills its cell, as tall as the card beside it. */
+.xp-card {
+  --c: var(--accent-primary);
+  --cf: var(--accent-primary-fill);
 
-.bar {
-  height: 0.75rem;
-  background: var(--bg-app);
-  border: 1px solid var(--border-subtle);
-}
-
-.bar span {
   display: block;
   height: 100%;
-  background: var(--accent-gold);
 }
 
-@media (width < 800px) {
-  .stats {
-    grid-template-columns: 1fr;
+/* Same as the lives and coins cells: the icon, with the name on top and the total under it. */
+.xp-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-content: center;
+  align-items: center;
+}
+
+/* One block under the other, from the top and to the left. */
+.xp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Same type as the titles of the cards beside it (generic-section-card). */
+.xp-recent-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-h3);
+}
+
+.xp-recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.xp-bar {
+  flex: 1 1 6rem;
+  min-width: 5rem;
+}
+
+@media (width < 900px) {
+  .strip {
+    grid-auto-flow: row;
   }
 
-  .stat {
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border-subtle);
+  .res {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
   }
 
-  .stat:first-child {
-    border-block-start: 0;
+  .res:last-child {
+    border-bottom: 0;
   }
 }

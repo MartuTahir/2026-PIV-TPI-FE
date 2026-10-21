@@ -1,8 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { ApiResponse } from '../../../core/models/api-response.model';
 import {
   AvatarModularConfig,
   readModularConfig,
@@ -43,6 +46,8 @@ import {
   RgbTick,
 } from './avatar-procedural';
 
+const SAVE_DEBOUNCE_MS = 400;
+
 const BASE_CHARACTERS = 'assets/harbor/character-v2/characters/gltf/';
 const BASE_GEAR = 'assets/harbor/character-v2/assets/gltf/';
 const BASE_MIXED = 'assets/harbor/cosmetics/mixed/';
@@ -78,6 +83,7 @@ export interface AvatarBuild {
 /* ui-review: 3D avatar and pet procedural material colors (domain 3D scene data, not UI theme tokens) */
 @Injectable({ providedIn: 'root' })
 export class AvatarModularService {
+  private readonly http = inject(HttpGenericService, { optional: true });
   private readonly loader = new GLTFLoader();
   private readonly classCache = new Map<string, GLTF | null>();
   private readonly classPromises = new Map<string, Promise<GLTF | null>>();
@@ -100,6 +106,26 @@ export class AvatarModularService {
     string,
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
   >();
+
+  /**
+   * Config loaded from the backend for the active course: `null` when the course has no avatar yet,
+   * `undefined` when there is no answer (no course, or the backend failed) and localStorage applies.
+   */
+  private readonly remote = signal<AvatarModularConfig | null | undefined>(undefined);
+  /** Course the avatar is currently bound to, when a course is open. */
+  private courseId: string | null = null;
+  /**
+   * Course the local copy (`modular_character_config`) was last saved from, or null when it was
+   * saved outside a course. `useCourse` uses it to decide whether that copy describes the course it
+   * is loading, so a local avatar stands in only for its own course and never for another one.
+   */
+  private localCourseId: string | null = null;
+  /** Whether that local copy was written by the editor in this session (not a pre-existing one). */
+  private editedThisSession = false;
+  /** Pending debounced backend write. */
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Config waiting for that write, so `flush()` can send it without waiting for the debounce. */
+  private pending: { courseId: string; config: AvatarModularConfig } | null = null;
 
   /** Pre-warms character rigs and pets in the background when the avatar editor opens. */
   preloadEditorAssets(): void {
@@ -130,18 +156,112 @@ export class AvatarModularService {
 
   /** Config saved by the avatar editor; `null` when the student has no character yet. */
   read(): AvatarModularConfig | null {
-    return readModularConfig();
+    const remote = this.remote();
+    return remote === undefined ? readModularConfig() : remote;
   }
 
-  /** Persists the panel config (using the shared `MODULAR_CONFIG_KEY` contract). */
+  /** Persists the panel config (using the shared `MODULAR_CONFIG_KEY` contract and backend when bound to a course). */
   save(config: AvatarModularConfig): AvatarModularConfig {
     const sanitized = sanitizeModularConfig(config);
+    this.remote.set(sanitized);
+    this.localCourseId = this.courseId;
+    this.editedThisSession = true;
     try {
       localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify(sanitized));
     } catch {
       /* ignore: without storage the change does not survive refresh */
     }
+    this.persist(sanitized);
     return sanitized;
+  }
+
+  /**
+   * Binds the avatar to a course and loads what the backend saved for it (#203), so one avatar
+   * follows the student across units and devices. Falls back to the local avatar if the backend
+   * does not answer, and to nothing outside a course.
+   * @param courseId course-cohorte, or null outside a course
+   */
+  async useCourse(courseId: string | null): Promise<void> {
+    this.courseId = courseId;
+    this.remote.set(undefined);
+    if (!courseId || !this.http) return;
+    try {
+      const response = await firstValueFrom(
+        this.http.get<ApiResponse<{ avatar: Partial<AvatarModularConfig> | null }>>(
+          `/roadmap/courses/${courseId}/students/me/avatar`,
+        ),
+      );
+      // A slower answer for a course the student already left must not replace the current one.
+      if (this.courseId !== courseId) return;
+      const saved = response.data?.avatar;
+      if (saved) {
+        this.remote.set(sanitizeModularConfig(saved));
+        return;
+      }
+      // The course has no avatar on the backend: the local copy applies only when it describes this
+      // course — the student edited it inside the course, or outside any course (their global
+      // character) — never another course's. This is what keeps an edit visible in the world even
+      // when the upload is still on its way or the backend does not store it yet.
+      const ownCopy =
+        this.editedThisSession && (this.localCourseId === null || this.localCourseId === courseId);
+      this.remote.set(ownCopy ? readModularConfig() : null);
+    } catch {
+      if (this.courseId === courseId) this.remote.set(undefined);
+    }
+  }
+
+  /**
+   * Drops every cached scene (character classes, cosmetics, stars, pets and hats).
+   */
+  resetCaches(): void {
+    this.classCache.clear();
+    this.classPromises.clear();
+    this.mixed.clear();
+    this.mixedPromises.clear();
+    this.gearCache.clear();
+    this.gearPromises.clear();
+    this.petsCache.clear();
+    this.petPromises.clear();
+    this.petClips.clear();
+    this.starsCache.clear();
+    this.faceGeomCache.clear();
+    this.legGeomCache.clear();
+    this.hatsCache.clear();
+    this.bullGltfPromise = null;
+  }
+
+  private persist(config: AvatarModularConfig): void {
+    const courseId = this.courseId;
+    if (!courseId) return;
+    this.pending = { courseId, config };
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.sendPending(), SAVE_DEBOUNCE_MS);
+  }
+
+  /**
+   * Uploads the pending avatar now instead of waiting for the debounce. The editor calls it when it
+   * closes, so leaving the page (or entering the world right after a change) does not drop the last
+   * one while the backend still holds the previous avatar.
+   */
+  flush(): void {
+    if (!this.saveTimer) return;
+    clearTimeout(this.saveTimer);
+    this.sendPending();
+  }
+
+  /** Sends the config `persist()` kept, if any, and clears the pending state. */
+  private sendPending(): void {
+    this.saveTimer = null;
+    const pending = this.pending;
+    this.pending = null;
+    if (!pending || !this.http) return;
+    const { courseId, config } = pending;
+    this.http
+      .put<ApiResponse<{ avatar: AvatarModularConfig }>, { avatar: AvatarModularConfig }>(
+        `/roadmap/courses/${courseId}/students/me/avatar`,
+        { avatar: config },
+      )
+      .subscribe({ error: () => undefined });
   }
 
   /**
