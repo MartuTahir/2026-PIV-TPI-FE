@@ -74,7 +74,12 @@ export const FRESHNESS_REFRESH_MS = 5_000;
       @if (selectedSourceTeam(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <generic-back-link label="Temas" (click)="$event.preventDefault(); closeSource()" />
+          <generic-back-link
+            class="back-to-sources"
+            href="#"
+            label="Temas"
+            (click)="$event.preventDefault(); closeSource()"
+          />
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
@@ -113,7 +118,7 @@ export const FRESHNESS_REFRESH_MS = 5_000;
           <div>
             <h3>Temas</h3>
             <p class="view-description">
-              Fuentes y servicios productores de eventos monitoreados por el Backoffice.
+              Fuentes y servicios productores de eventos monitoreados por el administrador.
             </p>
           </div>
         </div>
