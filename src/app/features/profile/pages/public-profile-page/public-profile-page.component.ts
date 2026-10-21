@@ -42,12 +42,6 @@ interface DetailRow {
   readonly value: string;
 }
 
-const NOT_SET = 'Sin especificar';
-
-function textOrNotSet(value: string | null | undefined): string {
-  return value !== null && value !== undefined && value.trim() !== '' ? value : NOT_SET;
-}
-
 /**
  * What a STUDENT may see of a classmate: `GET /profile/{id}` is closed to them, so the page is
  * built from the mini profile alone, with the fields only staff receive left empty.
@@ -175,14 +169,22 @@ export class PublicProfilePageComponent {
   protected readonly detailsRows = computed<DetailRow[]>(() => {
     const p = this.profile();
     if (!p) return [];
+    // Labels and values go through i18n together, so a row never mixes two languages.
+    const t = (key: string): string => this.i18n.t(key);
+    const notSet = t('profile.details.notSet');
+    const textOrNotSet = (value: string | null | undefined): string =>
+      value !== null && value !== undefined && value.trim() !== '' ? value : notSet;
     const country = this.countries.find(option => option.value === p.country);
     return [
-      { label: 'País', value: country?.label ?? p.country ?? NOT_SET },
-      { label: 'Ciudad', value: textOrNotSet(p.city) },
-      { label: 'Zona horaria', value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : NOT_SET },
+      { label: t('profile.details.country'), value: country?.label ?? p.country ?? notSet },
+      { label: t('profile.details.city'), value: textOrNotSet(p.city) },
       {
-        label: 'Email visible para el curso',
-        value: p.emailVisibleToCourse ? 'Sí' : 'No',
+        label: t('profile.details.timeZone'),
+        value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : notSet,
+      },
+      {
+        label: t('profile.details.emailVisibleToCourse'),
+        value: t(p.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no'),
       },
     ];
   });

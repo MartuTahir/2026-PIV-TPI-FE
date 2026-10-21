@@ -51,6 +51,9 @@ function textOrNull(value: string | null): string | null {
   return value !== null && value.trim() !== '' ? value : null;
 }
 
+/** Form fields drawn with the kit's select. */
+type KitSelectField = 'country' | 'timeZone';
+
 interface SocialRow {
   network: SocialNetwork;
   visible: string;
@@ -100,9 +103,12 @@ export class ProfileDetailsCardComponent {
   private readonly workplaceInput = viewChild<ElementRef<HTMLInputElement>>('workplaceInput');
   private readonly linkInputs = viewChildren<ElementRef<HTMLInputElement>>('linkInput');
 
+  /** One reference date for every offset on the card, so the list and the read view agree. */
+  private readonly offsetDate = new Date();
+
   protected readonly countries = countryOptions();
   protected readonly timeZones = computed(() =>
-    timeZoneOptions(this.details().timeZone, this.i18n),
+    timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate),
   );
 
   protected readonly form = this.fb.nonNullable.group({
@@ -148,7 +154,9 @@ export class ProfileDetailsCardComponent {
       {
         key: 'timeZone',
         label: 'profile.details.timeZone',
-        value: details.timeZone ? timeZoneLabel(details.timeZone, this.i18n) : null,
+        value: details.timeZone
+          ? timeZoneLabel(details.timeZone, this.i18n, this.offsetDate)
+          : null,
         wide: false,
       },
       {
@@ -194,20 +202,21 @@ export class ProfileDetailsCardComponent {
     });
   }
 
-  /** The country the select shows; read from the form's signal so a reset reaches it. */
-  protected readonly countryValue = computed(() => this.formValue().country ?? '');
-
-  protected setCountry(code: string): void {
-    this.form.controls.country.setValue(code);
-    this.form.controls.country.markAsDirty();
+  /**
+   * What a kit select shows: the form's value, read through its signal so a reset reaches it.
+   * The kit's select is not a form control, so each one is wired by hand to its form field
+   * with this and {@link setSelect}.
+   */
+  protected selectValue(name: KitSelectField): string {
+    return this.formValue()[name] ?? '';
   }
 
-  /** The zone the select shows; read from the form's signal so a reset reaches it. */
-  protected readonly timeZoneValue = computed(() => this.formValue().timeZone ?? '');
-
-  protected setTimeZone(zone: string): void {
-    this.form.controls.timeZone.setValue(zone);
-    this.form.controls.timeZone.markAsDirty();
+  /** The kit's select only emits `valueChange`: copy it into the form field as the user's edit. */
+  protected setSelect(name: KitSelectField, value: string): void {
+    const control = this.form.controls[name];
+    control.setValue(value);
+    control.markAsDirty();
+    control.markAsTouched();
   }
 
   protected cityError(): string {

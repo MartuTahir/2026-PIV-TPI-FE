@@ -1,10 +1,11 @@
+import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
@@ -73,6 +74,7 @@ describe('PublicProfilePageComponent', () => {
     adminUsers: AdminUser[] = [],
     viewerRole = 'ADMIN',
     mini: MiniProfile | null = miniOf(profile),
+    i18n: Provider = provideSpanishI18n(),
   ): void {
     profileRequests = 0;
     adminListings = 0;
@@ -118,7 +120,7 @@ describe('PublicProfilePageComponent', () => {
             hasAnyRole: (allowed: readonly string[]): boolean => allowed.includes(viewerRole),
           },
         },
-        provideSpanishI18n(),
+        i18n,
       ],
     });
 
@@ -149,6 +151,17 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.querySelector('generic-page-loading [role="status"]')).not.toBeNull();
     expect(compiled.querySelector('generic-page-loading generic-spinner')).toBeNull();
     expect(compiled.textContent).toContain('Ana');
+  });
+
+  it('shows the details in the language of the page, labels and values together', () => {
+    setUp(adminViewOfProfile, [], 'ADMIN', miniOf(adminViewOfProfile), provideEnglishI18n());
+
+    const text = compiled.textContent ?? '';
+    expect(text).toContain('Time zone');
+    expect(text).toContain('GMT-03:00 · Argentina');
+    expect(text).toContain('Email visible to the course');
+    expect(text).not.toContain('Zona horaria');
+    expect(text).not.toContain('Email visible para el curso');
   });
 
   it('adds email, legajo and accountStatus for an ADMIN caller', () => {

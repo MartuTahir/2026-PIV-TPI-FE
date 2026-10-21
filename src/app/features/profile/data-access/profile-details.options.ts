@@ -322,12 +322,18 @@ export function timeZoneLabel(zone: string, i18n: I18nPort, at: Date = new Date(
   return offset ? `${offset} · ${name}` : name;
 }
 
-/** The offered zones, plus the stored one when it is not among them. */
-export function timeZoneOptions(current: string | null, i18n: I18nPort): GenericSelectOption[] {
+/**
+ * The offered zones, plus the stored one when it is not among them. `at` is the date every offset
+ * is read at: pass the one the read view uses, so both show the same offset.
+ */
+export function timeZoneOptions(
+  current: string | null,
+  i18n: I18nPort,
+  at: Date = new Date(),
+): GenericSelectOption[] {
   const zones =
     current && !PROFILE_TIME_ZONES.includes(current)
       ? [...PROFILE_TIME_ZONES, current]
       : PROFILE_TIME_ZONES;
-  const now = new Date();
-  return zones.map(zone => ({ value: zone, label: timeZoneLabel(zone, i18n, now) }));
+  return zones.map(zone => ({ value: zone, label: timeZoneLabel(zone, i18n, at) }));
 }

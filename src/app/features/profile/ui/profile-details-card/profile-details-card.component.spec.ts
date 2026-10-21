@@ -243,6 +243,19 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted).toEqual([{ timeZone: 'America/Lima' }]);
     });
 
+    it('marks the field the user picked in the kit select as edited and touched', () => {
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+      expect(form.controls.timeZone.dirty).toBe(false);
+      expect(form.controls.timeZone.touched).toBe(false);
+
+      pick(root, 1, 'Perú (Lima)');
+
+      expect(form.controls.timeZone.dirty).toBe(true);
+      expect(form.controls.timeZone.touched).toBe(true);
+      expect(form.controls.country.dirty).toBe(false);
+    });
+
     it('shows the stored country in the kit select and saves the one picked', () => {
       const root = setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
@@ -458,6 +471,8 @@ describe('ProfileDetailsCardComponent', () => {
 /** The slice of the protected form these tests drive. */
 interface FormShape {
   controls: {
+    country: { dirty: boolean; touched: boolean };
+    timeZone: { dirty: boolean; touched: boolean };
     city: { value: string; setValue(value: string): void };
     emailVisibleToCourse: { value: boolean; setValue(value: boolean): void };
   };

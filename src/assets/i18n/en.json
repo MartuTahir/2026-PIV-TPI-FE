@@ -3056,6 +3056,7 @@
       "notSet": "Not specified",
       "opensInNewTab": "(opens in a new tab)",
       "emailVisible": "Show my email to course members",
+      "emailVisibleToCourse": "Email visible to the course",
       "yes": "Yes",
       "no": "No",
       "cancel": "Cancel",

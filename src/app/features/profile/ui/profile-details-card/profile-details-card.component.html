@@ -13,10 +13,13 @@
 
   @if (editing()) {
     <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
-      <!-- Native controls: the kit's inputs don't link label, field and error (task #4196). -->
+      <!--
+        Country and time zone are the kit's select, which draws its own label, listbox and focus
+        ring. The text fields stay native because the kit's inputs don't link label, field and
+        error (task #4196): do not add a native <select> here, use the kit's.
+      -->
       <fieldset class="fields" [disabled]="saving()">
         <div class="pair-grid">
-          <!-- The kit's select draws its own label, listbox and focus ring, like the rest of the app. -->
           <generic-select
             #countrySelect
             class="kit-select"
@@ -24,9 +27,10 @@
             [label]="'profile.details.country' | t"
             [placeholder]="'profile.details.countryPlaceholder' | t"
             [options]="countries"
-            [value]="countryValue()"
+            [value]="selectValue('country')"
             [disabled]="saving()"
-            (valueChange)="setCountry($event)"
+            (valueChange)="setSelect('country', $event)"
+            (focusout)="form.controls.country.markAsTouched()"
           />
 
           <div class="field">
@@ -45,16 +49,16 @@
             <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
           </div>
 
-          <!-- The kit's select draws its own label, listbox and focus ring, like the rest of the app. -->
           <generic-select
             class="kit-select"
             variant="listbox"
             [label]="'profile.details.timeZone' | t"
             [placeholder]="'profile.details.timeZonePlaceholder' | t"
             [options]="timeZones()"
-            [value]="timeZoneValue()"
+            [value]="selectValue('timeZone')"
             [disabled]="saving()"
-            (valueChange)="setTimeZone($event)"
+            (valueChange)="setSelect('timeZone', $event)"
+            (focusout)="form.controls.timeZone.markAsTouched()"
           />
 
           <div class="field">
