@@ -625,6 +625,22 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(list?.nextElementSibling?.classList.contains('pager-row')).toBe(true);
   });
 
+  it('hides the pager when exactly 10 users fill the only page', async () => {
+    // GIVEN / WHEN: the rows match the page size
+    await render(answer({ items: students(10) }));
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('shows the pager once there are 11 users', async () => {
+    // GIVEN / WHEN: one user more than a page holds
+    await render(answer({ items: students(11) }));
+
+    // THEN
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+  });
+
   it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {
     // GIVEN / WHEN: the filter is empty, so the page-wide action falls back to the first pool
     await render(answer());

@@ -24,38 +24,6 @@ app-mascot {
   z-index: 1;
 }
 
-.result {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  text-align: center;
-  animation: result-in 0.28s var(--ease-out) both;
-}
-
-.result h3 {
-  margin: var(--space-1) 0 0;
-  color: var(--text-primary);
-}
-
-.result p {
-  max-width: 34ch;
-  margin: 0;
-  line-height: 1.5;
-}
-
-@keyframes result-in {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .result {
-    animation: none;
-  }
-}
-
 .item {
   --offer: var(--accent-primary-fill);
 

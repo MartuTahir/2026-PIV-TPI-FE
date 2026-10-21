@@ -1,0 +1,150 @@
+.chart {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 36rem;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.legend-term {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+/* A short piece of a bar, as GenericProgress draws it: the closed tone, or gold when incomplete. */
+.legend-swatch {
+  flex: none;
+  align-self: center;
+  width: 1.5rem;
+  height: 8px;
+  border: 1px solid var(--tpi-border);
+  background: var(--accent-primary-fill);
+}
+
+.legend-swatch.is-incomplete {
+  background: var(--accent-gold-fill);
+}
+
+:host-context([data-appearance='sober']) .legend-swatch {
+  border-radius: var(--radius-pill);
+}
+
+/* The list shows every period of the page at its full height: no inner scroll. */
+.bars {
+  display: grid;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.bar-row {
+  display: grid;
+
+  /* Fixed toggle column: Ver/Ocultar detalle differ in width and must not shift the bar. */
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) minmax(5.5rem, auto) 8.5rem;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+}
+
+.bar-row + .bar-row {
+  border-top: 1px solid var(--tpi-border);
+}
+
+/* Helps the eye follow a row across the wide bar, from the period to its amount. */
+.bar-row:hover,
+.bar-row.is-open {
+  background: var(--tpi-surface);
+}
+
+.bar-label,
+.bar-amount {
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+}
+
+/* A long label ("sept 2026 (recortado)", or any with larger text) wraps inside its column
+   instead of running over the bar (WCAG 1.4.4, 1.4.10). */
+.bar-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar-amount {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-toggle {
+  justify-self: end;
+}
+
+.is-incomplete .bar-label {
+  font-style: italic;
+  color: var(--tpi-text-secondary);
+}
+
+/* The exact figures open right under their row, across the whole width. */
+.bar-detail {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px dashed var(--tpi-border);
+}
+
+.detail-item {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.detail-item dt {
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+.detail-item dd {
+  margin: 0;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width <= 32rem) {
+  .bar-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding-block: var(--space-1);
+  }
+
+  .bar-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

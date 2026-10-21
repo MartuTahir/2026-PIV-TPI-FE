@@ -68,33 +68,7 @@ import { dateBounds } from '../../data-access/timeseries-range';
       />
     </div>
   `,
-  styles: `
-    /* The columns follow the width the filters get, not the window: the admin shell keeps a
-       sidebar, so a wide window can still leave a narrow content column. */
-    :host {
-      display: block;
-      container-type: inline-size;
-    }
-
-    .filters {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 1rem;
-      align-items: start;
-    }
-
-    @container (max-width: 48rem) {
-      .filters {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @container (max-width: 26rem) {
-      .filters {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-  `,
+  styleUrl: './timeseries-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesFiltersComponent {

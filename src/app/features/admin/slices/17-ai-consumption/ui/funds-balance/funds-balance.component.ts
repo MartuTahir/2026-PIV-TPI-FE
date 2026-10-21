@@ -46,47 +46,7 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
       </ul>
     </section>
   `,
-  styles: `
-    /* Three figures: one row of three or one column, never two and a lone card. The columns follow
-       the width the block gets, not the window (the shell keeps a sidebar). */
-    :host {
-      display: block;
-      container-type: inline-size;
-    }
-    .balance {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.75rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    @container (max-width: 30rem) {
-      .stats {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-
-    /* Every card as tall as the tallest of its row: the host of GenericStat is a block, so making
-       it a grid lets the kit's card stretch to the row. */
-    .item {
-      display: grid;
-      min-width: 0;
-    }
-    .item > generic-stat {
-      display: grid;
-    }
-  `,
+  styleUrl: './funds-balance.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FundsBalanceComponent {

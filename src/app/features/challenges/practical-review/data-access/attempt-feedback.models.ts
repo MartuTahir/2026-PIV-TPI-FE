@@ -121,6 +121,33 @@ export interface SubmissionFiles {
   files: SubmissionFile[];
 }
 
+/** Status of a file in the submission diff, as Practical reports it. */
+export type DiffFileStatus = 'ADDED' | 'MODIFIED' | 'REMOVED' | 'RENAMED';
+
+/** One changed file of the diff. `patch` is GitHub's unified patch, or `null` when not shown. */
+export interface SubmissionDiffFile {
+  path: string;
+  /** Only for `RENAMED`. */
+  previousPath: string | null;
+  status: DiffFileStatus;
+  additions: number;
+  deletions: number;
+  /** `null` for binary files and for patches that are too large. */
+  patch: string | null;
+}
+
+/**
+ * `GET /attempts/{attemptId}/submission/diff`: the changes between the starting template and the
+ * frozen submission. `truncated` means not every changed file is in `files`.
+ */
+export interface SubmissionDiff {
+  attemptId: string;
+  baseSha: string;
+  submittedSha: string;
+  truncated: boolean;
+  files: SubmissionDiffFile[];
+}
+
 /** `GET /challenges/{challengeId}/intentos/{attemptId}` of Motor. */
 export interface MotorAttemptResult {
   attemptId: string;

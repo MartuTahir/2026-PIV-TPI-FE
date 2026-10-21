@@ -13,6 +13,7 @@ import {
 } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { CourseWallet } from '../../data-access/market-header-data.service';
 import { GoalDetailStudentPageComponent } from './goal-detail-student-page.component';
 
 const baseGoal: GoalStudentView = {
@@ -55,6 +56,7 @@ describe('GoalDetailStudentPageComponent', () => {
   const hasValue = signal(true);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const wallet = signal<CourseWallet | null | undefined>(undefined);
   let contributions: Subject<GoalContributionResponse>[] = [];
   const contribute = vi.fn(() => {
     const response = new Subject<GoalContributionResponse>();
@@ -74,6 +76,7 @@ describe('GoalDetailStudentPageComponent', () => {
     loading.set(false);
     hasValue.set(true);
     error.set(undefined);
+    wallet.set(undefined);
     reload.mockClear();
     contribute.mockClear();
     contributions = [];
@@ -83,7 +86,7 @@ describe('GoalDetailStudentPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        provideMarketHeaderTesting(signal(undefined), vi.fn()),
+        provideMarketHeaderTesting(wallet, vi.fn()),
         {
           provide: CourseGoalsStudentService,
           useValue: {
@@ -327,6 +330,38 @@ describe('GoalDetailStudentPageComponent', () => {
       expect(native().querySelector('app-goal-contribution-form')).toBeNull();
     });
 
+    describe('available balance (Task-11814)', () => {
+      const wide = {
+        maxPerStudent: 150,
+        myContribution: { ...openGoal.myContribution, remainingAllowance: 150 },
+      };
+
+      it('passes the balance of the header to the form', () => {
+        wallet.set({ available: 94, reserved: 0 });
+        show(wide);
+        expect(text()).toContain('Podés aportar hasta 94 monedas.');
+        type('200');
+        expect(
+          native().querySelector<HTMLInputElement>('app-goal-contribution-form input')?.value,
+        ).toBe('94');
+      });
+
+      it('blocks the contribution when the header shows no coins', () => {
+        wallet.set({ available: 0, reserved: 20 });
+        show(wide);
+        expect(native().querySelector('app-goal-contribution-form input')).toBeNull();
+        expect(text()).toContain('No tenés monedas suficientes para aportar a esta meta.');
+      });
+
+      it('does not limit by balance while the header has not loaded it', () => {
+        show(wide);
+        expect(text()).toContain('Podés aportar hasta 150 monedas.');
+        wallet.set(null);
+        fixture.detectChanges();
+        expect(text()).toContain('Podés aportar hasta 150 monedas.');
+      });
+    });
+
     it('never accepts a contribution without the confirmation (CA1)', () => {
       show(openGoal);
       type('60');
@@ -521,5 +556,53 @@ describe('GoalDetailStudentPageComponent', () => {
       const heading = section.querySelector('h3');
       expect(section.getAttribute('aria-labelledby')).toBe(heading?.id);
     }
+  });
+
+  describe('goal texts (Task-11815)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      // Before `baseGoal` closes (2026-11-20).
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 15, 12, 0, 0)));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      [1, '1 carga'],
+      [3, '3 cargas'],
+    ])('words %i charge(s) in singular or plural', (charges, expected) => {
+      show({ rewardItem: { ...baseGoal.rewardItem!, configuration: { charges } } });
+      expect(native().querySelector('.reward-meta')?.textContent?.trim()).toBe(expected);
+    });
+
+    it.each([
+      [1, '1 aportante'],
+      [4, '4 aportantes'],
+    ])('words %i contributor(s) in singular or plural', (count, expected) => {
+      show({ contributorsCount: count });
+      const metas = Array.from(native().querySelectorAll('.progress-meta .meta')).map(m =>
+        m.textContent?.trim(),
+      );
+      expect(metas).toContain(expected);
+    });
+
+    it.each([
+      ['CANCELLED', 'Se canceló antes del cierre'],
+      ['FUNDED', 'Terminó antes del cierre'],
+    ] as const)(
+      'does not invent a closing date for a %s goal that ends early',
+      (status, expected) => {
+        show({ status, remainingSeconds: 0 });
+        expect(text()).toContain(expected);
+        expect(text()).not.toContain('Cerró el');
+      },
+    );
+
+    it('says the goal closed on its date once that date has passed', () => {
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 25, 12, 0, 0)));
+      show({ status: 'CANCELLED', remainingSeconds: 0 });
+      expect(text()).toContain('Cerró el');
+      expect(text()).not.toContain('antes del cierre');
+    });
   });
 });

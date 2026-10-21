@@ -72,22 +72,7 @@ const KEYS = 'admin.aiConsumption.users.professors';
       </ng-template>
     </generic-table>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .name {
-      font-weight: 600;
-    }
-    .name.unnamed {
-      color: var(--tpi-text-secondary);
-      font-weight: 400;
-    }
-    .amount {
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './professors-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorsTableComponent {

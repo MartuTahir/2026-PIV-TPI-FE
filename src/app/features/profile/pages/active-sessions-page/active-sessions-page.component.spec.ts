@@ -185,7 +185,7 @@ describe('ActiveSessionsPageComponent', () => {
     closeButton?.click();
     fixture.detectChanges();
 
-    const dialog = host.querySelector('[role="dialog"]');
+    const dialog = host.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('Android · Chrome');
     Array.from(dialog?.querySelectorAll('button') ?? [])
       .find(button => button.textContent?.trim() === 'Confirmar')
@@ -205,7 +205,7 @@ describe('ActiveSessionsPageComponent', () => {
     closeAllButton?.click();
     fixture.detectChanges();
 
-    const dialog = host.querySelector('[role="dialog"]');
+    const dialog = host.querySelector('[role="alertdialog"]');
     Array.from(dialog?.querySelectorAll('button') ?? [])
       .find(button => button.textContent?.trim() === 'Confirmar')
       ?.click();
