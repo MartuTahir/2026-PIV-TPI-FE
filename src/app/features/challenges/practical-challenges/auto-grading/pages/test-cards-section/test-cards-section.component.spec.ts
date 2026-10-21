@@ -15,7 +15,6 @@ const PROFILES: GradingProfilesWire = {
     {
       id: 'java21-junit',
       display_name: 'Java 21 + JUnit 5',
-      image: 'ghcr.io/example/java21-runner@sha256:1234',
       desktop_toolchain_image: null,
       card_types: [
         { id: 'methods', label: 'Métodos específicos', selectors: [] },
@@ -97,7 +96,6 @@ describe('TestCardsSectionComponent', () => {
           {
             id: 'single-type-profile',
             display_name: 'Single Profile',
-            image: 'img',
             desktop_toolchain_image: null,
             card_types: [{ id: 'methods', label: 'Métodos específicos', selectors: [] }],
             limits: {

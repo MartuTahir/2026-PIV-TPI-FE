@@ -29,7 +29,6 @@ class TestCardsSectionStubComponent {
 const SAMPLE_PROFILE: GradingProfile = {
   id: 'java21-junit',
   displayName: 'Java 21 + JUnit 5',
-  image: 'ghcr.io/example/java21-runner@sha256:1234',
   desktopToolchainImage: null,
   cardTypes: [],
   limits: {
@@ -49,7 +48,6 @@ describe('AutoGradingPageComponent', () => {
   const profilesSignal = signal<GradingProfile[]>([]);
   const statusSignal = signal<AutoGradingProfilesStatus>('idle');
   const selectedProfileIdSignal = signal<string | null>(null);
-  const imageSignal = signal<string | null>(null);
   const timeoutSecSignal = signal<number | null>(null);
   const memoryMbSignal = signal<number | null>(null);
   const timeoutOptionsSignal = signal<number[]>([]);
@@ -72,7 +70,6 @@ describe('AutoGradingPageComponent', () => {
     profiles: profilesSignal,
     profilesStatus: statusSignal,
     selectedProfileId: selectedProfileIdSignal,
-    imageOfSelectedProfile: imageSignal,
     timeoutSec: timeoutSecSignal,
     memoryMb: memoryMbSignal,
     timeoutOptions: timeoutOptionsSignal,
@@ -96,7 +93,6 @@ describe('AutoGradingPageComponent', () => {
     profilesSignal.set([]);
     statusSignal.set('idle');
     selectedProfileIdSignal.set(null);
-    imageSignal.set(null);
     timeoutSecSignal.set(null);
     memoryMbSignal.set(null);
     timeoutOptionsSignal.set([]);

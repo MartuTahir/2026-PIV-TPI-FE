@@ -74,7 +74,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     {
       id: 'java21-junit',
       displayName: 'Java 21 + JUnit 5',
-      image: 'ghcr.io/example/java21-runner@sha256:1234',
       desktopToolchainImage: null,
       cardTypes: [],
       limits: {
@@ -89,7 +88,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     {
       id: 'python3-pytest',
       displayName: 'Python 3 + PyTest',
-      image: 'ghcr.io/example/python3-runner@sha256:5678',
       desktopToolchainImage: null,
       cardTypes: [],
       limits: {

@@ -15584,7 +15584,6 @@
     "emptyDescription": "No profiles found.",
     "profile": "Execution profile",
     "profilePlaceholder": "Select a profile",
-    "image": "Base image",
     "configure": "Configure",
     "drawerSubtitle": "Choose the execution profile and its limits.",
     "done": "Done",
@@ -15599,11 +15598,6 @@
         "title": "Execution profile",
         "step1": "A profile is the environment where your challenge's tests run.",
         "step2": "It sets the image, the time and memory limits and the test types you can add."
-      },
-      "image": {
-        "title": "Base image",
-        "step1": "It is the image of the environment where the code runs.",
-        "step2": "It is set by the profile you chose, so it cannot be changed here."
       }
     },
     "timeout": "Time limit",

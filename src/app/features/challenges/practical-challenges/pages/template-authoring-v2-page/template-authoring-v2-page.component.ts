@@ -977,22 +977,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.rubricTab()?.saveChanges();
       return;
     }
-    if (this.gradingFile() && !this.autoGrading.canSaveGradingConfig()) {
-      this.autoGrading.markAllTouched();
-      if (this.activeTab() !== 'execution') {
-        this.selectTab('execution');
-      }
-      setTimeout(() => {
-        const invalid = this.document.querySelector<HTMLElement>(
-          'app-auto-grading-page generic-input:not([error=""])[error] input, ' +
-            'app-auto-grading-page generic-select:not([error=""])[error] button, ' +
-            'app-auto-grading-page generic-select:not([error=""])[error] select, ' +
-            'app-auto-grading-page [aria-invalid="true"]',
-        );
-        invalid?.focus();
-      });
-      return;
-    }
     this.save();
   }
 

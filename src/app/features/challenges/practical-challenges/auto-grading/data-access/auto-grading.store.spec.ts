@@ -218,7 +218,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfile()).toBeNull();
     expect(store.timeoutOptions()).toEqual([]);
     expect(store.memoryOptions()).toEqual([]);
-    expect(store.imageOfSelectedProfile()).toBeNull();
   });
 
   it('1. happy load: loads profiles and picks the first profile with its defaults', () => {
@@ -237,9 +236,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.timeoutSec()).toBe(120);
     expect(store.memoryMb()).toBe(1024);
     expect(store.selectedProfile()?.id).toBe('java21-junit');
-    expect(store.imageOfSelectedProfile()).toBe(
-      'ghcr.io/lautarogperez/ms-sandbox-java21-runner@sha256:ebc3',
-    );
     expect(store.timeoutOptions()).toEqual([30, 60, 120]);
     expect(store.memoryOptions()).toEqual([256, 512, 1024]);
   });
@@ -257,7 +253,6 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.selectedProfile()).toBeNull();
     expect(store.timeoutOptions()).toEqual([]);
     expect(store.memoryOptions()).toEqual([]);
-    expect(store.imageOfSelectedProfile()).toBeNull();
   });
 
   it('3. HTTP error: sets profilesStatus to error and preserves previously loaded state', () => {

@@ -10,21 +10,15 @@ import {
 import { disabled, form, FormField, required } from '@angular/forms/signals';
 
 import {
-  GenericCodeBlock,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
-  GenericText,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { GradingProfile } from '../../data-access/auto-grading.models';
-
-let nextExecutionLimitsFormId = 0;
 
 /**
  * Internal form model for the execution limits form.
@@ -43,29 +37,16 @@ export interface ExecutionLimitsFormModel {
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
-  imports: [
-    FormField,
-    GenericCodeBlock,
-    GenericSelect,
-    GenericSegmented,
-    GenericText,
-    HelpHintComponent,
-    TPipe,
-  ],
+  imports: [FormField, GenericSelect, GenericSegmented, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './execution-limits-form.component.html',
   styleUrl: './execution-limits-form.component.css',
 })
 export class ExecutionLimitsFormComponent {
   private readonly i18n = inject(I18nPort);
-  protected readonly help = AUTO_GRADING_HELP_TOPICS;
-  private readonly instanceId = nextExecutionLimitsFormId++;
-
-  readonly imageLabelId = `execution-limits-image-label-${this.instanceId}`;
 
   readonly profiles = input<readonly GradingProfile[]>([]);
   readonly selectedProfileId = input<string | null>(null);
-  readonly image = input<string | null>(null);
   readonly timeoutSec = input<number | null>(null);
   readonly memoryMb = input<number | null>(null);
   readonly timeoutOptions = input<readonly number[]>([]);

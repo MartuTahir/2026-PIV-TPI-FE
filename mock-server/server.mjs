@@ -41,7 +41,6 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
-import { registerAutoGradingMock } from './auto-grading-api.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -732,7 +731,6 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
-registerAutoGradingMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

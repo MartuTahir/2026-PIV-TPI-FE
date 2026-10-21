@@ -9,7 +9,6 @@ const MOCK_PROFILES: readonly GradingProfile[] = [
   {
     id: 'java21-junit',
     displayName: 'Java 21 + JUnit 5',
-    image: 'ghcr.io/example/java21-runner@sha256:1234',
     desktopToolchainImage: null,
     cardTypes: [],
     limits: {
@@ -24,7 +23,6 @@ const MOCK_PROFILES: readonly GradingProfile[] = [
   {
     id: 'python3-pytest',
     displayName: 'Python 3.12 + PyTest',
-    image: 'ghcr.io/example/python-runner@sha256:5678',
     desktopToolchainImage: null,
     cardTypes: [],
     limits: {
@@ -113,35 +111,6 @@ describe('ExecutionLimitsFormComponent', () => {
       }
 
       expect(emittedId).toBe('python3-pytest');
-    });
-  });
-
-  describe('T3: read-only image text', () => {
-    it('renders the image digest when an image is provided', () => {
-      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      const codeBlock = host.querySelector('generic-code-block');
-      expect(codeBlock).not.toBeNull();
-      expect(codeBlock?.textContent).toContain('ghcr.io/example/java21-runner@sha256:1234');
-    });
-
-    it('renders the placeholder when image is null', () => {
-      fixture.componentRef.setInput('image', null);
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-code-block')).toBeNull();
-      expect(host.querySelector('generic-text')?.textContent?.trim()).toBe('—');
-    });
-
-    it('shows the translated label of the image', () => {
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      const label = host.querySelector<HTMLElement>('#' + component.imageLabelId);
-      expect(label?.textContent?.trim()).toBe('Imagen base');
     });
   });
 
@@ -360,49 +329,6 @@ describe('ExecutionLimitsFormComponent', () => {
   });
 
   describe('T8: accessibility and keyboard navigation', () => {
-    it('shows the image with the kit code block instead of a hand-made read-only control', () => {
-      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector('generic-code-block')).not.toBeNull();
-      expect(host.querySelector('[role="textbox"]')).toBeNull();
-    });
-
-    it('generates unique ids per component instance to avoid ID collisions (point 8a)', () => {
-      const fixture2 = TestBed.createComponent(ExecutionLimitsFormComponent);
-      fixture.componentRef.setInput('timeoutOptions', [30]);
-      fixture.componentRef.setInput('memoryOptions', [256]);
-      fixture.detectChanges();
-
-      fixture2.componentRef.setInput('timeoutOptions', [30]);
-      fixture2.componentRef.setInput('memoryOptions', [256]);
-      fixture2.detectChanges();
-
-      const host1 = fixture.nativeElement as HTMLElement;
-      const host2 = fixture2.nativeElement as HTMLElement;
-
-      const span1 = host1.querySelector('.execution-limits-form-label');
-      const span2 = host2.querySelector('.execution-limits-form-label');
-
-      expect(span1?.id).toBeTruthy();
-      expect(span2?.id).toBeTruthy();
-      expect(span1?.id).not.toBe(span2?.id);
-    });
-
-    it('gives generic-code-block an accessible name referencing the image label (point 8b)', () => {
-      fixture.componentRef.setInput('image', 'ghcr.io/example/java21-runner@sha256:1234');
-      fixture.detectChanges();
-
-      const host = fixture.nativeElement as HTMLElement;
-      const labelSpan = host.querySelector('.execution-limits-form-label');
-      const codeBlock = host.querySelector('generic-code-block');
-
-      expect(labelSpan).not.toBeNull();
-      expect(codeBlock).not.toBeNull();
-      expect(codeBlock?.getAttribute('aria-labelledby')).toBe(labelSpan?.id ?? '');
-    });
-
     it('uses label input on generic-segmented without conflicting aria-labelledby on host (point 8c)', () => {
       fixture.componentRef.setInput('timeoutOptions', [30, 60]);
       fixture.componentRef.setInput('memoryOptions', [256, 512]);

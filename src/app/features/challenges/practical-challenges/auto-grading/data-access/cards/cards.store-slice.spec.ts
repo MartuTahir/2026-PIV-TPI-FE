@@ -14,7 +14,6 @@ import { TestCardDraft } from './test-card.model';
 const PROFILE: GradingProfile = {
   id: 'java21-junit',
   displayName: 'Java 21 + JUnit 5',
-  image: 'image@sha256:1',
   desktopToolchainImage: null,
   cardTypes: [
     { id: 'methods', label: 'Métodos específicos', selectors: [] },

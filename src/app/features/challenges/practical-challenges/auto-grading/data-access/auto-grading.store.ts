@@ -308,8 +308,6 @@ export const AutoGradingStore = signalStore(
       return validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
     });
 
-    const imageOfSelectedProfile = computed((): string | null => selectedProfile()?.image ?? null);
-
     return {
       profiles,
       profilesStatus,
@@ -320,7 +318,6 @@ export const AutoGradingStore = signalStore(
       selectedProfile,
       timeoutOptions,
       memoryOptions,
-      imageOfSelectedProfile,
     };
   }),
   withFeature(store => withTestCards(store.selectedProfile)),

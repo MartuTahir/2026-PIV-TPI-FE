@@ -8,24 +8,6 @@
     (valueChange)="onProfileChange($event)"
   />
 
-  <div class="execution-limits-form-field">
-    <div class="title-row">
-      <span class="execution-limits-form-label" [id]="imageLabelId">
-        {{ 'autoGrading.image' | t }}
-      </span>
-      <app-help-hint [topic]="help.image" />
-    </div>
-    @if (image(); as profileImage) {
-      <generic-code-block
-        [code]="profileImage"
-        language="docker"
-        [attr.aria-labelledby]="imageLabelId"
-      />
-    } @else {
-      <generic-text [muted]="true">—</generic-text>
-    }
-  </div>
-
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>

@@ -15584,7 +15584,6 @@
     "emptyDescription": "No se encontraron perfiles.",
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
-    "image": "Imagen base",
     "configure": "Configurar",
     "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
     "done": "Listo",
@@ -15599,11 +15598,6 @@
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
         "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
-      },
-      "image": {
-        "title": "Imagen base",
-        "step1": "Es la imagen del entorno en el que se ejecuta el código.",
-        "step2": "La define el perfil que elegiste, por eso no se puede cambiar acá."
       }
     },
     "timeout": "Límite de tiempo",

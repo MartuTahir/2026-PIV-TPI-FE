@@ -42,7 +42,7 @@ export interface ProfileLimitsWire {
 export interface GradingProfileWire {
   readonly id: string;
   readonly display_name: string;
-  readonly image: string;
+  readonly image?: string;
   readonly desktop_toolchain_image: string | null;
   readonly card_types: readonly CardTypeWire[];
   readonly limits: ProfileLimitsWire;
@@ -93,7 +93,6 @@ export interface ProfileLimits {
 export interface GradingProfile {
   readonly id: string;
   readonly displayName: string;
-  readonly image: string;
   readonly desktopToolchainImage: string | null;
   readonly cardTypes: readonly CardType[];
   readonly limits: ProfileLimits;
@@ -112,7 +111,6 @@ export function mapGradingProfiles(wire: GradingProfilesWire): GradingProfile[] 
     return {
       id: profile.id,
       displayName: profile.display_name,
-      image: profile.image,
       desktopToolchainImage: profile.desktop_toolchain_image ?? null,
       cardTypes: (profile.card_types ?? []).map(cardType => ({
         id: cardType.id,
