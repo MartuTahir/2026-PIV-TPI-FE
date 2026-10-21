@@ -130,7 +130,13 @@
           <app-account-preferences (navigated)="closeMenu()" />
 
           <div class="menu-foot">
-            <button genericButton variant="danger" type="button" class="signout" (click)="onSignOut()">
+            <button
+              genericButton
+              variant="ghost"
+              type="button"
+              class="signout"
+              (click)="onSignOut()"
+            >
               <svg class="tpi-icon" aria-hidden="true" focusable="false">
                 <use href="#nav-logout" />
               </svg>

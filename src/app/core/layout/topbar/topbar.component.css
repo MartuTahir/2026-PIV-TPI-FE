@@ -255,6 +255,11 @@
 .signout {
   width: 100%;
   justify-content: flex-start;
+  color: var(--tpi-danger);
+}
+
+.signout:hover {
+  background: color-mix(in srgb, var(--tpi-danger) 12%, transparent);
 }
 
 @media (width <= 820px) {
