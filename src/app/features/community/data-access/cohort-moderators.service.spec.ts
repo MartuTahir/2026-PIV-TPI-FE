@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { describeCommunityFailure } from './community.errors';
 import { CohortModeratorsService } from './cohort-moderators.service';
@@ -101,6 +102,17 @@ describe('CohortModeratorsService', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(await promise).toBeNull();
+  });
+
+  it('keeps list, assign and revoke failures out of the global error toast', () => {
+    service.list('cohort-1').subscribe();
+    service.assign('cohort-1', { studentUserId: 'user-2' }).subscribe();
+    service.revoke('cohort-1', 'user-2', { revocationReason: 'x' }).subscribe();
+
+    const all = controller.match(() => true);
+    expect(all.length).toBe(3);
+    for (const r of all) expect(r.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    all.forEach(r => r.flush(null));
   });
 
   describe('failures', () => {

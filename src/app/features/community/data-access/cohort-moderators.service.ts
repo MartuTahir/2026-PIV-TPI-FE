@@ -1,9 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AssignModeratorRequest,
   CohortModerator,
@@ -11,6 +12,9 @@ import {
 } from './community.models';
 
 const moderatorsPath = (cohortId: string): string => `/community/cohorts/${cohortId}/moderators`;
+
+/** The page shows the failure inline, so the global error toast would duplicate it. */
+const INLINE_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 
 /** Moderator assignments of a cohort: list, assign and revoke. */
 @Injectable({ providedIn: 'root' })
@@ -20,12 +24,12 @@ export class CohortModeratorsService {
 
   /** Assignments of the cohort, newest first. */
   list(cohortId: string): Observable<CohortModerator[]> {
-    return this.http.get<CohortModerator[]>(moderatorsPath(cohortId));
+    return this.http.get<CohortModerator[]>(moderatorsPath(cohortId), INLINE_FAILURE);
   }
 
   /** Makes a student of the cohort a moderator. */
   assign(cohortId: string, body: AssignModeratorRequest): Observable<CohortModerator> {
-    return this.http.post<CohortModerator>(moderatorsPath(cohortId), body);
+    return this.http.post<CohortModerator>(moderatorsPath(cohortId), body, INLINE_FAILURE);
   }
 
   /**
@@ -37,7 +41,7 @@ export class CohortModeratorsService {
     return this.client.request<void>(
       'delete',
       `${environment.apiUrl}${moderatorsPath(cohortId)}/${studentUserId}`,
-      { body },
+      { body, context: INLINE_FAILURE.context },
     );
   }
 }
