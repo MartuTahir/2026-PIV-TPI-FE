@@ -26,8 +26,12 @@ import {
 
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
-import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import {
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../organization/organization-route.util';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
@@ -83,6 +87,10 @@ export class TopbarComponent {
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  readonly brandName = input('TUP');
+  readonly brandLogoUrl = input<string | null>(null);
+  readonly routePrefix = input('');
+  readonly isPlatform = input(false);
   /** A newer terms version is waiting: dots on the account chip and on "My profile". */
   readonly termsPending = input(false);
   readonly signOut = output<void>();
@@ -110,7 +118,7 @@ export class TopbarComponent {
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
-    return role !== undefined && ROLES_WITH_CHAT.includes(role);
+    return !this.isPlatform() && role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
 
   constructor() {
@@ -129,7 +137,8 @@ export class TopbarComponent {
     // The full chat page replaces the floating panel, so the panel gets out of its way.
     effect(() => {
       const url = this.currentUrl();
-      if (url === '/chat' || url.startsWith('/chat/') || url.startsWith('/chat?')) {
+      const path = stripOrganizationRoutePrefix(url.split(/[?#]/)[0] ?? '/');
+      if (path === '/chat' || path.startsWith('/chat/')) {
         this.chatPanel.close();
       }
     });
@@ -172,7 +181,15 @@ export class TopbarComponent {
 
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
 
-  protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
+  protected readonly roleKey = computed(() =>
+    this.isPlatform()
+      ? 'organization.platform.navigation.label'
+      : `navbar.roles.${this.user()?.role ?? 'STUDENT'}`,
+  );
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
+  }
 
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);

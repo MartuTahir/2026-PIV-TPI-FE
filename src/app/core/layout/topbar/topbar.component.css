@@ -3,8 +3,27 @@
 }
 
 .brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
   color: var(--text-primary);
   text-decoration: none;
+}
+
+.brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-logo {
+  flex: 0 0 auto;
+  max-width: 2rem;
+  max-height: 1.5rem;
+  object-fit: contain;
 }
 
 :host-context([data-appearance='sober']) .brand {
@@ -31,16 +50,18 @@
   overflow: hidden;
 }
 
-/* With page content in the bar, the hidden brand gives up its space so the content lines up with the page. */
+/* The hidden brand keeps its space so page content lines up with the page on desktop. */
 @media (width > 820px) {
-  .brand:has(+ .page-slot) {
-    display: none;
-  }
-
   /* The page content area is indented a bit more than the bar. */
   .page-slot {
     display: flex;
     margin-left: var(--space-3);
+  }
+}
+
+@media (width <= 820px) {
+  .brand-name.has-logo {
+    display: none;
   }
 }
 

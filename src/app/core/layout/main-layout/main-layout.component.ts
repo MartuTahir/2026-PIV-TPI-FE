@@ -23,12 +23,19 @@ import { RepoCreatingOverlayComponent } from '../../../features/challenges/ui/re
 import { ChallengeAttemptService } from '../../../features/roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { TPipe } from '../../i18n';
+import { OrganizationContextService } from '../../organization/organization-context.service';
+import { organizationBrandName } from '../../organization/organization.models';
+import {
+  isPlatformRoute,
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { pollEvery } from '../../utils/poll-every';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import { navigationForRole, primaryRole } from '../navigation/navigation';
+import { injectCurrentUrl, navigationForRole, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -72,12 +79,21 @@ const TERMS_SYNC_MS = 60_000;
       [class.market-fixed-viewport]="marketFixedViewport()"
       [attr.inert]="creatingRepo() ? '' : null"
     >
-      <app-sidebar [navigation]="navigation()" />
+      <app-sidebar
+        [navigation]="navigation()"
+        [brandName]="brandName()"
+        [brandLogoUrl]="brandLogoUrl()"
+        [routePrefix]="organizationRoutePrefix()"
+      />
       <div class="shell-col">
         <app-topbar
           #topbar
           [user]="user()"
-          [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
+          [homePath]="homePath()"
+          [brandName]="brandName()"
+          [brandLogoUrl]="brandLogoUrl()"
+          [routePrefix]="organizationRoutePrefix()"
+          [isPlatform]="isPlatform()"
           [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
@@ -121,6 +137,7 @@ const TERMS_SYNC_MS = 60_000;
     <app-bottom-nav
       [items]="navigation().primary"
       [secondary]="navigation().secondary"
+      [routePrefix]="organizationRoutePrefix()"
       [attr.inert]="creatingRepo() ? '' : null"
     />
   `,
@@ -307,6 +324,7 @@ export class MainLayoutComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
+  private readonly organizationContext = inject(OrganizationContextService);
   private readonly router = inject(Router);
   // TEMP: remove once cached-template integration lands
   private readonly challengeAttempts = inject(ChallengeAttemptService);
@@ -317,6 +335,21 @@ export class MainLayoutComponent {
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
+  private readonly currentUrl = injectCurrentUrl();
+  protected readonly isPlatform = computed(() => isPlatformRoute(this.currentUrl()));
+  protected readonly organizationRoutePrefix = computed(() =>
+    organizationPathPrefix(this.currentUrl()),
+  );
+  protected readonly brandName = computed(() =>
+    this.isPlatform() || !this.organizationRoutePrefix()
+      ? 'TUP'
+      : organizationBrandName(this.organizationContext.organization()) || 'TUP',
+  );
+  protected readonly brandLogoUrl = computed(() =>
+    this.isPlatform() || !this.organizationRoutePrefix()
+      ? null
+      : (this.organizationContext.organization()?.logoUrl ?? null),
+  );
   /** A newer terms version is waiting: the account menu points the user to the profile. */
   protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
@@ -359,8 +392,15 @@ export class MainLayoutComponent {
 
   /** The session gets its regular destinations and every Backoffice group its permissions allow. */
   protected readonly navigation = computed(() => {
+    if (this.isPlatform()) return { primary: [], secondary: [] };
     const role = primaryRole(this.tokenStore.roles());
     return navigationForRole(role, capability => this.permissions.can(capability));
+  });
+
+  protected readonly homePath = computed(() => {
+    const path =
+      this.navigation().primary[0]?.path ?? (this.isPlatform() ? '/platform' : '/dashboard');
+    return scopeOrganizationPath(this.organizationRoutePrefix(), path);
   });
 
   protected readonly user = computed<TopbarUser | null>(() => {
@@ -446,9 +486,11 @@ export class MainLayoutComponent {
   }
 
   protected signOut(): void {
+    const prefix = this.organizationRoutePrefix();
+    const loginPath = this.isPlatform() ? '/platform/login' : prefix ? `${prefix}/login` : '/login';
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(loginPath),
+      error: () => void this.router.navigateByUrl(loginPath),
     });
   }
 }

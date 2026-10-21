@@ -1,5 +1,15 @@
 <header class="tpi-topbar topbar">
-  <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+  <a
+    class="tpi-brand brand"
+    [routerLink]="homePath()"
+    [attr.aria-label]="brandName() || ('navbar.home' | t)"
+    [attr.title]="brandName() || null"
+  >
+    @if (brandLogoUrl(); as logoUrl) {
+      <img class="brand-logo" [src]="logoUrl" alt="" />
+    }
+    <span class="brand-name" [class.has-logo]="brandLogoUrl()">{{ brandName() || 'TUP' }}</span>
+  </a>
 
   @if (slot.content(); as pageContent) {
     <div class="page-slot">
@@ -8,35 +18,37 @@
   }
 
   <div class="actions">
-    @if (hasChat()) {
-      <generic-popover
-        [triggerLabel]="
-          unreadTotal() > 0
-            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
-            : (chat.labelKey | t)
-        "
-        [panelLabel]="'chat.panel.title' | t"
-        placement="bottom"
-        alignment="end"
-        [width]="384"
-        [open]="chatPanel.isOpen()"
-        (openChange)="$event ? chatPanel.open() : chatPanel.close()"
-      >
-        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
-          <generic-icon name="chat" [size]="18" />
-          @if (unreadTotal() > 0) {
-            <generic-badge tone="danger" size="sm" appCountBubble corner>
-              {{ unreadLabel() }}
-            </generic-badge>
-          }
-        </span>
-        <div class="chat-panel-host">
-          <app-chat-panel-page />
-        </div>
-      </generic-popover>
-    }
+    @if (!isPlatform()) {
+      @if (hasChat()) {
+        <generic-popover
+          [triggerLabel]="
+            unreadTotal() > 0
+              ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+              : (chat.labelKey | t)
+          "
+          [panelLabel]="'chat.panel.title' | t"
+          placement="bottom"
+          alignment="end"
+          [width]="384"
+          [open]="chatPanel.isOpen()"
+          (openChange)="$event ? chatPanel.open() : chatPanel.close()"
+        >
+          <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+            <generic-icon name="chat" [size]="18" />
+            @if (unreadTotal() > 0) {
+              <generic-badge tone="danger" size="sm" appCountBubble corner>
+                {{ unreadLabel() }}
+              </generic-badge>
+            }
+          </span>
+          <div class="chat-panel-host">
+            <app-chat-panel-page />
+          </div>
+        </generic-popover>
+      }
 
-    <app-notification-bell />
+      <app-notification-bell />
+    }
 
     <button
       genericButton
@@ -115,7 +127,7 @@
 
           <ul class="menu-group" role="list">
             <li>
-              <a class="menu-item" routerLink="/profile" (click)="closeMenu()">
+              <a class="menu-item" [routerLink]="scopePath('/profile')" (click)="closeMenu()">
                 <svg class="tpi-icon" aria-hidden="true" focusable="false">
                   <use href="#nav-user" />
                 </svg>
@@ -127,7 +139,11 @@
             </li>
             @if (isStudent()) {
               <li>
-                <a class="menu-item" routerLink="/roadmap/student/avatar" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/roadmap/student/avatar')"
+                  (click)="closeMenu()"
+                >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-shirt" />
                   </svg>
@@ -135,7 +151,11 @@
                 </a>
               </li>
               <li>
-                <a class="menu-item" routerLink="/accounting/inventory" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/accounting/inventory')"
+                  (click)="closeMenu()"
+                >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>

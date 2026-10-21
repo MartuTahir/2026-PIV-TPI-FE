@@ -10,6 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { TPipe } from '../../i18n';
+import { scopeOrganizationPath } from '../../organization/organization-route.util';
 import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/navigation';
 
 /**
@@ -31,7 +32,7 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
       @for (item of items(); track item.path) {
         <a
           class="item"
-          [routerLink]="item.path"
+          [routerLink]="scopePath(item.path)"
           [attr.aria-current]="isActive(item) ? 'page' : null"
         >
           <svg class="tpi-icon" aria-hidden="true" focusable="false">
@@ -61,7 +62,7 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
         @for (item of secondary(); track item.path) {
           <a
             class="more-link"
-            [routerLink]="item.path"
+            [routerLink]="scopePath(item.path)"
             [attr.aria-current]="isActive(item) ? 'page' : null"
             (click)="moreOpen.set(false)"
           >
@@ -190,6 +191,7 @@ import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/naviga
 export class BottomNavComponent {
   readonly items = input.required<readonly NavItem[]>();
   readonly secondary = input<readonly NavItem[]>([]);
+  readonly routePrefix = input('');
   protected readonly moreOpen = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly moreButton = viewChild<ElementRef<HTMLButtonElement>>('moreButton');
@@ -198,6 +200,10 @@ export class BottomNavComponent {
 
   protected isActive(item: NavItem): boolean {
     return isNavItemActive(item, this.url());
+  }
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
   }
 
   /** Closes the "more" panel; with `restoreFocus`, focus goes back to the button that opened it. */

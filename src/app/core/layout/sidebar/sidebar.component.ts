@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 
 import { TPipe } from '../../i18n';
+import { scopeOrganizationPath } from '../../organization/organization-route.util';
 import {
   injectCurrentUrl,
   isNavItemActive,
@@ -22,7 +23,17 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
-      <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
+      <a
+        class="brand"
+        [routerLink]="scopePath(homePath())"
+        [attr.aria-label]="brandName() || ('navbar.home' | t)"
+        [attr.title]="brandName() || null"
+      >
+        @if (brandLogoUrl(); as logoUrl) {
+          <img class="brand-logo" [src]="logoUrl" alt="" />
+        }
+        <span>{{ brandName() || 'TUP' }}</span>
+      </a>
 
       <ul class="group" role="list">
         @for (item of navigation().primary; track item.path) {
@@ -52,7 +63,7 @@ import {
     <ng-template #railItem let-item>
       <a
         class="tpi-rail-item"
-        [routerLink]="item.path"
+        [routerLink]="scopePath(item.path)"
         [attr.aria-current]="isActive(item) ? 'page' : null"
         [attr.data-tooltip]="item.labelKey | t"
         [attr.aria-label]="item.labelKey | t"
@@ -67,6 +78,9 @@ import {
 })
 export class SidebarComponent {
   readonly navigation = input.required<RoleNavigation>();
+  readonly brandName = input('');
+  readonly brandLogoUrl = input<string | null>(null);
+  readonly routePrefix = input('');
 
   private readonly url = injectCurrentUrl();
 
@@ -76,4 +90,8 @@ export class SidebarComponent {
 
   /** The brand links to the role's first destination (its home). */
   protected readonly homePath = computed(() => this.navigation().primary[0]?.path ?? '/dashboard');
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
+  }
 }

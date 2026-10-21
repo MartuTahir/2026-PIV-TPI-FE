@@ -25,12 +25,29 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+  min-width: 0;
+  gap: 4px;
   height: 40px;
+  overflow: hidden;
   font-family: var(--font-retro);
   font-size: var(--fs-h2-px);
   color: #fff;
   text-decoration: none;
   border-radius: var(--radius-control);
+}
+
+.brand > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brand-logo {
+  flex: 0 0 auto;
+  max-width: 2rem;
+  max-height: 1.5rem;
+  object-fit: contain;
 }
 
 :host-context([data-appearance='sober']) .brand {
