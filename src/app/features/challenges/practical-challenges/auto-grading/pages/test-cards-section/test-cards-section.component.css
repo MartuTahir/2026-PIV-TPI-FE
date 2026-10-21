@@ -30,13 +30,14 @@
   margin-inline-start: auto;
 }
 
-/* ui-kit#847: GenericDropdown trigger styled as primary to match design system requirement */
+/* ui-review: UI-004; GenericDropdown has no trigger variant, and issue #847 makes "add test" the primary action. */
 .test-cards-section-add generic-dropdown ::ng-deep button.tpi-btn {
   background: var(--tpi-primary);
   color: var(--on-accent-primary);
   border-color: transparent;
 }
 
+/* ui-review: UI-004; same reason as above, for the hover state. */
 .test-cards-section-add generic-dropdown ::ng-deep button.tpi-btn:hover {
   background: var(--tpi-primary);
   opacity: 0.9;
