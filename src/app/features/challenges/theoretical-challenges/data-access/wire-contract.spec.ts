@@ -19,6 +19,7 @@ import {
   hasBackendProblem,
   parseBackendError,
   TheoryItem,
+  TheoryItemImpact,
 } from './theory-bank.models';
 import { TheoryBankService } from './theory-bank.service';
 
@@ -549,5 +550,122 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     );
 
     expect(hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)).toBe(true);
+  });
+});
+
+/**
+ * HU51: the impact of an edit, its confirmation and the course of a composition travel in snake_case,
+ * with the keys of `ItemImpactResponse`, `ItemRequestDto` and `ComposeContentRequest`.
+ */
+describe('HU51 wire contract (snake_case)', () => {
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('asks for the impact with POST /items/{id}/impact and reads the snake_case answer', () => {
+    let impact: TheoryItemImpact | undefined;
+    TestBed.inject(TheoryBankService)
+      .previewImpact(7, {
+        statement: 'S',
+        type: 'TRUE_FALSE',
+        payload: {},
+        criterion: { correctValue: true },
+      })
+      .subscribe(value => (impact = value));
+
+    const request = controller.expectOne('/api/theoretical-challenge/items/7/impact');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      statement: 'S',
+      type: 'TRUE_FALSE',
+      payload: {},
+      criterion: { correct_value: true },
+    });
+    request.flush({
+      edit_classification: 'RECALCULATION',
+      estimated_submissions: 20,
+      requeued_answers: 0,
+      affected_contents: [{ content_id: 'c-1', course_cohort_id: null, submissions: 20 }],
+    });
+
+    expect(impact).toEqual({
+      editClassification: 'RECALCULATION',
+      estimatedSubmissions: 20,
+      requeuedAnswers: 0,
+      affectedContents: [{ contentId: 'c-1', courseCohortId: null, submissions: 20 }],
+    });
+  });
+
+  it('sends the confirmation of a recalculation as recalculation_confirmed, with the reason', () => {
+    TestBed.inject(TheoryBankService)
+      .updateItem(7, {
+        statement: 'S',
+        type: 'TRUE_FALSE',
+        payload: {},
+        criterion: { correctValue: false },
+        recalculationConfirmed: true,
+        reason: 'la correcta era falso',
+      })
+      .subscribe();
+
+    const request = controller.expectOne('/api/theoretical-challenge/items/7');
+    expect(request.request.body).toMatchObject({
+      recalculation_confirmed: true,
+      reason: 'la correcta era falso',
+    });
+    request.flush({});
+    controller.match(() => true).forEach(pending => pending.flush({ content: [] }));
+  });
+
+  it('sends the course of a composition as course_cohort_id, next to the random order (HU100)', () => {
+    TestBed.inject(ContentCatalogService)
+      .compose(
+        'challenge-1',
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+        '786b5411-3abe-42a7-a49d-f42f64d6d001',
+      )
+      .subscribe();
+
+    const request = controller.expectOne(
+      req => req.method === 'POST' && req.url.endsWith('/contents'),
+    );
+    expect(request.request.body).toMatchObject({
+      challenge_id: 'challenge-1',
+      course_cohort_id: '786b5411-3abe-42a7-a49d-f42f64d6d001',
+      shuffle_questions: true,
+    });
+    request.flush({});
+  });
+
+  it.each([
+    ['course_cohort_id: item.edit.course_archived', 409, 'La pregunta está en un curso archivado'],
+    [
+      'recalculation_confirmed: item.edit.recalculation_confirmation_required',
+      428,
+      'Este cambio recalcula notas y hay que confirmarlo',
+    ],
+    ['course_cohort_id: content.course_cohort.not_member', 403, 'No sos docente con permiso'],
+    ['course_cohort_id: content.course_cohort.mismatch', 409, 'ya está publicado en otro curso'],
+  ] as const)('translates the HU51 rejection %s', (message, status, text) => {
+    const parsed = parseBackendError(
+      i18n,
+      new HttpErrorResponse({ status, error: { status, message } }),
+    );
+
+    expect(Object.values(parsed.fieldErrors).join(' ')).toContain(text);
   });
 });

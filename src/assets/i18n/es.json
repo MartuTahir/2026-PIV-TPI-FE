@@ -3407,7 +3407,7 @@
       "incompleteBadge": "Sin completar",
       "incomplete": "Completá las preguntas {{positions}} antes de guardar.",
       "problems": "Datos pendientes de la pregunta",
-      "saveError": "No se pudo guardar la pregunta {{position}} en tu banco: {{reason}}",
+      "saveError": "No se pudo guardar la pregunta {{ position }} en tu banco: {{ reason }}",
       "reviewFields": "revisá los campos marcados."
     },
     "leave": {
@@ -14952,7 +14952,12 @@
         },
         "edit": {
           "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
-          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor"
+          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor",
+          "course_archived": "La pregunta está en un curso archivado: ya no se puede editar",
+          "recalculation_confirmation_required": "Este cambio recalcula notas y hay que confirmarlo. Volvé a guardar para ver a qué entregas afecta"
+        },
+        "reason": {
+          "too_long": "El motivo del cambio es demasiado largo: hasta 500 caracteres"
         },
         "category": {
           "name": {
@@ -14974,6 +14979,10 @@
           "single_correct": "La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial",
           "penalty_not_allowed": "La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos",
           "attempts_in_progress": "Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el desafío para usar la pregunta arreglada"
+        },
+        "course_cohort": {
+          "not_member": "No sos docente con permiso de edición en el curso de este desafío",
+          "mismatch": "Este desafío ya está publicado en otro curso"
         }
       }
     },
@@ -15079,6 +15088,28 @@
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
       "discardFailed": "No se pudo dar de baja la pregunta"
+    },
+    "impact": {
+      "title": "Confirmar el recálculo",
+      "attention": "Algunas notas pueden bajar",
+      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
+      "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
+      "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
+      "contentsTitle": "Contenidos afectados",
+      "content": "Contenido {{ number }} · curso {{ course }}",
+      "contentWithoutCourse": "Contenido {{ number }} · curso sin identificar",
+      "submissions": "{{ count }} entregas",
+      "submissionsOne": "1 entrega",
+      "reasonLabel": "Motivo del cambio (opcional)",
+      "reasonHint": "Queda registrado junto al recálculo.",
+      "confirm": "Recalcular y guardar",
+      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden bajar.",
+      "questionsTitle": "Preguntas que recalculan",
+      "question": "Pregunta {{ number }}: {{ statement }}",
+      "recalculations": "{{ count }} recálculos",
+      "recalculationsOne": "1 recálculo",
+      "cancel": "Cancelar"
     },
     "categories": {
       "manage": "Categorías",

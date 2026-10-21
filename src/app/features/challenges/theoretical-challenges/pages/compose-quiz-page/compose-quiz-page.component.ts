@@ -27,7 +27,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
+  forkJoin,
   from,
+  map,
+  Observable,
+  of,
   Subscription,
   switchMap,
   tap,
@@ -77,6 +81,7 @@ import {
   BANK_PAGE_SIZE,
   BankPage,
   FieldErrors,
+  ImpactSummary,
   MultipleChoiceScoringMode,
   PENALTY_FLOOR,
   TheoryItem,
@@ -84,9 +89,13 @@ import {
   TheoryItemRequest,
   TheoryItemSummary,
   TheoryItemType,
+  TheoryItemImpact,
   WIZARD_ARCADE_KEY,
   hasBackendProblem,
+  needsConfirmation,
   parseBackendError,
+  requestLevelErrors,
+  summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
@@ -107,12 +116,46 @@ import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-r
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import {
+  ChallengeAuthoringContext,
   nodeHandBackState,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
+import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 
 export type { QuizSelection } from '../../ui/quiz-composer/quiz-composer.models';
+
+/**
+ * A bank question the composition writes before composing: a new draft, created in the course of the
+ * authoring link (HU111), or an edited bank question.
+ */
+type BankWrite =
+  | { kind: 'create'; key: string; request: TheoryItemRequest; cohortId: string }
+  | { kind: 'update'; key: string; itemId: number; request: TheoryItemRequest };
+
+/** An edit of a bank question: the only writes that ask for their impact first (HU51). */
+type BankUpdate = Extract<BankWrite, { kind: 'update' }>;
+
+/** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
+interface PendingSave {
+  id: string;
+  /**
+   * HU51: the authoring link at the time of saving, not of the first visit: the page is reused across
+   * challenges. Its course goes with the composition and its return URL takes the professor back, so one
+   * save never mixes two links.
+   */
+  context: ChallengeAuthoringContext;
+  selections: QuizSelection[];
+  gradeScale: GradeScale;
+  /** How the student goes through it (HU74, HU100), as chosen when saving. */
+  navigation: NavigationMode;
+  levelKind: LevelKind;
+  randomOrder: boolean;
+  writes: BankWrite[];
+  /** The edits that recalculate: they are sent with `recalculationConfirmed`. */
+  confirmedKeys: ReadonlySet<string>;
+}
 
 interface DraftSaveError {
   draftKey: string;
@@ -212,6 +255,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     QuizReviewStepComponent,
     QuizScoreFooterComponent,
     TheoryItemFormComponent,
+    RecalculationConfirmComponent,
   ],
   templateUrl: './compose-quiz-page.component.html',
   styleUrl: './compose-quiz-page.component.css',
@@ -223,10 +267,7 @@ export class ComposeQuizPageComponent {
   private readonly bankService = inject(TheoryBankService);
   private readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
-  /** Course context of the entry link: a roadmap node editor waits for this challenge. */
-  private readonly authoringContext = readChallengeAuthoringContext(
-    inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap ?? null,
-  );
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -238,6 +279,11 @@ export class ComposeQuizPageComponent {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** The save in flight, kept so it can be cancelled when the composition is abandoned. */
   private saveSubscription: Subscription | undefined;
+  /**
+   * HU51: the impact preview in flight. Apart from the save: with no bank edit the preview emits at once
+   * and starts the save inside its own subscribe, so one field for both would lose the save.
+   */
+  private previewSubscription: Subscription | undefined;
   /** The bulk bank fetch in flight, cancelled when the composition is reset or left. */
   private addAllSubscription: Subscription | undefined;
   /** Set while a navigation the professor already confirmed (or a finished save) leaves the page. */
@@ -263,6 +309,13 @@ export class ComposeQuizPageComponent {
   readonly bankChecked = signal<ReadonlyMap<number, TheoryItemSummary>>(new Map());
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
+  /** HU51: the added-up impact of the bank edits waiting for the professor's confirmation. */
+  readonly impact = signal<ImpactSummary | null>(null);
+  readonly isConfirmOpen = signal(false);
+  /** HU48/HU51: optional reason typed in the confirmation, sent with every recalculating edit. */
+  readonly reason = signal('');
+  /** The save waiting for the confirmation; resumed as is once confirmed. */
+  private pendingSave: PendingSave | null = null;
   /**
    * The scale the professor reads the points in. The composer works on 100: it neither lets the
    * professor pick a scale nor sends one, so the backend keeps 100 (HU71).
@@ -1007,8 +1060,23 @@ export class ComposeQuizPageComponent {
   canLeave(targetUrl: string): boolean {
     if (this.leaveConfirmed || this.selected().length === 0) return true;
     this.closeEditor();
+    this.abandonImpactConfirmation();
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });
     return false;
+  }
+
+  /**
+   * HU51: only one dialog at a time. Leaving while the impact is loading or its confirmation is open drops
+   * that confirmation (nothing was written yet); if the professor stays, saving again asks for it again.
+   */
+  private abandonImpactConfirmation(): void {
+    const previewing = this.previewSubscription !== undefined && !this.previewSubscription.closed;
+    if (!previewing && !this.pendingSave) return;
+    this.previewSubscription?.unsubscribe();
+    this.previewSubscription = undefined;
+    this.pendingSave = null;
+    this.isConfirmOpen.set(false);
+    this.submitting.set(false);
   }
 
   cancelNavigation(): void {
@@ -1027,19 +1095,38 @@ export class ComposeQuizPageComponent {
   save(): void {
     const id = this.challengeId()?.trim();
     if (!this.canSave() || !id) return;
-    const selections = this.selected().map(selection => ({ ...selection }));
+    // HU51: the composition this save is about (every change to it makes a new list) and the screen it was
+    // asked from, to tell whether a late impact still answers what the professor is looking at.
+    const selectedAtSave = this.selected();
+    const stepAtSave = this.step();
+    const bankOpenAtSave = this.bankOpen();
+    // The impact answers for the composition and the screen as they were when saving. If the professor
+    // changed the composition (even with the editor already closed), moved to another step, or opened a
+    // panel or dialog (editor, bank, leave) while it was loading, its answer — success or failure — is
+    // dropped: nothing was written, only one overlay is ever open, and saving again asks with the new state.
+    const moved = (): boolean =>
+      this.selected() !== selectedAtSave ||
+      this.step() !== stepAtSave ||
+      this.bankOpen() !== bankOpenAtSave ||
+      this.editor() !== null ||
+      this.pendingNavigation() !== null;
+    const selections = selectedAtSave.map(selection => ({ ...selection }));
     const gradeScale = this.gradeScale();
+    // The options go with the composition they were chosen for, also after a confirmation or a slow write.
+    const navigation = this.navigation();
+    const levelKind = this.levelKind();
+    const randomOrder = this.randomOrder();
 
+    // HU51: one authoring link for the whole save, read now: the page is reused across challenges, so the
+    // first visit's snapshot may be stale. Its course goes to the new questions (HU111) and the composition
+    // (HU51), and its return URL takes the professor back.
+    const context = readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null);
     // HU111: a new question of the bank belongs to a course, the one the challenge was opened from.
-    const cohortId = this.authoringContext.courseCohortId;
+    const cohortId = context.courseCohortId;
     if (!cohortId && selections.some(selection => selection.kind === 'draft')) {
       this.submitError.set(this.i18n.t('myQuiz.save.needsCourse'));
       return;
     }
-
-    type BankWrite =
-      | { kind: 'create'; key: string; request: TheoryItemRequest; cohortId: string }
-      | { kind: 'update'; key: string; itemId: number; request: TheoryItemRequest };
 
     const writes: BankWrite[] = selections.flatMap((selection): BankWrite[] => {
       if (selection.kind === 'draft') {
@@ -1064,13 +1151,104 @@ export class ComposeQuizPageComponent {
     this.submitError.set(null);
     this.draftErrors.set({});
     this.cancelSave();
+    // HU51 (CI-66): before writing anything, see what each bank edit would recalculate. With no edit
+    // there is nothing to preview: of([]) emits once, forkJoin([]) would complete without emitting.
+    const updates = writes.filter((write): write is BankUpdate => write.kind === 'update');
+    const previews$: Observable<{ key: string; impact: TheoryItemImpact }[]> = updates.length
+      ? forkJoin(
+          updates.map(write =>
+            this.bankService.previewImpact(write.itemId, write.request).pipe(
+              map(impact => ({ key: write.key, impact })),
+              catchError((error: unknown) =>
+                throwError((): DraftSaveError => ({ draftKey: write.key, error })),
+              ),
+            ),
+          ),
+        )
+      : of([]);
+    this.previewSubscription = previews$.subscribe({
+      next: previews => {
+        if (moved()) {
+          this.submitting.set(false);
+          return;
+        }
+        const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+        const save: PendingSave = {
+          id,
+          context,
+          selections,
+          gradeScale,
+          navigation,
+          levelKind,
+          randomOrder,
+          writes,
+          confirmedKeys: new Set(recalculating.map(preview => preview.key)),
+        };
+        if (recalculating.length === 0) {
+          this.persist(save, '');
+          return;
+        }
+        this.pendingSave = save;
+        this.impact.set(
+          summarizeImpacts(
+            previews.map(preview => preview.impact),
+            previews.map(preview => this.impactLabel(selections, preview.key)),
+          ),
+        );
+        this.reason.set('');
+        this.isConfirmOpen.set(true);
+      },
+      error: (error: unknown) => {
+        if (moved()) {
+          this.submitting.set(false);
+          return;
+        }
+        this.showSaveError(error);
+      },
+    });
+  }
+
+  /** HU51: the professor confirmed the recalculation; the composition is saved with it. */
+  confirmRecalculation(): void {
+    const save = this.pendingSave;
+    this.pendingSave = null;
+    if (!save) return;
+    this.persist(save, this.reason().trim());
+  }
+
+  /** HU51: the professor cancelled (button or Esc): nothing is written, neither the edits nor the composition. */
+  cancelRecalculation(): void {
+    this.pendingSave = null;
+    this.submitting.set(false);
+  }
+
+  /**
+   * Writes the bank questions one after the other and composes the content with what they returned.
+   * @param save what to write, and which edits the professor confirmed (HU51)
+   * @param reason the optional reason of the confirmation
+   */
+  private persist(save: PendingSave, reason: string): void {
+    const {
+      id,
+      context,
+      selections,
+      gradeScale,
+      navigation,
+      levelKind,
+      randomOrder,
+      writes,
+      confirmedKeys,
+    } = save;
     this.saveSubscription = from(writes)
       .pipe(
         concatMap(write => {
+          const request: TheoryItemRequest = confirmedKeys.has(write.key)
+            ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
+            : write.request;
           const api$ =
             write.kind === 'create'
-              ? this.bankService.createItem(write.request, write.cohortId)
-              : this.bankService.updateItem(write.itemId, write.request);
+              ? this.bankService.createItem(request, write.cohortId)
+              : this.bankService.updateItem(write.itemId, request);
           return api$.pipe(
             tap(item => this.replaceWithSaved(write.key, item)),
             catchError((error: unknown) =>
@@ -1085,9 +1263,11 @@ export class ComposeQuizPageComponent {
             id,
             this.composeRequest(selections, gradeScale, savedByKey),
             CLASSIC_PRESENTATION,
-            this.navigation(),
-            this.levelKind(),
-            this.randomOrder(),
+            navigation,
+            levelKind,
+            randomOrder,
+            // HU51: the course of the authoring context, only when the page was opened from one.
+            context.courseCohortId,
           );
         }),
       )
@@ -1098,28 +1278,40 @@ export class ComposeQuizPageComponent {
           // Only the composition that was saved may take the professor to the list.
           if (this.challengeId()?.trim() !== id) return;
           // Opened from a roadmap node editor: back to the course, which links it to the node.
-          const handBack = nodeHandBackState(this.authoringContext, id);
+          const handBack = nodeHandBackState(context, id);
           this.leaveWith(
-            handBack && this.authoringContext.returnUrl
-              ? this.router.navigateByUrl(this.authoringContext.returnUrl, { state: handBack })
+            handBack && context.returnUrl
+              ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
               : this.router.navigate(['/challenges/theoretical/quizzes']),
           );
         },
-        error: (error: unknown) => {
-          this.submitting.set(false);
-          if (isDraftSaveError(error)) {
-            this.showDraftError(error);
-            return;
-          }
-          const parsed = parseBackendError(this.i18n, error);
-          this.submitError.set(
-            this.totalMismatchMessage(error) ??
-              this.wizardArcadeMessage(error) ??
-              parsed.generalError ??
-              this.i18n.t('myQuiz.save.genericError'),
-          );
-        },
+        error: (error: unknown) => this.showSaveError(error),
       });
+  }
+
+  /**
+   * Shows why a save failed: next to the question for a bank write, otherwise as the general message.
+   * @param error the failed impact, bank write or composition
+   */
+  private showSaveError(error: unknown): void {
+    this.submitting.set(false);
+    // HU51: these rejections name a field the composer has no place for; their text must be seen.
+    const impactMessage = this.impactRejection(isDraftSaveError(error) ? error.error : error);
+    if (impactMessage) {
+      this.submitError.set(impactMessage);
+      return;
+    }
+    if (isDraftSaveError(error)) {
+      this.showDraftError(error);
+      return;
+    }
+    const parsed = parseBackendError(this.i18n, error);
+    this.submitError.set(
+      this.totalMismatchMessage(error) ??
+        this.wizardArcadeMessage(error) ??
+        parsed.generalError ??
+        this.i18n.t('myQuiz.save.genericError'),
+    );
   }
 
   // ── Internals ───────────────────────────────────────────────────────
@@ -1247,6 +1439,8 @@ export class ComposeQuizPageComponent {
 
   /** Drops the save in flight, so its result no longer touches the page nor navigates. */
   private cancelSave(): void {
+    this.previewSubscription?.unsubscribe();
+    this.previewSubscription = undefined;
     this.saveSubscription?.unsubscribe();
     this.saveSubscription = undefined;
   }
@@ -1265,6 +1459,8 @@ export class ComposeQuizPageComponent {
 
   private resetComposition(): void {
     this.cancelSave();
+    this.pendingSave = null;
+    this.isConfirmOpen.set(false);
     this.cancelAddAll();
     this.addingAll.set(false);
     this.addAllFailed.set(false);
@@ -1328,16 +1524,53 @@ export class ComposeQuizPageComponent {
     );
   }
 
+  /**
+   * HU51: the translated text of an archived course, a lost confirmation or a course the professor does not
+   * teach, which the backend sends on `course_cohort_id` or `recalculation_confirmed`.
+   * @param error the failed request
+   * @returns the text to show, or null when the error is another one
+   */
+  private impactRejection(error: unknown): string | null {
+    const fields = parseBackendError(this.i18n, error).fieldErrors;
+    return fields['course_cohort_id'] ?? fields['recalculation_confirmed'] ?? null;
+  }
+
+  /**
+   * HU51: how a recalculating question is named in the confirmation: its position and its statement.
+   * @param selections the questions of the composition
+   * @param key the edited question
+   * @returns the label
+   */
+  private impactLabel(selections: readonly QuizSelection[], key: string): string {
+    const position = selections.findIndex(selection => selection.key === key) + 1;
+    const selection = selections[position - 1];
+    const statement = selection?.request?.statement ?? '';
+    return this.i18n.t('theoryBankUi.impact.question', {
+      number: position,
+      statement: statementText(statement).trim(),
+    });
+  }
+
   /** A question the bank refused: its editor opens on the fields the service rejected. */
   private showDraftError({ draftKey, error }: DraftSaveError): void {
     const parsed = parseBackendError(this.i18n, error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
+    // A 409/428 names a field the question form has no place for (`payload.option_ids`, `quiz_mode`...);
+    // with the global toast off (HU51) its text must reach the general message.
+    const status = challengeErrorStatus(error);
+    const rejection =
+      status === 409 || status === 428
+        ? Object.values(parsed.fieldErrors).filter(Boolean).join('; ') || null
+        : null;
     this.submitError.set(
       this.i18n.t('myQuiz.inline.saveError', {
         position,
         reason:
           parsed.generalError ??
+          rejection ??
+          // HU51: a field the question form has no input for (the reason of the confirmation, the course).
+          (requestLevelErrors(parsed.fieldErrors).join('; ') || null) ??
           parsed.fieldErrors['type'] ??
           this.i18n.t('myQuiz.inline.reviewFields'),
       }),
