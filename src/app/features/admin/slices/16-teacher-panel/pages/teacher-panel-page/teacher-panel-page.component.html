@@ -170,12 +170,12 @@
                   [value]="student.passed"
                   [max]="student.progressMax"
                   [tone]="student.progressTone"
-                  [label]="student.passed + ' de ' + student.attempts + ' aprobados'"
+                  [label]="
+                    'admin.teacherPanel.challengesPassedRatio'
+                      | t: { passed: student.passed, total: student.attempts }
+                  "
                   [showPercent]="true"
                 />
-                <span class="challenges-ratio-text">
-                  {{ student.passed }}/{{ student.attempts }} aprobados
-                </span>
               </div>
             } @else {
               {{ row['challenges'] }}

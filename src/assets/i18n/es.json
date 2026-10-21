@@ -6823,6 +6823,7 @@
     },
     "teacherPanel": {
       "tableCaption": "Alumnos del curso",
+      "challengesPassedRatio": "{{ passed }} de {{ total }} aprobados",
       "notice": {
         "open": "Enviar recordatorio",
         "title": "Recordatorio pedagógico",

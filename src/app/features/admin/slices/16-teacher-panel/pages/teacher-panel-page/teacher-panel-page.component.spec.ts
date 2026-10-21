@@ -2832,6 +2832,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       const progressDebugElements = fixture.debugElement.queryAll(By.directive(GenericProgress));
       expect(progressDebugElements.length).toBe(3);
+      expect(fixture.debugElement.query(By.css('.challenges-ratio-text'))).toBeNull();
 
       const badgeDebugElements = fixture.debugElement.queryAll(
         By.css('generic-table tbody tr td:nth-child(4) generic-badge'),

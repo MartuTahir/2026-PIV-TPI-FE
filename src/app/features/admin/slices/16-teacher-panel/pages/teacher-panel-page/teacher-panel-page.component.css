@@ -60,10 +60,6 @@
   min-width: 11rem;
 }
 
-.challenges-ratio-text {
-  color: var(--tpi-text-secondary);
-}
-
 .toolbar {
   display: flex;
   flex-direction: column;
