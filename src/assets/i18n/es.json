@@ -5792,6 +5792,27 @@
     "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
+    "triggers": {
+      "statusDialog": {
+        "titleDeactivate": "¿Pausar el disparador?",
+        "titleActivate": "¿Activar el disparador?",
+        "close": "Cerrar diálogo de cambio de estado",
+        "triggerLabel": "Disparador:",
+        "transitionLabel": "Transición de estado:",
+        "blockedTitle": "Operación no permitida",
+        "blockedBody": "Este disparador es obligatorio por política del sistema y no puede desactivarse.",
+        "reasonLabel": "Motivo del cambio de estado (Auditoría)",
+        "reasonPlaceholder": "Describa el motivo por el cual se activa o desactiva este disparador...",
+        "reasonRequired": "El motivo del cambio de estado es obligatorio para auditoría.",
+        "cancel": "Cancelar",
+        "blockedAction": "Acción deshabilitada: disparador obligatorio del sistema",
+        "confirmDeactivateAria": "Confirmar desactivación del disparador",
+        "confirmActivateAria": "Confirmar activación del disparador",
+        "processing": "Procesando...",
+        "confirmDeactivate": "Confirmar desactivación",
+        "confirmActivate": "Confirmar activación"
+      }
+    },
     "alerts": {
       "thresholdsCaption": "Umbrales de alerta configurados"
     },

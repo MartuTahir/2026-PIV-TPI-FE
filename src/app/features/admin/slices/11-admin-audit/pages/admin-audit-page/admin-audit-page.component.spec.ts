@@ -436,6 +436,16 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.pageIndex()).toBe(1);
   });
 
+  it('pager_shown_rangeIsStillAnnouncedInALiveRegion', async () => {
+    // GIVEN / WHEN: more records than one page, so the kit pager is on screen
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+
+    // THEN: the kit summary has no live region, so the hidden line keeps announcing the range
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
+    const live = element().querySelector('p.tpi-sr-only[aria-live="polite"]');
+    expect(live?.textContent?.trim()).toBe(fixture.componentInstance.rangeLabel());
+  });
+
   it('goToPage_negativeIndex_neverGoesBelowZero', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
