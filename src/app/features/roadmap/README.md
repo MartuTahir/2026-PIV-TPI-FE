@@ -60,7 +60,9 @@ La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
   carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
   Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
 - **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha del alumno
-  abierto, que es la propia cuando la fila es la del usuario.
+  abierto. Es la propia cuando la fila es la del usuario, y la del alumno de la fila cuando la sesión es de
+  staff (`canSeeStreak`, igual que las insignias con `canSeeBadges`): el backend ya deja que el profesor lea
+  el progreso de cualquier alumno, y la misma pantalla ya muestra sus vidas.
 
 El componente recibe dos números por `input()`:
 
@@ -81,15 +83,21 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   `max_streak`; el interceptor `core/interceptors/case-converter.interceptor` los pasa a camelCase y
   `backendProgressToProgress` (`roadmap-mapper.ts`) los copia al modelo `Progress`. El HUD del mundo los lee de
   `RoadmapStore.progress()`; el del ranking los pide por el puerto `RankingDataPort`.
-- **Degradación**: si el request falla, o si la fila abierta no es la del usuario logueado (el endpoint es del alumno
-  propio), se deja 0/0 y el HUD sigue andando. En el mundo, mientras el progreso no llegó la racha es 0 y la llama
-  queda apagada. Nunca rompe la tabla ni el mundo.
+- **Degradación**: el detalle del ranking modela tres estados, no un número: mientras carga
+  (`streakLoading`), o si el request falla, o si la fila no se puede leer (sesión de alumno abriendo a otro),
+  la racha es **desconocida** (`data: null`) y la celda muestra «Cargando racha…» o «Racha no disponible» en
+  vez de un 0 que anunciaría una racha perdida que no ocurrió (WCAG 3.3.1). En el mundo, mientras el progreso
+  no llegó la racha es 0 y la llama queda apagada. Nunca rompe la tabla ni el mundo.
+- **Unidad en inglés (deuda del kit)**: `generic-streak-flame` imprime `día`/`días` fijo en español
+  (`{{ days() === 1 ? 'día' : 'días' }}`), sin input para localizarlo; el `activeLabel` solo arregla el nombre
+  accesible. Con el kit sin esa API, en inglés se ve «días». Va como `TODO(ui-kit#N)` en `streak.component.ts`.
 - **Flag del back**: `app.features.streak.enabled=${STREAK_ENABLED:false}` (DEC-004). Con el flag apagado la racha
   que llega es 0 y la HUD se ve inactiva.
 - **Tests**: `ui/streak/streak.component.spec.ts` (flame, contador, i18n es/en, `role="status"` sin duplicar el nombre
   y reactividad a los inputs), `pages/hex-world-page/hex-world-page.component.spec.ts` (racha real en el HUD del
   mundo, llama apagada sin racha y oculto para el staff), `features/ranking/ui/ranking-detail/ranking-detail.component.spec.ts`
-  (racha real, 0/0 ajeno y de-fallback) y `data-access/roadmap-http/roadmap-mapper.spec.ts` (mapeo de
+  (racha real, racha del alumno abierto para staff, y los estados loading/error/«no disponible») y
+  `data-access/roadmap-http/roadmap-mapper.spec.ts` (mapeo de
   `current_streak`/`max_streak`).
 
 ## Estilos

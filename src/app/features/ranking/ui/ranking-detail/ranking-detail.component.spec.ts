@@ -2,7 +2,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -147,12 +147,12 @@ describe('RankingDetailComponent', () => {
     expect(roadmapDataMock.getProgress).toHaveBeenCalledWith('student-1', COHORT_ID);
 
     const streak = (
-      component as unknown as { streakState: () => { current: number; max: number } }
-    ).streakState();
+      component as unknown as { streakData: () => { current: number; max: number } | null }
+    ).streakData();
     expect(streak).toEqual({ current: 4, max: 9 });
   });
 
-  it("does not fetch progress for another student row (the endpoint is the student's own)", () => {
+  it('does not fetch progress for another student row when the session is a student', () => {
     roadmapDataMock.getProgress.mockClear();
 
     const otherFixture = TestBed.createComponent(RankingDetailComponent);
@@ -161,6 +161,21 @@ describe('RankingDetailComponent', () => {
     otherFixture.detectChanges();
 
     expect(roadmapDataMock.getProgress).not.toHaveBeenCalled();
+  });
+
+  it('fetches the streak of the student a teacher opens, by the id of that row', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
+    roadmapDataMock.getProgress.mockClear();
+
+    const staffFixture = TestBed.createComponent(RankingDetailComponent);
+    staffFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-07' });
+    staffFixture.componentRef.setInput('total', 30);
+    staffFixture.detectChanges();
+
+    expect(roadmapDataMock.getProgress).toHaveBeenCalledWith('stu-07', COHORT_ID);
+    expect(
+      (staffFixture.componentInstance as unknown as { streakData: () => unknown }).streakData(),
+    ).toEqual({ current: 4, max: 9 });
   });
 
   it('renders the streak HUD with the real current and best streak of the logged-in student', () => {
@@ -172,20 +187,19 @@ describe('RankingDetailComponent', () => {
     expect(streak?.getAttribute('aria-label')).toBe('4 días de racha. Racha máxima: 9 días');
   });
 
-  it('leaves the streak at zero for a row that is not the logged-in student, so no streak leaks', () => {
+  it('shows "streak unavailable" for a row a student cannot read, instead of a false no-streak', () => {
     const otherFixture = TestBed.createComponent(RankingDetailComponent);
     otherFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-99' });
     otherFixture.componentRef.setInput('total', 30);
     otherFixture.detectChanges();
 
-    const streak = (otherFixture.nativeElement as HTMLElement).querySelector(
-      'app-streak generic-streak-flame',
-    );
-    // A zero streak is announced with the lost-streak label the kit exposes from its status region.
-    expect(streak?.getAttribute('aria-label')).toBe('Sin racha');
+    const compiled = otherFixture.nativeElement as HTMLElement;
+    // The flame is not rendered at all: an unknown streak is not a zero streak.
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeNull();
+    expect(compiled.textContent).toContain('Racha no disponible');
   });
 
-  it('falls back to a zero streak when the progress request fails instead of breaking the HUD', () => {
+  it('shows "streak unavailable" when the progress request fails, instead of a false no-streak', () => {
     roadmapDataMock.getProgress.mockReturnValue(
       throwError(() => new Error('progress unavailable')),
     );
@@ -195,11 +209,32 @@ describe('RankingDetailComponent', () => {
     failingFixture.componentRef.setInput('total', 30);
     failingFixture.detectChanges();
 
-    const streak = (failingFixture.nativeElement as HTMLElement).querySelector(
-      'app-streak generic-streak-flame',
-    );
-    // A zero streak is announced with the lost-streak label the kit exposes from its status region.
-    expect(streak?.getAttribute('aria-label')).toBe('Sin racha');
+    const compiled = failingFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeNull();
+    expect(compiled.textContent).toContain('Racha no disponible');
+  });
+
+  it('shows the loading state while the streak request is in flight, before the flame appears', () => {
+    // A plain Subject does not emit on subscription, so the request stays "in flight" and the
+    // `startWith` loading state is the one on screen until the data arrives.
+    const progress$ = new Subject<{ currentStreak: number; maxStreak: number }>();
+    roadmapDataMock.getProgress.mockReturnValue(progress$);
+
+    const loadingFixture = TestBed.createComponent(RankingDetailComponent);
+    loadingFixture.componentRef.setInput('row', MOCK_ROW);
+    loadingFixture.componentRef.setInput('total', 30);
+    loadingFixture.detectChanges();
+
+    const compiled = loadingFixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeNull();
+    expect(compiled.textContent).toContain('Cargando racha');
+
+    progress$.next({ currentStreak: 6, maxStreak: 10 });
+    progress$.complete();
+    loadingFixture.detectChanges();
+
+    expect(compiled.querySelector('app-streak generic-streak-flame')).toBeTruthy();
+    expect(compiled.textContent).not.toContain('Cargando racha');
   });
 
   it('hands the real current streak to the institutional flame, lit and with its days', () => {
@@ -216,13 +251,15 @@ describe('RankingDetailComponent', () => {
 
     expect(best?.textContent).toBe('9');
 
-    const otherFixture = TestBed.createComponent(RankingDetailComponent);
-    otherFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: 'stu-99' });
-    otherFixture.componentRef.setInput('total', 30);
-    otherFixture.detectChanges();
+    // Own row whose best streak is zero: the flame shows but the counter is omitted.
+    roadmapDataMock.getProgress.mockReturnValue(of({ currentStreak: 0, maxStreak: 0 }));
+    const ownFixture = TestBed.createComponent(RankingDetailComponent);
+    ownFixture.componentRef.setInput('row', MOCK_ROW);
+    ownFixture.componentRef.setInput('total', 30);
+    ownFixture.detectChanges();
 
     expect(
-      (otherFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
+      (ownFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
     ).toBeNull();
   });
 

@@ -153,32 +153,49 @@ export class RankingDetailComponent {
 
   protected readonly reloadCount = signal(0);
 
-  /** The streak only exists for the student's own row: the progress endpoint is theirs. */
+  /** Own row: the streak is the student's; staff: the streak of the row they opened. */
+  protected readonly canSeeStreak = computed(
+    () => !!this.identified() && (this.isMe() || this.isStaff()),
+  );
+
   private readonly streakQuery = computed(() => {
     const courseId = this.courseCohortId();
     const f = this.identified();
-    if (!courseId || !f || !this.isMe()) {
+    if (!courseId || !f || !this.canSeeStreak()) {
       return null;
     }
-    const studentId = this.auth.currentUser()?.id ?? f.studentId;
+    // Own row: the session id (the fixture id may differ). Staff: the id of the row they opened.
+    const studentId = this.isMe() ? (this.auth.currentUser()?.id ?? f.studentId) : f.studentId;
     return { courseId, studentId };
   });
 
+  /**
+   * The streak HUD needs three states, not a number: while it loads, when it honestly opens a
+   * row it cannot read (no query), and when the request fails, the current streak is not zero —
+   * it is unknown, and saying "no streak" would be a lie (WCAG 3.3.1). `null` data means unknown.
+   */
   protected readonly streakState = toSignal(
     combineLatest([toObservable(this.streakQuery), toObservable(this.reloadCount)]).pipe(
       switchMap(([query]) => {
         if (!query) {
-          return of({ current: 0, max: 0 });
+          return of({ loading: false, error: false, data: null });
         }
         return this.roadmapData.getProgress(query.studentId, query.courseId).pipe(
-          map(progress => ({ current: progress.currentStreak, max: progress.maxStreak })),
-          catchError(() => of({ current: 0, max: 0 })),
-          startWith({ current: 0, max: 0 }),
+          map(progress => ({
+            loading: false,
+            error: false,
+            data: { current: progress.currentStreak, max: progress.maxStreak },
+          })),
+          catchError(() => of({ loading: false, error: true, data: null })),
+          startWith({ loading: true, error: false, data: null }),
         );
       }),
     ),
-    { initialValue: { current: 0, max: 0 } },
+    { initialValue: { loading: false, error: false, data: null } },
   );
+
+  protected readonly streakLoading = computed(() => this.streakState().loading);
+  protected readonly streakData = computed(() => this.streakState().data);
 
   private readonly studentBadgesState = toSignal(
     combineLatest([toObservable(this.badgesQuery), toObservable(this.reloadCount)]).pipe(

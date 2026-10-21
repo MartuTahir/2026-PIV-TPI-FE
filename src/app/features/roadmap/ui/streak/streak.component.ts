@@ -8,6 +8,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  *
  * Used by the world HUD (`hex-world-page`, next to the level bar) with the student's own progress
  * from `RoadmapStore`, and by the ranking detail with the open student's progress.
+ *
+ * Known kit gap (T-73.3): `generic-streak-flame` prints its day unit hardcoded in Spanish
+ * (`{{ days() === 1 ? 'día' : 'días' }}`), with no input to localize it. The `activeLabel` only
+ * fixes the accessible name, so in English the SR hears "3 day streak" while the eye reads
+ * "3 días". Until a localized-unit API (e.g. `dayUnit`/`daysUnit`) ships, the visible unit stays
+ * Spanish-only. TODO(ui-kit#N): pass the translated unit once the kit exposes it.
  */
 @Component({
   selector: 'app-streak',

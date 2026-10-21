@@ -7997,6 +7997,8 @@
       "close": "Cerrar detalle",
       "nextPosition": "Próximo puesto",
       "streak": "Racha",
+      "streakLoading": "Cargando racha…",
+      "streakUnavailable": "Racha no disponible",
       "gap": {
         "behind": "A {{ xp }} XP del puesto {{ position }}",
         "behindScore": "A {{ score }} puntos de nota del puesto {{ position }}",

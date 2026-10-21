@@ -7997,6 +7997,8 @@
       "close": "Close detail",
       "nextPosition": "Next position",
       "streak": "Streak",
+      "streakLoading": "Loading streak…",
+      "streakUnavailable": "Streak unavailable",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
         "behindScore": "{{ score }} grade points behind position {{ position }}",

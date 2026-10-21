@@ -54,7 +54,15 @@
     />
     <div class="rk-detail-streak">
       <span class="rk-detail-streak-label">{{ 'ranking.detail.streak' | t }}</span>
-      <app-streak [current]="streakState().current" [max]="streakState().max" />
+      <!-- The streak is not a number when it is unknown: while it loads, when the row cannot be
+           read, or when the request fails, say so instead of announcing a false "no streak". -->
+      @if (streakData(); as streak) {
+        <app-streak [current]="streak.current" [max]="streak.max" />
+      } @else if (streakLoading()) {
+        <span class="rk-detail-streak-state">{{ 'ranking.detail.streakLoading' | t }}</span>
+      } @else {
+        <span class="rk-detail-streak-state">{{ 'ranking.detail.streakUnavailable' | t }}</span>
+      }
     </div>
   </div>
 

@@ -72,6 +72,12 @@
   color: var(--text-muted);
 }
 
+/* Loading/error state of the streak: the same muted text as the label, so no data is faked. */
+.rk-detail-streak-state {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
 .rk-detail-closing {
   display: flex;
   flex-direction: column;
