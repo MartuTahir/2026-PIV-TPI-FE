@@ -4197,6 +4197,7 @@
           "enter": "Entrar al mercado",
           "see": "Ver mercado",
           "ofCourse": "de {{ name }}",
+          "reserved": "reservadas",
           "coinOne": "moneda",
           "coinMany": "monedas"
         }
