@@ -5335,7 +5335,11 @@
         "unexpected": "Unexpected error.",
         "rejected": "The bank rejected it: {{ message }}",
         "offline": "No connection to the bank.",
-        "forbidden": "Your account cannot add questions to the bank.",
+        "forbidden": "To import you have to be a teacher of this course with write access.",
+        "courseMismatch": "This question was generated for another course, so it cannot go into this bank.",
+        "categoryMissing": "One of the chosen categories no longer exists. Choose them again.",
+        "tooManyCategories": "A question can be in {{ max }} categories at most.",
+        "coursesUnavailable": "We could not confirm the course because the courses service is not answering. Import again in a few minutes.",
         "failed": "The bank could not save it. Import again to retry.",
         "unsupported": "Question type not supported by the bank."
       },
@@ -5407,6 +5411,12 @@
       "importProgress": "Importing {{ current }} of {{ total }}…",
       "createdCount": "{{ count }} created in your bank.",
       "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
+      "outsideCourseCount": "{{ count }} were imported before the bank was per course: they do not show in this course bank.",
+      "categoriesNotAppliedCount": "We could not add the chosen categories to {{ count }} of the questions already imported. Add them from the bank.",
+      "goToBank": "Go to the course bank",
+      "categoriesTitle": "Categories (optional)",
+      "categoriesHint": "The questions you import go into the categories you choose. If you choose none, they stay without a category.",
+      "categoriesLabel": "Categories of the imported questions",
       "importFailure": "Question {{ position }}: {{ reason }}",
       "importing": "Importing…",
       "versionStatus": {
@@ -5429,9 +5439,11 @@
         "instructions": "Instructions accept up to {{ max }} characters."
       },
       "failure": {
+        "adjust": "Use \"Adjust the request\" to fix it.",
         "insufficient": "The selected material was insufficient or already used for approved questions. Try more documents or pages.",
         "invalid": "The generator could not use this request. Check the split and material and create a new request.",
         "exhausted": "The generator could not finish after several attempts. Try again later.",
+        "aiDisabled": "This course does not use AI, or we could not confirm that it does, so the generator cannot write questions. Check the AI settings of the course.",
         "generic": "The questions could not be generated. Try a new request."
       },
       "wait": {
@@ -5449,6 +5461,8 @@
         "forbidden": "You are not a professor of this course and cannot generate its questions.",
         "notFound": "The request does not exist or does not belong to you.",
         "reused": "This submission was used with different data. Submit the form again.",
+        "aiDisabled": "This course does not use AI, or we could not confirm that it does, so the generator cannot write questions. Check the AI settings of the course.",
+        "retryRejected": "This request cannot be repeated as it is: its material or instructions are no longer valid. Create a new one from the form.",
         "budget": "The generator has no available budget. Try again later.",
         "limit": "You reached today's request limit for this course.",
         "limitWait": "You reached today's request limit for this course. You can request again in {{ wait }}.",
@@ -5466,6 +5480,16 @@
       "cohortsError": "We could not load your courses",
       "connectionHint": "Check your connection and try again.",
       "retry": "Retry",
+      "adjustRequest": "Adjust the request",
+      "adjust": {
+        "title": "Request loaded in the form",
+        "insufficient": "The material was not enough: add documents or pages, or ask for fewer questions.",
+        "invalid": "Something in the request is no longer valid: check the material and the instructions.",
+        "removedDocumentOne": "We removed 1 document that is no longer available.",
+        "removedDocuments": "We removed {{ count }} documents that are no longer available.",
+        "removedPages": "We removed the page range of \"{{ name }}\" because the document changed."
+      },
+      "retryRequest": "Request again with the same settings",
       "cohortsEmpty": "You have no courses available for question generation",
       "cohortsHint": "The generator is available in courses where you are a full professor, with editing access.",
       "course": "Course",
@@ -5477,6 +5501,8 @@
       "materialHint": "You can select course documents here once they are uploaded.",
       "submitError": "The request could not be sent",
       "followedHeading": "Request status",
+      "followedError": "We could not check the status of the request",
+      "checkAgain": "Check again",
       "review": "Review questions",
       "history": "Your requests",
       "historyLoading": "Loading your requests…",
@@ -5531,8 +5557,8 @@
       "types": {
         "MULTIPLE_CHOICE": "Multiple choice",
         "TRUE_FALSE": "True / False",
-        "SINGLE_WORD": "Single word",
-        "ESSAY": "Essay"
+        "SHORT_ANSWER": "Short answer",
+        "OPEN_ANSWER": "Open answer"
       },
       "difficulty": {
         "EASY": "Easy",

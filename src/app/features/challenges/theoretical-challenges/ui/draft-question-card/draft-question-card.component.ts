@@ -152,7 +152,7 @@ export type DraftQuestionAction =
                 (valueChange)="patch({ correctAnswer: $event === 'true' })"
               />
             }
-            @case ('SINGLE_WORD') {
+            @case ('SHORT_ANSWER') {
               <generic-input
                 [label]="'theoretical.draftQuestion.expectedWord' | t"
                 [value]="draft().expectedAnswer ?? ''"
@@ -215,7 +215,7 @@ export type DraftQuestionAction =
                 </strong>
               </p>
             }
-            @case ('SINGLE_WORD') {
+            @case ('SHORT_ANSWER') {
               <p>
                 {{ 'theoretical.draftQuestion.expected' | t }}
                 <strong>{{ q.expectedAnswer }}</strong>
