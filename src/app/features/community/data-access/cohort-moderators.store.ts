@@ -158,7 +158,9 @@ export class CohortModeratorsStore {
       cohortId => this.service.assign(cohortId, request),
       (error, key) => {
         const field = fieldOfKey(key);
-        if (field === 'moderationReason') return { reason: key };
+        // The shared mapper's text says 500 characters; an assign reason allows 1000.
+        if (field === 'moderationReason')
+          return { reason: 'community.errors.field.moderatorReason' };
         if (field === 'student' || field === 'expiresAt') return { [field]: key };
         return key === 'community.errors.assign.conflict' ? { student: key } : null;
       },

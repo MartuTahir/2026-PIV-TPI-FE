@@ -16781,6 +16781,7 @@
       },
       "field": {
         "moderationReason": "Write the reason for the decision (up to 500 characters).",
+        "moderatorReason": "Write the reason for the assignment (up to 1000 characters).",
         "resolutionNotes": "Write the reason for the decision (up to 500 characters).",
         "reportId": "That report does not belong to this content. Refresh the tray and try again.",
         "action": "The chosen action is not valid. Refresh the tray and try again.",

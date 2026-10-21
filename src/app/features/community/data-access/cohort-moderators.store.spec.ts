@@ -310,7 +310,7 @@ describe('CohortModeratorsStore', () => {
 
     await store.assign({ studentUserId: 'student-1' });
 
-    expect(store.fieldErrors().reason).toBe('community.errors.field.moderationReason');
+    expect(store.fieldErrors().reason).toBe('community.errors.field.moderatorReason');
   });
 
   it('keeps other assign failures out of the fields', async () => {

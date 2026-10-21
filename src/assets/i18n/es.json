@@ -16781,6 +16781,7 @@
       },
       "field": {
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
+        "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "reportId": "Ese reporte no corresponde a este contenido. Actualizá la bandeja y probá de nuevo.",
         "action": "La acción elegida no es válida. Actualizá la bandeja y probá de nuevo.",
