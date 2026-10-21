@@ -4823,7 +4823,8 @@
             "inFlight": "You have a contribution in progress. Once it is confirmed you can contribute again.",
             "fixedPaid": "You already paid your quota.",
             "maxReached": "You reached the per-student contribution cap.",
-            "goalCommitted": "Contributions in progress already cover the goal amount."
+            "goalCommitted": "Contributions in progress already cover the goal amount.",
+            "insufficientBalance": "You don't have enough coins to contribute to this goal. You have {{ available }} available."
           },
           "confirm": {
             "title": "Confirm contribution",
