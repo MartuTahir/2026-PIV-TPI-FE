@@ -8784,7 +8784,10 @@
       "searchLabel": "Buscar materia",
       "searchPlaceholder": "Buscar materia...",
       "emptyTitle": "Sin materias",
-      "emptyDescription": "No se encontraron materias con el criterio ingresado."
+      "emptyDescription": "No se encontraron materias con el criterio ingresado.",
+      "cardMode": {
+        "label": "Abrir cursos en Modo Aventura"
+      }
     },
     "studentCard": {
       "currentCohort": "Estás acá",
