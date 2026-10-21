@@ -11,12 +11,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { environment } from '../../../../../../../environments/environment';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
+import { AUDIT_PAGE_SIZE } from '../../data-access/admin-audit.models';
+import { AUDIT_URL } from '../../data-access/admin-audit.service';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditPageComponent } from './admin-audit-page.component';
 
-const AUDIT_URL = '/api/backoffice/audit';
+const AUDIT_REQUEST_URL = `${environment.apiUrl}${AUDIT_URL}`;
 
 /** The event types of a filter group, as the filter sends them when only the theme is chosen. */
 function eventsOf(group: string): string {
@@ -38,7 +41,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
   /** Answers the open audit request with one empty page and returns it. */
   function answerAudit(): TestRequest {
     TestBed.tick();
-    const request = httpTesting.expectOne(candidate => candidate.url === AUDIT_URL);
+    const request = httpTesting.expectOne(candidate => candidate.url === AUDIT_REQUEST_URL);
     request.flush({ items: [], total: 0, next_offset: null });
     fixture.detectChanges();
     return request;
@@ -73,7 +76,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     httpTesting.verify();
   });
 
-  it('firstLoad_noTheme_asksForEveryEventType', () => {
+  it('firstLoad_noTheme_sendsNoEventTypeFilter', () => {
     // GIVEN the page just opened
 
     // WHEN
@@ -134,7 +137,8 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     // GIVEN the ADMIN on the third page
     answerAudit();
     fixture.componentInstance.goToPage(2);
-    answerAudit();
+    const thirdPage = answerAudit();
+    expect(thirdPage.request.params.get('offset')).toBe(String(2 * AUDIT_PAGE_SIZE));
 
     // WHEN
     filters.setEntity('credentials');
@@ -147,7 +151,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     expect(request.request.params.get('eventType')).toBe(eventsOf('credentials'));
   });
 
-  it('clear_afterATheme_asksForEveryEventTypeAgain', () => {
+  it('clear_afterATheme_sendsNoEventTypeFilterAgain', () => {
     // GIVEN
     answerAudit();
     filters.setEntity('system');
