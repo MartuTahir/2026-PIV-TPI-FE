@@ -1,0 +1,133 @@
+<section class="page" aria-labelledby="overlay-editor-title">
+  <header class="header">
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.overlays.back' | t" />
+    <div class="title-row">
+      <h2 id="overlay-editor-title">{{ 'courses.calibration.overlays.editor.title' | t }}</h2>
+      @if (overlay.value(); as current) {
+        <generic-badge [tone]="current.state === 'PUBLISHED' ? 'success' : 'neutral'">
+          {{ 'courses.calibration.states.' + current.state | t }}
+        </generic-badge>
+        <span class="muted">
+          {{ 'courses.calibration.packs.version' | t: { version: current.version } }}
+        </span>
+      }
+    </div>
+    <p class="intro">{{ 'courses.calibration.overlays.editor.intro' | t }}</p>
+  </header>
+
+  @if (overlay.isLoading() && !overlay.value()) {
+    <generic-skeleton variant="card" />
+  } @else if (overlay.error() && !overlay.value()) {
+    <generic-empty-state
+      [title]="'courses.calibration.errors.loadTitle' | t"
+      [description]="'courses.calibration.overlays.loadOneError' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="reload()">
+        {{ 'courses.calibration.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    @if (stale()) {
+      <generic-callout tone="warning" [live]="true">
+        <p>{{ 'courses.calibration.overlays.errors.stale' | t }}</p>
+        <generic-button variant="ghost" size="sm" (click)="reload()">
+          {{ 'courses.calibration.packs.reload' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    @if (actionError(); as error) {
+      <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
+    }
+    @if (!editable() && state() === 'DRAFT') {
+      <p class="muted">{{ 'courses.calibration.readOnly' | t }}</p>
+    }
+
+    <section class="block" aria-labelledby="overlay-general-title">
+      <h3 id="overlay-general-title">{{ 'courses.calibration.overlays.editor.general' | t }}</h3>
+      <generic-input
+        [label]="'courses.calibration.overlays.name' | t"
+        [required]="true"
+        [maxlength]="nameMax"
+        [disabled]="!editable()"
+        [value]="name()"
+        (valueChange)="setName($event)"
+        [error]="errorOf('name')"
+      />
+      <generic-textarea
+        [label]="'courses.calibration.overlays.editor.userPrompt' | t"
+        [hint]="'courses.calibration.overlays.editor.userPromptHint' | t"
+        [rows]="3"
+        [disabled]="!editable()"
+        [value]="userPrompt()"
+        (valueChange)="userPrompt.set($event)"
+      />
+    </section>
+
+    <section class="block">
+      <app-custom-dimensions-editor
+        [dimensions]="dimensions()"
+        [editable]="editable()"
+        [busy]="busy()"
+        [errors]="errors()"
+        (dimensionsChange)="setDimensions($event)"
+      />
+    </section>
+
+    @if (editable()) {
+      <div class="actions">
+        <generic-button variant="secondary" [disabled]="busy()" (click)="save()">
+          {{
+            (saving() && !publishing()
+              ? 'courses.calibration.overlays.editor.saving'
+              : 'courses.calibration.overlays.editor.save'
+            ) | t
+          }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="busy()" (click)="publish()">
+          {{
+            (publishing()
+              ? 'courses.calibration.overlays.editor.publishing'
+              : 'courses.calibration.overlays.editor.publish'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    }
+
+    @if (state() === 'PUBLISHED') {
+      <section class="block">
+        <generic-disclosure
+          [title]="'courses.calibration.overlays.effective.title' | t"
+          [summary]="'courses.calibration.overlays.effective.summary' | t"
+        >
+          @if (effective.isLoading() && !effective.value()) {
+            <generic-skeleton variant="text" [lines]="3" />
+          } @else if (effective.error() && !effective.value()) {
+            <p class="muted">{{ 'courses.calibration.overlays.effective.error' | t }}</p>
+          } @else {
+            <ul class="effective">
+              @for (dimension of effective.value()?.dimensions ?? []; track dimension.key) {
+                <li>
+                  <strong>{{ dimension.label }}</strong>
+                  <span class="muted">{{ dimension.key }} · {{ dimension.weight }} %</span>
+                  <span>{{ dimension.criterion }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </generic-disclosure>
+      </section>
+    }
+
+    @if (canCreateNext()) {
+      <div class="actions">
+        <generic-button variant="secondary" [disabled]="busy()" (click)="createNextVersion()">
+          {{
+            (creatingNext() ? 'courses.calibration.creating' : 'courses.calibration.nextVersion')
+              | t
+          }}
+        </generic-button>
+      </div>
+    }
+  }
+</section>

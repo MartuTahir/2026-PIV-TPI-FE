@@ -1,0 +1,94 @@
+<section class="page" aria-labelledby="overlays-title">
+  <header class="header">
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.history.back' | t" />
+    <h2 id="overlays-title">{{ 'courses.calibration.overlays.title' | t }}</h2>
+    <p class="intro">{{ 'courses.calibration.overlays.intro' | t }}</p>
+  </header>
+
+  @if (canWrite()) {
+    <section class="block" aria-labelledby="overlays-create-title">
+      <h3 id="overlays-create-title">{{ 'courses.calibration.overlays.createTitle' | t }}</h3>
+      @if (baselineOptions().length === 0) {
+        <p class="muted">{{ 'courses.calibration.overlays.noBaseline' | t }}</p>
+      } @else {
+        <div class="create">
+          <generic-input
+            [label]="'courses.calibration.overlays.name' | t"
+            [required]="true"
+            [maxlength]="nameMax"
+            [disabled]="creating()"
+            [value]="name()"
+            (valueChange)="name.set($event)"
+          />
+          <generic-select
+            [label]="'courses.calibration.overlays.baseline' | t"
+            [hint]="'courses.calibration.overlays.baselineHint' | t"
+            [options]="baselineOptions()"
+            [(value)]="baselineId"
+          />
+          <generic-button
+            variant="primary"
+            [disabled]="creating() || !name().trim() || !baselineId()"
+            (click)="create()"
+          >
+            {{
+              (creating() ? 'courses.calibration.creating' : 'courses.calibration.overlays.create')
+                | t
+            }}
+          </generic-button>
+        </div>
+      }
+      @if (createError(); as error) {
+        <generic-callout tone="danger" [live]="true">{{ error }}</generic-callout>
+      }
+    </section>
+  }
+
+  <section class="block" aria-labelledby="overlays-list-title" [attr.aria-busy]="list.isLoading()">
+    <h3 id="overlays-list-title">{{ 'courses.calibration.overlays.listTitle' | t }}</h3>
+    @if (list.isLoading() && !list.value()) {
+      <generic-skeleton variant="text" [lines]="3" />
+    } @else if (list.error() && !list.value()) {
+      <generic-empty-state
+        [title]="'courses.calibration.errors.loadTitle' | t"
+        [description]="'courses.calibration.overlays.loadError' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="list.reload()">
+          {{ 'courses.calibration.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (items().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.overlays.empty' | t"
+        [description]="'courses.calibration.overlays.emptyBody' | t"
+      />
+    } @else {
+      <ul class="versions">
+        @for (overlay of items(); track overlay.id) {
+          <li class="version">
+            <div class="version-head">
+              <h4>{{ overlay.name }}</h4>
+              <generic-badge
+                size="sm"
+                [tone]="overlay.state === 'PUBLISHED' ? 'success' : 'neutral'"
+              >
+                {{ 'courses.calibration.states.' + overlay.state | t }}
+              </generic-badge>
+              <span class="muted">
+                {{ 'courses.calibration.packs.version' | t: { version: overlay.version } }}
+              </span>
+            </div>
+            <a genericButton variant="quiet" size="sm" [routerLink]="editorLink(overlay.id)">
+              {{
+                (canWrite() && overlay.state === 'DRAFT'
+                  ? 'courses.calibration.packs.edit'
+                  : 'courses.calibration.packs.view'
+                ) | t
+              }}
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+</section>

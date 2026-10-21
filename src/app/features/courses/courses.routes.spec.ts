@@ -244,6 +244,7 @@ describe('COURSES_ROUTES', () => {
       'skills',
       'presets',
       'rubric-packs',
+      'challenges/:challengeId/rubric-overlay',
       'shadow-runs',
       'new',
       'runs/:runId',

@@ -9439,6 +9439,14 @@
       "calibrationShadow": {
         "title": "Corridas shadow",
         "description": "Comparar una rúbrica candidata con la activa"
+      },
+      "calibrationOverlays": {
+        "title": "Rúbrica propia del desafío",
+        "description": "Versiones de la rúbrica propia de un desafío"
+      },
+      "calibrationOverlay": {
+        "title": "Editor de rúbrica del desafío",
+        "description": "Dimensiones, pesos y publicación de la rúbrica propia de un desafío"
       }
     },
     "archiveErrors": {
@@ -11566,6 +11574,11 @@
           "rebased": "Borrador actualizado con la calibración actual del curso.",
           "passed": "La calibración del desafío aprobó.",
           "failed": "La calibración del desafío no aprobó."
+        },
+        "rubric": {
+          "title": "Rúbrica del desafío",
+          "body": "El desafío puede tener su propia rúbrica, con las dimensiones y los pesos que definas.",
+          "link": "Ver o editar la rúbrica del desafío"
         }
       },
       "caseEditor": {
@@ -12348,6 +12361,48 @@
           "noActive": "El curso no tiene una calibración activa con la que comparar.",
           "invalid": "El servidor rechazó la corrida: revisá que la candidata no sea la rúbrica activa y que la cantidad de casos no pase el máximo.",
           "notFound": "La rúbrica o el Golden Set elegidos ya no existen en el curso."
+        }
+      },
+      "overlays": {
+        "title": "Rúbrica propia del desafío",
+        "intro": "Un desafío puede tener su propia rúbrica con las dimensiones que vos definas, en lugar de las del curso. Parte de una rúbrica publicada del curso y se publica por versiones.",
+        "back": "Volver a las versiones",
+        "createTitle": "Nueva rúbrica del desafío",
+        "name": "Nombre",
+        "baseline": "Rúbrica del curso de origen",
+        "baselineHint": "Solo se ofrecen las rúbricas publicadas del curso.",
+        "noBaseline": "El curso necesita al menos una rúbrica publicada para crear la rúbrica de un desafío.",
+        "create": "Crear borrador",
+        "listTitle": "Versiones",
+        "empty": "Este desafío todavía no tiene rúbrica propia",
+        "emptyBody": "Creá un borrador para definir sus dimensiones.",
+        "loadError": "No se pudieron cargar las versiones de este desafío.",
+        "loadOneError": "No se pudo cargar esta versión.",
+        "editor": {
+          "title": "Rúbrica del desafío",
+          "intro": "Definí una o más dimensiones, cada una con criterio, peso y los tres anclajes (comportamiento, ejemplo y puntaje). Para publicar, los pesos tienen que sumar 100.",
+          "general": "Datos generales",
+          "userPrompt": "Mensaje para la corrección",
+          "userPromptHint": "Opcional. Orienta al evaluador sobre qué mirar en este desafío.",
+          "noDimensions": "La rúbrica todavía no tiene dimensiones.",
+          "keyHint": "Única en esta rúbrica. Sirve para identificar el puntaje de la dimensión.",
+          "save": "Guardar borrador",
+          "saving": "Guardando…",
+          "saved": "Borrador guardado",
+          "publish": "Publicar",
+          "publishing": "Publicando…",
+          "published": "Rúbrica publicada"
+        },
+        "effective": {
+          "title": "Perfil efectivo",
+          "summary": "Lo que se aplica a este desafío con esta versión",
+          "error": "No se pudo cargar el perfil efectivo."
+        },
+        "errors": {
+          "noDimensions": "Agregá al menos una dimensión para publicar.",
+          "invalid": "El servidor rechazó la rúbrica: {{ detail }}",
+          "stale": "La rúbrica cambió en otro dispositivo o ya no es un borrador. Recargala antes de seguir.",
+          "notPublishable": "La rúbrica ya no es un borrador que se pueda publicar. Recargala."
         }
       }
     },

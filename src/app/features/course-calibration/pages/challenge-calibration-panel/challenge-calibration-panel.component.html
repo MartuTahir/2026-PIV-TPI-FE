@@ -107,6 +107,29 @@
       </div>
     }
 
+    <section class="rubric" aria-labelledby="challenge-calibration-rubric">
+      <h3 id="challenge-calibration-rubric">
+        {{ 'courses.calibration.challenge.rubric.title' | t }}
+      </h3>
+      <p class="hint">{{ 'courses.calibration.challenge.rubric.body' | t }}</p>
+      <a
+        genericButton
+        variant="secondary"
+        size="sm"
+        [routerLink]="[
+          '/courses',
+          courseId(),
+          'settings',
+          'calibration',
+          'challenges',
+          challengeId(),
+          'rubric-overlay',
+        ]"
+      >
+        {{ 'courses.calibration.challenge.rubric.link' | t }}
+      </a>
+    </section>
+
     @if (canWrite()) {
       <section class="own" aria-labelledby="challenge-calibration-own">
         <h3 id="challenge-calibration-own">{{ 'courses.calibration.challenge.own.title' | t }}</h3>
