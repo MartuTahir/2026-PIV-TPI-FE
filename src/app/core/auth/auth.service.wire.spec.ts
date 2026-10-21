@@ -292,6 +292,8 @@ describe('AuthService (users-service wire contract)', () => {
       first_login: false,
       guided_tour_completed: true,
       email_verified: true,
+      organization_id: 'org-tup',
+      organization_slug: 'tup',
     });
 
     expect(me?.firstNames).toBe('Ana');
