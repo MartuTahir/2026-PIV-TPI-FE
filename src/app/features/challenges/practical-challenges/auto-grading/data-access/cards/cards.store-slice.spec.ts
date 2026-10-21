@@ -7,13 +7,14 @@ import { HttpGenericService } from '../../../../../../core/http';
 
 import { GradingProfile, GradingProfilesWire } from '../auto-grading.models';
 import { AutoGradingStore } from '../auto-grading.store';
+import { DryRunService } from '../dry-run/dry-run.service';
 
 import { MAX_TEST_CARDS, TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
+import { TestCardDraft } from './test-card.model';
 
 const PROFILE: GradingProfile = {
   id: 'java21-junit',
   displayName: 'Java 21 + JUnit 5',
-  image: 'image@sha256:1',
   desktopToolchainImage: null,
   cardTypes: [
     { id: 'methods', label: 'Métodos específicos', selectors: [] },
@@ -30,6 +31,19 @@ const PROFILE: GradingProfile = {
 };
 
 const selectedProfile = signal<GradingProfile | null>(PROFILE);
+
+const LOADED_DRAFT: TestCardDraft = {
+  typeId: 'methods',
+  name: 'Casos base',
+  id: 'base-tests',
+  idEdited: true,
+  points: 30,
+  scoring: 'proportional',
+  visibility: 'tests',
+  className: 'a.B',
+  methods: ['testOne'],
+  collapsed: false,
+};
 
 const CardsHostStore = signalStore(withTestCards(selectedProfile.asReadonly()));
 
@@ -300,6 +314,26 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.cardErrors()['uid-1']).toEqual({ typeId: 'unavailable' });
   });
 
+  it('loadCardsReplacesTheCards', () => {
+    store.addCard('class', 'Prueba 1');
+
+    store.loadCards([LOADED_DRAFT, { ...LOADED_DRAFT, id: 'other', name: 'Otra' }]);
+
+    expect(store.cards()).toEqual([
+      { ...LOADED_DRAFT, uid: 'uid-2' },
+      { ...LOADED_DRAFT, uid: 'uid-3', id: 'other', name: 'Otra' },
+    ]);
+  });
+
+  it('loadedCardsKeepTheirIdWhenRenamed', () => {
+    store.loadCards([LOADED_DRAFT]);
+
+    store.updateCard('uid-1', { name: 'Nuevo nombre' });
+
+    expect(store.cards()[0].name).toBe('Nuevo nombre');
+    expect(store.cards()[0].id).toBe('base-tests');
+  });
+
   it('is part of AutoGradingStore and uses its selected profile', () => {
     const wire: GradingProfilesWire = {
       profiles: [
@@ -323,6 +357,7 @@ describe('withTestCards (without TestBed)', () => {
     const injector = Injector.create({
       providers: [
         AutoGradingStore,
+        DryRunService,
         {
           provide: HttpGenericService,
           // The store reads the profiles through a resource that is already loaded here.

@@ -1,10 +1,16 @@
-<section class="composition" aria-labelledby="evidence-composition-title">
+<section
+  class="composition"
+  [class.composition-compact]="compact()"
+  aria-labelledby="evidence-composition-title"
+>
   <header class="section-heading">
     <div>
       <h3 id="evidence-composition-title">
         {{ 'evidencePanel.dashboardV2.compositionTitle' | t }}
       </h3>
-      <p>{{ 'evidencePanel.dashboardV2.compositionIntro' | t }}</p>
+      @if (!compact()) {
+        <p>{{ 'evidencePanel.dashboardV2.compositionIntro' | t }}</p>
+      }
     </div>
     <generic-button variant="primary" (click)="viewTimeline()">
       {{ 'evidencePanel.dashboardV2.timeline' | t }}
@@ -49,42 +55,86 @@
         }
       </div>
       <div class="composition__key">
-        <p class="composition-instruction">{{ 'evidencePanel.dashboardV2.selectHelp' | t }}</p>
-        @for (group of groups(); track group.id) {
-          <div class="event-group" [style.border-inline-start-color]="group.color">
-            <generic-disclosure
-              [title]="group.name"
-              [summary]="groupSummary(group.items)"
-              [count]="groupTotal(group.items)"
-            >
-              <ul class="event-mix" tabindex="0" [attr.aria-label]="group.name">
-                @for (item of group.items; track item.selection.type) {
-                  <li>
-                    <button
-                      genericButton
-                      variant="quiet"
-                      class="event-mix-item"
-                      [attr.aria-label]="recordAction(item)"
-                      (click)="select(item.selection)"
-                    >
-                      <span
-                        class="event-mix-swatch"
-                        [style.background-color]="item.color"
-                        aria-hidden="true"
-                      ></span>
-                      <span class="event-mix-name">{{ item.name }}</span>
-                      <strong>{{ number(item.value) }}</strong>
-                      <span class="event-mix-share">{{ share(item) }}</span>
-                    </button>
-                    <app-evidence-event-help
-                      [type]="item.selection.type!"
-                      [helpId]="'event-mix-help-' + item.selection.type"
-                    />
-                  </li>
-                }
-              </ul>
-            </generic-disclosure>
+        @if (compact()) {
+          <div
+            class="overview-groups"
+            role="region"
+            [attr.aria-label]="'evidencePanel.dashboardV2.compositionTitle' | t"
+          >
+            @for (group of groups(); track group.id) {
+              <div class="overview-group" [style.border-inline-start-color]="group.color">
+                <generic-disclosure
+                  [title]="group.name"
+                  [count]="groupTotal(group.items)"
+                  [flush]="true"
+                >
+                  <ul class="overview-event-mix">
+                    @for (item of group.items; track item.selection.type) {
+                      <li>
+                        <button
+                          genericButton
+                          variant="quiet"
+                          class="event-mix-item"
+                          [attr.aria-label]="recordAction(item)"
+                          (click)="select(item.selection)"
+                        >
+                          <span
+                            class="event-mix-swatch"
+                            [style.background-color]="item.color"
+                            aria-hidden="true"
+                          ></span>
+                          <span class="event-mix-name">{{ item.name }}</span>
+                          <strong>{{ number(item.value) }}</strong>
+                        </button>
+                        <app-evidence-event-help
+                          [type]="item.selection.type!"
+                          [helpId]="'overview-event-help-' + item.selection.type"
+                        />
+                      </li>
+                    }
+                  </ul>
+                </generic-disclosure>
+              </div>
+            }
           </div>
+        } @else {
+          <p class="composition-instruction">{{ 'evidencePanel.dashboardV2.selectHelp' | t }}</p>
+          @for (group of groups(); track group.id) {
+            <div class="event-group" [style.border-inline-start-color]="group.color">
+              <generic-disclosure
+                [title]="group.name"
+                [summary]="groupSummary(group.items)"
+                [count]="groupTotal(group.items)"
+              >
+                <ul class="event-mix" tabindex="0" [attr.aria-label]="group.name">
+                  @for (item of group.items; track item.selection.type) {
+                    <li>
+                      <button
+                        genericButton
+                        variant="quiet"
+                        class="event-mix-item"
+                        [attr.aria-label]="recordAction(item)"
+                        (click)="select(item.selection)"
+                      >
+                        <span
+                          class="event-mix-swatch"
+                          [style.background-color]="item.color"
+                          aria-hidden="true"
+                        ></span>
+                        <span class="event-mix-name">{{ item.name }}</span>
+                        <strong>{{ number(item.value) }}</strong>
+                        <span class="event-mix-share">{{ share(item) }}</span>
+                      </button>
+                      <app-evidence-event-help
+                        [type]="item.selection.type!"
+                        [helpId]="'event-mix-help-' + item.selection.type"
+                      />
+                    </li>
+                  }
+                </ul>
+              </generic-disclosure>
+            </div>
+          }
         }
       </div>
     </div>

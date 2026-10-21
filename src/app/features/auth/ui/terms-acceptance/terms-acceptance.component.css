@@ -4,6 +4,18 @@
   font-size: var(--fs-ui);
 }
 
+/* Compact: a smaller disclosure title. The kit sizes it with --fs-h2-px (14px, 12px on phones),
+   so the token is lowered by 3px for this widget; it inherits into the disclosure. */
+:host(.compact) {
+  --fs-h2-px: 11px;
+}
+
+@media (width <= 600px) {
+  :host(.compact) {
+    --fs-h2-px: 9px;
+  }
+}
+
 .terms-text {
   max-height: 12rem;
   overflow-y: auto;

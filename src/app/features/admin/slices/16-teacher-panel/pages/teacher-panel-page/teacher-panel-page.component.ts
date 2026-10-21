@@ -17,11 +17,16 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCoinCounter,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
-  GenericSpinner,
+  GenericLevelBadge,
+  GenericProgress,
+  GenericSkeleton,
   GenericTable,
   GenericTableAction,
+  GenericTableCell,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -51,8 +56,8 @@ import {
   DETAIL_ACTION,
   STUDENT_PAGE_SIZE,
   STUDENT_TABLE_ACTIONS,
-  STUDENT_TABLE_COLUMNS,
   StudentRowView,
+  buildStudentTableColumns,
   describePanelFailure,
   isAccessDenied,
   riskFilterItems,
@@ -69,6 +74,7 @@ import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelRiskSummaryComponent } from '../../ui/risk-summary/risk-summary.component';
+import { TeacherPanelStudentComparatorComponent } from '../../ui/student-comparator/student-comparator.component';
 import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/student-detail.component';
 
 /** How often the panel is read again while a course stays on screen. */
@@ -102,16 +108,22 @@ export const SEARCH_MIN_LENGTH = 2;
   imports: [
     FreshnessHeaderBadgeComponent,
     GenericBadge,
+    GenericCoinCounter,
+    GenericIcon,
+    GenericLevelBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
-    GenericSpinner,
+    GenericProgress,
+    GenericSkeleton,
     GenericTable,
+    GenericTableCell,
     GenericTitle,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,
+    TeacherPanelStudentComparatorComponent,
     TeacherPanelStudentDetailComponent,
     ManualNoticeModalComponent,
     TPipe,
@@ -295,12 +307,13 @@ export class TeacherPanelPageComponent {
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
 
   readonly rows = computed(() => {
+    this.i18n.lang();
     const students = this.searched();
     const visible = filterByTrend(
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
     );
-    return toStudentRows(visible, this.identities());
+    return toStudentRows(visible, this.identities(), this.i18n);
   });
 
   /** Student whose detail is open; asking for another course closes it. */
@@ -321,10 +334,27 @@ export class TeacherPanelPageComponent {
   /** Idempotency key generated when the modal opens and kept across retries. */
   readonly remindIdempotencyKey = signal('');
 
+  /** Idempotency key generated for inline notices and kept across retries. */
+  readonly inlineNoticeIdempotencyKey = signal('');
+  private inlineNoticePayload: { courseId: string; studentId: string; reason: string } | null =
+    null;
+
+  /** Timestamp emitted when an inline notice is successfully confirmed, resetting the inline form. */
+  readonly inlineNoticeSent = signal(0);
+
   /** Rows of the kit table. */
   readonly tableRows = computed(() => toTableRows(this.rows()));
 
-  readonly columns = STUDENT_TABLE_COLUMNS;
+  /** Looks up the typed StudentRowView for a table row (Taiga #11109). */
+  studentRow(row: GenericTableRow): StudentRowView | undefined {
+    const id = typeof row['id'] === 'string' ? row['id'] : '';
+    return this.rows().find(r => r.studentId === id);
+  }
+
+  readonly columns = computed(() => {
+    this.i18n.lang();
+    return buildStudentTableColumns(this.i18n);
+  });
   readonly actions = STUDENT_TABLE_ACTIONS;
   readonly pageSize = STUDENT_PAGE_SIZE;
 
@@ -474,9 +504,10 @@ export class TeacherPanelPageComponent {
 
   /** The student of the open detail, built from the whole panel so a filter does not close it. */
   readonly selectedRow = computed(() => {
+    this.i18n.lang();
     const id = this.selectedStudentId();
     const student = this.panel()?.students.find(candidate => candidate.studentId === id);
-    return student ? toStudentRows([student], this.identities())[0] : null;
+    return student ? toStudentRows([student], this.identities(), this.i18n)[0] : null;
   });
 
   /** The freshness the panel came with: the sources it reads from and how late they were. */
@@ -580,6 +611,61 @@ export class TeacherPanelPageComponent {
     }
     this.remindModalOpen.set(false);
     this.remindIdempotencyKey.set('');
+  }
+
+  /** Whether the cross-student comparator drawer is open (Taiga #11598). */
+  readonly comparatorOpen = signal<boolean>(false);
+
+  /** Opens the student comparator drawer. */
+  openComparator(): void {
+    this.comparatorOpen.set(true);
+  }
+
+  /** Closes the student comparator drawer. */
+  closeComparator(): void {
+    this.comparatorOpen.set(false);
+  }
+
+  onInlineSendNotice(event: { student: StudentRowView; reason: string }): void {
+    const currentCourse = this.course();
+    if (!currentCourse || this.remindSending()) {
+      return;
+    }
+    this.remindSending.set(true);
+
+    const currentPayload = {
+      courseId: currentCourse,
+      studentId: event.student.studentId,
+      reason: event.reason,
+    };
+    const isSamePayload =
+      this.inlineNoticePayload !== null &&
+      this.inlineNoticePayload.courseId === currentPayload.courseId &&
+      this.inlineNoticePayload.studentId === currentPayload.studentId &&
+      this.inlineNoticePayload.reason === currentPayload.reason;
+
+    let idempotencyKey = this.inlineNoticeIdempotencyKey();
+    if (!idempotencyKey || !isSamePayload) {
+      idempotencyKey = crypto.randomUUID();
+      this.inlineNoticeIdempotencyKey.set(idempotencyKey);
+      this.inlineNoticePayload = currentPayload;
+    }
+
+    this.teacherPanel
+      .sendManualNotice(currentCourse, event.student.studentId, event.reason, idempotencyKey)
+      .subscribe({
+        next: () => {
+          this.remindSending.set(false);
+          this.inlineNoticeIdempotencyKey.set('');
+          this.inlineNoticePayload = null;
+          this.inlineNoticeSent.set(Date.now());
+          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+        },
+        error: () => {
+          this.remindSending.set(false);
+          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+        },
+      });
   }
 
   confirmRemindNotice(reason: string): void {

@@ -32,6 +32,12 @@
   gap: var(--space-3, 0.75rem);
 }
 
+.template-pick {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
 .actions,
 .row-actions {
   display: flex;

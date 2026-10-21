@@ -75,6 +75,7 @@ import {
   TimeseriesTableComponent,
   TimeseriesTableRow,
 } from '../../ui/timeseries-table/timeseries-table.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Granularity the screen opens with: weeks read well over the default three months. */
 export const DEFAULT_GRANULARITY: Granularity = 'week';
@@ -184,6 +185,7 @@ function incompleteReason(
   selector: 'app-ai-consumption-timeseries-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     GenericButton,

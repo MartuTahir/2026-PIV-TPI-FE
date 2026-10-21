@@ -32,6 +32,7 @@ import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
 import { pickPageSize } from '../../data-access/page-size-menu';
 import { formatDevice } from '../../data-access/user-agent.parser';
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
 const DEFAULT_PAGE_SIZE = 10;
@@ -45,6 +46,7 @@ const DEFAULT_PAGE_SIZE = 10;
   selector: 'app-access-history-panel',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericDisclosure,
     GenericEmptyState,
@@ -94,6 +96,7 @@ const DEFAULT_PAGE_SIZE = 10;
         </div>
 
         <generic-pagination
+          appAnnouncePagination
           #pager
           [total]="total()"
           [page]="page()"

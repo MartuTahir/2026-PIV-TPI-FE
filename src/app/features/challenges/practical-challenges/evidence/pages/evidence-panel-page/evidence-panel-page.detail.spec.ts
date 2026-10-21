@@ -15,6 +15,7 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
 import { TimelinePage } from '../../evidence-panel.models';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
+import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
@@ -163,7 +164,12 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     auditError.set(undefined);
     snapshot = new EvidenceTimelineSnapshotStub();
     TestBed.overrideComponent(EvidencePanelPageComponent, {
-      set: { providers: [{ provide: EvidenceTimelineSnapshot, useValue: snapshot }] },
+      set: {
+        providers: [
+          { provide: EvidenceTimelineSnapshot, useValue: snapshot },
+          EvidenceAttemptInfoService,
+        ],
+      },
     });
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
@@ -370,6 +376,10 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
     await settle();
     fixture.detectChanges();
     TestBed.tick();
+    http.expectOne(req => req.url.endsWith('/review-marks')).flush([]);
+    http.expectNone('/api/practical-challenge/attempts/intento-1');
+    http.expectNone('/api/practical-challenge/attempts/intento-1/correction');
+    http.expectNone('/api/practical-challenge/attempts/intento-1/submission');
     await flushMetadataPage([timelineItem('evt-1')], secondPage ? 'c1' : null);
     if (secondPage) await flushMetadataPage([timelineItem('evt-2')], null);
   };
@@ -397,8 +407,11 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
   });
 
   afterEach(() => {
-    http.verify();
-    TestBed.resetTestingModule();
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
   it('issues no payload read on page load or while paging (#6438, #6440)', async () => {

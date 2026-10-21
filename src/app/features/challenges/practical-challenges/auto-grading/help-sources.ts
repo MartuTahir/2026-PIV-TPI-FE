@@ -16,5 +16,4 @@ export const AUTO_GRADING_HELP_SOURCES: Readonly<
   Record<keyof typeof AUTO_GRADING_HELP_TOPICS, HelpSources>
 > = {
   profile: [`${DOC} (L258, section 4, row "Perfil")`, OWNER],
-  image: [`${DOC} (L259, section 4, row "Imagen"; decision 14)`, OWNER],
 };

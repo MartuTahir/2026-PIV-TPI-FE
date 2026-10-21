@@ -189,6 +189,7 @@
 
 <generic-modal
   [open]="disableOpen()"
+  [dismissable]="!busy()"
   (openChange)="onDisableOpen($event)"
   [title]="'profile.totp.disableTitle' | t"
   size="sm"

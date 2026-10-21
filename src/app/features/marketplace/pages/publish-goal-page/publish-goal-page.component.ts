@@ -6,14 +6,22 @@ import {
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { FormLeave } from '../../data-access/form-leave';
+import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalCreateRequest, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -38,10 +46,10 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   selector: 'app-publish-goal-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
+    GenericConfirmModal,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -53,13 +61,6 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     } @else {
       <section class="editor-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToGoals' | t }}
-          </a>
           <header>
             <h1>{{ 'marketplace.goals.manage.createTitle' | t }}</h1>
             <p class="subtitle">{{ subtitle() }}</p>
@@ -128,11 +129,23 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
         }
       </section>
     }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
+    }
   `,
   styleUrl: './publish-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishGoalPageComponent {
+export class PublishGoalPageComponent implements FormLeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -142,6 +155,15 @@ export class PublishGoalPageComponent {
   private readonly context = inject(CourseMarketContextService);
 
   readonly courseId = input.required<string>();
+
+  private readonly form = viewChild(GoalFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
 
   private readonly courseClosed = this.context.courseClosed(() => this.courseId());
   readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
@@ -269,7 +291,7 @@ export class PublishGoalPageComponent {
               : 'marketplace.goals.manage.toasts.published',
           ),
         );
-        this.goBack();
+        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId(), 'goals']);
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

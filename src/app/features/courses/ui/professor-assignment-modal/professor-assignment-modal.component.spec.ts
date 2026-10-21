@@ -102,6 +102,10 @@ describe('ProfessorAssignmentModalComponent', () => {
 
     expect(emitted).toBe(false);
     expect(component.selectionError()).toBe('Debés seleccionar un usuario.');
+    fixture.detectChanges();
+    const alert = (fixture.nativeElement as HTMLElement).querySelector('p.selected.error');
+    expect(alert?.getAttribute('role')).toBe('alert');
+    expect(alert?.textContent?.trim()).toBe('Debés seleccionar un usuario.');
   });
 
   it('emits a write professor assignment for the selected user', () => {

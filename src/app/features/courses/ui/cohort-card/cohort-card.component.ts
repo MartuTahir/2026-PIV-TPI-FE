@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -81,6 +89,8 @@ export class CohortCardComponent {
   readonly cohort = input.required<CourseCohortItem>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
   readonly view = input<CohortCardView>('cards');
+  /** Whether the card opens Adventure Mode (true) or the course detail (false). */
+  readonly opensAdventure = input(false);
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
@@ -116,6 +126,21 @@ export class CohortCardComponent {
   readonly tutorsList = computed<CohortTutorInfo[]>(() =>
     extractTutorsList(this.cohort().settings, this.currentUser()),
   );
+
+  /** Whether the row shows the whole teaching team instead of just the signed-in user. */
+  readonly teamExpanded = signal(false);
+  /** Team shown while collapsed: the signed-in professor or manager, else the first one. */
+  private readonly collapsedTeam = computed<CohortTutorInfo[]>(() => {
+    const team = this.tutorsList();
+    const mine = team.filter(member => member.isCurrentUser);
+    return mine.length > 0 ? mine : team.slice(0, 1);
+  });
+  /** Team the row shows right now. */
+  readonly rowTeam = computed<CohortTutorInfo[]>(() =>
+    this.teamExpanded() ? this.tutorsList() : this.collapsedTeam(),
+  );
+  /** Teachers hidden while collapsed, offered behind "show more". */
+  readonly extraTeamCount = computed(() => this.tutorsList().length - this.collapsedTeam().length);
 
   readonly durationLabel = computed<string>(() => {
     this.i18n.lang();
@@ -161,8 +186,29 @@ export class CohortCardComponent {
 
   onCardEnter(event: Event): void {
     if (event.target === event.currentTarget) {
+      this.openChosenMode();
+    }
+  }
+
+  /** The whole card opens the chosen mode, except clicks on its own controls. */
+  onCardClick(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+      return;
+    }
+    this.openChosenMode();
+  }
+
+  private openChosenMode(): void {
+    if (this.opensAdventure()) {
+      this.openRoadmap.emit(this.cohort());
+    } else {
       this.onViewCohort();
     }
+  }
+
+  toggleTeam(): void {
+    this.teamExpanded.update(expanded => !expanded);
   }
 
   onViewCohort(): void {

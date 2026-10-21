@@ -67,15 +67,30 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
   });
 
-  it('emits back event when clicking return button', () => {
-    let backEmitted = false;
-    component.back.subscribe(() => {
-      backEmitted = true;
-    });
+  it('offers the Adventure Mode button inside the course and emits openRoadmap', () => {
+    let opened = 0;
+    component.openRoadmap.subscribe(() => opened++);
 
-    compiled().querySelector<HTMLElement>('generic-button[aria-label]')!.click();
+    const button = compiled().querySelector<HTMLElement>('generic-button[variant="gold"]');
+    expect(button?.textContent).toContain('Modo Aventura');
+    button!.click();
 
-    expect(backEmitted).toBe(true);
+    expect(opened).toBe(1);
+  });
+
+  it('keeps the Adventure Mode button for students, inset to line up with their panel', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    expect(compiled().querySelector('generic-button[variant="gold"]')).not.toBeNull();
+    expect(compiled().querySelector('.top-nav-bar.top-nav-bar-student')).not.toBeNull();
+  });
+
+  it('has no back button: the breadcrumb goes up to Cursos', () => {
+    expect(compiled().textContent).not.toContain('Volver a Mis Cursos');
+    expect(
+      compiled().querySelector('generic-button[aria-label="Volver al listado de Mis Cursos"]'),
+    ).toBeNull();
   });
 
   it('shows the configured display name and the color mark', () => {
@@ -105,6 +120,20 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(mochilaLink).not.toBeNull();
     expect(mochilaLink?.textContent).toContain('Mochila');
     expect(mochilaLink?.getAttribute('href')).toContain('/accounting/inventory');
+  });
+
+  it('puts the student badges link right under the backpack', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const links = [...compiled().querySelectorAll<HTMLAnchorElement>('.hud-inventory-item a')];
+    expect(links.map(a => a.textContent?.trim())).toEqual(['Mochila', 'Mis insignias']);
+    expect(links[1].getAttribute('href')).toBe(`/roadmap/badges/${mockCohort.id}`);
+    expect(links[1].getAttribute('title')).toBe('Ver insignias obtenidas');
+  });
+
+  it('does not show the badges link to the teaching staff', () => {
+    expect(compiled().textContent).not.toContain('Mis insignias');
   });
 
   it('renders student stats when accounting balance is present', () => {

@@ -50,25 +50,9 @@
     "color": 15,
     "font-size": 3
   },
-  "src/app/features/admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/admin/slices/14-alerts/ui/active-alerts-list/active-alerts-list.component.css": {
     "font-size": 4,
     "font-family": 1
-  },
-  "src/app/features/admin/slices/15-report-builder/ui/report-config-form/report-config-form.component.css": {
-    "font-size": 4
-  },
-  "src/app/features/admin/slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component.css": {
-    "font-size": 3
-  },
-  "src/app/features/admin/slices/16-teacher-panel/ui/student-detail/student-detail.component.css": {
-    "font-size": 2,
-    "font-family": 1
-  },
-  "src/app/features/admin/slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component.css": {
-    "font-size": 1
   },
   "src/app/features/admin/ui/otp-input/otp-input.css": {
     "font-size": 1,
@@ -96,7 +80,7 @@
     "font-size": 4
   },
   "src/app/features/challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component.css": {
-    "font-size": 4
+    "font-size": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/calculator-pad/calculator-pad.component.css": {
     "color": 13,
@@ -147,11 +131,11 @@
     "font-size": 5
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.css": {
-    "color": 10,
-    "font-size": 5
+    "color": 7,
+    "font-size": 3
   },
   "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.css": {
-    "color": 25,
+    "color": 24,
     "font-size": 11,
     "unknown-token": 5
   },
@@ -184,8 +168,8 @@
     "font-size": 3
   },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.css": {
-    "color": 16,
-    "font-size": 5
+    "color": 9,
+    "font-size": 3
   },
   "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
     "font-size": 3
@@ -211,9 +195,6 @@
   },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
-  },
-  "src/app/features/roadmap/pages/course-map-page/course-map-page.component.css": {
-    "font-size": 8
   },
   "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
     "font-size": 16

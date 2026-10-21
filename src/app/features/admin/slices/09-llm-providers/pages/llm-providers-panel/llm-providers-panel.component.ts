@@ -47,6 +47,7 @@ import {
   ProviderDrawerMode,
 } from '../../ui/llm-provider-drawer/llm-provider-drawer.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Open overlay: a drawer (add, edit, rotate) or the remove confirmation. */
 type Overlay =
@@ -110,6 +111,7 @@ const PANEL_COPY: Readonly<
 @Component({
   selector: 'app-llm-providers-panel',
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericEmptyState,
     GenericPagination,

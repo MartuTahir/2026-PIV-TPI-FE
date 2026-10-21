@@ -14,8 +14,6 @@ import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   GenericAvatar,
   GenericBadge,
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericCard,
   GenericEmptyState,
   GenericPageLoading,
@@ -24,12 +22,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { countryOptions } from '../../data-access/profile-details.options';
+import { countryLabel, timeZoneLabel } from '../../data-access/profile-details.options';
 import { ProfileService } from '../../data-access/profile.service';
 
 interface IdentityFact {
@@ -40,12 +40,6 @@ interface IdentityFact {
 interface DetailRow {
   readonly label: string;
   readonly value: string;
-}
-
-const NOT_SET = 'Sin especificar';
-
-function textOrNotSet(value: string | null | undefined): string {
-  return value !== null && value !== undefined && value.trim() !== '' ? value : NOT_SET;
 }
 
 /**
@@ -82,7 +76,6 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericIcon,
     GenericAvatar,
     GenericBadge,
-    GenericBreadcrumb,
     GenericCard,
     GenericEmptyState,
     GenericPageLoading,
@@ -98,8 +91,9 @@ export class PublicProfilePageComponent {
   private readonly profileService = inject(ProfileService);
   private readonly miniProfiles = inject(MiniProfileService);
   private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
-  private readonly countries = countryOptions();
 
   readonly id = input.required<string>();
 
@@ -155,17 +149,6 @@ export class PublicProfilePageComponent {
 
   protected readonly isActive = computed(() => this.profile()?.accountStatus === 'ACTIVE');
 
-  protected readonly breadcrumb = computed<GenericBreadcrumbItem[]>(() => {
-    const currentName = this.fullName() || 'Perfil';
-    // The users directory is closed to a STUDENT: their trail starts at the profile itself.
-    return this.viewerIsStudent()
-      ? [{ id: 'profile', label: currentName }]
-      : [
-          { id: 'users', label: 'Usuarios' },
-          { id: 'profile', label: currentName },
-        ];
-  });
-
   protected readonly facts = computed<IdentityFact[]>(() => {
     const p = this.profile();
     if (!p) return [];
@@ -185,14 +168,23 @@ export class PublicProfilePageComponent {
   protected readonly detailsRows = computed<DetailRow[]>(() => {
     const p = this.profile();
     if (!p) return [];
-    const country = this.countries.find(option => option.value === p.country);
+    // Labels and values go through i18n together, so a row never mixes two languages.
+    const t = (key: string): string => this.i18n.t(key);
+    const notSet = t('profile.details.notSet');
+    const textOrNotSet = (value: string | null | undefined): string =>
+      value !== null && value !== undefined && value.trim() !== '' ? value : notSet;
+    // Named in the language of the page each time, so a language switch reaches it too.
+    const country = p.country ? countryLabel(p.country, this.i18n.locale()) : notSet;
     return [
-      { label: 'País', value: country?.label ?? p.country ?? NOT_SET },
-      { label: 'Ciudad', value: textOrNotSet(p.city) },
-      { label: 'Zona horaria', value: p.timeZone ? p.timeZone.replace(/_/g, ' ') : NOT_SET },
+      { label: t('profile.details.country'), value: country },
+      { label: t('profile.details.city'), value: textOrNotSet(p.city) },
       {
-        label: 'Email visible para el curso',
-        value: p.emailVisibleToCourse ? 'Sí' : 'No',
+        label: t('profile.details.timeZone'),
+        value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : notSet,
+      },
+      {
+        label: t('profile.details.emailVisibleToCourse'),
+        value: t(p.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no'),
       },
     ];
   });
@@ -201,6 +193,17 @@ export class PublicProfilePageComponent {
   protected readonly lastAccess = computed(() => formatDateTime(this.profile()?.lastAccessAt));
 
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const name = this.fullName() || this.i18n.t('breadcrumb.profile');
+      // Only whoever manages users can open the directory: for the rest the trail starts at the profile.
+      return this.permissions.can('manageUsers')
+        ? [
+            { label: this.i18n.t('admin.backoffice.sections.users'), path: '/admin/users' },
+            { label: name },
+          ]
+        : [{ label: name }];
+    });
     effect(() => {
       const p = this.profile();
       if (!p?.avatarUrl) {
@@ -214,15 +217,5 @@ export class PublicProfilePageComponent {
         img.src = p.avatarUrl;
       }
     });
-  }
-
-  protected goHome(): void {
-    void this.router.navigateByUrl('/dashboard');
-  }
-
-  protected onBreadcrumbClick(item: GenericBreadcrumbItem): void {
-    if (item.id === 'users') {
-      void this.router.navigateByUrl('/admin/users');
-    }
   }
 }

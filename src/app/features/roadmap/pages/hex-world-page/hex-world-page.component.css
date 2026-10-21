@@ -62,6 +62,11 @@
   min-width: 9rem;
 }
 
+/* Streak HUD (HU-73, T-73.3): a compact flame next to the level bar, on the world's dark surface. */
+.hud-streak {
+  flex: none;
+}
+
 .hud-help {
   display: flex;
   flex-direction: column;
@@ -107,7 +112,8 @@
 }
 
 @media (width <= 40rem) {
-  .hud-level {
+  .hud-level,
+  .hud-streak {
     display: none;
   }
 }
@@ -170,6 +176,23 @@
 
 .hud-panel-center {
   text-align: center;
+}
+
+.hud-panel-center generic-button {
+  margin-inline: auto;
+}
+
+.hud-contents-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.camera-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .hud-panel-contents {
@@ -340,6 +363,10 @@
   text-align: center;
 }
 
+.hud-panel-center .hud-btn {
+  justify-content: center;
+}
+
 .hud-btn ::ng-deep .btn {
   flex: 1;
   justify-content: center;
@@ -369,6 +396,13 @@
 .hud-answer ::ng-deep .btn {
   font-family: var(--font-ui);
   font-size: 1rem;
+}
+
+.hud-castle-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .visually-hidden {

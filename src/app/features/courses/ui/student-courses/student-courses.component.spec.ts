@@ -2,10 +2,11 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { loadOpensAdventure } from '../../data-access/card-mode-preference';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
@@ -45,6 +46,7 @@ describe('StudentCoursesComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -112,15 +114,36 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('.courses-grid')).toBeNull();
   });
 
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   it('re-emits the opened cohort id', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element()
-      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="primary"]')!
-      .click();
+    element().querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
 
     expect(opened).toEqual(['c-1']);
+  });
+
+  it('toggles opensAdventure when the switch changes and persists the preference', () => {
+    expect(fixture.componentInstance.opensAdventure()).toBe(false);
+
+    const switchInput = element().querySelector<HTMLInputElement>('generic-switch input')!;
+    switchInput.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.opensAdventure()).toBe(true);
+    expect(loadOpensAdventure()).toBe(true);
+
+    // With switch on, the card footer now displays the gold Adventure button
+    expect(
+      element().querySelector('app-student-course-card generic-button[variant="gold"]'),
+    ).not.toBeNull();
+    expect(
+      element().querySelector('app-student-course-card generic-button[variant="primary"]'),
+    ).toBeNull();
   });
 
   it('navigates to /harbor when 3D view is selected', () => {
@@ -135,6 +158,8 @@ describe('StudentCoursesComponent', () => {
   it('re-emits the Adventure Mode cohort id', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+    fixture.componentInstance.onOpensAdventureChange(true);
+    fixture.detectChanges();
 
     element()
       .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
@@ -143,22 +168,21 @@ describe('StudentCoursesComponent', () => {
     expect(roadmap).toEqual(['c-1']);
   });
 
+  it('names the sort select for screen readers without duplicating it on the container', () => {
+    const sortContainer = element().querySelector('.toolbar-sort');
+    const sortSelect = element().querySelector('.toolbar-sort select');
+
+    expect(sortContainer?.getAttribute('role')).toBeNull();
+    expect(sortContainer?.getAttribute('aria-label')).toBeNull();
+    expect(sortSelect?.getAttribute('aria-label')).toBe('Ordenar cursos');
+  });
+
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
     fixture.componentInstance.onSortChange('unknown');
     fixture.detectChanges();
 
     expect(visibleCount()).toBe(2);
-  });
-
-  it('emits homeClicked when breadcrumb home is clicked', () => {
-    let clicked = false;
-    fixture.componentInstance.homeClicked.subscribe(() => {
-      clicked = true;
-    });
-
-    fixture.componentInstance.goHome();
-    expect(clicked).toBe(true);
   });
 });
 

@@ -1,9 +1,5 @@
 <section class="page" aria-labelledby="case-editor-title">
   <header class="header">
-    <generic-back-link
-      [href]="goldenSetHref()"
-      [label]="'courses.calibration.caseEditor.back' | t"
-    />
     <h2 id="case-editor-title">
       {{
         (isNew()
@@ -22,6 +18,7 @@
     </div>
   } @else if (detail.error() && !detail.value()) {
     <generic-empty-state
+      role="status"
       [title]="'courses.calibration.caseEditor.loadError' | t"
       [description]="'courses.calibration.caseEditor.loadErrorBody' | t"
     >

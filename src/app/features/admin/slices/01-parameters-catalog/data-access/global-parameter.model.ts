@@ -21,6 +21,12 @@ export interface GlobalParameter {
 }
 
 /**
+ * Parameters edited in the system settings screen (`/admin/settings`) instead of the catalog, so
+ * the catalog does not list them twice: PAR-27, the maximum of trusted devices per user.
+ */
+export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-27'];
+
+/**
  * External parameters not seeded by Backoffice, shown with default references
  * (RF-CFG-04, Sprint 2). All of them are enabled and editable in the unified catalog.
  */

@@ -1336,6 +1336,36 @@ export class OfferFormComponent {
     livesGranted: this.livesGrantedRawError(),
   }));
 
+  /** Every editable field, to tell whether the form differs from how it started. */
+  private readonly snapshot = computed(() =>
+    JSON.stringify([
+      this.templateId(),
+      this.itemType(),
+      this.iconVariant(),
+      this.customName(),
+      this.customDescription(),
+      this.coinPrice(),
+      this.totalStock(),
+      this.publicationDays(),
+      this.publicationHours(),
+      this.publicationMinutes(),
+      this.active(),
+      this.charges(),
+      this.applicableChallenges(),
+      this.multiplier(),
+      this.boostMode(),
+      this.durationMinutes(),
+      this.attempts(),
+      this.consumptionRule(),
+      this.livesGranted(),
+      this.restartChoice(),
+    ]),
+  );
+  /** The snapshot the form started with: the defaults, or the loaded offer. */
+  private readonly pristine = signal(this.snapshot());
+  /** True while the form differs from its initial value (the loaded offer when editing). */
+  readonly isDirty = computed(() => this.snapshot() !== this.pristine());
+
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -1345,7 +1375,10 @@ export class OfferFormComponent {
     effect(() => {
       const offer = this.initialValue();
       if (!offer) return;
-      untracked(() => this.applyInitialValue(offer));
+      untracked(() => {
+        this.applyInitialValue(offer);
+        this.pristine.set(this.snapshot());
+      });
     });
 
     // Edit mode opens on the information step: the type is already chosen and cannot change.
@@ -1368,6 +1401,11 @@ export class OfferFormComponent {
         }
       });
     });
+  }
+
+  /** Takes the current values as the saved ones, so the form stops counting as dirty. */
+  markSaved(): void {
+    this.pristine.set(this.snapshot());
   }
 
   /** Shows a field's error only once it has been touched or a submit was attempted. */

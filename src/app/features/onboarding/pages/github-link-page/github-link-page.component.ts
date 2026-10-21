@@ -26,6 +26,8 @@ interface TourStep {
   highlightKeys: readonly string[];
 }
 
+const ALL_PROVIDERS: readonly GitLinkProvider[] = ['GITHUB', 'BITBUCKET', 'GITLAB'];
+
 const TOUR_STEPS: TourStep[] = [
   {
     id: 'account',
@@ -100,7 +102,7 @@ export class GithubLinkPageComponent {
   protected readonly repositoriesStep = REPOSITORIES_STEP;
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('checking');
-  /** Both providers answered provider-not-supported: the tour alone lets in. */
+  /** Every provider answered provider-not-supported: the tour alone lets in. */
   private readonly unavailableProviders = signal<GitLinkProvider[]>([]);
   protected readonly providersUnavailable = signal(false);
 
@@ -201,7 +203,7 @@ export class GithubLinkPageComponent {
       ? this.unavailableProviders()
       : [...this.unavailableProviders(), provider];
     this.unavailableProviders.set(next);
-    this.providersUnavailable.set(next.includes('GITHUB') && next.includes('BITBUCKET'));
+    this.providersUnavailable.set(ALL_PROVIDERS.every(item => next.includes(item)));
   }
 
   /** With a link, or with both providers off, the tour is enough to enter. */

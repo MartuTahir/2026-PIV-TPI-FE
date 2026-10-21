@@ -1,0 +1,895 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../core/services/toast.service';
+
+import {
+  AUTHORING_DRAFT_VERSION,
+  readAuthoringDraft,
+  writeAuthoringDraft,
+} from '../../data-access/authoring-draft.store';
+import {
+  ChallengeProvisioningHint,
+  ChallengeProvisioningStatus,
+  ChallengeProvisioningStatusResponse,
+  TemplateSource,
+} from '../../data-access/challenge-authoring.models';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
+import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
+
+describe('TemplateAuthoringV2PageComponent provisioning', () => {
+  const MAIN = 'src/main/java/ar/edu/utn/Main.java';
+  const UTIL = 'src/main/java/ar/edu/utn/Util.java';
+  const resource = (): {
+    isLoading: () => boolean;
+    error: () => unknown;
+    hasValue: () => boolean;
+    value: () => unknown;
+    reload: ReturnType<typeof vi.fn>;
+  } => ({
+    isLoading: (): boolean => false,
+    error: (): unknown => undefined,
+    hasValue: (): boolean => false,
+    value: (): unknown => undefined,
+    reload: vi.fn(),
+  });
+  const reply = (
+    status: ChallengeProvisioningStatus,
+    extra: Partial<ChallengeProvisioningStatusResponse> = {},
+  ): ChallengeProvisioningStatusResponse => ({
+    challengeId: 'challenge-1',
+    status,
+    retryable: true,
+    errorCode: null,
+    baselineMatches: null,
+    updatedAt: '2026-10-17T10:00:00Z',
+    ...extra,
+  });
+  const detail = {
+    id: 'challenge-1',
+    title: 'Suma',
+    statement: '',
+    difficulty: 'BASIC',
+    type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    language: 'JAVA',
+    repositoryUrl: '',
+    versionCommitSha: '',
+  };
+  const snapshot: WorkspaceFileDto[] = [
+    { path: MAIN, content: 'class Main {}' },
+    { path: UTIL, content: 'class Util {}' },
+  ];
+
+  const api = {
+    challenge: resource(),
+    templateFiles: resource(),
+    contentStatus: resource(),
+    select: vi.fn(),
+    reload: vi.fn(),
+    templateSource: (): TemplateSource => 'REPOSITORY',
+    provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
+    provisioningStatus: vi.fn(),
+    retryProvisioning: vi.fn(),
+    readTemplateFiles: vi.fn(),
+    syncTemplate: vi.fn(),
+  };
+  const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
+  const toast = { info: vi.fn(), error: vi.fn() };
+  let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
+  let storage: MemoryDraftStorage;
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const banner = (): HTMLElement | null => host().querySelector('#provisioning-banner');
+  const saveButton = (): HTMLButtonElement =>
+    host().querySelector<HTMLButtonElement>('.challenge-actions .save-button')!;
+  const saveControl = (): HTMLButtonElement => saveButton();
+  const saveDisabled = (): boolean =>
+    saveControl().disabled || saveControl().getAttribute('aria-disabled') === 'true';
+
+  const render = (options: {
+    files?: WorkspaceFileDto[];
+    source?: TemplateSource;
+    status?: ChallengeProvisioningStatus | null;
+    errorCode?: string;
+    hint?: ChallengeProvisioningHint;
+    hasDetail?: boolean;
+  }): void => {
+    api.challenge.hasValue = (): boolean => options.hasDetail ?? true;
+    api.challenge.value = (): unknown => ({
+      ...detail,
+      ...(options.status
+        ? { provisioningStatus: options.status, provisioningErrorCode: options.errorCode ?? null }
+        : {}),
+    });
+    api.templateFiles.hasValue = (): boolean => true;
+    api.templateFiles.value = (): unknown => options.files ?? snapshot;
+    api.templateSource = (): TemplateSource => options.source ?? 'REPOSITORY';
+    api.provisioningHint = (): ChallengeProvisioningHint | undefined => options.hint;
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    toast.info.mockClear();
+    toast.error.mockClear();
+    api.challenge = resource();
+    api.templateFiles = resource();
+    api.contentStatus = resource();
+    api.templateSource = (): TemplateSource => 'REPOSITORY';
+    api.provisioningStatus.mockReset();
+    api.retryProvisioning.mockReset();
+    api.readTemplateFiles.mockReset();
+    api.syncTemplate.mockReset();
+    storage = new MemoryDraftStorage();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      })),
+    });
+    TestBed.configureTestingModule({
+      imports: [TemplateAuthoringV2PageComponent],
+      providers: [
+        { provide: ToastService, useValue: toast },
+        { provide: ChallengeAuthoringService, useValue: api },
+        { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: DRAFT_STORAGE, useValue: storage },
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({}) },
+            queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable(),
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('tolerates a backend that reports no provisioning fields: no banner, no polling, save enabled', () => {
+    render({});
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(30_000);
+
+    expect(banner()).toBeNull();
+    expect(api.provisioningStatus).not.toHaveBeenCalled();
+    expect(saveDisabled()).toBe(false);
+  });
+
+  it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
+    // The blocked Save stays keyboard reachable and points at its persistent reason.
+    expect(saveControl().disabled).toBe(false);
+    expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+    expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+    const hint = host().querySelector<HTMLElement>('#save-hint');
+    expect(hint?.textContent).toContain('cuando termine de crearse');
+    saveControl().focus();
+    expect(document.activeElement).toBe(saveControl());
+    expect(saveButton().hasAttribute('title')).toBe(false);
+    saveControl().click();
+    fixture.componentInstance.save();
+    expect(api.syncTemplate).not.toHaveBeenCalled();
+    expect(readAuthoringDraft(storage, 'challenge-1')?.files.length).toBe(2);
+    expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('SNAPSHOT');
+  });
+
+  it('uses the challenge detail to show the banner without template headers', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    render({ status: 'PROVISIONING' });
+
+    expect(banner()).not.toBeNull();
+    expect(api.provisioningStatus).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the banner and enables Save when the repository becomes READY with the same content', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+    api.readTemplateFiles.mockReturnValue(of(snapshot));
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+    expect(api.readTemplateFiles).toHaveBeenCalledWith('challenge-1');
+    expect(banner()).toBeNull();
+    expect(saveDisabled()).toBe(false);
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
+  });
+
+  it('re-applies disjoint local edits on top of a different repository baseline', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main {}' },
+        { path: UTIL, content: 'class Util { /* from repo */ }' },
+      ]),
+    );
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    const draft = fixture.componentInstance.draftFiles();
+    expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+    expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(fixture.componentInstance.pendingChanges()).toBe(1);
+    expect(saveDisabled()).toBe(false);
+    // The re-applied case needs a visible notice, not only the screen-reader status.
+    const notice = host().querySelector<HTMLElement>('.provisioning-banners #baseline-notice');
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toContain(
+      'El repositorio tenía cambios respecto de la plantilla inicial',
+    );
+
+    // Discarding drops the notice with the edits it announced.
+    fixture.componentInstance.cancelChanges();
+    fixture.detectChanges();
+    expect(host().querySelector('#baseline-notice')).toBeNull();
+  });
+
+  it('clears the baseline notice after a successful save', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main {}' },
+        { path: UTIL, content: 'class Util { /* from repo */ }' },
+      ]),
+    );
+    api.syncTemplate.mockReturnValue(of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }));
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(host().querySelector('#baseline-notice')).not.toBeNull();
+
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+
+    expect(host().querySelector('#baseline-notice')).toBeNull();
+  });
+
+  it('keeps the draft and lists the files when the repository changed the same path', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ]),
+    );
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(host().textContent).toContain('Revisá estos archivos');
+    expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
+    // With conflicts the review callout is the visible flow; no extra baseline notice.
+    expect(host().querySelector('#baseline-notice')).toBeNull();
+
+    fixture.componentInstance.useRepositoryVersions();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { /* repo */ }',
+    );
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+  });
+
+  it('blocks Save and offers a retry when the repository content cannot be verified', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateFiles.mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('No pudimos verificar el repositorio');
+    expect(saveDisabled()).toBe(true);
+    api.readTemplateFiles.mockReturnValue(of(snapshot));
+    fixture.componentInstance.verifyBaseline();
+    fixture.detectChanges();
+    expect(saveDisabled()).toBe(false);
+  });
+
+  it('shows FAILED with the error code and retries without touching the draft', () => {
+    api.retryProvisioning.mockReturnValue(of(reply('PROVISIONING')));
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    render({ source: 'SNAPSHOT', status: 'FAILED', errorCode: 'GITHUB_RATE_LIMIT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    expect(banner()?.textContent).toContain('GITHUB_RATE_LIMIT');
+    expect(saveDisabled()).toBe(true);
+    host().querySelector<HTMLButtonElement>('#provisioning-banner button')?.click();
+    fixture.detectChanges();
+
+    expect(api.retryProvisioning).toHaveBeenCalledWith('challenge-1');
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+  });
+
+  it('treats a 409 challenge-provisioning on save as the provisioning state, not an error', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    api.syncTemplate.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(409, 'provisioning', {
+            type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+            title: undefined,
+            detail: undefined,
+            retryAfter: '3',
+          }),
+      ),
+    );
+    render({});
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    fixture.componentInstance.save();
+    fixture.detectChanges();
+
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
+    expect(fixture.componentInstance.saveError()).toBe('');
+    expect(host().textContent).not.toContain('No se pudieron guardar');
+    expect(saveDisabled()).toBe(true);
+    vi.advanceTimersByTime(2999);
+    expect(api.provisioningStatus).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops polling when the page is destroyed', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    render({ source: 'SNAPSHOT' });
+
+    vi.advanceTimersByTime(1000);
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+    vi.advanceTimersByTime(60_000);
+
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores the local draft after a reload while still PROVISIONING', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-17T10:00:00.000Z',
+      files: [
+        { path: MAIN, content: 'local edit' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalPaths: snapshot.map(f => f.path),
+      originalFiles: snapshot,
+      originalSource: 'SNAPSHOT',
+    });
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+
+    render({ source: 'SNAPSHOT' });
+
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'local edit',
+    );
+    expect(banner()).not.toBeNull();
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it('re-bases a snapshot draft instead of discarding it once the repository is served', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-17T10:00:00.000Z',
+      files: [
+        { path: MAIN, content: 'local edit' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalPaths: snapshot.map(f => f.path),
+      originalFiles: snapshot,
+      originalSource: 'SNAPSHOT',
+    });
+
+    render({
+      source: 'REPOSITORY',
+      files: [
+        { path: MAIN, content: 'class Main {}' },
+        { path: UTIL, content: 'class Util { /* repo */ }' },
+      ],
+    });
+
+    const draft = fixture.componentInstance.draftFiles();
+    expect(draft.find(f => f.path === MAIN)?.content).toBe('local edit');
+    expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* repo */ }');
+    expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
+  });
+
+  it('starts the banner and polling from the create hint before the challenge detail arrives', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+    // REPOSITORY source: the seeding effect never observes provisioning on its own,
+    // so only the create hint can start the banner and the polling here.
+    render({
+      source: 'REPOSITORY',
+      hasDetail: false,
+      hint: { challengeId: 'challenge-1', status: 'PROVISIONING', errorCode: null },
+    });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    expect(api.challenge.hasValue()).toBe(false);
+    expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
+    expect(saveDisabled()).toBe(true);
+
+    vi.advanceTimersByTime(1000);
+    expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
+    expect(banner()).not.toBeNull();
+  });
+
+  it('restores the conflict review from the persisted draft after a reload', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-17T10:00:00.000Z',
+      files: [
+        { path: MAIN, content: 'class Main { int a; }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalPaths: snapshot.map(f => f.path),
+      originalFiles: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalSource: 'REPOSITORY',
+      conflictPaths: [MAIN],
+    });
+
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(host().textContent).toContain('Revisá estos archivos');
+    expect(host().querySelector('.conflict-files')?.textContent).toContain(MAIN);
+  });
+
+  it('keeps the "keep mine" resolution after a reload', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ]),
+    );
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+
+    fixture.componentInstance.keepConflictingChanges();
+    fixture.detectChanges();
+    expect(readAuthoringDraft(storage, 'challenge-1')?.conflictPaths).toEqual([]);
+
+    fixture.destroy();
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(host().textContent).not.toContain('Revisá estos archivos');
+  });
+
+  it('leaves no conflict behind when the draft is discarded before the reload', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+    api.readTemplateFiles.mockReturnValue(
+      of([
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ]),
+    );
+    render({ source: 'SNAPSHOT' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+
+    fixture.componentInstance.cancelChanges();
+    fixture.detectChanges();
+    // Discarding removes the whole draft, so the stored conflict list goes with it.
+    expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+
+    fixture.destroy();
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(host().textContent).not.toContain('Revisá estos archivos');
+  });
+
+  it('drops a persisted conflict when its path was resolved before the reload', () => {
+    writeAuthoringDraft(storage, {
+      version: AUTHORING_DRAFT_VERSION,
+      challengeId: 'challenge-1',
+      savedAt: '2026-10-17T10:00:00.000Z',
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalPaths: snapshot.map(f => f.path),
+      originalFiles: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+      originalSource: 'REPOSITORY',
+      conflictPaths: [MAIN],
+    });
+
+    render({
+      files: [
+        { path: MAIN, content: 'class Main { /* repo */ }' },
+        { path: UTIL, content: 'class Util {}' },
+      ],
+    });
+
+    expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+    expect(host().textContent).not.toContain('Revisá estos archivos');
+  });
+
+  describe('without the template source header', () => {
+    // A proxy can strip X-Template-Source: the detail alone says the repository was not ready.
+    const repositoryWithUtilChange: WorkspaceFileDto[] = [
+      { path: MAIN, content: 'class Main {}' },
+      { path: UTIL, content: 'class Util { /* from repo */ }' },
+    ];
+
+    it('verifies the repository after READY and re-bases the edits on a different baseline', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+      api.readTemplateFiles.mockReturnValue(of(repositoryWithUtilChange));
+      render({ source: 'REPOSITORY', status: 'PROVISIONING' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+      expect(saveDisabled()).toBe(true);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(api.readTemplateFiles).toHaveBeenCalledWith('challenge-1');
+      const draft = fixture.componentInstance.draftFiles();
+      expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+      expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
+      expect(host().querySelector('#baseline-notice')).not.toBeNull();
+      expect(saveDisabled()).toBe(false);
+    });
+
+    it('lists the conflicting files when the repository changed the edited path', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
+      api.readTemplateFiles.mockReturnValue(
+        of([
+          { path: MAIN, content: 'class Main { /* repo */ }' },
+          { path: UTIL, content: 'class Util {}' },
+        ]),
+      );
+      render({ source: 'REPOSITORY', status: 'PROVISIONING' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+        'class Main { int a; }',
+      );
+    });
+
+    it('compares the content and keeps the baseline when the repository matches the seed', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      render({ source: 'REPOSITORY', status: 'PROVISIONING' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('#baseline-notice')).toBeNull();
+      expect(fixture.componentInstance.conflictPaths()).toEqual([]);
+      expect(saveDisabled()).toBe(false);
+    });
+
+    it('also verifies when only the create hint reported the repository as not ready', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY')));
+      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      render({
+        source: 'REPOSITORY',
+        hasDetail: false,
+        hint: { challengeId: 'challenge-1', status: 'PROVISIONING', errorCode: null },
+      });
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+    });
+
+    it('re-bases edits instead of discarding them when the detail reports PROVISIONING after the files', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
+      // The files arrive first, without the header, and the detail answers later.
+      const delayedDetail = signal<unknown>(undefined);
+      api.challenge.hasValue = (): boolean => delayedDetail() !== undefined;
+      api.challenge.value = (): unknown => delayedDetail();
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => snapshot;
+      api.templateSource = (): TemplateSource => 'REPOSITORY';
+      api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+      expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
+
+      delayedDetail.set({ ...detail, provisioningStatus: 'PROVISIONING' });
+      fixture.detectChanges();
+
+      // The stored draft carries the new origin right away, not only after READY.
+      const stored = readAuthoringDraft(storage, 'challenge-1');
+      expect(stored?.originalSource).toBe('SNAPSHOT');
+      expect(stored?.files.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+
+      // The professor closes the tab before READY and comes back to a ready repository whose
+      // baseline differs: a fresh page instance with no in-memory state.
+      fixture.destroy();
+      toast.info.mockClear();
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => detail;
+      api.templateFiles.value = (): unknown => repositoryWithUtilChange;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      const draft = fixture.componentInstance.draftFiles();
+      expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
+      expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
+      const toasts = toast.info.mock.calls.map(call => String(call[0]));
+      expect(toasts.some(text => text.includes('Descartamos'))).toBe(false);
+      expect(toasts.some(text => text.includes('conservamos tus ediciones'))).toBe(true);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files.find(f => f.path === MAIN)).toEqual({
+        path: MAIN,
+        content: 'class Main { int a; }',
+      });
+    });
+
+    it('never reads the repository again for a challenge that was ready when it was read', () => {
+      render({ source: 'REPOSITORY' });
+      vi.advanceTimersByTime(30_000);
+
+      expect(api.readTemplateFiles).not.toHaveBeenCalled();
+      expect(api.provisioningStatus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('failed template read', () => {
+    it('toasts and offers a retry for a server error', () => {
+      api.templateFiles.error = (): unknown => ({ status: 500 });
+      render({});
+
+      expect(toast.error).toHaveBeenCalledWith('No se pudieron cargar los archivos');
+      expect(host().textContent).toContain('Ocurrió un problema temporal');
+      host().querySelector<HTMLButtonElement>('.state button')?.click();
+      expect(api.reload).toHaveBeenCalled();
+    });
+
+    it('toasts a forbidden read once, however often the page renders', () => {
+      api.templateFiles.error = (): unknown => ({ status: 403 });
+      render({});
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('x', MAIN);
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a missing challenge to the setup redirect: no error toast', () => {
+      api.templateFiles.error = (): unknown => ({ status: 404 });
+      render({});
+
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('accessibility', () => {
+    it('announces the repository notices through one polite live region', () => {
+      render({ status: 'PROVISIONING' });
+
+      const region = host().querySelector('.provisioning-banners');
+      expect(region?.getAttribute('role')).toBe('status');
+      expect(region?.getAttribute('aria-live')).toBe('polite');
+      // The callouts inside do not announce themselves: the message is heard once.
+      expect(banner()?.querySelector('[role="status"], [role="alert"]')).toBeNull();
+    });
+
+    it('announces a creation failure that arrives while another tab is open', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
+      render({ status: 'PROVISIONING' });
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(
+        host()
+          .querySelector<HTMLElement>('.provisioning-banners')
+          ?.closest<HTMLElement>('.tab-panel')?.hidden,
+      ).toBe(true);
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sr-status')?.textContent).toContain(
+        'No pudimos crear el repositorio',
+      );
+    });
+
+    it('keeps focus in the status region when a retry is accepted', () => {
+      api.retryProvisioning.mockReturnValue(of(reply('PROVISIONING')));
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+      const retry = host().querySelector<HTMLButtonElement>('#provisioning-banner button')!;
+      retry.focus();
+      expect(document.activeElement).toBe(retry);
+
+      retry.click();
+      fixture.detectChanges();
+
+      const region = host().querySelector<HTMLElement>('.provisioning-banners');
+      expect(region).not.toBeNull();
+      expect(document.activeElement).toBe(region);
+    });
+
+    it('returns focus to the retry button when the retry request fails', () => {
+      api.retryProvisioning.mockReturnValue(throwError(() => ({ status: 500 })));
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+      const retry = host().querySelector<HTMLButtonElement>('#provisioning-banner button')!;
+      retry.focus();
+
+      retry.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.provisioning.retryFailed()).toBe(true);
+      expect(document.activeElement).toBe(
+        host().querySelector<HTMLButtonElement>('#provisioning-banner button'),
+      );
+    });
+
+    it('keeps the blocked Save reason associated even before there is something to save', () => {
+      render({ status: 'PROVISIONING' });
+
+      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
+        'cuando termine de crearse',
+      );
+      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
+        'cuando termine de crearse',
+      );
+      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+    });
+
+    it('keeps the failed creation reason associated with Save while there is nothing to save', () => {
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+
+      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
+        'Reintentá la creación del repositorio',
+      );
+      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+      saveControl().focus();
+      expect(document.activeElement).toBe(saveControl());
+      expect(saveDisabled()).toBe(true);
+    });
+
+    it('moves focus to the retry button when the creation fails', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
+      render({ status: 'PROVISIONING' });
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      const retry = host().querySelector<HTMLButtonElement>('#provisioning-banner button');
+      expect(retry).not.toBeNull();
+      expect(document.activeElement).toBe(retry);
+    });
+
+    it('does not move focus when the page opens already FAILED', () => {
+      render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
+      fixture.detectChanges();
+
+      expect(host().contains(document.activeElement)).toBe(false);
+    });
+
+    it('does not steal focus when the repository becomes READY', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY')));
+      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      render({ status: 'PROVISIONING' });
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      outside.focus();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
+  });
+});

@@ -97,10 +97,23 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     const placeholders = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('input[placeholder]'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
     ).map(input => input.getAttribute('placeholder'));
-    expect(placeholders).toContain('Ej. PROGRAMACION4-2028');
+    expect(placeholders).toContain('Ej. PROGRAMACION-IV-2028');
     expect(placeholders).toContain('Ej. organizacion-2028');
+  });
+
+  it('limits the course name to 100 characters and shows how many are used', () => {
+    component.startDate.set('2028-03-01');
+    component.displayName.set('PIV-2028');
+    fixture.detectChanges();
+
+    const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[placeholder="Ej. PROGRAMACION-IV-2028"]',
+    );
+    const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
+    expect(nameInput?.maxLength).toBe(100);
+    expect(count?.textContent).toContain('8/100');
   });
 
   it('keeps the course base chosen to create a course after trying the clone mode', () => {
@@ -164,6 +177,18 @@ describe('CourseCohortFormModalComponent', () => {
   it('shows immediate error when startDate is set before today', () => {
     component.startDate.set('2020-01-01');
     expect(component.startDateError()).toBe('La fecha de inicio no puede ser anterior a hoy.');
+  });
+
+  it('says the field errors in one polite region, not one alert per field', () => {
+    component.startDate.set('2020-01-01');
+    component.endDate.set('2019-01-01');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    expect(summary?.textContent).toContain('La fecha de inicio no puede ser anterior a hoy.');
+    expect(summary?.textContent).toContain(component.endDateError());
   });
 
   it('blocks nextStep and direct jump to step 2 when dates are invalid in step 1', () => {

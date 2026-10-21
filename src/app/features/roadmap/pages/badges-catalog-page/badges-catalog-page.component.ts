@@ -5,6 +5,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -19,10 +20,12 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
+  GenericSkeleton,
   GenericSubtitle,
   GenericText,
   GenericTextarea,
@@ -55,6 +58,28 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
+/** True when the badge is already gone: another tab or another teacher removed it (404). */
+function isNotFound(err: unknown): boolean {
+  return err instanceof BadgesApiError && (err.status === 404 || err.code === 'badge.not-found');
+}
+
+/** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
+function removeErrorMessageKey(err: unknown): string {
+  if (err instanceof BadgesApiError) {
+    if (
+      err.status === 403 ||
+      err.code === 'course.not-owner' ||
+      err.code === 'badge.system-readonly'
+    ) {
+      return 'badges.catalog.errors.forbidden';
+    }
+    if (isNotFound(err)) {
+      return 'badges.catalog.errors.notFound';
+    }
+  }
+  return 'badges.catalog.errors.deleteGeneric';
+}
+
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
 function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
@@ -86,9 +111,11 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
+    GenericSkeleton,
     GenericSubtitle,
     GenericText,
     GenericTextarea,
@@ -220,6 +247,14 @@ export class BadgesCatalogPageComponent {
     const c = this.criterion();
     return c !== null && CRITERIA_WITH_VALUE.has(c);
   });
+  /**
+   * Hint of the "value" field: it says the unit where a bare number is ambiguous (T-73.6). The
+   * streak is measured in days; the other numeric criteria (XP, level) are counts and need none.
+   */
+  protected readonly valueHint = computed(() => {
+    this.i18n.lang();
+    return this.criterion() === 'MAX_STREAK' ? this.i18n.t('badges.catalog.valueStreakDays') : '';
+  });
   private readonly needsNodeByCriterion = computed(
     () => this.criterion() === CRITERION_SPECIFIC_NODE,
   );
@@ -323,6 +358,77 @@ export class BadgesCatalogPageComponent {
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
+  }
+
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
+  /** Badge the teacher asked to remove; null when the confirmation is closed. */
+  protected readonly removing = signal<BadgeCatalog | null>(null);
+  /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */
+  protected readonly confirmOpen = linkedSignal(() => this.removing() !== null);
+  /** True while the DELETE is in flight. */
+  protected readonly deleting = signal(false);
+  /** i18n key of the last removal error, shown in a danger callout above the catalog. */
+  protected readonly removeErrorKey = signal<string | null>(null);
+  /**
+   * Title of that callout: a badge that is already gone was not left in place, so it does not
+   * say that the removal failed.
+   */
+  protected readonly removeErrorTitle = computed(() =>
+    this.removeErrorKey() === 'badges.catalog.errors.notFound'
+      ? 'badges.catalog.errors.notFoundTitle'
+      : 'badges.catalog.errors.deleteTitle',
+  );
+
+  /** Opens the confirmation for a badge of the course (only TEACHER badges show the action). */
+  protected askRemove(badge: BadgeCatalog): void {
+    this.removeErrorKey.set(null);
+    // The modal can be closed with Escape or the X without emitting `cancelled`, which would
+    // leave the badge set and the next request for the same badge would not reopen the modal.
+    this.removing.set(null);
+    this.removing.set(badge);
+  }
+
+  /** Confirms and sends the soft-delete; on success the catalog reloads without the badge. */
+  protected confirmRemove(): void {
+    const badge = this.removing();
+    if (!badge || this.deleting()) return;
+    this.deleting.set(true);
+    this.data.remove(this.courseCohortId(), badge.badgeId).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.removing.set(null);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.deleting.set(false);
+        this.removing.set(null);
+        this.removeErrorKey.set(removeErrorMessageKey(err));
+        // A 404 means the badge is already gone (another tab, another teacher): the catalog
+        // reloads so the card disappears instead of staying there failing on every retry.
+        if (isNotFound(err)) this.load();
+        this.showRemoveError();
+      },
+    });
+  }
+
+  /**
+   * Brings the error callout into view: it sits above the catalog, which can be long enough
+   * for the notice to land off screen.
+   */
+  private showRemoveError(): void {
+    afterNextRender(
+      () => {
+        document
+          .getElementById('badge-remove-error')
+          ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected cancelRemove(): void {
+    if (this.deleting()) return;
+    this.removing.set(null);
   }
 
   protected changeType(t: BadgeType): void {

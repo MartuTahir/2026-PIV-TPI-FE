@@ -1,10 +1,12 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -102,6 +104,7 @@ describe('IngestionMonitorPageComponent', () => {
       imports: [IngestionMonitorPageComponent],
       providers: [
         { provide: IngestionMonitorService, useValue: serviceStub },
+        provideRouter([]),
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -113,9 +116,15 @@ describe('IngestionMonitorPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  /** Opens a source's events, as clicking its card does. */
+  /** Shows a source's events, as the `ingestion/:team` route does. */
   function openSource(sourceTeam = 'T03'): void {
-    fixture.componentInstance.openSource(sourceTeam);
+    fixture.componentRef.setInput('team', sourceTeam);
+    fixture.detectChanges();
+  }
+
+  /** Back to the overview, as the `ingestion` route does. */
+  function closeSource(): void {
+    fixture.componentRef.setInput('team', '');
     fixture.detectChanges();
   }
 
@@ -138,13 +147,24 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
   });
 
-  it('cardClicked_opensThatSourceEventsAndBackReturnsToTheOverview', async () => {
+  it('cardClicked_navigatesToThatSourcesRoute', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    // WHEN
+    element().querySelector<HTMLButtonElement>('.source-open')?.click();
+
+    // THEN
+    expect(navigate).toHaveBeenCalledWith(['/admin/ingestion', 'T03']);
+  });
+
+  it('routeWithTeam_showsThatSourceEventsAndNoBackButton', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [event] });
 
     // WHEN
-    element().querySelector<HTMLButtonElement>('.source-open')?.click();
-    fixture.detectChanges();
+    openSource();
 
     // THEN
     expect(capturedSourceTeam?.()).toBe('T03');
@@ -156,15 +176,37 @@ describe('IngestionMonitorPageComponent', () => {
       'Fecha de Registro',
     );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
+    expect(element().querySelector('.view-head generic-title')?.textContent?.trim()).toBe(
+      'Desafíos',
+    );
+    // The "Ingestión" crumb of the top bar is the way back.
+    expect(element().textContent).not.toContain('← Temas');
 
     // WHEN
-    fixture.componentInstance.closeSource();
-    fixture.detectChanges();
+    closeSource();
 
     // THEN
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
+  });
+
+  it('routeWithTeam_addsTheSourceNameAsTheLastCrumb', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+    const crumbs = TestBed.inject(BreadcrumbService);
+    expect(crumbs.items().map(item => item.label)).not.toContain('Desafíos');
+
+    // WHEN
+    openSource();
+
+    // THEN
+    expect(crumbs.items().at(-1)?.label).toBe('Desafíos');
+
+    // WHEN
+    closeSource();
+
+    // THEN
+    expect(crumbs.items().map(item => item.label)).not.toContain('Desafíos');
   });
 
   it('detail_header_showsTheStateOfTheOpenSource', async () => {
@@ -252,7 +294,7 @@ describe('IngestionMonitorPageComponent', () => {
 
       // WHEN
       vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 2);
-      fixture.componentInstance.closeSource();
+      closeSource();
       vi.advanceTimersByTime(FRESHNESS_REFRESH_MS);
 
       // THEN
@@ -316,32 +358,6 @@ describe('IngestionMonitorPageComponent', () => {
     expect(fixture.componentInstance.events()).toEqual([]);
     expect(element().querySelector('app-ingestion-events-table')).toBeNull();
     expect(element().querySelector('generic-skeleton')).not.toBeNull();
-  });
-
-  it('sourceOpened_midPeriod_restartsTheReloadPaceInsteadOfReloadingAgain', async () => {
-    // GIVEN: the page has been open almost a full period
-    vi.useFakeTimers();
-    try {
-      await createFixture({ value: [stats] }, { value: [event] });
-      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 1000);
-
-      // WHEN: a source is opened one second before the old tick
-      openSource();
-      vi.advanceTimersByTime(2000);
-
-      // THEN: no reload right after the events were requested
-      expect(events.reloadCalls).toBe(0);
-      expect(freshness.reloadCalls).toBe(0);
-
-      // WHEN: a full period passes since the source was opened
-      vi.advanceTimersByTime(FRESHNESS_REFRESH_MS - 2000);
-
-      // THEN
-      expect(events.reloadCalls).toBe(1);
-      expect(freshness.reloadCalls).toBe(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('tabBackAfterAMissedPeriod_readsEverythingAtOnce', async () => {
@@ -408,38 +424,75 @@ describe('IngestionMonitorPageComponent', () => {
     }
   });
 
-  it('bothViews_loaded_sayWhenTheyWereUpdatedAndThatTheyUpdateEveryMinute', async () => {
+  it('pollingInterval_isConfiguredToFiveSeconds', () => {
+    // GIVEN / WHEN / THEN
+    expect(FRESHNESS_REFRESH_MS).toBe(5_000);
+  });
+
+  it('pageHead_rendersTitleAndDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const overview = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
-    openSource();
-    const detail = element().querySelector('.view-updated')?.textContent?.trim() ?? '';
 
     // THEN
-    expect(overview).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
-    expect(detail).toMatch(/^Actualizado \d{2}:\d{2} · se actualiza cada minuto$/);
+    const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
+    const description = element().querySelector('.page-description')?.textContent?.trim();
+    expect(title).toBe('Monitor de datos');
+    expect(description).toContain('Monitoreo en tiempo real');
   });
 
-  it('reloadFails_keepsTheTimeOfTheLastGoodRead', async () => {
-    // GIVEN: the freshness read fine
+  it('render_anyView_namesThePageWithOneLevelOneTitleAndSectionsInLevelTwo', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const before = fixture.componentInstance.updatedAt();
-    expect(before).not.toBeNull();
+    const levels = (): string[] =>
+      Array.from(element().querySelectorAll('[role="heading"]')).map(
+        heading => heading.getAttribute('aria-level') ?? '',
+      );
 
-    // WHEN: a later reload fails
-    freshness.set({ error: new Error('503') });
-    fixture.detectChanges();
+    // THEN: the overview
+    expect(levels()[0]).toBe('1');
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
 
-    // THEN: "Actualizado" stays where it was
-    expect(fixture.componentInstance.updatedAt()).toBe(before);
+    // WHEN: the detail of a source
+    openSource();
+
+    // THEN
+    expect(levels().filter(level => level === '1').length).toBe(1);
+    expect(
+      levels()
+        .slice(1)
+        .every(level => level === '2'),
+    ).toBe(true);
   });
 
-  it('nothingLoadedYet_saysNoTime', async () => {
-    // GIVEN / WHEN: the first read is still on its way
-    await createFixture({ isLoading: true }, { isLoading: true });
+  it('bothViews_loaded_doNotRenderUpdatedText', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
 
     // THEN
     expect(element().querySelector('.view-updated')).toBeNull();
+
+    openSource();
+    expect(element().querySelector('.view-updated')).toBeNull();
+  });
+
+  it('detailView_rendersAppBackLink_pointingAtTheOverview', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    openSource();
+
+    // THEN: a real link to the overview, not the kit one whose href reloaded the whole app
+    expect(element().querySelector('generic-back-link')).toBeNull();
+    const link = element().querySelector('app-back-link a');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('Temas');
+    expect(link?.getAttribute('href')).toBe('/admin/ingestion');
   });
 
   it('tabHidden_refreshIntervalElapses_skipsTheReloadUntilItIsVisibleAgain', async () => {

@@ -4,10 +4,12 @@ import {
   ElementRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   linkedSignal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -16,17 +18,22 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericDisclosure,
   GenericEmptyState,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
+  GenericTabs,
+  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import { trackingState } from '../../../data-access/submission-tracking.models';
+import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
+import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
+import { EvidenceStudentService } from '../../../practical-challenges/evidence/data-access/evidence-student.service';
+import { ReviewMarksService } from '../../../practical-challenges/evidence/data-access/review-marks.service';
 import { SubmissionFile } from '../../data-access/attempt-feedback.models';
 import {
   REVIEW_BACK_URL,
@@ -44,17 +51,20 @@ import {
 } from '../../data-access/attempt-feedback.rules';
 import { AttemptFeedbackService } from '../../data-access/attempt-feedback.service';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
-import { AttemptTimelineComponent } from '../../ui/attempt-timeline/attempt-timeline.component';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
+import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
 import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
+  CodeFailure,
   CodeState,
-  SubmittedCodeComponent,
-} from '../../ui/submitted-code/submitted-code.component';
+  CodeView,
+  SubmissionCodeViewerComponent,
+} from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
 
 /** What the screen shows as a whole, decided by Motor's answer before anything from Practical. */
 export type ReviewView = 'unavailable' | 'loading' | 'error' | 'notCorrected' | 'hidden' | 'ready';
@@ -64,6 +74,68 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 const safeId = (value: string | null): string | null =>
   value !== null && SAFE_ID.test(value) ? value : null;
+
+/** One tab of the review: its id, and the keys of its title and description. */
+export interface ReviewPanel {
+  readonly id: string;
+  readonly titleKey: string;
+  readonly descriptionKey: string;
+}
+
+/** The student's review: the grade, the feedback and the submission they delivered. */
+const STUDENT_PANELS: readonly ReviewPanel[] = [
+  {
+    id: 'summary',
+    titleKey: 'practicalReview.tabs.summary.title',
+    descriptionKey: 'practicalReview.tabs.summary.description',
+  },
+  {
+    id: 'review',
+    titleKey: 'practicalReview.tabs.review.title',
+    descriptionKey: 'practicalReview.tabs.review.description',
+  },
+  {
+    id: 'technical',
+    titleKey: 'practicalReview.tabs.technical.title',
+    descriptionKey: 'practicalReview.tabs.technical.description',
+  },
+];
+
+/** The teacher's review of the same attempt; the delivery tab keeps the id `technical`. */
+const TEACHER_PANELS: readonly ReviewPanel[] = [
+  {
+    id: 'summary',
+    titleKey: 'practicalReview.teacher.tabs.summary.title',
+    descriptionKey: 'practicalReview.teacher.tabs.summary.description',
+  },
+  {
+    id: 'review',
+    titleKey: 'practicalReview.teacher.tabs.review.title',
+    descriptionKey: 'practicalReview.teacher.tabs.review.description',
+  },
+  {
+    id: 'technical',
+    titleKey: 'practicalReview.teacher.tabs.delivery.title',
+    descriptionKey: 'practicalReview.teacher.tabs.delivery.description',
+  },
+  {
+    id: 'telemetry',
+    titleKey: 'practicalReview.teacher.tabs.telemetry.title',
+    descriptionKey: 'practicalReview.teacher.tabs.telemetry.description',
+  },
+];
+
+/** Without a delivery the teacher only has the grade and the telemetry of the attempt. */
+const TEACHER_PANELS_WITHOUT_DELIVERY: readonly ReviewPanel[] = TEACHER_PANELS.filter(
+  panel => panel.id === 'summary' || panel.id === 'telemetry',
+);
+
+/** Maps a code read to the state the viewer shows. Failures that are not "missing" are `failed`. */
+const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
+  if (failure === 'serviceDown' || failure === 'generic') return 'failed';
+  if (failure) return 'unavailable';
+  return loaded ? 'ready' : 'loading';
+};
 
 /**
  * Review of a corrected practical attempt: the academic result (Motor), the technical feedback
@@ -79,26 +151,29 @@ const safeId = (value: string | null): string | null =>
   selector: 'app-practical-review-page',
   providers: [AttemptFeedbackService],
   imports: [
+    NgTemplateOutlet,
+    GenericTabs,
+    BackLinkComponent,
     RouterLink,
     TPipe,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericDisclosure,
     GenericEmptyState,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
-    AttemptTimelineComponent,
     AiEvaluationComponent,
     DimensionBreakdownComponent,
     FindingsListComponent,
     ReviewMetricsComponent,
+    ReviewMarkWarningComponent,
     RubricUsedComponent,
     RunTelemetryComponent,
-    SubmittedCodeComponent,
+    SubmissionCodeViewerComponent,
+    EvidencePanelPageComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -107,7 +182,11 @@ const safeId = (value: string | null): string | null =>
 export class PracticalReviewPageComponent {
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly reviewMarks = inject(ReviewMarksService);
+  private readonly evidence = inject(EvidencePanelService);
+  private readonly students = inject(EvidenceStudentService);
   readonly i18n = inject(I18nPort);
 
   private readonly params = toSignal(this.route.paramMap, {
@@ -120,17 +199,101 @@ export class PracticalReviewPageComponent {
     read: ElementRef,
   });
 
+  /**
+   * The mode comes from the route that was opened, never from the roles of the user: a user with
+   * both roles gets the review of the route. Only the teacher route sets `reviewMode: 'teacher'`.
+   */
+  readonly isTeacher = this.route.snapshot.data['reviewMode'] === 'teacher';
+
   readonly backUrl = computed(() => {
+    if (this.isTeacher) return this.teacherBack().url;
     const courseId = this.current()?.courseId;
     return this.query().get('courseId') === courseId && courseId
       ? `/courses/${encodeURIComponent(courseId)}/my-attempts`
       : REVIEW_BACK_URL;
   });
-  readonly backQuery = computed(() =>
-    this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() },
-  );
+  readonly backQuery = computed(() => {
+    if (this.isTeacher) return this.teacherBack().query;
+    return this.backUrl() === REVIEW_BACK_URL ? null : { challengeId: this.challengeId() };
+  });
+  /** Back to the tracking of the challenge, which needs its cohort; the catalog otherwise. */
+  private readonly teacherBack = computed(() => {
+    const challengeId = this.challengeId();
+    const cohortId = this.cohortId();
+    return challengeId && cohortId
+      ? { url: `/challenges/${encodeURIComponent(challengeId)}/tracking`, query: { cohortId } }
+      : { url: '/challenges', query: null };
+  });
   readonly attemptId = computed(() => safeId(this.params().get('attemptId')));
+  readonly activeTab = linkedSignal<string | null, string>({
+    source: this.attemptId,
+    computation: () => 'summary',
+  });
+  readonly backLabelKey = computed(() =>
+    this.isTeacher ? 'practicalReview.teacher.back' : 'practicalReview.back',
+  );
+  /** The panels of this viewer. A teacher sees the delivery only when the attempt has one. */
+  readonly panels = computed<readonly ReviewPanel[]>(() => {
+    if (!this.isTeacher) return STUDENT_PANELS;
+    return this.current()?.submittedAt ? TEACHER_PANELS : TEACHER_PANELS_WITHOUT_DELIVERY;
+  });
+  readonly hasDelivery = computed(() => this.panels().some(panel => panel.id === 'technical'));
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return this.panels().map(panel => ({ id: panel.id, label: this.i18n.t(panel.titleKey) }));
+  });
+  /**
+   * The embedded evidence panel (charts and timeline) mounts the first time its tab opens, then is
+   * kept per attempt. The teacher route reads the evidence summary on opening anyway: the header
+   * names the student from it.
+   */
+  readonly telemetryOpen = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+
+  selectTab(id: string): void {
+    if (!this.panels().some(panel => panel.id === id)) return;
+    this.activeTab.set(id);
+    if (id === 'review') this.detailsOpen.set(true);
+    if (id === 'technical') this.codeOpen.set(true);
+    if (id === 'telemetry') this.telemetryOpen.set(true);
+    this.host.nativeElement.querySelector<HTMLElement>(`#student-review-tab-${id}`)?.focus();
+  }
   readonly challengeId = computed(() => safeId(this.query().get('challengeId')));
+  readonly cohortId = computed(() => safeId(this.query().get('cohortId')));
+
+  // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
+  private readonly evidenceSummary = computed(() => {
+    const summary = this.evidence.summaryValue;
+    return summary?.attemptId === this.attemptId() ? summary : undefined;
+  });
+  private readonly studentIdentity = computed(() => {
+    const summary = this.evidenceSummary();
+    return summary?.studentId && summary.courseCohortId
+      ? {
+          attemptId: summary.attemptId,
+          studentId: summary.studentId,
+          cohortId: summary.courseCohortId,
+        }
+      : undefined;
+  });
+  private readonly studentResource = this.students.nameResource(this.studentIdentity);
+  /** The name of the student, or null while it is unknown or its lookup failed. */
+  readonly studentName = computed(() =>
+    this.studentIdentity() && this.studentResource.hasValue()
+      ? (this.studentResource.value() ?? null)
+      : null,
+  );
+  /**
+   * True while the summary or the participant lookup that names the student is in flight, so the
+   * header shows nothing instead of "not available" before the lookup ends.
+   */
+  readonly studentNameLoading = computed(() => {
+    if (this.evidence.summaryError) return false;
+    if (!this.evidenceSummary()) return true;
+    return !!this.studentIdentity() && this.studentResource.isLoading();
+  });
   private readonly ref = computed(() => {
     const attemptId = this.attemptId();
     const challengeId = this.challengeId();
@@ -144,6 +307,15 @@ export class PracticalReviewPageComponent {
     const value = this.result.hasValue() ? this.result.value() : undefined;
     return value?.attemptId === this.attemptId() ? value : undefined;
   });
+  /** The teacher never reads the student's own review mark: the route is the student's. */
+  readonly reviewMark = this.reviewMarks.myMark(
+    computed(() =>
+      !this.isTeacher && this.current() ? (this.attemptId() ?? undefined) : undefined,
+    ),
+  );
+  readonly reviewMarkData = computed(() =>
+    this.reviewMark.hasValue() ? (this.reviewMark.value() ?? null) : null,
+  );
   readonly gate = computed(() => resultGate(this.current()));
 
   // The history and the progress are read for the course of the reviewed attempt, which Motor
@@ -153,11 +325,26 @@ export class PracticalReviewPageComponent {
     const challengeId = this.challengeId();
     return courseId && challengeId ? { challengeId, courseId } : undefined;
   });
-  readonly attempts = this.service.challengeAttempts(this.scope);
-  readonly list = computed(() =>
-    this.attempts.hasValue() ? (this.attempts.value() ?? null) : null,
+  // The teacher route reads the Motor paths authorized for the assigned professor, which take the
+  // student explicitly. The student is the owner of the attempt, as Motor's result says.
+  private readonly teacherScope = computed(() => {
+    const scope = this.scope();
+    const studentId = this.current()?.studentId;
+    return scope && studentId ? { ...scope, studentId } : undefined;
+  });
+  readonly attempts = this.service.challengeAttempts(() =>
+    this.isTeacher ? undefined : this.scope(),
   );
-  readonly progress = this.service.progress(this.scope);
+  readonly teacherAttempts = this.service.studentChallengeAttempts(() =>
+    this.isTeacher ? this.teacherScope() : undefined,
+  );
+  readonly list = computed(() => {
+    const source = this.isTeacher ? this.teacherAttempts : this.attempts;
+    return source.hasValue() ? (source.value() ?? null) : null;
+  });
+  readonly progress = this.service.progress(() =>
+    this.isTeacher ? this.teacherScope() : this.scope(),
+  );
   readonly entry = computed(
     () => this.list()?.attempts.find(item => item.attemptId === this.attemptId()) ?? null,
   );
@@ -218,12 +405,38 @@ export class PracticalReviewPageComponent {
     source: this.attemptId,
     computation: () => false,
   });
-  private readonly filesId = computed(() => {
-    if (!this.codeOpen() || this.submission.isLoading()) return undefined;
-    if (this.submission.hasValue() && !this.submission.value().filesAvailable) return undefined;
-    return this.technicalId();
+  /** Changes first, as on GitHub; the whole file is read only once the reviewer asks for it. */
+  readonly codeView = linkedSignal<string | null, CodeView>({
+    source: this.attemptId,
+    computation: () => 'changes',
   });
+  private readonly codeReadable = computed(() => {
+    if (!this.codeOpen() || this.submission.isLoading()) return false;
+    return !(this.submission.hasValue() && !this.submission.value().filesAvailable);
+  });
+  /** Set when a "show more lines" control of the changes needs the whole file. */
+  readonly filesNeeded = linkedSignal<string | null, boolean>({
+    source: this.attemptId,
+    computation: () => false,
+  });
+  private readonly filesId = computed(() =>
+    this.codeReadable() && (this.codeView() === 'files' || this.filesNeeded())
+      ? this.technicalId()
+      : undefined,
+  );
+  private readonly diffId = computed(() =>
+    this.codeReadable() && this.codeView() === 'changes' ? this.technicalId() : undefined,
+  );
   readonly files = this.service.files(this.filesId);
+  readonly diff = this.service.diff(this.diffId);
+  // The teacher's Motor history has no challenge title, so the teacher route always reads the
+  // challenge, which also names the page.
+  readonly codeChallenge = this.service.challenge(() =>
+    this.isTeacher || this.codeReadable() ? (this.challengeId() ?? undefined) : undefined,
+  );
+  readonly codeLanguage = computed(() =>
+    this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
+  );
 
   readonly correctionData = computed(() => {
     const value = this.correction.hasValue() ? this.correction.value() : undefined;
@@ -266,7 +479,10 @@ export class PracticalReviewPageComponent {
 
   // ---- header ----
   readonly title = computed(
-    () => this.list()?.title ?? this.i18n.t('practicalReview.fallbackTitle'),
+    () =>
+      this.list()?.title ??
+      (this.codeChallenge.hasValue() ? this.codeChallenge.value()?.title : undefined) ??
+      this.i18n.t('practicalReview.fallbackTitle'),
   );
   readonly attemptNumber = computed(
     () => this.current()?.attemptNumber ?? this.entry()?.attemptNumber ?? null,
@@ -310,6 +526,7 @@ export class PracticalReviewPageComponent {
 
   // ---- delivery and code ----
   readonly deliveredAt = computed(() => this.formatDate(this.submissionData()?.submittedAt));
+  readonly headerSubmittedAt = computed(() => this.formatDate(this.current()?.submittedAt));
   readonly shortSha = computed(() => this.submissionData()?.submittedSha?.slice(0, 7) ?? null);
   readonly elapsed = computed(() => {
     const ms = this.submissionData()?.elapsedToSubmissionMs;
@@ -326,19 +543,28 @@ export class PracticalReviewPageComponent {
     source: this.filesList,
     computation: files => files[0]?.path ?? null,
   });
-  readonly codeFailure = computed(() => {
-    if (this.submissionData()?.filesAvailable === false) return 'notAvailable' as const;
+  readonly diffData = computed(() => (this.diff.hasValue() ? this.diff.value() : undefined));
+  private readonly submissionUnavailable = computed(
+    () => this.submissionData()?.filesAvailable === false,
+  );
+  readonly codeFailure = computed<CodeFailure | null>(() => {
+    if (this.submissionUnavailable()) return 'notAvailable';
     const error = this.files.error();
     if (error) return readFailure(error);
-    if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles' as const;
+    if (this.files.hasValue() && this.filesList().length === 0) return 'noFiles';
     return null;
   });
-  readonly codeState = computed<CodeState>(() => {
-    const failure = this.codeFailure();
-    if (failure === 'serviceDown' || failure === 'generic') return 'failed';
-    if (failure) return 'unavailable';
-    return this.files.hasValue() ? 'ready' : 'loading';
+  readonly codeState = computed<CodeState>(() =>
+    stateOf(this.codeFailure(), this.files.hasValue()),
+  );
+  readonly changesFailure = computed<CodeFailure | null>(() => {
+    if (this.submissionUnavailable()) return 'notAvailable';
+    const error = this.diff.error();
+    return error ? readFailure(error) : null;
   });
+  readonly changesState = computed<CodeState>(() =>
+    stateOf(this.changesFailure(), this.diff.hasValue()),
+  );
 
   readonly announcement = computed(() => {
     this.i18n.lang();
@@ -359,12 +585,16 @@ export class PracticalReviewPageComponent {
       this.attemptId();
       this.heading().nativeElement.focus();
     });
+    // Only the teacher route touches the shared evidence service. It selects the same attempt as
+    // the embedded panel, so the summary is read once for both.
+    if (this.isTeacher) effect(() => this.evidence.select(this.attemptId() ?? undefined));
   }
 
   reloadResult(): void {
     this.service.clearCache();
     this.result.reload();
     this.attempts.reload();
+    this.teacherAttempts.reload();
     this.progress.reload();
     this.correction.reload();
     this.submission.reload();
@@ -379,6 +609,11 @@ export class PracticalReviewPageComponent {
   reloadFiles(): void {
     this.service.clearCache();
     this.files.reload();
+  }
+
+  reloadDiff(): void {
+    this.service.clearCache();
+    this.diff.reload();
   }
 
   selectFile(path: string): void {

@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../core/i18n';
 import { NotificationTrigger, TriggerStatus } from '../../data-access/notification-trigger.models';
 
 const NON_WHITESPACE_REGEX = /.*\S.*/;
@@ -45,25 +46,33 @@ interface StatusForm {
     GenericModal,
     GenericTextarea,
     OverlayFocusDirective,
+    TPipe,
   ],
   template: `
     <generic-modal
       [open]="true"
       size="sm"
-      [title]="isDeactivating() ? 'Pausar Disparador' : 'Activar Disparador'"
-      closeLabel="Cerrar diálogo de cambio de estado"
+      [title]="
+        (isDeactivating()
+          ? 'admin.triggers.statusDialog.titleDeactivate'
+          : 'admin.triggers.statusDialog.titleActivate'
+        ) | t
+      "
+      [closeLabel]="'admin.triggers.statusDialog.close' | t"
       [dismissable]="!isSubmitting()"
       (closed)="onCancel()"
     >
       <div class="dialog-body">
         <div id="trigger-summary-info" class="trigger-summary">
-          <p class="summary-label">Disparador:</p>
+          <p class="summary-label">{{ 'admin.triggers.statusDialog.triggerLabel' | t }}</p>
           <p class="summary-title">{{ trigger().triggerName }}</p>
           <code class="summary-id">{{ trigger().triggerId }}</code>
         </div>
 
         <div class="transition-indicator">
-          <span class="transition-label">Transición de estado:</span>
+          <span class="transition-label">
+            {{ 'admin.triggers.statusDialog.transitionLabel' | t }}
+          </span>
           <div class="transition-flow">
             <generic-badge [tone]="statusTone(trigger().status)" size="sm">
               {{ trigger().status }}
@@ -80,47 +89,50 @@ interface StatusForm {
             id="system-blocked-callout"
             class="warning-callout"
             tone="danger"
-            [title]="'Operación no permitida'"
+            [title]="'admin.triggers.statusDialog.blockedTitle' | t"
           >
-            Este disparador es obligatorio por política del sistema y no puede desactivarse.
+            {{ 'admin.triggers.statusDialog.blockedBody' | t }}
           </generic-callout>
         }
 
         <generic-textarea
           class="reason-field"
-          label="Motivo del cambio de estado (Auditoría)"
-          placeholder="Describa el motivo por el cual se activa o desactiva este disparador..."
+          [label]="'admin.triggers.statusDialog.reasonLabel' | t"
+          [placeholder]="'admin.triggers.statusDialog.reasonPlaceholder' | t"
           [required]="true"
           [rows]="3"
           [value]="form.controls.modificationReason.value"
           [disabled]="isBlockedBySystem() || isSubmitting()"
-          [error]="
-            isReasonInvalid() ? 'El motivo del cambio de estado es obligatorio para auditoría.' : ''
-          "
+          [error]="isReasonInvalid() ? ('admin.triggers.statusDialog.reasonRequired' | t) : ''"
           (valueChange)="onReasonChange($event)"
         />
       </div>
 
       <div footer class="modal-footer">
         <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="onCancel()">
-          Cancelar
+          {{ 'admin.triggers.statusDialog.cancel' | t }}
         </generic-button>
         <generic-button
-          variant="primary"
+          [variant]="isDeactivating() ? 'danger' : 'primary'"
           [disabled]="isBlockedBySystem() || isSubmitting()"
           [ariaLabel]="
             isBlockedBySystem()
-              ? 'Acción deshabilitada: disparador obligatorio del sistema'
+              ? ('admin.triggers.statusDialog.blockedAction' | t)
               : isDeactivating()
-                ? 'Confirmar desactivación del disparador'
-                : 'Confirmar activación del disparador'
+                ? ('admin.triggers.statusDialog.confirmDeactivateAria' | t)
+                : ('admin.triggers.statusDialog.confirmActivateAria' | t)
           "
           (click)="onConfirm()"
         >
           @if (isSubmitting()) {
-            Procesando...
+            {{ 'admin.triggers.statusDialog.processing' | t }}
           } @else {
-            {{ isDeactivating() ? 'Confirmar Desactivación' : 'Confirmar Activación' }}
+            {{
+              (isDeactivating()
+                ? 'admin.triggers.statusDialog.confirmDeactivate'
+                : 'admin.triggers.statusDialog.confirmActivate'
+              ) | t
+            }}
           }
         </generic-button>
       </div>

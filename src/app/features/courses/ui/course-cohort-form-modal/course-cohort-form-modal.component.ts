@@ -35,6 +35,7 @@ import {
   COHORT_COLOR_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   cohortDisplayName,
+  DISPLAY_NAME_MAX_LENGTH,
   LONG_DESCRIPTION_MAX_LENGTH,
   readCohortSettings,
   SHORT_DESCRIPTION_MAX_LENGTH,
@@ -94,6 +95,7 @@ function cohortYear(startDate: string): number {
       </div>
 
       <form class="modal-form" (submit)="submit($event)" novalidate>
+        <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
@@ -199,13 +201,27 @@ function cohortYear(startDate: string): number {
                   [placeholder]="
                     'courses.cohortForm.newNamePlaceholder' | t: { year: exampleYear() }
                   "
-                  [error]="nameConflictError()"
+                  [maxlength]="displayNameMaxLength"
+                  [error]="nameConflictError() || cohortNameError()"
                   [disabled]="submitting()"
                   [(value)]="cohortName"
                 />
-                @if (cohortNameError()) {
-                  <span class="error-msg">{{ cohortNameError() }}</span>
-                }
+                <div class="tpi-field name-foot">
+                  <span class="foot">
+                    <span class="tpi-messages"></span>
+                    <span class="tpi-hint tpi-num count">
+                      <span aria-hidden="true">
+                        {{ cohortName().length }}/{{ displayNameMaxLength }}
+                      </span>
+                      <span class="tpi-sr-only">
+                        {{
+                          'courses.settingsForm.displayNameCount'
+                            | t: { used: cohortName().length, max: displayNameMaxLength }
+                        }}
+                      </span>
+                    </span>
+                  </span>
+                </div>
               </div>
 
               <generic-input
@@ -407,20 +423,43 @@ function cohortYear(startDate: string): number {
               </div>
 
               <!-- Nombre del curso -->
-              <generic-input
-                [label]="'courses.cohortForm.courseName' | t"
-                [placeholder]="
-                  'courses.cohortForm.courseNamePlaceholder' | t: { year: exampleYear() }
-                "
-                [hint]="
-                  suggestedDisplayName()
-                    ? ('courses.cohortForm.courseNameHint' | t: { name: suggestedDisplayName() })
-                    : ''
-                "
-                [error]="nameConflictError()"
-                [disabled]="submitting()"
-                [(value)]="displayName"
-              />
+              <div>
+                <generic-input
+                  [label]="'courses.cohortForm.courseName' | t"
+                  [placeholder]="
+                    'courses.cohortForm.courseNamePlaceholder' | t: { year: exampleYear() }
+                  "
+                  [maxlength]="displayNameMaxLength"
+                  [error]="nameConflictError()"
+                  [disabled]="submitting()"
+                  [(value)]="displayName"
+                />
+                <div class="tpi-field name-foot">
+                  <span class="foot">
+                    <span class="tpi-messages">
+                      @if (suggestedDisplayName()) {
+                        <span class="tpi-hint">
+                          {{
+                            'courses.cohortForm.courseNameHint'
+                              | t: { name: suggestedDisplayName() }
+                          }}
+                        </span>
+                      }
+                    </span>
+                    <span class="tpi-hint tpi-num count">
+                      <span aria-hidden="true">
+                        {{ displayName().length }}/{{ displayNameMaxLength }}
+                      </span>
+                      <span class="tpi-sr-only">
+                        {{
+                          'courses.settingsForm.displayNameCount'
+                            | t: { used: displayName().length, max: displayNameMaxLength }
+                        }}
+                      </span>
+                    </span>
+                  </span>
+                </div>
+              </div>
 
               <!-- Descripciones -->
               <div class="descriptions">
@@ -471,7 +510,9 @@ function cohortYear(startDate: string): number {
                     [(checked)]="aiEnabled"
                   />
                   @if (!canEnableAi()) {
-                    <span class="error-msg">{{ 'courses.cohortForm.aiBlocked' | t }}</span>
+                    <span class="error-msg">
+                      {{ 'courses.cohortForm.aiBlocked' | t }}
+                    </span>
                   }
                 </div>
 
@@ -1314,6 +1355,33 @@ function cohortYear(startDate: string): number {
       font-size: 0.75rem;
       color: var(--tpi-danger);
     }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* Same foot as GenericTextarea (hint on the left, count on the right); the kit styles
+       .tpi-hint only inside a .tpi-field, hence the wrapper. */
+    .name-foot {
+      margin-top: var(--space-1);
+    }
+    .name-foot .foot {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .name-foot .tpi-messages {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .name-foot .count {
+      flex-shrink: 0;
+      margin-left: auto;
+    }
     @media (max-width: 36rem) {
       .grid-2,
       .grid-3,
@@ -1378,6 +1446,24 @@ export class CourseCohortFormModalComponent {
     );
   });
 
+  /**
+   * One polite region for the whole form: the hand-made field errors, said together when they
+   * change. An alert per field would interrupt on every date the person picks.
+   */
+  readonly errorSummary = computed(() =>
+    [
+      this.originCohortIdError(),
+      this.courseBaseIdError(),
+      this.startDateError(),
+      this.endDateError(),
+      this.enrollmentDeadlineError(),
+      this.maxStudentsError(),
+      this.canEnableAi() ? '' : this.i18n.t('courses.cohortForm.aiBlocked'),
+    ]
+      .filter(message => message !== '')
+      .join(' '),
+  );
+
   readonly cohortNameError = computed(() => {
     if (this.creationMode() !== 'CLONE') return '';
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
@@ -1412,6 +1498,7 @@ export class CourseCohortFormModalComponent {
   /** Short description of the course, also kept in the legacy `description` key. */
   readonly description = signal('');
   readonly longDescription = signal('');
+  readonly displayNameMaxLength = DISPLAY_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
   /** Last descriptions copied from the selected course base, to tell them apart from user edits. */

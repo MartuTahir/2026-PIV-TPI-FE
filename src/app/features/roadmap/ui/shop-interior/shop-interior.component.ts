@@ -82,8 +82,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 
       <app-market-access mode="open-market" class="shop-access" (openMarket)="openMarket.emit()" />
 
+      <div role="status" class="tpi-sr-only" aria-live="polite">
+        @if (transitioning()) {
+          {{ 'shop.' + transitionPhase() | t }}. {{ 'shop.waitNote' | t }}
+        }
+      </div>
+
       @if (transitioning()) {
-        <div class="veil" [class.veil-on]="transitionOpaque()">
+        <div class="veil" [class.veil-on]="transitionOpaque()" aria-hidden="true">
           <div class="veil-body">
             <span class="veil-icon" aria-hidden="true">🗝️</span>
             <h2 class="veil-title title-font">{{ 'shop.' + transitionPhase() | t }}</h2>
@@ -187,17 +193,11 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       align-items: center;
       gap: var(--space-3);
       padding: var(--space-2) var(--space-5);
-      border: 2px solid color-mix(in srgb, var(--tpi-warning, var(--color-accent)) 90%, transparent);
-      border-radius: 1rem;
-      background: linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--color-base-200) 9500%, transparent),
-        color-mix(in srgb, var(--color-base-200) 9500%, transparent),
-        color-mix(in srgb, var(--color-base-200) 9500%, transparent)
-      );
-      backdrop-filter: blur(12px);
+      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
       box-shadow: var(--shadow-card);
-      color: var(--tpi-warning, var(--text-primary));
+      color: var(--tpi-text);
     }
 
     .shop-sign-icon {

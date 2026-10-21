@@ -13,14 +13,14 @@ import { Router } from '@angular/router';
 import { concatMap, finalize, Observable, of } from 'rxjs';
 
 import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericIcon,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -81,9 +81,9 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   selector: 'app-section-settings-page',
   standalone: true,
   imports: [
-    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericIcon,
     GenericSpinner,
     HelpHintComponent,
@@ -93,13 +93,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   ],
   template: `
     <section class="settings-page">
-      <generic-breadcrumb
-        [items]="breadcrumbItems()"
-        [showHome]="true"
-        (homeClick)="goToCourses()"
-        (itemClick)="navigateBreadcrumb($event)"
-      />
-
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ courseName() }}</span>
@@ -107,11 +100,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           @if (section(); as current) {
             <p>{{ current.title }}</p>
           }
-        </div>
-        <div class="header-actions">
-          <generic-button variant="ghost" size="sm" (click)="goBack()">
-            {{ 'courses.sectionSettings.back' | t }}
-          </generic-button>
         </div>
       </header>
 
@@ -165,7 +153,7 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
               (cancelled)="goBack()"
               (fileSelected)="publishFile($event)"
               (externalSubmitted)="publishExternal($event)"
-              (contentDeleteRequested)="deleteContent($event)"
+              (contentDeleteRequested)="askDeleteContent($event)"
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
@@ -228,6 +216,17 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           />
         }
       }
+
+      <generic-confirm-modal
+        [open]="contentToDelete() !== null"
+        [title]="'courses.resources.confirmDelete.title' | t"
+        [message]="'courses.resources.confirmDelete.body' | t: { title: contentToDeleteTitle() }"
+        [confirmLabel]="'courses.resources.confirmDelete.confirm' | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmDeleteContent()"
+        (cancelled)="contentToDelete.set(null)"
+      />
     </section>
   `,
   styles: `
@@ -277,11 +276,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       min-height: 18rem;
       place-items: center;
     }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
     .restriction-loading {
       display: grid;
       padding: 2rem;
@@ -316,9 +310,6 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
       .page-header {
         align-items: flex-start;
         flex-direction: column;
-      }
-      .header-actions {
-        width: 100%;
       }
       .restrictions-footer {
         align-items: flex-start;
@@ -358,6 +349,12 @@ export class SectionSettingsPageComponent {
     if (this.contentResource.error()) return [];
     return this.contentResource.value() ?? [];
   });
+  /** Resource the professor asked to delete, waiting for the confirmation. */
+  readonly contentToDelete = signal<string | null>(null);
+  readonly contentToDeleteTitle = computed(
+    () =>
+      this.sectionContents().find(content => content.id === this.contentToDelete())?.title ?? '',
+  );
   readonly canWrite = this.facade.canWrite;
   readonly courseName = computed(() => {
     this.i18n.lang();
@@ -366,22 +363,24 @@ export class SectionSettingsPageComponent {
       ? cohortDisplayName(cohort)
       : this.i18n.t('courses.sectionSettings.courseFallback');
   });
-  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'general', label: this.i18n.t('courses.nav.general'), icon: 'folder' },
-      {
-        id: 'section',
-        label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
-        icon: 'scroll',
-      },
-      {
-        id: 'settings',
-        label: this.i18n.t('courses.sectionSettings.breadcrumbSettings'),
-        icon: 'lock',
-      },
-    ];
-  });
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+      const sectionId = this.sectionId();
+      return [
+        {
+          label: this.i18n.t('courses.nav.general'),
+          path: cohortId ? `/courses/${cohortId}/general` : '/courses',
+        },
+        {
+          label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
+          path: cohortId && sectionId ? `/courses/${cohortId}/sections/${sectionId}` : undefined,
+        },
+        { label: this.i18n.t('courses.sectionSettings.breadcrumbSettings') },
+      ];
+    });
+  }
   readonly isSaving = signal(false);
   readonly saveError = signal('');
   readonly isPublishingContent = signal(false);
@@ -538,6 +537,17 @@ export class SectionSettingsPageComponent {
       });
   }
 
+  askDeleteContent(contentId: string): void {
+    if (!this.canWrite() || this.isPublishingContent()) return;
+    this.contentToDelete.set(contentId);
+  }
+
+  confirmDeleteContent(): void {
+    const contentId = this.contentToDelete();
+    this.contentToDelete.set(null);
+    if (contentId) this.deleteContent(contentId);
+  }
+
   deleteContent(contentId: string): void {
     if (!this.canWrite() || this.isPublishingContent()) return;
     this.isPublishingContent.set(true);
@@ -557,20 +567,6 @@ export class SectionSettingsPageComponent {
 
   setResourcesTabActive(tab: 'settings' | 'resources'): void {
     this.isResourcesTabActive.set(tab === 'resources');
-  }
-
-  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
-    if (item.id === 'general') {
-      this.goBack();
-    } else if (item.id === 'section') {
-      const sectionId = this.sectionId();
-      if (cohortId && sectionId) {
-        void this.router.navigate(['/courses', cohortId, 'sections', sectionId]);
-      } else {
-        this.goBack();
-      }
-    }
   }
 
   openRestrictions(): void {

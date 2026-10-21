@@ -14,7 +14,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -64,7 +63,6 @@ type Section = 'conversation' | 'context' | 'scores';
 @Component({
   selector: 'app-golden-set-case-page',
   imports: [
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
