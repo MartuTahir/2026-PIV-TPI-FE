@@ -1,9 +1,9 @@
 import { HttpRequest, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
@@ -69,9 +69,31 @@ const wireDraft = (
   questions: statuses.map((reviewStatus, index) => wireQuestion(index + 1, reviewStatus)),
 });
 
+/** Every lazy page of some routes, so their modules can be loaded before a scenario runs. */
+const lazyPages = (routes: Routes): (() => Promise<unknown>)[] =>
+  routes.flatMap(route => [
+    ...(route.loadComponent ? [route.loadComponent as () => Promise<unknown>] : []),
+    ...lazyPages(route.children ?? []),
+  ]);
+
+/**
+ * Ceiling of the warm-up below. Loading the lazy pages cold is the slow part of this file
+ * (seconds, and far more when the whole suite competes for the CPU), so it gets its own
+ * generous limit instead of eating the 20 s of whichever scenario navigates first.
+ */
+const LAZY_PAGES_WARM_UP_MS = 60_000;
+
 describe('Question generator, from the request to the bank (HU92)', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
+
+  // The router imports each lazy page on its first navigation. Done here, the scenarios
+  // only time their own flow and do not depend on running first or on the suite's load.
+  beforeAll(async () => {
+    await Promise.all(
+      lazyPages([...THEORETICAL_CHALLENGES_ROUTES, ...GENERATOR_ROUTES]).map(load => load()),
+    );
+  }, LAZY_PAGES_WARM_UP_MS);
 
   beforeEach(() => {
     // Only the timers: Angular and the router rely on promises, which stay real.
