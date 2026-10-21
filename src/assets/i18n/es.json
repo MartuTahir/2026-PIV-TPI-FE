@@ -4915,6 +4915,7 @@
       "submitting": "Enviando dictamen…",
       "errorTitle": "No se pudo enviar el dictamen",
       "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
+      "errorTimeout": "El servidor tardó demasiado en responder. Actualizá la lista para ver si el dictamen se guardó.",
       "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
       "discardTitle": "¿Descartar la fundamentación?",
       "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",

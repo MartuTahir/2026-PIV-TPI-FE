@@ -4915,6 +4915,7 @@
       "submitting": "Sending verdict…",
       "errorTitle": "The verdict could not be sent",
       "errorAlreadyResolved": "This appeal was already resolved. Refresh the list to see the result.",
+      "errorTimeout": "The server took too long to answer. Refresh the list to see whether the verdict was saved.",
       "errorGeneric": "The verdict could not be sent. Try again in a few seconds.",
       "discardTitle": "Discard the rationale?",
       "discardMessage": "You already wrote a rationale for another appeal. Opening this one discards what you wrote.",
