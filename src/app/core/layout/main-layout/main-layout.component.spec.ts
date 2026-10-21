@@ -8,11 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { AuthService } from '../../auth/auth.service';
+import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
-import { ChallengeAttemptService } from '../../../features/roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { MainLayoutComponent } from './main-layout.component';
 
@@ -48,6 +48,7 @@ describe('MainLayoutComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         {
           // The bell in the top bar opens an SSE stream on creation; jsdom has no EventSource.
           provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
@@ -90,51 +91,6 @@ describe('MainLayoutComponent', () => {
 
   beforeEach(() => {
     TestBed.resetTestingModule();
-  });
-
-  // TEMP: remove once cached-template integration lands
-  it('shows the repo-creating overlay only while a practical attempt is being created', () => {
-    const creatingRepo = signal(false);
-    TestBed.overrideProvider(ChallengeAttemptService, {
-      useValue: { creatingRepo, creatingRepoName: signal('test marti') },
-    });
-    create();
-    expect(host.querySelector('app-repo-creating-overlay')).toBeNull();
-
-    creatingRepo.set(true);
-    fixture.detectChanges();
-    expect(host.querySelector('app-repo-creating-overlay')).not.toBeNull();
-    // Nothing behind the layer can be reached with the keyboard or a screen reader meanwhile.
-    expect(host.querySelector('.shell')?.hasAttribute('inert')).toBe(true);
-    expect(host.querySelector('a.skip-link')?.hasAttribute('inert')).toBe(true);
-    expect(host.querySelector('app-bottom-nav')?.hasAttribute('inert')).toBe(true);
-
-    creatingRepo.set(false);
-    fixture.detectChanges();
-    expect(host.querySelector('app-repo-creating-overlay')).toBeNull();
-    expect(host.querySelector('.shell')?.hasAttribute('inert')).toBe(false);
-    expect(host.querySelector('a.skip-link')?.hasAttribute('inert')).toBe(false);
-    expect(host.querySelector('app-bottom-nav')?.hasAttribute('inert')).toBe(false);
-  });
-
-  // TEMP: remove once cached-template integration lands
-  it('gives the focus back to what had it before the overlay appeared', () => {
-    const creatingRepo = signal(false);
-    TestBed.overrideProvider(ChallengeAttemptService, {
-      useValue: { creatingRepo, creatingRepoName: signal(null) },
-    });
-    create();
-    main().focus();
-    expect(document.activeElement).toBe(main());
-
-    creatingRepo.set(true);
-    fixture.detectChanges();
-    main().blur();
-    creatingRepo.set(false);
-    fixture.detectChanges();
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(main());
   });
 
   it('offers a skip link that moves the focus to the main content', () => {

@@ -408,6 +408,36 @@ describe('roadmap-mapper', () => {
     });
   });
 
+  it('keeps the streak fields of the progress for the screen model (HU-73, T-73.3)', () => {
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      currentStreak: 4,
+      maxStreak: 9,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(4);
+    expect(progress.maxStreak).toBe(9);
+  });
+
+  it('falls back to 0 when the backend omits the streak fields, instead of leaking undefined (T-73.3)', () => {
+    // An older backend (or the streak flag off) may not send them: the screen must never print
+    // "undefined".
+    const progress = backendProgressToProgress({
+      studentId: 'stu-1',
+      courseId: 'c-1',
+      xpTotal: 120,
+      currentLives: 2,
+      nodes: [],
+    });
+
+    expect(progress.currentStreak).toBe(0);
+    expect(progress.maxStreak).toBe(0);
+  });
+
   describe('progress block reason (HU-14)', () => {
     const progressWith = (
       node: BackendNodeProgressView,
@@ -417,6 +447,8 @@ describe('roadmap-mapper', () => {
         courseId: 'c-1',
         xpTotal: 0,
         currentLives: 3,
+        currentStreak: 0,
+        maxStreak: 0,
         nodes: [node],
       });
 

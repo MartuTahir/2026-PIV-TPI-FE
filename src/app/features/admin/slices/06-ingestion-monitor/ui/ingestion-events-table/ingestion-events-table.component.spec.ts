@@ -50,6 +50,8 @@ describe('IngestionEventsTableComponent', () => {
         producer: 'tema-03-challenges',
         occurredAt: formatDate(event.occurredAt, EVENT_TIMESTAMP_FORMAT, 'en-US'),
         eventId: 'evt-1',
+        errorMessage: null,
+        entityId: null,
       },
     ]);
   });
@@ -75,7 +77,7 @@ describe('IngestionEventsTableComponent', () => {
     expect(keys).not.toContain('eventId');
   });
 
-  it('columns_orderAndKeys_placesEventFirstAndReceivedAtSecond', () => {
+  it('columns_orderAndKeys_placesEventTypeAndReceivedAt', () => {
     // THEN
     const columns = component.columns;
     expect(columns.map(column => column.key)).toEqual(['eventType', 'receivedAt']);
@@ -146,6 +148,7 @@ describe('IngestionEventsTableComponent', () => {
     expect(cell?.textContent?.trim()).toBe('Desafío completado');
     expect(element.querySelector('table')?.textContent).not.toContain('CHALLENGE_COMPLETED');
     expect(element.querySelector('thead')?.textContent).toContain('Evento');
+    expect(element.querySelector('thead')?.textContent).not.toContain('Estado');
     expect(element.querySelector('thead')?.textContent).toContain('Fecha de Registro');
     expect(element.querySelector('thead')?.textContent).not.toContain('Identificador');
     expect(element.querySelector('thead')?.textContent).not.toContain('eventId');

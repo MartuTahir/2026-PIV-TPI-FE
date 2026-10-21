@@ -9,4 +9,12 @@ export interface MiniProfile {
   /** Presigned GET url (valid ~1h), or null when the user has no banner. */
   bannerUrl?: string | null;
   description?: string | null;
+  /** ISO-3166-1 alpha-2 code. */
+  country?: string | null;
+  city?: string | null;
+  /** IANA time zone id, e.g. `America/Argentina/Cordoba`. */
+  timeZone?: string | null;
+  workplace?: string | null;
+  /** Absolute http(s) profile addresses; empty when none are set. */
+  socialLinks?: string[];
 }

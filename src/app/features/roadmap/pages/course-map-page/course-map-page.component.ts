@@ -47,6 +47,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericModal,
   GenericSpinner,
@@ -202,6 +203,7 @@ function linesFor(s: string, untitled: string): string[] {
     NodeCreationWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericModal,
     GenericSpinner,
@@ -234,6 +236,8 @@ export class CourseMapPageComponent {
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);
+  /** Node waiting for the user's confirmation to be removed; kept apart from the selection. */
+  readonly removeTarget = signal<{ sectionId: string; id: string; label: string } | null>(null);
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   readonly connectSourceId = signal<string | null>(null);
@@ -816,11 +820,24 @@ export class CourseMapPageComponent {
     });
   }
 
-  removeSelected(): void {
+  /** Asks for confirmation; nothing is removed until {@link confirmRemoveSelected}. */
+  requestRemoveSelected(): void {
     const s = this.selected();
     if (s?.kind !== 'node' || !s.sectionId) return;
-    this.store.removeActivity(s.sectionId, s.id);
-    this.selId.set('');
+    this.removeTarget.set({ sectionId: s.sectionId, id: s.id, label: s.label });
+  }
+
+  confirmRemoveSelected(): void {
+    const target = this.removeTarget();
+    this.removeTarget.set(null);
+    if (!target) return;
+    this.store.removeActivity(target.sectionId, target.id, () => {
+      if (this.selId() === target.id) this.selId.set('');
+    });
+  }
+
+  cancelRemoveSelected(): void {
+    this.removeTarget.set(null);
   }
 
   removeSelectedEdge(): void {
@@ -924,7 +941,7 @@ export class CourseMapPageComponent {
       if (this.selectedEdgeId()) {
         this.removeSelectedEdge();
       } else if (this.selected()?.kind === 'node') {
-        this.removeSelected();
+        this.requestRemoveSelected();
       }
     }
   }

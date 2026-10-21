@@ -75,14 +75,14 @@
     }
   },
   "/api/theoretical-challenge": {
-    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores)",
+    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores). X-User-Id es un UUID porque el banco (HU111) rechaza con 403 cualquier otro valor, y es el mismo docente que /api/llm, así el que pide las preguntas es el que las importa. Tiene que ser docente de la cohorte en Cursos local.",
     "target": "http://localhost:8088",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug",
     "headers": {
       "X-Principal-Type": "user",
-      "X-User-Id": "dev-professor-1",
+      "X-User-Id": "3f0c2a7e-6d1b-4b8e-9a52-1c7d4e9f0a11",
       "X-User-Roles": "PROFESSOR"
     }
   },
@@ -142,6 +142,18 @@
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
+  },
+  "/api/llm": {
+    "_tema": "Tema 07 - Evaluación LLM (Generador de preguntas teóricas, pedidos y borradores). Identidad fija de docente de desarrollo: el generador exige PROFESSOR y un UUID en X-User-Id.",
+    "target": "http://localhost:8007",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "3f0c2a7e-6d1b-4b8e-9a52-1c7d4e9f0a11",
+      "X-User-Roles": "PROFESSOR"
+    }
   },
 
   "/api/v1/bank": {

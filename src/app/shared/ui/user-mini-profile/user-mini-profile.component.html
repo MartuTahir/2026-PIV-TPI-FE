@@ -1,4 +1,5 @@
 <generic-popover
+  [(open)]="open"
   [triggerLabel]="'userMiniProfile.open' | t: { name: name() }"
   [panelLabel]="'userMiniProfile.panel' | t: { name: name() }"
   placement="bottom"
@@ -31,6 +32,62 @@
             }
             @if (card.description) {
               <p class="description">{{ card.description }}</p>
+            }
+            @if (place() || localTime() || workplace()) {
+              <ul class="facts">
+                @if (place() || localTime()) {
+                  <li class="fact">
+                    <generic-icon [name]="place() ? 'map' : 'clock'" [size]="14" />
+                    <span>
+                      {{ place() }}
+                      @if (place() && localTime()) {
+                        <span aria-hidden="true">&middot;</span>
+                      }
+                      @if (localTime(); as time) {
+                        <span class="muted">
+                          {{ 'userMiniProfile.localTime' | t: { time: time } }}
+                        </span>
+                      }
+                    </span>
+                  </li>
+                }
+                @if (workplace(); as workplace) {
+                  <li class="fact">
+                    <generic-icon name="book" [size]="14" />
+                    <span>{{ workplace }}</span>
+                  </li>
+                }
+              </ul>
+            }
+            @if (socialLinks().length) {
+              <ul
+                class="socials"
+                [attr.aria-label]="'userMiniProfile.socials' | t: { name: fullName() }"
+              >
+                @for (link of socialLinks(); track link.href) {
+                  <li>
+                    <a
+                      genericButton
+                      variant="quiet"
+                      size="sm"
+                      [iconOnly]="true"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      [href]="link.href"
+                      [attr.aria-label]="
+                        'userMiniProfile.socialLink'
+                          | t
+                            : {
+                                network: ('userMiniProfile.networks.' + link.network | t),
+                                name: fullName(),
+                              }
+                      "
+                    >
+                      <app-social-network-icon [network]="link.network" />
+                    </a>
+                  </li>
+                }
+              </ul>
             }
             <a
               genericButton

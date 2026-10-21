@@ -1182,32 +1182,16 @@ describe('ChallengeCreatePageComponent', () => {
       expect(extras.queryParams['nodeUnitId']).toBe('unit-7');
     });
 
-    it('goes back to the node editor, as it was, when the creation is cancelled', async () => {
-      // No `type`: the form's modality stays free, the node editor's travels apart.
+    it('goes back to the course when a creation opened from a unit is cancelled', async () => {
       await openWithContext({
         origin: 'course',
-        title: 'Bucles',
-        description: 'Practicar for',
         nodeUnitId: 'unit-7',
-        nodeChallengeType: 'THEORETICAL',
         returnUrl: COURSE_RETURN_URL,
       });
 
-      expect(component.isTypeLocked()).toBe(false);
-      // The values the node editor filled in are not a draft to confirm.
-      expect(component.hasUnsavedChanges()).toBe(false);
       component.requestCancel();
 
-      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL, {
-        state: {
-          reopenNodeEditor: {
-            nodeUnitId: 'unit-7',
-            title: 'Bucles',
-            description: 'Practicar for',
-            type: 'THEORETICAL',
-          },
-        },
-      });
+      expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
     });
 
     it('follows a new requested modality when the reused create page gets a new context', async () => {

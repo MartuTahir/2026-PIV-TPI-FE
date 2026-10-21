@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 
@@ -9,6 +9,7 @@ import { DraftQuestion, DraftView } from './question-generator.models';
 import { TheoryItem, TheoryItemRequest, TheoryItemType } from './theory-bank.models';
 import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH } from './theory-bank.service';
+import { MAX_CATEGORIES_PER_ITEM } from './item-category.models';
 
 /**
  * Which generated question an imported item comes from (HU84). The request and
@@ -18,6 +19,8 @@ import { ITEMS_PATH } from './theory-bank.service';
 export interface ItemOrigin {
   generationRequestId: string;
   position: number;
+  /** Cohort of the request. Optional for the bank, but without it the open answers get no correction suggestion (HU91). */
+  courseCohortId?: string;
 }
 
 /** Body of `POST /items` for an imported question: the item plus its origin. */
@@ -25,11 +28,25 @@ export interface ImportedItemRequest extends TheoryItemRequest {
   origin: ItemOrigin;
 }
 
+/** An item as `POST /items` returns it, with the origin it was imported from. */
+type ImportedTheoryItem = TheoryItem & { origin?: ItemOrigin };
+
 /** What the bank answered for one imported question. */
 export interface ImportedItem {
-  item: TheoryItem;
+  item: ImportedTheoryItem;
   /** `true` with 201 (created now); `false` with 200 (it was already imported). */
   created: boolean;
+  /**
+   * HU111: an already imported question with no course: it was imported before the banks by
+   * course, so it shows in no course bank (#11691). Only for `created: false`.
+   */
+  outsideCourse?: boolean;
+  /**
+   * HU110: whether an already imported question has the chosen categories now. The bank does not
+   * touch an existing item, so they are added apart. Absent when it was created now or none were
+   * chosen.
+   */
+  categoriesApplied?: boolean;
 }
 
 /**
@@ -38,13 +55,17 @@ export interface ImportedItem {
  * see; the difficulty and the source fragment are not imported.
  * @param question an approved question of an approved draft
  * @param generationRequestId the request the draft belongs to
+ * @param courseCohortId the cohort the request belongs to (HU91)
+ * @param categoryIds HU110: the professor's categories for the question; none is the default
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
   question: DraftQuestion,
   generationRequestId: string,
+  courseCohortId?: string,
+  categoryIds: readonly number[] = [],
 ): ImportedItemRequest | undefined => {
-  const origin: ItemOrigin = { generationRequestId, position: question.position };
+  const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
     type: TheoryItemType,
     payload: unknown,
@@ -55,6 +76,7 @@ export const toImportedItem = (
     payload,
     criterion,
     origin,
+    ...(categoryIds.length > 0 ? { categoryIds: [...categoryIds] } : {}),
   });
   switch (question.type) {
     case 'MULTIPLE_CHOICE':
@@ -65,9 +87,14 @@ export const toImportedItem = (
       );
     case 'TRUE_FALSE':
       return item('TRUE_FALSE', {}, { correctValue: question.correctAnswer });
-    case 'SINGLE_WORD':
-      return item('SHORT_ANSWER', {}, { answers: [question.expectedAnswer ?? ''] });
-    case 'ESSAY':
+    case 'SHORT_ANSWER':
+      // Without an answer the list is empty, so the bank rejects it with its own message (answers_min_size).
+      return item(
+        'SHORT_ANSWER',
+        {},
+        { answers: question.expectedAnswer ? [question.expectedAnswer] : [] },
+      );
+    case 'OPEN_ANSWER':
       // OPEN_ANSWER needs a prompt: the generator only writes the statement, so it is also the
       // prompt, and the guide answer stays as the professor's rubric.
       return item(
@@ -102,10 +129,15 @@ export interface ImportResult {
   outcome: ImportOutcome;
   /** Why it failed, for `failed` and `unsupported`. */
   reason?: string;
+  /** HU111: already imported before the banks by course, so it is in no course bank. */
+  outsideCourse?: boolean;
+  /** HU110: already imported, and the chosen categories could not be added to it. */
+  categoriesNotApplied?: boolean;
 }
 
 /**
- * Explains why the bank rejected an imported question, in words.
+ * Explains why the bank rejected an imported question, in words. The bank sends the rejection
+ * as `field: code` in `message` (HU110, HU111).
  * @param error what `POST /items` failed with
  * @returns the reason shown in the summary
  */
@@ -114,22 +146,44 @@ export const importFailureReason = (error: unknown, t: TheoryTranslate = key => 
     return t('theoretical.draftReview.importErrors.unexpected');
   }
   const body = error.error as { message?: unknown } | null;
-  if (error.status === 400 && typeof body?.message === 'string' && body.message.trim() !== '') {
-    return t('theoretical.draftReview.importErrors.rejected', { message: body.message });
+  const message = typeof body?.message === 'string' ? body.message.trim() : '';
+  switch (error.status) {
+    case 0:
+      return t('theoretical.draftReview.importErrors.offline');
+    case 400:
+      if (message.includes('item.origin.course_mismatch')) {
+        return t('theoretical.draftReview.importErrors.courseMismatch');
+      }
+      return message !== ''
+        ? t('theoretical.draftReview.importErrors.rejected', { message })
+        : t('theoretical.draftReview.importErrors.failed');
+    case 403:
+      // item.course.not_teacher: also a read-only teacher, and a user id that is not a UUID.
+      return t('theoretical.draftReview.importErrors.forbidden');
+    case 404:
+      // The bank answers 404 to a category that is not the professor's, as to one removed.
+      return t('theoretical.draftReview.importErrors.categoryMissing');
+    case 422:
+      return message.includes('item.category.too_many')
+        ? t('theoretical.draftReview.importErrors.tooManyCategories', {
+            max: MAX_CATEGORIES_PER_ITEM,
+          })
+        : t('theoretical.draftReview.importErrors.failed');
+    case 503:
+      return t('theoretical.draftReview.importErrors.coursesUnavailable');
+    default:
+      return t('theoretical.draftReview.importErrors.failed');
   }
-  if (error.status === 0) {
-    return t('theoretical.draftReview.importErrors.offline');
-  }
-  if (error.status === 403) {
-    return t('theoretical.draftReview.importErrors.forbidden');
-  }
-  return t('theoretical.draftReview.importErrors.failed');
 };
 
 /** Summary counts of an import. */
 export interface ImportSummary {
   created: number;
   existing: number;
+  /** Already imported questions that show in no course bank (HU111). */
+  outsideCourse: number;
+  /** Already imported questions that did not get the chosen categories (HU110). */
+  categoriesNotApplied: number;
   failed: ImportResult[];
 }
 
@@ -141,6 +195,8 @@ export interface ImportSummary {
 export const summarizeImport = (results: ImportResult[]): ImportSummary => ({
   created: results.filter(result => result.outcome === 'created').length,
   existing: results.filter(result => result.outcome === 'existing').length,
+  outsideCourse: results.filter(result => result.outsideCourse).length,
+  categoriesNotApplied: results.filter(result => result.categoriesNotApplied).length,
   failed: results.filter(result => result.outcome === 'failed' || result.outcome === 'unsupported'),
 });
 
@@ -162,10 +218,50 @@ export class QuestionImportService {
    */
   importItem(request: ImportedItemRequest, cohortId: string): Observable<ImportedItem> {
     return this.http
-      .post<TheoryItem>(`${environment.apiUrl}${ITEMS_PATH}`, request, {
+      .post<ImportedTheoryItem>(`${environment.apiUrl}${ITEMS_PATH}`, request, {
         observe: 'response',
         params: { [COHORT_PARAM]: cohortId },
       })
-      .pipe(map(response => ({ item: response.body!, created: response.status === 201 })));
+      .pipe(
+        switchMap(response => {
+          const item = response.body!;
+          if (response.status === 201) {
+            return of<ImportedItem>({ item, created: true });
+          }
+          // HU111: the server completes the origin cohort of every item in a course, so an item
+          // without it was imported before the banks by course and has no course (#11691).
+          const existing: ImportedItem = {
+            item,
+            created: false,
+            outsideCourse: !item.origin?.courseCohortId,
+          };
+          return request.categoryIds?.length
+            ? this.addCategories(item, request.categoryIds).pipe(
+                map(categoriesApplied => ({ ...existing, categoriesApplied })),
+              )
+            : of(existing);
+        }),
+      );
+  }
+
+  /**
+   * HU110: adds the chosen categories to a question that was already imported. The bank returns
+   * it untouched, and `PUT` replaces the whole set, so its own categories are kept.
+   * @param item the question as the bank returned it
+   * @param chosen the categories chosen for the import
+   * @returns whether the question has them now
+   */
+  private addCategories(item: ImportedTheoryItem, chosen: readonly number[]): Observable<boolean> {
+    const current = (item.categories ?? []).map(category => category.id);
+    const wanted = [...new Set([...current, ...chosen])];
+    if (wanted.length === current.length) {
+      return of(true);
+    }
+    return this.http
+      .put(`${environment.apiUrl}${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted })
+      .pipe(
+        map(() => true),
+        catchError(() => of(false)),
+      );
   }
 }

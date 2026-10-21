@@ -20,6 +20,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
 import {
@@ -172,6 +173,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     contentStatus: resource(),
     select: vi.fn(),
     reload: vi.fn(),
+    templateSource: (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY',
+    provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
+    provisioningStatus: vi.fn(),
+    retryProvisioning: vi.fn(),
+    readTemplateFiles: vi.fn(),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -244,6 +250,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateFiles = resource();
     api.contentStatus = resource();
     api.syncTemplate.mockClear();
+    api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+    api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
+    api.provisioningStatus.mockReset();
+    api.retryProvisioning.mockReset();
+    api.readTemplateFiles.mockReset();
     storage = new MemoryDraftStorage();
     originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -1812,6 +1823,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
       [],
     );
+  });
+
+  it('blocks saving the files while the grading.yml is invalid and shows the reason', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+      { path: 'Main.java', content: 'class Main {}' },
+    ]);
+    fixture.componentInstance.editContent('class Main { int x; }', 'Main.java');
+    autoGradingCanSaveSignal.set(false);
+    autoGradingSaveReasonSignal.set('Hay errores en las pruebas configuradas.');
+    try {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.canSave()).toBe(false);
+      expect(host.querySelector('.save-button')?.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+        'Hay errores en las pruebas configuradas.',
+      );
+      fixture.componentInstance.saveHeader();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.canSave()).toBe(true);
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+    } finally {
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+    }
   });
 
   it('allows selecting execution tab only when configureAutoGrading permission is granted', () => {

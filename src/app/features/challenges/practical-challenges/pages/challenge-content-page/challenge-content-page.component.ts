@@ -1328,7 +1328,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly pageLoading = computed(
     () =>
       !this.needsCourse() &&
-      (this.ensuring() || this.challenge.isLoading() || this.filesResource.isLoading()),
+      (this.ensuring() ||
+        (isInlineType(this.typeChosen()) &&
+          (this.challenge.isLoading() || this.filesResource.isLoading()))),
   );
 
   /**

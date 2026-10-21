@@ -1935,17 +1935,6 @@
       "unknown": "Unrecognized status"
     }
   },
-  "repoCreating": {
-    "forChallenge": "Preparing your attempt at «{{ name }}»…",
-    "slow": "Taking longer than usual, please keep this screen open…",
-    "spinnerLabel": "Creating the repository",
-    "phrases": {
-      "preparing": "Hernán is preparing your repository…",
-      "compiling": "Compiling wisdom…",
-      "pouring": "Pouring the template…",
-      "almostThere": "Almost there…"
-    }
-  },
   "challengeLibrary": {
     "title": "Challenge library",
     "catalog": "Challenge catalog",
@@ -2294,6 +2283,7 @@
       "criterion": "Criterion",
       "pickCriterion": "Pick a criterion…",
       "value": "Value",
+      "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
       "creating": "creating…",
@@ -2334,7 +2324,8 @@
       "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
       "OPTIONAL_NODE_COMPLETED": "Optional node completed",
       "SECTION_IN_ONE_DAY": "Section completed in one day",
-      "FIRST_ON_NODE": "First to complete a node"
+      "FIRST_ON_NODE": "First to complete a node",
+      "MAX_STREAK": "Max streak reached"
     }
   },
   "navbar": {
@@ -5335,7 +5326,11 @@
         "unexpected": "Unexpected error.",
         "rejected": "The bank rejected it: {{ message }}",
         "offline": "No connection to the bank.",
-        "forbidden": "Your account cannot add questions to the bank.",
+        "forbidden": "To import you have to be a teacher of this course with write access.",
+        "courseMismatch": "This question was generated for another course, so it cannot go into this bank.",
+        "categoryMissing": "One of the chosen categories no longer exists. Choose them again.",
+        "tooManyCategories": "A question can be in {{ max }} categories at most.",
+        "coursesUnavailable": "We could not confirm the course because the courses service is not answering. Import again in a few minutes.",
         "failed": "The bank could not save it. Import again to retry.",
         "unsupported": "Question type not supported by the bank."
       },
@@ -5407,6 +5402,12 @@
       "importProgress": "Importing {{ current }} of {{ total }}…",
       "createdCount": "{{ count }} created in your bank.",
       "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
+      "outsideCourseCount": "{{ count }} were imported before the bank was per course: they do not show in this course bank.",
+      "categoriesNotAppliedCount": "We could not add the chosen categories to {{ count }} of the questions already imported. Add them from the bank.",
+      "goToBank": "Go to the course bank",
+      "categoriesTitle": "Categories (optional)",
+      "categoriesHint": "The questions you import go into the categories you choose. If you choose none, they stay without a category.",
+      "categoriesLabel": "Categories of the imported questions",
       "importFailure": "Question {{ position }}: {{ reason }}",
       "importing": "Importing…",
       "versionStatus": {
@@ -5429,9 +5430,11 @@
         "instructions": "Instructions accept up to {{ max }} characters."
       },
       "failure": {
+        "adjust": "Use \"Adjust the request\" to fix it.",
         "insufficient": "The selected material was insufficient or already used for approved questions. Try more documents or pages.",
         "invalid": "The generator could not use this request. Check the split and material and create a new request.",
         "exhausted": "The generator could not finish after several attempts. Try again later.",
+        "aiDisabled": "This course does not use AI, or we could not confirm that it does, so the generator cannot write questions. Check the AI settings of the course.",
         "generic": "The questions could not be generated. Try a new request."
       },
       "wait": {
@@ -5449,6 +5452,8 @@
         "forbidden": "You are not a professor of this course and cannot generate its questions.",
         "notFound": "The request does not exist or does not belong to you.",
         "reused": "This submission was used with different data. Submit the form again.",
+        "aiDisabled": "This course does not use AI, or we could not confirm that it does, so the generator cannot write questions. Check the AI settings of the course.",
+        "retryRejected": "This request cannot be repeated as it is: its material or instructions are no longer valid. Create a new one from the form.",
         "budget": "The generator has no available budget. Try again later.",
         "limit": "You reached today's request limit for this course.",
         "limitWait": "You reached today's request limit for this course. You can request again in {{ wait }}.",
@@ -5466,6 +5471,16 @@
       "cohortsError": "We could not load your courses",
       "connectionHint": "Check your connection and try again.",
       "retry": "Retry",
+      "adjustRequest": "Adjust the request",
+      "adjust": {
+        "title": "Request loaded in the form",
+        "insufficient": "The material was not enough: add documents or pages, or ask for fewer questions.",
+        "invalid": "Something in the request is no longer valid: check the material and the instructions.",
+        "removedDocumentOne": "We removed 1 document that is no longer available.",
+        "removedDocuments": "We removed {{ count }} documents that are no longer available.",
+        "removedPages": "We removed the page range of \"{{ name }}\" because the document changed."
+      },
+      "retryRequest": "Request again with the same settings",
       "cohortsEmpty": "You have no courses available for question generation",
       "cohortsHint": "The generator is available in courses where you are a full professor, with editing access.",
       "course": "Course",
@@ -5477,6 +5492,8 @@
       "materialHint": "You can select course documents here once they are uploaded.",
       "submitError": "The request could not be sent",
       "followedHeading": "Request status",
+      "followedError": "We could not check the status of the request",
+      "checkAgain": "Check again",
       "review": "Review questions",
       "history": "Your requests",
       "historyLoading": "Loading your requests…",
@@ -5531,8 +5548,8 @@
       "types": {
         "MULTIPLE_CHOICE": "Multiple choice",
         "TRUE_FALSE": "True / False",
-        "SINGLE_WORD": "Single word",
-        "ESSAY": "Essay"
+        "SHORT_ANSWER": "Short answer",
+        "OPEN_ANSWER": "Open answer"
       },
       "difficulty": {
         "EASY": "Easy",
@@ -6003,9 +6020,7 @@
         "description": "What the AI spent in the chosen month, how much is left of the monthly ceiling and the balance of the providers.",
         "filters": {
           "label": "Summary filters",
-          "month": "Month",
-          "includeNonAi": "Include courses without AI",
-          "includeNonAiHint": "Also adds the usage of the courses that do not use AI."
+          "month": "Month"
         },
         "month": {
           "measured": "Data of {{ month }}",
@@ -6036,11 +6051,12 @@
           "hint": "Sum of the providers with usage, based on the declared funded total.",
           "funded": "Funded",
           "consumed": "Consumed",
-          "remaining": "Remaining"
+          "remaining": "Remaining",
+          "noFunds": "No funds provided"
         },
         "empty": {
           "title": "No usage in this month",
-          "description": "There were no AI calls in the chosen month. Try another month or include the courses without AI."
+          "description": "There were no AI calls in the chosen month. Try another month."
         }
       },
       "timeseries": {
@@ -6420,7 +6436,67 @@
     },
     "backoffice": {
       "ingestion": {
-        "eventsCaption": "Latest ingestion events of the topic"
+        "eventsCaption": "Latest ingestion events of the topic",
+        "noEventsTitle": "No ingestion events",
+        "noEventsDescription": "No events have been recorded for this selection yet.",
+        "statusLabel": "Status",
+        "statusProcessed": "Processed",
+        "statusDuplicate": "Duplicates",
+        "statusError": "With error",
+        "clearFilters": "Clear filters",
+        "noFilterResultsTitle": "No results for selected filters",
+        "noFilterResultsDescription": "Try changing or clearing the applied status filters.",
+        "colEvent": "Event",
+        "colStatus": "Status",
+        "colRegisteredDate": "Registration Date",
+        "noSourcesTitle": "No ingestion sources",
+        "noSourcesDescription": "The backend reported no event sources.",
+        "summaryCaption": "Ingestion sources summary",
+        "colTopic": "Topic",
+        "colLastEvent": "Last event",
+        "colLastHour": "Last hour",
+        "colProcessed": "Processed",
+        "colDuplicates": "Duplicates",
+        "colErrors": "Errors",
+        "colErrorRatio": "Error ratio",
+        "viewEvents": "View events",
+        "viewEventsOf": "View events of {{ name }}",
+        "thresholdNote": "Delayed: more than {{ minutes }} min without receiving events.",
+        "inLastHour": "in the last hour",
+        "errorsHistorical": "of errors (historical)",
+        "withError": "with error",
+        "unprocessedEvents": "Events that could not be processed",
+        "statusHealthy": "Healthy",
+        "statusDegraded": "Degraded",
+        "statusStale": "Inactive",
+        "ageMinutes": "{{ minutes }} min ago",
+        "ageHours": "{{ hours }} h ago",
+        "ageHoursMinutes": "{{ hours }} h {{ minutes }} min ago",
+        "ageDays": "{{ days }} d ago",
+        "ageNone": "—",
+        "summaryAllGood": "All up to date",
+        "summaryLate": "{{ late }} of {{ total }} delayed",
+        "summaryDegraded": "{{ degraded }} of {{ total }} with errors",
+        "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
+        "delayedSingular": "delayed",
+        "delayedPlural": "delayed",
+        "viewCards": "View as cards",
+        "viewList": "View as table",
+        "viewEventsOfWithStatus": "View events of {{ name }}, status {{ status }}",
+        "pageTitle": "Data monitor",
+        "pageDescription": "Real-time monitoring of event freshness and ingestion across different topics and services.",
+        "topics": "Topics",
+        "topicsDescription": "Event producer sources and services monitored by the administrator.",
+        "notUpdatedTitle": "Not updated",
+        "freshnessFailed": "Could not update freshness; displaying the latest received data.",
+        "eventsFailed": "Could not update events; displaying the latest received.",
+        "loadEventsError": "Could not load ingestion events.",
+        "loadingEvents": "Loading ingestion events...",
+        "loadingFreshness": "Loading topic freshness...",
+        "freshnessLoadError": "Could not load topic freshness.",
+        "error": "Error",
+        "retry": "Retry",
+        "updatedAtMinute": "Updated {{ time }} · updates every minute"
       },
       "title": "Backoffice",
       "nav": {
@@ -7232,7 +7308,34 @@
       "restored": "{{ name }} went back to the system value."
     },
     "teacherPanel": {
+      "actions": {
+        "passedSingle": "Passed 1 challenge",
+        "passedPlural": "Passed {{ count }} challenges",
+        "passedDetail": "Earns XP and rewards in the course.",
+        "failedSingle": "Logged 1 failed attempt",
+        "failedPlural": "Logged {{ count }} failed attempts",
+        "failedDetail": "Attempts pending completion.",
+        "livesExhausted": "Exhausted lives on the platform",
+        "livesExhaustedDetailSingle": "Ran out of lives 1 time.",
+        "livesExhaustedDetailPlural": "Ran out of lives {{ count }} times.",
+        "lastActivity": "Last activity in the course",
+        "lastActivityDetail": "Record for student {{ name }}."
+      },
       "tableCaption": "Students of the course",
+      "attemptsPassedRatio": "{{ passed }} of {{ total }} attempts passed",
+      "passedSingle": "1 passed",
+      "passedPlural": "{{ count }} passed",
+      "failedSingle": "1 failed",
+      "failedPlural": "{{ count }} failed",
+      "livesExhaustedSingle": "1 time",
+      "livesExhaustedPlural": "{{ count }} times",
+      "columns": {
+        "legajo": "File ID",
+        "student": "Student",
+        "challenges": "Attempts",
+        "status": "Academic status",
+        "gamification": "Gamification"
+      },
       "notice": {
         "open": "Send reminder",
         "title": "Pedagogical reminder",
@@ -7246,6 +7349,55 @@
         "failed": "Could not send the reminder.",
         "close": "Close reminder",
         "cancel": "Cancel"
+      },
+      "gamificationNotAvailable": "Data not available",
+      "comparator": {
+        "title": "Student Comparator",
+        "subtitle": "Compare academic performance, gamification level and history between two students",
+        "closeLabel": "Close comparator",
+        "selectAriaLabel": "Selection of students to compare",
+        "firstStudent": "First student",
+        "secondStudent": "Second student",
+        "swapStudents": "Swap students",
+        "studentAData": "First student data",
+        "studentBData": "Second student data",
+        "legajoPrefix": "File ID: ",
+        "gamification": "Gamification",
+        "academicPerformance": "Academic Performance",
+        "recentActions": "Activity summary",
+        "noRecentActions": "No recent actions.",
+        "attempts": "attempts",
+        "livesExhaustedPrefix": "Exhausted lives: ",
+        "emptyPrompt": "Select two students in the controls above to see the detailed comparison."
+      },
+      "detail": {
+        "closeLabel": "Close student detail",
+        "studentSection": "Student",
+        "legajo": "File ID",
+        "lastActivity": "Last activity",
+        "noAccount": "This student account was not found in the directory. Identifier:",
+        "challengesSection": "Challenges",
+        "totalAttempts": "total attempts",
+        "livesExhaustedPrefix": "Ran out of lives ",
+        "riskSection": "Risk and evolution",
+        "movedTo": "moved to",
+        "comparedPrefix": "Compared to previous measurement. Calculated on ",
+        "noRiskFactors": "No registered reasons.",
+        "gamificationSection": "Gamification",
+        "livesSuffix": "lives",
+        "actionsHistorySection": "Activity summary",
+        "noActions": "No recent actions recorded.",
+        "challengesTrackingSection": "Challenge tracking",
+        "noChallengeHistory": "No challenges recorded for this student.",
+        "attemptsPrefix": "Attempts: ",
+        "lastAttemptPrefix": "Last: ",
+        "noticeSection": "Pedagogical reminder",
+        "composeNotice": "Compose reminder",
+        "noticeHelp": "Send a pedagogical notice or direct reminder to the student without leaving this panel.",
+        "noticeReasonLabel": "Reminder reason",
+        "cancel": "Cancel",
+        "confirmSend": "Confirm and send",
+        "sending": "Sending..."
       }
     },
     "rubricTemplates": {
@@ -7449,9 +7601,18 @@
         "region": "Language and region",
         "formats": "Formats",
         "reports": "Report period",
-        "gitLink": "Repository linking"
+        "gitLink": "Repository linking",
+        "trustedDevices": "Trusted devices"
       },
       "fields": {
+        "organizationLogo": {
+          "label": "Organization logo",
+          "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
+          "upload": "Upload logo",
+          "change": "Change logo",
+          "remove": "Remove logo",
+          "previewAlt": "Current organization logo"
+        },
         "institutionalDomain": {
           "label": "Institutional domains",
           "hint": "You can configure one or more allowed domains (for example institucion.edu, frc.utn.edu.ar, gmail.com, outlook.com).",
@@ -7478,6 +7639,13 @@
           "label": "Date and time format",
           "hint": "How dates are shown in reports, audit and dashboards."
         },
+        "timeCycle": {
+          "label": "Time format",
+          "hint": "Choose whether time is shown in 24-hour or 12-hour format with AM/PM. It does not apply to a format that shows only the date.",
+          "format24": "24-hour format (e.g. 14:30)",
+          "format12": "12-hour format (e.g. 02:30 PM)",
+          "none": "No time: the chosen format shows only the date"
+        },
         "minDays": {
           "label": "Minimum",
           "hint": "Days of the shortest period."
@@ -7493,6 +7661,10 @@
         "gitLinkRequired": {
           "label": "Require linking a repository provider",
           "hint": "When off, onboarding ends with the tour and each student can link their account later from the profile."
+        },
+        "trustedDevices": {
+          "label": "Maximum devices per user",
+          "hint": "How many trusted devices each user can have, from 0 to {{ max }}. At 0 the feature is turned off."
         }
       },
       "languages": {
@@ -7530,7 +7702,10 @@
         "periodValue": "{{ days }} days (between {{ min }} and {{ max }})",
         "gitLink": "Repository linking",
         "gitLinkRequired": "Required",
-        "gitLinkOptional": "Optional"
+        "gitLinkOptional": "Optional",
+        "trustedDevices": "Trusted devices",
+        "trustedDevicesValue": "Up to {{ count }} per user",
+        "trustedDevicesOff": "Turned off"
       },
       "actions": {
         "save": "Save changes",
@@ -7550,6 +7725,10 @@
         "failedDetail": "The platform keeps the previous settings. Check the marked fields and try again."
       },
       "errors": {
+        "logoFormat": "The file must be SVG, PNG or WebP.",
+        "logoTooLarge": "The file is larger than the 512 KB limit.",
+        "logoEmpty": "The file is empty.",
+        "logoReadFailed": "The file could not be read. Try again.",
         "domainRequired": "You must configure at least one institutional domain.",
         "domainInvalid": "Enter a valid domain name (for example, institucion.edu or gmail.com).",
         "domainAlreadyAdded": "That domain is already in the list.",
@@ -7560,6 +7739,8 @@
         "maxBelowDefault": "The maximum cannot be shorter than the default period.",
         "minAboveMax": "The minimum cannot be longer than the maximum.",
         "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "trustedDevices": "Enter a whole number of devices between 0 and {{ max }}.",
+        "trustedDevicesLoad": "The maximum of trusted devices could not be loaded. The other settings can still be saved.",
         "rejected": "The server did not accept this value. Choose another one and try again.",
         "forbidden": "Only an administrator can change the settings.",
         "network": "There is no connection to the server. Try again in a few seconds.",
@@ -7587,8 +7768,8 @@
         },
         "organization": {
           "title": "Organization",
-          "step1": "Sets the default institutional email domain for the platform.",
-          "step2": "It must be a valid domain name (for example, institucion.edu) and only an administrator can change it."
+          "step1": "The logo identifies the organization in the sidebar and the top bar; SVG, PNG or WebP files up to 512 KB are accepted.",
+          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu)."
         },
         "region": {
           "title": "Language and region",
@@ -7660,8 +7841,8 @@
         "title": "Link a provider",
         "body": "Link at least one provider to continue.",
         "highlights": {
-          "providers": "You can link GitHub or Bitbucket.",
-          "oneIsEnough": "One is enough to enter; you can link the other later from your profile.",
+          "providers": "You can link GitHub, Bitbucket or GitLab.",
+          "oneIsEnough": "One is enough to enter; you can link the others later from your profile.",
           "invitationEmail": "The provider email must match the invitation email."
         }
       }
@@ -7972,6 +8153,9 @@
       "openMine": "See my detail",
       "close": "Close detail",
       "nextPosition": "Next position",
+      "streak": "Streak",
+      "streakLoading": "Loading streak…",
+      "streakUnavailable": "Streak unavailable",
       "gap": {
         "behind": "{{ xp }} XP behind position {{ position }}",
         "behindScore": "{{ score }} grade points behind position {{ position }}",
@@ -9678,7 +9862,8 @@
     "contentActions": {
       "add": "+ Add content",
       "resource": "Activity or resource",
-      "challenge": "Challenge",
+      "createChallenge": "Create challenge",
+      "addChallenge": "Add challenge",
       "subsection": "Subsection"
     },
     "sectionErrors": {
@@ -13571,6 +13756,7 @@
     "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
+    "loadFailedHint": "Try again in a moment.",
     "backToClasses": "← Back to My courses",
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
@@ -13918,6 +14104,8 @@
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
     "delete": "Delete",
+    "deleteConfirmTitle": "Delete this node?",
+    "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
     "newNodeHere": "+ Node in this unit",
@@ -14000,8 +14188,6 @@
         "PRACTICAL": "Practical"
       }
     },
-    "createChallenge": "Create a new challenge",
-    "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "defaultHeading": "Edit",
@@ -14124,6 +14310,8 @@
       "needed": "To create another roadmap, turn on “Allow several roadmaps”."
     },
     "actions": {
+      "clone": "Clone",
+      "cloneOf": "Clone {{ name }}",
       "create": "New roadmap",
       "createFirst": "Create the first roadmap",
       "openMap": "Open map",
@@ -14186,12 +14374,39 @@
       "ROADMAP": "XP builds up separately, only for this roadmap."
     },
     "feedback": {
+      "cloned": "The roadmap was cloned as \"{{ name }}\".",
       "multipleOn": "The course now allows several roadmaps.",
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
       "primary": "“{{ name }}” is now the primary roadmap.",
       "archived": "“{{ name }}” was archived. Students keep their progress."
+    },
+    "clone": {
+      "title": "Clone \"{{ name }}\"",
+      "lead": "Copies the structure and rules of the roadmap. The copy starts without the students' progress.",
+      "target": "Target course",
+      "targetPlaceholder": "Choose a course",
+      "targetRequired": "Choose the target course.",
+      "thisCourse": "{{ name }} (this course)",
+      "name": "Name of the copy",
+      "copyName": "{{ name }} (copy)",
+      "submit": "Clone roadmap",
+      "submitting": "Cloning…",
+      "loadingCourses": "Loading your courses…",
+      "coursesError": "We could not load your courses. Try again.",
+      "noCourses": "You have no active courses to clone the roadmap into.",
+      "done": "\"{{ name }}\" was created.",
+      "unlinkedIntro": "These units and nodes were left unlinked from Courses, because the target course does not have them. Link them again from the map of the new roadmap:",
+      "unlinked": {
+        "SECTION": "Unit",
+        "NODE": "Node"
+      },
+      "errors": {
+        "multipleNotAllowed": "The target course already has a roadmap and does not allow several. Turn on \"Allow several roadmaps\" in that course and try again.",
+        "courseArchived": "The target course is archived: you cannot clone into it.",
+        "notOwner": "To clone you must be the teacher in charge of both courses."
+      }
     },
     "errors": {
       "multipleNotAllowed": "This course does not allow several roadmaps. Turn on “Allow several roadmaps” and try again.",
@@ -14227,6 +14442,7 @@
     "editNodeHeading": "Edit node"
   },
   "roadmapNodes": {
+    "unitMissing": "This section is not a unit of the course roadmap, so it cannot hold challenges yet.",
     "createdChallengeMissing": "The created challenge was not found to link it to the node. Pick it from the list once it is ready.",
     "removeResourceConfirmTitle": "Delete this material?",
     "removeResourceConfirmLead": "The material is deleted from the course: students stop seeing it and it cannot be recovered from here.",
@@ -14492,6 +14708,8 @@
   },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
+    "streakBest": "Best streak: {{ n }} days",
+    "streakLost": "No streak yet",
     "lives": "{{ filled }} of {{ max }} lives",
     "desktopTitle": "This section requires a computer",
     "desktopNote": "The editor and the map do not work on small screens."
@@ -14511,7 +14729,41 @@
     "edit": "Edit roadmap",
     "badges": "Badges",
     "emptyTitle": "You have no subjects yet",
-    "emptyBody": "Once you are assigned courses in Courses, they will show up here."
+    "emptyBody": "Once you are assigned courses in Courses, they will show up here.",
+    "emptyAction": "Go to my courses"
+  },
+  "attemptPreparing": {
+    "statusTitle": "We're preparing your attempt",
+    "statusBody": "This takes a few seconds. Stay on this page: as soon as it is ready we show you the command that opens the app.",
+    "commandTitle": "Your command to open the app",
+    "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
+    "commandLoading": "Waiting for the command",
+    "failedTitle": "We couldn't open the attempt",
+    "retry": "Try again",
+    "opening": "Opening the challenge…",
+    "toCourses": "Go to my courses",
+    "openedLateTitle": "Your attempt is open",
+    "openedLateBody": "It was created while you were leaving the previous screen. Open it whenever you want to continue with the challenge.",
+    "openedLateAction": "Open the attempt",
+    "openedLateDismiss": "Dismiss notice",
+    "failures": {
+      "exhausted": "You have no attempts left for this challenge.",
+      "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
+      "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
+      "generic": "We couldn't open the attempt. Try again in a few seconds."
+    }
+  },
+  "workspaceStatus": {
+    "chip": {
+      "PROVISIONING": "Repository: preparing",
+      "READY": "Repository: ready",
+      "FAILED": "Repository: error"
+    },
+    "failedTitle": "We couldn't prepare your repository",
+    "failedBody": "Your attempt was not used up. You can start again from the challenge and nothing is lost.",
+    "failedAction": "Start a new attempt",
+    "failedRecheck": "Check again",
+    "failedChecking": "Checking…"
   },
   "attemptGate": {
     "sessionRequired": "Sign in to start the challenge.",
@@ -15171,6 +15423,33 @@
       "title": "Split the system applies (adds up to 100%)",
       "allZero": "Raise at least one weight above 0 to be able to save."
     }
+  },
+  "challengeProvisioning": {
+    "creatingTitle": "Creating the GitHub repository…",
+    "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",
+    "ready": "The repository is ready. You can save now.",
+    "failedTitle": "We could not create the repository",
+    "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
+    "failedBodyFinal": "Your changes are still kept in this browser. This creation cannot be retried from here: contact support.",
+    "failedAnnouncement": "We could not create the repository. Your changes are still kept in this browser. Retry the creation to be able to save.",
+    "errorCode": "Error code: {{ code }}",
+    "retry": "Retry",
+    "retrying": "Retrying…",
+    "retryFailed": "We could not retry the creation. Try again in a few seconds.",
+    "saveBlockedProvisioning": "You can save once the repository has been created.",
+    "saveBlockedFailed": "Retry the repository creation to be able to save.",
+    "saveBlockedVerifying": "We are verifying the repository content. You will be able to save in a few seconds.",
+    "saveRefused": "The repository is still being created. Your changes are still kept in this browser.",
+    "verifyingTitle": "Verifying the repository content…",
+    "verifyFailedTitle": "We could not verify the repository",
+    "verifyFailedBody": "We could not compare your template with the newly created repository. Retry to be able to save.",
+    "baselineUpdated": "The repository had changes compared with the initial template. We updated the base and kept your edits.",
+    "baselineUpdatedTitle": "We updated the repository baseline",
+    "conflictTitle": "Review these files",
+    "conflictBody": "The repository and your draft changed these files differently. We kept your version. If you prefer the repository one, choose it below.",
+    "conflictFiles": "Files in conflict",
+    "keepMine": "Keep my changes",
+    "useRepository": "Use the repository version"
   },
   "practicalAuthoringV2": {
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
@@ -16167,7 +16446,16 @@
     "loading": "Loading the profile",
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "localTime": "it is {{ time }} there",
+    "socials": "{{ name }}'s links",
+    "socialLink": "{{ name }}'s {{ network }} (opens in a new tab)",
+    "networks": {
+      "linkedin": "LinkedIn",
+      "github": "GitHub",
+      "instagram": "Instagram",
+      "website": "Website"
+    }
   },
   "community": {
     "title": "Community",

@@ -20,7 +20,7 @@ export const MULTIPLE_CHOICE_OPTIONS = 4;
 /** Longest option of a multiple choice question. */
 export const OPTION_MAX_LENGTH = 200;
 /** Longest answer of a single word question. */
-export const SINGLE_WORD_MAX_LENGTH = 40;
+export const SHORT_ANSWER_MAX_LENGTH = 40;
 /** Shortest guide answer of an essay question. */
 export const ESSAY_ANSWER_MIN_LENGTH = 20;
 /** Longest guide answer of an essay question. */
@@ -80,18 +80,18 @@ export const validateQuestionEdit = (
         errors.push(t('theoretical.draftReview.validation.trueFalse'));
       }
       break;
-    case 'SINGLE_WORD': {
+    case 'SHORT_ANSWER': {
       const answer = (edit.expectedAnswer ?? '').trim();
       if (answer === '' || /\s/.test(answer)) {
         errors.push(t('theoretical.draftReview.validation.singleWord'));
-      } else if (answer.length > SINGLE_WORD_MAX_LENGTH) {
+      } else if (answer.length > SHORT_ANSWER_MAX_LENGTH) {
         errors.push(
-          t('theoretical.draftReview.validation.answerLength', { max: SINGLE_WORD_MAX_LENGTH }),
+          t('theoretical.draftReview.validation.answerLength', { max: SHORT_ANSWER_MAX_LENGTH }),
         );
       }
       break;
     }
-    case 'ESSAY': {
+    case 'OPEN_ANSWER': {
       const answer = (edit.expectedAnswer ?? '').trim();
       if (answer.length < ESSAY_ANSWER_MIN_LENGTH || answer.length > ESSAY_ANSWER_MAX_LENGTH) {
         errors.push(
