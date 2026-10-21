@@ -1,24 +1,24 @@
 <section class="legal-terms">
   <header class="page-head">
-    <div class="page-heading">
+    <div class="title-row">
       <h1>{{ 'admin.legalTerms.title' | t }}</h1>
-      <p class="lead">{{ 'admin.legalTerms.lead' | t }}</p>
+      @if (!editing() && !versionsResource.error()) {
+        <div class="head-actions">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canSchedule()"
+            (click)="startSchedule()"
+          >
+            {{ 'admin.legalTerms.schedule' | t }}
+          </generic-button>
+          <generic-button variant="primary" size="sm" (click)="startCreate()">
+            {{ 'admin.legalTerms.newDraft' | t }}
+          </generic-button>
+        </div>
+      }
     </div>
-    @if (!editing() && !versionsResource.error()) {
-      <div class="head-actions">
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [disabled]="!canSchedule()"
-          (click)="startSchedule()"
-        >
-          {{ 'admin.legalTerms.schedule' | t }}
-        </generic-button>
-        <generic-button variant="primary" size="sm" (click)="startCreate()">
-          {{ 'admin.legalTerms.newDraft' | t }}
-        </generic-button>
-      </div>
-    }
+    <p class="lead">{{ 'admin.legalTerms.lead' | t }}</p>
   </header>
 
   @if (scheduledVersion(); as scheduled) {

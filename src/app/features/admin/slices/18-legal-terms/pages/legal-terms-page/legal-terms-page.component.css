@@ -9,25 +9,28 @@
   font-size: var(--fs-ui);
 }
 
-/* Title and lead on the left, the one creation action on the right. */
+/* The title and the actions share a row, centred on each other; the lead goes under both. */
 .page-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.title-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
 
-/* Lowered a little so the buttons sit on the line of the title, not above it. */
+.title-row h1 {
+  margin: 0;
+}
+
 .head-actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.page-heading h1 {
-  margin: 0 0 var(--space-1);
 }
 
 /* A collapsible with its help button laid over the header, right after the title. */
