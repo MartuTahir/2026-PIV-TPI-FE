@@ -83,7 +83,7 @@ interface ProgressLine {
         <generic-spinner [label]="'groupProgress.loadingGroups' | t" />
       } @else if (groups.error()) {
         <generic-empty-state
-          role="alert"
+          role="status"
           [title]="'groupProgress.groupsErrorTitle' | t"
           [description]="'groupProgress.retryHint' | t"
         >
@@ -121,7 +121,7 @@ interface ProgressLine {
             <generic-spinner [label]="'groupProgress.loadingProgress' | t" />
           } @else if (progress.error()) {
             <generic-empty-state
-              role="alert"
+              role="status"
               [title]="'groupProgress.progressErrorTitle' | t"
               [description]="'groupProgress.retryHint' | t"
             >

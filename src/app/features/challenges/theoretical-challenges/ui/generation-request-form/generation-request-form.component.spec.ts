@@ -151,6 +151,20 @@ describe('GenerationRequestFormComponent (HU85)', () => {
 
     expect(text()).toContain('Elegí al menos un documento del material del curso.');
   });
+
+  it('says the hand-made field errors in one polite region, not one alert per field', () => {
+    fixture.componentRef.setInput('errors', {
+      documents: 'Elegí al menos un documento.',
+      typePercent: 'Los tipos deben sumar 100 %.',
+    });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    const summary = host.querySelector('p.visually-hidden[role="status"]');
+    expect(summary?.textContent).toContain('Elegí al menos un documento.');
+    expect(summary?.textContent).toContain('Los tipos deben sumar 100 %.');
+  });
 });
 
 /** Flattens a nested dictionary into dot-separated keys, as the fake port expects it. */

@@ -69,7 +69,7 @@
     @if (!card().collapsed) {
       <div class="test-card-body" [id]="bodyId()">
         @if (errors().typeId) {
-          <p role="alert" class="test-card-error">
+          <p role="status" class="test-card-error">
             {{ 'autoGrading.cards.errors.typeUnavailable' | t }}
           </p>
         }

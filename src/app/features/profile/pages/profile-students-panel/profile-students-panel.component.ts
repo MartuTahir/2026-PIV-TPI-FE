@@ -60,7 +60,7 @@ const PAGE_SIZES = [10, 25, 50];
           <generic-spinner size="sm" [label]="'profile.students.loading' | t" />
         } @else if (cohortsFailed()) {
           <generic-empty-state
-            role="alert"
+            role="status"
             [title]="'profile.students.errorTitle' | t"
             [description]="'profile.students.errorDescription' | t"
           />
@@ -103,7 +103,7 @@ const PAGE_SIZES = [10, 25, 50];
             <generic-spinner size="sm" [label]="'profile.students.loadingRoster' | t" />
           } @else if (rosterFailed()) {
             <generic-empty-state
-              role="alert"
+              role="status"
               [title]="'profile.students.errorTitle' | t"
               [description]="'profile.students.errorDescription' | t"
             />

@@ -22,7 +22,7 @@
     </div>
   } @else if (template.error() && !template.value()) {
     <generic-empty-state
-      role="alert"
+      role="status"
       [title]="'admin.rubricTemplates.editor.loadError' | t"
       [description]="'admin.rubricTemplates.loadErrorBody' | t"
     >

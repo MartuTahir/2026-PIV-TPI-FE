@@ -127,7 +127,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
             </div>
           } @else if (error()) {
             <generic-empty-state
-              role="alert"
+              role="status"
               [title]="'marketplace.misc.list.loadFailedTitle' | t: { noun: noun() }"
               [description]="'marketplace.misc.list.loadFailedDescription' | t"
             >

@@ -56,7 +56,7 @@
 
   @if (feed.loadError(); as message) {
     <generic-empty-state
-      role="alert"
+      role="status"
       [title]="message | t"
       [description]="'notifications.page.errorDescription' | t"
     >

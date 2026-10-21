@@ -104,7 +104,7 @@ interface MembershipChangeResult {
         <div class="loading-state"><generic-spinner [label]="'courses.groups.loading' | t" /></div>
       } @else if (groupsResource.error()) {
         <generic-empty-state
-          role="alert"
+          role="status"
           [title]="'courses.groups.loadErrorTitle' | t"
           [description]="'courses.groups.loadErrorBody' | t"
         >
@@ -216,7 +216,7 @@ interface MembershipChangeResult {
             </div>
           } @else if (studentsResource.error()) {
             <generic-empty-state
-              role="alert"
+              role="status"
               [title]="'courses.groups.studentsErrorTitle' | t"
               [description]="'courses.groups.studentsErrorBody' | t"
             >

@@ -125,7 +125,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         </div>
       } @else if (loadError(); as failure) {
         <generic-empty-state
-          role="alert"
+          role="status"
           [title]="'theoretical.draftReview.loadErrorTitle' | t"
           [description]="failure.message"
         >

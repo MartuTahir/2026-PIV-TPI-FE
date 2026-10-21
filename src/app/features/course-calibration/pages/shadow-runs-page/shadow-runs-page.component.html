@@ -89,7 +89,7 @@
       <generic-skeleton variant="card" />
     } @else if (runs.error() && sortedRuns().length === 0) {
       <generic-empty-state
-        role="alert"
+        role="status"
         [title]="'courses.calibration.errors.loadTitle' | t"
         [description]="'courses.calibration.errors.load' | t"
       >

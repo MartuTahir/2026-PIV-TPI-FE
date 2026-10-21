@@ -173,7 +173,7 @@
         <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
       </div>
     } @else if (hasError()) {
-      <generic-empty-state role="alert" [title]="errorTitle()" [description]="errorMessage()" />
+      <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
     } @else {
       <app-cohort-participants-table
         [participants]="paginatedParticipants()"

@@ -76,6 +76,7 @@ const sumOf = (split: object): number =>
   imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, GenericTextarea, TPipe],
   template: `
     <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
+      <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
       <fieldset
         class="group"
         [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
@@ -118,7 +119,7 @@ const sumOf = (split: object): number =>
           }
         </ul>
         @if (errors().documents) {
-          <p role="alert" id="documents-error" class="field-error">{{ errors().documents }}</p>
+          <p id="documents-error" class="field-error">{{ errors().documents }}</p>
         }
       </fieldset>
 
@@ -158,7 +159,7 @@ const sumOf = (split: object): number =>
           {{ 'theoretical.generator.form.sum' | t: { total: typeSum() } }}
         </p>
         @if (errors().typePercent) {
-          <p role="alert" id="type-error" class="field-error">{{ errors().typePercent }}</p>
+          <p id="type-error" class="field-error">{{ errors().typePercent }}</p>
         }
       </fieldset>
 
@@ -184,7 +185,7 @@ const sumOf = (split: object): number =>
           {{ 'theoretical.generator.form.sum' | t: { total: difficultySum() } }}
         </p>
         @if (errors().difficultyPercent) {
-          <p role="alert" id="difficulty-error" class="field-error">
+          <p id="difficulty-error" class="field-error">
             {{ errors().difficultyPercent }}
           </p>
         }
@@ -291,6 +292,14 @@ const sumOf = (split: object): number =>
         margin: 0;
         color: var(--tpi-danger);
       }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
 
       .actions {
         display: flex;
@@ -309,6 +318,12 @@ export class GenerationRequestFormComponent {
   readonly material = input.required<GenerationMaterialDocument[]>();
   /** Message of each invalid field, from the page's validation. */
   readonly errors = input<GenerationFormErrors>({});
+  /** One polite region for the whole form instead of an alert per field. */
+  protected readonly errorSummary = computed(() =>
+    [this.errors().documents, this.errors().typePercent, this.errors().difficultyPercent]
+      .filter(message => !!message)
+      .join(' '),
+  );
   /** Field messages of a `400 validation_error` from llm-service. */
   readonly violations = input<string[]>([]);
   /** Whether the request is being sent. */

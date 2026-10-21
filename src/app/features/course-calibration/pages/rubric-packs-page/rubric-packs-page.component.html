@@ -38,7 +38,7 @@
       <generic-skeleton variant="text" [lines]="3" />
     } @else if (list.error() && !list.value()) {
       <generic-empty-state
-        role="alert"
+        role="status"
         [title]="'courses.calibration.errors.loadTitle' | t"
         [description]="'courses.calibration.packs.loadError' | t"
       >

@@ -18,7 +18,7 @@ import { TeachingDestination, TeachingOptions } from '../../../data-access/teach
         <generic-spinner [label]="'teachingDestination.loading' | t" />
       } @else if (failed()) {
         <generic-empty-state
-          role="alert"
+          role="status"
           [title]="'teachingDestination.failed' | t"
           [description]="'teachingDestination.failedHint' | t"
         />

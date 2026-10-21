@@ -83,7 +83,7 @@ import {
         </div>
       } @else if (error()) {
         <generic-empty-state
-          role="alert"
+          role="status"
           [title]="'courses.parameters.errorTitle' | t"
           [description]="error()!"
         >
