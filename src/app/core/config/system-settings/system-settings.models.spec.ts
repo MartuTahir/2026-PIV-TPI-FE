@@ -24,7 +24,7 @@ describe('toSystemSettings', () => {
       entry('SYS-03', 'yyyy-MM-dd'),
       entry('SYS-04', 'en-US'),
       entry('SYS-05', { minDays: 1, defaultDays: 14, maxDays: 90 }),
-      entry('SYS-06', 'institucion.edu'),
+      entry('SYS-06', ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
     ]);
 
     expect(settings).toEqual({
@@ -33,6 +33,7 @@ describe('toSystemSettings', () => {
       dateTimeFormat: 'yyyy-MM-dd',
       numberLocale: 'en-US',
       reportLimits: { minDays: 1, defaultDays: 14, maxDays: 90 },
+      institutionalDomains: ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com'],
       institutionalDomain: 'institucion.edu',
     });
   });
@@ -42,16 +43,24 @@ describe('toSystemSettings', () => {
 
     expect(settings.language).toBe('es');
     expect(settings.dateTimeFormat).toBe('yyyy-MM-dd');
+    expect(settings.institutionalDomains).toEqual(DEFAULT_SYSTEM_SETTINGS.institutionalDomains);
     expect(settings.institutionalDomain).toBe(DEFAULT_SYSTEM_SETTINGS.institutionalDomain);
   });
 
   it('keeps valid institutional domains and falls back on invalid ones', () => {
-    expect(toSystemSettings([entry('SYS-06', 'custom.edu.ar')]).institutionalDomain).toBe(
+    expect(toSystemSettings([entry('SYS-06', ['custom.edu.ar'])]).institutionalDomains).toEqual([
       'custom.edu.ar',
-    );
-    expect(toSystemSettings([entry('SYS-06', '  CUSTOM.EDU.AR  ')]).institutionalDomain).toBe(
+    ]);
+    expect(toSystemSettings([entry('SYS-06', 'custom.edu.ar')]).institutionalDomains).toEqual([
       'custom.edu.ar',
-    );
+    ]);
+    expect(
+      toSystemSettings([entry('SYS-06', '["custom.edu.ar", "gmail.com"]')]).institutionalDomains,
+    ).toEqual(['custom.edu.ar', 'gmail.com']);
+    expect(
+      toSystemSettings([entry('SYS-06', ['  @CUSTOM.EDU.AR  ', '@GMAIL.COM'])])
+        .institutionalDomains,
+    ).toEqual(['custom.edu.ar', 'gmail.com']);
     for (const invalid of [
       '',
       '   ',
@@ -60,7 +69,12 @@ describe('toSystemSettings', () => {
       'http://domain.com',
       '192.168.1.1',
       'dominio.123',
+      [],
+      ['invalid-domain'],
     ]) {
+      expect(toSystemSettings([entry('SYS-06', invalid)]).institutionalDomains).toEqual(
+        DEFAULT_SYSTEM_SETTINGS.institutionalDomains,
+      );
       expect(toSystemSettings([entry('SYS-06', invalid)]).institutionalDomain).toBe(
         DEFAULT_SYSTEM_SETTINGS.institutionalDomain,
       );
@@ -69,7 +83,9 @@ describe('toSystemSettings', () => {
 
   it('ignores a blank text value', () => {
     expect(toSystemSettings([entry('SYS-03', '   ')]).dateTimeFormat).toBe('dd/MM/yyyy HH:mm');
-    expect(toSystemSettings([entry('SYS-06', '   ')]).institutionalDomain).toBe('institucion.edu');
+    expect(toSystemSettings([entry('SYS-06', '   ')]).institutionalDomains).toEqual([
+      'institucion.edu',
+    ]);
   });
 
   it('answers the defaults when the body is not a list', () => {

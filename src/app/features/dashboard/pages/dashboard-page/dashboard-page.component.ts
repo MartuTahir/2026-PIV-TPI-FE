@@ -1,46 +1,39 @@
-import { ChangeDetectionStrategy, Component, Injector, computed, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
+import { primaryRole } from '../../../../core/layout/navigation/navigation';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { TimelineActivity, toRecentCourseCard } from '../../data-access/dashboard-home.models';
 import { DashboardService } from '../../data-access/dashboard.service';
-import { HomeTimelineComponent } from '../../ui/home-timeline/home-timeline.component';
-import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.component';
+import { ProfessorHomeComponent } from '../../ui/professor-home/professor-home.component';
+import { StudentHomeComponent } from '../../ui/student-home/student-home.component';
 
-/**
- * Home (`/dashboard`), the landing page of every role.
- *
- * Students get the `screen-dashboard-alumno` redesign: their active cohorts
- * (GET /course/course-cohorts/me) and the deadline timeline, which stays
- * empty until its backend contract exists. Professors, gestors and admins
- * have no home summary yet, so they only get the greeting and a way into
- * their courses; the student content (and its request) is never used for them.
- */
+/** Role-specific home inside the application's existing rail, topbar and theme. */
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
   imports: [
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     GenericText,
     GenericTitle,
-    HomeTimelineComponent,
-    RecentCoursesComponent,
+    ProfessorHomeComponent,
+    StudentHomeComponent,
     TPipe,
   ],
   template: `
@@ -49,39 +42,38 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
         <div class="home-titles">
           <generic-title [level]="1">{{ greeting() }}</generic-title>
           <generic-text [muted]="true">
-            @if (isStudent()) {
-              {{ 'dashboard.subtitleStudent' | t }}
-            } @else {
-              {{ 'dashboard.subtitle' | t }}
-            }
+            {{
+              (role() === 'STUDENT'
+                ? 'homeSummary.student.subtitle'
+                : 'homeSummary.professor.subtitle'
+              ) | t
+            }}
           </generic-text>
         </div>
-        <div class="home-actions">
-          <generic-button variant="ghost" size="sm" routerLink="/courses">
-            {{ 'dashboard.viewCourses' | t }}
-          </generic-button>
-        </div>
+        <a genericButton variant="ghost" size="sm" routerLink="/courses">
+          {{ 'dashboard.viewCourses' | t }}
+        </a>
       </header>
 
-      @if (isStudent()) {
-        @if (cohortsResource.isLoading()) {
-          <generic-spinner [label]="'dashboard.loadingCourses' | t" />
-        } @else if (cohortsResource.error()) {
-          <generic-callout tone="danger" [title]="'dashboard.loadErrorTitle' | t">
-            <p>{{ 'dashboard.loadErrorHint' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="cohortsResource.reload()">
-              {{ 'dashboard.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else {
-          <app-recent-courses
-            [courses]="recentCourses()"
-            (opened)="openCourse($event)"
-            (openRoadmap)="openRoadmap($event)"
-          />
-        }
-
-        <app-home-timeline [activities]="timeline" />
+      @if (cohortsResource.isLoading()) {
+        <div class="loading" [attr.aria-busy]="true">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      } @else if (cohortsResource.error()) {
+        <generic-callout tone="danger" [title]="'dashboard.loadErrorTitle' | t">
+          <p>{{ 'dashboard.loadErrorHint' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="cohortsResource.reload()">
+            {{ 'dashboard.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (role() === 'STUDENT') {
+        <app-student-home [cohorts]="cohortsResource.value()?.content ?? []" />
+      } @else if (role() === 'PROFESSOR') {
+        <app-professor-home
+          [cohorts]="cohortsResource.value()?.content ?? []"
+          [totalCourses]="cohortsResource.value()?.totalElements ?? 0"
+        />
       } @else {
         <generic-empty-state
           [title]="'dashboard.emptyTitle' | t"
@@ -90,60 +82,17 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
       }
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .home {
-      display: grid;
-      gap: var(--page-gap);
-    }
-
-    .home-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1.5rem;
-      flex-wrap: wrap;
-      padding-bottom: 0.75rem;
-      border-bottom: var(--border-width) solid var(--tpi-border);
-    }
-
-    .home-titles {
-      display: grid;
-      gap: 0.35rem;
-    }
-
-    .home-actions {
-      display: flex;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-  `,
+  styleUrl: './dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly router = inject(Router);
-  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
-
-  /** Session claims (`STUDENT`), not the legacy `AuthService.roles()` names. */
-  readonly isStudent = computed(() => this.tokenStore.hasAnyRole(['STUDENT']));
-
-  readonly cohortsResource = inject(DashboardService).activeCohorts(this.isStudent);
-
-  readonly recentCourses = computed(() => {
-    const cohorts = this.cohortsResource.value()?.content ?? [];
-    // Read lazily so only students trigger the accounting load.
-    const stats = this.isStudent() ? this.injector.get(CourseStatsService).statsByCourse() : null;
-    return cohorts.map(c => toRecentCourseCard(c, stats?.get(c.id) ?? null));
-  });
-
-  /** No deadlines contract yet: the timeline renders its empty state. */
-  readonly timeline: readonly TimelineActivity[] = [];
+  readonly role = computed(() => primaryRole(this.tokenStore.roles()));
+  readonly cohortsResource = inject(DashboardService).activeCohorts(
+    () => this.role() === 'STUDENT' || this.role() === 'PROFESSOR',
+  );
 
   readonly greeting = computed(() => {
     this.i18n.lang();
@@ -151,13 +100,4 @@ export class DashboardPageComponent {
     if (!user) return this.i18n.t('dashboard.greeting');
     return this.i18n.t('dashboard.greetingNamed', { name: `${user.firstName} ${user.lastName}` });
   });
-
-  openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId, 'general']);
-  }
-
-  /** Opens the course in Adventure Mode (the 3D roadmap) straight from its card. */
-  openRoadmap(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
-  }
 }

@@ -70,6 +70,16 @@ describe('TokenStoreService', () => {
     expect(postedMessages).toHaveLength(0);
   });
 
+  it('closes its channel when the injector is destroyed, so it ignores later logouts', () => {
+    const channel = (service as unknown as { channel: BroadcastChannel | null }).channel;
+    if (!channel) return;
+    const close = vi.spyOn(channel, 'close');
+
+    TestBed.resetTestingModule();
+
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   describe('claimsFromMe() terms fields', () => {
     it('maps a pending, newer and enforced terms version from /me', () => {
       service.setFromMe(
@@ -97,6 +107,16 @@ describe('TokenStoreService', () => {
       expect(service.termsReacceptanceRequired()).toBe(false);
       expect(service.newerTermsAvailable()).toBe(false);
       expect(service.termsEnforcementDate()).toBeNull();
+    });
+  });
+
+  describe('gitLinkRequired', () => {
+    it('follows /me and defaults to required when absent or before a session', () => {
+      expect(service.gitLinkRequired()).toBe(true);
+      service.setFromMe(meFor());
+      expect(service.gitLinkRequired()).toBe(true);
+      service.setFromMe(meFor({ gitLinkRequired: false }));
+      expect(service.gitLinkRequired()).toBe(false);
     });
   });
 });

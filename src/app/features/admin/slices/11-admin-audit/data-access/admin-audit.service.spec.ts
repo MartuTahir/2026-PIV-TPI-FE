@@ -71,7 +71,7 @@ describe('AdminAuditService', () => {
     // THEN
     expect(httpService.capturedRequestFns[0]()).toEqual({
       url: '/backoffice/audit',
-      params: { limit: 8, offset: 0 },
+      params: { limit: 10, offset: 0 },
     });
   });
 
@@ -86,7 +86,7 @@ describe('AdminAuditService', () => {
     // THEN
     expect(httpService.capturedRequestFns[0]()).toEqual({
       url: AUDIT_URL,
-      params: { limit: 8, offset: 40, eventType: 'PARAMETER_CHANGED' },
+      params: { limit: 10, offset: 40, eventType: 'PARAMETER_CHANGED' },
     });
   });
 });
@@ -117,7 +117,7 @@ describe('AdminAuditService with the real HttpGenericService', () => {
     // THEN
     const request = httpTesting.expectOne(candidate => candidate.url === '/api/backoffice/audit');
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('limit')).toBe('8');
+    expect(request.request.params.get('limit')).toBe('10');
     expect(request.request.params.get('offset')).toBe('0');
     request.flush({ items: [], total: 0, nextOffset: null });
   });
@@ -263,7 +263,7 @@ describe('buildAuditRequest', () => {
     expect(request).toEqual({
       url: AUDIT_URL,
       params: {
-        limit: 8,
+        limit: 10,
         offset: 20,
         resource: 'PAR-13',
         actorId: 'usr-admin-1',
@@ -283,7 +283,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 8,
+      limit: 10,
       offset: 0,
       from: new Date('2026-09-27T10:15:00.000').toISOString(),
       to: new Date('2026-09-27T10:15:59.999').toISOString(),
@@ -298,7 +298,7 @@ describe('buildAuditRequest', () => {
     const request = buildAuditRequest({ filters, offset: 0 });
 
     // THEN
-    expect(request.params).toEqual({ limit: 8, offset: 0 });
+    expect(request.params).toEqual({ limit: 10, offset: 0 });
   });
 
   it('buildAuditRequest_entityFilter_isUiOnlyAndDoesNotSendEntityTypeParam', () => {
@@ -310,7 +310,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 8,
+      limit: 10,
       offset: 0,
     });
   });
@@ -324,7 +324,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 8,
+      limit: 10,
       offset: 0,
       to: new Date('2026-09-27T10:00:59.999').toISOString(),
     });

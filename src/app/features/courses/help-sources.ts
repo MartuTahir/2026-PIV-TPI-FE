@@ -1,0 +1,145 @@
+import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
+import type { CoursesHelpTopicId } from './help-topics';
+
+/** Courses API contract the first definitions rest on, at the commit they were checked against. */
+const CONTRACT = 'tpi-course@03e1df42:src/main/resources/swagger.yaml';
+
+/** Courses backend sources, at the same commit. */
+const BACKEND = 'tpi-course@03e1df42:src/main/java/ar/edu/utn/frc/tup/p4/services';
+
+/** Courses API contract the definitions of the tabs rest on (header, General, Attendance, ...). */
+const TABS_CONTRACT = 'tpi-course@bccb7935:src/main/resources/swagger.yaml';
+
+/** Courses backend sources of the tabs, at the same commit. */
+const TABS_BACKEND = 'tpi-course@bccb7935:src/main/java/ar/edu/utn/frc/tup/p4/services';
+
+/** Database migrations of the Courses backend, at the same commit. */
+const TABS_MIGRATIONS = 'tpi-course@bccb7935:src/main/resources/db/migration';
+
+/** Screens of this feature that show the concept, checked on the same day. */
+const SCREEN = 'src/app/features/courses';
+
+/** The definitions were written and approved by the owner of the topic. */
+const OWNER = 'defined by Braian Heredia (Group 01, Courses), 2026-10-17';
+
+/** Owner of the definitions of the tabs, added in a second round. */
+const TABS_OWNER = 'defined by Braian Heredia (Group 01, Courses), 2026-10-20';
+
+/**
+ * Evidence behind the text of each help. Only the spec and the documentation read this file, so
+ * nothing here travels in the bundle. The type asks for one entry per topic and each entry for at
+ * least one source: a help without evidence does not compile.
+ */
+export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSources>> = {
+  restrictions: [
+    `${CONTRACT} (L1738-1743, L4066-4129)`,
+    'tpi-course@03e1df42:docs/section-restrictions.md (L11-21)',
+    `${BACKEND}/CourseSectionService.java (L131-139, teachers always see the section)`,
+    `${BACKEND}/restrictions/SectionRestrictionEvaluator.java (L82-84, L96-97)`,
+    OWNER,
+  ],
+  conditions: [
+    `${CONTRACT} (L4080-4110, maxItems 10)`,
+    `${BACKEND}/restrictions/SectionRestrictionEvaluator.java (L121-135)`,
+    OWNER,
+  ],
+  importMetrics: [
+    `${CONTRACT} (L3511-3529)`,
+    `${BACKEND}/studentRoster/StudentRosterProcessingService.java (L124-130, header and blank rows are not counted)`,
+    OWNER,
+  ],
+  skippedRows: [
+    `${CONTRACT} (L635-636)`,
+    `${BACKEND}/studentRoster/StudentRosterProcessingService.java (L33-44, L124-130, L178-212)`,
+    `${BACKEND}/studentRoster/RosterDuplicateTracker.java (L41-48)`,
+    OWNER,
+  ],
+  cohortStatus: [
+    `${TABS_CONTRACT} (L282-288 activation, L324-333 archive, L5107-5110 statuses)`,
+    `${TABS_BACKEND}/enrollment/EnrollmentService.java (L175, enrollment only in an active course)`,
+    `${TABS_BACKEND}/courseCohort/ArchivedCohortGuard.java (L13-20, L40, an archived course is read-only)`,
+    `${SCREEN}/ui/cohort-professor-header (status badge: Borrador, Activo, Archivado)`,
+    TABS_OWNER,
+  ],
+  sectionVisibility: [
+    `${TABS_CONTRACT} (L1693, teaching staff sees every section; L5729-5731 display_in_course_index)`,
+    `${TABS_BACKEND}/CourseSectionService.java (L90 hidden unless created visible, L171-181 students only get visible ones)`,
+    `${SCREEN}/ui/section-form-modal (switch "Visible para estudiantes", off by default)`,
+    TABS_OWNER,
+  ],
+  lockedSections: [
+    `${TABS_CONTRACT} (L1914 manual completion, L5857-5860 LOCKED, L5938-5950 conditions and on_unmet)`,
+    `${TABS_BACKEND}/CourseSectionService.java (L178, L207-218 AVAILABLE or LOCKED)`,
+    `${SCREEN}/pages/cohort-general-page/general-section-card.component.ts (L248 "Marcar como completada")`,
+    TABS_OWNER,
+  ],
+  participants: [
+    `${TABS_CONTRACT} (L2637 student role is read-only, L2791 professor with write or read-only permission)`,
+    `${TABS_BACKEND}/courseCohort/CohortMembershipResolver.java (L31-35, L87-107 who can write)`,
+    `${TABS_BACKEND}/enrollment/EnrollmentService.java (L160-161 pending until a professor resolves it)`,
+    `${TABS_MIGRATIONS}/V25__create_cohort_participants_view.sql (L10, L40 inactive is WITHDRAWN, record kept)`,
+    TABS_OWNER,
+  ],
+  invitationCode: [
+    `${TABS_CONTRACT} (L1617-1622 regenerate, L1649-1655 custom code, L5156-5162 student_number)`,
+    `${TABS_BACKEND}/enrollment/EnrollmentService.java (L160-161 roster students are validated, others stay pending)`,
+    TABS_OWNER,
+  ],
+  groups: [
+    `${TABS_CONTRACT} (L973, L1039, L1311 groups and memberships of a student)`,
+    `${TABS_BACKEND}/courseCohort/CohortGroupService.java (L88-95 active course and unique name, L175-177 used by a restriction)`,
+    TABS_OWNER,
+  ],
+  enrollment: [
+    `${TABS_BACKEND}/courseCohort/CohortEnrollmentRules.java (L34 pending and validated hold a place, L59-60 empty bound does not apply)`,
+    `${TABS_BACKEND}/enrollment/EnrollmentService.java (L222, L272-273 full course rejects code enrollments)`,
+    `${TABS_BACKEND}/courseCohort/CourseCohortConfigurationService.java (L210-215 not below the enrolled students)`,
+    TABS_OWNER,
+  ],
+  invitations: [
+    `${TABS_BACKEND}/courseCohort/CohortInvitationRules.java (L21-27 link 1-720 h, default 72; L30-36 alert 1-60 days, default 7)`,
+    `${TABS_BACKEND}/invitation/InvitationAlertService.java (L24-30, L77 one email to the professor with the invited students not registered yet)`,
+    TABS_OWNER,
+  ],
+  archiveCohort: [
+    `${TABS_CONTRACT} (L324-333 archive checks, L1621-1622 an archived course holds no valid code)`,
+    `${TABS_BACKEND}/courseCohort/CohortArchiveRules.java (L54-100)`,
+    `${TABS_BACKEND}/courseCohort/ArchivedCohortGuard.java (L13-20, L40)`,
+    TABS_OWNER,
+  ],
+  attendancePercent: [
+    `${TABS_CONTRACT} (L6702, L6777 absences; a class without entry counts as absent)`,
+    `${TABS_BACKEND}/attendance/AttendanceMetrics.java (L57-58 absences and percent)`,
+    `${TABS_BACKEND}/attendance/AttendanceHistoryService.java (L209 an open QR class is not counted)`,
+    TABS_OWNER,
+  ],
+  attendanceStatuses: [
+    `${TABS_CONTRACT} (L3263 at most 6 statuses, L6635 unmarked counts as absent)`,
+    `${TABS_BACKEND}/attendance/AttendanceSettingsService.java (L37, L243-245, L257-259 tags count as present value, L280, L310 system statuses, L362-364)`,
+    TABS_OWNER,
+  ],
+  absenceAlert: [
+    `${TABS_CONTRACT} (L6783 flagged at the threshold)`,
+    `${TABS_BACKEND}/attendance/AttendanceMetrics.java (L59-63 count or percent)`,
+    'tpi-course@bccb7935:src/main/java/ar/edu/utn/frc/tup/p4/entities/AttendanceSettings.java (L35, L38 defaults 3 and 25 %)',
+    `${SCREEN}/pages/attendance/attendance-history-page (the note of each alert is shown to the student)`,
+    TABS_OWNER,
+  ],
+  attendanceRanking: [
+    `${TABS_CONTRACT} (L3478-3482)`,
+    `${TABS_BACKEND}/attendance/AttendanceRankingService.java (L42, L69-80 best first, shared position, no percent last)`,
+    `${TABS_BACKEND}/attendance/AttendanceAccessService.java (L80-86 staff and enabled students)`,
+    TABS_OWNER,
+  ],
+  qrAttendance: [
+    `${TABS_CONTRACT} (L3861-3872 confirm: one student per ticket, closed class, mark already set)`,
+    `${TABS_BACKEND}/attendance/QrTokenService.java (L16, L62-81 the code rotates)`,
+    'tpi-course@bccb7935:src/main/java/ar/edu/utn/frc/tup/p4/entities/AttendanceSettings.java (L44-50 every 3 to 5 seconds)',
+    TABS_OWNER,
+  ],
+  suspicionAlerts: [
+    `${TABS_CONTRACT} (L3773 CONFIRM_PRESENT and SET_ABSENT, L3872 never reject the student)`,
+    `${TABS_BACKEND}/attendance/AttendanceAlertService.java (L20, L71-77, L137-144 hidden types are still stored)`,
+    TABS_OWNER,
+  ],
+};

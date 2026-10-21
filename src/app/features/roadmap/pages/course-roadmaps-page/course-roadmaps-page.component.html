@@ -1,0 +1,195 @@
+<section class="roadmaps" aria-labelledby="roadmaps-heading">
+  <header class="roadmaps-head">
+    <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
+      {{ 'courseRoadmaps.title' | t }}
+    </h2>
+    <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+  </header>
+
+  @if (readOnly()) {
+    <generic-callout class="read-only" tone="warning" [title]="'courseRoadmaps.readOnly.title' | t">
+      <p>{{ 'courseRoadmaps.readOnly.body' | t }}</p>
+    </generic-callout>
+  }
+
+  <div class="settings">
+    @if (settings.hasValue()) {
+      <generic-switch
+        [label]="'courseRoadmaps.multiple.label' | t"
+        [hint]="'courseRoadmaps.multiple.hint' | t"
+        [disabled]="readOnly() || saving()"
+        [(checked)]="allowMultiple"
+        (checkedChange)="toggleMultiple($event)"
+      />
+    } @else if (settings.error()) {
+      <generic-callout tone="danger" [title]="'courseRoadmaps.multiple.errorTitle' | t">
+        <p>{{ 'courseRoadmaps.multiple.errorBody' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="settings.reload()">
+          {{ 'courseRoadmaps.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <generic-skeleton class="settings-skeleton" variant="text" [lines]="1" aria-hidden="true" />
+    }
+  </div>
+
+  @if (list.hasValue() && roadmaps().length > 0) {
+    <div class="toolbar">
+      @if (canCreate()) {
+        <generic-button
+          variant="secondary"
+          ariaControls="create-panel"
+          [ariaExpanded]="createOpen()"
+          (click)="createOpen() ? closeCreate() : openCreate()"
+        >
+          {{ 'courseRoadmaps.actions.create' | t }}
+        </generic-button>
+      } @else if (!readOnly()) {
+        <p class="toolbar-hint">{{ 'courseRoadmaps.multiple.needed' | t }}</p>
+      }
+      <generic-view-toggle
+        class="view-toggle"
+        [(mode)]="viewMode"
+        [groupLabel]="'courseRoadmaps.view.group' | t"
+        [cardsLabel]="'courseRoadmaps.view.cards' | t"
+        [cardsTitle]="'courseRoadmaps.view.cardsTitle' | t"
+        [listLabel]="'courseRoadmaps.view.list' | t"
+        [listTitle]="'courseRoadmaps.view.listTitle' | t"
+      />
+    </div>
+  }
+
+  @if (createOpen()) {
+    <form
+      id="create-panel"
+      class="create-panel"
+      [attr.aria-label]="'courseRoadmaps.create.title' | t"
+      (submit)="submitCreate($event)"
+    >
+      <generic-input
+        #createInput
+        class="create-name"
+        autocomplete="off"
+        [required]="true"
+        [label]="'courseRoadmaps.fields.name' | t"
+        [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
+        [maxlength]="nameMaxLength"
+        [error]="createError()"
+        [(value)]="createName"
+      />
+      <div class="form-actions">
+        <generic-button type="submit" variant="primary" [disabled]="saving()">
+          {{ (saving() ? 'courseRoadmaps.create.saving' : 'courseRoadmaps.create.submit') | t }}
+        </generic-button>
+        <generic-button variant="ghost" (click)="closeCreate()">
+          {{ 'courseRoadmaps.cancel' | t }}
+        </generic-button>
+      </div>
+    </form>
+  }
+
+  <div class="list" [attr.aria-busy]="list.isLoading()">
+    @if (list.hasValue()) {
+      @if (roadmaps().length === 0) {
+        <generic-empty-state
+          [title]="'courseRoadmaps.empty.title' | t"
+          [description]="
+            (readOnly() ? 'courseRoadmaps.empty.readOnly' : 'courseRoadmaps.empty.body') | t
+          "
+        >
+          @if (canCreate() && !createOpen()) {
+            <!-- ui-review: one primary per zone; this one only shows while the create panel and the drawer are closed. -->
+            <generic-button action variant="primary" (click)="openCreate()">
+              {{ 'courseRoadmaps.actions.createFirst' | t }}
+            </generic-button>
+          }
+        </generic-empty-state>
+      } @else {
+        <app-course-roadmaps-list
+          [roadmaps]="roadmaps()"
+          [courseId]="courseId()"
+          [viewMode]="viewMode()"
+          [readOnly]="readOnly()"
+          (edit)="openEdit($event)"
+          (makePrimary)="makePrimary($event)"
+          (archive)="askArchive($event)"
+        />
+      }
+    } @else if (list.error()) {
+      <generic-empty-state
+        [title]="'courseRoadmaps.loadError.title' | t"
+        [description]="listErrorKey() | t"
+      >
+        <generic-button action variant="secondary" (click)="list.reload()">
+          {{ 'courseRoadmaps.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else {
+      <p class="visually-hidden" role="status">{{ 'courseRoadmaps.loading' | t }}</p>
+      <div class="list-skeleton" aria-hidden="true">
+        <generic-skeleton variant="text" [lines]="3" />
+      </div>
+    }
+  </div>
+</section>
+
+<generic-drawer
+  side="right"
+  [(open)]="editOpen"
+  [title]="'courseRoadmaps.edit.title' | t"
+  [subtitle]="editing()?.name ?? ''"
+  [closeLabel]="'courseRoadmaps.close' | t"
+>
+  @if (editOpen()) {
+    <form class="edit-form" (submit)="submitEdit($event)">
+      <generic-input
+        autocomplete="off"
+        [required]="true"
+        [label]="'courseRoadmaps.fields.name' | t"
+        [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
+        [maxlength]="nameMaxLength"
+        [error]="editError()"
+        [(value)]="editName"
+      />
+      <generic-radio-group
+        name="progress-scope"
+        [label]="'courseRoadmaps.fields.scope' | t"
+        [options]="scopeOptions()"
+        [(value)]="editScope"
+      />
+      <p class="scope-note">{{ 'courseRoadmaps.fields.scopeNote' | t }}</p>
+      <div class="form-actions">
+        <generic-button type="submit" variant="primary" [disabled]="saving()">
+          {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}
+        </generic-button>
+        <generic-button variant="ghost" (click)="closeEdit()">
+          {{ 'courseRoadmaps.cancel' | t }}
+        </generic-button>
+      </div>
+    </form>
+  }
+</generic-drawer>
+
+<generic-modal
+  size="sm"
+  [(open)]="archiveOpen"
+  [title]="'courseRoadmaps.archive.title' | t: { name: archiving()?.name ?? '' }"
+  [closeLabel]="'courseRoadmaps.close' | t"
+>
+  <p class="archive-body">{{ 'courseRoadmaps.archive.body' | t }}</p>
+  <p class="archive-body archive-warning">{{ 'courseRoadmaps.archive.noUndo' | t }}</p>
+  <div footer class="form-actions">
+    <button
+      genericButton
+      type="button"
+      variant="secondary"
+      cdkFocusInitial
+      (click)="cancelArchive()"
+    >
+      {{ 'courseRoadmaps.cancel' | t }}
+    </button>
+    <generic-button variant="danger" [disabled]="saving()" (click)="confirmArchive()">
+      {{ (saving() ? 'courseRoadmaps.archive.saving' : 'courseRoadmaps.archive.confirm') | t }}
+    </generic-button>
+  </div>
+</generic-modal>

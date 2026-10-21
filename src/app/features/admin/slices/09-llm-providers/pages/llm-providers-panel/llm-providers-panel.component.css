@@ -105,14 +105,41 @@
   list-style: none;
 }
 
-/* Cards: as many columns as fit, so the page needs less scrolling. */
+/* Each cell lets its card fill it, so a card is never shorter than the cell the grid gave it. */
+.list > li {
+  display: grid;
+  min-width: 0;
+}
+
+/*
+ * Cards: as many columns as fit, so the page needs less scrolling, and every row as tall as the
+ * tallest card so they all have the same size, with or without the "Usado por" disclosure. A
+ * column never gets narrower than 30rem: below that the "Usado por" block, which shares the card
+ * width with the key, is too tight and long model ids break in the middle of the word.
+ */
 .list.cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-3);
 }
 
+/*
+ * Narrower than two columns of cards (2 x 30rem plus the page margins): one card per row, each as
+ * tall as its own content, so opening a disclosure does not stretch every card on the screen.
+ */
+@media (width < 70rem) {
+  .list.cards {
+    grid-auto-rows: auto;
+  }
+}
+
+/*
+ * A plain block on purpose: the pager measures its own box to choose its layout (it is a size
+ * container, `container-type: inline-size`), and a flex or grid parent that shrinks it to its
+ * content makes it stack the page numbers vertically. The kit already centres the numbers inside
+ * it.
+ */
 .pagination {
-  display: flex;
-  justify-content: center;
+  display: block;
   padding-block: var(--space-4);
 }

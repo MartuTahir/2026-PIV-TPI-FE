@@ -41,10 +41,15 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
+import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { resolveMockPort } from './mock-port.mjs';
+import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
-const PORT = 8001;
+// MOCK_SERVER_PORT (launch preview) or MOCK_AUTH_PORT (authoring preview) let a second mock run
+// beside the default one; see mock-port.mjs. 8001 when neither is set.
+const PORT = resolveMockPort();
 const SESSION_COOKIE = 'tpi_session';
 const BYPASS_2FA_CODE = '000000';
 const SESSION_TTL_SECONDS = 60 * 60;
@@ -139,7 +144,7 @@ const deepKeys = (value, rename) =>
 // keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
 // so this middleware must not rename them in either direction.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-drafts|calibration-verification-policy)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
@@ -147,6 +152,9 @@ app.use((req, res, next) => {
   res.json = body => json(deepKeys(body, toCamel));
   next();
 });
+
+// Trusted devices (US 9766): hooks used by the login and the code check below.
+const trustedDevices = registerTrustedDevicesMock(app, { requireSession, sendProblem });
 
 // --- Auth: login -> 2FA -> session -------------------------------------
 
@@ -159,14 +167,24 @@ app.post('/api/users/public/auth/login', (req, res) => {
     return;
   }
 
+  // A trusted-device cookie skips the code, unless a step-up flow forces it.
+  if (req.body?.force_challenge !== true && trustedDevices.tryConsume(req, res, user)) {
+    issueSession(res, user.id);
+    res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: true });
+    return;
+  }
+
   const challengeId = randomUUID();
   const code = String(Math.floor(100000 + Math.random() * 900000));
   challenges.set(challengeId, { userId: user.id, code });
 
   console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
-  res
-    .status(200)
-    .json({ challengeId, challenge_id: challengeId, message: 'Te enviamos un código por email.' });
+  res.status(200).json({
+    challengeId,
+    challenge_id: challengeId,
+    message: 'Te enviamos un código por email.',
+    remember_device_allowed: trustedDevices.rememberAllowed(),
+  });
 });
 
 app.post('/api/users/public/auth/2fa/verify', (req, res) => {
@@ -181,7 +199,9 @@ app.post('/api/users/public/auth/2fa/verify', (req, res) => {
 
   challenges.delete(challenge_id);
   issueSession(res, challenge.userId);
-  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
+  const user = db.users.find(u => u.id === challenge.userId);
+  const remembered = req.body?.remember_device === true && trustedDevices.register(req, res, user);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
 });
 
 app.post('/api/users/public/auth/refresh', (req, res) => {
@@ -715,6 +735,10 @@ await loadDb();
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+// Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
+if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
+  registerPracticalAuthoringMock(app, { requireSession });
+}
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

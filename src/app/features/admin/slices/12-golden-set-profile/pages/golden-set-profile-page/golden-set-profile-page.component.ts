@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericPageLoading,
@@ -32,6 +33,7 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericPageLoading,

@@ -16,16 +16,13 @@ import {
   GenericButtonStyle,
   GenericCoinDelta,
   GenericEmptyState,
-  GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
-  GenericSegmented,
   GenericSkeleton,
   GenericSpinner,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericSegmentedOption } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -55,13 +52,18 @@ import {
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
-import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  CourseSwitcherComponent,
+  SwitchableCourse,
+} from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
@@ -90,6 +92,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 @Component({
   selector: 'app-accounting-page',
   imports: [
+    BackLinkComponent,
     TPipe,
     NgTemplateOutlet,
     RouterLink,
@@ -97,16 +100,14 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericButtonStyle,
     GenericCoinDelta,
     GenericEmptyState,
-    GenericIcon,
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    GenericSegmented,
+    CourseSwitcherComponent,
     GenericSkeleton,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
-    EconomyBreadcrumbComponent,
     EconomyInventoryComponent,
     EconomyNavComponent,
     EconomyStatsComponent,
@@ -174,6 +175,12 @@ export class AccountingPageComponent {
         return { label: this.label('accounting.page.wallet'), href: '/accounting' };
     }
   });
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const course = this.selected()?.courseName;
+      return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
+    });
+  }
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
   protected readonly rangeFrom = signal('');
@@ -228,8 +235,9 @@ export class AccountingPageComponent {
     computation: ({ resource }) => resource,
   });
 
-  protected readonly courseOptions = computed<GenericSegmentedOption[]>(() =>
-    this.data.courses().map(c => ({ value: c.courseId, label: c.courseName })),
+  /** Courses of the picker, in the shape the shared course switcher takes. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
+    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
   );
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */

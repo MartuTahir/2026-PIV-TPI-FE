@@ -10,9 +10,10 @@ import { expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryItem, TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedCompositionGuard } from '../../data-access/unsaved-composition.guard';
+import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
@@ -21,6 +22,8 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
+/** HU111: the course the challenge is opened from, where new questions of the bank land. */
+const courseCohortId = '22222222-2222-4222-8222-222222222222';
 const otherChallengeId = '22222222-2222-4222-8222-222222222222';
 const bankEndpoint = '/api/theoretical-challenge/items';
 const firstQuestion: TheoryItemSummary = {
@@ -77,6 +80,7 @@ describe('ComposeQuizPageComponent', () => {
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
+  let fetchAll: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -86,6 +90,7 @@ describe('ComposeQuizPageComponent', () => {
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
+    fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -96,11 +101,17 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
-        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
+        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem, fetchAll } },
+        {
+          provide: ItemCategoryService,
+          useValue: { categories: { value: (): never[] => [], hasValue: (): boolean => true } },
+        },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
+    // The roadmap of a course opens the composer with the course in the query (HU111).
+    await router.navigateByUrl(`/challenges/theoretical/quizzes?courseCohortId=${courseCohortId}`);
     fixture = TestBed.createComponent(ComposeQuizPageComponent);
     page = fixture.componentInstance;
     element = fixture.nativeElement as HTMLElement;
@@ -212,6 +223,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -533,6 +545,67 @@ describe('ComposeQuizPageComponent', () => {
       expect(createItem).not.toHaveBeenCalled();
     });
 
+    it('edits the question in a right drawer, not in a modal over the quiz', async () => {
+      await start();
+      page.bankOpen.set(false);
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      expect(element.querySelector('generic-drawer.editor-drawer [role="dialog"]')).not.toBeNull();
+      expect(element.querySelector('generic-modal')).toBeNull();
+    });
+
+    it('closes an untouched editor at once', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm();
+
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      expect(page.editor()).toBeNull();
+      expect(element.querySelector('[role="alertdialog"]')).toBeNull();
+    });
+
+    it('asks before dropping unsaved edits, and keeps them when the professor stays', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('¿Qué palabra clave declara una constante?');
+
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(false);
+      expect(element.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        '¿Descartar los cambios de la pregunta?',
+      );
+
+      page.keepEditing();
+      fixture.detectChanges();
+
+      expect(page.editorOpen()).toBe(true);
+      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
+    });
+
+    it('drops the edits once the professor confirms the discard', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('Borrador');
+      page.requestCloseEditor();
+      fixture.detectChanges();
+
+      page.discardEditor();
+      fixture.detectChanges();
+
+      expect(page.editor()).toBeNull();
+      expect(page.editorDiscardPending()).toBe(false);
+      expect(page.selected()).toEqual([]);
+    });
+
     it('asks for the type of a new question before showing its fields', async () => {
       await start();
 
@@ -723,6 +796,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -744,6 +818,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -776,6 +851,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
       expect(reload).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
@@ -791,6 +867,7 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'OPEN_ANSWER', statement: 'HTTP no guarda estado.' }),
+        courseCohortId,
       );
       expect(compose).toHaveBeenCalledWith(
         challengeId,
@@ -802,7 +879,23 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
+    });
+
+    it('HU111 - opened without a course, it creates no question and says why', async () => {
+      await router.navigateByUrl('/challenges/theoretical/quizzes');
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      await start();
+      page.addItem(firstQuestion);
+      createOpenAnswer('HTTP no guarda estado.');
+
+      page.save();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toContain('abrí el desafío desde su curso');
     });
 
     it('keeps a question the bank rejected, opens it, and never creates the saved ones twice', async () => {
@@ -846,6 +939,7 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FREE',
         'WALKWAY',
+        false,
       );
     });
 
@@ -943,12 +1037,7 @@ describe('ComposeQuizPageComponent', () => {
       const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       const leaveTo = (url: string): unknown =>
         TestBed.runInInjectionContext(() =>
-          unsavedCompositionGuard(
-            page,
-            null as never,
-            null as never,
-            { url } as RouterStateSnapshot,
-          ),
+          unsavedChangesGuard(page, null as never, null as never, { url } as RouterStateSnapshot),
         );
 
       expect(leaveTo('/dashboard')).toBe(true);
@@ -1000,6 +1089,28 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.openDetails().size).toBe(0);
       expect(page.bankOpen()).toBe(false);
     });
+
+    it('HU110 - cancels a bulk category fetch in flight so its questions never land on the next challenge', async () => {
+      const pendingFetchAll = new Subject<TheoryItemSummary[]>();
+      fetchAll.mockReturnValue(pendingFetchAll);
+      await start();
+      page.onCategoryChange('7');
+      TestBed.tick();
+      flushBank([firstQuestion]);
+
+      page.addAllOfFilter();
+      expect(page.addingAll()).toBe(true);
+      expect(pendingFetchAll.observed).toBe(true);
+
+      fixture.componentRef.setInput('challengeId', otherChallengeId);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(pendingFetchAll.observed).toBe(false);
+      expect(page.addingAll()).toBe(false);
+      pendingFetchAll.next([firstQuestion]);
+      expect(page.selected()).toEqual([]);
+    });
   });
 
   describe('navigation (HU74)', () => {
@@ -1017,7 +1128,46 @@ describe('ComposeQuizPageComponent', () => {
         'CLASSIC',
         'FORWARD_ONLY',
         'WALKWAY',
+        false,
       );
+    });
+  });
+
+  describe('random question order (HU100)', () => {
+    it('composes with the random order when the professor turns it on (CA1)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+
+      page.onRandomOrderChange(true);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+      );
+    });
+
+    it('turns the random order on from the switch in the footer', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      const toggle = element.querySelector<HTMLInputElement>(
+        'app-quiz-score-footer generic-switch input[role="switch"]',
+      );
+      expect(toggle?.checked).toBe(false);
+      toggle?.click();
+      fixture.detectChanges();
+
+      expect(page.randomOrder()).toBe(true);
+      const field = element.querySelector('app-quiz-score-footer .random-order-field');
+      expect(field?.textContent).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
     });
   });
 });

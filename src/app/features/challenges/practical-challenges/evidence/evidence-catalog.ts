@@ -89,6 +89,27 @@ export function evidenceEventSummary(i18n: I18nPort, item: TimelineItem): string
   return evidenceValueText(i18n, 'source', item.source);
 }
 
+/**
+ * The detail code of a preview, localized: a file operation or a run kind. An unknown
+ * code renders verbatim, like every other unknown code of the catalog.
+ */
+const PREVIEW_DETAIL_KEYS: Readonly<Record<string, string>> = {
+  CREATE: 'values.op.create',
+  MODIFY: 'values.op.modify',
+  DELETE: 'values.op.delete',
+  RENAME: 'values.op.rename',
+  BUILD: 'values.runKind.build',
+  RUN: 'values.runKind.run',
+  TEST: 'values.runKind.test',
+};
+
+export function evidencePreviewDetailText(i18n: I18nPort, code: string): string {
+  i18n.lang();
+  const suffix = Object.hasOwn(PREVIEW_DETAIL_KEYS, code) ? PREVIEW_DETAIL_KEYS[code] : undefined;
+  const key = suffix === undefined ? '' : `evidencePanel.detail.${suffix}`;
+  return key !== '' && i18n.has(key) ? i18n.t(key) : code;
+}
+
 const VALUE_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   source: {
     APP: 'app',

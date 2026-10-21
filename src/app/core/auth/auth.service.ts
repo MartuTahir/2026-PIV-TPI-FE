@@ -1,5 +1,5 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 
 import {
   catchError,
@@ -23,8 +23,9 @@ import {
   AlternateCodeRequest,
   AlternateCodeResponse,
   GestorRegistrationRequest,
-  LoginChallengeResponse,
+  isLoginChallenge,
   LoginRequest,
+  LoginResponse,
   MeResponse,
   OnboardingRequest,
   PasswordChangeRequest,
@@ -41,6 +42,8 @@ import {
 import { ApiError } from '../models/problem-details.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { AppearanceService } from '@2026-p4-fe/ui';
+
+import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 
 interface CurrentUser {
   id: string;
@@ -64,6 +67,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly appearanceService = inject(AppearanceService);
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -73,8 +77,24 @@ export class AuthService {
   private refreshInFlight$: Observable<SessionResponse> | null = null;
   private silentRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-  login(body: LoginRequest): Observable<LoginChallengeResponse> {
-    return this.http.post<LoginChallengeResponse>(API.login, body);
+  constructor() {
+    // Follows the session subject, including a logout broadcast from another tab, so no
+    // student-scoped hand-over state survives an auth boundary.
+    effect(() => this.launchHandoff.bindSession(this.tokenStore.userId()));
+  }
+
+  /**
+   * Password step. Answers with a second-factor challenge, or with a session when a trusted-device
+   * cookie skipped it; in that case the claims are loaded like after a verified code.
+   */
+  login(body: LoginRequest): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(API.login, body)
+      .pipe(
+        switchMap(response =>
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+        ),
+      );
   }
 
   /**
@@ -174,6 +194,7 @@ export class AuthService {
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    this.launchHandoff.bindSession(null);
     clearDevGatewayIdentity();
   }
 
@@ -311,6 +332,7 @@ export class AuthService {
       legajo: me.legajo ?? null,
       avatarUrl: me.avatarUrl ?? null,
     });
+    this.launchHandoff.bindSession(me.id);
     this.applyRoleAppearance(me.role);
   }
 

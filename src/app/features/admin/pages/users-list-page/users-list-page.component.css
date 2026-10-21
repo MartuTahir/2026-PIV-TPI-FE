@@ -97,43 +97,18 @@ tbody tr.is-editing {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
 }
 
-/* Rows have a fixed height and the card always holds a full page (header + 8 rows), so the
+/* Rows have a fixed height and the card always holds a full page (header + 10 rows), so the
    pagination below never moves up on a short last page or a narrow filter. */
 .table-card {
   --row-height: 3.5rem;
 
   flex: 1 1 0;
   min-width: 0;
-  min-height: calc(9 * var(--row-height) + 0.5rem);
+  min-height: calc(11 * var(--row-height) + 0.5rem);
 }
 
 .table-card tr {
   height: var(--row-height);
-}
-
-/* Summary left, page numbers centred in the remaining width. */
-.pager-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
-}
-
-.pager-summary {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-  font-variant-numeric: tabular-nums;
-}
-
-.pager-summary b {
-  color: var(--tpi-text, #1a1a2e);
-}
-
-.pager {
-  grid-column: 2;
-  justify-self: center;
-  display: block;
 }
 
 /* The results just flow: list first, pagination right below it. */
@@ -215,28 +190,6 @@ tbody tr.is-editing {
   color: var(--tpi-text-secondary, #666);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-@media (width < 640px) {
-  .pager-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .pager-summary {
-    font-size: 0.75rem;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .pager {
-    flex-shrink: 0;
-  }
 }
 
 .visually-hidden {

@@ -95,6 +95,74 @@
   min-width: 0;
 }
 
+.organization-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  max-width: 40rem;
+}
+
+.domains-wrapper {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 40rem;
+}
+
+.domain-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.domain-badge-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.domain-text {
+  margin-inline-end: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.domain-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
+.domain-remove-btn:hover,
+.domain-remove-btn:focus-visible {
+  opacity: 1;
+}
+
+.add-domain-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.add-domain-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.add-domain-btn {
+  margin-top: var(--space-6);
+}
+
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
@@ -119,6 +187,19 @@
 
 .group generic-callout {
   max-width: 40rem;
+}
+
+/* The switch with what it does and who changed it last, read as one field. */
+.switch-field {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+}
+
+.switch-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 /* The actions close the preview: what is pending first, then the buttons that act on it. */

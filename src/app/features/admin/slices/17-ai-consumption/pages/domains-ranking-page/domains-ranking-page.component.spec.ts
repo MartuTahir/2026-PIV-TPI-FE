@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
-import { DomainsConsumption } from '../../data-access/ai-consumption.models';
+import { AI_DOMAINS, DomainsConsumption } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { DomainsRankingPageComponent } from './domains-ranking-page.component';
 
@@ -158,6 +158,50 @@ describe('DomainsRankingPageComponent', () => {
     toInput.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
     expect(router.url).toContain('to=2026-10-15');
+  });
+
+  it('lists the ten domains: the ones with usage first, the rest in zero', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+
+    const domains = component.items().map(item => item.domain);
+    expect(domains.length).toBe(AI_DOMAINS.length);
+    expect(domains.slice(0, 2)).toEqual(['tutor', 'evaluator']);
+    expect(new Set(domains)).toEqual(new Set(AI_DOMAINS));
+    expect(
+      component
+        .items()
+        .slice(2)
+        .every(item => item.calls === 0),
+    ).toBe(true);
+    expect(component.usedItems().length).toBe(2);
+  });
+
+  it('renders a row for every domain, including the ones without calls', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
+
+    const text = harness.routeNativeElement!.textContent;
+    expect(text).toContain('RAG');
+    expect(text).toContain('Moderador');
+    expect(text).toContain('Plataforma');
+    expect(text).toContain('Sin dominio informado');
+  });
+
+  it('keeps the empty state when no domain had calls, instead of ten rows in zero', async () => {
+    currentResponse = { ...MOCK_DOMAINS_DATA, items: [] };
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.usedItems().length).toBe(0);
+    expect(harness.routeNativeElement!.textContent).toContain('No hay consumo registrado');
+    expect(harness.routeNativeElement!.textContent).not.toContain('Moderador');
   });
 
   it('renders empty state when there are no domain items', async () => {

@@ -216,19 +216,11 @@
       </div>
 
       @if (showPager()) {
+        <!-- Full width on purpose: the kit lays the summary left and the page numbers centred in
+             one row, and stacks them only when its own box is narrow. -->
         <div class="pager-row">
-          <p class="pager-summary">
-            Mostrando
-            <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
-            de
-            <b>{{ filtered().length }}</b>
-            usuarios
-          </p>
-          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
           <generic-pagination
-            class="pager"
             noun="usuarios"
-            summaryText=" "
             [page]="visiblePageIndex()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"

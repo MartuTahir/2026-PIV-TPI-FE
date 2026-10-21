@@ -1,17 +1,5 @@
 <header class="cohort-header" role="banner">
   <div class="top-nav-bar">
-    <generic-button
-      variant="ghost"
-      size="sm"
-      [attr.aria-label]="'courses.header.backAria' | t"
-      (click)="onBack()"
-    >
-      <span class="back-button-content">
-        <span aria-hidden="true">←</span>
-        <span>{{ 'courses.layout.backToCourses' | t }}</span>
-      </span>
-    </generic-button>
-
     @if (showAdminMenu()) {
       <generic-dropdown
         [label]="'courses.header.adminMenu' | t"
@@ -29,6 +17,7 @@
           <span class="color-mark" [style.background]="settings().color" aria-hidden="true"></span>
         }
         <h1 class="course-title">{{ displayName() }}</h1>
+        <app-help-hint [topic]="help.cohortStatus" />
       </div>
 
       <div class="badges-row" role="group" [attr.aria-label]="'courses.header.badgesAria' | t">

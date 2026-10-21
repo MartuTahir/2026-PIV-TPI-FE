@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MeResponse, Role, SessionClaims } from '../models/auth.model';
 
@@ -15,6 +15,7 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
     newerTermsAvailable: me.newerTermsAvailable ?? false,
     termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
+    gitLinkRequired: me.gitLinkRequired ?? true,
   };
 }
 
@@ -57,6 +58,7 @@ export class TokenStoreService {
   readonly accountStatus = computed(() => this._claims()?.est ?? null);
   readonly mustChangePassword = computed(() => this._claims()?.pwd ?? false);
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
+  readonly gitLinkRequired = computed(() => this._claims()?.gitLinkRequired ?? true);
   readonly userId = computed(() => this._claims()?.sub ?? null);
   readonly termsReacceptanceRequired = computed(
     () => this._claims()?.termsReacceptanceRequired ?? false,
@@ -75,6 +77,9 @@ export class TokenStoreService {
     this.channel?.addEventListener('message', (event: MessageEvent) => {
       if (event.data === SESSION_CLEARED) this.clearRemote();
     });
+    // The root injector lives as long as the tab, so this only matters for injectors that are
+    // destroyed (TestBed): a leaked channel keeps receiving the logouts of unrelated instances.
+    inject(DestroyRef).onDestroy(() => this.channel?.close());
   }
 
   /** Single place where role arithmetic happens — see PermissionsService. */

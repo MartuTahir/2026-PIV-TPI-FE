@@ -23,12 +23,12 @@
   border: 0;
 }
 
-/* The loading skeleton takes the same full-page height as the loaded table (header + 8 rows,
+/* The loading skeleton takes the same full-page height as the loaded table (header + 10 rows,
    see AdminAuditTableComponent), so nothing jumps when the records arrive. */
 .table-card {
   --audit-row-height: 2.75rem;
 
-  min-height: calc(9 * var(--audit-row-height) + 2px);
+  min-height: calc(11 * var(--audit-row-height) + 2px);
 }
 
 .table-card tr {
@@ -43,4 +43,10 @@
   margin: 0.25rem 0 0.75rem;
   color: var(--tpi-text-secondary, #94a3b8);
   font-size: 0.875rem;
+}
+
+/* A plain block: the pager measures its own box to choose its layout, and a grid or flex parent
+   that shrinks it to its content makes it stack the page numbers vertically. */
+.pager-row {
+  display: block;
 }

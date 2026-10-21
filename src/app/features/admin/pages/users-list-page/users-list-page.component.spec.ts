@@ -105,9 +105,9 @@ describe('UsersListPageComponent', () => {
     expect(host().querySelector('.toolbar-new')).not.toBeNull();
   });
 
-  it('renders one page of 8 rows out of 25 users', async () => {
+  it('renders one page of 10 rows out of 25 users', async () => {
     await load(buildUsers(25));
-    expect(rows().length).toBe(8);
+    expect(rows().length).toBe(10);
     expect(host().textContent).toContain('25 usuarios');
   });
 
@@ -125,8 +125,8 @@ describe('UsersListPageComponent', () => {
     expect(rows().length).toBe(5);
     fixture.componentRef.setInput('role', 'ADMIN,STUDENT');
     await fixture.whenStable();
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
   it('sizes the filter controls and buttons alike: kit fields and md buttons', async () => {
@@ -152,8 +152,8 @@ describe('UsersListPageComponent', () => {
     fixture.componentRef.setInput('role', 'FOO,ADMIN');
     await fixture.whenStable();
     expect(rows().length).toBe(5);
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–5 de 5 usuarios');
+    // Five results fit in one page, so there is nothing to paginate.
+    expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
   it('ignores unknown status values from the URL', async () => {
@@ -194,16 +194,16 @@ describe('UsersListPageComponent', () => {
 
   it('says which rows are on screen, left of the page numbers', async () => {
     await load(buildUsers(25));
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
-  it('does not offer a page size selector: the row count is fixed at 8', async () => {
+  it('does not offer a page size selector: the row count is fixed at 10', async () => {
     await load(buildUsers(25));
     expect(host().querySelector('.page-size')).toBeNull();
-    expect(rows().length).toBe(8);
-    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+    expect(rows().length).toBe(10);
+    const summary = host().querySelector('.tpi-pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
   });
 
   it('names the actions button of each row after its user', async () => {
@@ -413,13 +413,13 @@ describe('UsersListPageComponent', () => {
       fixture.componentRef.setInput('page', '2');
       await fixture.whenStable();
       vi.useFakeTimers();
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
 
       // WHEN: the ADMIN types a query broad enough to fill page one
       type('Nombre1');
 
       // THEN: the page resets locally before the debounce, so page one is shown at once
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
       expect(firstCells()[0]).toContain('Nombre19');
     });
 
@@ -433,7 +433,7 @@ describe('UsersListPageComponent', () => {
 
       expect(routerNavigateSpy).toHaveBeenCalledTimes(1);
       expect(routerNavigateSpy.mock.calls[0][1]?.queryParams).toEqual({ q: null, page: null });
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
     });
 
     it('drops the pending search when the ADMIN clears the filters before the debounce', async () => {
@@ -455,7 +455,7 @@ describe('UsersListPageComponent', () => {
         page: null,
       });
       expect(searchInput().value).toBe('');
-      expect(pageRows()).toBe(8);
+      expect(pageRows()).toBe(10);
     });
 
     it('does not navigate when the typed query is unchanged', async () => {

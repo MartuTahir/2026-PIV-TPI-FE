@@ -13,14 +13,14 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericCodeBlock,
-  GenericModal,
+  GenericDrawer,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../core/i18n';
+
 import {
   RUBRIC_COMMON_STYLE_CHECKS,
-  RUBRIC_OPTIONAL_STYLE_CHECKS,
   RUBRIC_STYLE_CHECKS,
   RubricStyleCheck,
 } from '../../data-access/rubric-authoring.models';
@@ -32,13 +32,8 @@ interface StyleGroup {
   readonly checks: readonly RubricStyleCheck[];
 }
 
-const GROUPS: readonly StyleGroup[] = [
-  { id: 'common', checks: RUBRIC_COMMON_STYLE_CHECKS },
-  { id: 'optional', checks: RUBRIC_OPTIONAL_STYLE_CHECKS },
-];
-
 /**
- * Popup that explains what the Style dimension evaluates and lets the professor
+ * Right drawer that explains what the Style dimension evaluates and lets the professor
  * choose which criteria apply. The criteria come in two groups (the usual ones
  * and the optional ones) with a checkbox each. The title, description, points
  * and the bad and good example of every criterion are read from the dictionary
@@ -49,9 +44,8 @@ const GROUPS: readonly StyleGroup[] = [
  * shows what the scheme uses. While the Style dimension weighs something at
  * least one criterion is required.
  *
- * Presentational: it holds no state of the rubric. A modal is justified because
- * it is a focused explanation with a decision, opened on demand from a dense
- * screen.
+ * Presentational: it holds no state of the rubric. It is a configuration form, so it opens as a
+ * drawer (overlays rule: forms go to a page or a drawer) and keeps the rubric in sight.
  */
 @Component({
   selector: 'app-rubric-style-dialog',
@@ -60,7 +54,7 @@ const GROUPS: readonly StyleGroup[] = [
     GenericCallout,
     GenericCheckbox,
     GenericCodeBlock,
-    GenericModal,
+    GenericDrawer,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -83,7 +77,12 @@ export class RubricStyleDialogComponent {
   /** The popup has to close (Apply, Cancel, Escape or the close button). */
   readonly closed = output<void>();
 
-  readonly groups = GROUPS;
+  readonly available = input<readonly RubricStyleCheck[]>(RUBRIC_STYLE_CHECKS);
+  readonly defaults = input<readonly RubricStyleCheck[]>(RUBRIC_COMMON_STYLE_CHECKS);
+  readonly groups = computed<readonly StyleGroup[]>(() => [
+    { id: 'common', checks: this.available().filter(check => this.defaults().includes(check)) },
+    { id: 'optional', checks: this.available().filter(check => !this.defaults().includes(check)) },
+  ]);
 
   /**
    * The choice being edited. It starts over from the page every time the popup opens, not when
@@ -114,7 +113,7 @@ export class RubricStyleDialogComponent {
       const active = new Set(current);
       if (enabled) active.add(check);
       else active.delete(check);
-      return RUBRIC_STYLE_CHECKS.filter(item => active.has(item));
+      return this.available().filter(item => active.has(item));
     });
   }
 

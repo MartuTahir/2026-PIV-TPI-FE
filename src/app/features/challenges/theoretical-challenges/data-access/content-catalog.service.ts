@@ -59,6 +59,7 @@ export class ContentCatalogService {
    * @param presentationMode how the student sees it (HU74)
    * @param navigation whether the student can go back to answered questions (HU74)
    * @param levelKind the shape of the arcade level (HU74)
+   * @param shuffleQuestions whether each attempt draws its own question order (HU100)
    * @returns the created content
    */
   compose(
@@ -67,6 +68,7 @@ export class ContentCatalogService {
     presentationMode: PresentationMode = 'CLASSIC',
     navigation: NavigationMode = 'FREE',
     levelKind: LevelKind = 'WALKWAY',
+    shuffleQuestions = false,
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
       challengeId,
@@ -74,6 +76,7 @@ export class ContentCatalogService {
       presentationMode,
       navigation,
       levelKind,
+      shuffleQuestions,
     };
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request);
   }

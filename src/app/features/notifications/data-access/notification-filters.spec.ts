@@ -2,6 +2,7 @@ import type { UserNotification } from './models/notification.model';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   acceptsLiveNotification,
+  activeFilterCount,
   filtersFromQuery,
   filtersToQuery,
   hasActiveFilters,
@@ -98,6 +99,22 @@ describe('filters in the URL', () => {
     expect(
       Object.values(filtersToQuery(EMPTY_NOTIFICATION_FILTERS, 0)).every(value => value === null),
     ).toBe(true);
+  });
+
+  it('counts each kind of filter once, whatever the number of categories', () => {
+    expect(activeFilterCount(EMPTY_NOTIFICATION_FILTERS)).toBe(0);
+    expect(
+      activeFilterCount({
+        categories: ['CHAT', 'MARKET'],
+        unreadOnly: true,
+        from: '2026-10-01',
+        to: null,
+        q: '  ',
+      }),
+    ).toBe(3);
+    expect(activeFilterCount({ ...EMPTY_NOTIFICATION_FILTERS, to: '2026-10-02', q: 'hola' })).toBe(
+      2,
+    );
   });
 
   it('ignores malformed dates and pages', () => {

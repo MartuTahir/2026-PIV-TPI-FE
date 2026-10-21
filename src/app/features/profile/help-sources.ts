@@ -22,4 +22,5 @@ export const PROFILE_HELP_SOURCES: Readonly<Record<keyof typeof PROFILE_HELP_TOP
     ],
     notifications: [OWNER],
     signOut: [OWNER],
+    trustedDevices: ['defined by Carignano Maximiliano (Users), 2026-10-19'],
   };

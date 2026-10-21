@@ -1,7 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -11,26 +15,22 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
   GenericPagination,
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
-  GenericTable,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -40,9 +40,11 @@ import { CourseGoalsManageService } from '../../data-access/course-goals-manage.
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
+import { GoalRowComponent } from '../../ui/goal-row/goal-row.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
 const PAGE_SIZE = 12;
+const CLOCK_TICK_MS = 30_000;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   'ALL',
@@ -62,20 +64,17 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   selector: 'app-course-goals-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
-    GenericModal,
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
-    GenericTable,
-    GenericTableCell,
     GenericViewToggle,
-    OverlayFocusDirective,
     CourseClosedNoticeComponent,
     GoalCardComponent,
+    GoalRowComponent,
     ManageForbiddenStateComponent,
     TPipe,
   ],
@@ -85,14 +84,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     } @else {
       <section class="goals-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToCatalog' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1>{{ 'marketplace.goals.manage.title' | t }}</h1>
@@ -123,6 +114,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
             (activeIdChange)="onStatusChange($event)"
           />
           <generic-view-toggle
+            class="view-toggle"
             [mode]="viewMode()"
             [groupLabel]="'marketplace.goals.manage.viewToggle.group' | t"
             [cardsLabel]="'marketplace.goals.manage.viewToggle.cards' | t"
@@ -188,8 +180,9 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                         [courseId]="courseId()"
                         [goal]="goal"
                         [readOnly]="readOnly()"
-                        [busy]="actionInFlight() === goal.goalId"
-                        (publish)="onPublishDraft($event)"
+                        [now]="now()"
+                        [busy]="actionInFlight() !== null"
+                        (publish)="openPublishModal($event)"
                         (cancelGoal)="openCancelModal($event)"
                         (discard)="openDiscardModal($event)"
                       />
@@ -197,70 +190,22 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   }
                 </ul>
               } @else {
-                <generic-table
-                  [caption]="'marketplace.goals.manage.title' | t"
-                  [columns]="tableColumns()"
-                  [rows]="tableRows()"
-                  [pageSize]="pageSize"
-                  [searchable]="false"
-                >
-                  <ng-template genericTableCell="actions" let-row>
-                    <div class="row-actions">
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [ariaLabel]="rowActionLabel('viewDetail', row)"
-                        (click)="goToDetail(rowGoalId(row))"
-                      >
-                        {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
-                      </generic-button>
-                      @if (!readOnly()) {
-                        @if (row['rawStatus'] === 'DRAFT') {
-                          <generic-button
-                            variant="primary"
-                            size="sm"
-                            [disabled]="actionInFlight() !== null"
-                            [ariaLabel]="rowActionLabel('publish', row)"
-                            (click)="onPublishDraft(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.publish' | t }}
-                          </generic-button>
-                        }
-                        @if (row['rawStatus'] === 'DRAFT' || row['rawStatus'] === 'OPEN') {
-                          <generic-button
-                            variant="secondary"
-                            size="sm"
-                            [ariaLabel]="rowActionLabel('edit', row)"
-                            (click)="goToEdit(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.edit' | t }}
-                          </generic-button>
-                        }
-                        @if (row['rawStatus'] === 'DRAFT') {
-                          <generic-button
-                            variant="danger"
-                            size="sm"
-                            [disabled]="actionInFlight() !== null"
-                            [ariaLabel]="rowActionLabel('discardDraft', row)"
-                            (click)="openDiscardModal(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
-                          </generic-button>
-                        } @else if (row['rawStatus'] === 'OPEN') {
-                          <generic-button
-                            variant="danger"
-                            size="sm"
-                            [disabled]="actionInFlight() !== null"
-                            [ariaLabel]="rowActionLabel('cancel', row)"
-                            (click)="openCancelModal(rowGoalId(row))"
-                          >
-                            {{ 'marketplace.goals.manage.actions.cancel' | t }}
-                          </generic-button>
-                        }
-                      }
-                    </div>
-                  </ng-template>
-                </generic-table>
+                <ul class="goals-list" [attr.aria-label]="'marketplace.goals.manage.title' | t">
+                  @for (goal of goals(); track goal.goalId) {
+                    <li>
+                      <app-goal-row
+                        [courseId]="courseId()"
+                        [goal]="goal"
+                        [readOnly]="readOnly()"
+                        [now]="now()"
+                        [busy]="actionInFlight() !== null"
+                        (publish)="openPublishModal($event)"
+                        (cancelGoal)="openCancelModal($event)"
+                        (discard)="openDiscardModal($event)"
+                      />
+                    </li>
+                  }
+                </ul>
               }
             </div>
 
@@ -287,57 +232,51 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
         </div>
       </section>
 
+      <generic-confirm-modal
+        [(open)]="publishModalOpen"
+        [title]="'marketplace.goals.manage.modals.publishTitle' | t"
+        [message]="'marketplace.goals.manage.modals.publishBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.publishConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.publishKeep' | t"
+        (confirmed)="confirmPublish()"
+        (cancelled)="dismissDialog()"
+      />
+
       <!-- Cancel Confirmation Modal (D11) -->
-      @if (cancelModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
-          (close)="closeModals()"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.cancelBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="closeModals()">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight() !== null"
-              (click)="confirmCancel()"
-            >
-              {{ 'marketplace.goals.manage.modals.cancelConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="cancelModalOpen"
+        [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
+        [message]="'marketplace.goals.manage.modals.cancelBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.cancelConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keepGoal' | t"
+        (confirmed)="confirmCancel()"
+        (cancelled)="dismissDialog()"
+      />
 
       <!-- Discard Draft Modal -->
-      @if (discardModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.discardTitle' | t"
-          (close)="closeModals()"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.discardBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="closeModals()">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight() !== null"
-              (click)="confirmDiscard()"
-            >
-              {{ 'marketplace.goals.manage.modals.discardConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="discardModalOpen"
+        [title]="'marketplace.goals.manage.modals.discardTitle' | t"
+        [message]="'marketplace.goals.manage.modals.discardBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.discardConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keepDraft' | t"
+        (confirmed)="confirmDiscard()"
+        (cancelled)="dismissDialog()"
+      />
     }
   `,
   styleUrl: './course-goals-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseGoalsManagePageComponent {
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  /** The control that opened the current dialog, to return focus to it if the action fails. */
+  private opener: HTMLElement | null = null;
+  /** The responses of a mutation may arrive after the user left the page: no focus work then. */
+  private destroyed = false;
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly router = inject(Router);
@@ -412,7 +351,19 @@ export class CourseGoalsManagePageComponent {
     this.goalsResource.error() ? 0 : (this.goalsResource.value()?.page.totalElements ?? 0),
   );
 
+  /**
+   * Clock the goal closing states are resolved against. It ticks so a goal whose deadline
+   * approaches or passes while the page is open is flagged without a reload.
+   */
+  readonly now = signal(new Date());
+
   constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      this.destroyed = true;
+    });
+
     // Any mutation, filter or course change can leave the requested page past the
     // end (e.g. cancelling the only OPEN goal of the last filtered page). The pager
     // is hidden on an empty page, so the list moves back to the last page that exists.
@@ -458,66 +409,6 @@ export class CourseGoalsManagePageComponent {
     }));
   });
 
-  readonly tableColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    return [
-      { key: 'title', header: this.i18n.t('marketplace.goals.manage.table.title') },
-      { key: 'status', header: this.i18n.t('marketplace.goals.manage.table.status') },
-      { key: 'progress', header: this.i18n.t('marketplace.goals.manage.table.progress') },
-      { key: 'contributors', header: this.i18n.t('marketplace.goals.manage.table.contributors') },
-      { key: 'closesAt', header: this.i18n.t('marketplace.goals.manage.table.closesAt') },
-      { key: 'benefit', header: this.i18n.t('marketplace.goals.manage.table.benefit') },
-      { key: 'mode', header: this.i18n.t('marketplace.goals.manage.table.mode') },
-      { key: 'actions', header: this.i18n.t('marketplace.goals.manage.table.actions') },
-    ];
-  });
-
-  /** Same data and actions as the cards, so switching views never hides anything. */
-  readonly tableRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    return this.goals().map(g => ({
-      id: String(g.goalId),
-      goalId: g.goalId,
-      rawStatus: g.status,
-      title: g.title,
-      status: this.i18n.t(`marketplace.goals.manage.status.${g.status}`),
-      progress: `${g.confirmedAmount} / ${g.targetAmount} (${g.progressPercent}%)`,
-      contributors: String(g.contributorsCount),
-      closesAt: new Date(g.closesAt).toLocaleString(this.i18n.locale(), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }),
-      benefit: this.i18n.t(`marketplace.goals.manage.benefitType.${g.benefitType}`),
-      mode: this.i18n.t(
-        g.contributionMode === 'FREE'
-          ? 'marketplace.goals.manage.goalDetails.modeFree'
-          : 'marketplace.goals.manage.goalDetails.modeFixed',
-      ),
-      actions: '',
-    }));
-  });
-
-  rowGoalId(row: GenericTableRow): number {
-    return Number(row['goalId']);
-  }
-
-  /** Row buttons repeat their label on every row; the goal title tells them apart. */
-  rowActionLabel(action: string, row: GenericTableRow): string {
-    return this.i18n.t('marketplace.goals.manage.actions.rowLabel', {
-      action: this.i18n.t(`marketplace.goals.manage.actions.${action}`),
-      title: String(row['title']),
-    });
-  }
-
-  goToDetail(goalId: number): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', goalId]);
-  }
-
-  goToEdit(goalId: number): void {
-    if (this.readOnly()) return;
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', goalId, 'edit']);
-  }
-
   /** Announces the loaded range, e.g. "Mostrando 13–24 de 30 metas". */
   readonly pageAnnouncement = computed(() => {
     this.i18n.lang();
@@ -532,6 +423,8 @@ export class CourseGoalsManagePageComponent {
   });
 
   // Action modals state
+  readonly publishModalOpen = signal(false);
+  private readonly publishTargetId = signal<number | null>(null);
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly activeGoalId = signal<number | null>(null);
@@ -542,9 +435,23 @@ export class CourseGoalsManagePageComponent {
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', 'publish']);
   }
 
+  openPublishModal(goalId: number): void {
+    if (this.readOnly() || this.actionInFlight() !== null) return;
+    this.opener = overlayTrigger(this.document);
+    this.publishTargetId.set(goalId);
+    this.publishModalOpen.set(true);
+  }
+
+  confirmPublish(): void {
+    const goalId = this.publishTargetId();
+    this.publishTargetId.set(null);
+    if (goalId !== null) this.onPublishDraft(goalId);
+  }
+
   onPublishDraft(goalId: number): void {
     if (this.readOnly() || this.actionInFlight() !== null) return;
     this.actionInFlight.set(goalId);
+    this.focusStableTarget();
     this.goalsService.publish(this.courseId(), goalId).subscribe({
       next: () => {
         this.actionInFlight.set(null);
@@ -553,6 +460,7 @@ export class CourseGoalsManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(null);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
@@ -560,14 +468,59 @@ export class CourseGoalsManagePageComponent {
     });
   }
 
+  /**
+   * The kit removes the focused dialog on confirm and the trigger is disabled while the request
+   * runs, so focus would sit on <body> until the response. Focus moves to a stable page target
+   * right away and stays there when the request succeeds.
+   */
+  private focusStableTarget(): void {
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (!this.destroyed) this.results()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Returns focus to the recorded trigger when it is still there and enabled (the dialog was
+   * dismissed or the request failed; it re-enables once the in-flight state clears), otherwise to
+   * the stable page target.
+   */
+  private restoreFocus(): void {
+    const opener = this.opener;
+    this.opener = null;
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
+        else this.results()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   openCancelModal(goalId: number): void {
+    if (this.readOnly() || this.actionInFlight() !== null) return;
+    this.opener = overlayTrigger(this.document);
     this.activeGoalId.set(goalId);
     this.cancelModalOpen.set(true);
   }
 
   openDiscardModal(goalId: number): void {
+    if (this.readOnly() || this.actionInFlight() !== null) return;
+    this.opener = overlayTrigger(this.document);
     this.activeGoalId.set(goalId);
     this.discardModalOpen.set(true);
+  }
+
+  /** The dialog was dismissed (button or Esc): nothing was sent, focus goes back to the trigger. */
+  dismissDialog(): void {
+    this.closeModals();
+    this.publishTargetId.set(null);
+    this.restoreFocus();
   }
 
   closeModals(): void {
@@ -581,6 +534,8 @@ export class CourseGoalsManagePageComponent {
     if (!goalId || this.readOnly() || this.actionInFlight() !== null) return;
 
     this.actionInFlight.set(goalId);
+
+    this.focusStableTarget();
     this.goalsService.cancel(this.courseId(), goalId).subscribe({
       next: () => {
         this.actionInFlight.set(null);
@@ -590,6 +545,7 @@ export class CourseGoalsManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(null);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
@@ -602,6 +558,8 @@ export class CourseGoalsManagePageComponent {
     if (!goalId || this.readOnly() || this.actionInFlight() !== null) return;
 
     this.actionInFlight.set(goalId);
+
+    this.focusStableTarget();
     this.goalsService.discard(this.courseId(), goalId).subscribe({
       next: () => {
         this.actionInFlight.set(null);
@@ -614,6 +572,7 @@ export class CourseGoalsManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(null);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );

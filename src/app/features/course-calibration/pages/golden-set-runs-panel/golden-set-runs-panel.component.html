@@ -1,0 +1,40 @@
+<section class="block" aria-labelledby="golden-set-runs-title">
+  <h3 id="golden-set-runs-title">{{ 'courses.calibration.goldenSetRuns.title' | t }}</h3>
+
+  @if (published() && canWrite()) {
+    <div class="actions">
+      <a
+        genericButton
+        variant="secondary"
+        size="sm"
+        [routerLink]="['/courses', courseId(), 'settings', 'calibration', 'new']"
+        [queryParams]="{ goldenSetVersionId: goldenSetVersionId() }"
+      >
+        {{ 'courses.calibration.goldenSetRuns.calibrate' | t }}
+      </a>
+    </div>
+  }
+
+  @if (history.isLoading() && !history.value()) {
+    <div aria-busy="true">
+      <generic-skeleton variant="text" [lines]="2" />
+    </div>
+  } @else if (history.error() && !history.value()) {
+    <p class="muted">{{ 'courses.calibration.goldenSetRuns.loadError' | t }}</p>
+  } @else if (used().length === 0) {
+    <p class="muted">{{ 'courses.calibration.goldenSetRuns.none' | t: { count: looked } }}</p>
+  } @else {
+    <ul class="runs" role="list">
+      @for (run of used(); track run.id) {
+        <li class="run">
+          <generic-badge size="sm" [tone]="tone(run)">{{ stateText(run) }}</generic-badge>
+          <span>{{ date(run) }}</span>
+          <a class="link" [routerLink]="link(run)">
+            {{ 'courses.calibration.goldenSetRuns.open' | t }}
+          </a>
+        </li>
+      }
+    </ul>
+    <p class="muted">{{ 'courses.calibration.goldenSetRuns.scope' | t: { count: looked } }}</p>
+  }
+</section>

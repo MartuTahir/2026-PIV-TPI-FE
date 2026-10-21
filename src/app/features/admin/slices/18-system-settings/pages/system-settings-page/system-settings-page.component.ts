@@ -9,9 +9,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -28,8 +29,14 @@ import {
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
+import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
+import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
+import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
 import {
   DATE_TIME_FORMATS,
   NUMBER_LOCALES,
@@ -47,7 +54,7 @@ import {
   formatNumberPreview,
   rebaseDraft,
   toDraft,
-  validateInstitutionalDomain,
+  validateInstitutionalDomains,
   validateReportLimits,
   withCurrent,
   zoneOffset,
@@ -55,17 +62,21 @@ import {
 import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
+  GitLinkField,
   ReportLimitChange,
   SettingFieldChange,
   SettingsPreview,
   SystemSettingsFormComponent,
 } from '../../ui/system-settings-form/system-settings-form.component';
 
-/** Outcome of one PUT of a save: the change and, when it failed, why. */
+/** Outcome of one PUT of a save: the change (null for repository linking) and, if it failed, why. */
 interface SaveResult {
-  change: SettingChange;
+  change: SettingChange | null;
   error: unknown;
 }
+
+/** Name of the repository linking switch, as the pending-changes summary lists it. */
+const GIT_LINK_LABEL_KEY = 'admin.settings.groups.gitLink';
 
 /** A change the admin confirms before it reaches every user: the setting, from and to. */
 export interface SensitiveChange {
@@ -84,6 +95,7 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   dateTimeFormat: 'admin.settings.fields.dateTimeFormat.label',
   numberLocale: 'admin.settings.fields.numberLocale.label',
   reportLimits: 'admin.settings.groups.reports',
+  institutionalDomains: 'admin.settings.fields.institutionalDomain.label',
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
 };
 
@@ -98,6 +110,13 @@ export function saveErrorKey(error: unknown): string {
     if (error.status === 0) return 'admin.settings.errors.network';
   }
   return 'admin.settings.errors.unexpected';
+}
+
+/** Translation key of the message shown next to the repository linking switch after a failed save. */
+function gitLinkErrorKey(error: unknown): string {
+  return error instanceof ApiError && error.slug === 'conflict'
+    ? 'admin.settings.gitLink.conflict'
+    : 'admin.settings.gitLink.saveError';
 }
 
 /**
@@ -116,6 +135,7 @@ export function saveErrorKey(error: unknown): string {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    ParameterCreateDrawerComponent,
     SystemSettingsFormComponent,
     TPipe,
   ],
@@ -125,14 +145,89 @@ export function saveErrorKey(error: unknown): string {
 })
 export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly settingsService = inject(SystemSettingsService);
+  private readonly gitLinkService = inject(GitLinkSettingsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly form = viewChild(SystemSettingsFormComponent);
+  private readonly permissions = inject(PermissionsService);
+  private readonly parametersService = inject(ParametersService);
+
+  /** Parameter creation drawer controls */
+  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  protected readonly isCreateDrawerOpen = signal(false);
+  protected readonly isCreatingParameter = signal(false);
+  protected readonly createParameterError = signal<string | null>(null);
+
+  protected openCreateDrawer(): void {
+    if (this.isReadOnly()) {
+      return;
+    }
+    this.createParameterError.set(null);
+    this.isCreateDrawerOpen.set(true);
+  }
+
+  protected closeCreateDrawer(): void {
+    if (this.isCreatingParameter()) {
+      return;
+    }
+    this.isCreateDrawerOpen.set(false);
+    this.createParameterError.set(null);
+  }
+
+  protected onCreateParameter(payload: ParameterDefinitionRequest): void {
+    if (this.isReadOnly()) {
+      this.createParameterError.set(this.i18n.t('admin.backoffice.parameters.create.forbidden'));
+      return;
+    }
+    if (this.isCreatingParameter()) {
+      return;
+    }
+    this.isCreatingParameter.set(true);
+    this.createParameterError.set(null);
+
+    this.parametersService
+      .createParameter(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isCreatingParameter.set(false);
+          this.isCreateDrawerOpen.set(false);
+          this.toast.success(
+            this.i18n.t('admin.backoffice.parameters.create.successToast', {
+              key: payload.param_key,
+            }),
+          );
+        },
+        error: (err: unknown) => {
+          this.isCreatingParameter.set(false);
+          let msg = this.i18n.t('admin.backoffice.parameters.create.errorFallback');
+          if (err instanceof HttpErrorResponse) {
+            if (err.status === 403) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
+            } else if (err.status === 409) {
+              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
+            } else {
+              const body = err.error as { message?: unknown } | null;
+              if (typeof body?.message === 'string' && body.message) {
+                msg = body.message;
+              }
+            }
+          }
+          this.createParameterError.set(msg);
+        },
+      });
+  }
 
   /** One placeholder per group of the form while the settings load. */
-  protected readonly skeletonGroups = ['organization', 'region', 'formats', 'reports'] as const;
+  protected readonly skeletonGroups = [
+    'organization',
+    'gitLink',
+    'region',
+    'formats',
+    'reports',
+  ] as const;
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
   protected readonly help = SYSTEM_SETTINGS_HELP_TOPICS;
@@ -149,6 +244,40 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     source: this.settingsService.settings,
     computation: (settings, previous) =>
       previous ? rebaseDraft(previous.value, previous.source, settings) : toDraft(settings),
+  });
+
+  /**
+   * Repository linking lives in users-service, apart from the system settings, but is drafted and
+   * saved with them. value() throws once its load failed, so every read goes through hasValue().
+   */
+  private readonly gitLinkSettings = this.gitLinkService.settingsResource();
+
+  /** What the switch shows; null until the stored value arrives. A reload resets it. */
+  private readonly gitLinkDraft = linkedSignal(() =>
+    this.gitLinkSettings.hasValue() ? this.gitLinkSettings.value().gitLinkRequired : null,
+  );
+
+  private readonly gitLinkDirty = computed(
+    () =>
+      this.gitLinkSettings.hasValue() &&
+      this.gitLinkDraft() !== this.gitLinkSettings.value().gitLinkRequired,
+  );
+
+  /** Translation key of the last failed save of the switch. */
+  private readonly gitLinkError = signal<string | null>(null);
+
+  protected readonly gitLink = computed<GitLinkField>(() => {
+    if (this.gitLinkSettings.hasValue()) {
+      const { updatedAt, updatedByName } = this.gitLinkSettings.value();
+      return {
+        status: 'ready',
+        required: this.gitLinkDraft() ?? true,
+        updatedAt,
+        updatedByName,
+        error: this.gitLinkError(),
+      };
+    }
+    return this.gitLinkSettings.isLoading() ? { status: 'loading' } : { status: 'failed' };
   });
 
   /** Errors the backend answered on the last save, by field. */
@@ -191,7 +320,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly limitErrors = computed(() => validateReportLimits(this.draft().reportLimits));
   private readonly domainError = computed(() =>
-    validateInstitutionalDomain(this.draft().institutionalDomain),
+    validateInstitutionalDomains(this.draft().institutionalDomains),
   );
 
   protected readonly errors = computed<SystemSettingsErrors>(() => {
@@ -205,6 +334,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
     const domainError = this.domainError();
     if (domainError && this.domainTouched()) {
+      shown.institutionalDomains = domainError;
       shown.institutionalDomain = domainError;
     }
     return shown;
@@ -214,11 +344,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     dirtyFields(this.draft(), this.settingsService.settings()),
   );
 
-  protected readonly dirty = computed(() => this.pendingFields().length > 0);
+  protected readonly dirty = computed(() => this.pendingFields().length > 0 || this.gitLinkDirty());
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
     const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
+    if (this.gitLinkDirty()) names.push(this.i18n.t(GIT_LINK_LABEL_KEY));
     if (names.length === 0) return '';
     const list =
       names.length === 1
@@ -264,7 +395,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         Object.keys(this.limitErrors()).length === 0
           ? { days: defaultDays.trim(), min: minDays.trim(), max: maxDays.trim() }
           : null,
+      institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
+      gitLinkRequired: this.gitLinkDraft(),
     };
   });
 
@@ -339,6 +472,15 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.settingsService.reload();
   }
 
+  protected retryGitLink(): void {
+    this.gitLinkSettings.reload();
+  }
+
+  protected onGitLinkChange(required: boolean): void {
+    this.gitLinkDraft.set(required);
+    this.gitLinkError.set(null);
+  }
+
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     this.draft.update(draft => ({ ...draft, [field]: value }));
     this.clearSaveError(field);
@@ -359,6 +501,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     }
   }
 
+  /** The institutional domains list was updated (added or removed). */
+  protected onDomainsChange(domains: string[]): void {
+    this.draft.update(draft => ({
+      ...draft,
+      institutionalDomains: domains,
+      institutionalDomain: domains[0] ?? '',
+    }));
+    this.clearSaveError('institutionalDomains');
+    this.clearSaveError('institutionalDomain');
+  }
+
   /** The institutional domain field lost focus: its validation error shows from now on. */
   protected onDomainBlur(): void {
     this.domainTouched.set(true);
@@ -366,12 +519,16 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected discard(): void {
     this.draft.set(toDraft(this.settingsService.settings()));
+    if (this.gitLinkSettings.hasValue()) {
+      this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
+    }
     this.resetFeedback();
   }
 
   /** Validates, then saves, asking first when the change reaches every user. */
   protected save(): void {
     if (this.saving()) return;
+    this.form()?.commitPendingDomainInput();
     const hasLimitErrors = Object.keys(this.limitErrors()).length > 0;
     const domainError = this.domainError();
     if (hasLimitErrors || domainError) {
@@ -384,7 +541,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       this.form()?.focusFirstInvalid();
       return;
     }
-    if (changedSettings(this.draft(), this.settingsService.settings()).length === 0) return;
+    if (
+      changedSettings(this.draft(), this.settingsService.settings()).length === 0 &&
+      !this.gitLinkDirty()
+    ) {
+      return;
+    }
     if (this.sensitiveChanges().length > 0) {
       // The confirmation takes focus when it opens, so a keyboard or screen reader user meets
       // the question right away.
@@ -445,39 +607,63 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private applyChanges(): void {
     const changes = changedSettings(this.draft(), this.settingsService.settings());
-    if (changes.length === 0) return;
+    const requests: Observable<SaveResult>[] = changes.map(change =>
+      this.settingsService.update(change.key, change.value).pipe(
+        map((): SaveResult => ({ change, error: null })),
+        catchError((error: unknown) => of<SaveResult>({ change, error })),
+      ),
+    );
+    const gitLinkRequired = this.gitLinkDraft();
+    if (this.gitLinkDirty() && gitLinkRequired !== null) {
+      requests.push(
+        this.gitLinkService.update(gitLinkRequired).pipe(
+          // The answer carries who changed it and when, so it replaces the stored value as is.
+          tap(saved => this.gitLinkSettings.set(saved)),
+          map((): SaveResult => ({ change: null, error: null })),
+          catchError((error: unknown) => of<SaveResult>({ change: null, error })),
+        ),
+      );
+    }
+    if (requests.length === 0) return;
 
     const attempted = this.draft();
     this.saving.set(true);
     this.saveErrors.set({});
+    this.gitLinkError.set(null);
     // Not cut when the page goes away: an aborted PUT may already be applied on the server, and
     // only a finished one lets the service record the new value for the rest of the front.
-    forkJoin(
-      changes.map(change =>
-        this.settingsService.update(change.key, change.value).pipe(
-          map((): SaveResult => ({ change, error: null })),
-          catchError((error: unknown) => of<SaveResult>({ change, error })),
-        ),
-      ),
-    ).subscribe(results => this.applyResults(results, attempted));
+    forkJoin(requests).subscribe(results => this.applyResults(results, attempted));
   }
 
   private applyResults(results: SaveResult[], attempted: SystemSettingsDraft): void {
     this.saving.set(false);
     const failed = results.filter(result => result.error !== null);
+    const failedSettings = failed.filter(
+      (result): result is { change: SettingChange; error: unknown } => result.change !== null,
+    );
 
     // The rejected values stay in their fields, so the admin can fix them instead of typing
     // them again.
     this.draft.update(draft => {
       const next = { ...draft };
-      for (const { change } of failed) {
+      for (const { change } of failedSettings) {
         Object.assign(next, { [change.field]: attempted[change.field] });
       }
       return next;
     });
     this.saveErrors.set(
-      Object.fromEntries(failed.map(({ change, error }) => [change.field, saveErrorKey(error)])),
+      Object.fromEntries(
+        failedSettings.map(({ change, error }) => [change.field, saveErrorKey(error)]),
+      ),
     );
+
+    // A rejected switch keeps its value too; on a conflict the reload shows what is stored now.
+    const gitLinkFailure = failed.find(result => result.change === null);
+    if (gitLinkFailure) {
+      const key = gitLinkErrorKey(gitLinkFailure.error);
+      this.gitLinkError.set(key);
+      if (key === 'admin.settings.gitLink.conflict') this.gitLinkSettings.reload();
+    }
 
     if (failed.length === 0) {
       this.touchedLimits.set(new Set());
@@ -509,6 +695,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private resetFeedback(): void {
     this.saveErrors.set({});
+    this.gitLinkError.set(null);
     this.touchedLimits.set(new Set());
     this.showAllLimitErrors.set(false);
     this.domainTouched.set(false);

@@ -1,16 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
-  GenericDropdown,
-  GenericIcon,
-  GenericItemIcon,
-  GenericMenuItem,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { filter, map } from 'rxjs';
 
 /** A section of the course market, under `/marketplace/course/:courseId`. */
@@ -34,8 +28,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   selector: 'app-course-market-header',
   imports: [
     RouterLink,
-    GenericBreadcrumb,
-    GenericDropdown,
+    CourseSwitcherComponent,
     GenericIcon,
     GenericItemIcon,
     GenericTooltip,
@@ -43,23 +36,17 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   ],
   template: `
     <header class="head">
-      <generic-breadcrumb
-        [items]="crumbs()"
-        [showHome]="true"
-        (homeClick)="go('/dashboard')"
-        (itemClick)="go($event.href)"
-      />
       <div class="tools">
-        <div role="group" [attr.aria-label]="'marketplace.header.courseSelect' | t">
-          <generic-dropdown
-            [label]="displayName()"
-            [items]="courseItems()"
-            align="right"
-            (itemSelect)="changeCourse($event.id)"
-          >
-            <generic-icon name="book" [size]="18" />
-          </generic-dropdown>
-        </div>
+        <!-- Only once the courses are known: an empty list while they load would show the
+             name as text and then jump to the dropdown. -->
+        @if (!coursesLoading()) {
+          <app-course-switcher
+            [courses]="courses()"
+            [courseId]="courseId()"
+            [currentName]="displayName()"
+            (courseChange)="changeCourse($event)"
+          />
+        }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
@@ -111,6 +98,8 @@ export class CourseMarketHeaderComponent {
   readonly balance = input<number | null | undefined>(undefined);
   readonly reservedBalance = input<number | null | undefined>(undefined);
   readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
+  /** True while the student's courses load; the course switcher waits for them. */
+  readonly coursesLoading = input(false);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;
@@ -135,39 +124,23 @@ export class CourseMarketHeaderComponent {
       this.i18n.t('marketplace.misc.header.course')
     );
   });
-  protected readonly courseItems = computed((): GenericMenuItem[] => {
-    this.i18n.lang();
-    // The trigger already names the current course: the menu lists the other enrolled ones.
-    const courses = this.courses();
-    const otherCourses = courses
-      .filter(course => course.id !== this.courseId())
-      .map(course => ({ id: course.id, label: course.name }));
-
-    if (otherCourses.length > 0 || courses.length !== 1) return otherCourses;
-
-    return [
-      {
-        id: 'no-other-courses',
-        label: this.i18n.t('marketplace.header.noOtherCourses'),
-        disabled: true,
-      },
-    ];
-  });
-  protected readonly crumbs = computed((): GenericBreadcrumbItem[] => {
-    this.i18n.lang();
-    const section = this.sections.find(section => section.path === this.currentSection());
-    return [
-      {
-        id: 'course',
-        label: this.displayName(),
-        href: '/marketplace/course/' + encodeURIComponent(this.courseId()),
-      },
-      {
-        id: 'section',
-        label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
-      },
-    ];
-  });
+  // ponytail: a presentational header reaching the breadcrumb service, because every course market page renders it.
+  // Placed before the route titles: the course and its section are what a screen like an offer or a
+  // goal hangs from, so they come first and the screen's own title last.
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const course = '/marketplace/course/' + encodeURIComponent(this.courseId());
+      const section = this.sections.find(candidate => candidate.path === this.currentSection());
+      return [
+        { label: this.displayName(), path: course },
+        {
+          label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
+          path: section?.path ? `${course}/${section.path}` : course,
+        },
+      ];
+    }, 'before');
+  }
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));

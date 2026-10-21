@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
@@ -59,6 +60,51 @@ describe('FunctionModelsService', () => {
     expect(active.value()?.credentialName).toBe('Anthropic');
     expect(candidate.value()).toBeNull();
     expect(overrides.value()[0].courseCohortId).toBe('c1');
+  });
+
+  it('generatorAndChatModeration_readTheirPlatformRoutes_withoutAnErrorToast', async () => {
+    const generator = TestBed.runInInjectionContext(() =>
+      service.singleResource('GENERATOR', () => true),
+    );
+    const moderation = TestBed.runInInjectionContext(() =>
+      service.chatModerationResource(() => true),
+    );
+    TestBed.tick();
+
+    const assignment = http.expectOne('/api/llm/model-assignments/generator');
+    expect(assignment.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    assignment.flush({ model_deployment_id: 'd5' });
+    const providers = http.expectOne('/api/llm/admin/moderation/providers');
+    expect(providers.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    providers.flush({
+      routing_mode: 'PRIORITY',
+      providers: [
+        {
+          provider: 'llama-guard',
+          model: 'openai/gpt-oss-safeguard-20b',
+          position: 1,
+          deciding: true,
+          registered: true,
+          breaker: 'CLOSED',
+          timeout_ms: 1800,
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(generator.value()?.modelDeploymentId).toBe('d5');
+    expect(moderation.value()?.routingMode).toBe('PRIORITY');
+    expect(moderation.value()?.providers[0].timeoutMs).toBe(1800);
+  });
+
+  it('savingTheGenerator_putsItsSingleModel', () => {
+    service.saveSingle('GENERATOR', 'd5', 'k1').subscribe();
+
+    const put = http.expectOne('/api/llm/model-assignments/generator');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('Idempotency-Key')).toBe('k1');
+    expect(put.request.body).toEqual({ model_deployment_id: 'd5' });
+    put.flush({ model_deployment_id: 'd5' });
   });
 
   it('platformResources_doNothingInACourse', () => {

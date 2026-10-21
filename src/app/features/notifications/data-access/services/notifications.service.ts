@@ -7,11 +7,11 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { ToastService } from '../../../../core/services/toast.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
-import { chatNotificationTitle } from '../chat-bell-title';
+import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import {
   isNotificationStreamEvent,
+  type ExecuteActionResponse,
   type NotificationCategoriesResponse,
   type NotificationCategorySummary,
   type NotificationStreamEvent,
@@ -66,7 +66,7 @@ type NotificationBroadcastMessage =
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  private readonly reviews = inject(AppealReviewState);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
@@ -205,6 +205,17 @@ export class NotificationsService {
         this.categoriesState.set(snapshotCategories);
       },
     });
+  }
+
+  /**
+   * Executes a direct action on an actionable notification.
+   */
+  executeAction(notificationId: string): Observable<ExecuteActionResponse> {
+    return this.http.post<ExecuteActionResponse>(
+      `${NOTIFICATIONS_API}/${encodeURIComponent(notificationId)}/execute-action`,
+      {},
+      this.requestOptions(),
+    );
   }
 
   /**
@@ -372,14 +383,28 @@ export class NotificationsService {
   }
 
   private handleReceivedNotification(notification: UserNotification): void {
+    this.applyAppealVerdict(notification);
     if (!this.isChatNotification(notification)) {
       return;
     }
     if (this.isActiveFocusedChat(notification)) {
       this.markAsRead(notification.id);
-      return;
     }
-    this.toast.info(chatNotificationTitle(notification.title, null), notification.body);
+  }
+
+  /**
+   * Passes the verdict of one appeal on to the message it was about. The title and the
+   * body are free text, so the decision uses the fields the backend sets for it; without
+   * them no message is touched.
+   */
+  private applyAppealVerdict(notification: UserNotification): void {
+    const type = notification.notificationType?.trim().toUpperCase() ?? '';
+    const verdict = notification.resolutionStatus;
+    const messageId = notification.messageId;
+    if (type !== 'APPEAL_RESOLUTION' || !messageId) return;
+    if (verdict === 'ACCEPTED' || verdict === 'REJECTED') {
+      this.reviews.resolve(messageId, verdict);
+    }
   }
 
   private isChatNotification(notification: UserNotification): boolean {

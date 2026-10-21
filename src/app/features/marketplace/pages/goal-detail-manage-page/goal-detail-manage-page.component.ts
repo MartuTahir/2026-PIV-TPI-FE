@@ -1,5 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -9,24 +22,30 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
-  GenericModal,
+  GenericConfirmModal,
   GenericProgress,
   GenericSkeleton,
   ItemKind,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
+import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
-import { GOAL_STATUS_TONE } from '../../ui/goal-card/goal-card.component';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+
+/** How often the time left is refreshed, the same as the goals list. */
+const CLOCK_TICK_MS = 30_000;
 
 /**
  * Container page for professor collective goal detail view (US-9480, Taiga #9545).
@@ -35,7 +54,6 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   selector: 'app-goal-detail-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -43,10 +61,9 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
-    GenericModal,
+    GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
-    OverlayFocusDirective,
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
@@ -58,17 +75,11 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     } @else {
       <section class="detail-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToGoals' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
-              <h1>{{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}</h1>
+              <h1 #pageHeading tabindex="-1">
+                {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
+              </h1>
               <p class="subtitle">{{ courseName() ?? '' }}</p>
             </div>
             <div class="head-tools">
@@ -77,7 +88,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                   <generic-button
                     variant="primary"
                     [disabled]="actionInFlight()"
-                    (click)="onPublishDraft()"
+                    (click)="openPublishModal()"
                   >
                     {{ 'marketplace.goals.manage.actions.publish' | t }}
                   </generic-button>
@@ -87,7 +98,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
-                    (click)="discardModalOpen.set(true)"
+                    (click)="openDiscardModal()"
                   >
                     {{ 'marketplace.goals.manage.actions.discard' | t }}
                   </generic-button>
@@ -98,7 +109,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
-                    (click)="cancelModalOpen.set(true)"
+                    (click)="openCancelModal()"
                   >
                     {{ 'marketplace.goals.manage.actions.cancel' | t }}
                   </generic-button>
@@ -207,12 +218,12 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                 <div class="amounts">
                   <span class="confirmed">
                     <generic-icon name="coin" [size]="16" />
-                    <strong>{{ g.confirmedAmount }}</strong>
-                    <span class="target">/ {{ g.targetAmount }}</span>
+                    <strong>{{ coins(g.confirmedAmount) }}</strong>
+                    <span class="target">/ {{ coins(g.targetAmount) }}</span>
                   </span>
                   @if (g.committedAmount > 0) {
                     <span class="committed">
-                      ({{ g.committedAmount }}
+                      ({{ coins(g.committedAmount) }}
                       {{ 'marketplace.goals.manage.goalDetails.committed' | t }})
                     </span>
                   }
@@ -238,7 +249,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                     <span>
                       {{
                         'marketplace.goals.manage.goalDetails.minContribution'
-                          | t: { amount: g.minContribution }
+                          | t: { amount: coins(g.minContribution) }
                       }}
                     </span>
                   }
@@ -246,7 +257,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                     <span>
                       {{
                         'marketplace.goals.manage.goalDetails.maxPerStudent'
-                          | t: { amount: g.maxPerStudent }
+                          | t: { amount: coins(g.maxPerStudent) }
                       }}
                     </span>
                   }
@@ -254,7 +265,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
                   <span>
                     {{
                       'marketplace.goals.manage.goalDetails.fixedAmount'
-                        | t: { amount: g.fixedAmount }
+                        | t: { amount: coins(g.fixedAmount) }
                     }}
                   </span>
                 }
@@ -265,16 +276,8 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
               <span class="closes-at">
                 {{ 'marketplace.goals.manage.closesAt' | t: { date: formattedDeadline() } }}
               </span>
-              @if (
-                g.status === 'OPEN' &&
-                g.remainingSeconds !== undefined &&
-                g.remainingSeconds !== null
-              ) {
-                <span class="remaining-time">
-                  {{
-                    'marketplace.goals.manage.remainingSeconds' | t: { seconds: g.remainingSeconds }
-                  }}
-                </span>
+              @if (remainingLabel(); as remaining) {
+                <span class="remaining-time">{{ remaining }}</span>
               }
             </div>
           </generic-card>
@@ -312,58 +315,53 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
         }
       </section>
 
+      <generic-confirm-modal
+        [(open)]="publishModalOpen"
+        [title]="'marketplace.goals.manage.modals.publishTitle' | t"
+        [message]="'marketplace.goals.manage.modals.publishBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.publishConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.publishKeep' | t"
+        (confirmed)="onPublishDraft()"
+        (cancelled)="dismissDialog()"
+      />
+
       <!-- Cancel Confirmation Modal -->
-      @if (cancelModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
-          (close)="cancelModalOpen.set(false)"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.cancelBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="cancelModalOpen.set(false)">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight()"
-              (click)="confirmCancel()"
-            >
-              {{ 'marketplace.goals.manage.modals.cancelConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="cancelModalOpen"
+        [title]="'marketplace.goals.manage.modals.cancelTitle' | t"
+        [message]="'marketplace.goals.manage.modals.cancelBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.cancelConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keepGoal' | t"
+        (confirmed)="confirmCancel()"
+        (cancelled)="dismissDialog()"
+      />
 
       <!-- Discard Confirmation Modal -->
-      @if (discardModalOpen()) {
-        <generic-modal
-          [open]="true"
-          [title]="'marketplace.goals.manage.modals.discardTitle' | t"
-          (close)="discardModalOpen.set(false)"
-        >
-          <p>{{ 'marketplace.goals.manage.modals.discardBody' | t }}</p>
-          <div slot="footer" class="modal-actions">
-            <generic-button variant="ghost" (click)="discardModalOpen.set(false)">
-              {{ 'marketplace.goals.manage.modals.keep' | t }}
-            </generic-button>
-            <generic-button
-              variant="danger"
-              [disabled]="actionInFlight()"
-              (click)="confirmDiscard()"
-            >
-              {{ 'marketplace.goals.manage.modals.discardConfirm' | t }}
-            </generic-button>
-          </div>
-        </generic-modal>
-      }
+      <generic-confirm-modal
+        destructive
+        [(open)]="discardModalOpen"
+        [title]="'marketplace.goals.manage.modals.discardTitle' | t"
+        [message]="'marketplace.goals.manage.modals.discardBody' | t"
+        [confirmLabel]="'marketplace.goals.manage.modals.discardConfirm' | t"
+        [cancelLabel]="'marketplace.goals.manage.modals.keepDraft' | t"
+        (confirmed)="confirmDiscard()"
+        (cancelled)="dismissDialog()"
+      />
     }
   `,
   styleUrl: './goal-detail-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalDetailManagePageComponent {
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  /** The control that opened the current dialog, to return focus to it if the action fails. */
+  private opener: HTMLElement | null = null;
+  /** The responses of a mutation may arrive after the user left the page: no focus work then. */
+  private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('pageHeading');
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -374,6 +372,10 @@ export class GoalDetailManagePageComponent {
   readonly goalId = input.required<string>();
 
   readonly numericGoalId = computed(() => Number(this.goalId()));
+
+  coins(amount: number): string {
+    return formatCoinAmount(this.i18n, amount);
+  }
 
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
@@ -448,25 +450,45 @@ export class GoalDetailManagePageComponent {
     this.i18n.lang();
     const closesAt = this.goal()?.closesAt;
     if (!closesAt) return '';
-    try {
-      const date = new Date(closesAt);
-      return isNaN(date.getTime())
-        ? closesAt
-        : date.toLocaleDateString(this.i18n.locale(), {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-          });
-    } catch {
-      return closesAt;
-    }
+    // tpi-market sends a LocalDateTime in UTC: read without offset it would shift by the browser's.
+    const date = parseMarketDateTime(closesAt);
+    return date
+      ? date.toLocaleDateString(this.i18n.locale(), {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : closesAt;
   });
 
+  /**
+   * Clock the time left is measured against, like the goal card in the list: the server's
+   * `remainingSeconds` is computed once and goes stale on screen.
+   */
+  readonly now = signal(new Date());
+
+  /** Time left of an OPEN goal, with the same wording as its card in the list. */
+  readonly remainingLabel = computed(() => {
+    this.i18n.lang();
+    const g = this.goal();
+    const remaining = g ? goalRemainingTimeText(g, this.now()) : null;
+    return remaining ? this.i18n.t(remaining.key, remaining.params) : null;
+  });
+
+  readonly publishModalOpen = signal(false);
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+
+  constructor() {
+    const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      this.destroyed = true;
+    });
+  }
 
   statusTone(status: string): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
     return GOAL_STATUS_TONE[status as keyof typeof GOAL_STATUS_TONE] ?? 'neutral';
@@ -494,9 +516,67 @@ export class GoalDetailManagePageComponent {
     this.contributorsResource.reload();
   }
 
+  /** The dialog was dismissed (button or Esc): nothing was sent, focus goes back to the trigger. */
+  dismissDialog(): void {
+    this.restoreFocus();
+  }
+
+  openPublishModal(): void {
+    if (this.readOnly() || this.actionInFlight()) return;
+    this.opener = overlayTrigger(this.document);
+    this.publishModalOpen.set(true);
+  }
+
+  openCancelModal(): void {
+    if (this.readOnly() || this.actionInFlight()) return;
+    this.opener = overlayTrigger(this.document);
+    this.cancelModalOpen.set(true);
+  }
+
+  openDiscardModal(): void {
+    if (this.readOnly() || this.actionInFlight()) return;
+    this.opener = overlayTrigger(this.document);
+    this.discardModalOpen.set(true);
+  }
+
+  /**
+   * The kit removes the focused dialog on confirm and the trigger is disabled while the request
+   * runs, so focus would sit on <body> until the response. Focus moves to a stable page target
+   * right away and stays there when the request succeeds.
+   */
+  private focusStableTarget(): void {
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (!this.destroyed) this.heading()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Returns focus to the recorded trigger when it is still there and enabled (the dialog was
+   * dismissed or the request failed; it re-enables once the in-flight state clears), otherwise to
+   * the stable page target.
+   */
+  private restoreFocus(): void {
+    const opener = this.opener;
+    this.opener = null;
+    if (this.destroyed) return;
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
+        else this.heading()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   onPublishDraft(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.focusStableTarget();
     this.goalsService.publish(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
@@ -505,6 +585,7 @@ export class GoalDetailManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
@@ -515,6 +596,7 @@ export class GoalDetailManagePageComponent {
   confirmCancel(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.focusStableTarget();
     this.goalsService.cancel(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
@@ -524,6 +606,7 @@ export class GoalDetailManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );
@@ -534,6 +617,7 @@ export class GoalDetailManagePageComponent {
   confirmDiscard(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.focusStableTarget();
     this.goalsService.discard(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
         this.actionInFlight.set(false);
@@ -543,6 +627,7 @@ export class GoalDetailManagePageComponent {
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);
+        this.restoreFocus();
         this.toast.error(
           marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
         );

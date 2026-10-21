@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -17,6 +18,10 @@ import {
   blockStateOf,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
+
+@Component({ selector: 'app-manager-home', template: 'Resumen de gestor' })
+class ManagerHomeStub {}
 
 /** Marks an endpoint that answers with an error. */
 const FAIL = Symbol('fail');
@@ -107,6 +112,10 @@ describe('AdminDashboardHomeComponent', () => {
           useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
         },
       ],
+    });
+    TestBed.overrideComponent(AdminDashboardHomeComponent, {
+      remove: { imports: [ManagerHomeComponent] },
+      add: { imports: [ManagerHomeStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
@@ -572,14 +581,9 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for a GESTOR', () => {
-    it('shows only the links to the accounts, and asks the backend for nothing', () => {
+    it('mounts the gestor home without loading ADMIN-only metrics', () => {
       create(['manageUsers', 'manageWhitelist']);
-
-      expect(
-        Array.from(host().querySelectorAll('.quick-links a')).map(link =>
-          link.getAttribute('href'),
-        ),
-      ).toEqual(['/admin/users', '/admin/whitelist']);
+      expect(host().querySelector('app-manager-home')).not.toBeNull();
       expect(host().querySelector('a.stat')).toBeNull();
       http.expectNone(() => true);
     });

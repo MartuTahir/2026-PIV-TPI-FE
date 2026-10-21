@@ -111,8 +111,16 @@ li.dep-dimmed {
   }
 }
 
+/*
+ * Sits on the row's top border, out of the flow: growing the row would push the rows below away
+ * from the pointer, drop the hover and loop (grow, shrink, grow...).
+ */
 .dep-badge {
-  justify-self: start;
+  position: absolute;
+  top: 0;
+  left: var(--space-3);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .dep-panel {
@@ -216,6 +224,15 @@ li.empty {
   color: var(--tpi-primary);
   text-decoration: none;
   cursor: pointer;
+}
+
+/* Same look as the subtitle of the library's GenericCellName: small and muted under the name. */
+.node-type {
+  overflow: hidden;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .node-actions {

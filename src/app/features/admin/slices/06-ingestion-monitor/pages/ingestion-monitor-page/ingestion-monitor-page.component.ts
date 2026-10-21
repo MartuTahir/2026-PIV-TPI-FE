@@ -6,12 +6,16 @@ import {
   DestroyRef,
   effect,
   inject,
+  input,
   linkedSignal,
   LOCALE_ID,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -37,7 +41,8 @@ function readFine(resource: {
 
 /**
  * Ingestion monitor (S7, HU08/HU10) in two views: first one card per source with
- * its freshness and counters; opening a card shows that source's latest events.
+ * its freshness and counters; opening a card goes to `ingestion/:team`, which shows that source's
+ * latest events. The way back is the "Ingestión" crumb of the top bar.
  * Each block loads and fails independently. There is no refresh button: both views
  * say when they were last updated and that they update every minute.
  */
@@ -67,10 +72,9 @@ function readFine(resource: {
         </generic-callout>
       }
 
-      @if (selectedSourceTeam(); as team) {
+      @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <generic-button variant="ghost" size="sm" (click)="closeSource()">← Temas</generic-button>
           <h3>{{ sourceName(team) }}</h3>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
@@ -104,7 +108,7 @@ function readFine(resource: {
             </generic-button>
           </generic-callout>
         } @else {
-          <app-ingestion-events-table [events]="events()" />
+          <app-ingestion-events-table [events]="events()" [sourceTeam]="team" />
         }
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
@@ -192,6 +196,7 @@ function readFine(resource: {
 })
 export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
@@ -199,11 +204,11 @@ export class IngestionMonitorPageComponent {
   /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
 
-  /** Source whose events are open; empty shows the overview of every source. */
-  readonly selectedSourceTeam = signal('');
+  /** Source from the `ingestion/:team` route; empty on `ingestion`, which shows every source. */
+  readonly team = input('', { transform: (value: string | undefined) => value ?? '' });
 
   readonly freshnessResource = this.service.freshnessResource();
-  readonly eventsResource = this.service.eventsResource(() => this.selectedSourceTeam());
+  readonly eventsResource = this.service.eventsResource(() => this.team());
 
   // Resource.value() throws while the resource is in error, and the polling
   // makes a failed reload routine: read it only through hasValue().
@@ -236,7 +241,7 @@ export class IngestionMonitorPageComponent {
     IngestedEvent[] | undefined
   >({
     source: () => ({
-      team: this.selectedSourceTeam(),
+      team: this.team(),
       loaded: this.eventsResource.hasValue() ? this.eventsResource.value() : undefined,
     }),
     computation: (current, previous) =>
@@ -252,7 +257,7 @@ export class IngestionMonitorPageComponent {
   readonly events = computed(() => this.lastEvents() ?? []);
   /** Stats of the open source, for the detail header. */
   readonly selectedStats = computed(() =>
-    this.sourceStats().find(stats => stats.sourceTeam === this.selectedSourceTeam()),
+    this.sourceStats().find(stats => stats.sourceTeam === this.team()),
   );
 
   /**
@@ -270,7 +275,7 @@ export class IngestionMonitorPageComponent {
   });
 
   private readonly markUpdated = effect(() => {
-    const eventsRead = this.selectedSourceTeam() === '' || readFine(this.eventsResource);
+    const eventsRead = this.team() === '' || readFine(this.eventsResource);
     if (readFine(this.freshnessResource) && eventsRead) {
       this.updatedAt.set(new Date());
     }
@@ -281,6 +286,12 @@ export class IngestionMonitorPageComponent {
     describeAge(stats.minutesSinceLastEvent);
 
   constructor() {
+    // The route names no source's label: the page adds it after the "Ingestión" crumb, which then
+    // links back to the overview.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const team = this.team();
+      return team ? [{ label: sourceLabel(team) }] : [];
+    });
     this.startPolling();
     const onVisibilityChange = (): void => {
       if (this.missedWhileHidden && this.document.visibilityState === 'visible') {
@@ -295,15 +306,12 @@ export class IngestionMonitorPageComponent {
     });
   }
 
+  /**
+   * Goes to the events of a source. The route builds a new page, so the polling starts over and
+   * the next reload is a full period away.
+   */
   openSource(sourceTeam: string): void {
-    this.selectedSourceTeam.set(sourceTeam);
-    // Opening a source loads its events right away: restart the pace so the
-    // next reload is a full period away, not whatever was left of the old one.
-    this.startPolling();
-  }
-
-  closeSource(): void {
-    this.selectedSourceTeam.set('');
+    void this.router.navigate(['/admin/ingestion', sourceTeam]);
   }
 
   /**
@@ -326,7 +334,7 @@ export class IngestionMonitorPageComponent {
 
   private reloadAll(): void {
     this.freshnessResource.reload();
-    if (this.selectedSourceTeam() !== '') {
+    if (this.team() !== '') {
       this.eventsResource.reload();
     }
   }

@@ -34,6 +34,17 @@ export function hasActiveFilters(filters: NotificationFilters): boolean {
   );
 }
 
+/** How many kinds of filter are in use; the categories count once, however many are picked. */
+export function activeFilterCount(filters: NotificationFilters): number {
+  return [
+    filters.categories.length > 0,
+    filters.unreadOnly,
+    filters.from !== null,
+    filters.to !== null,
+    filters.q.trim().length > 0,
+  ].filter(Boolean).length;
+}
+
 /**
  * Query parameters for `GET /api/notifications`. Only the filters in use are sent;
  * `categories` goes as a repeated parameter, which the backend accepts.

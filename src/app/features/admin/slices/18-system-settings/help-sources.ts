@@ -34,6 +34,25 @@ const OWNER = 'defined by Valentina Maldonado (Group 06, Backoffice), 2026-10-17
 /** The definition for SYS-06 was written and approved for Group 06. */
 const SYS06_OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-19';
 
+/** Migration of the repository linking switch: on by default (tpi-users develop). */
+const GIT_LINK_MIGRATION =
+  'tpi-users@66938139:src/main/resources/db/migration/V122__platform_settings.sql';
+
+/** A link is required only while the switch is on and some provider can produce one. */
+const GIT_LINK_RULE =
+  'tpi-users@66938139:src/main/java/ar/edu/utn/frc/tup/p4/usersservice/users/services/GitProviderLinkService.java';
+
+/** Endpoint of the switch: the stored value and who wrote it, ADMIN only. */
+const GIT_LINK_CONTROLLER =
+  'tpi-users@66938139:src/main/java/ar/edu/utn/frc/tup/p4/usersservice/users/controllers/PlatformSettingsController.java';
+
+/** Where onboarding ends with the tour alone when linking is optional. */
+const GIT_LINK_ONBOARDING =
+  '2026-PIV-TPI-FE@10c0c6ac0:src/app/features/onboarding/pages/github-link-page/github-link-page.component.ts';
+
+/** The definition of repository linking was written and approved by the author of the switch. */
+const GIT_LINK_OWNER = 'defined by Martina Tahir (users-service), 2026-10-19';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
@@ -48,4 +67,11 @@ export const SYSTEM_SETTINGS_HELP_SOURCES: Readonly<
   region: [`${CATALOG} (L33-34)`, `${LANG_PREFERENCE} (L6-18)`, OWNER],
   formats: [`${CATALOG} (L35-36)`, FORMAT_OPTIONS, OWNER],
   reportPeriod: [`${CATALOG} (L37)`, `${RULES} (L164, L186)`, OWNER],
+  gitLink: [
+    `${GIT_LINK_MIGRATION} (L1-6)`,
+    `${GIT_LINK_RULE} (L86-94)`,
+    `${GIT_LINK_CONTROLLER} (L52-53)`,
+    `${GIT_LINK_ONBOARDING} (L72)`,
+    GIT_LINK_OWNER,
+  ],
 };

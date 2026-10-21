@@ -1,22 +1,6 @@
 <section class="create-page">
-  <header class="page-header">
-    <!-- The breadcrumb already names the page, so the level-one heading is only for screen readers. -->
-    <generic-title [level]="1" class="tpi-sr-only">{{ pageTitleKey() | t }}</generic-title>
-    <!-- Below 820px the top bar has no room for the breadcrumb, so the page keeps it. -->
-    <div class="crumbs-inline">
-      <ng-container [ngTemplateOutlet]="crumbs" />
-    </div>
-  </header>
-  <!-- Shown in the top bar, which is empty at its start, so the page does not spend a row on it. -->
-  <ng-template #crumbs>
-    <div class="crumb-row">
-      <generic-breadcrumb
-        [items]="breadcrumbs()"
-        [navLabel]="'challengeLibrary.navigation' | t"
-        (itemClick)="$event.id === 'catalog' && requestCancel()"
-      />
-    </div>
-  </ng-template>
+  <!-- The top bar breadcrumb names the page, so the level-one heading is only for screen readers. -->
+  <generic-title [level]="1" class="tpi-sr-only">{{ pageTitleKey() | t }}</generic-title>
   @if (isEditing() && !isFormInitialized()) {
     @if (loadingFailed()) {
       <generic-empty-state
@@ -68,7 +52,6 @@
             <generic-title [level]="2" id="challenge-basic-title">
               {{ 'challengeForm.basicInformation' | t }}
             </generic-title>
-            <app-help-hint [topic]="help.basicInformation" />
           </div>
           <div class="intro-grid">
             <generic-input
@@ -94,15 +77,18 @@
 
       <generic-card padding="sm" class="card-wide">
         <div class="card-fields">
-          <generic-select
-            [label]="'challengeForm.fields.type' | t"
-            [hint]="isTypeLocked() ? ('challengeForm.fields.typeLockedHint' | t) : ''"
-            [required]="true"
-            [options]="typeOptions()"
-            [(value)]="type"
-            [error]="typeError()"
-            [disabled]="fieldsDisabled() || isEditing() || isTypeLocked()"
-          />
+          <div class="field-with-help">
+            <generic-select
+              [label]="'challengeForm.fields.type' | t"
+              [hint]="isTypeLocked() ? ('challengeForm.fields.typeLockedHint' | t) : ''"
+              [required]="true"
+              [options]="typeOptions()"
+              [(value)]="type"
+              [error]="typeError()"
+              [disabled]="fieldsDisabled() || isEditing() || isTypeLocked()"
+            />
+            <app-field-help class="field-help-slot" field="type" />
+          </div>
           <div class="field-with-help">
             <generic-select
               [label]="'challengeForm.fields.difficulty' | t"
@@ -141,7 +127,7 @@
             <div class="intro-grid">
               <generic-select
                 [label]="'contentPage.language' | t"
-                [options]="languageOptions"
+                [options]="languageOptions()"
                 [required]="true"
                 [(value)]="programmingLanguage"
                 [disabled]="fieldsDisabled()"

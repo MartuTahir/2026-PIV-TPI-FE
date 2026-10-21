@@ -64,7 +64,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
               <div>
                 <dt class="tpi-sr-only">{{ 'marketplace.shop.dealWasTerm' | t }}</dt>
                 <dd>
-                  <del class="was tpi-num">{{ deal.was }}</del>
+                  <del class="was tpi-num">{{ wasText() }}</del>
                 </dd>
               </div>
             }
@@ -72,7 +72,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
               <dt class="tpi-sr-only">{{ 'marketplace.shop.priceTerm' | t }}</dt>
               <dd class="tpi-offer-price">
                 <generic-item-icon kind="coin" [size]="18" />
-                <span class="tpi-num">{{ offer().price }}</span>
+                <span class="tpi-num">{{ priceText() }}</span>
               </dd>
             </div>
           </dl>
@@ -83,7 +83,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             <p class="info lack">
               @if (missing() > 0) {
                 {{ lackText().verb }}
-                <b class="tpi-num">{{ missing() }}</b>
+                <b class="tpi-num">{{ missingText() }}</b>
                 {{ lackText().unit }}
               }
             </p>
@@ -105,7 +105,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             @if (isCompact() && missing() > 0) {
               <p class="info lack-short">
                 {{ lackText().verb }}
-                <b class="tpi-num">{{ missing() }}</b>
+                <b class="tpi-num">{{ missingText() }}</b>
                 {{ lackText().unit }}
               </p>
             }
@@ -176,6 +176,14 @@ export class ShopOfferCardComponent {
     this.i18n.lang();
     return lackWords(this.i18n, this.missing());
   });
+  /** Amounts grouped by thousands in the active language ("2.000.000"), like the header's balance. */
+  private readonly amountFormat = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+  protected readonly priceText = computed(() => this.amountFormat().format(this.offer().price));
+  protected readonly wasText = computed(() => {
+    const deal = this.discount();
+    return deal ? this.amountFormat().format(deal.was) : '';
+  });
+  protected readonly missingText = computed(() => this.amountFormat().format(this.missing()));
   /**
    * Names the buy button after its offer and, while disabled for lack of coins, says why: the
    * kit button takes no `aria-describedby`, so the reason goes in its name.

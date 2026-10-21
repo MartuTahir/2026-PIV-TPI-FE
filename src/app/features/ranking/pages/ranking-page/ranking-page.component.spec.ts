@@ -2,6 +2,7 @@ import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,7 @@ import type {
   StudentRankingView,
 } from '../../data-access/ranking.models';
 import { RankingPageComponent } from './ranking-page.component';
+import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 
 const QUIET_MY_COURSES = {
   provide: HttpGenericService,
@@ -47,6 +49,13 @@ const IN_COURSE = [
   },
   QUIET_MY_COURSES,
 ];
+
+/** Visible label of a column header, without the decorative sort icon of its sort button. */
+function headerLabel(th: Element): string {
+  const copy = th.cloneNode(true) as Element;
+  copy.querySelectorAll('.sort-icon').forEach(icon => icon.remove());
+  return copy.textContent?.trim() ?? '';
+}
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
   return {
@@ -142,6 +151,16 @@ function internals(c: RankingPageComponent): {
 }
 
 describe('RankingPageComponent', () => {
+  // The page persists its view mode in localStorage; the legacy specs below assert the
+  // compact table, so every test starts with the 'list' preference already chosen
+  // (cards view has its own describe block below).
+  beforeEach(() => {
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   it('shows staff names, zone headers and the status of each row', () => {
     const rows = [row(1, { zone: 'p90' }), row(2), row(3, { zone: 'p10', mandatoryPassedPct: 50 })];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
@@ -185,7 +204,7 @@ describe('RankingPageComponent', () => {
       cutoffs: null,
       totalEnrolled: 30,
     });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(headers).toEqual([
       '#',
@@ -238,7 +257,7 @@ describe('RankingPageComponent', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(headers).toEqual(['#', 'Estudiante', 'Nivel', 'XP', 'Insignias', 'Estado']);
     expect(el.textContent).toContain('Te faltan 200 XP para el puesto 1');
@@ -353,7 +372,9 @@ describe('RankingPageComponent', () => {
     const help = el.querySelector('generic-disclosure.how-promo details');
 
     expect(help?.querySelector('summary')?.textContent).toContain('¿Cómo se calcula la promoción?');
-    expect(help?.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
+    expect(help?.textContent).toContain(
+      'más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero',
+    );
     // The old notes below the table repeated the help: they are gone.
     expect(el.querySelector('p.foot')).toBeNull();
   });
@@ -361,11 +382,13 @@ describe('RankingPageComponent', () => {
   it('shows no zones, no state column and says why, with fewer than 10 enrolled', () => {
     const rows = [row(1), row(2), row(3)];
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
-    const headers = [...el.querySelectorAll('thead th')].map(th => th.textContent?.trim());
+    const headers = [...el.querySelectorAll('thead th')].map(headerLabel);
 
     expect(el.querySelectorAll('tr.zone').length).toBe(0);
     expect(headers).not.toContain('Estado');
-    expect(el.textContent).not.toContain('Regulares');
+    // The standing filter still offers the states, but neither the columns nor the rows of the
+    // compact table carry any zone/state data (RF-RNK-09).
+    expect(el.querySelector('.table-wrap')?.textContent).not.toContain('Regulares');
     expect(el.querySelector('.zones-off')?.textContent).toContain('menos de 10 inscriptos');
   });
 
@@ -681,9 +704,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
       course('c-2', 'Programación III'),
     ]);
 
+    // Each course is a card: its title and its "view ranking" CTA, linking to the course.
+    // Without start dates the default sort (newest first) falls back to the name, ascending.
     const links = [...el.querySelectorAll<HTMLAnchorElement>('.course-pick a')];
-    expect(links.map(a => a.textContent?.trim())).toEqual(['Programación IV', 'Programación III']);
-    expect(links[0].getAttribute('href')).toBe('/ranking/c-1');
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
+    const titles = [...el.querySelectorAll('.course-pick .course-card-title')].map(t =>
+      t.textContent?.trim(),
+    );
+    expect(titles).toEqual(['Programación III', 'Programación IV']);
     expect(getRanking).not.toHaveBeenCalled();
   });
 
@@ -702,6 +730,14 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
 });
 
 describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
+  beforeEach(() => {
+    // The legacy table assertions need the compact list view.
+    localStorage.setItem('tpi.view.ranking.list', 'list');
+  });
+  afterEach(() => {
+    localStorage.removeItem('tpi.view.ranking.list');
+  });
+
   function createWithDetail(
     view: StaffRankingView,
     maxLives: number | null = 5,
@@ -865,12 +901,12 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
   it('does not display the group selector when there are no available groups', () => {
     const { el } = createWithFilter({ groups: [] });
-    expect(el.querySelector('generic-select')).toBeNull();
+    expect(el.querySelector('generic-select.group-select')).toBeNull();
   });
 
   it('displays the group selector with "Todo el curso" selected by default when groups are available', () => {
     const { fixture, el } = createWithFilter({ groups: GROUPS });
-    const select = el.querySelector('generic-select');
+    const select = el.querySelector('generic-select.group-select');
     expect(select).not.toBeNull();
 
     const comp = internals(fixture.componentInstance);
@@ -930,19 +966,19 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     // 1. Initial response brings groups
     ranking$.next({ ...staffOf(10), availableGroups: GROUPS });
     fixture.detectChanges();
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
 
     // 2. Retry triggers loading state
     internals(fixture.componentInstance).retry();
     fixture.detectChanges();
     expect(internals(fixture.componentInstance).loading()).toBe(true);
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
 
     // 3. Error arrives
     ranking$.error(new RankingLoadError('unavailable'));
     fixture.detectChanges();
     expect(el.querySelector('generic-empty-state')).not.toBeNull();
-    expect(el.querySelector('.page-head generic-select')).not.toBeNull();
+    expect(el.querySelector('.ranking-toolbar generic-select.group-select')).not.toBeNull();
   });
 });
 
@@ -1058,5 +1094,135 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     await fixture.whenStable();
     fixture.detectChanges();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  describe('order mode: SCORE vs XP (T-45.11)', () => {
+    // The column headers only exist in the table; the page defaults to the cards view.
+    beforeEach(() => {
+      localStorage.setItem('tpi.view.ranking.list', 'list');
+    });
+
+    afterEach(() => {
+      localStorage.removeItem('tpi.view.ranking.list');
+    });
+
+    it('shows XP mode by default in order chip, column header, and cells', () => {
+      const el = create({
+        ...staffOf(2),
+        rankingOrder: 'XP',
+        roadmapId: 'rm-1',
+      });
+
+      expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: XP');
+      const ths = Array.from(el.querySelectorAll('table th')).map(headerLabel);
+      expect(ths).toContain('XP');
+      expect(ths).not.toContain('Nota');
+    });
+
+    it('shows SCORE mode in order chip, column header, and row score cells', () => {
+      const staffView: StaffRankingView = {
+        role: 'TEACHER',
+        rankingOrder: 'SCORE',
+        roadmapId: 'rm-1',
+        rows: [
+          row(1, { studentId: 's1', avgScore: 88.5 }),
+          row(2, { studentId: 's2', avgScore: null }),
+        ],
+        cutoffs: null,
+        totalEnrolled: 2,
+      };
+
+      const el = create(staffView);
+
+      expect(el.querySelector('.order-chip')?.textContent).toContain('Orden: Notas');
+      const ths = Array.from(el.querySelectorAll('table th')).map(headerLabel);
+      expect(ths).toContain('Nota');
+      expect(ths).not.toContain('XP');
+
+      const cells = Array.from(el.querySelectorAll('tbody tr td.num')).map(c =>
+        c.textContent?.trim(),
+      );
+      expect(cells).toContain('88.5');
+      expect(cells).toContain('Sin nota');
+    });
+
+    it('renders app-ranking-order-selector for staff when roadmapId is present', () => {
+      const el = create({
+        ...staffOf(2),
+        rankingOrder: 'SCORE',
+        roadmapId: 'rm-1',
+      });
+
+      expect(el.querySelector('app-ranking-order-selector')).toBeTruthy();
+    });
+
+    it('calls updateRankingOrder when selector emits orderSelected and reloads ranking on success', () => {
+      const updateRankingOrder = vi.fn().mockReturnValue(of(undefined));
+      const getRanking = vi.fn().mockReturnValue(
+        of({
+          ...staffOf(2),
+          rankingOrder: 'XP',
+          roadmapId: 'rm-1',
+        }),
+      );
+
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking, updateRankingOrder },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+
+      const selectorDebug = fixture.debugElement.query(By.directive(RankingOrderSelectorComponent));
+      expect(selectorDebug).toBeTruthy();
+
+      selectorDebug.triggerEventHandler('orderSelected', 'SCORE');
+      fixture.detectChanges();
+
+      expect(updateRankingOrder).toHaveBeenCalledWith('rm-1', 'SCORE');
+      expect(getRanking).toHaveBeenCalledTimes(2);
+    });
+
+    it('sets error on selector when updateRankingOrder fails', () => {
+      const updateRankingOrder = vi.fn().mockReturnValue(throwError(() => new Error('fail')));
+      const getRanking = vi.fn().mockReturnValue(
+        of({
+          ...staffOf(2),
+          rankingOrder: 'XP',
+          roadmapId: 'rm-1',
+        }),
+      );
+
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          {
+            provide: RankingDataPort,
+            useValue: { getRanking, updateRankingOrder },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      fixture.detectChanges();
+
+      const selectorDebug = fixture.debugElement.query(By.directive(RankingOrderSelectorComponent));
+      selectorDebug.triggerEventHandler('orderSelected', 'SCORE');
+      fixture.detectChanges();
+
+      expect(updateRankingOrder).toHaveBeenCalledWith('rm-1', 'SCORE');
+      const selectorComp = selectorDebug.componentInstance as RankingOrderSelectorComponent;
+      expect(selectorComp.error()).toBe(true);
+    });
   });
 });

@@ -144,3 +144,7 @@
   flex: 1;
   border-style: dashed;
 }
+
+.catalog-card-edit {
+  align-self: flex-start;
+}

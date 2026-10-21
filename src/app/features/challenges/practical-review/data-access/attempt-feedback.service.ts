@@ -1,12 +1,16 @@
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+
 import { EMPTY, Observable, expand, map, of, reduce, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { MyAttempt, MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
+import { PracticalChallengeDetail } from '../../practical-challenges/data-access/practical-challenges.models';
 import {
   ChallengeAttemptList,
   ChallengeProgress,
@@ -18,6 +22,7 @@ import {
   SubmissionMetadata,
 } from './attempt-feedback.models';
 import { attemptsOfChallenge, toNumber } from './attempt-feedback.rules';
+import { AiEvaluation } from './ai-evaluation.models';
 
 /** Motor's largest page for both listings. */
 const PAGE_SIZE = 48;
@@ -49,11 +54,35 @@ const encode = (value: string): string => encodeURIComponent(value);
 export class AttemptFeedbackService {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  /** Optional highlighting metadata; its failure never blocks the submission. */
+  challenge(
+    challenge_id: () => string | undefined,
+  ): HttpResourceRef<PracticalChallengeDetail | undefined> {
+    return this.http.resource<PracticalChallengeDetail>(() => {
+      const id = challenge_id();
+      return id
+        ? {
+            url: `${PRACTICAL_CHALLENGE_API_PATH}/challenges/${encode(id)}`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    });
+  }
   /** Page-scoped, short-lived snapshots; never persisted or shared between signed-in people. */
   private readonly cache = new Map<string, { value: unknown; expiresAt: number }>();
 
   clearCache(): void {
     this.cache.clear();
+  }
+
+  /** Read on demand through Practical; service credentials never reach the browser. */
+  aiEvaluation(attemptId: () => string | undefined): HttpResourceRef<AiEvaluation | undefined> {
+    return this.http.resource<AiEvaluation>(() => {
+      const id = attemptId();
+      return id
+        ? `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(id)}/ai-evaluation`
+        : undefined;
+    });
   }
 
   private remember<T>(

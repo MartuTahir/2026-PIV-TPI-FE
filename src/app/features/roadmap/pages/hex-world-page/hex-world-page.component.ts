@@ -34,6 +34,10 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import {
+  consumeReturnPosition,
+  saveReturnPosition,
+} from '../../data-access/roadmap/return-position';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldUnlockOf, worldUnlockWithProgress } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
@@ -125,6 +129,15 @@ import {
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
 
+const CAMERA_KEYS: Record<string, View> = {
+  Digit1: 'first',
+  Numpad1: 'first',
+  Digit2: 'third',
+  Numpad2: 'third',
+  Digit3: 'free',
+  Numpad3: 'free',
+};
+
 @Component({
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -177,6 +190,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
+  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
+  readonly opening = this.challengeAttempts.opening;
+  /** The tower button waits, except to come back to the attempt this very tower is creating. */
+  isChallengeLocked(nodeId: string): boolean {
+    return this.challengeAttempts.isLocked(nodeId);
+  }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly document = inject(DOCUMENT);
@@ -532,6 +551,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
   // `read` is required: a template ref on a component host resolves to the instance, not the node.
   protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
+  /** Same pair for the unit's node list: Enter or Esc closes it (T-05.4). */
+  protected readonly contentsPanel = viewChild<ElementRef<HTMLElement>>('contentsPanel');
+  private readonly contentsToggle = viewChild('contentsToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
@@ -632,20 +654,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
-  readonly view = signal<View>('free');
+  readonly view = signal<View>(this.theme.cameraView());
+
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    const camera = this.i18n.t(
-      this.view() === 'third'
-        ? 'hexWorld.camThird'
-        : this.view() === 'first'
-          ? 'hexWorld.camFirst'
-          : 'hexWorld.camFree',
-    );
+    const view = this.view();
     const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
     const items: GenericMenuItem[] = [
-      { id: 'camera', label: this.i18n.t('hexWorld.settingsCamera', { mode: camera }) },
+      {
+        id: 'camera:first',
+        label: `${view === 'first' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam1Title')}`,
+      },
+      {
+        id: 'camera:third',
+        label: `${view === 'third' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam2Title')}`,
+      },
+      {
+        id: 'camera:free',
+        label: `${view === 'free' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam3Title')}`,
+      },
       { id: 'effects', label: `✨ ${effects}` },
     ];
     if (this.avatarName()) {
@@ -659,7 +687,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
 
   protected onSetting(item: GenericMenuItem): void {
-    if (item.id === 'camera') this.toggleView();
+    if (item.id.startsWith('camera:')) {
+      const view = item.id.slice('camera:'.length) as View;
+      this.setView(view);
+    }
     if (item.id === 'effects') this.toggleEffects();
   }
 
@@ -896,6 +927,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       )
       .then(() => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.setView(this.theme.cameraView());
+        const savedPos = consumeReturnPosition(id, u.id);
+        if (savedPos) {
+          this.world3d.placeCharacter?.(savedPos.x, savedPos.z, savedPos.rotY, savedPos.camYaw);
+        }
         this.loading.set(false);
         this.worldReady.set(true);
       })
@@ -909,9 +945,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     window.location.reload();
   }
 
+  /** Switches to a specific camera view and saves preference. */
+  setCameraView(nextView: View): void {
+    this.setView(nextView);
+  }
+
   /** Toggles first/third person camera (also with the V key). */
   protected toggleView(): void {
-    this.view.set(this.world3d.toggleView());
+    const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
+    this.view.set(next);
+    this.theme.setCameraView(next);
+  }
+
+  /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */
+  protected setView(view: View): void {
+    const active = this.world3d.setView ? this.world3d.setView(view) : view;
+    this.view.set(active);
+    this.theme.setCameraView(active);
   }
 
   /** Toggles visual effects (weather, volcanoes, fauna) and updates the 3D engine. */
@@ -923,8 +973,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
+      return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
@@ -932,22 +984,60 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (e.key === 'Escape') this.closeTalk();
       return;
     }
-    // Escape closes the topmost layer first: talk, then the inventory panel,
-    // then the shop. Guarded by state (not `return` unconditionally) so a
-    // closed layer falls through to the next one instead of swallowing the key.
+    // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
+    // layer and the HUD), then the inventory panel, contents, challenge, reading. Guarded by state
+    // (not `return` unconditionally) so a closed layer falls through to the next one instead of
+    // swallowing the key.
+    if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
+      return;
+    }
     if (e.key === 'Escape' && this.inventoryOpen()) {
       this.closeInventory();
       e.preventDefault();
       return;
     }
+    if (e.key === 'Escape' && this.contentsOpen()) {
+      this.contentsOpen.set(false);
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && this.challenge()) {
+      this.challenge.set(null);
+      e.preventDefault();
+      return;
+    }
     // Esc leaves the reading without finishing it; the material viewer, if open, closes first.
-    if (e.key === 'Escape' && this.reading()) {
+    // Enter does the same when the focus is not on one of its controls (Finalizar, Releer).
+    if (this.reading() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
       const inDialog = !!(e.target as HTMLElement | null)?.closest('[role="dialog"]');
       // The open viewer is the drawer panel (`role="dialog"`) inside the material access.
       if (!inDialog && !document.querySelector('app-material-access [role="dialog"]')) {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Enter with the market ahead opens the shop interior, whatever HUD panel sits behind it
+    // (the contents panel stays open by default); the shop overlays it.
+    if (
+      e.key === 'Enter' &&
+      !onControl &&
+      !this.inShop() &&
+      this.nearMarket() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.enterShop();
+      return;
+    }
+    // Same for the challenge panel: Esc leaves it, and so does Enter unless a control inside it
+    // has the focus (an answer option must keep its own Enter).
+    if (this.challenge() && (e.key === 'Escape' || (e.key === 'Enter' && !onControl))) {
+      e.preventDefault();
+      this.challenge.set(null);
       return;
     }
     if (
@@ -959,22 +1049,39 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     ) {
       e.preventDefault();
       this.openTalk();
-    } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
-      this.toggleView();
-    } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
-      this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+      (e.key === 'v' || e.key === 'V') &&
       !this.inShop() &&
-      this.nearMarket() &&
-      !this.reading() &&
-      !this.challenge()
+      !(e.ctrlKey || e.metaKey || e.altKey)
+    ) {
+      this.toggleView();
+    } else {
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
+      const camView = CAMERA_KEYS[e.code];
+      if (camView && !this.inShop() && !this.reading() && !this.challenge() && !hasModifier) {
+        this.setCameraView(camView);
+      } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
+        this.toggleEffects();
+      } else if (
+        (e.key === 'e' || e.key === 'E') &&
+        !this.inShop() &&
+        this.nearMarket() &&
+        !this.reading() &&
+        !this.challenge()
+      ) {
+        e.preventDefault();
+        this.enterShop();
+      }
+    }
+    // Last, so Enter keeps its world actions (Market) and only leaves the unit's node list when
+    // nothing else took the key. A control inside the list keeps its own Enter (HU-14, T-14.3).
+    if (
+      !e.defaultPrevented &&
+      (e.key === 'Escape' || (e.key === 'Enter' && !onControl)) &&
+      this.contentsOpen()
     ) {
       e.preventDefault();
-      this.enterShop();
-    } else if (e.key === 'Escape' && this.inShop()) {
-      e.preventDefault();
-      this.closeShop();
+      this.closeContents();
     }
   }
 
@@ -985,12 +1092,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (hadFocus) this.focusInventoryToggle();
   }
 
+  /** Closes the unit's node list, returning the focus to its toggle only if the list had it. */
+  protected closeContents(): void {
+    const hadFocus = this.contentsPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.contentsOpen.set(false);
+    if (hadFocus) this.focusContentsToggle();
+  }
+
   /**
    * The toggle is a `generic-button`, so the element that can actually take the focus is the
    * native button it wraps. The world keeps the focus in every other case.
    */
   private focusInventoryToggle(): void {
     const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
+  }
+
+  /** Same, for the toggle of the unit's node list. */
+  private focusContentsToggle(): void {
+    const host = this.contentsToggle()?.nativeElement as HTMLElement | undefined;
     if (!host) return;
     if (host.tagName === 'BUTTON') host.focus();
     else host.querySelector('button')?.focus();
@@ -1289,6 +1411,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
       activity.challengeId
     ) {
+      // Real challenge: save the character pose before opening the attempt so
+      // returning to the island places the student back at this tower.
+      const pose = this.world3d.characterPose?.();
+      if (pose) {
+        saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+      }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
       this.challengeAttempts.open({

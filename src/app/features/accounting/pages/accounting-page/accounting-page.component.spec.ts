@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericSegmented, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericDropdown, GenericSelect } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
@@ -26,6 +26,7 @@ import {
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 interface State {
@@ -187,8 +188,11 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 describe('AccountingPageComponent', () => {
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    const crumb = (host: HTMLElement): string =>
-      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const crumb = (_host: HTMLElement): string =>
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(crumb => crumb.label)
+        .join(' / ');
     const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
       Array.from(host.querySelectorAll<HTMLAnchorElement>('app-economy-nav a')).find(a =>
         a.textContent?.includes(label),
@@ -220,12 +224,29 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open('/accounting');
 
       harness.fixture.debugElement
-        .query(By.directive(GenericSegmented))
-        .triggerEventHandler('valueChange', third.courseId);
+        .query(By.directive(GenericDropdown))
+        .triggerEventHandler('itemSelect', { id: third.courseId, label: third.courseName });
       await settle(harness);
 
       expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
       expect(crumb(host)).toContain(third.courseName);
+    });
+
+    it('names the current course on the picker and lists only the other ones', async () => {
+      const { harness } = await open(`/accounting?course=${second.courseId}`);
+
+      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      expect(picker.label()).toBe(second.courseName);
+      expect(picker.items().map(item => item.label)).toEqual([first.courseName, third.courseName]);
+    });
+
+    it('shows the only course as text, without a menu to open', async () => {
+      const { host } = await open('/accounting', { courses: [first] });
+
+      const switcher = host.querySelector('app-course-switcher');
+      expect(switcher?.querySelector('generic-dropdown')).toBeNull();
+      expect(switcher?.textContent).toContain(first.courseName);
     });
 
     it('keeps the course when the student opens the inventory from the wallet', async () => {
@@ -280,18 +301,11 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Billetera and Inventario tabs of the nav and breadcrumb', async () => {
+    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
       expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
-
-      const crumbLinks = host.querySelectorAll<HTMLAnchorElement>(
-        'app-economy-breadcrumb generic-breadcrumb a',
-      );
-      for (const a of crumbLinks) {
-        expect(a.getAttribute('href')).toContain(`course=${second.courseId}`);
-      }
     });
   });
 
@@ -319,8 +333,11 @@ describe('AccountingPageComponent', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const daysAgo = (iso: string | undefined): number =>
       (Date.now() - new Date(iso ?? '').getTime()) / DAY;
-    const crumbText = (host: HTMLElement): string =>
-      host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
+    const crumbText = (_host: HTMLElement): string =>
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(crumb => crumb.label)
+        .join(' / ');
     const button = (root: HTMLElement, label: string): HTMLElement | undefined =>
       Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(b =>
         b.textContent?.includes(label),
@@ -364,7 +381,7 @@ describe('AccountingPageComponent', () => {
 
     it('offers a way back to the wallet of the same course instead of the lives and coins', async () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
-      const back = host.querySelector<HTMLAnchorElement>('a.back');
+      const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
       expect(back?.textContent).toContain('Volver a la billetera');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
@@ -527,7 +544,7 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('generic-segmented')).toBeNull();
+      expect(host.querySelector('app-course-switcher')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
@@ -536,7 +553,7 @@ describe('AccountingPageComponent', () => {
     it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('app-course-switcher')).not.toBeNull();
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
     });
@@ -545,7 +562,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('app-course-switcher')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 

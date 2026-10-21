@@ -6,12 +6,13 @@ import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { NODE_TYPE_LABEL } from '../../ui/labels';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
@@ -100,6 +101,73 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(text(fixture)).toContain('Nodos');
     for (const node of section.activities) expect(text(fixture)).toContain(node.name);
     expect(fixture.componentInstance.unit()?.id).toBe(section.id);
+  });
+
+  describe('type of each node, under its name', () => {
+    function typeTexts(fixture: Fixture): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('li .node-type'),
+        el => el.textContent?.trim() ?? '',
+      );
+    }
+
+    it('writes the type of every node of the unit, in its order', () => {
+      const { fixture, section } = unitWhere(s => s.activities.length > 1);
+
+      expect(typeTexts(fixture)).toEqual(
+        section.activities.map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
+      );
+    });
+
+    it('puts the type right after the name, apart from it', () => {
+      const { fixture, node } = firstNodeWhere(() => true);
+      const copy = (fixture.nativeElement as HTMLElement).querySelector('li .node-copy');
+      const type = copy?.querySelector('.node-type');
+
+      expect(type?.previousElementSibling?.textContent).toContain(node.name);
+      expect(type?.textContent).not.toContain(node.name);
+    });
+
+    it('names a challenge node by its kind of challenge', () => {
+      const { fixture } = firstNodeWhere(a => a.type === 'practical-challenge');
+
+      expect(typeTexts(fixture)).toContain('Desafío práctico');
+    });
+
+    it('shows the type of a node created in the unit as soon as it is saved', () => {
+      const { fixture } = unitWhere(() => true);
+      const component = fixture.componentInstance;
+
+      component.addChallenge();
+      component.onSave({ title: 'Parcial', description: '', nodeType: 'boss' });
+      fixture.detectChanges();
+
+      expect(typeTexts(fixture).at(-1)).toBe('Examen final');
+    });
+
+    it('writes no type for a resource of the section that is not a node yet', () => {
+      const section = store().sections()[0];
+      const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+      fixture.componentRef.setInput('sectionTitle', section.name);
+      fixture.componentRef.setInput('resources', [
+        {
+          id: 'content-file-1',
+          title: 'Apunte suelto',
+          kind: 'FILE',
+          icon: 'pdf',
+          detail: 'Archivo · 240 KB',
+          url: null,
+        },
+      ] satisfies SectionResource[]);
+      fixture.detectChanges();
+      const row = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('li')).find(
+        li => li.textContent?.includes('Apunte suelto'),
+      );
+
+      expect(row).toBeDefined();
+      expect(row?.querySelector('.node-type')).toBeNull();
+      expect(typeTexts(fixture)).toHaveLength(section.activities.length);
+    });
   });
 
   it('says the section is not a unit yet when the roadmap has no unit with its name', () => {
@@ -530,6 +598,63 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(store().sectionById(second.id)?.prerequisiteSectionIds).toEqual([first.id]);
     expect(component.unitRulesOpen()).toBe(false);
     expect(text(fixture)).toContain(`Se abre al completar: ${first.name}`);
+  });
+
+  it('saves a unit rule with a minimum XP, shows it and opens the editor with it', () => {
+    const [first, second] = store().sections();
+    const fixture = mount(second.name);
+    const component = fixture.componentInstance;
+    const rule = { op: 'AND' as const, operands: [{ elementId: first.id }], minXp: 500 };
+
+    component.onUnitRulesSave(second.id, { mode: 'AND', prerequisiteIds: [first.id], rule });
+    fixture.detectChanges();
+
+    expect(store().sectionById(second.id)?.rule).toEqual(rule);
+    expect(text(fixture)).toContain(`Se abre al completar: ${first.name} · XP mínimo: 500`);
+
+    component.openUnitRules();
+    fixture.detectChanges();
+    const input = document.body.querySelector<HTMLInputElement>('.xp-field input');
+    expect(input?.value).toBe('500');
+  });
+
+  it('reads a unit rule with groups and XP as it is, not as a flat «all»', () => {
+    const [first, second, third] = store().sections();
+    const fixture = mount(third.name);
+    fixture.componentInstance.onUnitRulesSave(third.id, {
+      mode: 'AND',
+      prerequisiteIds: [first.id, second.id],
+      rule: {
+        op: 'AND',
+        operands: [
+          { elementId: first.id },
+          { op: 'OR', operands: [{ elementId: second.id }], minXp: 100 },
+        ],
+        minXp: 500,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain(
+      `Se abre al completar: ${first.name} y (${second.name}, al menos 100 XP), al menos 500 XP`,
+    );
+    expect(text(fixture)).not.toContain('(todas)');
+  });
+
+  it('keeps the editor open and the rule as it was when the unit rule is rejected', () => {
+    const [first, second] = store().sections();
+    const fixture = mount(second.name);
+    const component = fixture.componentInstance;
+    component.openUnitRules();
+
+    component.onUnitRulesSave(second.id, {
+      mode: 'AND',
+      prerequisiteIds: [first.id],
+      rule: { op: 'AND', operands: [{ elementId: first.id }], minXp: -1 },
+    });
+
+    expect(component.unitRulesOpen()).toBe(true);
+    expect(store().sectionById(second.id)?.rule).toBeUndefined();
   });
 
   it('makes a new node require the last node of its unit', () => {
