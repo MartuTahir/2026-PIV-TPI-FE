@@ -19,14 +19,6 @@
   margin: var(--space-2) 0 var(--space-1);
 }
 
-/*
- * TODO(ui-kit#53): drop this ::ng-deep once GenericTabs supports centered alignment natively.
- * `safe` keeps the first tab reachable when the strip scrolls on a narrow screen.
- */
-.tabs ::ng-deep .tpi-tabs {
-  justify-content: safe center;
-}
-
 /* Dot after the "Security and session" label while there is a terms notice waiting. */
 
 /* ui-review: GenericTabs has no per-tab indicator yet; it exposes data-tab-id on each button. */
