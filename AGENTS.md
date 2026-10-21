@@ -45,6 +45,8 @@ Run on demand: `npm run check:fast` (changed files only), `npm run verify` (ever
 
 The status is only posted when tracked files are clean, so it always describes the pushed code. A push made with `--no-verify` posts nothing and stays unmergeable. Check `.harness/status.log` if the status does not show up on the PR.
 
+**Remote CI failing in 1–2 s with no steps:** the `verify` and `check-branch-name` jobs can fail before any step runs, with no runner assigned (for example PR 930 and PRs 948–952 on 2026-10-21). The branch name matches the regex, so the name is not the cause. This points to GitHub Actions infrastructure or quota, not to the code. Job logs are not reachable through the API. Check the repository's Actions settings and billing with a repository admin before changing code, and rely on `local-verify` until CI runs again.
+
 ### Rule → check map
 
 | Rule                                                           | Enforced by                                                                 |
