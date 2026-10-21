@@ -22,7 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
-import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import { allowedDomainsOf, invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
@@ -217,8 +217,13 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         },
         error: (error: unknown) => {
           this.loading.set(false);
+          const allowedDomains = allowedDomainsOf(error);
           this.errorMessage.set(
-            invitationErrorMessage(error, this.i18n.t('invitation.register.submitFailed')),
+            allowedDomains.length > 0
+              ? this.i18n.t('invitation.register.emailNotWhitelisted', {
+                  domains: allowedDomains.join(', '),
+                })
+              : invitationErrorMessage(error, this.i18n.t('invitation.register.submitFailed')),
           );
         },
       });

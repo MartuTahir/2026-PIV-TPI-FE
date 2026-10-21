@@ -81,6 +81,19 @@ function duplicateLegajoError(): ApiError {
   return new ApiError(problem, 'duplicate-legajo');
 }
 
+function notWhitelistedError(params?: Record<string, unknown>): ApiError {
+  const problem: ProblemDetails = {
+    type: 'https://tpi.utn.edu.ar/errors/email-not-whitelisted',
+    title: 'E-mail not whitelisted',
+    status: 403,
+    detail: 'Registration accepts only institutional e-mails.',
+    instance: '',
+    requestId: 'req-3',
+    ...(params ? { params } : {}),
+  };
+  return new ApiError(problem, 'email-not-whitelisted');
+}
+
 describe('InvitationRegisterPageComponent', () => {
   let service: InvitationServiceStub;
 
@@ -215,6 +228,30 @@ describe('InvitationRegisterPageComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('Ya existe una cuenta con ese legajo');
+  });
+
+  it('lists the domains the backend accepts when the email is not whitelisted', () => {
+    const { fixture, host, form } = setup();
+    service.registerResult = throwError(() =>
+      notWhitelistedError({ allowedDomains: ['frc.utn.edu.ar', 'gmail.com'] }),
+    );
+    fillValidForm(form);
+
+    submitButton(host)?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('frc.utn.edu.ar, gmail.com');
+  });
+
+  it('keeps the agreed message when the not-whitelisted error carries no domains', () => {
+    const { fixture, host, form } = setup();
+    service.registerResult = throwError(() => notWhitelistedError());
+    fillValidForm(form);
+
+    submitButton(host)?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Tu email no está habilitado');
   });
 
   it('rejects a picture that is not JPG, PNG or WebP', () => {

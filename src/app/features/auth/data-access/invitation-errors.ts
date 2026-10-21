@@ -15,3 +15,17 @@ export function isFatalInvitationError(error: unknown): boolean {
     (error.slug === 'invalid-invitation' || error.slug === 'invitation-locked')
   );
 }
+
+/**
+ * The e-mail domains the backend would have accepted, sent with `email-not-whitelisted`.
+ * Empty when the error is another one or carries none, so the caller keeps its generic text.
+ */
+export function allowedDomainsOf(error: unknown): string[] {
+  if (!(error instanceof ApiError) || error.slug !== 'email-not-whitelisted') {
+    return [];
+  }
+  const domains = error.problem.params?.['allowedDomains'];
+  return Array.isArray(domains) && domains.every(domain => typeof domain === 'string')
+    ? domains
+    : [];
+}

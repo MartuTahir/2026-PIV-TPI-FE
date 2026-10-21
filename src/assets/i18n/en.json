@@ -8245,6 +8245,7 @@
       "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
       "creatingAccount": "Creating account",
       "createAccount": "Create my account",
+      "emailNotWhitelisted": "Your email is not from an allowed domain. You can register with an email from: {{ domains }}.",
       "submitFailed": "We couldn't complete the registration. Please try again."
     },
     "verify": {
