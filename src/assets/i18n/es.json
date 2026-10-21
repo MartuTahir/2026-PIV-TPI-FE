@@ -6434,7 +6434,44 @@
     },
     "backoffice": {
       "ingestion": {
-        "eventsCaption": "Últimos eventos de ingesta del tema"
+        "eventsCaption": "Últimos eventos de ingesta del tema",
+        "title": "Monitor de datos",
+        "sourcesHeading": "Temas",
+        "updatedAt": "Actualizado {{ time }} · se actualiza cada minuto",
+        "staleTitle": "Sin actualizar",
+        "errorTitle": "Error",
+        "freshnessStale": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
+        "eventsStale": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
+        "freshnessLoadError": "No se pudo cargar la frescura por tema.",
+        "eventsLoadError": "No se pudieron cargar los eventos de ingesta.",
+        "loadingFreshness": "Cargando frescura por tema...",
+        "loadingEvents": "Cargando eventos de ingesta...",
+        "summary": {
+          "emptyTitle": "Sin fuentes de ingesta",
+          "emptyDescription": "El backend no informó ninguna fuente de eventos.",
+          "allOnTime": "Todos al día",
+          "lateOne": "{{ late }} de {{ total }} atrasado",
+          "lateMany": "{{ late }} de {{ total }} atrasados",
+          "degraded": "{{ degraded }} de {{ total }} con errores",
+          "lateOneAndDegraded": "{{ late }} de {{ total }} atrasado y {{ degraded }} con errores",
+          "lateManyAndDegraded": "{{ late }} de {{ total }} atrasados y {{ degraded }} con errores",
+          "openSource": "Ver eventos de {{ name }}",
+          "lastEvent": "Último evento {{ age }}",
+          "lastHour": "en la última hora",
+          "errorRatio": "de errores (histórico)",
+          "processed": "procesados",
+          "duplicates": "duplicados",
+          "deadLettered": "con error",
+          "openHint": "Ver eventos",
+          "thresholdNote": "Atrasado: más de {{ minutes }} min sin recibir eventos.",
+          "deadLetteredNote": "Con error: eventos que no se pudieron procesar."
+        },
+        "table": {
+          "eventType": "Evento",
+          "receivedAt": "Fecha de Registro",
+          "emptyTitle": "Sin eventos de ingesta",
+          "emptyDescription": "Todavía no se registró ningún evento para esta selección."
+        }
       },
       "title": "Backoffice",
       "nav": {

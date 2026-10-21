@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+/* minmax(0, 1fr) keeps the events table scrolling inside its own box. */
+.ingestion-monitor-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+}
+
+.view-age,
+.view-updated {
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
+.view-updated {
+  margin-left: auto;
+}

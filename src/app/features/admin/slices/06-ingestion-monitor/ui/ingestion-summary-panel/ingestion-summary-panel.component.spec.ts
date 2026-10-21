@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { describeAge, IngestionSummaryPanelComponent } from './ingestion-summary-panel.component';
@@ -33,6 +36,7 @@ describe('IngestionSummaryPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [IngestionSummaryPanelComponent],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionSummaryPanelComponent);
   });
@@ -123,9 +127,11 @@ describe('IngestionSummaryPanelComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const lastEvent = element.querySelector('time.last-event');
     expect(lastEvent?.getAttribute('datetime')).toBe('2026-09-26T10:00:00Z');
-    expect(lastEvent?.getAttribute('title')).toMatch(/^Último evento: 26\/09\/2026 \d{2}:00:00$/);
-    expect(element.querySelector('.dead-letters')?.getAttribute('title')).toBe(
-      'Eventos que no se pudieron procesar',
+    // The meaning of "con error" lives in the note under the cards, not in a native title.
+    expect(lastEvent?.getAttribute('title')).toBeNull();
+    expect(element.querySelector('.dead-letters')?.getAttribute('title')).toBeNull();
+    expect(element.querySelector('.threshold-note')?.textContent).toContain(
+      'Con error: eventos que no se pudieron procesar.',
     );
   });
 
@@ -186,20 +192,16 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(element.querySelector('.source-grid')).toBeNull();
   });
 
-  it('cardClicked_emitsItsSourceTeam', () => {
+  it('card_sourceGiven_linksToItsEvents', () => {
     // GIVEN
-    const opened: string[] = [];
-    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
     fixture.componentRef.setInput('stats', [buildStats({ sourceTeam: 'T02' })]);
-    fixture.detectChanges();
 
     // WHEN
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.source-open')
-      ?.click();
+    fixture.detectChanges();
 
     // THEN
-    expect(opened).toEqual(['T02']);
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.source-open');
+    expect(link?.getAttribute('href')).toBe('/admin/ingestion/T02');
   });
 
   it('cards_degradedSource_goesAfterTheLateOnesAndBeforeTheHealthyOnes', () => {
@@ -257,7 +259,6 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(text).toContain('Con errores');
     expect(text).toContain('8 en la última hora');
     expect(text).toContain('20 % de errores (histórico)');
-    expect(card?.classList).toContain('is-degraded');
   });
 
   it('render_olderBackendWithoutHealthFields_showsNeitherRatioNorEventsPerHour', () => {
@@ -277,10 +278,8 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(card.errorRatio).toBeNull();
   });
 
-  it('healthLight_clicked_opensItsTooltipAndDoesNotEmitTheSource', () => {
+  it('healthLight_clicked_opensItsTooltipOutsideTheSourceLink', () => {
     // GIVEN
-    const opened: string[] = [];
-    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
     fixture.componentRef.setInput('stats', [
       buildStats({ healthStatus: 'STALE', stale: true, minutesSinceLastEvent: 40 }),
     ]);
@@ -295,7 +294,7 @@ describe('IngestionSummaryPanelComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(opened).toEqual([]);
+    expect(trigger?.closest('a')).toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="tooltip"]')?.textContent,
     ).toBe('Atrasado: más de 15 min sin recibir eventos.');

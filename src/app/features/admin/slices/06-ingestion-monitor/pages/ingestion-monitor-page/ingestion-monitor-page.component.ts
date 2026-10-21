@@ -8,13 +8,12 @@ import {
   inject,
   input,
   linkedSignal,
-  LOCALE_ID,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
@@ -57,17 +56,17 @@ function readFine(resource: {
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
     SourceHealthBadgeComponent,
+    TPipe,
   ],
   template: `
     <section class="ingestion-monitor-page">
-      <!-- The tab above already names the screen: the title stays for screen readers only. -->
-      <generic-title class="visually-hidden" [level]="2">Monitor de datos</generic-title>
+      <generic-title [level]="1">{{ 'admin.backoffice.ingestion.title' | t }}</generic-title>
 
       @if (refreshFailed()) {
-        <generic-callout tone="warning" [title]="'Sin actualizar'">
-          <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
-          <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-            Reintentar
+        <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.staleTitle' | t">
+          <p>{{ 'admin.backoffice.ingestion.freshnessStale' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="freshnessResource.reload()">
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -75,7 +74,7 @@ function readFine(resource: {
       @if (team(); as team) {
         <!-- Detail view: the events of one source, with its state repeated as context. -->
         <div class="view-head">
-          <h3>{{ sourceName(team) }}</h3>
+          <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
@@ -86,25 +85,25 @@ function readFine(resource: {
         </div>
 
         @if (eventsRefreshFailed()) {
-          <generic-callout tone="warning" [title]="'Sin actualizar'">
-            <p>No se pudieron actualizar los eventos; se muestran los últimos recibidos.</p>
-            <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-              Reintentar
+          <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.staleTitle' | t">
+            <p>{{ 'admin.backoffice.ingestion.eventsStale' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="eventsResource.reload()">
+              {{ 'common.actions.retry' | t }}
             </generic-button>
           </generic-callout>
         }
 
-        <!-- A background reload keeps the table: spinner and error only without events to show. -->
+        <!-- A background reload keeps the table: skeleton and error only without events to show. -->
         @if (!hasEvents() && eventsResource.isLoading()) {
           <div role="status" aria-busy="true">
-            <span class="tpi-sr-only">Cargando eventos de ingesta...</span>
+            <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingEvents' | t }}</span>
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
           </div>
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" [title]="'Error'">
-            <p>No se pudieron cargar los eventos de ingesta.</p>
-            <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-              Reintentar
+          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.errorTitle' | t">
+            <p>{{ 'admin.backoffice.ingestion.eventsLoadError' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="eventsResource.reload()">
+              {{ 'common.actions.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -113,93 +112,42 @@ function readFine(resource: {
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <h3>Temas</h3>
+          <generic-title [level]="2">
+            {{ 'admin.backoffice.ingestion.sourcesHeading' | t }}
+          </generic-title>
           @if (updatedAtText(); as updated) {
             <span class="view-updated">{{ updated }}</span>
           }
         </div>
 
         @if (hasFreshness()) {
-          <app-ingestion-summary-panel
-            [stats]="sourceStats()"
-            (sourceSelect)="openSource($event)"
-          />
+          <app-ingestion-summary-panel [stats]="sourceStats()" />
         } @else if (freshnessResource.isLoading()) {
           <div role="status" aria-busy="true">
-            <span class="tpi-sr-only">Cargando frescura por tema...</span>
+            <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingFreshness' | t }}</span>
             <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" [title]="'Error'">
-            <p>No se pudo cargar la frescura por tema.</p>
-            <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-              Reintentar
+          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.errorTitle' | t">
+            <p>{{ 'admin.backoffice.ingestion.freshnessLoadError' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="freshnessResource.reload()">
+              {{ 'common.actions.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
-          <app-ingestion-summary-panel
-            [stats]="sourceStats()"
-            (sourceSelect)="openSource($event)"
-          />
+          <app-ingestion-summary-panel [stats]="sourceStats()" />
         }
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      /* minmax(0, 1fr) keeps the events table scrolling inside its own box. */
-      .ingestion-monitor-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
-      }
-
-      .view-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.75rem;
-        min-height: 2.5rem;
-      }
-
-      .view-head h3 {
-        margin: 0;
-        font-size: 1.125rem;
-      }
-
-      .view-age {
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .view-updated {
-        margin-left: auto;
-        font-size: 0.875rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-      }
-    `,
-  ],
+  styleUrl: './ingestion-monitor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
-  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  private readonly locale = inject(LOCALE_ID);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a minute was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
@@ -270,7 +218,9 @@ export class IngestionMonitorPageComponent {
   readonly updatedAtText = computed(() => {
     const at = this.updatedAt();
     return at
-      ? `Actualizado ${formatDate(at, 'HH:mm', this.locale)} · se actualiza cada minuto`
+      ? this.i18n.t('admin.backoffice.ingestion.updatedAt', {
+          time: formatDate(at, 'HH:mm', this.i18n.locale()),
+        })
       : '';
   });
 
@@ -304,14 +254,6 @@ export class IngestionMonitorPageComponent {
       this.stopPolling();
       this.document.removeEventListener('visibilitychange', onVisibilityChange);
     });
-  }
-
-  /**
-   * Goes to the events of a source. The route builds a new page, so the polling starts over and
-   * the next reload is a full period away.
-   */
-  openSource(sourceTeam: string): void {
-    void this.router.navigate(['/admin/ingestion', sourceTeam]);
   }
 
   /**

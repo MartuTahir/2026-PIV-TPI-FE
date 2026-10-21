@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
@@ -104,6 +104,7 @@ describe('IngestionMonitorPageComponent', () => {
       imports: [IngestionMonitorPageComponent],
       providers: [
         { provide: IngestionMonitorService, useValue: serviceStub },
+        provideRouter([]),
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -146,16 +147,25 @@ describe('IngestionMonitorPageComponent', () => {
     expect(element().querySelector('app-freshness-header-badge')).toBeNull();
   });
 
-  it('cardClicked_navigatesToThatSourcesRoute', async () => {
-    // GIVEN
+  it('card_linksToThatSourcesRoute', async () => {
+    // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    // WHEN
-    element().querySelector<HTMLButtonElement>('.source-open')?.click();
 
     // THEN
-    expect(navigate).toHaveBeenCalledWith(['/admin/ingestion', 'T03']);
+    expect(element().querySelector('a.source-open')?.getAttribute('href')).toBe(
+      '/admin/ingestion/T03',
+    );
+  });
+
+  it('render_anyView_namesThePageWithAVisibleLevelOneTitle', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // THEN
+    const title = element().querySelector('[role="heading"]');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(title?.textContent?.trim()).toBe('Monitor de datos');
+    expect(title?.closest('.visually-hidden, .tpi-sr-only')).toBeNull();
   });
 
   it('routeWithTeam_showsThatSourceEventsAndNoBackButton', async () => {
@@ -175,7 +185,9 @@ describe('IngestionMonitorPageComponent', () => {
       'Fecha de Registro',
     );
     expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('.view-head h3')?.textContent).toBe('Desafíos');
+    expect(element().querySelector('.view-head generic-title')?.textContent?.trim()).toBe(
+      'Desafíos',
+    );
     // The "Ingestión" crumb of the top bar is the way back.
     expect(element().textContent).not.toContain('← Temas');
 

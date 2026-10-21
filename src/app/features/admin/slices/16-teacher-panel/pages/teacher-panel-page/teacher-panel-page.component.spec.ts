@@ -1926,8 +1926,7 @@ describe('TeacherPanelPageComponent', () => {
     const badge = (): string =>
       element().querySelector('app-freshness-header-badge')?.textContent?.trim() ?? '';
     const badgeDetail = (): string =>
-      element().querySelector('app-freshness-header-badge .visually-hidden')?.textContent?.trim() ??
-      '';
+      element().querySelector('app-freshness-header-badge .tpi-sr-only')?.textContent?.trim() ?? '';
 
     /** Lets the time pass and answers what the page asks for meanwhile. */
     async function pass(ms: number): Promise<void> {

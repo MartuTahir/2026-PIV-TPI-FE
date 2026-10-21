@@ -6434,7 +6434,44 @@
     },
     "backoffice": {
       "ingestion": {
-        "eventsCaption": "Latest ingestion events of the topic"
+        "eventsCaption": "Latest ingestion events of the topic",
+        "title": "Data monitor",
+        "sourcesHeading": "Teams",
+        "updatedAt": "Updated {{ time }} · refreshes every minute",
+        "staleTitle": "Not updated",
+        "errorTitle": "Error",
+        "freshnessStale": "The freshness could not be updated; showing the latest data received.",
+        "eventsStale": "The events could not be updated; showing the latest ones received.",
+        "freshnessLoadError": "The freshness by team could not be loaded.",
+        "eventsLoadError": "The ingestion events could not be loaded.",
+        "loadingFreshness": "Loading freshness by team...",
+        "loadingEvents": "Loading ingestion events...",
+        "summary": {
+          "emptyTitle": "No ingestion sources",
+          "emptyDescription": "The backend reported no event source.",
+          "allOnTime": "All on time",
+          "lateOne": "{{ late }} of {{ total }} late",
+          "lateMany": "{{ late }} of {{ total }} late",
+          "degraded": "{{ degraded }} of {{ total }} with errors",
+          "lateOneAndDegraded": "{{ late }} of {{ total }} late and {{ degraded }} with errors",
+          "lateManyAndDegraded": "{{ late }} of {{ total }} late and {{ degraded }} with errors",
+          "openSource": "See events of {{ name }}",
+          "lastEvent": "Last event {{ age }}",
+          "lastHour": "in the last hour",
+          "errorRatio": "errors (all time)",
+          "processed": "processed",
+          "duplicates": "duplicates",
+          "deadLettered": "failed",
+          "openHint": "See events",
+          "thresholdNote": "Late: more than {{ minutes }} min without events.",
+          "deadLetteredNote": "Failed: events that could not be processed."
+        },
+        "table": {
+          "eventType": "Event",
+          "receivedAt": "Received at",
+          "emptyTitle": "No ingestion events",
+          "emptyDescription": "No event has been recorded for this selection yet."
+        }
       },
       "title": "Backoffice",
       "nav": {

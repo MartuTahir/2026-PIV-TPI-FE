@@ -16,7 +16,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { IngestedEvent } from '../../data-access/ingestion-event.model';
 import { eventLabel } from '../../data-access/ingestion-labels';
@@ -26,13 +26,6 @@ import { eventLabel } from '../../data-access/ingestion-labels';
  * table's text sort is still chronological.
  */
 export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
-
-// The table shows the events of one source (the page opens it from that source's
-// card), so neither the source team nor the producer, its longer name, is a column.
-const COLUMNS: GenericTableColumn[] = [
-  { key: 'eventType', header: 'Evento', sortable: true },
-  { key: 'receivedAt', header: 'Fecha de Registro', sortable: true },
-];
 
 /** Rows per page: fixed at 10 rows. */
 export const EVENTS_PAGE_SIZE = 10;
@@ -47,16 +40,17 @@ export const EVENTS_PAGE_SIZE = 10;
   template: `
     @if (events().length === 0) {
       <generic-empty-state
-        [title]="'Sin eventos de ingesta'"
-        description="Todavía no se registró ningún evento para esta selección."
+        [title]="'admin.backoffice.ingestion.table.emptyTitle' | t"
+        [description]="'admin.backoffice.ingestion.table.emptyDescription' | t"
       />
     } @else {
       <generic-table
-        [columns]="columns"
+        [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="pageSize"
         [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
+        [emptyMessage]="'admin.backoffice.ingestion.table.emptyDescription' | t"
       >
         <ng-template genericTableCell="eventType" let-row>
           <span class="cell-title">{{ row.eventType }}</span>
@@ -64,35 +58,29 @@ export const EVENTS_PAGE_SIZE = 10;
       </generic-table>
     }
   `,
-  styles: `
-    /* Same compact table as the audit screen: one-line rows of a fixed height, and the table
-       always holds a full page (header + 10 rows) so the pagination never moves between pages.
-       'table' in the td selector matches the kit's 'table.tpi-data td' so this padding wins. */
-    :host {
-      --events-row-height: 2.75rem;
-    }
-    :host ::ng-deep table td {
-      padding-block: 0.375rem;
-    }
-    :host ::ng-deep table tr {
-      height: var(--events-row-height);
-    }
-    :host ::ng-deep .tpi-table-wrap {
-      min-height: calc(11 * var(--events-row-height) + 2px);
-    }
-    .cell-title {
-      font-weight: 600;
-      white-space: nowrap;
-    }
-  `,
+  styleUrl: './ingestion-events-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionEventsTableComponent {
   private readonly locale = inject(LOCALE_ID);
+  private readonly i18n = inject(I18nPort);
 
   readonly events = input.required<IngestedEvent[]>();
   readonly sourceTeam = input<string>('');
-  readonly columns = COLUMNS;
+  // The table shows the events of one source (the page opens it from that source's
+  // card), so neither the source team nor the producer, its longer name, is a column.
+  readonly columns = computed<GenericTableColumn[]>(() => [
+    {
+      key: 'eventType',
+      header: this.i18n.t('admin.backoffice.ingestion.table.eventType'),
+      sortable: true,
+    },
+    {
+      key: 'receivedAt',
+      header: this.i18n.t('admin.backoffice.ingestion.table.receivedAt'),
+      sortable: true,
+    },
+  ]);
   readonly pageSize = EVENTS_PAGE_SIZE;
 
   readonly rows = computed<GenericTableRow[]>(() =>

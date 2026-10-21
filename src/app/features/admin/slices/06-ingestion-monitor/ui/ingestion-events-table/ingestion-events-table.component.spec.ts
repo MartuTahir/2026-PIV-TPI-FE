@@ -69,7 +69,7 @@ describe('IngestionEventsTableComponent', () => {
 
   it('columns_oneSourcePerTable_doNotRepeatTheSourceOrItsProducer', () => {
     // THEN
-    const keys = component.columns.map(column => column.key);
+    const keys = component.columns().map(column => column.key);
     expect(keys).not.toContain('sourceTeam');
     expect(keys).not.toContain('producer');
     expect(keys).not.toContain('eventId');
@@ -77,7 +77,7 @@ describe('IngestionEventsTableComponent', () => {
 
   it('columns_orderAndKeys_placesEventFirstAndReceivedAtSecond', () => {
     // THEN
-    const columns = component.columns;
+    const columns = component.columns();
     expect(columns.map(column => column.key)).toEqual(['eventType', 'receivedAt']);
     expect(columns[0].header).toBe('Evento');
     expect(columns[1].header).toBe('Fecha de Registro');
