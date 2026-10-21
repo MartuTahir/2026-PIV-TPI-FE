@@ -446,7 +446,6 @@ export const AutoGradingStore = signalStore(
       patchState(store, { allTouched: true });
     },
 
-
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
         store._gradingYaml.set(yaml);
