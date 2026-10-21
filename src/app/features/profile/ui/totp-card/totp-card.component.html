@@ -187,7 +187,7 @@
   </div>
 </generic-drawer>
 
-<generic-modal
+<generic-drawer
   [open]="disableOpen()"
   (openChange)="onDisableOpen($event)"
   [title]="'profile.totp.disableTitle' | t"
@@ -248,4 +248,4 @@
       {{ (busy() ? 'profile.busy.disabling' : 'profile.totp.disable') | t }}
     </generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

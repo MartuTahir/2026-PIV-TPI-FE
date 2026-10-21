@@ -2414,6 +2414,11 @@
       "reject": "I don't accept",
       "errors": {
         "acceptFailed": "We couldn't record your acceptance. Try again in a few seconds."
+      },
+      "rejectConfirm": {
+        "title": "Reject the terms?",
+        "text": "We'll sign you out. Next time you sign in you'll have to accept them to continue.",
+        "confirm": "Reject and sign out"
       }
     },
     "register": {
@@ -2579,6 +2584,13 @@
       "missing": "The link has no valid token.",
       "backToPlatform": "Back to the platform",
       "login": "Sign in"
+    },
+    "accountPending": {
+      "logoutConfirm": {
+        "title": "Sign out?",
+        "text": "You're about to leave your account. You can sign in again whenever you want.",
+        "confirm": "Sign out"
+      }
     }
   },
   "profile": {
@@ -2955,7 +2967,9 @@
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
       },
-      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards."
+      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards.",
+      "removeConfirmTitle": "Remove your banner?",
+      "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
     },
     "photo": {
       "change": "Change photo",
@@ -2972,7 +2986,9 @@
         "removeFailed": "We could not remove the photo. Try again."
       },
       "add": "Add photo",
-      "hint": "JPG, PNG or WebP · up to 5 MB"
+      "hint": "JPG, PNG or WebP · up to 5 MB",
+      "removeConfirmTitle": "Remove your profile photo?",
+      "removeConfirmText": "You'll see your initials instead of the photo. You can upload another one whenever you want."
     },
     "bio": {
       "label": "Your description",
@@ -8026,6 +8042,10 @@
         "newAction": "Create my account",
         "existingAction": "I already have an account, continue",
         "resumeAction": "Continue my registration"
+      },
+      "logoutConfirm": {
+        "title": "Sign out and continue?",
+        "text": "We'll sign out of the current session so you can open this invitation with the other account."
       }
     },
     "register": {

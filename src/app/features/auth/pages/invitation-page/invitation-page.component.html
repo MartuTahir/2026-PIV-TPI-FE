@@ -25,7 +25,7 @@
             size="md"
             class="submit"
             [disabled]="loggingOut()"
-            (click)="logoutAndContinue()"
+            (click)="logoutConfirmOpen.set(true)"
           >
             {{
               (loggingOut() ? 'invitation.page.loggingOut' : 'invitation.page.logoutAndContinue')
@@ -72,3 +72,12 @@
     }
   }
 </app-auth-shell>
+
+<generic-confirm-modal
+  [(open)]="logoutConfirmOpen"
+  [title]="'invitation.page.logoutConfirm.title' | t"
+  [message]="'invitation.page.logoutConfirm.text' | t"
+  [confirmLabel]="'invitation.page.logoutAndContinue' | t"
+  [cancelLabel]="'common.actions.cancel' | t"
+  (confirmed)="logoutAndContinue()"
+/>

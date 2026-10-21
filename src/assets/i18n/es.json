@@ -2414,6 +2414,11 @@
       "reject": "No acepto",
       "errors": {
         "acceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos."
+      },
+      "rejectConfirm": {
+        "title": "¿Rechazar los términos?",
+        "text": "Vamos a cerrar tu sesión. La próxima vez que inicies sesión vas a tener que aceptarlos para continuar.",
+        "confirm": "Rechazar y cerrar sesión"
       }
     },
     "register": {
@@ -2579,6 +2584,13 @@
       "missing": "El enlace no tiene un token válido.",
       "backToPlatform": "Volver a la plataforma",
       "login": "Iniciar sesión"
+    },
+    "accountPending": {
+      "logoutConfirm": {
+        "title": "¿Cerrar sesión?",
+        "text": "Vas a salir de tu cuenta. Podés volver a iniciar sesión cuando quieras.",
+        "confirm": "Cerrar sesión"
+      }
     }
   },
   "profile": {
@@ -2955,7 +2967,9 @@
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
       },
-      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre."
+      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre.",
+      "removeConfirmTitle": "¿Quitar tu banner?",
+      "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
     },
     "photo": {
       "change": "Cambiar foto",
@@ -2972,7 +2986,9 @@
         "removeFailed": "No pudimos quitar la foto. Probá de nuevo."
       },
       "add": "Agregar foto",
-      "hint": "JPG, PNG o WebP · hasta 5 MB"
+      "hint": "JPG, PNG o WebP · hasta 5 MB",
+      "removeConfirmTitle": "¿Quitar tu foto de perfil?",
+      "removeConfirmText": "Vas a volver a ver tus iniciales en lugar de la foto. Podés subir otra cuando quieras."
     },
     "bio": {
       "label": "Tu descripción",
@@ -8026,6 +8042,10 @@
         "newAction": "Crear mi cuenta",
         "existingAction": "Ya tengo cuenta, continuar",
         "resumeAction": "Continuar mi registro"
+      },
+      "logoutConfirm": {
+        "title": "¿Cerrar sesión y continuar?",
+        "text": "Vamos a cerrar la sesión actual para que puedas abrir esta invitación con la otra cuenta."
       }
     },
     "register": {
