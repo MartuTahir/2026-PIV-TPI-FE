@@ -16717,6 +16717,58 @@
         "notFound": "No encontramos el foro o la comunidad. Recargá la página e intentá de nuevo.",
         "unavailable": "El servicio de comunidad no está disponible en este momento. Probá de nuevo en unos minutos.",
         "unknown": "No pudimos guardar el foro. Intentá de nuevo."
+      },
+      "form": {
+        "fields": {
+          "title": {
+            "label": "Título",
+            "hint": "Obligatorio. Hasta {{ max }} caracteres."
+          },
+          "description": {
+            "label": "Descripción (opcional)"
+          },
+          "displayOrder": {
+            "label": "Orden",
+            "hint": "Se muestran de menor a mayor. Si dos foros tienen el mismo número, van por orden alfabético."
+          }
+        },
+        "order": {
+          "decrease": "Bajar el número de orden: el foro pasa antes",
+          "increase": "Subir el número de orden: el foro pasa después"
+        },
+        "preview": {
+          "title": "Así se verá el selector",
+          "position": "Posición {{ position }} de {{ total }}",
+          "thisForum": "Este foro",
+          "archived": "Archivado",
+          "untitled": "Sin título",
+          "moreBefore": "… {{ count }} más antes",
+          "moreAfter": "… {{ count }} más después"
+        },
+        "summary": {
+          "title": "Revisá estos campos para poder guardar"
+        },
+        "actions": {
+          "cancel": "Cancelar",
+          "create": "Crear foro",
+          "creating": "Creando…",
+          "save": "Guardar cambios",
+          "saving": "Guardando…"
+        },
+        "errors": {
+          "title": {
+            "required": "Ingresá un título para el foro.",
+            "tooLong": "El título puede tener hasta {{ max }} caracteres. Acortalo para continuar.",
+            "invalidCharacter": "El título tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "description": {
+            "tooLong": "La descripción puede tener hasta {{ max }} caracteres. Acortala para continuar.",
+            "invalidCharacter": "La descripción tiene un carácter que no se puede guardar. Borralo y probá de nuevo."
+          },
+          "displayOrder": {
+            "invalid": "Ingresá un número entero, 0 o mayor. Si lo dejás vacío se usa 0."
+          }
+        }
       }
     }
   },
