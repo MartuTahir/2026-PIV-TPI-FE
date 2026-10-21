@@ -8647,8 +8647,11 @@
       "resendFor": "Resend invitation to {{ email }}",
       "resend": "Resend",
       "pagination": {
-        "label": "Invitation pagination",
-        "info": "Page {{ page }} of {{ totalPages }} ({{ count }} records)",
+        "label": "Pagination of",
+        "noun": "invitations",
+        "showing": "Showing",
+        "of": "of",
+        "page": "Page",
         "previous": "Previous page",
         "next": "Next page"
       },
@@ -8685,7 +8688,8 @@
         "resendFailed": "We couldn't resend the invitation. Please try again.",
         "exportFailedTitle": "Could not export",
         "exportFailed": "We couldn't generate the undelivered CSV."
-      }
+      },
+      "searchClear": "Clear search"
     },
     "settings": {
       "invitations": {
@@ -10980,24 +10984,6 @@
       "alreadyAssignedNamed": "{{ name }} is already a professor of this course.",
       "alreadyAssigned": "The user is already a professor of this course.",
       "successMultiple": "Professors successfully assigned."
-    },
-    "staffList": {
-      "title": "Teaching team",
-      "loading": "Loading teaching team...",
-      "errorTitle": "Couldn't load the teaching team",
-      "empty": "No professors have been assigned to this course yet.",
-      "columns": {
-        "nombre": "Name",
-        "permiso": "Permission",
-        "incorporado": "Joined"
-      },
-      "roles": {
-        "GESTOR": "Manager",
-        "PROFESSOR": "Professor with write access",
-        "PROFESSOR_READ_ONLY": "Read-only professor"
-      },
-      "unknownUser": "User …{{ id }}",
-      "you": "{{ name }} (you)"
     },
     "csvPanel": {
       "title": "Import student roster",

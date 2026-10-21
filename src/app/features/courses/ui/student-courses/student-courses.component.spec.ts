@@ -163,6 +163,15 @@ describe('StudentCoursesComponent', () => {
     expect(roadmap).toEqual(['c-1']);
   });
 
+  it('names the sort select for screen readers without duplicating it on the container', () => {
+    const sortContainer = element().querySelector('.toolbar-sort');
+    const sortSelect = element().querySelector('.toolbar-sort select');
+
+    expect(sortContainer?.getAttribute('role')).toBeNull();
+    expect(sortContainer?.getAttribute('aria-label')).toBeNull();
+    expect(sortSelect?.getAttribute('aria-label')).toBe('Ordenar cursos');
+  });
+
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
     fixture.componentInstance.onSortChange('unknown');
