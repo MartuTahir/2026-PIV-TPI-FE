@@ -399,11 +399,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a back link to the cohort catalog, the title and the subtitle', () => {
-    const back = host().querySelector<HTMLAnchorElement>('a.back');
-
-    expect(back?.textContent).toContain('Cohorte 2026');
-    expect(back?.getAttribute('href')).toBe('/marketplace/manage/COURSE_PROG4_2026');
+  it('heads the page with the title and the subtitle, and no back link: the breadcrumb is the way up', () => {
+    expect(host().querySelector('a.back')).toBeNull();
     expect(host().querySelector('h1')?.textContent).toBe('Publicar oferta');
     expect(text()).toContain('Sumá una oferta nueva a la vitrina de Cohorte 2026.');
   });
@@ -503,23 +500,6 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
 
   describe('while a publication is in flight', () => {
     const CREATED = { id: 9, customName: 'Escudo Rúnico', coinPrice: 350 };
-
-    it('turns the back link into inert text, so leaving cannot interrupt publication', () => {
-      const pending = new Subject<unknown>();
-      service.publishResult = pending;
-
-      fixture.componentInstance.onSubmit(PAYLOAD);
-      fixture.detectChanges();
-
-      expect(host().querySelector('a.back')).toBeNull();
-      expect(host().querySelector('.back[aria-disabled="true"]')?.textContent).toContain(
-        'Cohorte 2026',
-      );
-
-      pending.next(CREATED);
-      pending.complete();
-      fixture.detectChanges();
-    });
 
     it('ignores a second submit while the first one is pending', () => {
       service.publishResult = new Subject<unknown>();

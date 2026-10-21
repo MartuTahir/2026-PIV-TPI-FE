@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -54,7 +54,6 @@ const CLOCK_TICK_MS = 30_000;
   selector: 'app-goal-detail-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -76,14 +75,6 @@ const CLOCK_TICK_MS = 30_000;
     } @else {
       <section class="detail-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId(), 'goals']">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToGoals' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1 #pageHeading tabindex="-1">

@@ -170,16 +170,6 @@ describe('StudentCoursesComponent', () => {
 
     expect(visibleCount()).toBe(2);
   });
-
-  it('emits homeClicked when breadcrumb home is clicked', () => {
-    let clicked = false;
-    fixture.componentInstance.homeClicked.subscribe(() => {
-      clicked = true;
-    });
-
-    fixture.componentInstance.goHome();
-    expect(clicked).toBe(true);
-  });
 });
 
 function quietGroups(): Pick<ExternalGroupsService, 'watch'> {

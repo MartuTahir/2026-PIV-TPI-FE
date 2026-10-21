@@ -1,4 +1,4 @@
-import { Location, NgTemplateOutlet } from '@angular/common';
+import { Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,7 +12,6 @@ import {
   effect,
   inject,
   input,
-  TemplateRef,
   signal,
   viewChild,
 } from '@angular/core';
@@ -22,8 +21,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY } from 'rxjs';
 
 import {
-  GenericBreadcrumb,
-  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -38,7 +35,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import { TopbarSlotService } from '../../../../core/layout/topbar/topbar-slot.service';
 
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
@@ -106,8 +102,6 @@ const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coi
   selector: 'app-challenge-create-page',
   standalone: true,
   imports: [
-    NgTemplateOutlet,
-    GenericBreadcrumb,
     GenericTitle,
     ChallengeSettingsFormComponent,
     GenericInput,
@@ -193,9 +187,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.practicalType() === String(PracticalChallengeType.AlgorithmsWithAutomaticTests),
   );
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
-  /** Breadcrumb and page help, rendered by the top bar instead of a row of the page. */
-  private readonly crumbs = viewChild.required<TemplateRef<unknown>>('crumbs');
-  private readonly topbarSlot = inject(TopbarSlotService);
 
   readonly challengeId = input<string>();
   /** Route snapshot fallback keeps edit/view loading even if input binding is unavailable. */
@@ -347,18 +338,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? 'challengeForm.editTitle'
         : 'challengeForm.createTitle',
   );
-  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
-    this.i18n.lang();
-    return [
-      {
-        id: 'catalog',
-        label: this.authoringContext().returnUrl
-          ? this.i18n.t('challengeForm.backToCourse')
-          : this.i18n.t('challengeLibrary.catalog'),
-      },
-      { id: 'create', label: this.i18n.t(this.pageTitleKey()) },
-    ];
-  });
   /** Navigation held while the leave confirmation is open; confirming resumes it. */
   readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
   /** Lets one navigation through the leave guard, whatever its outcome. */
@@ -708,8 +687,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
-    afterNextRender(() => this.topbarSlot.set(this.crumbs()));
-    inject(DestroyRef).onDestroy(() => this.topbarSlot.clear(this.crumbs()));
 
     // The entry URL fixes the modality; a reused page follows it and restores the
     // fallback once the URL no longer carries one, unless the user chose another.

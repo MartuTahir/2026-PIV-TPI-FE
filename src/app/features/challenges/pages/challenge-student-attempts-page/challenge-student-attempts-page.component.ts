@@ -14,7 +14,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericBadge,
-  GenericBackLink,
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
@@ -52,7 +51,6 @@ export type AttemptFilterOption =
   standalone: true,
   imports: [
     GenericTitle,
-    GenericBackLink,
     GenericBadge,
     GenericCallout,
     GenericCellName,

@@ -2140,6 +2140,8 @@
     "more": "Más",
     "secondaryNav": "Más secciones",
     "home": "TUP, ir al inicio",
+    "breadcrumb": "Miga de pan",
+    "breadcrumbHome": "Inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
       "themeLightShort": "Tema claro",
@@ -3831,7 +3833,6 @@
       "readOnlySubtitle": "Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.",
       "closedSubtitle": "Estás viendo la vitrina de una cursada terminada, en solo lectura.",
       "heading": "Catálogo",
-      "backToShowcases": "Vitrinas",
       "publish": "Publicar oferta",
       "loadingOffers": "Cargando ofertas...",
       "loadFailedTitle": "No pudimos cargar el catálogo",
@@ -4151,8 +4152,6 @@
         "navButton": "Metas colectivas",
         "title": "Metas colectivas",
         "subtitle": "Objetivos grupales donde los alumnos colaboran juntando monedas.",
-        "backToCatalog": "Volver a la gestión de la vitrina",
-        "backToGoals": "Volver a metas",
         "create": "Nueva meta",
         "createFirst": "Crear la primera meta",
         "loading": "Cargando metas...",
@@ -4488,7 +4487,6 @@
           "noResultsTitle": "Ninguna meta coincide",
           "noResultsDescription": "Probá con otra búsqueda o limpiá los filtros."
         },
-        "backToGoals": "Volver a las metas",
         "loading": "Cargando las metas...",
         "loadingDetail": "Cargando la meta...",
         "loadFailedTitle": "No pudimos cargar las metas",
@@ -5115,7 +5113,6 @@
         "failed": "El banco no pudo guardarla. Volvé a importar para reintentar.",
         "unsupported": "Tipo de pregunta no soportado por el banco."
       },
-      "back": "Volver a tus pedidos",
       "title": "Revisar preguntas generadas",
       "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden importar a tu banco.",
       "loading": "Cargando el borrador…",
@@ -5237,7 +5234,6 @@
         "type": "tipo",
         "difficulty": "dificultad"
       },
-      "back": "Volver al banco de preguntas",
       "title": "Generar preguntas con IA",
       "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
       "cohortsLoading": "Cargando tus cursos…",
@@ -5681,7 +5677,6 @@
       "invitationSentTitle": "Invitación enviada",
       "cancel": "Cancelar",
       "closeLabel": "Cerrar alta de usuario",
-      "backToUsers": "Volver a usuarios",
       "fields": {
         "email": "Email",
         "emailPlaceholder": "nombre@frc.utn.edu.ar"
@@ -6220,6 +6215,7 @@
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
+        "iaGovernance": "Alertas de IA",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
@@ -6240,6 +6236,7 @@
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
+        "goldenSetGovernance": "Gobierno de la calibración",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Nuevo administrador",
@@ -7465,7 +7462,6 @@
     "open": "Resumen de ventas",
     "title": "Resumen de ventas",
     "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "back": "Volver a la gestión",
     "loading": "Cargando resumen de ventas...",
     "period": {
       "legend": "Período",
@@ -9045,7 +9041,6 @@
       "setCodeError": "No se pudo guardar el código de invitación."
     },
     "header": {
-      "backAria": "Volver al listado de Mis Cursos",
       "assignAria": "Asignar profesores a este curso",
       "assign": "Asignar profesores",
       "vitrinaAria": "Gestionar vitrina de recompensas del curso",
@@ -9580,7 +9575,6 @@
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
-      "back": "← Volver a General",
       "roadmapAria": "Abrir esta sección en el Roadmap 3D",
       "roadmap": "Ver en Roadmap 3D",
       "loadingAria": "Cargando sección",
@@ -10998,7 +10992,6 @@
     "aiSettings": {
       "title": "IA del curso",
       "intro": "Claves de API propias del curso y qué modelo usa cada función de IA en este curso.",
-      "back": "Volver a la configuración",
       "loading": "Cargando el curso…"
     },
     "grades": {
@@ -11337,7 +11330,6 @@
       },
       "caseEditor": {
         "addMessage": "Agregar mensaje",
-        "back": "Volver al Golden Set",
         "content": "Mensaje {{ position }}",
         "context": "Contexto del desafío",
         "contextEmpty": "Sin contexto",
@@ -11519,7 +11511,6 @@
       },
       "title": "Calibración del evaluador",
       "intro": "Antes de que la IA corrija en este curso, el evaluador se compara con notas que pusieron docentes. Se necesita una rúbrica publicada y un Golden Set publicado; después se calibra y se activa.",
-      "back": "Volver a la configuración del curso",
       "readOnly": "Tenés acceso de solo lectura: podés ver la calibración, pero no cambiarla.",
       "loading": "Cargando la calibración del curso",
       "retry": "Reintentar",
@@ -11529,6 +11520,9 @@
       "creating": "Creando…",
       "settingsLink": "Calibración del evaluador",
       "goFromEvaluator": "Ir a la calibración del curso",
+      "aiStatusLink": "Estado de calibración de IA",
+      "aiAlertsLink": "Alertas de IA",
+      "aiLinksAria": "Gobierno de IA del curso",
       "tabs": {
         "calibration": "Calibración",
         "rubric": "Rúbrica",
@@ -11994,7 +11988,6 @@
         "link": "Packs de rúbrica",
         "title": "Packs de rúbrica",
         "intro": "Un pack es una rúbrica con dimensiones propias en lugar de las cinco institucionales. Se publica junto con un Golden Set que puntúe cada dimensión.",
-        "back": "Volver a los packs",
         "createTitle": "Nuevo pack",
         "create": "Crear pack",
         "listTitle": "Packs del curso",
@@ -14581,7 +14574,6 @@
       "status": "Página {{ page }} de {{ total }}"
     },
     "editor": {
-      "backToBank": "Volver al banco de preguntas",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
       "version": "v{{ number }} de {{ total }}",
@@ -14798,8 +14790,7 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "generate": "Generar con IA",
-    "corrections": "Corrección pendiente",
-    "back": "Catálogo de desafíos"
+    "corrections": "Corrección pendiente"
   },
   "desktopOnly": {
     "title": "Requiere una computadora",
@@ -15813,7 +15804,6 @@
     "noun": "intentos",
     "loadingAttempts": "Cargando intentos de los alumnos...",
     "filterResultsAnnouncement": "{{ count }} intentos encontrados",
-    "backToCatalog": "Volver al catálogo",
     "courseLabel": "Curso",
     "challengeIdLabel": "ID del desafío",
     "filtersLabel": "Filtros y búsqueda de intentos",
@@ -16028,6 +16018,21 @@
     "alerts": {
       "noun": "alertas"
     }
+  },
+  "breadcrumb": {
+    "profile": "Perfil",
+    "attendanceQr": "Código QR",
+    "attendanceHistory": "Historial",
+    "manage": "Gestión",
+    "offer": "Oferta",
+    "goal": "Meta",
+    "courseBuilder": "Constructor del curso",
+    "badge": "Insignia",
+    "whitelistRequest": "Solicitar lista blanca",
+    "survey": "Responder encuesta",
+    "iaAlerts": "Alertas de IA",
+    "iaCalibration": "Calibración del curso",
+    "notificationTriggers": "Disparadores de notificaciones"
   },
   "surveys": {
     "header": {

@@ -92,7 +92,6 @@ export class CohortProfessorHeaderComponent {
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
 
-  readonly back = output<void>();
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();
   /** Asks the host to open the marketplace storefront manager. */
@@ -182,10 +181,6 @@ export class CohortProfessorHeaderComponent {
   });
 
   readonly showAdminMenu = computed(() => this.adminItems().length > 0);
-
-  onBack(): void {
-    this.back.emit();
-  }
 
   toggleTeam(): void {
     this.teamExpanded.update(expanded => !expanded);

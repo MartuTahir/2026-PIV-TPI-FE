@@ -2140,6 +2140,8 @@
     "more": "More",
     "secondaryNav": "More sections",
     "home": "TUP, go home",
+    "breadcrumb": "Breadcrumb",
+    "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
     "account": {
       "themeLightShort": "Light theme",
@@ -3831,7 +3833,6 @@
       "readOnlySubtitle": "You are viewing the storefront as a read-only teacher. Only the owner can publish or edit offers.",
       "closedSubtitle": "You are viewing the storefront of a finished course, read-only.",
       "heading": "Catalog",
-      "backToShowcases": "Storefronts",
       "publish": "Publish offer",
       "loadingOffers": "Loading offers...",
       "loadFailedTitle": "We could not load the catalog",
@@ -4151,8 +4152,6 @@
         "navButton": "Collective goals",
         "title": "Collective goals",
         "subtitle": "Group objectives where students collaborate by gathering coins.",
-        "backToCatalog": "Back to showcase management",
-        "backToGoals": "Back to goals",
         "create": "New goal",
         "createFirst": "Create the first goal",
         "loading": "Loading goals...",
@@ -4488,7 +4487,6 @@
           "noResultsTitle": "No goal matches",
           "noResultsDescription": "Try another search or clear the filters."
         },
-        "backToGoals": "Back to goals",
         "loading": "Loading goals...",
         "loadingDetail": "Loading the goal...",
         "loadFailedTitle": "We could not load the goals",
@@ -5115,7 +5113,6 @@
         "failed": "The bank could not save it. Import again to retry.",
         "unsupported": "Question type not supported by the bank."
       },
-      "back": "Back to your requests",
       "title": "Review generated questions",
       "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be imported into your bank.",
       "loading": "Loading the draft…",
@@ -5237,7 +5234,6 @@
         "type": "type",
         "difficulty": "difficulty"
       },
-      "back": "Back to the question bank",
       "title": "Generate questions with AI",
       "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
       "cohortsLoading": "Loading your courses…",
@@ -5681,7 +5677,6 @@
       "invitationSentTitle": "Invitation sent",
       "cancel": "Cancel",
       "closeLabel": "Close user creation",
-      "backToUsers": "Back to users",
       "fields": {
         "email": "Email",
         "emailPlaceholder": "name@frc.utn.edu.ar"
@@ -6220,6 +6215,7 @@
         "whitelist": "Access requests",
         "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
+        "iaGovernance": "AI alerts",
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
@@ -6240,6 +6236,7 @@
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Golden set cases",
+        "goldenSetGovernance": "Calibration governance",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -7465,7 +7462,6 @@
     "open": "Sales summary",
     "title": "Sales summary",
     "subtitle": "Coins spent and orders for the course in the chosen period.",
-    "back": "Back to management",
     "loading": "Loading sales summary...",
     "period": {
       "legend": "Period",
@@ -9045,7 +9041,6 @@
       "setCodeError": "Couldn't save the invitation code."
     },
     "header": {
-      "backAria": "Back to the My Courses list",
       "assignAria": "Assign professors to this course",
       "assign": "Assign professors",
       "vitrinaAria": "Manage the course rewards showcase",
@@ -9580,7 +9575,6 @@
     },
     "sectionDetail": {
       "navAria": "Section navigation",
-      "back": "← Back to General",
       "roadmapAria": "Open this section in the 3D Roadmap",
       "roadmap": "View in 3D Roadmap",
       "loadingAria": "Loading section",
@@ -10998,7 +10992,6 @@
     "aiSettings": {
       "title": "Course AI",
       "intro": "API keys of this course and which model each AI function uses in it.",
-      "back": "Back to settings",
       "loading": "Loading the course…"
     },
     "grades": {
@@ -11337,7 +11330,6 @@
       },
       "caseEditor": {
         "addMessage": "Add message",
-        "back": "Back to the Golden Set",
         "content": "Message {{ position }}",
         "context": "Challenge context",
         "contextEmpty": "No context",
@@ -11519,7 +11511,6 @@
       },
       "title": "Evaluator calibration",
       "intro": "Before AI grades in this course, the evaluator is compared with scores given by teachers. It needs a published rubric and a published Golden Set; then it is calibrated and activated.",
-      "back": "Back to course settings",
       "readOnly": "You have read-only access: you can see the calibration but not change it.",
       "loading": "Loading the course calibration",
       "retry": "Retry",
@@ -11529,6 +11520,9 @@
       "creating": "Creating…",
       "settingsLink": "Evaluator calibration",
       "goFromEvaluator": "Go to the course calibration",
+      "aiStatusLink": "AI calibration status",
+      "aiAlertsLink": "AI alerts",
+      "aiLinksAria": "AI governance of the course",
       "tabs": {
         "calibration": "Calibration",
         "rubric": "Rubric",
@@ -11994,7 +11988,6 @@
         "link": "Rubric packs",
         "title": "Rubric packs",
         "intro": "A pack is a rubric with its own dimensions instead of the five institutional ones. It is published together with a Golden Set that scores every dimension.",
-        "back": "Back to the packs",
         "createTitle": "New pack",
         "create": "Create pack",
         "listTitle": "Course packs",
@@ -14581,7 +14574,6 @@
       "status": "Page {{ page }} of {{ total }}"
     },
     "editor": {
-      "backToBank": "Back to the question bank",
       "editTitle": "Edit question",
       "newTitle": "New question",
       "version": "v{{ number }} of {{ total }}",
@@ -14798,8 +14790,7 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "generate": "Generate with AI",
-    "corrections": "Pending grading",
-    "back": "Challenge catalog"
+    "corrections": "Pending grading"
   },
   "desktopOnly": {
     "title": "A computer is required",
@@ -15813,7 +15804,6 @@
     "noun": "attempts",
     "loadingAttempts": "Loading student attempts...",
     "filterResultsAnnouncement": "{{ count }} attempts found",
-    "backToCatalog": "Back to catalog",
     "courseLabel": "Course",
     "challengeIdLabel": "Challenge ID",
     "filtersLabel": "Attempt filters and search",
@@ -16028,6 +16018,21 @@
     "alerts": {
       "noun": "alerts"
     }
+  },
+  "breadcrumb": {
+    "profile": "Profile",
+    "attendanceQr": "QR code",
+    "attendanceHistory": "History",
+    "manage": "Manage",
+    "offer": "Offer",
+    "goal": "Goal",
+    "courseBuilder": "Course builder",
+    "badge": "Badge",
+    "whitelistRequest": "Request whitelist access",
+    "survey": "Answer survey",
+    "iaAlerts": "AI alerts",
+    "iaCalibration": "Course calibration",
+    "notificationTriggers": "Notification triggers"
   },
   "surveys": {
     "header": {

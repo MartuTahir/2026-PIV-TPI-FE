@@ -99,10 +99,9 @@ describe('EvidencePanelPageComponent', () => {
     expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(
       '/courses/course-1/grades?studentId=student-1&challengeId=challenge-1',
     );
-    const back = harness.routeNativeElement?.querySelector('a.evidence-back');
+    const back = harness.routeNativeElement?.querySelector('app-back-link a');
     expect(back?.textContent?.trim()).toBe('Volver al desglose del alumno');
-    expect(back?.querySelector('generic-icon')?.getAttribute('aria-hidden')).toBe('true');
-    expect(back?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(back?.querySelector('generic-icon')).not.toBeNull();
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {

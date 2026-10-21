@@ -282,15 +282,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
-    it('shows the course in the breadcrumb under the market', () => {
+    it('shows the course in the heading under the market', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
 
       const header = element().querySelector('app-course-market-header');
       expect(header?.querySelector('h1')?.textContent).toContain('Comisión 3K1');
-      expect(header?.querySelector('generic-breadcrumb')?.textContent).toContain(
-        'Comisi\u00f3n 3K1',
-      );
       expect(header?.querySelector('app-course-switcher')).not.toBeNull();
     });
 

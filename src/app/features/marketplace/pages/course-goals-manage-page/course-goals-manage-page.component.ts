@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -64,7 +64,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   selector: 'app-course-goals-manage-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -85,14 +84,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     } @else {
       <section class="goals-page">
         <div class="head-block">
-          <a class="back" [routerLink]="['/marketplace/manage', courseId()]">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m12 19-7-7 7-7" />
-              <path d="M19 12H5" />
-            </svg>
-            {{ 'marketplace.goals.manage.backToCatalog' | t }}
-          </a>
-
           <header class="page-head">
             <div class="head-text">
               <h1>{{ 'marketplace.goals.manage.title' | t }}</h1>
