@@ -59,10 +59,10 @@ La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
   alumno logueado leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma
   carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
   Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
-- **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha del alumno
-  abierto. Es la propia cuando la fila es la del usuario, y la del alumno de la fila cuando la sesión es de
-  staff (`canSeeStreak`, igual que las insignias con `canSeeBadges`): el backend ya deja que el profesor lea
-  el progreso de cualquier alumno, y la misma pantalla ya muestra sus vidas.
+- **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha **solo en la fila
+  propia** (`@if (isMe())`). Es la racha del alumno que mira la pantalla; el staff y las filas ajenas o
+  anónimas no la ven, y en esos casos la página ni siquiera pide el progreso (ver «Privacidad (HU-73)» más
+  abajo).
 
 El componente recibe dos números por `input()`:
 
