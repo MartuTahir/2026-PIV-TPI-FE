@@ -81,7 +81,10 @@ retryable: no change to the request makes the course use AI.
    the set (read-only afterwards).
 5. **Import**: only approved questions of an approved set reach the bank. Importing again does not
    duplicate (created vs. already there). A failed item does not stop the rest; the summary says
-   which one failed and why.
+   which one failed and why. Categories are optional (HU110): with none chosen the questions stay
+   without a category. The summary also says which questions already imported show in no course
+   bank (imported before HU111) or did not get the categories, and links to the course bank when
+   something was created.
 
 ## Decisions
 
@@ -97,12 +100,21 @@ retryable: no change to the request makes the course use AI.
   problem; the professor decides with **Volver a consultar**.
 - **The adjust notice is not a live region**: it is referenced by the heading through
   `aria-describedby` and read once when focus lands there, to avoid a double announcement.
+- **Categories of a question already imported are added, not replaced**: the bank answers 200
+  without touching the item, so the front adds the missing ones with `PUT /items/{id}/categories`.
+  That endpoint replaces the whole set, so the front sends the categories the question already had
+  plus the chosen ones. If that fails (for example, more than 20), the question still counts as
+  imported and the summary says the categories were not added.
+- **A question without a course is detected by its origin**: since HU111 the bank completes
+  `origin.course_cohort_id` of every item in a course, so an item returned without it was imported
+  before the banks by course (#11691).
 
 ## Security
 
 - The generator pages never log instructions, answers or source fragments to the console nor store
   them in `localStorage`/`sessionStorage`; prefilled instructions only live in the form. A spec
-  checks it.
+  of `question-generator-page` checks the page itself: it mocks the service and fails the request
+  with an empty body, so it does not cover what the HTTP interceptors log (see the next point).
 - **Known gap:** the global `loggingInterceptor` logs every failed `HttpErrorResponse` with its
   body, also in production. `LoggerService` only redacts keys like `password` or `token`, so the
   `violations` of a 400, which may quote the instructions, reach the console. Fixing it changes
