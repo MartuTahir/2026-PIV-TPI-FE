@@ -107,6 +107,25 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   propia y no para una ajena) y `data-access/roadmap-http/roadmap-mapper.spec.ts` (mapeo de `current_streak`/`max_streak`
   y fallback a 0 si faltan).
 
+## Catálogo de insignias del curso (HU-20, T-30.2)
+
+`pages/badges-catalog-page` lista las insignias que ve el alumno en la materia: las del
+sistema (fijas) y las que arma el profesor. El profesor dueño puede **crear**, **editar** y
+**dar de baja** las suyas; las del sistema (DEC-006) no muestran ninguna acción.
+
+- **Lectura**: `HttpBadgesAdapter.getCatalog(courseCohortId)` (`GET /roadmap/courses/:id/badges`),
+  leído por `load()` en la página; el catálogo se recarga tras cada alta/edición/baja.
+- **Alta / edición**: `create`/`update` (`POST`/`PUT`), con el formulario en un modal. Un nombre
+  repetido responde 409 y el formulario queda abierto con el motivo.
+- **Baja (T-30.2)**: `remove` (`DELETE /roadmap/courses/:id/badges/:badgeId`) dispara una
+  **baja lógica** (DEC-005): la insignia deja de ofrecerse, pero el alumno que ya la ganó la
+  sigue viendo en su perfil. La confirmación usa `GenericConfirmModal` con `destructive`; un
+  403 muestra el mensaje de permisos, un 404 (la insignia ya no está) recarga el catálogo y un
+  fallo inesperado el genérico de baja. La baja no depende de la regla: una insignia que no se
+  puede editar (le falta el criterio) se puede igual dar de baja. El detalle del back (endpoint,
+  baja lógica y por qué sobrevive la ya otorgada) está en
+  `tpi-roadmap/docs/T-30-2-BAJA-INSIGNIA.md`.
+
 ## Estilos
 
 No hay Tailwind ni daisyUI: los componentes de la librería (`@2026-p4-fe/ui`: `generic-button`, `generic-badge`,
