@@ -22,9 +22,11 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+
+import { languageDefinition } from '../../../data-access/language-registry';
+import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
@@ -83,6 +85,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
   readonly challengeId = input<string | null>(null);
+  readonly languageCode = input('JAVA');
+  /** Class/method card selectors parse JUnit; other languages author file tests in the template. */
+  readonly javaTestSelectors = computed(
+    () => languageDefinition(this.languageCode()).javaTestSelectors,
+  );
   readonly gradingYaml = input<string | null>(null);
   /** Working copy of the template files; the tests section reads its test classes from them. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
@@ -135,6 +142,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.patchError.set(false);
         this.store.reset();
         this.store.setChallengeId(currentId);
+        this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();
       });

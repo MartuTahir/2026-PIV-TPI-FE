@@ -13,7 +13,6 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericImportButton,
@@ -70,7 +69,6 @@ const EXPLAINED_CODES = [
 @Component({
   selector: 'app-calibration-wizard-page',
   imports: [
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericImportButton,
@@ -191,9 +189,6 @@ export class CalibrationWizardPageComponent {
       locked: index > 0 && (!this.draft() || !this.selectionSaved()),
     }));
   });
-  readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=calibration`,
-  );
   readonly selectedRubric = computed(() =>
     this.publishedRubrics().find(rubric => rubric.id === this.rubricId()),
   );

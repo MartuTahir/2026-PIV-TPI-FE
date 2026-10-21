@@ -130,12 +130,14 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(nodes?.textContent).toContain('map view');
   });
 
-  it('puts the way back to the course on the tab row, and the nodes link only on the nodes view', async () => {
+  it('puts the way back to the course above the head, and the nodes link only on the nodes view', async () => {
     const page = await open(COURSE_SEED_ID);
     const bar = (): HTMLElement => page.querySelector<HTMLElement>('.editor-tabbar')!;
+    const back = (): HTMLElement | null => page.querySelector<HTMLElement>('app-back-link');
 
     expect(bar().querySelector('[role="tablist"]')).not.toBeNull();
-    expect(bar().textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver a la materia');
+    expect(back()?.nextElementSibling?.classList.contains('editor-head')).toBe(true);
     expect(bar().textContent).toContain('Editar los nodos en la materia');
     expect(page.querySelector('.editor-head')?.textContent).not.toContain('Editar los nodos');
 
@@ -143,7 +145,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(bar().textContent).toContain('Volver a la materia');
+    expect(back()?.textContent).toContain('Volver a la materia');
     expect(bar().textContent).not.toContain('Editar los nodos en la materia');
   });
 

@@ -8,7 +8,8 @@
  */
 
 /** Question types the generator writes. */
-export type GeneratedQuestionType = 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SINGLE_WORD' | 'ESSAY';
+export type GeneratedQuestionType =
+  'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'OPEN_ANSWER';
 
 /** Difficulty of a generated question. */
 export type GeneratedQuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
@@ -18,14 +19,18 @@ export type GenerationRequestStatus = 'PENDING' | 'GENERATING' | 'READY' | 'FAIL
 
 /** Why a generation request ended in `FAILED`. Unknown codes are shown generically. */
 export type GenerationFailureCode =
-  'GENERATION_FAILED' | 'INSUFFICIENT_MATERIAL' | 'INVALID_REQUEST' | 'ATTEMPTS_EXHAUSTED';
+  | 'GENERATION_FAILED'
+  | 'INSUFFICIENT_MATERIAL'
+  | 'INVALID_REQUEST'
+  | 'ATTEMPTS_EXHAUSTED'
+  | 'AI_DISABLED';
 
 /** Every generated question type, in the order the form shows them. */
 export const GENERATED_QUESTION_TYPES: readonly GeneratedQuestionType[] = [
   'MULTIPLE_CHOICE',
   'TRUE_FALSE',
-  'SINGLE_WORD',
-  'ESSAY',
+  'SHORT_ANSWER',
+  'OPEN_ANSWER',
 ];
 
 /** Every difficulty, from easiest to hardest. */
@@ -39,8 +44,8 @@ export const GENERATED_QUESTION_DIFFICULTIES: readonly GeneratedQuestionDifficul
 export const GENERATED_QUESTION_TYPE_LABELS: Record<GeneratedQuestionType, string> = {
   MULTIPLE_CHOICE: 'theoretical.generator.types.MULTIPLE_CHOICE',
   TRUE_FALSE: 'theoretical.generator.types.TRUE_FALSE',
-  SINGLE_WORD: 'theoretical.generator.types.SINGLE_WORD',
-  ESSAY: 'theoretical.generator.types.ESSAY',
+  SHORT_ANSWER: 'theoretical.generator.types.SHORT_ANSWER',
+  OPEN_ANSWER: 'theoretical.generator.types.OPEN_ANSWER',
 };
 
 /** Translation key of each difficulty. */
@@ -52,13 +57,13 @@ export const GENERATED_QUESTION_DIFFICULTY_LABELS: Record<GeneratedQuestionDiffi
 
 /**
  * Share of questions per type, in whole percentages that add up to 100.
- * Wire: `type_percent` with `multiple_choice`, `true_false`, `single_word`, `essay`.
+ * Wire: `type_percent` with `multiple_choice`, `true_false`, `short_answer`, `open_answer`.
  */
 export interface TypePercent {
   multipleChoice: number;
   trueFalse: number;
-  singleWord: number;
-  essay: number;
+  shortAnswer: number;
+  openAnswer: number;
 }
 
 /**
@@ -75,8 +80,8 @@ export interface DifficultyPercent {
 export const TYPE_PERCENT_FIELD: Record<GeneratedQuestionType, keyof TypePercent> = {
   MULTIPLE_CHOICE: 'multipleChoice',
   TRUE_FALSE: 'trueFalse',
-  SINGLE_WORD: 'singleWord',
-  ESSAY: 'essay',
+  SHORT_ANSWER: 'shortAnswer',
+  OPEN_ANSWER: 'openAnswer',
 };
 
 /** Field of {@link DifficultyPercent} that holds each difficulty. */
@@ -117,6 +122,14 @@ export interface GenerationRequestPayload {
   instructions?: string;
 }
 
+/**
+ * What the professor asked for, as the service echoes it in `parameters`: the
+ * body of E1 without `kind` and `total_questions`, which the request carries
+ * itself. Optional fields that were not asked for are absent, never null.
+ * Only the professor who made the request receives it.
+ */
+export type GenerationRequestParameters = Omit<GenerationRequestPayload, 'kind' | 'totalQuestions'>;
+
 /** A generation request as E1, E2 and E3 return it. */
 export interface GenerationRequest {
   id: string;
@@ -135,6 +148,11 @@ export interface GenerationRequest {
   failureCode?: string;
   /** Wire: `failure_detail`. Informative only; never shown as the cause. */
   failureDetail?: string;
+  /**
+   * What was asked for, so the request can be sent again. Absent while llm-service
+   * does not return it yet; then the request cannot be repeated from the front.
+   */
+  parameters?: GenerationRequestParameters;
 }
 
 /** Body of `GET …/generation-requests` (E2): the professor's own requests, newest first. */
@@ -224,7 +242,7 @@ export interface DraftQuestion {
   correctOptionIndex?: number;
   /** Wire: `correct_answer`. `TRUE_FALSE`. */
   correctAnswer?: boolean;
-  /** Wire: `expected_answer`. `SINGLE_WORD` (one word) and `ESSAY` (guide answer). */
+  /** Wire: `expected_answer`. `SHORT_ANSWER` (one word) and `OPEN_ANSWER` (guide answer). */
   expectedAnswer?: string;
   /** Wire: `review_status`. */
   reviewStatus: DraftQuestionReviewStatus;

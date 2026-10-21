@@ -1,5 +1,7 @@
 import { Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
@@ -17,6 +19,8 @@ import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.comp
 import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial, Roadmap } from '../../data-access/roadmap/roadmap.models';
+import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -25,7 +29,6 @@ import { InventoryApiError } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -52,7 +55,7 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     setEffectsEnabled: vi.fn(),
     setGuideNode: vi.fn(),
     refreshVisibility: vi.fn(),
-    toggleView: vi.fn().mockReturnValue('third' as const),
+    toggleView: vi.fn().mockReturnValue('first' as const),
     setView: vi.fn().mockImplementation((v: unknown) => v),
     characterPose: vi.fn().mockReturnValue(null),
     placeCharacter: vi.fn().mockReturnValue(true),
@@ -86,9 +89,13 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
-  it('resolves section by ID and configures the biome and title without missing values', async () => {
+  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+    fixture: ComponentFixture<HexWorldPageComponent>;
+    init: MockInstance;
+  }> {
     const mockWorld3d = {
-      init: vi.fn().mockResolvedValue(undefined),
+      init: vi.fn(init),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -133,16 +140,209 @@ describe('PlayComponent', () => {
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
     await settle();
+    fixture.detectChanges();
+    return { fixture, init: mockWorld3d.init };
+  }
+
+  it('resolves section by ID and configures the biome and title without missing values', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
-    expect(mockWorld3d.init).toHaveBeenCalled();
+    expect(init).toHaveBeenCalled();
+  });
+
+  it('never shows the loader error to the user and offers to retry', async () => {
+    const { fixture } = await mountStudentWorld(() =>
+      Promise.reject(new Error('WebGL: shader compilation failed at 0x1f')),
+    );
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).not.toContain('WebGL');
+    expect(text).toContain('Reintentar');
+  });
+
+  it('says that the challenge is opening while the attempt service is busy', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const opening = signal(false);
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ChallengeAttemptService,
+          useValue: { opening, open: vi.fn(), isLocked: (): boolean => opening() },
+        },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(html(fixture).querySelector('[data-testid="challenge-opening"]')).toBeNull();
+
+    opening.set(true);
+    fixture.detectChanges();
+
+    const status = html(fixture).querySelector('[data-testid="challenge-opening"]');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toContain('Abriendo el desafío');
+  });
+
+  describe('tower action while an attempt is being created', () => {
+    const intentos = (req: { url: string }): boolean => req.url.endsWith('/intentos');
+    const eligibility = {
+      data: { eligible: true, reason: null, challengeId: null, attemptType: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-21T00:00:00Z',
+    };
+
+    async function renderWithRealAttempts(): Promise<{
+      fixture: ComponentFixture<HexWorldPageComponent>;
+      navigate: MockInstance;
+      http: HttpTestingController;
+    }> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: { providers: [{ provide: World3dService, useValue: worldStub() }] },
+        })
+        .compileComponents();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return { fixture, navigate, http: TestBed.inject(HttpTestingController) };
+    }
+
+    /** The native button of the tower action, the one a student actually clicks. */
+    function towerButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
+      const button = html(fixture).querySelector<HTMLButtonElement>(
+        'aside.hud-panel-center generic-button button',
+      );
+      expect(button).not.toBeNull();
+      return button!;
+    }
+
+    it('re-enters the pending attempt from the rendered button and never repeats the Motor call', async () => {
+      const { fixture, navigate, http } = await renderWithRealAttempts();
+      const comp = fixture.componentInstance;
+      comp.nearTower.set(comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!);
+      fixture.detectChanges();
+
+      towerButton(fixture).click();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
+      expect(http.match(intentos)).toHaveLength(1);
+
+      // The preparing screen is up: the control waits, a click is not a second attempt.
+      fixture.detectChanges();
+      expect(towerButton(fixture).disabled).toBe(true);
+
+      // The student leaves the screen while the Motor is still creating the attempt.
+      TestBed.inject(PracticalLaunchHandoff).leave();
+      fixture.detectChanges();
+      expect(towerButton(fixture).disabled).toBe(false);
+
+      navigate.mockClear();
+      towerButton(fixture).click();
+
+      // reattach() ran: the click went back to the preparing screen, with no second Motor POST.
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate.mock.calls[0][0]).toEqual([
+        '/challenges/practical/launch',
+        expect.any(String),
+      ]);
+      http.expectNone(intentos);
+      http.expectNone(req => req.url.endsWith('/eligibility'));
+    });
+
+    it('keeps another tower disabled while a different node is being created', async () => {
+      const { fixture, http } = await renderWithRealAttempts();
+      const comp = fixture.componentInstance;
+      const layout = comp.currentLayout()!;
+      comp.nearTower.set(layout.modules.find(m => m.moduleId === 'u1-a3')!);
+      fixture.detectChanges();
+      towerButton(fixture).click();
+      http.expectOne(req => req.url.endsWith('/eligibility'));
+      TestBed.inject(PracticalLaunchHandoff).leave();
+
+      const other = layout.modules.find(m => m.moduleId === 'u1-a4');
+      expect(other).toBeDefined();
+      comp.nearTower.set(other!);
+      fixture.detectChanges();
+
+      expect(towerButton(fixture).disabled).toBe(true);
+    });
   });
 
   it('refreshes progress when the world opens, so returning from an attempt updates the island', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -195,6 +395,7 @@ describe('PlayComponent', () => {
   it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -250,6 +451,7 @@ describe('PlayComponent', () => {
   it('rebuilds the world when the biome input changes (component input binding)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -307,6 +509,7 @@ describe('PlayComponent', () => {
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -380,9 +583,104 @@ describe('PlayComponent', () => {
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Marta');
   });
 
+  it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string): string | null => (key === 'biome' ? 'space' : null),
+              },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+    const librarian = layout.npcs.find(n => n.role === 'librarian')!;
+    mockWorld3d.startDialogue.mockReturnValue(librarian);
+    const openChallenge = vi.spyOn(component, 'openChallenge').mockImplementation(() => undefined);
+    const text = (): string => el.querySelector('.npc-dialogue-text')?.textContent?.trim() ?? '';
+    const options = (): HTMLButtonElement[] => [
+      ...el.querySelectorAll<HTMLButtonElement>('.npc-dialogue-options button'),
+    ];
+    const press = (key: string, target: EventTarget = document): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    // E opens the talk; Enter does not: it only continues a talk that is already open
+    callbacks.onNearNpc(librarian);
+    fixture.detectChanges();
+    press('Enter');
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+    press('e');
+    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
+    await fixture.whenStable();
+    const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(document.activeElement).toBe(box);
+
+    // Enter shows the whole line, then "Seguir" moves on to the next one
+    const first = (press('Enter'), text());
+    expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
+    press('Enter');
+    expect(text()).not.toBe(first);
+
+    // No key along the way opened the shop or the challenge; Escape leaves the talk
+    expect(component.inShop()).toBe(false);
+    expect(openChallenge).not.toHaveBeenCalled();
+    press('Escape');
+    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+  });
+
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -437,6 +735,7 @@ describe('PlayComponent', () => {
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -499,6 +798,7 @@ describe('PlayComponent', () => {
   it('the way back from the world points to My courses, not to the 3D city', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -553,6 +853,7 @@ describe('PlayComponent', () => {
   it('has one level 1 heading and the HUD panels below it at level 2 (a11y, T-26.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
       refreshVisibility: vi.fn(),
@@ -731,6 +1032,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -1401,6 +1703,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -1726,6 +2029,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -1870,6 +2174,7 @@ describe('PlayComponent', () => {
                 provide: World3dService,
                 useValue: {
                   init: vi.fn().mockResolvedValue(undefined),
+                  setView: vi.fn(),
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
@@ -2309,10 +2614,11 @@ describe('PlayComponent', () => {
       toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
       fixture.detectChanges();
 
-      // The page copies the engine's camera cycle, so 'third' is what V puts on screen.
-      expect(page.view()).toBe('third');
-      expect(navigate).not.toHaveBeenCalled();
+      // The camera starts in the free view (the theme's default) and V copies the engine's cycle,
+      // which the engine double answers with `first`.
       expect(before).toBe('free');
+      expect(page.view()).toBe('first');
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('switches camera view using 1, 2, and 3 keys', async () => {

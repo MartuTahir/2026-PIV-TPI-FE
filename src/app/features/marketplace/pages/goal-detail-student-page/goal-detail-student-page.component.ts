@@ -14,7 +14,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -65,7 +64,6 @@ const LONG_TITLE_LENGTH = 60;
   host: { 'data-market-viewport': '' },
   providers: [GoalContributionSubmissionService],
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -92,11 +90,6 @@ const LONG_TITLE_LENGTH = 60;
 
     <section class="detail-page" [appFitToWindow]="fitContent()">
       <div class="head-block">
-        <generic-back-link
-          [link]="['/marketplace/course', courseId(), 'goals']"
-          [label]="'marketplace.goals.student.backToGoals' | t"
-        />
-
         @if (!goal()) {
           <h2 class="page-title">{{ 'marketplace.goals.student.title' | t }}</h2>
         }

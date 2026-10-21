@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
 import { By } from '@angular/platform-browser';
 
 import { Observable, of, throwError } from 'rxjs';
@@ -7,6 +6,8 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
+
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { EvaluationRubricResponse } from '../../data-access/rubric-authoring.models';
 import {
   RubricAuthoringService,
@@ -74,6 +75,7 @@ describe('RubricAuthoringTabComponent', () => {
     };
     TestBed.configureTestingModule({
       providers: [
+        provideFakeLanguageCatalog(),
         { provide: RubricAuthoringService, useValue: api },
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),

@@ -7,10 +7,11 @@ import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs'
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -41,10 +42,11 @@ interface TeacherCourse extends CourseOverview {
     RouterLink,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericSkeleton,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,

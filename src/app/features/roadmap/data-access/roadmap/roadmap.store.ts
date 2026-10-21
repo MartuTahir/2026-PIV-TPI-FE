@@ -880,13 +880,14 @@ export class RoadmapStore {
     });
   }
 
-  removeActivity(sectionId: string, activityId: string): void {
+  removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeRemoved'));
+        onOk();
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeRemoveFailed'))),

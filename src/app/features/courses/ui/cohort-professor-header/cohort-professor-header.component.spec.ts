@@ -67,15 +67,11 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('app-invitation-code-modal')).toBeNull();
   });
 
-  it('emits back event when clicking return button', () => {
-    let backEmitted = false;
-    component.back.subscribe(() => {
-      backEmitted = true;
-    });
-
-    compiled().querySelector<HTMLElement>('generic-button[aria-label]')!.click();
-
-    expect(backEmitted).toBe(true);
+  it('has no back button: the breadcrumb goes up to Cursos', () => {
+    expect(compiled().textContent).not.toContain('Volver a Mis Cursos');
+    expect(
+      compiled().querySelector('generic-button[aria-label="Volver al listado de Mis Cursos"]'),
+    ).toBeNull();
   });
 
   it('shows the configured display name and the color mark', () => {

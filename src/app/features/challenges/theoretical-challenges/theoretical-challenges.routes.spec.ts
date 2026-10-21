@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, UrlTree } from '@angular/router';
+import { Route, provideRouter, Router, UrlTree } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
@@ -21,6 +21,11 @@ const EXPECTED_TITLES: Record<string, string> = {
   corrections: 'Corrección pendiente',
   'quizzes/:contentId/preview': 'Vista previa',
 };
+
+/** Every route, whichever group it sits in. */
+const flat = (routes: readonly Route[]): Route[] =>
+  routes.flatMap(route => [route, ...flat(route.children ?? [])]);
+const ROUTES = flat(THEORETICAL_CHALLENGES_ROUTES);
 
 describe('theoretical challenge authorization', () => {
   const role = signal<Role | undefined>(undefined);
@@ -64,7 +69,7 @@ describe('theoretical challenge authorization', () => {
     }
   }
 
-  for (const route of THEORETICAL_CHALLENGES_ROUTES.filter(route => route.loadComponent)) {
+  for (const route of ROUTES.filter(route => route.loadComponent)) {
     it(`protects the mounted ${route.path} route`, () => {
       const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
       expect(route.canActivate?.length).toBe(1);
@@ -84,7 +89,7 @@ describe('theoretical challenge authorization', () => {
   }
 
   it('never puts a guard on a redirect, which the router rejects for the whole slice (NG04014)', () => {
-    const guardedRedirects = THEORETICAL_CHALLENGES_ROUTES.filter(
+    const guardedRedirects = ROUTES.filter(
       route => route.redirectTo !== undefined && route.canActivate !== undefined,
     ).map(route => route.path);
 
@@ -98,31 +103,38 @@ describe('theoretical challenge authorization', () => {
   });
 
   it('keeps the AI generator routes unmounted while it is hidden (HU85, HU86/HU87)', () => {
-    const paths = THEORETICAL_CHALLENGES_ROUTES.map(route => route.path);
+    const paths = ROUTES.map(route => route.path);
 
     expect(paths).not.toContain('generator');
     expect(paths).not.toContain('generator/:cohortId/requests/:requestId');
   });
 
   it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
-    const shortcut = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === 'quizzes/new');
-    const authoring = THEORETICAL_CHALLENGES_ROUTES.find(
-      route => route.path === 'authoring/:challengeId',
-    );
+    const shortcut = ROUTES.find(route => route.path === 'quizzes/new');
+    const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
     expect(authoring?.canActivate?.length).toBe(1);
   });
 
+  it('sends the crumb of each group to a screen the group contains', () => {
+    const screens = new Set(ROUTES.filter(route => route.loadComponent).map(route => route.path));
+    const groups = ROUTES.filter(route => route.data?.['breadcrumbPath'] !== undefined);
+
+    expect(groups.length).toBeGreaterThan(0);
+    for (const group of groups) {
+      const target = String(group.data?.['breadcrumbPath']).replace('/challenges/theoretical/', '');
+      expect(screens.has(target)).toBe(true);
+    }
+  });
+
   it('asks before leaving the question editor with unsaved edits (HU59)', () => {
-    const route = THEORETICAL_CHALLENGES_ROUTES.find(
-      candidate => candidate.path === 'questions/:itemId/edit',
-    );
+    const route = ROUTES.find(candidate => candidate.path === 'questions/:itemId/edit');
 
     expect(route?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
   it('HU111 - creates no question outside a course: the new question route is only in the course', () => {
-    expect(THEORETICAL_CHALLENGES_ROUTES.some(route => route.path === 'questions/new')).toBe(false);
+    expect(ROUTES.some(route => route.path === 'questions/new')).toBe(false);
   });
 });

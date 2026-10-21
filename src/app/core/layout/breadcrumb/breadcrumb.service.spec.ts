@@ -1,0 +1,156 @@
+import { Component, inject } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { I18nPort } from '../../i18n';
+import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { Role } from '../../models/auth.model';
+import { TokenStoreService } from '../../services/token-store.service';
+import { BreadcrumbService } from './breadcrumb.service';
+
+@Component({ template: '' })
+class PageStub {}
+
+describe('BreadcrumbService', () => {
+  const setup = (): { service: BreadcrumbService; router: Router } => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'courses',
+            children: [
+              { path: '', component: PageStub, title: 'Mis cursos' },
+              { path: ':id/settings', component: PageStub, title: 'Ajustes' },
+            ],
+          },
+          { path: 'other', component: PageStub },
+          { path: 'dashboard', component: PageStub },
+        ]),
+        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+      ],
+    });
+    return { service: TestBed.inject(BreadcrumbService), router: TestBed.inject(Router) };
+  };
+
+  it('starts with the shell section and adds the titled routes after it', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+
+    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+  });
+
+  it('does not repeat a title already said by the section', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses');
+
+    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Mis cursos']);
+  });
+
+  it('leaves out the section that is the role home', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/dashboard');
+
+    expect(service.items()).toEqual([]);
+  });
+
+  it('is empty on a route with no section and no title', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/other');
+
+    expect(service.items()).toEqual([]);
+  });
+
+  it('translates a route title again when the language changes', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'other',
+            component: PageStub,
+            title: (): string => inject(I18nPort).t('navbar.items.courses'),
+          },
+        ]),
+        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/other');
+    expect(service.items().map(item => item.label)).toEqual(['Cursos']);
+
+    const i18n = TestBed.inject(I18nPort);
+    vi.spyOn(i18n, 't').mockReturnValue('Courses');
+    await i18n.setLang('en');
+
+    expect(service.items().map(item => item.label)).toEqual(['Courses']);
+  });
+
+  it('appends the crumbs a page binds after the route ones', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }]),
+    );
+    expect(service.items().at(-1)?.label).toBe('Programación IV');
+  });
+
+  it('sends the crumb of a grouping route to its breadcrumbPath, not to its own URL', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            children: [
+              {
+                path: '',
+                title: 'Grupo',
+                data: { breadcrumbPath: '/area/lista' },
+                children: [
+                  { path: 'lista', component: PageStub, title: 'Grupo' },
+                  { path: 'detalle', component: PageStub, title: 'Detalle' },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/area/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+
+    service.go(service.items()[0]);
+    await vi.waitFor(() => expect(router.url).toBe('/area/lista'));
+  });
+
+  it.each<[Role, string[]]>([
+    ['ADMIN', ['Monitoreo', 'Alertas de IA']],
+    ['PROFESSOR', ['Alertas de IA']],
+  ])('takes the section from the menu of the %s session', async (role, expected) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'admin/ia-governance',
+            children: [{ path: 'alerts', component: PageStub, title: 'Alertas de IA' }],
+          },
+        ]),
+        provideFakeI18n({ 'admin.backoffice.groups.monitoring': 'Monitoreo' }),
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => [role],
+            hasAnyRole: (allowed: readonly Role[]): boolean => allowed.includes(role),
+          },
+        },
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/admin/ia-governance/alerts');
+
+    expect(service.items().map(item => item.label)).toEqual(expected);
+  });
+});
