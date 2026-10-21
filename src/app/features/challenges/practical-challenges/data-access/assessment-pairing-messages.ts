@@ -1,6 +1,8 @@
 import { I18nPort } from '../../../../core/i18n';
+
 import { AssessmentSessionStatus } from './assessment-pairing.models';
 import { AssessmentPairingError } from './assessment-pairing.service';
+import { languageFailureKey } from './write-http-error';
 
 /** What the launch page shows when a pairing call failed. */
 export interface PairingFailureView {
@@ -25,6 +27,8 @@ export function describePairingFailure(i18n: I18nPort, error: unknown): PairingF
   if (!(error instanceof AssessmentPairingError)) {
     return generic;
   }
+  const language_message = languageFailureKey(error.code ?? error.type);
+  if (language_message) return { message: i18n.t(language_message), canRequestCode: false };
   switch (error.type?.split('/').pop()) {
     case 'access-denied':
       return { message: i18n.t(`${KEY}.accessDenied`), canRequestCode: false };

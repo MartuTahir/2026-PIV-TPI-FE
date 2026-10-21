@@ -12,6 +12,7 @@ import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-road
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
@@ -60,7 +61,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     expect(component.store.courseCohortId()).toBe(COURSE_SEED_ID);
     const kinds = component.nodes().map(n => n.kind);
-    expect(kinds[0]).toBe('course');
+    // The sections are the roots of the map: there is no course node above them.
+    expect(kinds).not.toContain('course');
+    expect(kinds[0]).toBe('section');
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
@@ -153,7 +156,8 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const before = component.countsFor(sectionId).nodes;
 
     component.select(activity.id);
-    component.removeSelected();
+    component.requestRemoveSelected();
+    component.confirmRemoveSelected();
     fixture.detectChanges();
     expect(component.countsFor(sectionId).nodes).toBe(before - 1);
 
@@ -164,6 +168,150 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.moveSelected(-1);
     fixture.detectChanges();
     expect(component.sections().map(s => s.id)).toEqual(orderBefore);
+  });
+
+  describe('confirmation before removing a node (T-11530)', () => {
+    interface Picked {
+      fixture: ComponentFixture<CourseMapPageComponent>;
+      component: CourseMapPageComponent;
+      sectionId: string;
+      before: number;
+      label: string;
+    }
+
+    async function withSelectedNode(): Promise<Picked> {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const sectionId = component.sections()[0]?.id ?? '';
+      const activity = component.store.sectionById(sectionId)?.activities[0];
+      if (!activity) throw new Error('seed section without activities');
+      component.select(activity.id);
+      fixture.detectChanges();
+      return {
+        fixture,
+        component,
+        sectionId,
+        before: component.countsFor(sectionId).nodes,
+        label: component.selected()?.label ?? '',
+      };
+    }
+
+    const dialogOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+
+    const buttonsOf = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement[] =>
+      Array.from(dialogOf(fixture)?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+
+    const deleteButton = (fixture: ComponentFixture<CourseMapPageComponent>): HTMLButtonElement => {
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.side-actions button',
+        ),
+      ).find(b => b.textContent?.trim() === 'Borrar');
+      if (!button) throw new Error('delete button not rendered');
+      return button;
+    };
+
+    it('asks first, names the node and removes nothing yet', async () => {
+      const { fixture, component, sectionId, before, label } = await withSelectedNode();
+
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      expect(dialogOf(fixture)).not.toBeNull();
+      expect(dialogOf(fixture)?.textContent).toContain(label);
+      expect(buttonsOf(fixture).map(b => b.textContent?.trim())).toEqual(['Cancelar', 'Borrar']);
+      expect(component.countsFor(sectionId).nodes).toBe(before);
+    });
+
+    it('keeps the roadmap and the selection when it is cancelled', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode();
+      const selected = component.selId();
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      buttonsOf(fixture)[0].click();
+      fixture.detectChanges();
+
+      expect(dialogOf(fixture)).toBeNull();
+      expect(component.countsFor(sectionId).nodes).toBe(before);
+      expect(component.selId()).toBe(selected);
+    });
+
+    it('keeps the roadmap when Escape closes the dialog', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode();
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      dialogOf(fixture)?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      fixture.detectChanges();
+
+      expect(dialogOf(fixture)).toBeNull();
+      expect(component.countsFor(sectionId).nodes).toBe(before);
+    });
+
+    it('removes the node once when confirmed', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode();
+      const remove = vi.spyOn(TestBed.inject(RoadmapDataPort), 'removeActivity');
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      buttonsOf(fixture).at(-1)?.click();
+      fixture.detectChanges();
+
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(component.countsFor(sectionId).nodes).toBe(before - 1);
+      expect(component.selId()).toBe('');
+      expect(dialogOf(fixture)).toBeNull();
+    });
+
+    it('asks instead of removing when Supr is pressed', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode();
+
+      component.handleCanvasKey(new KeyboardEvent('keydown', { key: 'Delete' }));
+      fixture.detectChanges();
+
+      expect(dialogOf(fixture)).not.toBeNull();
+      expect(component.countsFor(sectionId).nodes).toBe(before);
+    });
+
+    it('reports a backend error, keeps the node and keeps it selected', async () => {
+      const { fixture, component, sectionId, before } = await withSelectedNode();
+      const selected = component.selId();
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'removeActivity').mockReturnValue(
+        throwError(() => new Error('boom')),
+      );
+      const reported = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      component.requestRemoveSelected();
+      fixture.detectChanges();
+
+      buttonsOf(fixture).at(-1)?.click();
+      fixture.detectChanges();
+
+      expect(reported).toHaveBeenCalledTimes(1);
+      expect(component.selId()).toBe(selected);
+      expect(component.countsFor(sectionId).nodes).toBe(before);
+      expect(dialogOf(fixture)).toBeNull();
+    });
+
+    it('gives the focus back to the delete button when it is cancelled', async () => {
+      const { fixture } = await withSelectedNode();
+      const trigger = deleteButton(fixture);
+      trigger.focus();
+
+      trigger.click();
+      fixture.detectChanges();
+      expect(dialogOf(fixture)).not.toBeNull();
+
+      buttonsOf(fixture)[0].click();
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 
   it('collapses a section hiding its nodes', async () => {
@@ -205,9 +353,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       .map(c => c.nodeOriginId);
     expect(incoming.sort()).toEqual([a, b].sort());
     expect(component.selectedActivity()?.prerequisiteMode).toBe('OR');
-    // Hierarchy links (one per section and node) + one line per prerequisite edge.
+    // One hierarchy link per node (the sections are the roots) + one line per prerequisite edge.
     expect(component.edges().length).toBe(
-      component.nodes().length - 1 + component.store.connections().length,
+      component.nodes().length - component.sections().length + component.store.connections().length,
     );
     expect(component.rulesNodeId()).toBeNull();
   });

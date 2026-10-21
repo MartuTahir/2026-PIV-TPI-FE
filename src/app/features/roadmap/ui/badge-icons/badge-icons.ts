@@ -175,6 +175,25 @@ export const BADGE_ICONS: Record<string, BadgeIcon> = {
     ],
     colors: { 1: NEUTRAL, 2: ACCENT, 3: CONTENT, 4: PRIMARY },
   },
+  // System badge "Constancia" (migration V51, criterion MAX_STREAK). A flame: the art the kit
+  // lacks (InsigniaKind has no streak/flame), so the catalog draws its own pixel grid here and
+  // insignia-art.ts maps it to the closest kit art ('bolt') for the showcase. PRIMARY body with a
+  // WARNING core, so it reads as fire and its color (--accent-primary) is not mistaken for
+  // badge_marathon (a bolt too, but ACCENT → --accent-gold).
+  badge_streak_flame: {
+    grid: [
+      [0, 0, 0, 0, 1, 0, 0, 0, 0],
+      [0, 0, 0, 1, 2, 1, 0, 0, 0],
+      [0, 0, 1, 2, 2, 2, 1, 0, 0],
+      [0, 0, 1, 2, 3, 2, 1, 0, 0],
+      [0, 1, 2, 2, 3, 2, 2, 1, 0],
+      [0, 1, 2, 3, 3, 3, 2, 1, 0],
+      [1, 2, 2, 2, 3, 2, 2, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 1],
+      [0, 1, 1, 1, 1, 1, 1, 1, 0],
+    ],
+    colors: { 1: NEUTRAL, 2: PRIMARY, 3: WARNING },
+  },
   badge_pioneer: {
     grid: [
       [0, 0, 0, 1, 1, 0, 0, 0, 0],

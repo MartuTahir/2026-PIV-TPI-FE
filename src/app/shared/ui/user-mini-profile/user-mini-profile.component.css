@@ -72,6 +72,42 @@
   line-clamp: 4;
 }
 
+/* Details the person filled in: one short line each, icons keep them scannable. */
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tpi-text-secondary);
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.fact generic-icon {
+  flex-shrink: 0;
+  margin-top: var(--space-1);
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .message {
   display: flex;
   flex-direction: column;
@@ -87,7 +123,7 @@
 .message-loading {
   align-items: center;
   justify-content: center;
-  min-height: 22rem;
+  min-height: min(26rem, 70dvh);
 }
 
 .message p {

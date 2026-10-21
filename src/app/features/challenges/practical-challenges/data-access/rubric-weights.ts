@@ -11,8 +11,13 @@ export const RUBRIC_WEIGHT_TOTAL = 100;
  * @param raw relative weights, as positioned on the sliders
  * @returns the normalized weights, or null when every weight is 0
  */
-export function normalizeRubricWeights(raw: RubricWeights): RubricWeights | null {
-  const values = RUBRIC_DIMENSIONS.map(dimension => Math.max(0, Math.round(raw[dimension])));
+export function normalizeRubricWeights(
+  raw: RubricWeights,
+  applicable = RUBRIC_DIMENSIONS,
+): RubricWeights | null {
+  const values = RUBRIC_DIMENSIONS.map(dimension =>
+    applicable.includes(dimension) ? Math.max(0, Math.round(raw[dimension])) : 0,
+  );
   const sum = values.reduce((total, value) => total + value, 0);
   if (sum === 0) {
     return null;

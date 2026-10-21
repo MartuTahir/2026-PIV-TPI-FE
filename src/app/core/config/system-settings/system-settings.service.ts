@@ -16,7 +16,7 @@ import {
 export const SYSTEM_SETTINGS_ENDPOINT = '/backoffice/system-settings';
 
 /**
- * Active system settings (SYS-01..05) for the whole front.
+ * Active system settings (SYS-01..07) for the whole front.
  *
  * The settings load once the user is signed in and stay in memory; nothing has to
  * start them at bootstrap. Until they arrive, or if the request fails, `settings()`

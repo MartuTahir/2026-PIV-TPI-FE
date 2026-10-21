@@ -221,6 +221,8 @@ export function seedProgress(studentId: string): Progress {
     courseCohortId: COURSE_SEED_ID,
     xpTotal: studentId === 'stu-01' ? 350 : 0,
     currentLives: 3,
+    currentStreak: studentId === 'stu-01' ? 3 : 0,
+    maxStreak: studentId === 'stu-01' ? 5 : 0,
     nodes,
     readingsContent: [],
   };

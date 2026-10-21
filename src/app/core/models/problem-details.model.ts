@@ -17,6 +17,8 @@ export interface ProblemDetails {
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
 export type ErrorTypeSlug =
+  | 'unsupported-language'
+  | 'workspace-not-configured'
   | 'validation'
   | 'duplicate-roster-entry'
   | 'whitelist-request-expired'
@@ -120,6 +122,10 @@ export function errorMessageKey(slug: ErrorTypeSlug): string {
  * only the fallback for an `ApiError` built without the i18n layer.
  */
 export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
+  'unsupported-language':
+    'El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.',
+  'workspace-not-configured':
+    'El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.',
   'invalid-code': 'El código es incorrecto o venció.',
   'invalid-link': 'El enlace no es válido o ya venció.',
   'not-authenticated': 'Tu sesión expiró. Iniciá sesión de nuevo.',

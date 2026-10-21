@@ -528,11 +528,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a back link to the cohort catalog, the title and the subtitle', () => {
-    const back = host().querySelector<HTMLAnchorElement>('a.back');
-
-    expect(back?.textContent).toContain('Cohorte 2026');
-    expect(back?.getAttribute('href')).toBe('/marketplace/manage/COURSE_PROG4_2026');
+  it('heads the page with the title and the subtitle, and no back link: the breadcrumb is the way up', () => {
+    expect(host().querySelector('a.back')).toBeNull();
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });
