@@ -397,49 +397,79 @@ describe('ExecutionLimitsFormComponent', () => {
   });
 
   describe('execution target', () => {
-    const TARGETS = [
-      { value: '', label: 'Por defecto (Jenkins UTN)' },
-      { value: '2', label: 'Actions org · GitHub Actions' },
+    const KINDS = [
+      { value: 'JENKINS', label: 'Jenkins' },
+      { value: 'GITHUB_ACTIONS', label: 'GitHub Actions', disabled: true },
     ];
-    const select = (): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-select"]');
+    const segmented = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-segmented"]');
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from(segmented()?.querySelectorAll('button') ?? []);
 
     it('hidesTheFieldUntilThereAreTargets', () => {
       fixture.detectChanges();
 
-      expect(select()).toBeNull();
+      expect(segmented()).toBeNull();
     });
 
-    it('showsTheTargetsAndEmitsTheChoice', () => {
-      let chosen: string | null = null;
-      component.targetChange.subscribe(value => (chosen = value));
-      fixture.componentRef.setInput('targetOptions', TARGETS);
-      fixture.componentRef.setInput('selectedTarget', '');
+    it('showsOneButtonPerCiAndMarksTheChosenOne', () => {
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
       fixture.detectChanges();
 
-      expect(select()?.textContent).toContain('Por defecto (Jenkins UTN)');
-      const field = select()?.querySelector('select');
-      field!.value = '2';
-      field!.dispatchEvent(new Event('change'));
+      expect(buttons().map(b => b.textContent?.trim())).toEqual(['Jenkins', 'GitHub Actions']);
+      expect(segmented()?.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe(
+        'Jenkins',
+      );
+    });
 
-      expect(chosen).toBe('2');
+    it('emitsTheChosenCi', () => {
+      let chosen: string | null = null;
+      component.targetChange.subscribe(value => (chosen = value));
+      fixture.componentRef.setInput(
+        'targetOptions',
+        KINDS.map(k => ({ ...k, disabled: false })),
+      );
+      fixture.componentRef.setInput('selectedTarget', 'JENKINS');
+      fixture.detectChanges();
+
+      buttons()
+        .find(b => b.textContent?.trim() === 'GitHub Actions')
+        ?.click();
+
+      expect(chosen).toBe('GITHUB_ACTIONS');
+    });
+
+    it('disablesTheCiWithoutAnActiveTarget', () => {
+      fixture.componentRef.setInput('targetOptions', KINDS);
+      fixture.detectChanges();
+
+      expect(buttons().find(b => b.textContent?.trim() === 'GitHub Actions')?.disabled).toBe(true);
     });
 
     it('explainsWhyTheTargetCannotChangeWhenItIsLocked', () => {
-      fixture.componentRef.setInput('targetOptions', TARGETS);
+      fixture.componentRef.setInput('targetOptions', KINDS);
       fixture.componentRef.setInput('targetLockedReason', 'Ya hay entregas de alumnos.');
       fixture.detectChanges();
 
-      expect(select()?.textContent).toContain('Ya hay entregas de alumnos.');
-      expect(select()?.querySelector('select')?.disabled).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-locked"]')
+          ?.textContent,
+      ).toContain('Ya hay entregas de alumnos.');
     });
 
     it('showsTheErrorOfAFailedAssignment', () => {
-      fixture.componentRef.setInput('targetOptions', TARGETS);
+      fixture.componentRef.setInput('targetOptions', KINDS);
       fixture.componentRef.setInput('targetError', 'No se pudo guardar el destino.');
       fixture.detectChanges();
 
-      expect(select()?.textContent).toContain('No se pudo guardar el destino.');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="target-error"]')
+          ?.textContent,
+      ).toContain('No se pudo guardar el destino.');
     });
   });
 });

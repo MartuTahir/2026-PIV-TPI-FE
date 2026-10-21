@@ -17,7 +17,7 @@ import {
   GenericDrawer,
   GenericEditView,
   GenericEmptyState,
-  GenericSelectOption,
+  GenericSegmentedOption,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -50,10 +50,8 @@ import {
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
 import { TestsScope } from '../../data-access/execution-target/execution-target.models';
-import {
-  DEFAULT_TARGET_VALUE,
-  ExecutionTargetStore,
-} from '../../data-access/execution-target/execution-target.store';
+import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { PublishState } from '../../data-access/publish-state';
 import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
@@ -61,6 +59,9 @@ import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-y
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /** Profile and limits of the form at the moment it was opened. */
+/** The CIs the Sandbox can send a grading job to. */
+const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS'];
+
 interface LimitsSnapshot {
   readonly target: string;
   readonly profileId: string | null;
@@ -131,26 +132,20 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly patchError = signal(false);
   /** Values of the limits form when it was opened; `null` while the form is closed. */
   private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
-  /** Target chosen in the form, saved with the rest when the teacher presses Guardar. */
-  readonly draftTarget = signal(DEFAULT_TARGET_VALUE);
-  /** Targets of the select: the default one first, then every active target. */
-  readonly targetOptions = computed<GenericSelectOption[]>(() => {
+  /** CI chosen in the form, saved with the rest when the teacher presses Guardar. */
+  readonly draftTarget = signal('');
+  /** The two CIs a challenge can run on; one is disabled when no active target runs on it. */
+  readonly targetOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    const targets = this.executionTarget.availableTargets();
-    if (targets.length === 0) {
+    if (this.executionTarget.availableTargets().length === 0) {
       return [];
     }
-    const defaultTarget = this.executionTarget.defaultTarget();
-    return [
-      {
-        value: DEFAULT_TARGET_VALUE,
-        label: this.i18n.t('autoGrading.target.defaultOption', { name: defaultTarget?.name ?? '' }),
-      },
-      ...targets.map(target => ({
-        value: String(target.id),
-        label: `${target.name} · ${this.i18n.t(`autoGrading.target.kind.${target.kind}`)}`,
-      })),
-    ];
+    const locked = this.executionTarget.locked();
+    return TARGET_KINDS.map(kind => ({
+      value: kind,
+      label: this.i18n.t(`autoGrading.target.kind.${kind}`),
+      disabled: locked || this.executionTarget.targetOfKind(kind) === null,
+    }));
   });
   /** Name of the target jobs go to now, for the summary; null until the assignment is loaded. */
   readonly targetSummary = computed(() => {
@@ -159,7 +154,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     if (effective === null) {
       return null;
     }
-    const assigned = this.executionTarget.assignedValue() !== DEFAULT_TARGET_VALUE;
+    const assigned = this.executionTarget.assignment()?.assignedTargetId != null;
     return assigned
       ? effective.name
       : this.i18n.t('autoGrading.target.summaryDefault', { name: effective.name });
@@ -284,7 +279,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Opens the limits form below the summary, remembering the values Cancel puts back. */
   openLimitsEditor(): void {
-    this.draftTarget.set(this.executionTarget.assignedValue());
+    this.draftTarget.set(this.executionTarget.effectiveKind() ?? '');
     this.limitsSnapshot.set({
       target: this.draftTarget(),
       profileId: this.store.selectedProfileId(),
@@ -303,7 +298,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     this.limitsSnapshot.set(null);
   }
 
-  /** Records the chosen target the teacher picked in the form. */
+  /** Records the CI the teacher picked in the form. */
   onTargetChange(value: string): void {
     this.draftTarget.set(value);
   }
@@ -319,16 +314,16 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       this.limitsSnapshot.set(null);
       return;
     }
-    const target = this.draftTarget();
-    this.executionTarget.assign(
-      scope,
-      target === DEFAULT_TARGET_VALUE ? null : Number(target),
-      saved => {
-        if (saved) {
-          this.limitsSnapshot.set(null);
-        }
-      },
-    );
+    const target = this.executionTarget.targetOfKind(this.draftTarget() as ExecutionTargetKind);
+    if (target === null) {
+      return;
+    }
+    // Choosing the CI of the default target goes back to the default instead of pinning it.
+    this.executionTarget.assign(scope, target.isDefault ? null : target.id, saved => {
+      if (saved) {
+        this.limitsSnapshot.set(null);
+      }
+    });
   }
 
   onProfileChange(profileId: string): void {

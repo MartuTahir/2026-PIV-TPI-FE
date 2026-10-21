@@ -16965,7 +16965,6 @@
     },
     "target": {
       "label": "Destino de ejecución",
-      "defaultOption": "Por defecto ({{ name }})",
       "summaryDefault": "Por defecto: {{ name }}",
       "kind": {
         "JENKINS": "Jenkins",

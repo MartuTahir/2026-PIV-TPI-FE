@@ -56,9 +56,9 @@ export class ExecutionLimitsFormComponent {
   readonly profileServerError = input('');
   readonly timeoutServerError = input('');
   readonly memoryServerError = input('');
-  /** Registered targets the challenge can run on, plus the "default" choice; empty hides the field. */
-  readonly targetOptions = input<GenericSelectOption[]>([]);
-  /** Value of the chosen target option. */
+  /** The CIs the challenge can run on (Jenkins, GitHub Actions); empty hides the field. */
+  readonly targetOptions = input<GenericSegmentedOption[]>([]);
+  /** Value of the chosen CI. */
   readonly selectedTarget = input('');
   /** Whether the target can no longer change, and why (real student submissions exist). */
   readonly targetLockedReason = input('');
@@ -68,7 +68,7 @@ export class ExecutionLimitsFormComponent {
   readonly profileChange = output<string>();
   readonly timeoutChange = output<number>();
   readonly memoryChange = output<number>();
-  /** The teacher chose another target; the value is the option value, empty for the default. */
+  /** The teacher chose another CI. */
   readonly targetChange = output<string>();
 
   /**

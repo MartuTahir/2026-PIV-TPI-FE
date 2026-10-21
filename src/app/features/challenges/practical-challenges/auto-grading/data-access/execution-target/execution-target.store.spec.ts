@@ -62,6 +62,31 @@ describe('ExecutionTargetStore', () => {
     expect(store.assignment()).toBeNull();
   });
 
+  it('knowsTheCiOfTheTargetInUse', () => {
+    store.load(SCOPE);
+
+    expect(store.effectiveKind()).toBe('JENKINS');
+  });
+
+  it('picksTheDefaultTargetOfACiAndOtherwiseTheFirstActiveOne', () => {
+    store.load(SCOPE);
+
+    expect(store.targetOfKind('JENKINS')?.id).toBe(1);
+    expect(store.targetOfKind('GITHUB_ACTIONS')?.id).toBe(2);
+  });
+
+  it('hasNoTargetForACiWithoutActiveTargets', () => {
+    service.get.mockReturnValue(
+      of({
+        ...ASSIGNMENT,
+        availableTargets: ASSIGNMENT.availableTargets.filter(t => t.kind === 'JENKINS'),
+      }),
+    );
+    store.load(SCOPE);
+
+    expect(store.targetOfKind('GITHUB_ACTIONS')).toBeNull();
+  });
+
   it('assignKeepsTheAnswerOfTheSandbox', () => {
     store.load(SCOPE);
     const answer = { ...ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 };

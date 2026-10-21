@@ -7,6 +7,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 
 import {
   ExecutionTargetAssignment,
+  ExecutionTargetKind,
   ExecutionTargetOption,
   TestsScope,
 } from './execution-target.models';
@@ -78,6 +79,14 @@ export const ExecutionTargetStore = signalStore(
           assignment?.availableTargets.find(t => t.id === assignment.effectiveTargetId) ?? null
         );
       }),
+      /** CI of the target in use, which the segmented control shows as chosen. */
+      effectiveKind: computed(() => {
+        const assignment = store.assignment();
+        return (
+          assignment?.availableTargets.find(t => t.id === assignment.effectiveTargetId)?.kind ??
+          null
+        );
+      }),
       defaultTarget: computed(() => availableTargets().find(target => target.isDefault) ?? null),
       /** Select value of the assignment: the id of the assigned target, or the default value. */
       assignedValue: computed(() =>
@@ -95,8 +104,20 @@ export const ExecutionTargetStore = signalStore(
       });
     };
 
+    /**
+     * Target a CI is reached through: the default one when it runs on that CI, else the first active
+     * one.
+     * @param kind CI the teacher chose
+     * @returns the target, or null when no active target runs on that CI
+     */
+    const targetOfKind = (kind: ExecutionTargetKind): ExecutionTargetOption | null => {
+      const ofKind = store.availableTargets().filter(target => target.kind === kind);
+      return ofKind.find(target => target.isDefault) ?? ofKind[0] ?? null;
+    };
+
     return {
       load,
+      targetOfKind,
       /** Forgets the loaded challenge, e.g. when the screen has none. */
       reset(): void {
         patchState(store, initialState);

@@ -16965,7 +16965,6 @@
     },
     "target": {
       "label": "Execution target",
-      "defaultOption": "Default ({{ name }})",
       "summaryDefault": "Default: {{ name }}",
       "kind": {
         "JENKINS": "Jenkins",

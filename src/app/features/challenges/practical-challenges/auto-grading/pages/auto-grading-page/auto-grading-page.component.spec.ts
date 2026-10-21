@@ -443,20 +443,23 @@ describe('AutoGradingPageComponent', () => {
       ).toBe(3);
     });
 
-    it('offersTheDefaultAndEveryActiveTargetInTheForm', () => {
+    it('offersJenkinsAndGitHubActionsInTheForm', () => {
       component.openLimitsEditor();
       fixture.detectChanges();
 
       const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
         .componentInstance as ExecutionLimitsFormComponent;
-      expect(form.targetOptions().map(option => option.value)).toEqual(['', '1', '2']);
+      expect(form.targetOptions().map(option => option.value)).toEqual([
+        'JENKINS',
+        'GITHUB_ACTIONS',
+      ]);
     });
 
     it('countsAChangedTargetAsUnsavedChanges', () => {
       component.openLimitsEditor();
       expect(component.limitsDirty()).toBe(false);
 
-      component.onTargetChange('2');
+      component.onTargetChange('GITHUB_ACTIONS');
 
       expect(component.limitsDirty()).toBe(true);
     });
@@ -466,7 +469,7 @@ describe('AutoGradingPageComponent', () => {
         of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
       );
       component.openLimitsEditor();
-      component.onTargetChange('2');
+      component.onTargetChange('GITHUB_ACTIONS');
 
       component.saveLimitsEditing();
 
@@ -485,7 +488,7 @@ describe('AutoGradingPageComponent', () => {
       fixture.detectChanges();
       targetService.assign.mockReturnValue(of(TARGET_ASSIGNMENT));
       component.openLimitsEditor();
-      component.onTargetChange('');
+      component.onTargetChange('JENKINS');
 
       component.saveLimitsEditing();
 
@@ -500,7 +503,7 @@ describe('AutoGradingPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 500 })),
       );
       component.openLimitsEditor();
-      component.onTargetChange('2');
+      component.onTargetChange('GITHUB_ACTIONS');
 
       component.saveLimitsEditing();
       fixture.detectChanges();
@@ -514,7 +517,7 @@ describe('AutoGradingPageComponent', () => {
         throwError(() => new HttpErrorResponse({ status: 409 })),
       );
       component.openLimitsEditor();
-      component.onTargetChange('2');
+      component.onTargetChange('GITHUB_ACTIONS');
 
       component.saveLimitsEditing();
 
@@ -533,11 +536,11 @@ describe('AutoGradingPageComponent', () => {
 
     it('goesBackToTheTargetItOpenedWithWhenCancelled', () => {
       component.openLimitsEditor();
-      component.onTargetChange('2');
+      component.onTargetChange('GITHUB_ACTIONS');
 
       component.cancelLimitsEditing();
 
-      expect(component.draftTarget()).toBe('');
+      expect(component.draftTarget()).toBe('JENKINS');
       expect(targetService.assign).not.toHaveBeenCalled();
     });
   });
