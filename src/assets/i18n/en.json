@@ -6037,6 +6037,39 @@
       "newOption": "the new option"
     },
     "kpiDashboard": {
+      "title": "Satisfaction KPIs",
+      "subtitle": "CSAT metrics, consolidated and aggregated by course.",
+      "anonymity": {
+        "title": "Anonymity protected",
+        "body": "Results are shown aggregated by course; who answered is never published."
+      },
+      "period": {
+        "from": "From",
+        "to": "To"
+      },
+      "courseFilter": "Course",
+      "loading": "Loading KPIs…",
+      "loadError": {
+        "title": "Error loading KPIs",
+        "body": "The satisfaction metrics could not be retrieved."
+      },
+      "insufficientSample": {
+        "title": "Insufficient sample",
+        "body": "The answers do not reach the minimum threshold: percentages are not shown."
+      },
+      "availableAfterClose": {
+        "title": "Available when the course closes",
+        "body": "Percentages are only enabled once the course closes."
+      },
+      "distribution": {
+        "title": "Distribution by stars",
+        "oneStar": "1 star",
+        "stars": "{{ count }} stars"
+      },
+      "empty": {
+        "title": "No KPIs",
+        "description": "There are no satisfaction metrics to show yet."
+      },
       "tabs": {
         "general": "General",
         "courses": "Courses"
