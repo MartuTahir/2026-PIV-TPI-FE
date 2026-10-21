@@ -495,6 +495,59 @@ describe('AccountingPageComponent', () => {
       );
     });
 
+    it('says the purchase is not confirmed yet when Accounting rejects the item for that', async () => {
+      const rejected = await open('/accounting/inventory', {
+        equipAnswer: of({
+          equipped: [],
+          unequipped: [],
+          rejected: [
+            {
+              itemInstanceId: 'i-1',
+              reason: 'PURCHASE_NOT_CONFIRMED',
+              code: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
+            },
+          ],
+        }),
+      });
+      rejected.harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', ['i-1']);
+      rejected.harness.detectChanges();
+
+      expect(rejected.host.querySelector('[role="alert"]')?.textContent).toContain(
+        'su compra no terminó de confirmarse',
+      );
+    });
+
+    it('gives the general message when the rejected items have different reasons', async () => {
+      const rejected = await open('/accounting/inventory', {
+        equipAnswer: of({
+          equipped: [],
+          unequipped: [],
+          rejected: [
+            {
+              itemInstanceId: 'i-1',
+              reason: 'PURCHASE_NOT_CONFIRMED',
+              code: 'ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED',
+            },
+            {
+              itemInstanceId: 'i-2',
+              reason: 'ITEM_NOT_AVAILABLE',
+              code: 'ACCOUNTING_ITEM_NOT_AVAILABLE',
+            },
+          ],
+        }),
+      });
+      rejected.harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', ['i-1', 'i-2']);
+      rejected.harness.detectChanges();
+
+      expect(rejected.host.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Algunos ítems no se pudieron equipar.',
+      );
+    });
+
     it('says the account is busy when the save meets another operation', async () => {
       const { host, harness } = await open('/accounting/inventory', {
         equipAnswer: throwError(
