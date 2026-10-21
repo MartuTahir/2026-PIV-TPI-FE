@@ -22,8 +22,13 @@ second-factor code `000000`. Then open
 http://localhost:4200/challenges/practical/edit/demo-auto-grading and click the
 "Ejecución y límites" (execution) tab. Any other challenge id shows the same demo content.
 
-The page loads a `tests/grading.yml` with two cards (a class card and a methods card), two Java
-test classes and one source file, plus one profile, `java21-junit`.
+The template has a `tests/grading.yml` with two suites, two Java test classes and one source
+file, plus one profile, `java21-junit`. The form reads only the profile and the limits from that
+file: turning its suites into cards is HU-8.3-T13, not merged yet. So the section starts with
+"Agregá al menos una prueba para probar."; add a card with "Agregar prueba", give it points and pick
+`com.acme.pila.PilaBasicaTest` or `com.acme.pila.PilaBordesTest` to enable the button.
+
+`ng serve` takes about 2.5 GB of RAM: close other heavy apps and do not run tests while it is up.
 
 ## Dry-run states
 
@@ -48,6 +53,9 @@ Run the fixture check with `node --test mock-server/auto-grading-preview-api.spe
 
 ## Review notes
 
-Nothing here was verified in a browser yet: only the fixture checks above ran. The wire shapes
-were read from the frontend models, not from the real services, and the card type ids (`class`,
-`methods`) and selector formats are guesses that match what the editor reads.
+Checked in Chrome on 20/10/2026: login, the authoring page, the "Ejecución y límites" tab, the
+disabled reason, a class card, the run (focus moves to the status, "En cola", then
+"70 de 100 puntos") and the result per suite. Contrast, 200% zoom and a screen reader were not
+checked. The wire shapes were read from the frontend models, not from the real services, and the
+card type ids (`class`, `methods`) and selector formats are guesses that match what the editor
+reads.
