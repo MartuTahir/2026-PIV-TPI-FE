@@ -138,6 +138,13 @@ export class ModeratorRevokeConfirmComponent {
         });
       }
     });
+    // The confirm button is disabled while saving; after a rejected reason the focus
+    // would be lost, so return it to the field.
+    effect(() => {
+      if (this.open() && !this.saving() && this.serverErrors().revocationReason) {
+        untracked(() => this.focusReason());
+      }
+    });
   }
 
   protected onReason(value: string): void {
@@ -152,10 +159,7 @@ export class ModeratorRevokeConfirmComponent {
     this.attempted.set(true);
     const reason = this.reason().trim();
     if (!reason) {
-      afterNextRender(
-        () => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus(),
-        { injector: this.injector },
-      );
+      this.focusReason();
       return;
     }
     this.confirmed.emit(reason);
@@ -167,6 +171,12 @@ export class ModeratorRevokeConfirmComponent {
       return;
     }
     this.cancelled.emit();
+  }
+
+  private focusReason(): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('textarea')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /** Undoes the kit's self-close before the next render, so the dialog node survives. */

@@ -215,6 +215,12 @@ export class ModeratorAssignDrawerComponent {
     effect(() => {
       if (!this.open()) untracked(() => this.reset());
     });
+    // The submit button is disabled while saving, so a rejected save leaves the focus on the
+    // page body: send it to the first field the server flagged (DOM order = field order).
+    effect(() => {
+      const failed = Object.keys(this.serverErrors()).length > 0;
+      if (this.open() && !this.saving() && failed) untracked(() => this.focusFirstInvalid());
+    });
   }
 
   protected errorText(field: AssignField): string {

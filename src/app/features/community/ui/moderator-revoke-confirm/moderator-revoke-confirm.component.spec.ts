@@ -163,6 +163,35 @@ describe('ModeratorRevokeConfirmComponent', () => {
     expect(text()).not.toContain('community.errors.field.revocationReason');
   });
 
+  it('focuses the reason when the server rejects it and the save ends', async () => {
+    type('abuse');
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    fixture.componentRef.setInput('serverErrors', {
+      revocationReason: 'community.errors.field.revocationReason',
+    });
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(textarea());
+  });
+
+  it('does not move the focus when the save ends without a server error', async () => {
+    type('abuse');
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).not.toBe(textarea());
+  });
+
   it('shows the action error in a danger callout', () => {
     fixture.componentRef.setInput('actionError', 'community.errors.revoke.server');
     fixture.detectChanges();

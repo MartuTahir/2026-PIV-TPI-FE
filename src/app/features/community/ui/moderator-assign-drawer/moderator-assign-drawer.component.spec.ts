@@ -117,6 +117,53 @@ describe('ModeratorAssignDrawerComponent', () => {
     expect(document.activeElement).toBe(select());
   });
 
+  describe('focus after a failed save', () => {
+    async function failSave(errors: Record<string, string>): Promise<void> {
+      pickStudent('u-1');
+      fixture.componentRef.setInput('saving', true);
+      fixture.detectChanges();
+      (document.activeElement as HTMLElement | null)?.blur();
+      fixture.componentRef.setInput('serverErrors', errors);
+      fixture.componentRef.setInput('saving', false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('focuses the first field with a server error', async () => {
+      await failSave({
+        expiresAt: 'community.errors.field.expiresAt',
+        reason: 'community.errors.field.reason',
+      });
+
+      expect(document.activeElement).toBe(textarea());
+    });
+
+    it('focuses the student select when it has the server error', async () => {
+      await failSave({ student: 'community.errors.field.student' });
+
+      expect(document.activeElement).toBe(select());
+    });
+
+    it('does not steal the focus when the save ends without server errors', async () => {
+      await failSave({});
+
+      expect(document.activeElement).not.toBe(select());
+      expect(document.activeElement).not.toBe(textarea());
+    });
+
+    it('does not move the focus when the user edits a field', async () => {
+      await failSave({ student: 'community.errors.field.student' });
+      textarea().focus();
+
+      type('typing');
+      fixture.componentRef.setInput('serverErrors', {});
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(textarea());
+    });
+  });
+
   it('flags a reason over 1000 characters and a past expiry', () => {
     pickStudent('u-1');
     type('x'.repeat(1001));
