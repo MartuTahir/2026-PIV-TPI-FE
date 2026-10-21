@@ -53,12 +53,8 @@ describe('RoadmapStore', () => {
     store.reload();
     expect(getRoadmapSpy).not.toHaveBeenCalled();
 
-    const feedback = TestBed.inject(SaveFeedbackService);
-    const feedbackErrorSpy = vi.spyOn(feedback, 'error');
-
     store.addSection({ name: 'Nueva', xpThreshold: 100 });
     expect(addSectionSpy).not.toHaveBeenCalled();
-    expect(feedbackErrorSpy).toHaveBeenCalled();
   });
 
   it('open(COURSE_SEED_ID) loads its roadmap, like any other course screen', () => {

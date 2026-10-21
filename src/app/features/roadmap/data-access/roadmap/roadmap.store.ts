@@ -627,18 +627,9 @@ export class RoadmapStore {
    * Creates a unit (section) at `position` (`__start`, the id of the unit to follow, or `__end`).
    * The created section goes to `onOk`, so the caller can chain its unit rules.
    */
-  addSection(
-    dto: NewSection,
-    position = '__end',
-    onOk: (section: Section) => void = noop,
-    onError: (err: unknown) => void = noop,
-  ): void {
+  addSection(dto: NewSection, position = '__end', onOk: (section: Section) => void = noop): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) {
-      this.feedback.error(this.i18n.t('roadmapStore.sectionAddFailed'));
-      onError(new Error('Missing courseCohortId'));
-      return;
-    }
+    if (!courseCohortId) return;
     const sortOrder = this.sectionSortOrder(this.sections(), position);
     this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
       next: created => {
@@ -646,10 +637,8 @@ export class RoadmapStore {
         this.feedback.ok(this.i18n.t('roadmapStore.sectionAdded'));
         onOk(created);
       },
-      error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed')));
-        onError(err);
-      },
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed'))),
     });
   }
 
@@ -891,13 +880,14 @@ export class RoadmapStore {
     });
   }
 
-  removeActivity(sectionId: string, activityId: string): void {
+  removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeRemoved'));
+        onOk();
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeRemoveFailed'))),

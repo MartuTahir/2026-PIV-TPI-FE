@@ -93,9 +93,7 @@ import {
   toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
 import {
-  NODE_EDITOR_DRAFT_STATE_KEY,
   type ChallengeAuthoringContext,
-  type NodeEditorDraft,
   readChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 
@@ -1033,26 +1031,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    * the entry carried no safe return path.
    */
   private leaveAuthoring(): Promise<boolean> {
-    const { returnUrl, nodeUnitId } = this.authoringContext();
-    if (returnUrl && nodeUnitId) {
-      // Opened from a roadmap node editor: only reopens if an explicit draft was passed.
-      const params = this.activatedRoute?.snapshot.queryParamMap;
-      const nodeType = params?.get('nodeChallengeType');
-      const title = params?.get('title');
-      const description = params?.get('description');
-      if (nodeType || title || description) {
-        const draft: NodeEditorDraft = {
-          nodeUnitId,
-          title: title ?? '',
-          description: description ?? '',
-          type:
-            nodeType === 'PRACTICAL' || nodeType === 'THEORETICAL' ? nodeType : this.initialType(),
-        };
-        return this.router.navigateByUrl(returnUrl, {
-          state: { [NODE_EDITOR_DRAFT_STATE_KEY]: draft },
-        });
-      }
-    }
+    const { returnUrl } = this.authoringContext();
     return returnUrl ? this.router.navigateByUrl(returnUrl) : this.router.navigate(['/challenges']);
   }
 
