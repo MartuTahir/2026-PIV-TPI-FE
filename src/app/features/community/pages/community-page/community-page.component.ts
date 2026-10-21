@@ -106,6 +106,7 @@ export class CommunityPageComponent {
   readonly selectedForum = this.store.selectedForum;
   readonly isReadOnly = this.store.isReadOnly;
   readonly canCreatePosts = this.store.canCreatePosts;
+  readonly cohortColor = this.store.cohortColor;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
   readonly canManageForums = this.store.canManageForums;

@@ -18,6 +18,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunityPageComponent } from './community-page.component';
 
@@ -158,6 +159,18 @@ describe('CommunityPageComponent', () => {
 
     const helpHint = root.querySelector('app-help-hint');
     expect(helpHint).toBeTruthy();
+  });
+
+  it('hands the cohort color to the feed, for the outline of its cards', () => {
+    const feed = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+    expect(feed().accentColor()).toBeNull();
+
+    store.setCommunity({ ...mockCommunity, cohortColor: '#3A86FF' });
+    fixture.detectChanges();
+
+    expect(feed().accentColor()).toBe('#3A86FF');
   });
 
   it('shows read-only callout when community is archived', () => {

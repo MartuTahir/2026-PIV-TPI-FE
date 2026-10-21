@@ -84,6 +84,20 @@ describe('CommunityPostCardComponent', () => {
     expect(plain.querySelector('.featured')).toBeNull();
   });
 
+  it('paints only the outline with the color of the cohort, and keeps it neutral without one', () => {
+    fixture.componentRef.setInput('accentColor', '#3A86FF');
+    const painted = render(card()).querySelector('article')!;
+
+    expect(painted.classList).toContain('has-color');
+    expect(painted.getAttribute('style')?.toLowerCase()).toContain('#3a86ff');
+
+    fixture.componentRef.setInput('accentColor', null);
+    fixture.detectChanges();
+    const neutral = (fixture.nativeElement as HTMLElement).querySelector('article')!;
+
+    expect(neutral.classList).not.toContain('has-color');
+  });
+
   it('marks a hidden post, in text', () => {
     expect(text(render(card({ isHidden: true })), '.hidden-mark')).toBe(
       'community.feed.card.hidden',

@@ -134,6 +134,7 @@
             [hasError]="!!feed.feed.error()"
             [viewMode]="feed.viewMode()"
             [canAskQuestion]="canAskInForum()"
+            [accentColor]="cohortColor()"
             [(searchText)]="feed.searchText"
             (tabChange)="feed.setTab($event)"
             (tagSelected)="feed.setTag($event)"
