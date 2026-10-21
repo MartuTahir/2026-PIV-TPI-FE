@@ -89,7 +89,9 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
-      "community-read-only": "This community is archived and is in read-only mode."
+      "community-read-only": "This community is archived and is in read-only mode.",
+      "not-found": "We could not find what you were looking for.",
+      "bad-request": "We could not process the request. Check the data and try again."
     }
   },
   "core": {
@@ -16700,6 +16702,21 @@
         "target": "We could not identify the content. Reload the page and try again.",
         "page": "The requested page does not exist. Go back to the first page.",
         "search": "The search is not valid. Try other words."
+      }
+    },
+    "forums": {
+      "errors": {
+        "validation": "Check the forum data and try again.",
+        "field": {
+          "title": "Check the title: it must be 1 to 150 characters long with some content.",
+          "description": "Check the description: it contains characters that cannot be saved.",
+          "displayOrder": "Check the order: it must be a whole number, 0 or greater."
+        },
+        "readOnly": "This community is archived and read-only: forums cannot be created or edited.",
+        "forbidden": "You do not have permission to create or edit forums in this cohort.",
+        "notFound": "We could not find the forum or the community. Reload the page and try again.",
+        "unavailable": "The community service is not available right now. Try again in a few minutes.",
+        "unknown": "We could not save the forum. Try again."
       }
     }
   },

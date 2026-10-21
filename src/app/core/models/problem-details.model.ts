@@ -100,7 +100,9 @@ export type ErrorTypeSlug =
   | 'totp-setup-required'
   | 'totp-setup-conflict'
   | 'trusted-device-not-found'
-  | 'community-read-only';
+  | 'community-read-only'
+  | 'not-found'
+  | 'bad-request';
 
 export function problemTypeSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
   if (!problem?.type) return null;
@@ -186,6 +188,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
   'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
+  'not-found': 'No encontramos lo que buscabas.',
+  'bad-request': 'No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo.',
 };
 
 /** Whether an error type has an agreed message, and so a translation under `errors.byType`. */
