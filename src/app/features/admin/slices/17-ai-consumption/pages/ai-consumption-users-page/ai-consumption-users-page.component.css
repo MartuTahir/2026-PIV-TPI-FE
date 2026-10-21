@@ -44,7 +44,7 @@
 /* A plain block: the pager measures its own box to choose its layout, and a flex parent
    that shrinks it to its content makes it stack the page numbers vertically. The rows and the
    pager share the state component, which has no gap, so the pager keeps its own distance from
-   the table, the same one the pager of "Evolución del costo" keeps (list-views skill). */
+   the table, the same one the course pools pager keeps (docs/skills/list-views/SKILL.md §2). */
 .pager-row {
   display: block;
   padding-block-start: var(--space-4);

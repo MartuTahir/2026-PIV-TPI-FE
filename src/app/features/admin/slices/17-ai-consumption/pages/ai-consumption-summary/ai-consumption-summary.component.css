@@ -2,15 +2,16 @@
   display: block;
 }
 
-.summary,
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+
 .blocks {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-}
-
-.summary {
-  gap: var(--page-gap);
 }
 
 header {
