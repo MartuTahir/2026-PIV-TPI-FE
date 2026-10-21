@@ -109,7 +109,7 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
 
 ## Catálogo de insignias del curso (HU-20, T-30.2)
 
-`pages/badges-catalog-page` lista las insignias que ve el alumno en la materia: las 13 del
+`pages/badges-catalog-page` lista las insignias que ve el alumno en la materia: las del
 sistema (fijas) y las que arma el profesor. El profesor dueño puede **crear**, **editar** y
 **dar de baja** las suyas; las del sistema (DEC-006) no muestran ninguna acción.
 
