@@ -13595,6 +13595,7 @@
     "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
+    "loadFailedHint": "Try again in a moment.",
     "backToClasses": "← Back to My courses",
     "backTitle": "Back to My courses",
     "myClasses": "← My courses",
@@ -14537,7 +14538,8 @@
     "edit": "Edit roadmap",
     "badges": "Badges",
     "emptyTitle": "You have no subjects yet",
-    "emptyBody": "Once you are assigned courses in Courses, they will show up here."
+    "emptyBody": "Once you are assigned courses in Courses, they will show up here.",
+    "emptyAction": "Go to my courses"
   },
   "attemptPreparing": {
     "statusTitle": "We're preparing your attempt",

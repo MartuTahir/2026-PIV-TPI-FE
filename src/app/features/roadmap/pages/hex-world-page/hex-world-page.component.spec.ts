@@ -89,9 +89,12 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
-  it('resolves section by ID and configures the biome and title without missing values', async () => {
+  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+    fixture: ComponentFixture<HexWorldPageComponent>;
+    init: MockInstance;
+  }> {
     const mockWorld3d = {
-      init: vi.fn().mockResolvedValue(undefined),
+      init: vi.fn(init),
       setView: vi.fn(),
       applyTheme: vi.fn(),
       setEffectsEnabled: vi.fn(),
@@ -137,11 +140,28 @@ describe('PlayComponent', () => {
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
     await settle();
+    fixture.detectChanges();
+    return { fixture, init: mockWorld3d.init };
+  }
+
+  it('resolves section by ID and configures the biome and title without missing values', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
 
     const comp = fixture.componentInstance;
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
-    expect(mockWorld3d.init).toHaveBeenCalled();
+    expect(init).toHaveBeenCalled();
+  });
+
+  it('never shows the loader error to the user and offers to retry', async () => {
+    const { fixture } = await mountStudentWorld(() =>
+      Promise.reject(new Error('WebGL: shader compilation failed at 0x1f')),
+    );
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).not.toContain('WebGL');
+    expect(text).toContain('Reintentar');
   });
 
   it('says that the challenge is opening while the attempt service is busy', async () => {

@@ -13595,6 +13595,7 @@
     "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
+    "loadFailedHint": "Volvé a intentarlo en unos instantes.",
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
@@ -14537,7 +14538,8 @@
     "edit": "Editar roadmap",
     "badges": "Insignias",
     "emptyTitle": "Aún no tenés asignaturas",
-    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá."
+    "emptyBody": "Cuando tengas cursos asignados en Cursos, van a aparecer acá.",
+    "emptyAction": "Ir a mis cursos"
   },
   "attemptPreparing": {
     "statusTitle": "Estamos preparando tu intento",
