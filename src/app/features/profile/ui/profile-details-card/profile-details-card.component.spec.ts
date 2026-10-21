@@ -225,11 +225,29 @@ describe('ProfileDetailsCardComponent', () => {
       // The first entry is the empty "Elegí una zona horaria" placeholder.
       expect(all[0]).toBe('Elegí una zona horaria');
       const labels = all.slice(1);
-      expect(labels.length).toBe(16);
+      expect(labels.length).toBe(34);
       expect(labels[0]).toMatch(/^GMT-03:00 · Argentina$/);
       // Chile changes its offset with daylight saving time, so only the shape is fixed.
-      expect(labels.some(label => /^GMT-0[34]:00 · Chile \(Santiago\)$/.test(label))).toBe(true);
-      expect(labels.every(label => /^GMT[+-]\d{2}:\d{2} · /.test(label))).toBe(true);
+      expect(labels.some(label => /^GMT-0[34]:00 · Chile$/.test(label))).toBe(true);
+      // Only the country after the offset: no IANA path in any option.
+      expect(labels.every(label => /^GMT[+-]\d{2}:\d{2} · [^/]+$/.test(label))).toBe(true);
+    });
+
+    it('shows a saved Argentine zone as Argentina and keeps it when something else is saved', () => {
+      const root = setUp({ ...FILLED, timeZone: 'America/Argentina/Buenos_Aires' }, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      const trigger = kitSelect(root, 1).querySelector('button')?.textContent ?? '';
+      expect(trigger).toContain('GMT-03:00 · Argentina');
+      expect(trigger).not.toContain('America');
+
+      form.controls.city.setValue('Rosario');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+
+      // The stored id is untouched: only the city goes in the update.
+      expect(emitted).toEqual([{ city: 'Rosario' }]);
     });
 
     it('saves the zone picked in the kit select', () => {
@@ -237,7 +255,7 @@ describe('ProfileDetailsCardComponent', () => {
       const emitted: UpdateProfileDetailsRequest[] = [];
       fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
-      pick(root, 1, 'Perú (Lima)');
+      pick(root, 1, 'Perú');
       root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
       expect(emitted).toEqual([{ timeZone: 'America/Lima' }]);
@@ -249,7 +267,7 @@ describe('ProfileDetailsCardComponent', () => {
       expect(form.controls.timeZone.dirty).toBe(false);
       expect(form.controls.timeZone.touched).toBe(false);
 
-      pick(root, 1, 'Perú (Lima)');
+      pick(root, 1, 'Perú');
 
       expect(form.controls.timeZone.dirty).toBe(true);
       expect(form.controls.timeZone.touched).toBe(true);

@@ -264,49 +264,74 @@ export function countryOptions(locale = 'es-AR'): GenericSelectOption[] {
 }
 
 /**
- * Time zones the profile offers: the countries the platform's cohorts live in and the ones its
- * users move to, South America first. One entry per country, plus the United States coasts and
- * the Canary Islands, which keep a different time from the rest of their country.
- * users-service accepts any IANA id, so a zone saved before this list existed still shows.
+ * The zones the profile offers, each with the translation key of its name under
+ * `profile.details.timeZones`. A zone reads as its country, never as an IANA id: one entry per
+ * country, with a qualifier only where a country has more than one entry (the United States,
+ * Canada, Australia and the Canary Islands, which keep another time from the rest of theirs).
+ * Grouped by region, west to east: the platform's own cohorts first, then everywhere its users
+ * move to. users-service accepts any IANA id, so a zone saved elsewhere still shows.
  */
-export const PROFILE_TIME_ZONES: readonly string[] = [
-  'America/Argentina/Cordoba',
-  'America/Montevideo',
-  'America/Sao_Paulo',
-  'America/Santiago',
-  'America/Asuncion',
-  'America/La_Paz',
-  'America/Caracas',
-  'America/Lima',
-  'America/Bogota',
-  'America/Guayaquil',
-  'America/Costa_Rica',
-  'America/Mexico_City',
-  'America/New_York',
-  'America/Los_Angeles',
-  'Atlantic/Canary',
-  'Europe/Madrid',
+const OFFERED_TIME_ZONES: readonly { readonly zone: string; readonly key: string }[] = [
+  // South America
+  { zone: 'America/Argentina/Cordoba', key: 'argentina' },
+  { zone: 'America/Montevideo', key: 'uruguay' },
+  { zone: 'America/Sao_Paulo', key: 'brazil' },
+  { zone: 'America/Santiago', key: 'chile' },
+  { zone: 'America/Asuncion', key: 'paraguay' },
+  { zone: 'America/La_Paz', key: 'bolivia' },
+  { zone: 'America/Caracas', key: 'venezuela' },
+  { zone: 'America/Lima', key: 'peru' },
+  { zone: 'America/Bogota', key: 'colombia' },
+  { zone: 'America/Guayaquil', key: 'ecuador' },
+  // Central America and the Caribbean
+  { zone: 'America/Panama', key: 'panama' },
+  { zone: 'America/Costa_Rica', key: 'costaRica' },
+  { zone: 'America/Guatemala', key: 'guatemala' },
+  { zone: 'America/Havana', key: 'cuba' },
+  { zone: 'America/Santo_Domingo', key: 'dominicanRepublic' },
+  // North America
+  { zone: 'America/Mexico_City', key: 'mexico' },
+  { zone: 'America/New_York', key: 'usEast' },
+  { zone: 'America/Chicago', key: 'usCentral' },
+  { zone: 'America/Los_Angeles', key: 'usWest' },
+  { zone: 'America/Toronto', key: 'canadaEast' },
+  { zone: 'America/Vancouver', key: 'canadaWest' },
+  // Europe
+  { zone: 'Europe/Lisbon', key: 'portugal' },
+  { zone: 'Atlantic/Canary', key: 'canaryIslands' },
+  { zone: 'Europe/Madrid', key: 'spain' },
+  { zone: 'Europe/London', key: 'unitedKingdom' },
+  { zone: 'Europe/Paris', key: 'france' },
+  { zone: 'Europe/Berlin', key: 'germany' },
+  { zone: 'Europe/Rome', key: 'italy' },
+  // Africa, Asia and Oceania
+  { zone: 'Africa/Johannesburg', key: 'southAfrica' },
+  { zone: 'Asia/Kolkata', key: 'india' },
+  { zone: 'Asia/Shanghai', key: 'china' },
+  { zone: 'Asia/Tokyo', key: 'japan' },
+  { zone: 'Australia/Sydney', key: 'australiaEast' },
+  { zone: 'Pacific/Auckland', key: 'newZealand' },
 ];
 
-/** Translation key suffix of each offered zone, under `profile.details.timeZones`. */
-const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = {
-  'America/Argentina/Cordoba': 'argentina',
-  'America/Montevideo': 'uruguay',
-  'America/Sao_Paulo': 'brazil',
-  'America/Santiago': 'chile',
-  'America/Asuncion': 'paraguay',
-  'America/La_Paz': 'bolivia',
-  'America/Caracas': 'venezuela',
-  'America/Lima': 'peru',
-  'America/Bogota': 'colombia',
-  'America/Guayaquil': 'ecuador',
-  'America/Costa_Rica': 'costaRica',
-  'America/Mexico_City': 'mexico',
-  'America/New_York': 'usEast',
-  'America/Los_Angeles': 'usWest',
-  'Atlantic/Canary': 'canaryIslands',
-  'Europe/Madrid': 'spain',
-};
+/** The zones the profile offers, in the order the select lists them. */
+export const PROFILE_TIME_ZONES: readonly string[] = OFFERED_TIME_ZONES.map(entry => entry.zone);
+
+const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = Object.fromEntries(
+  OFFERED_TIME_ZONES.map(entry => [entry.zone, entry.key]),
+);
+
+/** The offered zone every Argentine IANA id stands for: they all keep the same time. */
+const ARGENTINA_ZONE = 'America/Argentina/Cordoba';
+
+/** Argentina has many IANA ids (`America/Argentina/Salta`, ...) that all read as one country. */
+function isArgentineZone(zone: string): boolean {
+  return zone.startsWith('America/Argentina/') || zone === 'America/Buenos_Aires';
+}
+
+/** The offered zone a saved one is equivalent to, or `null` when it has none. */
+function offeredEquivalent(zone: string): string | null {
+  return isArgentineZone(zone) ? ARGENTINA_ZONE : null;
+}
 
 /**
  * Offset of a zone at an instant as `GMT-03:00`, the one in force then (a zone with daylight
@@ -324,30 +349,42 @@ export function gmtOffset(zone: string, at: Date = new Date()): string | null {
   }
 }
 
+/** The city of an IANA id (`America/Argentina/Salta` is `Salta`): all there is to say about a zone
+ * that has no country name of its own. */
+function cityOf(zone: string): string {
+  return (zone.split('/').at(-1) ?? zone).replace(/_/g, ' ');
+}
+
 /**
- * How a zone reads: `GMT-03:00 · Argentina`. A zone that is not offered shows its own id instead
- * of a name, so a value saved earlier never turns blank.
+ * How a zone reads: `GMT-03:00 · Argentina`. The name is the country, never the IANA id. A saved
+ * zone that is not offered reads as its country when it is equivalent to an offered one (any
+ * Argentine id), and as its city otherwise, so a value saved earlier never turns blank.
  */
 export function timeZoneLabel(zone: string, i18n: I18nPort, at: Date = new Date()): string {
-  const key = TIME_ZONE_NAME_KEYS[zone];
+  const key = TIME_ZONE_NAME_KEYS[offeredEquivalent(zone) ?? zone];
   const nameKey = key ? `profile.details.timeZones.${key}` : null;
-  const name = nameKey && i18n.has(nameKey) ? i18n.t(nameKey) : zone.replace(/_/g, ' ');
+  const name = nameKey && i18n.has(nameKey) ? i18n.t(nameKey) : cityOf(zone);
   const offset = gmtOffset(zone, at);
   return offset ? `${offset} · ${name}` : name;
 }
 
 /**
- * The offered zones, plus the stored one when it is not among them. `at` is the date every offset
- * is read at: pass the one the read view uses, so both show the same offset.
+ * The offered zones, plus the stored one when it is not among them. A stored zone equivalent to an
+ * offered one (any Argentine id) stands in for that entry instead of repeating it, so the list
+ * has one "Argentina" and saving without touching the field keeps the stored id. `at` is the date
+ * every offset is read at: pass the one the read view uses, so both show the same offset.
  */
 export function timeZoneOptions(
   current: string | null,
   i18n: I18nPort,
   at: Date = new Date(),
 ): GenericSelectOption[] {
-  const zones =
-    current && !PROFILE_TIME_ZONES.includes(current)
-      ? [...PROFILE_TIME_ZONES, current]
-      : PROFILE_TIME_ZONES;
+  let zones: readonly string[] = PROFILE_TIME_ZONES;
+  if (current && !zones.includes(current)) {
+    const equivalent = offeredEquivalent(current);
+    zones = equivalent
+      ? zones.map(zone => (zone === equivalent ? current : zone))
+      : [...zones, current];
+  }
   return zones.map(zone => ({ value: zone, label: timeZoneLabel(zone, i18n, at) }));
 }
