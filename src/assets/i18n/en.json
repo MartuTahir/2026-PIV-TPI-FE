@@ -7213,6 +7213,20 @@
         "actor": {
           "system": "System"
         },
+        "page": {
+          "title": "Audit",
+          "description": "History of administrative actions.",
+          "loadErrorTitle": "The audit could not be loaded",
+          "exportPartialTitle": "Partial export",
+          "exportErrorTitle": "The audit could not be exported",
+          "noun": "records",
+          "navLabel": "Audit pagination"
+        },
+        "export": {
+          "label": "Export",
+          "exporting": "Exporting…",
+          "groupLabel": "Export the filtered audit, up to {{ max }} records"
+        },
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",

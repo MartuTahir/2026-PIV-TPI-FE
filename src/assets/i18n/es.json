@@ -7213,6 +7213,20 @@
         "actor": {
           "system": "Sistema"
         },
+        "page": {
+          "title": "Auditoría",
+          "description": "Historial de acciones administrativas.",
+          "loadErrorTitle": "No se pudo cargar la auditoría",
+          "exportPartialTitle": "Exportación parcial",
+          "exportErrorTitle": "No se pudo exportar la auditoría",
+          "noun": "registros",
+          "navLabel": "Paginación de la auditoría"
+        },
+        "export": {
+          "label": "Exportar",
+          "exporting": "Exportando…",
+          "groupLabel": "Exportar la auditoría filtrada, hasta {{ max }} registros"
+        },
         "table": {
           "caption": "Historial de auditoría administrativa",
           "loading": "Cargando el historial de auditoría…",

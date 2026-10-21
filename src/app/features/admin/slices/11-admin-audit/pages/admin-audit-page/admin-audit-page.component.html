@@ -1,8 +1,8 @@
 <section class="admin-audit-page">
-  <div class="visually-hidden">
-    <generic-title [level]="2">Auditoría</generic-title>
-    <p>Historial de acciones administrativas.</p>
-  </div>
+  <header class="page-header">
+    <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
+    <p class="page-description">{{ 'admin.backoffice.audit.page.description' | t }}</p>
+  </header>
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
     <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
@@ -40,23 +40,30 @@
     </div>
   } @else {
     @if (failure(); as error) {
-      <generic-callout tone="danger" [title]="'No se pudo cargar la auditoría'">
+      <!-- ui-review: UI-072; a callout and not an empty state, because the filters stay on screen
+           (a partial error) and the detail line is what support asks for. -->
+      <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
         <p>{{ error.message }}</p>
         @if (error.detail) {
           <p class="detail">{{ error.detail }}</p>
         }
         @if (error.retryable) {
-          <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="retry()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
         }
       </generic-callout>
     } @else {
       @if (exportNotice(); as notice) {
-        <generic-callout tone="warning" [title]="'Exportación parcial'">
+        <generic-callout
+          tone="warning"
+          [title]="'admin.backoffice.audit.page.exportPartialTitle' | t"
+        >
           <p>{{ notice }}</p>
         </generic-callout>
       }
       @if (exportFailure(); as error) {
-        <generic-callout tone="danger" [title]="'No se pudo exportar la auditoría'">
+        <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.exportErrorTitle' | t">
           <p>{{ error.message }}</p>
           @if (error.detail) {
             <p class="detail">{{ error.detail }}</p>
@@ -79,8 +86,14 @@
         <div class="pager-row">
           <generic-pagination
             appAnnouncePagination
-            noun="registros"
-            navLabel="Paginación de la auditoría"
+            [noun]="'admin.backoffice.audit.page.noun' | t"
+            [navLabel]="'admin.backoffice.audit.page.navLabel' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
             [summaryText]="rangeLabel()"
             [page]="pageIndex()"
             [pageSize]="pageSize"
@@ -96,7 +109,7 @@
   <!-- Before/after of one change (S3-15): a drawer, so the history stays in sight -->
   <app-audit-change-drawer
     [entry]="openChange()"
-    [title]="openChangeTitle()"
+    [heading]="openChangeTitle()"
     [subtitle]="openChangeSubtitle()"
     (closed)="closeChange()"
   />
