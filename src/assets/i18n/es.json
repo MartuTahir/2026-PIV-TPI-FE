@@ -3407,7 +3407,7 @@
       "incompleteBadge": "Sin completar",
       "incomplete": "Completá las preguntas {{positions}} antes de guardar.",
       "problems": "Datos pendientes de la pregunta",
-      "saveError": "No se pudo guardar la pregunta {{position}} en tu banco: {{reason}}",
+      "saveError": "No se pudo guardar la pregunta {{ position }} en tu banco: {{ reason }}",
       "reviewFields": "revisá los campos marcados."
     },
     "leave": {
@@ -3590,7 +3590,7 @@
       "cancelling": "Cancelando…",
       "confirmTitle": "¿Cancelar compra?",
       "confirmBody": "¿Estás seguro de que querés cancelar esta compra en curso? Si la cancelás, no se descontarán monedas.",
-      "confirmButton": "Sí, cancelar",
+      "confirmButton": "Sí, cancelar compra",
       "keepOrder": "Seguir con la compra"
     },
     "orderStatus": {
@@ -3711,15 +3711,9 @@
       "processing": "Procesando la compra, esperá un momento.",
       "purchaseSuccessTitle": "¡Compra exitosa!",
       "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
-      "done": "Listo",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "Esta recompensa no tiene una descripción adicional.",
-      "effect": "Efecto",
-      "noEffect": "Sin detalle adicional.",
-      "available": "Disponibles",
-      "unlimited": "Sin límite",
-      "of": "de",
       "yourBalance": "Tu saldo",
       "minus": "menos",
       "youHaveLeft": "Te quedan",
@@ -3903,8 +3897,8 @@
       "icon": {
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: {{ name }})",
-        "modalTitle": "Elegí el ícono",
-        "modalSub": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
+        "panelTitle": "Elegí el ícono",
+        "panelNote": "Vista previa local del ícono; todavía no se guarda ni se muestra en la tienda.",
         "variants": {
           "classic": "Clásico",
           "ruby": "Rubí",
@@ -4197,6 +4191,7 @@
           "enter": "Entrar al mercado",
           "see": "Ver mercado",
           "ofCourse": "de {{ name }}",
+          "reserved": "reservadas",
           "coinOne": "moneda",
           "coinMany": "monedas"
         }
@@ -4272,8 +4267,8 @@
         "activating": "Activando la oferta…",
         "expiredHint": "Publicá una oferta nueva para volver a venderla.",
         "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
-        "cancel": "Cancelar",
-        "confirm": "Sí, desactivar"
+        "cancel": "Mantener activa",
+        "confirm": "Desactivar oferta"
       },
       "templatePicker": {
         "aria": "Tipo de ítem"
@@ -4391,6 +4386,7 @@
           "coins": "monedas",
           "charges": "cargas",
           "chargesCount": "{{ count }} cargas",
+          "chargesCountOne": "{{ count }} carga",
           "attempts": "{{ count }} intentos",
           "multiplier": "{{ multiplier }}x",
           "closingAt": "Cierra el {{ date }}"
@@ -4565,7 +4561,7 @@
           "targetAmountPlaceholder": "Ej. 500",
           "contributionMode": "Modalidad de aporte",
           "modeFree": "Aporte libre",
-          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que desesen.",
+          "modeFreeDesc": "Los alumnos pueden aportar la cantidad de monedas que deseen.",
           "modeFixed": "Cuota fija",
           "modeFixedDesc": "Todos los alumnos que participen deben aportar la misma cantidad exacta.",
           "fixedAmount": "Monto fijo por alumno",
@@ -4618,7 +4614,10 @@
           "next": "Página siguiente",
           "page": "Página",
           "range": "Mostrando {{ from }}–{{ to }} de {{ total }} metas"
-        }
+        },
+        "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre"
       },
       "validation": {
         "titleRequired": "El título es obligatorio.",
@@ -4741,8 +4740,11 @@
         "progressValue": "{{ confirmed }} de {{ target }} monedas ({{ percent }}%)",
         "progressLabel": "Progreso de la meta",
         "contributors": "{{ count }} aportantes",
+        "contributorsOne": "{{ count }} aportante",
         "closesAt": "Cierra el {{ date }}",
         "closedAt": "Cerró el {{ date }}",
+        "cancelledEarly": "Se canceló antes del cierre",
+        "endedEarly": "Terminó antes del cierre",
         "table": {
           "title": "Meta",
           "status": "Estado",
@@ -4828,7 +4830,8 @@
             "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
             "fixedPaid": "Ya pagaste tu cuota.",
             "maxReached": "Llegaste al tope de aporte por alumno.",
-            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta.",
+            "insufficientBalance": "No tenés monedas suficientes para aportar a esta meta. Tenés {{ available }} disponibles."
           },
           "confirm": {
             "title": "Confirmar aporte",
@@ -4915,6 +4918,7 @@
       "submitting": "Enviando dictamen…",
       "errorTitle": "No se pudo enviar el dictamen",
       "errorAlreadyResolved": "Esta apelación ya fue resuelta. Actualizá la lista para ver el resultado.",
+      "errorTimeout": "El servidor tardó demasiado en responder. Actualizá la lista para ver si el dictamen se guardó.",
       "errorGeneric": "No se pudo enviar el dictamen. Probá de nuevo en unos segundos.",
       "discardTitle": "¿Descartar la fundamentación?",
       "discardMessage": "Ya escribiste una fundamentación para otra apelación. Si abrís esta, se pierde lo que escribiste.",
@@ -14952,7 +14956,12 @@
         },
         "edit": {
           "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
-          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor"
+          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor",
+          "course_archived": "La pregunta está en un curso archivado: ya no se puede editar",
+          "recalculation_confirmation_required": "Este cambio recalcula notas y hay que confirmarlo. Volvé a guardar para ver a qué entregas afecta"
+        },
+        "reason": {
+          "too_long": "El motivo del cambio es demasiado largo: hasta 500 caracteres"
         },
         "category": {
           "name": {
@@ -14974,6 +14983,10 @@
           "single_correct": "La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial",
           "penalty_not_allowed": "La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos",
           "attempts_in_progress": "Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el desafío para usar la pregunta arreglada"
+        },
+        "course_cohort": {
+          "not_member": "No sos docente con permiso de edición en el curso de este desafío",
+          "mismatch": "Este desafío ya está publicado en otro curso"
         }
       }
     },
@@ -15079,6 +15092,28 @@
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
       "discardFailed": "No se pudo dar de baja la pregunta"
+    },
+    "impact": {
+      "title": "Confirmar el recálculo",
+      "attention": "Algunas notas pueden bajar",
+      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
+      "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
+      "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
+      "contentsTitle": "Contenidos afectados",
+      "content": "Contenido {{ number }} · curso {{ course }}",
+      "contentWithoutCourse": "Contenido {{ number }} · curso sin identificar",
+      "submissions": "{{ count }} entregas",
+      "submissionsOne": "1 entrega",
+      "reasonLabel": "Motivo del cambio (opcional)",
+      "reasonHint": "Queda registrado junto al recálculo.",
+      "confirm": "Recalcular y guardar",
+      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden bajar.",
+      "questionsTitle": "Preguntas que recalculan",
+      "question": "Pregunta {{ number }}: {{ statement }}",
+      "recalculations": "{{ count }} recálculos",
+      "recalculationsOne": "1 recálculo",
+      "cancel": "Cancelar"
     },
     "categories": {
       "manage": "Categorías",

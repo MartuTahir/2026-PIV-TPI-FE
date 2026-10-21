@@ -99,50 +99,7 @@ export interface DomainsRankingRow extends GenericTableRow {
       </generic-table>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .table-wrapper {
-      min-width: 0;
-    }
-    .domain-link {
-      color: var(--tpi-text, #f8fafc);
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .domain-link:hover,
-    .domain-link:focus-visible {
-      text-decoration: underline;
-      color: var(--tpi-primary, #60a5fa);
-    }
-    .num-cell {
-      display: block;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .cost-val {
-      font-family: var(--font-arcade, monospace);
-      font-weight: 600;
-    }
-    .has-errors {
-      color: var(--tpi-danger, #f87171);
-    }
-    .action-link {
-      color: var(--tpi-primary, #60a5fa);
-      text-decoration: none;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      white-space: nowrap;
-    }
-    .action-link:hover,
-    .action-link:focus-visible {
-      text-decoration: underline;
-    }
-  `,
+  styleUrl: './domains-ranking-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DomainsRankingTableComponent {
