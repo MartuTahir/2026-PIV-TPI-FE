@@ -7,7 +7,7 @@ import { beforeEach, vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { GitLinkService } from '../../data-access/git-link.service';
+import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
 
 describe('GithubLinkPageComponent', () => {
@@ -154,7 +154,7 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.steps.security.highlights.emailCode'));
   });
 
-  it('explains both providers and the invitation email in the repository step', () => {
+  it('explains every provider and the invitation email in the repository step', () => {
     onboardingPending = true;
     links = [];
     setup();
@@ -163,11 +163,67 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.stepCount', { current: 3, total: 3 }));
     expect(host.textContent).toContain('GitHub');
     expect(host.textContent).toContain('Bitbucket');
+    expect(host.textContent).toContain('GitLab');
     expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.oneIsEnough'));
     expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.providers'));
     expect(host.textContent).toContain(
       t('onboarding.steps.repositories.highlights.invitationEmail'),
     );
+  });
+
+  it('shows a Vincular row for each of the three providers in the provider step', () => {
+    onboardingPending = true;
+    links = [];
+    setup();
+    finishTour();
+
+    const labels = Array.from(host.querySelectorAll('app-linked-providers li strong')).map(item =>
+      item.textContent?.trim(),
+    );
+    expect(labels).toEqual(['GitHub', 'Bitbucket', 'GitLab']);
+  });
+
+  describe('when providers answer provider-not-supported', () => {
+    interface WithUnavailable {
+      markUnavailable(provider: GitLinkProvider): void;
+    }
+
+    function reportUnavailable(...providers: GitLinkProvider[]): void {
+      const page = fixture.componentInstance as unknown as WithUnavailable;
+      providers.forEach(provider => page.markUnavailable(provider));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      onboardingPending = true;
+      links = [];
+      setup();
+      finishTour();
+    });
+
+    it('keeps requiring a link while GitLab is still available', () => {
+      reportUnavailable('GITHUB', 'BITBUCKET');
+
+      expect(host.textContent).not.toContain(t('onboarding.providersUnavailable'));
+    });
+
+    it('keeps requiring a link while Bitbucket is still available', () => {
+      reportUnavailable('GITHUB', 'GITLAB');
+
+      expect(host.textContent).not.toContain(t('onboarding.providersUnavailable'));
+    });
+
+    it('does not count the same provider twice', () => {
+      reportUnavailable('GITHUB', 'GITHUB', 'BITBUCKET', 'BITBUCKET');
+
+      expect(host.textContent).not.toContain(t('onboarding.providersUnavailable'));
+    });
+
+    it('lets the person enter once all three providers are unavailable', () => {
+      reportUnavailable('GITHUB', 'BITBUCKET', 'GITLAB');
+
+      expect(host.textContent).toContain(t('onboarding.providersUnavailable'));
+    });
   });
 
   describe('when linking is not required', () => {

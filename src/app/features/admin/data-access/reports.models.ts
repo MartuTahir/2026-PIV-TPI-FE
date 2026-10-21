@@ -119,11 +119,29 @@ export interface StudentActivitySummary {
   attempts: number;
   passed: number;
   failed: number;
+  /** Challenges passed by the student (distinct from passed attempts). */
+  challenges_passed?: number | null;
+  challengesPassed?: number | null;
+  /** Challenges failed by the student. */
+  challenges_failed?: number | null;
+  challengesFailed?: number | null;
   livesExhausted: number;
   riskLevel: RiskLevel | null;
   riskFactors: string | null;
   riskComputedAt: string | null;
   previousRiskLevel: RiskLevel | null;
+  /** Player level (gamification). */
+  level?: number | null;
+  /** Experience earned towards current level. */
+  currentXp?: number | null;
+  /** Total experience needed for current level. */
+  levelXp?: number | null;
+  /** Current lives remaining. */
+  lives?: number | null;
+  /** Maximum lives pool (e.g. 5). */
+  maxLives?: number | null;
+  /** Total coins balance. */
+  coins?: number | null;
 }
 
 /** Teacher panel of one course; it never contains data from other courses. */

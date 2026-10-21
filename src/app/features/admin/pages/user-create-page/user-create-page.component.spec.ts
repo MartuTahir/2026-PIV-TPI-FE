@@ -231,9 +231,9 @@ describe('UserCreatePageComponent', () => {
       expect(text()).not.toContain('administradores');
     });
 
-    it('shows the back link outside the embedded mode', () => {
+    it('has no back link outside the embedded mode: the breadcrumb goes up to Usuarios', () => {
       setup(false);
-      expect(text()).toContain('Volver a usuarios');
+      expect(text()).not.toContain('Volver a usuarios');
     });
   });
 

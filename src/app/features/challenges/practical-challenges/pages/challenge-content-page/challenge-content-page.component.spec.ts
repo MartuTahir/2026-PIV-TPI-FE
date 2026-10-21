@@ -8,9 +8,13 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { languageDefinition } from '../../data-access/language-registry';
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
@@ -25,7 +29,6 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 describe('ChallengeContentPageComponent', () => {
   const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
@@ -138,6 +141,7 @@ describe('ChallengeContentPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         { provide: ChallengeAuthoringService, useValue: serviceStub },
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: TeachingOptionsService, useValue: teachingStub },
@@ -205,9 +209,9 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
-  it('uses general loading copy while only the challenge files are loading', () => {
+  it('uses general loading copy while inline challenge files are loading', () => {
     serviceStub.templateFiles.isLoading = (): boolean => true;
-    setChallenge();
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugHunting);
     fixture.detectChanges();
     fixture.detectChanges();
     const status = (fixture.nativeElement as HTMLElement).querySelector('generic-page-loading');
@@ -233,6 +237,30 @@ describe('ChallengeContentPageComponent', () => {
     expect(status?.textContent?.trim()).toBe('');
     expect(host.textContent).toContain('No se pudo preparar el desafío');
     expect(host.textContent).toContain('Reintentar');
+  });
+
+  it('does not chain the challenge and file reads behind the spinner once the hand-off ended', async () => {
+    serviceStub.challenge.isLoading = (): boolean => true;
+    serviceStub.templateFiles.isLoading = (): boolean => true;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('cancelled'));
+    setChallenge();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // The reads started with select() and keep running in the editor, not behind this spinner.
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+    expect(fixture.componentInstance.ensuring()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeNull();
+  });
+
+  it('keeps only a short accessible spinner while the create call is in flight', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(NEVER);
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.ensuring()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).not.toBeNull();
   });
 
   it('prefills the only teaching assignment but does not prepare it before confirmation', () => {
@@ -303,6 +331,50 @@ describe('ChallengeContentPageComponent', () => {
       'cohort-1',
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('materializes the challenge in the language the authoring context carries', () => {
+    params.next(convertToParamMap({ language: 'JAVASCRIPT' }));
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+      'JAVASCRIPT',
+    );
+  });
+
+  it('retries the hand-off in that language and not in the Java the form starts with', () => {
+    params.next(convertToParamMap({ language: 'JAVASCRIPT' }));
+    serviceStub.ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('down')));
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    fixture.componentInstance.retryEnsure();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(serviceStub.ensureFromMotor.mock.calls.at(-1)).toEqual([
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+      'JAVASCRIPT',
+    ]);
+  });
+
+  it('keeps materializing in Java when the context carries no language', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor.mock.calls[0]).toEqual([
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    ]);
   });
 
   it('autocompletes the hand-off from a route that carries course, cohort and type', () => {
@@ -1379,4 +1451,32 @@ describe('ChallengeContentPageComponent', () => {
       );
     },
   );
+  it('adds JavaScript scaffolding through the same setup form', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({ ...readyChallenge, language: 'JAVASCRIPT' });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const language = languageDefinition('JAVASCRIPT');
+    for (const kind of ['readme', 'pom', 'main', 'test-public', 'test-private'] as const) {
+      page.addForm.setValue({
+        kind,
+        name: language.setupExamples[kind],
+        content: language.setupContent(kind),
+      });
+      page.addFile();
+    }
+    expect(page.draft().map(file => file.path)).toEqual([
+      'README.md',
+      'package.json',
+      'src/index.js',
+      'visible/index.test.js',
+      'tests/hidden/index.spec.js',
+    ]);
+    expect(page.publicTestFiles().length).toBe(1);
+    expect(page.hiddenTestFiles().length).toBe(1);
+    expect(page.languageForPath('src/index.js')).toBe('javascript');
+  });
 });

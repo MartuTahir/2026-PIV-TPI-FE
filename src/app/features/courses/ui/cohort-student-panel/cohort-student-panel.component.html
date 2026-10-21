@@ -59,5 +59,14 @@
       <generic-icon name="bag" [size]="16" />
       <span>{{ 'courses.studentCard.backpack' | t }}</span>
     </a>
+    <!-- The student's own badges of the course: earned (why and when) and pending -->
+    <a
+      class="hud-inventory-link hud-badges-link"
+      [routerLink]="['/roadmap/badges', courseId()]"
+      [title]="'courses.header.myBadgesTitle' | t"
+    >
+      <generic-icon name="medal" [size]="16" />
+      <span>{{ 'courses.header.myBadges' | t }}</span>
+    </a>
   </div>
 </div>

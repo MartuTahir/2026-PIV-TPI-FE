@@ -1,20 +1,22 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   AppearanceService,
   GenericCountdownTimer,
   PaletteService,
   ThemeService,
 } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AccentService } from '../../../../../core/accent/accent.service';
 
+import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -32,8 +34,8 @@ import {
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
-
 import {
   AttemptLaunchPageComponent,
   SESSION_STATUS_POLL_MS,
@@ -141,6 +143,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
+        provideFakeLanguageCatalog(),
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -622,6 +625,33 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(active()).toBe(document.body);
     });
 
+    it('moves focus to "Empezar un intento nuevo" when the repository fails while watching', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+      render();
+      expect(active()).toBe(document.body);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      fixture.detectChanges();
+
+      expect(query('[data-testid="workspace-start-again"]')).not.toBeNull();
+      expect(active()).toBe(query('[data-testid="workspace-start-again"] button'));
+      // The callout is its own live region, so the change is announced without a wrapper.
+      expect(
+        query('[data-testid="workspace-start-again"]')?.closest('[role="alert"]'),
+      ).not.toBeNull();
+    });
+
+    it('does not move focus when the page opens already failed, nor when the repository is ready', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      render();
+      expect(active()).toBe(document.body);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      fixture.detectChanges();
+
+      expect(active()).toBe(document.body);
+    });
+
     it('moves focus to the heading of the card when the commands appear', () => {
       render();
       click('request-command');
@@ -968,6 +998,315 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     });
   });
 
+  describe('repository chip (workspace_status)', () => {
+    const chip = (): HTMLElement | null => query('[data-testid="workspace-chip"]');
+
+    it('shows no chip and keeps the markup when the backend does not report the field', () => {
+      statusResource.answer.set({ session: 'NONE' });
+      render();
+      const without = elementOf(fixture).innerHTML;
+
+      expect(chip()).toBeNull();
+      fixture.destroy();
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: null });
+      render();
+
+      expect(chip()).toBeNull();
+      expect(elementOf(fixture).innerHTML).toBe(without);
+    });
+
+    it.each([
+      ['PROVISIONING', 'Repositorio: preparando'],
+      ['READY', 'Repositorio: listo'],
+      ['FAILED', 'Repositorio: con error'],
+    ] as const)('says %s in words, inside a polite live region', (workspaceStatus, label) => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus });
+      render();
+
+      expect(chip()?.textContent?.trim()).toBe(label);
+      expect(chip()?.getAttribute('aria-live')).toBe('polite');
+      expect(chip()?.getAttribute('data-status')).toBe(workspaceStatus);
+    });
+
+    it('offers a way to start again only when the repository failed', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      render();
+      expect(query('[data-testid="workspace-start-again"]')).toBeNull();
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('No pudimos preparar tu repositorio');
+      expect(textOf(fixture)).toContain('Tu intento no se consumió');
+      expect(query('[data-testid="workspace-start-again"]')).not.toBeNull();
+    });
+
+    it('reads the status every 2 s while provisioning and every 10 s otherwise', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+      render();
+
+      vi.advanceTimersByTime(2_000);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(4_000);
+      expect(statusResource.reload).toHaveBeenCalledTimes(3);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      fixture.detectChanges();
+      statusResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS - 1);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the regular cadence when the field is absent', () => {
+      statusResource.answer.set({ session: 'NONE' });
+      render();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS - 1);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('failed repository (workspace_status FAILED)', () => {
+    const failed = (): void => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      render();
+    };
+
+    it('explains what happened and offers both ways out, with no launch flow', () => {
+      failed();
+
+      expect(textOf(fixture)).toContain('No pudimos preparar tu repositorio');
+      expect(textOf(fixture)).toContain('Tu intento no se consumió');
+      expect(query('[data-testid="workspace-start-again"]')?.textContent?.trim()).toBe(
+        'Empezar un intento nuevo',
+      );
+      expect(query('[data-testid="workspace-recheck"] button')?.textContent?.trim()).toBe(
+        'Volver a comprobar',
+      );
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(query('[data-testid="workspace-chip"]')?.textContent?.trim()).toBe(
+        'Repositorio: con error',
+      );
+    });
+
+    it('sends the student to the challenge entry point to start a new attempt', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      failed();
+
+      click('workspace-start-again');
+
+      expect(navigate).toHaveBeenCalledWith(['/courses']);
+    });
+
+    it('prefers the unit the attempt was opened from', () => {
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap({ courseId: 'c-1', sectionId: 's-1' }) },
+        },
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      failed();
+
+      click('workspace-start-again');
+
+      expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    });
+
+    it('reads the status again on demand and follows a recovery', () => {
+      failed();
+      expect(query('app-launch-flow')).toBeNull();
+
+      click('workspace-recheck');
+
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      fixture.detectChanges();
+
+      expect(query('app-launch-flow')).not.toBeNull();
+      expect(textOf(fixture)).toContain('Abrí la app para empezar');
+      expect(query('[data-testid="workspace-chip"]')?.textContent?.trim()).toBe(
+        'Repositorio: listo',
+      );
+      expect(query('[data-testid="workspace-start-again"]')).toBeNull();
+    });
+
+    it('shows the re-check as working while the read is in flight', () => {
+      failed();
+
+      statusResource.loading.set(true);
+      fixture.detectChanges();
+
+      const button = query<HTMLButtonElement>('[data-testid="workspace-recheck"] button');
+      expect(button?.disabled).toBe(true);
+      expect(button?.textContent?.trim()).toBe('Comprobando…');
+    });
+
+    it('takes a live code and its commands away once the repository failed', () => {
+      render();
+      click('request-command');
+      expect(textOf(fixture)).toContain('docker run');
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      fixture.detectChanges();
+
+      expect(query('app-launch-flow')).toBeNull();
+      expect(textOf(fixture)).not.toContain('docker run');
+      expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
+    });
+  });
+
+  describe('status polling stops when nothing else can change', () => {
+    it('stops when the attempt is closed', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'OFFLINE' });
+      render();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+
+      statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' });
+      fixture.detectChanges();
+      statusResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS * 5);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('stops when the repository failed', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'PROVISIONING' });
+      render();
+      vi.advanceTimersByTime(2_000);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      fixture.detectChanges();
+      statusResource.reload.mockClear();
+
+      vi.advanceTimersByTime(60_000);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('keeps reading when only the session ended, since the app may open again', () => {
+      statusResource.answer.set({ session: 'ENDED' });
+      render();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops when the page is destroyed', () => {
+      render();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+
+      fixture.destroy();
+      statusResource.reload.mockClear();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS * 5);
+
+      expect(statusResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('reads again on the regular cadence once a failed repository turns ready', () => {
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+      render();
+      statusResource.reload.mockClear();
+
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'READY' });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS - 1);
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('automatic code request after the preparing screen', () => {
+    it('requests the code once, without a click, when the attempt was just created', () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
+      handoff.finish(ATTEMPT);
+
+      render();
+
+      expect(requestCode).toHaveBeenCalledTimes(1);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(query('[data-testid="run-command"]')).not.toBeNull();
+      fixture.detectChanges();
+      expect(requestCode).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for the late navigation to be confirmed before requesting a code', () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.announceLate({ attemptId: ATTEMPT, queryParams: {} });
+      handoff.prepareLateOpen();
+
+      render();
+
+      // The page is created while the router is still deciding: no pairing-code POST yet.
+      expect(requestCode).not.toHaveBeenCalled();
+
+      handoff.confirmLateOpen(ATTEMPT);
+      fixture.detectChanges();
+
+      expect(requestCode).toHaveBeenCalledTimes(1);
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+    });
+
+    it('never requests a code when the late navigation is refused', () => {
+      const handoff = TestBed.inject(PracticalLaunchHandoff);
+      handoff.announceLate({ attemptId: ATTEMPT, queryParams: {} });
+      handoff.prepareLateOpen();
+
+      render();
+      handoff.cancelLateOpen(ATTEMPT);
+      fixture.detectChanges();
+
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
+    it('never requests a code on a direct visit, so a reload keeps the live code', () => {
+      render();
+      fixture.detectChanges();
+
+      expect(requestCode).not.toHaveBeenCalled();
+    });
+
+    it('keeps the button to ask for another code', () => {
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+      render();
+
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the usual failure when the automatic request fails', () => {
+      requestCode.mockReturnValue(throwError(() => problem('rate-limited', 429, '30')));
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+
+      render();
+
+      expect(textOf(fixture)).toContain('No se pudo pedir el código');
+    });
+
+    it('never asks for a code when the repository already failed', () => {
+      TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
+      statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
+
+      render();
+
+      expect(requestCode).not.toHaveBeenCalled();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+    });
+  });
+
   describe('guards', () => {
     it('shows the desktop-only notice on a phone and reads nothing', () => {
       isDesktop.set(false);
@@ -987,5 +1326,17 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(attemptResource.id()).toBeUndefined();
       expect(challengeResource.id()).toBeUndefined();
     });
+  });
+  it('announces the first language environment download only for a non-Java challenge', () => {
+    render();
+    challengeResource.answer.set({ ...challengeDetail, language: ProgrammingLanguage.JavaScript });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.firstLanguageDownload()).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="status"]')?.textContent,
+    ).toContain('primera ejecución');
+    challengeResource.answer.set(challengeDetail);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.firstLanguageDownload()).toBe(false);
   });
 });

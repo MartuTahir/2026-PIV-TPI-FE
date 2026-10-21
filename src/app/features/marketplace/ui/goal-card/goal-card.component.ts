@@ -12,24 +12,14 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
+import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
+import {
+  GOAL_STATUS_TONE,
+  goalActionsFor,
+  goalClosingDate,
+} from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
-import { parseMarketDateTime } from '../../data-access/offer-publication';
-
-/** Tone mapping for goal lifecycle status badges. */
-export const GOAL_STATUS_TONE: Record<
-  GoalStatus,
-  'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral'
-> = {
-  DRAFT: 'neutral',
-  OPEN: 'primary',
-  SETTLING: 'gold',
-  FUNDED: 'success',
-  FORFEITING: 'gold',
-  FAILED: 'danger',
-  CANCELLED: 'neutral',
-};
 
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
@@ -118,7 +108,7 @@ export const GOAL_STATUS_TONE: Record<
         <div class="meta-row">
           <span class="contributors">
             <generic-icon name="users" [size]="14" />
-            {{ 'marketplace.goals.manage.table.contributors' | t }}:
+            {{ 'marketplace.goals.manage.facts.contributors' | t }}:
             <strong>{{ goal().contributorsCount }}</strong>
           </span>
 
@@ -132,63 +122,60 @@ export const GOAL_STATUS_TONE: Record<
         </div>
 
         <div class="card-actions">
-          <a
-            class="detail-link"
-            genericButton
-            variant="secondary"
-            size="sm"
-            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-          >
-            {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
-          </a>
-
-          @if (!readOnly()) {
-            @if (goal().status === 'DRAFT') {
-              <generic-button
-                variant="primary"
-                size="sm"
-                [disabled]="busy()"
-                (click)="publish.emit(goal().goalId)"
-              >
-                {{ 'marketplace.goals.manage.actions.publish' | t }}
-              </generic-button>
-
-              <a
-                genericButton
-                variant="ghost"
-                size="sm"
-                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
-              >
-                {{ 'marketplace.goals.manage.actions.edit' | t }}
-              </a>
-
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="busy()"
-                (click)="discard.emit(goal().goalId)"
-              >
-                {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
-              </generic-button>
-            } @else if (goal().status === 'OPEN') {
-              <a
-                genericButton
-                variant="ghost"
-                size="sm"
-                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
-              >
-                {{ 'marketplace.goals.manage.actions.edit' | t }}
-              </a>
-
-              <!-- ui-review: cancelling a goal cannot be undone and opens a confirmation first -->
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="busy()"
-                (click)="cancelGoal.emit(goal().goalId)"
-              >
-                {{ 'marketplace.goals.manage.actions.cancel' | t }}
-              </generic-button>
+          @for (action of actions(); track action) {
+            @switch (action) {
+              @case ('viewDetail') {
+                <a
+                  class="detail-link"
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                >
+                  {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
+                </a>
+              }
+              @case ('publish') {
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="publish.emit(goal().goalId)"
+                >
+                  {{ 'marketplace.goals.manage.actions.publish' | t }}
+                </generic-button>
+              }
+              @case ('edit') {
+                <a
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                >
+                  {{ 'marketplace.goals.manage.actions.edit' | t }}
+                </a>
+              }
+              @case ('discardDraft') {
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="discard.emit(goal().goalId)"
+                >
+                  {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
+                </generic-button>
+              }
+              @case ('cancel') {
+                <!-- ui-review: cancelling a goal cannot be undone and opens a confirmation first -->
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="cancelGoal.emit(goal().goalId)"
+                >
+                  {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                </generic-button>
+              }
             }
           }
         </div>
@@ -221,23 +208,15 @@ export class GoalCardComponent {
   /** The real percentage once the target is passed; tpi-market caps `progressPercent` at 100. */
   readonly displayPercent = computed(() => this.overTargetPercent() ?? this.goal().progressPercent);
 
+  readonly actions = computed(() => goalActionsFor(this.goal().status, this.readOnly()));
+
   coins(amount: number): string {
     return formatCoinAmount(this.i18n, amount);
   }
 
   readonly deadlineDate = computed(() => {
     this.i18n.lang();
-    const g = this.goal();
-    const date = parseMarketDateTime(g.closesAt);
-    return date
-      ? date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : g.closesAt;
+    return goalClosingDate(this.i18n, this.goal().closesAt);
   });
 
   /** Time left of an OPEN goal on the page clock, with the same wording as the detail page. */

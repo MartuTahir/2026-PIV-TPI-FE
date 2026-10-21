@@ -230,52 +230,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       (submitted)="saveBudget($event)"
     />
   `,
-  styles: `
-    :host {
-      display: grid;
-      gap: var(--page-gap);
-    }
-    /* Same spacing as the header of "Evolución del costo". */
-    .page-head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.5rem;
-    }
-    .lede {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      gap: 1rem;
-    }
-    .role-tabs {
-      flex: 1 1 auto;
-    }
-    .course-filter {
-      display: flex;
-      align-items: end;
-      gap: 0.5rem;
-    }
-    .list:focus {
-      outline: none;
-    }
-    .list:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 4px;
-    }
-    /* A plain block: the pager measures its own box to choose its layout, and a flex parent
-       that shrinks it to its content makes it stack the page numbers vertically. */
-    .pager-row {
-      display: block;
-    }
-    .budget-actions {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `,
+  styleUrl: './ai-consumption-users-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [CourseLookupService, UserLookupService],
 })

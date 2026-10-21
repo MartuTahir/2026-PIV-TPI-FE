@@ -11,6 +11,7 @@ import {
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 
@@ -28,7 +29,7 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
       [(open)]="open"
       [title]="'marketplace.goals.student.contribute.confirm.title' | t"
       [confirmLabel]="
-        'marketplace.goals.student.contribute.confirm.accept' | t: { amount: amount() }
+        'marketplace.goals.student.contribute.confirm.accept' | t: { amount: amountText() }
       "
       [cancelLabel]="'marketplace.goals.student.contribute.confirm.cancel' | t"
       [destructive]="isForfeit()"
@@ -37,7 +38,7 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
     >
       <ul class="terms">
         <li>
-          {{ 'marketplace.goals.student.contribute.confirm.amount' | t: { amount: amount() } }}
+          {{ 'marketplace.goals.student.contribute.confirm.amount' | t: { amount: amountText() } }}
         </li>
         @if (isForfeit()) {
           <li class="forfeit">
@@ -65,6 +66,9 @@ export class GoalContributionConfirmComponent {
 
   /** A forfeit goal is the risky case: the safe Cancel button takes the initial focus. */
   readonly isForfeit = computed(() => this.goal().onFailure === 'FORFEIT');
+
+  /** The amount grouped by thousands in the active language ("10.000"). */
+  readonly amountText = computed(() => formatCoinAmount(this.i18n, this.amount()));
 
   readonly closesAt = computed(() => {
     this.i18n.lang();
