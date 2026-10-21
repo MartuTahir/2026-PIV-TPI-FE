@@ -16598,7 +16598,6 @@
     "emptyDescription": "No se encontraron perfiles.",
     "profile": "Perfil de ejecución",
     "profilePlaceholder": "Seleccionar un perfil",
-    "image": "Imagen base",
     "configure": "Configurar",
     "drawerSubtitle": "Elegí el perfil de ejecución y sus límites.",
     "done": "Listo",
@@ -16613,11 +16612,6 @@
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
         "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
-      },
-      "image": {
-        "title": "Imagen base",
-        "step1": "Es la imagen del entorno en el que se ejecuta el código.",
-        "step2": "La define el perfil que elegiste, por eso no se puede cambiar acá."
       }
     },
     "timeout": "Límite de tiempo",
@@ -16625,22 +16619,37 @@
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
     "validation": {
-      "profileRequired": "Debe seleccionar un perfil"
+      "profileRequired": "Debe seleccionar un perfil",
+      "badRequest": "La solicitud no es válida",
+      "forbidden": "No tenés permiso para validar la corrección",
+      "unavailable": "No se pudo validar; reintentá",
+      "generalTitle": "Errores generales de la configuración",
+      "executionTitle": "Errores de ejecución y límites",
+      "moreErrors": "Hay {{ n }} errores más que el Sandbox no detalló. Corregí estos y validá de nuevo.",
+      "moreErrorsOne": "Hay 1 error más que el Sandbox no detalló. Corregí estos y validá de nuevo."
     },
     "totals": {
-      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · Puntaje: {{ p }} de 100 ({{ status }})",
-      "complete": "completo",
-      "missing": "faltan {{ n }}",
-      "over": "se pasa por {{ n }}",
+      "summary": "Pruebas: {{ n }} · Métodos: {{ m }} de 500 · {{ status }}",
+      "complete": "Las pruebas suman 100 puntos.",
+      "missing": "Las pruebas suman {{ p }} puntos. Sumá {{ n }} puntos para poder guardar.",
+      "missingOne": "Las pruebas suman {{ p }} puntos. Sumá 1 punto para poder guardar.",
+      "over": "Las pruebas suman {{ p }} puntos. Reducí {{ n }} puntos para poder guardar.",
+      "overOne": "Las pruebas suman {{ p }} puntos. Reducí 1 punto para poder guardar.",
       "overlaps": "Solapamientos: {{ value }}",
       "overlapsNotValidated": "sin validar",
-      "overlapsNotValidatedTitle": "Solapamientos sin validar",
-      "overlapsNotValidatedDescription": "Todavía no se comprobó si una misma prueba está en más de una tarjeta. Se verifica al validar la configuración contra el Sandbox.",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "splitEvenly": "Repartir puntos en partes iguales",
       "splitNoCards": "Agregá al menos una prueba para repartir los puntos.",
-      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)"
+      "splitTooMany": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
+      "overlapsNone": "ninguno",
+      "validate": "Validar",
+      "validating": "Validando…",
+      "validationValid": "El Sandbox validó la configuración: no tiene errores.",
+      "validationInvalid": "El Sandbox encontró {{ n }} errores en la configuración.",
+      "validationInvalidOne": "El Sandbox encontró 1 error en la configuración.",
+      "counts": "Pruebas: {{ n }} · Métodos: {{ m }} de 500",
+      "validateNeeds100": "Las pruebas deben sumar exactamente 100 puntos para poder validar."
     },
     "testTree": {
       "classLabel": "Clase de prueba",
@@ -16670,6 +16679,8 @@
       "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",
       "addNeedsProfile": "Elegí un perfil de ejecución para agregar pruebas.",
       "empty": "Todavía no hay pruebas. Agregá la primera con \"Agregar prueba\".",
+      "unsupportedTitle": "Este grading.yml tiene pruebas que el formulario no puede editar",
+      "unsupportedDescription": "Editalo desde el archivo tests/grading.yml; el formulario no lo va a sobrescribir.",
       "header": "Prueba {{ i }} de {{ n }}: {{ name }}",
       "points": "{{ n }} pts",
       "pointsUnset": "sin puntaje",
@@ -16711,6 +16722,13 @@
         "scoringInvalid": "Elegí un modo de puntaje válido.",
         "typeUnavailable": "Tipo no disponible: el perfil elegido ya no ofrece este tipo de prueba. Cambiá el perfil o eliminá la prueba."
       }
+    },
+    "saveDisabled": {
+      "yamlInvalid": "El archivo YAML no es válido.",
+      "needsProfile": "Elegí un perfil de ejecución.",
+      "cardErrors": "Hay errores en las pruebas configuradas.",
+      "sandboxInvalid": "La configuración contiene errores según la validación del Sandbox.",
+      "sandboxValidating": "Validando la configuración en el Sandbox…"
     }
   },
   "studentAttempts": {
@@ -17166,6 +17184,27 @@
   "iaGovernance": {
     "alerts": {
       "noun": "alertas"
+    }
+  },
+  "grading": {
+    "errors": {
+      "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido.",
+      "REQUIRED": "Este campo es obligatorio.",
+      "INVALID_FORMAT": "El valor no tiene el formato esperado.",
+      "TOO_LONG": "Supera el máximo de {{ max }}.",
+      "UNKNOWN_KEY": "El Sandbox no reconoce esta clave.",
+      "UNSUPPORTED_SCHEMA_VERSION": "Versión de esquema no soportada. Versión admitida: {{ supported }}.",
+      "UNSUPPORTED_PROFILE": "El perfil no está disponible en el Sandbox.",
+      "NON_POSITIVE": "Tiene que ser al menos {{ min }}.",
+      "LIMIT_EXCEEDED": "Supera el máximo de {{ max }}.",
+      "UNKNOWN_SCORING": "Modo de puntaje no válido. Opciones: {{ allowed }}.",
+      "UNKNOWN_VISIBILITY": "Visibilidad no válida. Opciones: {{ allowed }}.",
+      "DUPLICATE_ID": "El id ya lo usa la prueba {{ otherSuiteIndex }}.",
+      "DUPLICATE_ENTRY": "Hay un valor repetido.",
+      "OVERLAP": "Se solapa con la prueba {{ otherSuiteIndex }}: un mismo test de JUnit no puede contar en dos pruebas.",
+      "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
+      "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
+      "UNSPECIFIED": "El Sandbox rechazó este valor."
     }
   },
   "breadcrumb": {

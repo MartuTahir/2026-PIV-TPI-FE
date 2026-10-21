@@ -1,6 +1,7 @@
 import { computed, inject, linkedSignal, signal } from '@angular/core';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { I18nPort } from '../../../../../core/i18n/i18n.port';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { languageDefinition } from '../../data-access/language-registry';
@@ -12,16 +13,23 @@ import {
   withLinkedState,
   withMethods,
   withProps,
+  withState,
 } from '@ngrx/signals';
-import { GradingProfile, GradingProfilesWire, mapGradingProfiles } from './auto-grading.models';
+import {
+  GradingProfile,
+  GradingProfilesWire,
+  SANDBOX_API_PATH,
+  mapGradingProfiles,
+} from './auto-grading.models';
+import { countCardErrors } from './cards/card-validation';
 import { withTestCards } from './cards/cards.store-slice';
+import { readGradingSuites } from './cards/grading-yaml-to-cards';
 import { readGradingExecution } from './grading-yaml.util';
+import { computeTotals, totalsLimitErrors } from './totals/grading-totals';
+import { withGradingValidation } from './validation/grading-validation.store-slice';
 
-/**
- * Base API path for Sandbox services.
- * `HttpGenericService` prepends `environment.apiUrl` (`/api`).
- */
-export const SANDBOX_API_PATH = '/sandbox';
+/** Why the grading configuration cannot be saved. */
+type SaveBlocker = 'yamlInvalid' | 'needsProfile' | 'cardErrors' | 'points' | 'sandboxInvalid';
 
 /**
  * Endpoint for fetching auto-grading execution profiles.
@@ -306,8 +314,6 @@ export const AutoGradingStore = signalStore(
       return validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
     });
 
-    const imageOfSelectedProfile = computed((): string | null => selectedProfile()?.image ?? null);
-
     return {
       profiles,
       profilesStatus,
@@ -318,14 +324,111 @@ export const AutoGradingStore = signalStore(
       selectedProfile,
       timeoutOptions,
       memoryOptions,
-      imageOfSelectedProfile,
     };
   }),
   withFeature(store => withTestCards(store.selectedProfile)),
+  // True when the suites of `grading.yml` cannot be edited as cards: the form leaves them untouched.
+  withState({ suitesUnsupported: false, allTouched: false }),
+  // Sandbox validation (HU-8.3-T9): automatic validation waits while the form has local errors.
+  withFeature(store =>
+    withGradingValidation({
+      cards: store.cards,
+      hasLocalErrors: computed(
+        () =>
+          store.yamlInvalid() ||
+          Object.values(store.cardErrors()).some(errors => countCardErrors(errors) > 0) ||
+          totalsLimitErrors(computeTotals(store.cards())).length > 0,
+      ),
+    }),
+  ),
+  withComputed((store, i18n = inject(I18nPort, { optional: true })) => {
+    // The profile and the card types can only be checked once the profiles are loaded: while they
+    // load or fail, the page shows that state, and the other checks still keep an invalid
+    // grading.yml from saving.
+    const profilesKnown = computed(() => store.profilesStatus() === 'loaded');
+    const missingProfile = computed(() => profilesKnown() && store.selectedProfileId() === null);
+    const hasLocalErrors = computed(
+      () =>
+        Object.values(store.cardErrors()).some(errors => {
+          const { typeId, ...rest } = errors;
+          return countCardErrors(profilesKnown() && typeId ? errors : rest) > 0;
+        }) ||
+        totalsLimitErrors(computeTotals(store.cards())).length > 0 ||
+        store.cards().some(c => !c.className || (c.typeId === 'methods' && c.methods.length === 0)),
+    );
+
+    // The first rule that stops the save; the reason text and the boolean both derive from it.
+    const saveBlocker = computed<SaveBlocker | null>(() => {
+      if (store.yamlInvalid()) {
+        return 'yamlInvalid';
+      }
+      // Suites the cards cannot represent are left untouched, so only the file and the Sandbox count.
+      if (!store.suitesUnsupported()) {
+        if (missingProfile()) {
+          return 'needsProfile';
+        }
+        if (hasLocalErrors()) {
+          return 'cardErrors';
+        }
+        if (computeTotals(store.cards()).points !== 100) {
+          return 'points';
+        }
+      }
+      return store.validation().status === 'invalid' ? 'sandboxInvalid' : null;
+    });
+
+    const canSaveGradingConfig = computed<boolean>(() => saveBlocker() === null);
+
+    const saveDisabledReason = computed<string | null>(() => {
+      i18n?.lang();
+      const blocker = saveBlocker();
+      switch (blocker) {
+        case null:
+          return null;
+        case 'yamlInvalid':
+          return i18n?.t('autoGrading.saveDisabled.yamlInvalid') ?? 'El archivo YAML no es válido.';
+        case 'needsProfile':
+          return (
+            i18n?.t('autoGrading.saveDisabled.needsProfile') ?? 'Elegí un perfil de ejecución.'
+          );
+        case 'cardErrors':
+          return (
+            i18n?.t('autoGrading.saveDisabled.cardErrors') ??
+            'Hay errores en las pruebas configuradas.'
+          );
+        case 'sandboxInvalid':
+          return (
+            i18n?.t('autoGrading.saveDisabled.sandboxInvalid') ??
+            'La configuración contiene errores según la validación del Sandbox.'
+          );
+        case 'points': {
+          const points = computeTotals(store.cards()).points;
+          const diff = Math.abs(100 - points);
+          const missing = points < 100;
+          const key = `autoGrading.totals.${missing ? 'missing' : 'over'}${diff === 1 ? 'One' : ''}`;
+          const verb = missing ? 'Sumá' : 'Reducí';
+          return (
+            i18n?.t(key, { p: points, n: diff, total: points, diff }) ??
+            `Las pruebas suman ${points} puntos. ${verb} ${diff} punto${diff === 1 ? '' : 's'} para poder guardar.`
+          );
+        }
+      }
+    });
+
+    return {
+      canSaveGradingConfig,
+      saveDisabledReason,
+    };
+  }),
   withMethods(store => ({
     setLanguage(code: string): void {
       store._language.set(code);
     },
+
+    markAllTouched(): void {
+      patchState(store, { allTouched: true });
+    },
+
     loadProfiles(yaml?: string | null): void {
       if (yaml !== undefined) {
         store._gradingYaml.set(yaml);
@@ -342,9 +445,15 @@ export const AutoGradingStore = signalStore(
       const outcome = store._resourceOutcome();
       const profiles = outcome.status === 'loaded' ? outcome.profiles : store._selection().profiles;
       const next = resolveSelectionOnLoad(profiles, store._selection(), yaml);
+      const suites = readGradingSuites(yaml);
+      store.loadCards(suites.cards);
       patchState(store, {
         _selection: next,
+        suitesUnsupported: suites.unsupported,
+        allTouched: false,
       });
+      // The cards were replaced: earlier Sandbox errors point at cards that no longer exist.
+      store.resetValidation(yaml);
     },
 
     selectProfile(id: string): void {
@@ -400,7 +509,10 @@ export const AutoGradingStore = signalStore(
       patchState(store, {
         _selection: initialSelectionState,
         cards: [],
+        suitesUnsupported: false,
+        allTouched: false,
       });
+      store.resetValidation();
     },
   })),
 );
