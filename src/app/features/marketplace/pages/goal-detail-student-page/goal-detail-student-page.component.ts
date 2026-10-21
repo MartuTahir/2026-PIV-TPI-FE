@@ -38,6 +38,7 @@ import {
 } from '../../data-access/goal-contribution-submission.service';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { formatGoalDate, goalOutcomeText } from '../../data-access/goal-student-display';
 import {
   GOAL_ERROR_SLUGS,
@@ -276,6 +277,7 @@ const LONG_TITLE_LENGTH = 60;
                 <app-goal-contribution-form
                   [goal]="g"
                   [busy]="submission.busy()"
+                  [available]="available()"
                   [hidden]="!!contributionState()"
                   (contributeRequested)="askConfirmation($event)"
                 />
@@ -303,6 +305,7 @@ const LONG_TITLE_LENGTH = 60;
 export class GoalDetailStudentPageComponent {
   private readonly goalsService = inject(CourseGoalsStudentService);
   private readonly context = inject(CourseMarketContextService);
+  private readonly header = inject(MarketHeaderDataService);
   private readonly i18n = inject(I18nPort);
   readonly submission = inject(GoalContributionSubmissionService);
   private readonly injector = inject(Injector);
@@ -317,6 +320,9 @@ export class GoalDetailStudentPageComponent {
     () => this.courseId(),
     () => this.goalId(),
   );
+
+  /** Coins the header shows as available; `undefined` while loading or when the account failed. */
+  readonly available = computed(() => this.header.walletOf(this.courseId())?.available);
 
   /** A title this long would fill the screen at the page heading size, so it is drawn smaller. */
   readonly longTitle = computed(() => (this.goal()?.title.length ?? 0) > LONG_TITLE_LENGTH);

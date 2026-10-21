@@ -4823,7 +4823,8 @@
             "inFlight": "Tenés un aporte en proceso. Cuando se confirme vas a poder aportar de nuevo.",
             "fixedPaid": "Ya pagaste tu cuota.",
             "maxReached": "Llegaste al tope de aporte por alumno.",
-            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta."
+            "goalCommitted": "Los aportes en curso ya cubren el monto de la meta.",
+            "insufficientBalance": "No tenés monedas suficientes para aportar a esta meta. Tenés {{ available }} disponibles."
           },
           "confirm": {
             "title": "Confirmar aporte",
