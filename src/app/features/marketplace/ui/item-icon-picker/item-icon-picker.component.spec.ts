@@ -59,6 +59,14 @@ describe('ItemIconPickerComponent', () => {
     expect(panel()?.contains(document.activeElement)).toBe(true);
   });
 
+  it('lays the variants out in exactly four columns', async () => {
+    await openPanel();
+
+    const grid = panel()?.querySelector<HTMLElement>('.icon-grid');
+    expect(grid).not.toBeNull();
+    expect(getComputedStyle(grid!).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+  });
+
   it('names the panel and keeps the local preview note', async () => {
     await openPanel();
 

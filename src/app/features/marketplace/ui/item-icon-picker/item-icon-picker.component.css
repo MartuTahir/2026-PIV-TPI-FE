@@ -67,6 +67,7 @@
 
 /* Popover: a short heading and note, then every option as a small slot, the picked one lit. */
 .icon-panel {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);
@@ -85,11 +86,17 @@
   color: var(--text-muted);
 }
 
-/* Four columns at the panel's width, three at a 320px viewport (4rem art plus its padding). */
+/* Always four columns; three only when the panel cannot fit four 4.5rem slots (narrow viewports). */
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
+}
+
+@container (width < 20.25rem) {
+  .icon-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .icon-choice {

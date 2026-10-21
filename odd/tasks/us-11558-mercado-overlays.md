@@ -213,9 +213,11 @@ passed, 1 failed.
 - **Panel**: named by `panelLabel` (`panelTitle`, "Elegí el ícono"). It shows that title
   (`aria-hidden`, so it is not read twice) and the local preview note, then the same option grid:
   `role="group"`, `aria-pressed` on the picked one, options styled through `genericButton`
-  `variant="quiet"`. The grid's minimum column is now `4.5rem` (was `5.5rem`): the `4rem` art
-  plus its `--space-1` padding. That gives 4 columns at 400px and 3 at a 320px viewport (a `5rem`
-  minimum, tried first, dropped to 2 columns below about 330px, per the T03 review).
+  `variant="quiet"`. The grid has a fixed `repeat(4, minmax(0, 1fr))`; a container query on the
+  panel (`width < 20.25rem`, four 4.5rem slots plus three `--space-3` gaps) drops it to 3 columns
+  on narrow viewports. The earlier `auto-fill` minimums (`5rem`, then `4.5rem`) rendered 5 columns
+  in the browser despite the 4-column estimate, so the count is no longer left to `auto-fill`.
+  Kinds with 12 variants fill 4 × 3; kinds with 13 (chest, XP boost) take a fourth row.
 - **Focus**: from the kit. On open the focus goes to the panel, and Tab goes to the first option.
   Esc closes. Picking an option emits `variantSelect` and closes. Both return the focus to the
   slot. `OverlayFocusDirective` is no longer imported, since no `generic-modal`/`generic-drawer`
