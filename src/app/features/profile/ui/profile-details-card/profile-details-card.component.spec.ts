@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
@@ -286,6 +288,7 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('marks the field touched when focus leaves the select, not when it moves inside it', () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
       const root = setUp(FILLED, true);
       const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
       const select = kitSelect(root, 1);
@@ -299,6 +302,63 @@ describe('ProfileDetailsCardComponent', () => {
       select.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null, bubbles: true }));
       expect(form.controls.timeZone.touched).toBe(true);
       expect(form.controls.country.touched).toBe(false);
+      hasFocus.mockRestore();
+    });
+
+    it('does not mark the field touched when the window loses focus (alt-tab)', () => {
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      const root = setUp(FILLED, true);
+      const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
+
+      // The browser fires focusout with no related target, but the focus never left the select.
+      kitSelect(root, 1).dispatchEvent(
+        new FocusEvent('focusout', { relatedTarget: null, bubbles: true }),
+      );
+
+      expect(form.controls.timeZone.touched).toBe(false);
+      hasFocus.mockRestore();
+    });
+
+    it('still draws the classes the card restyles, and a combobox trigger to focus', () => {
+      // These are the kit's internals the card's `.kit-select` rules reach (ui-kit#194): if a kit
+      // upgrade renames them the styling would stop applying silently, so this fails instead.
+      const root = setUp(FILLED, true);
+
+      for (const select of [kitSelect(root, 0), kitSelect(root, 1)]) {
+        expect(select.querySelector('.tpi-field')).not.toBeNull();
+        expect(select.querySelector('.tpi-field > label')).not.toBeNull();
+        expect(select.querySelector('.tpi-control')).not.toBeNull();
+        expect(select.querySelector('.tpi-messages')).not.toBeNull();
+        // The focus after a failed save goes to the trigger by its role.
+        expect(select.querySelector('[role="combobox"]')).toBe(select.querySelector('button'));
+      }
+    });
+
+    it('reads the GMT offsets at the date the card is used, not the one it was created at', () => {
+      // Chile is on GMT-03:00 in January and GMT-04:00 in July.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-01-15T12:00:00Z'));
+        const root = setUp({ ...FILLED, timeZone: 'America/Santiago' });
+        expect(root.textContent).toContain('GMT-03:00 · Chile');
+
+        // A tab left open across the change: the next time the editor opens it reads the new date.
+        vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
+        fixture.componentRef.setInput('editing', true);
+        fixture.detectChanges();
+        fixture.componentRef.setInput('editing', false);
+        fixture.detectChanges();
+
+        expect(root.textContent).toContain('GMT-04:00 · Chile');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows a country code that is not an ISO one as it is, like the public profile', () => {
+      const root = setUp({ ...FILLED, country: 'zz' });
+
+      expect(root.textContent).toContain('zz');
     });
 
     it('names the countries in the language of the page, in the list and in the read view', () => {

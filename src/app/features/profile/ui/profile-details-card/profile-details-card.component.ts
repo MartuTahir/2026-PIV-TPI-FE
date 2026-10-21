@@ -40,6 +40,7 @@ import {
 } from '../../data-access/profile-details.models';
 import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
 import {
+  countryLabel,
   countryOptions,
   timeZoneLabel,
   timeZoneOptions,
@@ -103,13 +104,21 @@ export class ProfileDetailsCardComponent {
   private readonly workplaceInput = viewChild<ElementRef<HTMLInputElement>>('workplaceInput');
   private readonly linkInputs = viewChildren<ElementRef<HTMLInputElement>>('linkInput');
 
-  /** One reference date for every offset on the card, so the list and the read view agree. */
-  private readonly offsetDate = new Date();
+  /**
+   * The date every GMT offset on the card is read at, so the list and the read view agree. It is
+   * taken again whenever the details change or the editor opens, so a tab left open across a
+   * daylight saving change shows the right offset the next time the card is used.
+   */
+  private readonly offsetDate = computed(() => {
+    this.details();
+    this.editing();
+    return new Date();
+  });
 
-  /** Named in the language of the page, so a language switch reaches the list and the read view. */
+  /** The select's list, named in the language of the page; only built while the editor is open. */
   protected readonly countries = computed(() => countryOptions(this.i18n.locale()));
   protected readonly timeZones = computed(() =>
-    timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate),
+    timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate()),
   );
 
   protected readonly form = this.fb.nonNullable.group({
@@ -138,12 +147,12 @@ export class ProfileDetailsCardComponent {
   /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
     const details = this.details();
-    const country = this.countries().find(option => option.value === details.country);
     return [
       {
         key: 'country',
         label: 'profile.details.country',
-        value: country?.label ?? details.country,
+        // Named on its own: the read view does not need the whole list, only this country.
+        value: details.country ? countryLabel(details.country, this.i18n.locale()) : null,
         wide: false,
       },
       {
@@ -156,7 +165,7 @@ export class ProfileDetailsCardComponent {
         key: 'timeZone',
         label: 'profile.details.timeZone',
         value: details.timeZone
-          ? timeZoneLabel(details.timeZone, this.i18n, this.offsetDate)
+          ? timeZoneLabel(details.timeZone, this.i18n, this.offsetDate())
           : null,
         wide: false,
       },
@@ -198,9 +207,10 @@ export class ProfileDetailsCardComponent {
     // return it to the form (after render, once the fields are enabled again).
     afterRenderEffect(() => {
       if (this.editing() && !this.saving() && this.errorMessage()) {
-        // By role, not by tag: the kit may draw its trigger as something other than a <button>.
+        // The kit's trigger carries role="combobox" (pinned by a spec); a <button> is the fallback
+        // so focus still returns to the form if the kit ever drops the role.
         this.countrySelect()
-          ?.nativeElement.querySelector<HTMLElement>('[role="combobox"]')
+          ?.nativeElement.querySelector<HTMLElement>('[role="combobox"], button')
           ?.focus();
       }
     });
@@ -229,14 +239,16 @@ export class ProfileDetailsCardComponent {
   }
 
   /**
-   * Marks the field touched when focus leaves the select, not when it moves inside it (from the
-   * trigger to its listbox), which would count as touched before anything was chosen.
+   * Marks the field touched when focus leaves the select: not when it moves inside it (from the
+   * trigger to its listbox), and not when the window itself loses focus (alt-tab), which also
+   * fires `focusout` with no related target while the focus is still on the select. Choosing an
+   * option marks it touched through {@link setSelect}.
    */
   protected touchSelectOnLeave(name: KitSelectField, event: FocusEvent): void {
     const select = event.currentTarget as HTMLElement;
-    if (!select.contains(event.relatedTarget as Node | null)) {
-      this.form.controls[name].markAsTouched();
-    }
+    const windowLostFocus = !document.hasFocus();
+    if (windowLostFocus || select.contains(event.relatedTarget as Node | null)) return;
+    this.form.controls[name].markAsTouched();
   }
 
   protected cityError(): string {

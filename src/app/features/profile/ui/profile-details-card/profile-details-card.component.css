@@ -109,6 +109,11 @@
  * label, the same control height and font, so a row of fields lines up. The kit sets a fixed
  * 38px height and a smaller label, and keeps room under the field for an error or a hint
  * that these two never show.
+ *
+ * TODO(ui-kit#194): this reaches into the kit's internal classes (.tpi-field, .tpi-control,
+ * .tpi-messages), so a kit upgrade that renames them breaks it silently. Drop the whole block
+ * once GenericSelect has a size/label API that matches a form field. The card spec "still draws
+ * the classes the card restyles" fails if the kit renames them.
  */
 .kit-select ::ng-deep .tpi-field {
   gap: var(--space-2);

@@ -1,6 +1,7 @@
 import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   PROFILE_TIME_ZONES,
+  countryLabel,
   gmtOffset,
   timeZoneLabel,
   timeZoneOptions,
@@ -27,6 +28,31 @@ describe('profile time zones', () => {
 
     it('answers null for a zone the browser does not know', () => {
       expect(gmtOffset('Mars/Olympus_Mons', JULY)).toBeNull();
+    });
+
+    it('answers an offset for every offered zone, so no option loses its GMT prefix', () => {
+      // A runtime without `longOffset` support would return null for all of them: this fails
+      // there, instead of the list silently losing its offsets.
+      for (const zone of PROFILE_TIME_ZONES) {
+        expect(gmtOffset(zone, JULY)).toMatch(/^GMT[+-]\d{2}:\d{2}$/);
+        expect(gmtOffset(zone, JANUARY)).toMatch(/^GMT[+-]\d{2}:\d{2}$/);
+      }
+    });
+  });
+
+  describe('countryLabel', () => {
+    it('names an ISO country in the locale', () => {
+      expect(countryLabel('AR')).toBe('Argentina');
+      expect(countryLabel('BR', 'es-AR')).toBe('Brasil');
+      expect(countryLabel('BR', 'en-US')).toBe('Brazil');
+    });
+
+    it('shows a code that is not an ISO one as it is, instead of a blank or "Unknown region"', () => {
+      expect(countryLabel('zz')).toBe('zz');
+      expect(countryLabel('ar')).toBe('ar');
+      expect(countryLabel('ZZ')).toBe('ZZ');
+      expect(countryLabel('')).toBe('');
+      expect(countryLabel('not-a-code')).toBe('not-a-code');
     });
   });
 
@@ -97,6 +123,23 @@ describe('profile time zones', () => {
       );
     });
 
+    it('reads an old name or link of an offered zone as that country', () => {
+      expect(timeZoneLabel('US/Eastern', spanishI18n(), JULY)).toBe('GMT-04:00 · EE. UU. (este)');
+      expect(timeZoneLabel('US/Pacific', englishI18n(), JULY)).toBe(
+        'GMT-07:00 · United States (West)',
+      );
+      expect(timeZoneLabel('Asia/Calcutta', englishI18n(), JULY)).toBe('GMT+05:30 · India');
+      expect(timeZoneLabel('Japan', spanishI18n(), JULY)).toBe('GMT+09:00 · Japón');
+      expect(timeZoneLabel('Australia/ACT', englishI18n(), JULY)).toBe(
+        'GMT+10:00 · Australia (East)',
+      );
+    });
+
+    it('does not take a zone for an offered one just because it shares its offset', () => {
+      // Jamaica keeps Peru's time all year, but it is another country.
+      expect(timeZoneLabel('America/Jamaica', spanishI18n(), JULY)).toBe('GMT-05:00 · Jamaica');
+    });
+
     it('reads a zone that is not offered as its city, never as a region/city path', () => {
       const label = timeZoneLabel('Asia/Tehran', spanishI18n(), JULY);
 
@@ -147,6 +190,23 @@ describe('profile time zones', () => {
       expect(options.length).toBe(PROFILE_TIME_ZONES.length + 1);
       expect(options.at(-1)?.value).toBe('Asia/Tehran');
       expect(options.at(-1)?.label).toMatch(/Tehran$/);
+    });
+
+    it('lets any saved link of an offered zone stand in for it instead of adding an extra', () => {
+      const options = timeZoneOptions('Asia/Calcutta', englishI18n());
+
+      expect(options.length).toBe(PROFILE_TIME_ZONES.length);
+      expect(options.filter(option => option.label.endsWith('India')).length).toBe(1);
+      expect(options.some(option => option.value === 'Asia/Calcutta')).toBe(true);
+      expect(options.some(option => option.value === 'Asia/Kolkata')).toBe(false);
+    });
+
+    it('lists a zone with no offered equivalent last, out of the regional order', () => {
+      const options = timeZoneOptions('America/Jamaica', spanishI18n());
+
+      expect(options.length).toBe(PROFILE_TIME_ZONES.length + 1);
+      expect(options.at(-1)?.value).toBe('America/Jamaica');
+      expect(options.at(-1)?.label).toBe(`GMT-05:00 · Jamaica`);
     });
 
     it('lets a stored Argentine zone stand in for Argentina instead of repeating it', () => {

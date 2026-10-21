@@ -256,6 +256,16 @@ const COUNTRY_CODES = [
   'ZW',
 ];
 
+const KNOWN_COUNTRY_CODES: ReadonlySet<string> = new Set(COUNTRY_CODES);
+
+/**
+ * A country's name in the locale. A code that is not an ISO 3166-1 one (blank, lowercase or
+ * legacy) reads as itself, so the card and the public profile show the same text for it.
+ */
+export function countryLabel(code: string, locale = 'es-AR'): string {
+  return KNOWN_COUNTRY_CODES.has(code) ? countryName(code, locale) : code;
+}
+
 /** Country options named and sorted in the given locale (Spanish by default). */
 export function countryOptions(locale = 'es-AR'): GenericSelectOption[] {
   return COUNTRY_CODES.map(code => ({ value: code, label: countryName(code, locale) })).sort(
@@ -323,14 +333,47 @@ const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = Object.fromEntries
 /** The offered zone every Argentine IANA id stands for: they all keep the same time. */
 const ARGENTINA_ZONE = 'America/Argentina/Cordoba';
 
-/** Argentina has many IANA ids (`America/Argentina/Salta`, ...) that all read as one country. */
-function isArgentineZone(zone: string): boolean {
-  return zone.startsWith('America/Argentina/') || zone === 'America/Buenos_Aires';
-}
+/**
+ * Older names and links of an offered zone (`US/Eastern`, `Asia/Calcutta`, `America/Buenos_Aires`):
+ * each is the same zone under another id, so it reads as that country and stands in for that entry
+ * instead of being added as an extra one. Only true links are listed: a zone that merely shares an
+ * offset with an offered one (Jamaica and Peru, for instance) is another country and is not here.
+ */
+const ZONE_ALIASES: Readonly<Record<string, string>> = {
+  'America/Buenos_Aires': ARGENTINA_ZONE,
+  'America/Cordoba': ARGENTINA_ZONE,
+  'America/Mendoza': ARGENTINA_ZONE,
+  'America/Rosario': ARGENTINA_ZONE,
+  'America/Catamarca': ARGENTINA_ZONE,
+  'America/Jujuy': ARGENTINA_ZONE,
+  'Brazil/East': 'America/Sao_Paulo',
+  'Chile/Continental': 'America/Santiago',
+  Cuba: 'America/Havana',
+  'Mexico/General': 'America/Mexico_City',
+  'US/Eastern': 'America/New_York',
+  'US/Central': 'America/Chicago',
+  'US/Pacific': 'America/Los_Angeles',
+  'Canada/Eastern': 'America/Toronto',
+  'America/Montreal': 'America/Toronto',
+  'Canada/Pacific': 'America/Vancouver',
+  Portugal: 'Europe/Lisbon',
+  GB: 'Europe/London',
+  'Europe/Belfast': 'Europe/London',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  PRC: 'Asia/Shanghai',
+  'Asia/Chongqing': 'Asia/Shanghai',
+  'Asia/Harbin': 'Asia/Shanghai',
+  Japan: 'Asia/Tokyo',
+  'Australia/NSW': 'Australia/Sydney',
+  'Australia/ACT': 'Australia/Sydney',
+  'Australia/Canberra': 'Australia/Sydney',
+  NZ: 'Pacific/Auckland',
+};
 
-/** The offered zone a saved one is equivalent to, or `null` when it has none. */
+/** The offered zone a saved one is the same zone as, or `null` when it has none. */
 function offeredEquivalent(zone: string): string | null {
-  return isArgentineZone(zone) ? ARGENTINA_ZONE : null;
+  if (zone.startsWith('America/Argentina/')) return ARGENTINA_ZONE;
+  return ZONE_ALIASES[zone] ?? null;
 }
 
 /**
@@ -349,16 +392,19 @@ export function gmtOffset(zone: string, at: Date = new Date()): string | null {
   }
 }
 
-/** The city of an IANA id (`America/Argentina/Salta` is `Salta`): all there is to say about a zone
- * that has no country name of its own. */
+/**
+ * The city of an IANA id (`Asia/Tehran` is `Tehran`): all there is to say about a zone that has
+ * no country name of its own.
+ */
 function cityOf(zone: string): string {
   return (zone.split('/').at(-1) ?? zone).replace(/_/g, ' ');
 }
 
 /**
  * How a zone reads: `GMT-03:00 · Argentina`. The name is the country, never the IANA id. A saved
- * zone that is not offered reads as its country when it is equivalent to an offered one (any
- * Argentine id), and as its city otherwise, so a value saved earlier never turns blank.
+ * zone that is not offered reads as its country when it is the same zone as an offered one (any
+ * Argentine id, `US/Eastern`, `Asia/Calcutta`...), and as its city otherwise, so a value saved
+ * earlier never turns blank.
  */
 export function timeZoneLabel(zone: string, i18n: I18nPort, at: Date = new Date()): string {
   const key = TIME_ZONE_NAME_KEYS[offeredEquivalent(zone) ?? zone];
@@ -369,9 +415,10 @@ export function timeZoneLabel(zone: string, i18n: I18nPort, at: Date = new Date(
 }
 
 /**
- * The offered zones, plus the stored one when it is not among them. A stored zone equivalent to an
- * offered one (any Argentine id) stands in for that entry instead of repeating it, so the list
- * has one "Argentina" and saving without touching the field keeps the stored id. `at` is the date
+ * The offered zones, plus the stored one when it is not among them. A stored zone that is the same
+ * zone as an offered one (any Argentine id, `US/Eastern`...) stands in for that entry instead of
+ * repeating it, so the list has one "Argentina" and saving without touching the field keeps the
+ * stored id. A stored zone with no offered equivalent is listed last, as its city. `at` is the date
  * every offset is read at: pass the one the read view uses, so both show the same offset.
  */
 export function timeZoneOptions(

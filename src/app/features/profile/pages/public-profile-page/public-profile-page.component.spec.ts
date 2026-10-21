@@ -173,6 +173,14 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).not.toContain('Brasil');
   });
 
+  it('shows a country code that is not an ISO one as it is, like the profile card', () => {
+    const legacy = { ...adminViewOfProfile, country: 'zz' };
+
+    setUp(legacy, [], 'ADMIN', miniOf(legacy));
+
+    expect(compiled.textContent).toContain('zz');
+  });
+
   it('names the country in Spanish when the page is in Spanish', () => {
     const brazilian = { ...adminViewOfProfile, country: 'BR' };
 
