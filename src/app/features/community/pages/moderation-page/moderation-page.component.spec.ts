@@ -75,6 +75,7 @@ const report = (overrides: Partial<ReportItem> = {}): ReportItem => ({
   reviewedByDisplayName: null,
   reviewedAt: null,
   resolutionNotes: null,
+  lastModifiedAt: null,
   targetAuthorUserId: 'user-3',
   targetAuthorDisplayName: 'Autor 3',
   targetAuthorAvatarUrl: null,

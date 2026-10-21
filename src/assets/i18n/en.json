@@ -15910,7 +15910,8 @@
         "decision": "Decision reason",
         "noDecision": "No decision has been recorded yet.",
         "reviewedBy": "Reviewed by",
-        "reviewedAt": "Reviewed on"
+        "reviewedAt": "Reviewed on",
+        "lastModified": "Last modified"
       },
       "empty": {
         "pending": {

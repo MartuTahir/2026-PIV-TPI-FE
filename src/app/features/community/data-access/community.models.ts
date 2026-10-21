@@ -105,6 +105,8 @@ export interface ReportItem extends ReportResponse {
   readonly reviewedByDisplayName: string | null;
   readonly reviewedAt: string | null;
   readonly resolutionNotes: string | null;
+  /** Instant of the latest moderation action on the reported content, or `null` when there is none. */
+  readonly lastModifiedAt: string | null;
   /** Author of the reported content, or `null` when it no longer exists. */
   readonly targetAuthorUserId: string | null;
   readonly targetAuthorDisplayName: string | null;

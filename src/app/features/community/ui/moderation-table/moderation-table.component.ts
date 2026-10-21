@@ -49,6 +49,19 @@ export interface ModerationRowEvent {
 /** Value of one cell of `GenericTable`. */
 type RowValue = string | number | boolean | null;
 
+/** Longest excerpt, in characters, the collapsed row shows before it ends in three dots. */
+const ROW_EXCERPT_MAX = 80;
+
+/** Three dots that tell the reader the collapsed row shows only the start of the content. */
+const ELLIPSIS = '...';
+
+/** Collapses any whitespace and cuts the text to `max` characters, ending in three dots. */
+function clip(text: string, max: number): string {
+  const characters = Array.from(text.replace(/\s+/g, ' ').trim());
+  if (characters.length <= max) return characters.join('');
+  return characters.slice(0, max).join('').trimEnd() + ELLIPSIS;
+}
+
 /** Every tone of the kit palette, so a badge keeps the tone the view helpers chose. */
 const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
   'primary',
@@ -99,7 +112,7 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
         [(expandedRowKeys)]="expandedKeys"
       >
         <ng-template genericTableCell="content" let-row>
-          <generic-cell-name [name]="text(row['excerpt'])" [sub]="text(row['kindLabel'])" />
+          <generic-cell-name [name]="text(row['excerptShort'])" [sub]="text(row['kindLabel'])" />
         </ng-template>
 
         <ng-template genericTableCell="reason" let-row>
@@ -189,6 +202,10 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
                 <dt>{{ 'community.moderation.detail.decision' | t }}</dt>
                 <dd class="detail-decision">{{ text(row['resolutionNotes']) }}</dd>
               }
+              @if (row['hasLastModified']) {
+                <dt>{{ 'community.moderation.detail.lastModified' | t }}</dt>
+                <dd>{{ text(row['lastModified']) }}</dd>
+              }
             </dl>
           </div>
         </ng-template>
@@ -241,9 +258,12 @@ export class ModerationTableComponent {
       const reporterName = item.reporterDisplayName?.trim() ?? '';
       const targetAuthorName = item.targetAuthorDisplayName?.trim() ?? '';
       const reviewerName = item.reviewedByDisplayName?.trim() ?? '';
+      const excerpt = item.targetExcerpt ?? this.i18n.t('community.moderation.table.noContent');
       return {
         id: item.id,
-        excerpt: item.targetExcerpt ?? this.i18n.t('community.moderation.table.noContent'),
+        excerpt,
+        // The collapsed row keeps to one short line; the detail shows the whole excerpt.
+        excerptShort: clip(excerpt, ROW_EXCERPT_MAX),
         kindLabel: this.i18n.t(kindLabelKey(item.targetType)),
         reasonLabel: this.i18n.t(reasonLabelKey(item.reason)),
         reasonTone: reasonTone(item.reason),
@@ -270,6 +290,8 @@ export class ModerationTableComponent {
         hasResolutionNotes: (item.resolutionNotes ?? '').trim().length > 0,
         reviewedAt: this.format.dateTime(item.reviewedAt),
         hasReviewedAt: (item.reviewedAt ?? '').length > 0,
+        lastModified: this.format.dateTime(item.lastModifiedAt),
+        hasLastModified: (item.lastModifiedAt ?? '').length > 0,
       };
     });
   });

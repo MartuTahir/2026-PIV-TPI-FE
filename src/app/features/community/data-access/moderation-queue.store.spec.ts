@@ -81,6 +81,7 @@ const report = (id: string, status: ReportItem['status'] = 'PENDING'): ReportIte
   reviewedByDisplayName: null,
   reviewedAt: null,
   resolutionNotes: null,
+  lastModifiedAt: null,
   targetAuthorUserId: 'user-3',
   targetAuthorDisplayName: 'Autor 3',
   targetAuthorAvatarUrl: null,

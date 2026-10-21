@@ -15910,7 +15910,8 @@
         "decision": "Motivo de la decisión",
         "noDecision": "Todavía no hay una decisión registrada.",
         "reviewedBy": "Revisado por",
-        "reviewedAt": "Revisado el"
+        "reviewedAt": "Revisado el",
+        "lastModified": "Última modificación"
       },
       "empty": {
         "pending": {

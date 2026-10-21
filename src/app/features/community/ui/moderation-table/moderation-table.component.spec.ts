@@ -23,6 +23,7 @@ function report(overrides: Partial<ReportItem> = {}): ReportItem {
     reviewedByDisplayName: null,
     reviewedAt: null,
     resolutionNotes: null,
+    lastModifiedAt: null,
     targetAuthorUserId: 'user-2',
     targetAuthorDisplayName: 'Autor 2',
     targetAuthorAvatarUrl: null,
@@ -365,6 +366,71 @@ describe('ModerationTableComponent', () => {
     const detail = host.querySelector('.tpi-table-detail-row');
     expect(detail?.textContent).not.toContain('Motivo de la decisión');
     expect(detail?.textContent).not.toContain('Revisado el');
+  });
+
+  it('cuts a long excerpt with three dots in the row and keeps it whole in the detail', () => {
+    const excerpt = 'palabra '.repeat(40).trim();
+    show([report({ targetExcerpt: excerpt })]);
+
+    const row = host.querySelector('tbody tr')?.textContent ?? '';
+    expect(row).toContain('palabra palabra palabra');
+    expect(row).toContain('...');
+    expect(row).not.toContain(excerpt);
+
+    const detail = openDetail();
+    expect(detail?.querySelector('.detail-quote')?.textContent?.trim()).toBe(excerpt);
+  });
+
+  it('cuts a single word with no spaces in the row and keeps it whole in the detail', () => {
+    const excerpt = 'x'.repeat(200);
+    show([report({ targetExcerpt: excerpt })]);
+
+    const row = host.querySelector('tbody tr')?.textContent ?? '';
+    expect(row).toContain('x'.repeat(80) + '...');
+    expect(row).not.toContain('x'.repeat(81));
+
+    const detail = openDetail();
+    expect(detail?.querySelector('.detail-quote')?.textContent?.trim()).toBe(excerpt);
+  });
+
+  it('shows a short excerpt in the row as it is, with no dots', () => {
+    show([report({ targetExcerpt: 'texto corto' })]);
+
+    const row = host.querySelector('tbody tr')?.textContent ?? '';
+    expect(row).toContain('texto corto');
+    expect(row).not.toContain('...');
+  });
+
+  it('shows the last modification right below the reason of the decision', () => {
+    show(
+      [
+        report({
+          status: 'RESOLVED',
+          resolutionNotes: 'Repetía la respuesta del hilo de punteros.',
+          reviewedAt: '2026-10-18T10:30:00Z',
+          lastModifiedAt: '2026-10-20T09:15:00Z',
+        }),
+      ],
+      'RESOLVED',
+    );
+
+    const text = openDetail()?.textContent ?? '';
+    expect(text).toContain('Última modificación');
+    expect(text.indexOf('Última modificación')).toBeGreaterThan(
+      text.indexOf('Motivo de la decisión'),
+    );
+  });
+
+  it('shows the last modification even when the report has no decision reason', () => {
+    show([report({ status: 'PENDING', lastModifiedAt: '2026-10-20T09:15:00Z' })]);
+
+    expect(openDetail()?.textContent).toContain('Última modificación');
+  });
+
+  it('hides the last modification when the backend did not send it', () => {
+    show([report({ lastModifiedAt: null }), report({ id: 'report-2' })]);
+
+    expect(openDetail()?.textContent).not.toContain('Última modificación');
   });
 
   it('shows the author of the audited content, with their picture, in the row detail', () => {
