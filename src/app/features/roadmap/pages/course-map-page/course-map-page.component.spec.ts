@@ -26,7 +26,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     localStorage.clear();
   });
 
-  async function create(): Promise<ComponentFixture<CourseMapPageComponent>> {
+  async function create(open = true): Promise<ComponentFixture<CourseMapPageComponent>> {
     await TestBed.configureTestingModule({
       imports: [CourseMapPageComponent],
       providers: [
@@ -47,13 +47,25 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       ],
     }).compileComponents();
     // The editor page around the map opens the course and reads its Courses materials.
-    const store = TestBed.inject(RoadmapStore);
-    store.open(COURSE_SEED_ID);
-    store.loadMaterials();
+    if (open) {
+      const store = TestBed.inject(RoadmapStore);
+      store.open(COURSE_SEED_ID);
+      store.loadMaterials();
+    }
     const fixture = TestBed.createComponent(CourseMapPageComponent);
     fixture.detectChanges();
     return fixture;
   }
+
+  it('shows a skeleton, announced as a status, until the roadmap is open', async () => {
+    const fixture = await create(false);
+    const root = fixture.nativeElement as HTMLElement;
+
+    const status = root.querySelector('.map-loading[role="status"][aria-busy="true"]');
+    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(status?.textContent?.trim()).not.toBe('');
+    expect(root.querySelector('generic-spinner')).toBeNull();
+  });
 
   it('draws the course, its sections and their nodes with prerequisite edges', async () => {
     const fixture = await create();

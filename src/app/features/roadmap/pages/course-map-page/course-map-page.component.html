@@ -486,7 +486,7 @@
 
         <div class="side-actions">
           @if (s.kind === 'node') {
-            <generic-button variant="primary" size="sm" (click)="openEdit()">
+            <generic-button variant="secondary" size="sm" (click)="openEdit()">
               {{ 'courseMap.edit' | t }}
             </generic-button>
             <generic-button variant="danger" size="sm" (click)="requestRemoveSelected()">
@@ -668,9 +668,10 @@
     </generic-modal>
   }
 } @else if (store.roadmapStatus() === 'idle' || store.roadmapStatus() === 'loading') {
-  <div class="map-loading">
-    <generic-spinner size="lg" [label]="'courseMap.loading' | t" />
-    <p aria-hidden="true">{{ 'courseMap.loading' | t }}</p>
+  <div class="map-loading" role="status" aria-busy="true">
+    <span class="visually-hidden">{{ 'courseMap.loading' | t }}</span>
+    <generic-skeleton variant="card" />
+    <generic-skeleton variant="text" [lines]="3" />
   </div>
 } @else if (store.roadmapStatus() === 'error') {
   <generic-empty-state [title]="'courseMap.loadError' | t">

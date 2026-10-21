@@ -124,7 +124,7 @@ import {
   GenericEmptyState,
   type GenericMenuItem,
   GenericPopover,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -159,7 +159,7 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericButtonStyle,
     GenericDropdown,
     GenericPopover,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     GenericCallout,
     GenericEmptyState,

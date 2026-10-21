@@ -314,10 +314,12 @@ describe('WorldsComponent (island map)', () => {
       };
     }
 
-    it('says it is loading, with the kit spinner, while the course is on its way', async () => {
+    it('says it is loading, with a skeleton announced as a status, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeTruthy();
+      const status = fixture.debugElement.query(By.css('[role="status"][aria-busy="true"]'));
+      expect(status.query(By.css('generic-skeleton'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeNull();
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });

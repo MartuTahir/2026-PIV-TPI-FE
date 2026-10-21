@@ -17,7 +17,7 @@ import {
   GenericProgress,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -65,7 +65,7 @@ interface ProgressLine {
     GenericEmptyState,
     GenericProgress,
     GenericSelect,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GroupComparisonTableComponent,
@@ -80,7 +80,10 @@ interface ProgressLine {
       </header>
 
       @if (groups.isLoading()) {
-        <generic-spinner [label]="'groupProgress.loadingGroups' | t" />
+        <div role="status" aria-busy="true">
+          <span class="visually-hidden">{{ 'groupProgress.loadingGroups' | t }}</span>
+          <generic-skeleton variant="text" [lines]="3" />
+        </div>
       } @else if (groups.error()) {
         <generic-empty-state
           role="status"
@@ -118,7 +121,11 @@ interface ProgressLine {
           @if (!groupId()) {
             <p class="hint">{{ 'groupProgress.pickGroup' | t }}</p>
           } @else if (progress.isLoading()) {
-            <generic-spinner [label]="'groupProgress.loadingProgress' | t" />
+            <div role="status" aria-busy="true">
+              <span class="visually-hidden">{{ 'groupProgress.loadingProgress' | t }}</span>
+              <generic-skeleton variant="card" />
+              <generic-skeleton variant="text" [lines]="3" />
+            </div>
           } @else if (progress.error()) {
             <generic-empty-state
               role="status"
