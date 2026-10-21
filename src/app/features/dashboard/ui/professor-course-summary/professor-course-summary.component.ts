@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { CurrentUserIdentity } from '../../../courses/data-access/cohort-tutors.util';
@@ -26,7 +26,6 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
     RouterLink,
     CohortCardComponent,
     GenericBadge,
-    GenericButtonStyle,
     GenericSkeleton,
     HomeAttendanceRowComponent,
     TPipe,
@@ -35,45 +34,32 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
     <app-cohort-card
       [cohort]="cohort()"
       [currentUser]="currentUser()"
-      view="summary"
+      view="cards"
       (viewCohort)="opened.emit($event.id)"
-    >
-      <div dashboard-body class="dashboard-summary">
-        <app-home-attendance-row
-          [cohortId]="cohort().id"
-          [name]="'homeSummary.professor.attendance' | t"
-          [isStudent]="false"
-          (flaggedChange)="flaggedChange.emit($event)"
-        />
-        <div class="requests">
-          <span>{{ 'homeSummary.professor.pendingRequests' | t }}</span>
-          @if (pending.isLoading()) {
-            <generic-skeleton variant="text" [lines]="1" />
-          } @else if (pending.error()) {
-            <span>—</span>
-          } @else {
-            <a [routerLink]="['/courses', cohort().id, 'participants']">
-              <generic-badge [tone]="pendingCount() > 0 ? 'gold' : 'success'" size="sm">
-                {{ pendingCount() }}
-              </generic-badge>
-            </a>
-          }
-        </div>
+      (openRoadmap)="roadmapOpened.emit($event.id)"
+    />
+    <div class="signals">
+      <app-home-attendance-row
+        [cohortId]="cohort().id"
+        [name]="'homeSummary.professor.attendance' | t"
+        [isStudent]="false"
+        (flaggedChange)="flaggedChange.emit($event)"
+      />
+      <div class="requests">
+        <span>{{ 'homeSummary.professor.pendingRequests' | t }}</span>
+        @if (pending.isLoading()) {
+          <generic-skeleton variant="text" [lines]="1" />
+        } @else if (pending.error()) {
+          <span>—</span>
+        } @else {
+          <a [routerLink]="['/courses', cohort().id, 'participants']">
+            <generic-badge [tone]="pendingCount() > 0 ? 'gold' : 'success'" size="sm">
+              {{ pendingCount() }}
+            </generic-badge>
+          </a>
+        }
       </div>
-      <div dashboard-actions class="summary-actions">
-        <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
-          {{ 'homeSummary.openCourse' | t }}
-        </a>
-        <a
-          genericButton
-          variant="ghost"
-          size="sm"
-          [routerLink]="['/courses', cohort().id, 'grades']"
-        >
-          {{ 'homeSummary.professor.grades' | t }}
-        </a>
-      </div>
-    </app-cohort-card>
+    </div>
   `,
   styleUrl: './professor-course-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,6 +71,7 @@ export class ProfessorCourseSummaryComponent {
   readonly flaggedChange = output<{ cohortId: string; count: number }>();
   readonly pendingChange = output<{ cohortId: string; count: number }>();
   readonly opened = output<string>();
+  readonly roadmapOpened = output<string>();
 
   protected readonly pending = this.courses.getCohortEnrollmentsResource(
     () => this.cohort().id,

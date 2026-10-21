@@ -16,9 +16,10 @@ import { CourseStatsService } from '../../../accounting/data-access/course-stats
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { toRecentCourseCard } from '../../data-access/dashboard-home.models';
+import { loadOpensAdventure } from '../../../courses/data-access/card-mode-preference';
+import { toStudentCourse } from '../../../courses/data-access/student-courses.models';
+import { StudentCourseCardComponent } from '../../../courses/ui/student-course-card/student-course-card.component';
 import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendance-row.component';
-import { RecentCoursesComponent } from '../recent-courses/recent-courses.component';
 
 /** Student preview composed from the existing course carousel, attendance and attempt history. */
 @Component({
@@ -34,16 +35,33 @@ import { RecentCoursesComponent } from '../recent-courses/recent-courses.compone
     GenericSkeleton,
     GenericTitle,
     HomeAttendanceRowComponent,
-    RecentCoursesComponent,
+    StudentCourseCardComponent,
     TPipe,
   ],
   template: `
-    <app-recent-courses
-      [courses]="recentCourses()"
-      (opened)="openCourse($event)"
-      (openRoadmap)="openRoadmap($event)"
-    />
-
+    <section class="courses" aria-labelledby="recent-courses-heading">
+      <generic-title [level]="2" id="recent-courses-heading">
+        {{ 'dashboard.recentCourses.title' | t }}
+      </generic-title>
+      @if (courseCards().length === 0) {
+        <generic-empty-state
+          [title]="'dashboard.recentCourses.emptyTitle' | t"
+          [description]="'dashboard.recentCourses.emptyDescription' | t"
+        />
+      } @else {
+        <div class="courses-grid">
+          @for (course of courseCards(); track course.id) {
+            <app-student-course-card
+              [course]="course"
+              [enterLabel]="'courses.list.student.enterFormal' | t"
+              [opensAdventure]="opensAdventure"
+              (opened)="openCourse($event)"
+              (openRoadmap)="openRoadmap($event)"
+            />
+          }
+        </div>
+      }
+    </section>
     <div class="details">
       <generic-card padding="md">
         <section aria-labelledby="my-attendance-heading">
@@ -134,8 +152,9 @@ export class StudentHomeComponent {
   private readonly stats = inject(CourseStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
-  protected readonly recentCourses = computed(() =>
-    this.cohorts().map(cohort => toRecentCourseCard(cohort, this.stats().get(cohort.id) ?? null)),
+  protected readonly opensAdventure = loadOpensAdventure();
+  protected readonly courseCards = computed(() =>
+    this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id) ?? null)),
   );
 
   protected readonly attempts = inject(MyAttemptsService).resource(() => ({

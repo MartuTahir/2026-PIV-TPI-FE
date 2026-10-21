@@ -79,6 +79,7 @@ import { ProfessorCourseSummaryComponent } from '../professor-course-summary/pro
                 (flaggedChange)="setFlagged($event)"
                 (pendingChange)="setPending($event)"
                 (opened)="openCourse($event)"
+                (roadmapOpened)="openRoadmap($event)"
               />
             </li>
           }
@@ -117,6 +118,10 @@ export class ProfessorHomeComponent {
 
   protected setPending(event: { cohortId: string; count: number }): void {
     this.pending.update(current => ({ ...current, [event.cohortId]: event.count }));
+  }
+
+  protected openRoadmap(cohortId: string): void {
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
   protected openCourse(cohortId: string): void {

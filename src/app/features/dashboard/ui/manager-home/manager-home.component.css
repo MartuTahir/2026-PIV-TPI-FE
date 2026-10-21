@@ -47,3 +47,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+.course-cards {
+  display: grid;
+  gap: var(--space-3);
+}
