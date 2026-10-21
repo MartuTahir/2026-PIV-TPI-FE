@@ -138,26 +138,6 @@ const CAMERA_KEYS: Record<string, View> = {
   Numpad3: 'free',
 };
 
-export const CAMERA_VIEW_KEY = 'tpi.camera.view';
-
-export function readCameraView(): View {
-  try {
-    const val = localStorage.getItem(CAMERA_VIEW_KEY);
-    if (val === 'third' || val === 'first' || val === 'free') return val;
-  } catch {
-    // Storage access can throw in private browsing.
-  }
-  return 'third';
-}
-
-export function storeCameraView(view: View): void {
-  try {
-    localStorage.setItem(CAMERA_VIEW_KEY, view);
-  } catch {
-    // Storage access can throw in private browsing.
-  }
-}
-
 @Component({
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -962,7 +942,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Switches to a specific camera view and saves preference. */
   setCameraView(nextView: View): void {
     this.setView(nextView);
-    storeCameraView(nextView);
   }
 
   /** Toggles first/third person camera (also with the V key). */
@@ -970,7 +949,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const next = this.world3d.toggleView ? this.world3d.toggleView() : 'free';
     this.view.set(next);
     this.theme.setCameraView(next);
-    storeCameraView(next);
   }
 
   /** Sets a specific camera view: 1 = first, 2 = third, 3 = free. */

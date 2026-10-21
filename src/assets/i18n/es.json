@@ -7774,7 +7774,7 @@
     "help": {
       "promo": {
         "title": "Requisitos de promoción",
-        "step1": "Requiere ubicarse en el decil superior de XP (P90) o entre los primeros puestos del curso.",
+        "step1": "Ubicarse en el decil superior de XP del curso (zona P90).",
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
         "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }

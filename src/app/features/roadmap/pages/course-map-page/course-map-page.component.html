@@ -280,9 +280,7 @@
                 @if (n.passed) {
                   <g transform="translate(208, 18)">
                     <circle r="9" class="badge-passed-bg" />
-                    <text y="4" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">
-                      ✓
-                    </text>
+                    <text y="4" text-anchor="middle" class="badge-passed-check">✓</text>
                   </g>
                 } @else if (!n.available) {
                   <g transform="translate(208, 18)">

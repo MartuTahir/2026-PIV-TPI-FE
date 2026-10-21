@@ -228,7 +228,7 @@ export class CourseMapPageComponent {
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
-  private static readonly MIN_ZOOM = 0.5;
+  private static readonly MIN_ZOOM = 1.0;
   private static readonly MAX_ZOOM = 4;
   private static readonly NODE_WIDTH = 230;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
