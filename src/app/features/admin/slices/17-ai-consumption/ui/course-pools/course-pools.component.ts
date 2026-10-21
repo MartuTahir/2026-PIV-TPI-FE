@@ -170,7 +170,7 @@ export const POOLS_PAGE_SIZE = 10;
     }
     .pools-pager {
       display: block;
-      margin-block-start: 0.75rem;
+      margin-block-start: var(--space-4);
     }
     .pools-empty {
       margin: 0;
