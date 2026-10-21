@@ -16488,6 +16488,21 @@
           "reasonTooLong": "The reason can have at most 1000 characters.",
           "expiresAtPast": "The expiration must be a future date and time."
         }
+      },
+      "revoke": {
+        "title": "Revoke {{ name }}",
+        "message": "They will stop being a moderator of this cohort. This action is recorded in the history.",
+        "unknownStudent": "this student",
+        "requiredText": "The reason is required.",
+        "reasonLabel": "Revocation reason (required)",
+        "reasonHint": "It is saved in the moderators history.",
+        "reasonPlaceholder": "For example: did not follow the community guidelines",
+        "confirm": "Revoke",
+        "confirming": "Revoking...",
+        "cancel": "Cancel",
+        "errors": {
+          "reasonRequired": "Write the reason for the revocation."
+        }
       }
     },
     "title": "Community",

@@ -16488,6 +16488,21 @@
           "reasonTooLong": "El motivo puede tener como máximo 1000 caracteres.",
           "expiresAtPast": "El vencimiento tiene que ser una fecha y hora futuras."
         }
+      },
+      "revoke": {
+        "title": "Revocar a {{ name }}",
+        "message": "Va a dejar de ser moderador de esta cohorte. Esta acción queda registrada en el historial.",
+        "unknownStudent": "este estudiante",
+        "requiredText": "El motivo es obligatorio.",
+        "reasonLabel": "Motivo de la revocación (obligatorio)",
+        "reasonHint": "Queda guardado en el historial de moderadores.",
+        "reasonPlaceholder": "Por ejemplo: no cumplió con las normas de convivencia",
+        "confirm": "Revocar",
+        "confirming": "Revocando...",
+        "cancel": "Cancelar",
+        "errors": {
+          "reasonRequired": "Escribí el motivo de la revocación."
+        }
       }
     },
     "title": "Comunidad",
