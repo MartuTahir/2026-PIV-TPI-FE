@@ -353,4 +353,18 @@ describe('StaffInvitationComponent', () => {
       }),
     );
   });
+
+  it('warns about a predictable password without blocking the registration', () => {
+    create();
+    continueFromLink();
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector<HTMLInputElement>('input[type="password"]');
+    input!.value = 'Juan123456789';
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelector('.strength-warning')?.textContent).toContain(
+      'contiene una secuencia',
+    );
+    expect(root.querySelector('.strength-warning')?.textContent).toContain('Podés usarla igual');
+  });
 });

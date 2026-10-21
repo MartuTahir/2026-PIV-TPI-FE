@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ChangePasswordFormComponent } from './change-password-form.component';
 
 describe('ChangePasswordFormComponent', () => {
@@ -33,6 +34,7 @@ describe('ChangePasswordFormComponent', () => {
     TestBed.configureTestingModule({
       imports: [ChangePasswordFormComponent],
       providers: [
+        provideFakeI18n(),
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
       ],
@@ -64,6 +66,20 @@ describe('ChangePasswordFormComponent', () => {
     expect(auth.changePassword).toHaveBeenCalledWith({
       currentPassword: '  Actual1234567  ',
       newPassword: 'NuevaClave1234',
+    });
+  });
+
+  it('warns about a predictable new password but still sends it', () => {
+    type(0, 'Actual1234567');
+    type(1, 'Juan123456789');
+    type(2, 'Juan123456789');
+
+    expect(root().textContent).toContain('invitation.register.strength.predictable.sequence');
+    submit();
+
+    expect(auth.changePassword).toHaveBeenCalledWith({
+      currentPassword: 'Actual1234567',
+      newPassword: 'Juan123456789',
     });
   });
 

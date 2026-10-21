@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -6,13 +6,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericProgress,
   GenericSpinner,
   GenericText,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PasswordStrength } from '../password-strength/password-strength';
 
 function passwordsMatch(group: {
   value: { newPassword: string; confirmPassword: string };
@@ -21,20 +21,6 @@ function passwordsMatch(group: {
     ? null
     : { mismatch: true };
 }
-
-function scorePassword(password: string): number {
-  if (!password) return 0;
-
-  let score = 0;
-  if (password.length >= 8) score++;
-  if (password.length >= 12) score++;
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
-  if (/\d/.test(password)) score++;
-  if (/[^A-Za-z0-9]/.test(password)) score++;
-  return Math.min(score, 5);
-}
-
-const PASSWORD_STRENGTH_LABELS = ['Muy débil', 'Débil', 'Regular', 'Buena', 'Fuerte', 'Excelente'];
 
 /**
  * The change-password form: current password, new one with its strength, confirmation.
@@ -49,7 +35,7 @@ const PASSWORD_STRENGTH_LABELS = ['Muy débil', 'Débil', 'Regular', 'Buena', 'F
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericProgress,
+    PasswordStrength,
     GenericSpinner,
     GenericText,
   ],
@@ -63,10 +49,6 @@ export class ChangePasswordFormComponent {
   private readonly router = inject(Router);
 
   protected readonly newPassword = signal('');
-  protected readonly passwordScore = computed(() => scorePassword(this.newPassword()));
-  protected readonly passwordStrengthLabel = computed(
-    () => PASSWORD_STRENGTH_LABELS[this.passwordScore()],
-  );
 
   protected readonly form = this.formBuilder.nonNullable.group(
     {
