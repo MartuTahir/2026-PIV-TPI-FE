@@ -57,6 +57,7 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
           <generic-nav-tabs
             [items]="tabs()"
             [activeId]="activeRoute()"
+            align="center"
             [navLabel]="'admin.backoffice.nav.sections' | t"
           >
             <!-- The kit asks the link template for its own tab class and aria-current. -->
