@@ -2,11 +2,14 @@
   display: block;
 }
 
-/* The page scrolls as a whole: it lives under the course header, so a fixed frame overflowed. */
+/* The editor fills what the window leaves below the course header: the page never scrolls. */
 .question-editor-container {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  min-height: 20rem;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 /* Header: a single line */
@@ -30,28 +33,35 @@
   margin-left: auto;
 }
 
+/* Form: the two columns fill the space between the header and the actions */
 .editor-form {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 0.75rem;
+  min-height: 0;
+}
+
+/* Only the form scrolls, so the actions below are always in sight. */
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .editor-body > app-theory-item-form {
-  height: auto;
+  height: 100%;
 }
 
-/* The actions stay at the bottom of the window however long the question is. */
+/* Footer Actions */
 .form-actions-footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
+  flex: none;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
   border-top: 2px solid var(--tpi-border);
-  padding-block: 0.75rem;
-  background: var(--tpi-bg);
+  padding-top: 0.75rem;
 }
 
 /* Cancel on the left, the saving actions on the right. */
@@ -98,7 +108,6 @@
 .editor-categories {
   display: grid;
   gap: var(--space-2);
-  margin-top: var(--space-4);
   min-width: 0;
 }
 

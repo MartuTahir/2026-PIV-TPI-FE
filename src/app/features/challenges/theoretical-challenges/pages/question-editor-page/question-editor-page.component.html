@@ -1,4 +1,4 @@
-<section class="question-editor-container">
+<section class="question-editor-container" [style.height.px]="frameHeight()">
   <!-- One line: back, title, version and the delete action. -->
   <header class="editor-header">
     <h1 class="page-title">
@@ -50,7 +50,7 @@
 
     <!-- Main Editor Form -->
     <form #editorForm class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
-      <!-- The actions below stick to the bottom of the window while the form scrolls. -->
+      <!-- Header above and actions below stay in sight; the categories go under the statement so the whole question fits. -->
       <div class="editor-body">
         <!-- One round per question created in a row: a new round builds the form again, blank. -->
         @for (round of [formRound()]; track round) {
@@ -70,20 +70,19 @@
               [hint]="isEditMode() ? ('theoryBankUi.editor.typeLocked' | t) : ''"
               [error]="fieldErrors()['type'] ?? ''"
             />
+            <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
+            <section formTrail class="editor-categories" aria-labelledby="editor-categories-title">
+              <h2 id="editor-categories-title" class="editor-categories-title">
+                {{ 'theoryBankUi.categories.editorTitle' | t }}
+              </h2>
+              <app-item-category-picker
+                [categories]="categories()"
+                [label]="'theoryBankUi.categories.pickerLabel' | t"
+                [(selected)]="selectedCategoryIds"
+              />
+            </section>
           </app-theory-item-form>
         }
-
-        <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
-        <section class="editor-categories" aria-labelledby="editor-categories-title">
-          <h2 id="editor-categories-title" class="editor-categories-title">
-            {{ 'theoryBankUi.categories.editorTitle' | t }}
-          </h2>
-          <app-item-category-picker
-            [categories]="categories()"
-            [label]="'theoryBankUi.categories.pickerLabel' | t"
-            [(selected)]="selectedCategoryIds"
-          />
-        </section>
       </div>
 
       <!-- Form Submission Controls -->

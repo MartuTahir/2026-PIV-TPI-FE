@@ -93,6 +93,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-fit-viewport': '', '(window:resize)': 'measureFrame()' },
 })
 export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -102,6 +103,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly categoryService = inject(ItemCategoryService);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /**
    * Optional itemId input from route param (e.g. /questions/:itemId/edit).
@@ -203,6 +205,33 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       label: theoryItemTypeLabel(this.i18n, type),
     }));
   });
+
+  /**
+   * What the window leaves below the course header and tabs, minus the spacing the layouts
+   * keep under the editor: it takes exactly that, so the page never scrolls, only the form.
+   */
+  readonly frameHeight = signal<number | null>(null);
+
+  constructor() {
+    afterNextRender(() => this.measureFrame());
+  }
+
+  measureFrame(): void {
+    const element = this.host.nativeElement;
+    let bottomGap = 0;
+    for (let node: HTMLElement | null = element; node && node !== document.body;) {
+      const style = getComputedStyle(node);
+      bottomGap += parseFloat(style.marginBottom) || 0;
+      node = node.parentElement;
+      if (node) {
+        const parent = getComputedStyle(node);
+        bottomGap +=
+          (parseFloat(parent.paddingBottom) || 0) + (parseFloat(parent.borderBottomWidth) || 0);
+      }
+    }
+    const top = element.getBoundingClientRect().top + window.scrollY;
+    this.frameHeight.set(window.innerHeight - top - bottomGap);
+  }
 
   ngOnInit(): void {
     const id = this.itemId();
