@@ -5,6 +5,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -19,6 +20,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSelect,
@@ -55,6 +57,23 @@ import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
 
+/** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
+function removeErrorKey(err: unknown): string {
+  if (err instanceof BadgesApiError) {
+    if (
+      err.status === 403 ||
+      err.code === 'course.not-owner' ||
+      err.code === 'badge.system-readonly'
+    ) {
+      return 'badges.catalog.errors.forbidden';
+    }
+    if (err.status === 404 || err.code === 'badge.not-found') {
+      return 'badges.catalog.errors.deleteGeneric';
+    }
+  }
+  return 'badges.catalog.errors.deleteGeneric';
+}
+
 /** Maps a create failure to the i18n key of its message; anything unexpected gets the generic one. */
 function createErrorKey(err: unknown, editing = false): string {
   if (err instanceof BadgesApiError) {
@@ -86,6 +105,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
     GenericSelect,
@@ -331,6 +351,46 @@ export class BadgesCatalogPageComponent {
         if (this.nameRejected()) this.nameInput()?.nativeElement.querySelector('input')?.focus();
       },
     });
+  }
+
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
+  /** Badge the teacher asked to remove; null when the confirmation is closed. */
+  protected readonly removing = signal<BadgeCatalog | null>(null);
+  /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */
+  protected readonly confirmOpen = linkedSignal(() => this.removing() !== null);
+  /** True while the DELETE is in flight. */
+  protected readonly deleting = signal(false);
+  /** i18n key of the last removal error, shown in a danger callout above the catalog. */
+  protected readonly removeErrorKey = signal<string | null>(null);
+
+  /** Opens the confirmation for a badge of the course (only TEACHER badges show the action). */
+  protected askRemove(badge: BadgeCatalog): void {
+    this.removeErrorKey.set(null);
+    this.removing.set(badge);
+  }
+
+  /** Confirms and sends the short-delete; on success the catalog reloads without the badge. */
+  protected confirmRemove(): void {
+    const badge = this.removing();
+    if (!badge || this.deleting()) return;
+    this.deleting.set(true);
+    this.data.remove(this.courseCohortId(), badge.badgeId).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.removing.set(null);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.deleting.set(false);
+        this.removing.set(null);
+        this.removeErrorKey.set(removeErrorKey(err));
+      },
+    });
+  }
+
+  protected cancelRemove(): void {
+    if (this.deleting()) return;
+    this.removing.set(null);
   }
 
   protected changeType(t: BadgeType): void {

@@ -175,6 +175,16 @@
     }
   }
 
+  @if (removeErrorKey(); as key) {
+    <generic-callout
+      id="badge-remove-error"
+      tone="danger"
+      [title]="'badges.catalog.errors.deleteTitle' | t"
+    >
+      <p>{{ key | t }}</p>
+    </generic-callout>
+  }
+
   @if (loading()) {
     <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
   } @else if (loadError()) {
@@ -216,16 +226,28 @@
             </div>
             @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER') {
               @if (isBadgeEditable(i)) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  class="catalog-card-edit"
-                  [disabled]="saving()"
-                  [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
-                  (click)="startEdit(i)"
-                >
-                  {{ 'badges.catalog.edit' | t }}
-                </generic-button>
+                <div class="catalog-card-actions">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    class="catalog-card-edit"
+                    [disabled]="saving() || deleting()"
+                    [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
+                    (click)="startEdit(i)"
+                  >
+                    {{ 'badges.catalog.edit' | t }}
+                  </generic-button>
+                  <generic-button
+                    variant="danger"
+                    size="sm"
+                    class="catalog-card-delete"
+                    [disabled]="saving() || deleting()"
+                    [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
+                    (click)="askRemove(i)"
+                  >
+                    {{ 'badges.catalog.delete' | t }}
+                  </generic-button>
+                </div>
               } @else {
                 <!-- Visible text, not the label of a disabled button: a screen reader never reaches
                      a disabled button, so the reason would be lost. -->
@@ -239,4 +261,17 @@
       }
     </div>
   }
+
+  <generic-confirm-modal
+    [(open)]="confirmOpen"
+    [title]="'badges.catalog.deleteDialogTitle' | t"
+    [message]="'badges.catalog.deleteDialogMessage' | t: { name: removing()?.name ?? '' }"
+    [confirmLabel]="
+      deleting() ? ('badges.catalog.deleting' | t) : ('badges.catalog.deleteConfirm' | t)
+    "
+    [cancelLabel]="'badges.catalog.cancel' | t"
+    destructive
+    (confirmed)="confirmRemove()"
+    (cancelled)="cancelRemove()"
+  />
 }

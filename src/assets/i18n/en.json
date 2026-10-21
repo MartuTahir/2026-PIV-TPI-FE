@@ -2295,7 +2295,9 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
         "genericEdit": "Something went wrong while saving the badge. Try again in a few seconds.",
-        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds.",
+        "deleteTitle": "The badge could not be removed",
+        "deleteGeneric": "Something went wrong while removing the badge. Try again in a few seconds."
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
@@ -2305,6 +2307,12 @@
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
       "editBlocked": "It cannot be edited: its rule has no criterion.",
+      "delete": "Remove",
+      "deleteAria": "Remove the badge {{ name }}",
+      "deleteDialogTitle": "Remove this badge?",
+      "deleteDialogMessage": "“{{ name }}” will stop being awarded to students. Badges they already earned are kept.",
+      "deleteConfirm": "Remove",
+      "deleting": "removing…",
       "description": "Description",
       "save": "save changes",
       "saving": "saving…",

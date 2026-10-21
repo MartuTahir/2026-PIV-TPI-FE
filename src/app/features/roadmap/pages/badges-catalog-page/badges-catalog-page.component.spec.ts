@@ -35,12 +35,19 @@ interface BadgesCatalogInternals {
   cancelForm: () => void;
   formValid: Signal<boolean>;
   icon: (i: BadgeCatalog) => unknown;
+  removing: Signal<BadgeCatalog | null>;
+  deleting: Signal<boolean>;
+  removeErrorKey: Signal<string | null>;
+  askRemove: (badge: BadgeCatalog) => void;
+  confirmRemove: () => void;
+  cancelRemove: () => void;
 }
 
 interface BadgesDataPortMock {
   getCatalog: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
+  remove: ReturnType<typeof vi.fn>;
   getStudentBadges: ReturnType<typeof vi.fn>;
 }
 
@@ -71,6 +78,7 @@ describe('BadgesCatalogPageComponent', () => {
       getCatalog: vi.fn(() => of(initialBadges)),
       create: vi.fn(() => of(SAMPLE_BADGE)),
       update: vi.fn(() => of(SAMPLE_BADGE)),
+      remove: vi.fn(() => of(undefined)),
       getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
     };
 
@@ -655,6 +663,119 @@ describe('BadgesCatalogPageComponent', () => {
       // The student gets «Mis insignias» instead of the catalog (#750), never the edit action.
       expect(harness.routeNativeElement!.textContent).toContain('Mis insignias');
       expect(editButtons()).toHaveLength(0);
+    });
+  });
+
+  describe('removing a badge of the course (HU-20, T-30.2)', () => {
+    const SYSTEM_BADGE: BadgeCatalog = {
+      badgeId: 'sys-1',
+      code: 'badge_first_try',
+      name: 'Primer intento',
+      description: 'Insignia del sistema',
+      type: 'CROSS_CUTTING',
+      origin: 'SYSTEM',
+      pendingIcon: false,
+    };
+    const TEACHER_BADGE: BadgeCatalog = {
+      badgeId: 'b-20',
+      code: 'GENERIC_GEM',
+      name: 'Coleccionista',
+      description: 'Juntá 500 de XP.',
+      type: 'CROSS_CUTTING',
+      origin: 'TEACHER',
+      pendingIcon: false,
+      criterion: 'MIN_XP',
+      valueCriterion: 500,
+    };
+
+    async function open(badges: BadgeCatalog[]): Promise<BadgesCatalogInternals> {
+      await setup(badges);
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+      return component as unknown as BadgesCatalogInternals;
+    }
+
+    function deleteButtons(): HTMLElement[] {
+      return [...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.catalog-card-delete')];
+    }
+
+    it('offers Remove only on the badges of the course, never on the system ones (DEC-006)', async () => {
+      await open([SYSTEM_BADGE, TEACHER_BADGE]);
+
+      const buttons = deleteButtons();
+
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Dar de baja la insignia Coleccionista',
+      );
+    });
+
+    it('asks for confirmation before removing, and cancelling sends nothing', async () => {
+      const comp = await open([TEACHER_BADGE]);
+
+      comp.askRemove(TEACHER_BADGE);
+      harness.detectChanges();
+
+      expect(comp.removing()).toEqual(TEACHER_BADGE);
+      expect(harness.routeNativeElement!.textContent).toContain('¿Dar de baja esta insignia?');
+      expect(harness.routeNativeElement!.textContent).toContain('Coleccionista');
+
+      comp.cancelRemove();
+      harness.detectChanges();
+
+      expect(comp.removing()).toBeNull();
+      expect(badgesDataMock.remove).not.toHaveBeenCalled();
+    });
+
+    it('removes the badge after confirming and reloads the catalog without it', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.getCatalog.mockReturnValue(of([]));
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(badgesDataMock.remove).toHaveBeenCalledWith(COURSE_ID, 'b-20');
+      expect(comp.removing()).toBeNull();
+      expect(comp.deleting()).toBe(false);
+      expect(comp.badges()).toEqual([]);
+    });
+
+    it('shows the forbidden message when a stranger tries to remove (403)', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', 403, 'course.not-owner', 'forbidden')),
+      );
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.forbidden');
+      expect(harness.routeNativeElement!.textContent).toContain(
+        'No tenés permisos de edición en este curso.',
+      );
+    });
+
+    it('shows the generic remove message on an unexpected failure', async () => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(throwError(() => new Error('boom')));
+
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.deleteGeneric');
+      expect(comp.deleting()).toBe(false);
+      expect(comp.removing()).toBeNull();
+    });
+
+    it('never offers Remove to a student', async () => {
+      await setup([TEACHER_BADGE], 'STUDENT');
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      harness.detectChanges();
+
+      expect(deleteButtons()).toHaveLength(0);
     });
   });
 });
