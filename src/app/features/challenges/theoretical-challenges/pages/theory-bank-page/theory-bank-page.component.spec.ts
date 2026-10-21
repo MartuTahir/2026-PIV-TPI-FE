@@ -1,4 +1,5 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -524,27 +525,18 @@ describe('TheoryBankPageComponent', () => {
       expect(page.searchInput()).toBe('herencia');
     });
 
-    it('writes the list into the URL, replacing the entry instead of adding one', async () => {
+    it('writes the list into the URL, replacing the entry instead of navigating', async () => {
+      // A navigation would make the layout take the focus out of the search box on every search.
       const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
       search.set('herencia');
       currentPage.set(1);
 
       render();
       await fixture.whenStable();
 
-      expect(navigateSpy).toHaveBeenCalledWith([], {
-        queryParams: {
-          q: 'herencia',
-          type: null,
-          category: null,
-          sort: null,
-          page: 2,
-          created: null,
-          highlight: null,
-        },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      });
+      expect(replaceState).toHaveBeenLastCalledWith('/?q=herencia&page=2');
+      expect(navigateSpy).not.toHaveBeenCalled();
     });
   });
 

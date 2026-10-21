@@ -120,6 +120,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    */
   readonly formRound = signal(0);
 
+  /** The last question created with "Crear y cargar otra", announced beside the buttons. */
+  readonly createdNote = signal<string | null>(null);
+
   /** HU111: the course whose bank the question belongs to; the editor goes back there. */
   private readonly cohortId = routeCohortId();
 
@@ -336,11 +339,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.isSaving.set(false);
           this.categoryService.reload();
-          this.toast.success(this.i18n.t('theoryBankUi.createdNumbered', { id: response.itemId }));
+          const created = this.i18n.t('theoryBankUi.createdNumbered', { id: response.itemId });
           if (another) {
+            // Said next to the buttons, not in a toast: a toast would cover them while the
+            // professor goes on loading questions.
+            this.createdNote.set(created);
             this.startAnother();
             return;
           }
+          this.toast.success(created);
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
           void this.leave.runUnguarded(() =>
             this.router.navigate(this.bankLink(), {

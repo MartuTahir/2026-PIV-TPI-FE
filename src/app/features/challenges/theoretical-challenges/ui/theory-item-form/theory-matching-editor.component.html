@@ -98,9 +98,12 @@
               (change)="pairChanged.emit({ left: leftItem, right: $any($event.target).value })"
             >
               <option value="">{{ 'theoryForm.selectMatch' | t }}</option>
+              <!-- Each option marks itself: the select's own [value] runs before its options exist. -->
               @for (rightItem of right(); track $index) {
                 @if (rightItem.trim()) {
-                  <option [value]="rightItem">{{ rightItem }}</option>
+                  <option [value]="rightItem" [selected]="matchedRight(leftItem) === rightItem">
+                    {{ rightItem }}
+                  </option>
                 }
               }
             </select>

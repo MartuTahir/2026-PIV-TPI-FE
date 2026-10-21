@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -554,6 +555,13 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         padding-block: var(--space-2);
       }
 
+      /* Squeezed to its intrinsic width inside the flex row, the kit pager stacks up its parts. */
+      .pagination > generic-pagination {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+
       .preview-body {
         display: grid;
         gap: var(--space-5);
@@ -611,6 +619,7 @@ export class TheoryBankPageComponent implements OnInit {
   protected readonly service = inject(TheoryBankService);
   protected readonly categoryService = inject(ItemCategoryService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
@@ -870,11 +879,13 @@ export class TheoryBankPageComponent implements OnInit {
       }
     });
 
-    // The URL follows the listing, so Back, a reload or a shared link open the same list.
+    // The URL follows the listing, so Back, a reload or a shared link open the same list. It
+    // replaces the history entry instead of navigating: a navigation would make the layout move
+    // the focus to the page content, out of the search box, on every search.
     effect(() => {
       const sort = this.service.sort();
       const page = this.currentPage();
-      void this.router.navigate([], {
+      const url = this.router.createUrlTree([], {
         queryParams: {
           q: this.service.search() || null,
           type: this.service.selectedType() ?? null,
@@ -885,8 +896,8 @@ export class TheoryBankPageComponent implements OnInit {
           highlight: null,
         },
         queryParamsHandling: 'merge',
-        replaceUrl: true,
       });
+      this.location.replaceState(this.router.serializeUrl(url));
     });
 
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));

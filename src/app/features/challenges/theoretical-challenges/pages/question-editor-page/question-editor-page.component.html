@@ -94,6 +94,7 @@
 
         <!-- To load several questions in a row without going back to the bank each time. -->
         @if (!isEditMode()) {
+          <p class="created-note" role="status">{{ createdNote() }}</p>
           <generic-button
             variant="secondary"
             size="md"

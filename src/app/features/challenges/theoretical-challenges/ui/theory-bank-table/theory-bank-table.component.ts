@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericCard,
@@ -18,6 +27,9 @@ import { TheoryItemSummary, theoryItemTypeLabel } from '../../data-access/theory
  * serves, so the table never paginates on its own (HU58 CA2).
  */
 const ROWS_PER_SCREEN = 50;
+
+/** Screens where every column does not fit beside the menu of the row. */
+const NARROW_QUERY = '(max-width: 80rem)';
 
 /**
  * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
@@ -187,24 +199,49 @@ export class TheoryBankTableComponent {
   /** Rows the table lays out before it would paginate on its own. */
   readonly rowsPerScreen = ROWS_PER_SCREEN;
 
+  /**
+   * On a narrow screen the table keeps the columns that identify a question and its menu in
+   * sight; the version, the usage and the date are in the side panel of each question.
+   */
+  readonly compact = signal(false);
+
+  constructor() {
+    if (typeof matchMedia !== 'function') return;
+    const narrow = matchMedia(NARROW_QUERY);
+    this.compact.set(narrow.matches);
+    const follow = (event: MediaQueryListEvent): void => this.compact.set(event.matches);
+    narrow.addEventListener('change', follow);
+    inject(DestroyRef).onDestroy(() => narrow.removeEventListener('change', follow));
+  }
+
   /** `rowKey` value of the marked row. */
   readonly selectedKey = computed(() => {
     const id = this.selectedId();
     return id === null ? null : String(id);
   });
 
-  /** Columns of the bank table, without client-side sorting. */
+  /**
+   * Columns of the bank table, without client-side sorting. The secondary ones are left out
+   * here instead of with the kit's `compact`, which would also hide the menu of each row.
+   */
   readonly columns = computed((): GenericTableColumn[] => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`theoryBankUi.table.${key}`);
-    return [
+    const all: GenericTableColumn[] = [
       { key: 'statement', header: header('statement') },
       { key: 'type', header: header('type'), width: '180px' },
       { key: 'categories', header: header('categories'), width: '180px' },
-      { key: 'version', header: header('versionHeader'), align: 'center', width: '96px' },
-      { key: 'usage', header: header('usage'), width: '190px' },
-      { key: 'createdAt', header: header('lastEdit'), width: '170px' },
+      {
+        key: 'version',
+        header: header('versionHeader'),
+        align: 'center',
+        width: '96px',
+        priority: 'secondary',
+      },
+      { key: 'usage', header: header('usage'), width: '190px', priority: 'secondary' },
+      { key: 'createdAt', header: header('lastEdit'), width: '170px', priority: 'secondary' },
     ];
+    return this.compact() ? all.filter(column => column.priority !== 'secondary') : all;
   });
 
   /** Questions flattened into table rows. */

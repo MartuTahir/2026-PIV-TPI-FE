@@ -79,6 +79,13 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.created-note {
+  margin: 0;
+  color: var(--tpi-success);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .copy-note {
   flex: none;
   margin: 0;

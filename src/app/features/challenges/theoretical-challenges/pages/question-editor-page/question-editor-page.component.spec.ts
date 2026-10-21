@@ -373,7 +373,9 @@ describe('QuestionEditorPageComponent', () => {
       clickButton('Crear y cargar otra');
 
       expect(createItem).toHaveBeenCalledTimes(1);
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #99 creada');
+      // Beside the buttons and not in a toast, which would cover them for the next question.
+      expect(query('.created-note').textContent?.trim()).toBe('Pregunta #99 creada');
+      expect(toastSuccess).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(form().statement()).toBe('');
       expect(page.selectedType()).toBe('TRUE_FALSE');
