@@ -80,8 +80,9 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
+        <div class="toolbar-sort">
           <generic-select
+            [ariaLabel]="'courses.list.sortAria' | t"
             [options]="sortOptions()"
             [value]="sort()"
             (valueChange)="onSortChange($event)"

@@ -377,6 +377,33 @@ describe('authInterceptor', () => {
       expect(toastSpy.error).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
+
+    it('preserves the business code and params of a problem body', () => {
+      let failure: unknown;
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+      httpClient.get('/api/data', { context }).subscribe({
+        error: (err: unknown) => {
+          failure = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/data').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/student-git-not-configured',
+          status: 422,
+          title: 'Unprocessable Entity',
+          detail: 'The student has no Git account configured for the course provider.',
+          code: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+          params: { provider: 'github' },
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+      expect(failure).toBeInstanceOf(ApiError);
+      expect((failure as ApiError).problem.code).toBe('PRACTICAL_STUDENT_GIT_NOT_CONFIGURED');
+      expect((failure as ApiError).problem.params).toEqual({ provider: 'github' });
+    });
   });
 
   describe('503 service-unavailable retry', () => {

@@ -24,6 +24,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { CoursePool } from '../../data-access/ai-consumption.models';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Prefix of the translation keys of the pools. */
 const KEYS = 'admin.aiConsumption.users.pools';
@@ -43,6 +44,7 @@ export const POOLS_PAGE_SIZE = 10;
   selector: 'app-course-pools',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericCard,
     GenericPagination,
@@ -54,9 +56,9 @@ export const POOLS_PAGE_SIZE = 10;
   template: `
     <section class="pools" aria-labelledby="pools-title">
       <div class="pools-head">
-        <h3 id="pools-title" class="pools-title">
+        <h2 id="pools-title" class="pools-title">
           {{ 'admin.aiConsumption.users.pools.title' | t }}
-        </h3>
+        </h2>
         @if (pools().length > 0) {
           <generic-view-toggle
             size="compact"
@@ -133,6 +135,7 @@ export const POOLS_PAGE_SIZE = 10;
       @if (pools().length > pageSize) {
         <div class="pools-pager">
           <generic-pagination
+            appAnnouncePagination
             [noun]="'admin.aiConsumption.users.pools.noun' | t"
             [page]="page()"
             [pageSize]="pageSize"

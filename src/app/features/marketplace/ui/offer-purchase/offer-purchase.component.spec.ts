@@ -22,7 +22,7 @@ describe('OfferPurchaseComponent', () => {
   });
 
   function setInput(
-    name: 'processing' | 'disabled' | 'errorMessage' | 'price' | 'outcome',
+    name: 'processing' | 'disabled' | 'errorMessage' | 'price',
     value: unknown,
   ): void {
     fixture.componentRef.setInput(name, value);
@@ -173,33 +173,5 @@ describe('OfferPurchaseComponent', () => {
     pressEnter();
 
     expect(purchaseCount).toBe(0);
-  });
-
-  describe('result step', () => {
-    let doneCount: number;
-
-    beforeEach(() => {
-      doneCount = 0;
-      fixture.componentInstance.done.subscribe(() => (doneCount += 1));
-      setInput('outcome', { kind: 'success', title: '¡Compra exitosa!', detail: 'Listo.' });
-    });
-
-    it('replaces the actions with a single focused "Listo" button', () => {
-      const buttons = host.querySelectorAll('button');
-
-      expect(buttons.length).toBe(1);
-      expect(buttons[0]?.textContent).toContain('Listo');
-      expect(buttons[0]?.getAttribute('aria-keyshortcuts')).toBe('Enter');
-      expect(document.activeElement).toBe(buttons[0]);
-      expect(host.querySelector('app-purchase-button')).toBeNull();
-    });
-
-    it('closes with the button or with Enter, never buying again', () => {
-      host.querySelector('button')?.click();
-      pressEnter();
-
-      expect(doneCount).toBe(2);
-      expect(purchaseCount).toBe(0);
-    });
   });
 });

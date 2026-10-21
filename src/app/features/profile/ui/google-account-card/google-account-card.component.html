@@ -71,6 +71,7 @@
   [message]="'profile.googleAccount.replaceText' | t"
   [confirmLabel]="'profile.googleAccount.replaceAccept' | t"
   [cancelLabel]="'profile.googleAccount.cancel' | t"
+  destructive
   (confirmed)="replacementAccept.emit()"
   (cancelled)="replacementCancel.emit()"
 />

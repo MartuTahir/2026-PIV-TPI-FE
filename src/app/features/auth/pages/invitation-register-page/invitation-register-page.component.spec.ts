@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { notWhitelistedError } from '../../data-access/invitation-errors.testing';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
   InvitationPeek,
@@ -215,6 +216,30 @@ describe('InvitationRegisterPageComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('Ya existe una cuenta con ese legajo');
+  });
+
+  it('lists the domains the backend accepts when the email is not whitelisted', () => {
+    const { fixture, host, form } = setup();
+    service.registerResult = throwError(() =>
+      notWhitelistedError({ allowedDomains: ['frc.utn.edu.ar', 'gmail.com'] }),
+    );
+    fillValidForm(form);
+
+    submitButton(host)?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('frc.utn.edu.ar y gmail.com');
+  });
+
+  it('keeps the agreed message when the not-whitelisted error carries no domains', () => {
+    const { fixture, host, form } = setup();
+    service.registerResult = throwError(() => notWhitelistedError());
+    fillValidForm(form);
+
+    submitButton(host)?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Tu email no está habilitado');
   });
 
   it('rejects a picture that is not JPG, PNG or WebP', () => {

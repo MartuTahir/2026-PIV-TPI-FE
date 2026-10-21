@@ -9,16 +9,21 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
-import { TheoryItem, TheoryItemRequest } from '../../data-access/theory-bank.models';
+import {
+  TheoryItem,
+  TheoryItemImpact,
+  TheoryItemRequest,
+} from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
@@ -28,8 +33,9 @@ describe('QuestionEditorPageComponent', () => {
   const createItem = vi.fn();
   const updateItem = vi.fn();
   const deleteItem = vi.fn();
+  const previewImpact = vi.fn();
   const reload = vi.fn();
-  const serviceStub = { getItem, createItem, updateItem, deleteItem, reload };
+  const serviceStub = { getItem, createItem, updateItem, deleteItem, reload, previewImpact };
 
   /** HU110: the professor's categories and the call that saves those of a question. */
   const CATEGORIES: ItemCategory[] = [
@@ -58,6 +64,25 @@ describe('QuestionEditorPageComponent', () => {
     authorId: 'prof-1',
     totalVersions: 1,
     createdAt: '2026-09-01T10:00:00Z',
+  };
+
+  /** HU51: what the backend answers for an edit that changes no grade. */
+  const ERRATUM: TheoryItemImpact = {
+    editClassification: 'ERRATUM',
+    estimatedSubmissions: 0,
+    requeuedAnswers: 0,
+    affectedContents: [],
+  };
+
+  /** HU51: a key change answered by twenty students, in two contents of different courses (CI-72). */
+  const RECALCULATION: TheoryItemImpact = {
+    editClassification: 'RECALCULATION',
+    estimatedSubmissions: 20,
+    requeuedAnswers: 0,
+    affectedContents: [
+      { contentId: 'c-1', courseCohortId: '786b5411-3abe-42a7-a49d-f42f64d6d001', submissions: 12 },
+      { contentId: 'c-2', courseCohortId: null, submissions: 8 },
+    ],
   };
 
   /** Builds a backend 400 whose message follows the `field: i18n.key` convention. */
@@ -144,6 +169,7 @@ describe('QuestionEditorPageComponent', () => {
     createItem.mockReset().mockReturnValue(of({ ...EXISTING_ITEM, itemId: 99 }));
     updateItem.mockReset();
     deleteItem.mockReset().mockReturnValue(of(undefined));
+    previewImpact.mockReset().mockReturnValue(of(ERRATUM));
     reload.mockReset();
     assign
       .mockReset()
@@ -438,6 +464,28 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['A', 'B', 'C']);
     });
 
+    it('hides ownership details also when the auth interceptor wraps the 404 in an ApiError', () => {
+      getItem.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'https://tpi.utn.frc/errors/not-found',
+                title: 'Not Found',
+                status: 404,
+                detail: 'Item not found with id: 7',
+                instance: '/api/theoretical-challenge/items/7',
+                requestId: 'r-1',
+              },
+              null,
+            ),
+        ),
+      );
+      render('7');
+
+      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya.');
+    });
+
     [403, 404].forEach(status =>
       it('hides ownership details when loading fails with ' + status, () => {
         getItem.mockReturnValue(
@@ -694,6 +742,322 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(query('generic-callout').textContent).toContain(
         'tiene que tener una sola opción correcta, sin puntaje parcial',
+      );
+    });
+  });
+
+  describe('confirming the impact before saving (HU51)', () => {
+    const SAVED = { ...EXISTING_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
+
+    /** A backend 409 whose message follows the `field: i18n.key` convention. */
+    const conflict = (message: string): HttpErrorResponse =>
+      new HttpErrorResponse({ status: 409, error: { status: 409, message } });
+
+    /** The open confirmation dialog, or null. */
+    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+
+    it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      submitForm();
+
+      expect(previewImpact).toHaveBeenCalledWith(7, sentRequest(updateItem));
+    });
+
+    it('saves an erratum right away, without asking and without the confirmation flag', () => {
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(sentRequest(updateItem).recalculationConfirmed).toBeUndefined();
+      expect(pageText()).toContain('Nueva versión creada: v2');
+    });
+
+    it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain(
+        'Esto recalcula 20 entregas; algunas notas pueden bajar.',
+      );
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('scenario 2: lists each affected content with its course and submissions, never students', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+
+      const items = Array.from(dialog()!.querySelectorAll('.impact-content')).map(item =>
+        item.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(items).toEqual([
+        'Contenido 1 · curso 786b5411 12 entregas',
+        'Contenido 2 · curso sin identificar 8 entregas',
+      ]);
+    });
+
+    it('the warning that grades may go down does not depend on color: a titled callout with text', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+
+      const callout = query('generic-callout', dialog()!);
+      expect(callout.getAttribute('tone')).toBe('warning');
+      expect(callout.textContent).toContain('Algunas notas pueden bajar');
+    });
+
+    it('starts on Cancel so Enter does not confirm by accident', async () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      render('7');
+
+      submitForm();
+      await fixture.whenStable();
+
+      expect(document.activeElement?.textContent).toContain('Cancelar');
+    });
+
+    it('confirming saves the edit with the confirmation and the reason', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+      submitForm();
+
+      typeInto(query('textarea', dialog()!), '  la correcta era la B  ');
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(updateItem)).toMatchObject({
+        recalculationConfirmed: true,
+        reason: 'la correcta era la B',
+      });
+      expect(dialog()).toBeNull();
+      expect(pageText()).toContain('Nueva versión creada: v2');
+    });
+
+    it('confirming without a reason sends no reason', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+      submitForm();
+
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
+    it('cancelling saves nothing and lets the professor save again', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      const page = render('7');
+      submitForm();
+
+      clickButton('Cancelar', dialog()!);
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late impact while the deletion dialog is open opens no second dialog and saves nothing', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      pending.next(RECALCULATION);
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      // Only the deletion dialog, which is also an alertdialog since develop moved it to GenericConfirmModal.
+      expect(host().querySelectorAll('[role="alertdialog"]').length).toBe(1);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late impact after the professor changed the question writes nothing old (FE-06)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTP/2 stand for?');
+      pending.next(RECALCULATION);
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+      expect(form().statement()).toBe('What does HTTP/2 stand for?');
+    });
+
+    it('a late impact while a confirmed deletion is running saves nothing (HU51-REV-01)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      deleteItem.mockReturnValue(new Subject<void>());
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      page.isDeleteModalOpen.set(false);
+      page.confirmDelete();
+      pending.next(ERRATUM);
+      fixture.detectChanges();
+
+      expect(page.isDeleting()).toBe(true);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('does not start a save while a deletion is running', () => {
+      deleteItem.mockReturnValue(new Subject<void>());
+      const page = render('7');
+      page.confirmDelete();
+
+      submitForm();
+
+      expect(previewImpact).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('a late failure of the impact is not written under the deletion dialog', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      const page = render('7');
+      submitForm();
+
+      page.openDeleteModal();
+      pending.error(conflict('course_cohort_id: item.edit.course_archived'));
+      fixture.detectChanges();
+
+      expect(page.generalError()).toBeNull();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('shows a 400 on the reason, which the form has no place for, as a general message', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(throwError(() => badRequest('reason: item.reason.too_long')));
+      const page = render('7');
+      submitForm();
+
+      page.confirmRecalculation();
+      fixture.detectChanges();
+
+      expect(query('generic-callout').textContent).toContain(
+        'El motivo del cambio es demasiado largo: hasta 500 caracteres',
+      );
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('leaving while the impact is pending saves nothing (R4)', () => {
+      const pending = new Subject<TheoryItemImpact>();
+      previewImpact.mockReturnValue(pending);
+      render('7');
+      submitForm();
+
+      fixture.destroy();
+      pending.next(ERRATUM);
+
+      expect(pending.observed).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        409,
+        'course_cohort_id: item.edit.course_archived',
+        'La pregunta está en un curso archivado',
+      ],
+      [
+        428,
+        'recalculation_confirmed: item.edit.recalculation_confirmation_required',
+        'Este cambio recalcula notas y hay que confirmarlo',
+      ],
+    ] as const)(
+      'shows a %s wrapped by the auth interceptor as a general message (R5)',
+      (status, detail, text) => {
+        previewImpact.mockReturnValue(
+          throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'https://tpi.utn.frc/errors/conflict',
+                  title: 'Conflict',
+                  status,
+                  detail,
+                  instance: '/api/theoretical-challenge/items/7/impact',
+                  requestId: 'r-1',
+                },
+                null,
+              ),
+          ),
+        );
+        const page = render('7');
+
+        submitForm();
+
+        expect(query('generic-callout').textContent).toContain(text);
+        expect(page.fieldErrors()).toEqual({});
+      },
+    );
+
+    it('Esc cancels the confirmation too', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      const page = render('7');
+      submitForm();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.isSaving()).toBe(false);
+    });
+
+    it('shows the archived course 409 of the impact as a general message, before any dialog (CA3)', () => {
+      previewImpact.mockReturnValue(
+        throwError(() => conflict('course_cohort_id: item.edit.course_archived')),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(query('generic-callout').textContent).toContain(
+        'La pregunta está en un curso archivado: ya no se puede editar',
+      );
+    });
+
+    it('shows the 428 of a save that lost its confirmation as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 428,
+              error: {
+                status: 428,
+                message: 'recalculation_confirmed: item.edit.recalculation_confirmation_required',
+              },
+            }),
+        ),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'Este cambio recalcula notas y hay que confirmarlo',
       );
     });
   });
@@ -1519,6 +1883,38 @@ describe('QuestionEditorPageComponent', () => {
       expect(updateItem).not.toHaveBeenCalled();
       expect(pageText()).toContain('La pregunta sigue en la versión 1');
       expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('keeps a category choice changed while the previous one was being saved', () => {
+      getItem.mockReturnValue(of({ ...EXISTING_ITEM, categories: [] }));
+      const pending = new Subject<ItemCategory[]>();
+      assign.mockReturnValue(pending);
+      const page = render('7');
+
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+      page.selectedCategoryIds.set([8]);
+      pending.next([CATEGORIES[0]]);
+
+      expect(page.selectedCategoryIds()).toEqual([8]);
+      expect(page.categoriesChanged()).toBe(true);
+      expect(page.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('a recalculating edit with new categories saves them only after the confirmation (HU51)', () => {
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of({ ...EXISTING_ITEM, versionNumber: 2, totalVersions: 2 }));
+      const page = render('7');
+
+      typeInto(query('generic-textarea textarea'), 'What does HTTPS stand for?');
+      page.selectedCategoryIds.set([7]);
+      submitForm();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+      page.confirmRecalculation();
+      expect(sentRequest(updateItem)).toMatchObject({ recalculationConfirmed: true });
+      expect(assign).toHaveBeenCalledWith(7, [7]);
     });
 
     it('CA2 - opening a question shows the categories it already has', () => {

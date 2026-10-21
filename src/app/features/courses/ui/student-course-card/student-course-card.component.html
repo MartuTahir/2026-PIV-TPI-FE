@@ -52,7 +52,7 @@
     </div>
 
     <div class="row-action">
-      @if (opensAdventure()) {
+      @if (!opensAdventure()) {
         <generic-button
           variant="primary"
           size="sm"
@@ -168,7 +168,7 @@
     />
 
     <footer class="tile-foot grid-foot">
-      @if (opensAdventure()) {
+      @if (!opensAdventure()) {
         <generic-button
           block
           variant="primary"

@@ -75,26 +75,7 @@ const SUMMARY = 'admin.aiConsumption.summary';
       </p>
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .ceiling {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    p {
-      margin: 0;
-    }
-    .level {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--tpi-text);
-    }
-  `,
+  styleUrl: './ceiling-usage.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CeilingUsageComponent {

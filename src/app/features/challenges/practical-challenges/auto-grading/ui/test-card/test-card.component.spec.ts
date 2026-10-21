@@ -6,6 +6,10 @@ import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n
 import { CardErrors } from '../../data-access/cards/card-validation';
 import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import { TestCard } from '../../data-access/cards/test-card.model';
+import {
+  CardServerErrorField,
+  ServerFieldError,
+} from '../../data-access/validation/grading-validation.models';
 import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { TestCardComponent } from './test-card.component';
 
@@ -32,7 +36,7 @@ describe('TestCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TestCardComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
     });
     fixture = TestBed.createComponent(TestCardComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -48,6 +52,7 @@ describe('TestCardComponent', () => {
       position?: number;
       total?: number;
       errors?: CardErrors;
+      allTouched?: boolean;
     } = {},
   ): void {
     fixture.componentRef.setInput('card', { ...CARD, ...options.card });
@@ -57,6 +62,7 @@ describe('TestCardComponent', () => {
     fixture.componentRef.setInput('errors', options.errors ?? {});
     fixture.componentRef.setInput('treeStatus', 'manual');
     fixture.componentRef.setInput('classes', []);
+    fixture.componentRef.setInput('allTouched', options.allTouched ?? false);
     fixture.detectChanges();
   }
 
@@ -69,12 +75,55 @@ describe('TestCardComponent', () => {
     return field?.querySelector('input') ?? null;
   };
 
-  it('shows the local errors as text under their fields', () => {
-    render({ errors: { name: 'required', points: 'notInteger', id: 'duplicate' } });
+  it('shows the local errors as text under their fields when touched', () => {
+    render({
+      errors: { name: 'required', points: 'notInteger', id: 'duplicate' },
+      allTouched: true,
+    });
 
     expect(host.textContent).toContain('Escribí un nombre.');
     expect(host.textContent).toContain('El puntaje tiene que ser un número entero.');
     expect(host.textContent).toContain('Ya hay otra prueba con este ID.');
+  });
+
+  it('does not show required errors prematurely on a fresh untouched card and keeps emphasis="none"', () => {
+    render({
+      card: { name: 'Prueba 1', id: 'prueba-1', points: null, className: '', methods: [] },
+      errors: { points: 'required' },
+    });
+
+    const cardElement = host.querySelector('generic-card');
+    expect(
+      cardElement?.getAttribute('emphasis') ?? cardElement?.getAttribute('ng-reflect-emphasis'),
+    ).toBe('none');
+    expect(host.textContent).not.toContain('Escribí un puntaje.');
+    expect(host.textContent).not.toContain('Elegí una clase.');
+  });
+
+  it('reveals a required error when the field is blurred', () => {
+    render({
+      card: { points: null },
+      errors: { points: 'required' },
+    });
+    expect(host.textContent).not.toContain('Indicá el puntaje.');
+
+    const pointsInput = inputByLabel('Puntaje');
+    pointsInput?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Indicá el puntaje.');
+  });
+
+  it('reveals all required errors when allTouched is true', () => {
+    render({
+      card: { name: '', id: '', points: null },
+      errors: { name: 'required', id: 'required', points: 'required' },
+      allTouched: true,
+    });
+
+    expect(host.textContent).toContain('Escribí un nombre.');
+    expect(host.textContent).toContain('Escribí un ID.');
+    expect(host.textContent).toContain('Indicá el puntaje.');
   });
 
   it('shows the type not available error', () => {
@@ -141,6 +190,67 @@ describe('TestCardComponent', () => {
 
     expect(moves).toEqual(['up', 'down']);
   });
+
+  function serverError(field: CardServerErrorField, rule: string, params = {}): ServerFieldError {
+    return {
+      field: `suites[0].${field}`,
+      rule,
+      params,
+      target: { kind: 'card', cardUid: CARD.uid, field },
+    };
+  }
+
+  it('shows a Sandbox error under its field when the field has no local error', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('id', 'DUPLICATE_ID', { otherSuiteIndex: 1 }),
+    ]);
+    render();
+
+    expect(host.textContent).toContain('El id ya lo usa la prueba 2.');
+  });
+
+  it('shows the local error instead of the Sandbox one on the same field', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('id', 'DUPLICATE_ID', { otherSuiteIndex: 1 }),
+    ]);
+    render({ errors: { id: 'required' }, allTouched: true });
+
+    expect(host.textContent).toContain('Escribí un ID.');
+    expect(host.textContent).not.toContain('El id ya lo usa la prueba 2.');
+  });
+
+  it('shows an overlap under the class selector, naming the other test', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('classes', 'OVERLAP', { otherSuiteIndex: 0 }),
+    ]);
+    render({ position: 2, total: 2 });
+
+    expect(host.querySelector('app-class-methods-selector')?.textContent).toContain(
+      'Se solapa con la prueba 1',
+    );
+  });
+
+  it('shows the card-level Sandbox errors with their path', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      { ...serverError('card', 'UNKNOWN_KEY'), field: 'suites[0].weight' },
+    ]);
+    render();
+
+    const cardErrors = host.querySelector('[data-testid="card-server-errors"]');
+    expect(cardErrors?.textContent).toContain('suites[0].weight');
+    expect(cardErrors?.textContent).toContain('El Sandbox no reconoce esta clave.');
+  });
+
+  it('counts the Sandbox errors in the collapsed header, once per shown error', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('points', 'NON_POSITIVE', { min: 1 }),
+      serverError('card', 'UNKNOWN_KEY'),
+      serverError('name', 'REQUIRED'),
+    ]);
+    render({ card: { collapsed: true }, errors: { name: 'required' } });
+
+    expect(host.querySelector('.test-card-header')?.textContent).toContain('3 errores');
+  });
 });
 
 describe('TestCardComponent when the language changes', () => {
@@ -152,6 +262,7 @@ describe('TestCardComponent when the language changes', () => {
     const fixture = TestBed.createComponent(TestCardComponent);
     fixture.componentRef.setInput('card', { ...CARD, points: null });
     fixture.componentRef.setInput('errors', { points: 'required', typeId: 'unavailable' });
+    fixture.componentRef.setInput('allTouched', true);
     fixture.detectChanges();
 
     await TestBed.inject(I18nPort).setLang('en');

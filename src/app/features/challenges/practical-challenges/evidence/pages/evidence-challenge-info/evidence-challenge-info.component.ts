@@ -85,6 +85,7 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
           <generic-skeleton variant="text" [lines]="3" />
         } @else if (context.error()) {
           <generic-empty-state
+            role="status"
             [title]="'evidencePanel.tabs.info.contextError' | t"
             [description]="'evidencePanel.tabs.info.contextErrorBody' | t"
           >
@@ -111,6 +112,7 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
           <generic-skeleton variant="text" [lines]="2" />
         } @else if (submission.error()) {
           <generic-empty-state
+            role="status"
             [title]="
               (submissionFailure() === 'unavailable'
                 ? 'evidencePanel.tabs.info.submissionError'
@@ -159,6 +161,7 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
           <generic-skeleton variant="text" [lines]="3" />
         } @else if (correction.error()) {
           <generic-empty-state
+            role="status"
             [title]="
               (correctionFailure() === 'unavailable'
                 ? 'evidencePanel.tabs.info.correctionError'

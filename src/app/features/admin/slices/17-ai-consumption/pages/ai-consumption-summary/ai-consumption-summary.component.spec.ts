@@ -147,20 +147,20 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(levels).toEqual([1, 2, 2, 2]);
   });
 
-  it('marks the screen as busy while the summary loads and says so with a spinner', async () => {
+  it('marks the screen as busy while the summary loads and shows a skeleton of it', async () => {
     // GIVEN a request still in flight
     open();
 
     // WHEN it is not answered yet
     // THEN
     expect(busy()).toBe('true');
-    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('generic-skeleton')).not.toBeNull();
 
     // AND once it is answered
     expectSummary().flush(wireSummary());
     await settle();
     expect(busy()).toBe('false');
-    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('generic-skeleton')).toBeNull();
   });
 
   it('shows the cost of the month, the usage of the ceiling and the balance of the providers', async () => {
