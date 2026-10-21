@@ -120,12 +120,21 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
   });
 
-  it('shows the current terms text next to the acceptance checkbox', () => {
+  it('words the acceptance as a sentence whose "Términos y Condiciones" open the current terms', () => {
     create();
     continueFromLink();
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('Resumen de cambios.');
-    expect(text).toContain('Ver términos vigentes (2026-1)');
+    const host = fixture.nativeElement as HTMLElement;
+    // First version this person sees: no "what changed" to show.
+    expect(host.textContent).not.toContain('Resumen de cambios.');
+    expect(host.querySelector('.accept-row')?.textContent).toContain(
+      'Acepto los Términos y Condiciones',
+    );
+    expect(host.querySelector('generic-drawer')).toBeNull();
+
+    host.querySelector<HTMLButtonElement>('.terms-link button')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-drawer')?.textContent).toContain('Versión vigente 2026-1');
   });
 
   it('shows an error instead of the terms when they cannot be loaded', () => {

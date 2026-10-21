@@ -18,7 +18,8 @@ export interface TermsCheckOptions {
  *
  * The flag lives in the session claims, which are only read at login / refresh, so an admin
  * scheduling a version would otherwise reach nobody until they reload. The shell calls
- * {@link check} on a timer. Each answer is reduced to a snapshot of what the notice is about
+ * {@link check} when it starts, when the live notifications stream (re)connects and when a terms
+ * notice arrives on it. Each answer is reduced to a snapshot of what the notice is about
  * (the announced version and its revision, a pending cancellation, what the account dismissed or
  * pre-accepted). The revision matters because an admin can cancel, edit and schedule the same code
  * again between two reads, which changes nothing else for an account that dismissed nothing:
@@ -45,12 +46,9 @@ export class TermsNoticeSyncService {
   /** A check asked for while another one ran; `own` stays true only if every request was own. */
   private queued: { own: boolean } | null = null;
 
-  /** Whether a read is running; the timer uses it to skip overlapping ticks. */
-  readonly isBusy = (): boolean => this.checking;
-
   /**
    * Reads `/me` and aligns the terms notice with it. A failed read changes nothing (and shows no
-   * error toast: it runs every few seconds). A request that arrives while a read is running is
+   * error toast: it runs in the background). A request that arrives while a read is running is
    * served right after it, so an answer that predates the caller's own change is never the last.
    */
   check(options: TermsCheckOptions = {}): void {

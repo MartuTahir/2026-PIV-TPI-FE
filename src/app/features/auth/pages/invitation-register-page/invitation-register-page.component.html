@@ -117,7 +117,6 @@
 
     <app-terms-acceptance
       role="STUDENT"
-      [compact]="true"
       [checked]="form.controls.acceptTerms.value"
       (checkedChange)="form.controls.acceptTerms.setValue($event)"
       (checkboxBlur)="form.controls.acceptTerms.markAsTouched()"
