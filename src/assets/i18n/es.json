@@ -16223,7 +16223,16 @@
     "loading": "Cargando el perfil",
     "missing": "Esta persona ya no está disponible.",
     "error": "No pudimos cargar el perfil.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "localTime": "ahora son las {{ time }}",
+    "socials": "Redes de {{ name }}",
+    "socialLink": "{{ network }} de {{ name }} (se abre en una pestaña nueva)",
+    "networks": {
+      "linkedin": "LinkedIn",
+      "github": "GitHub",
+      "instagram": "Instagram",
+      "website": "Sitio web"
+    }
   },
   "community": {
     "title": "Comunidad",

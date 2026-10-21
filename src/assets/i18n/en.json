@@ -16223,7 +16223,16 @@
     "loading": "Loading the profile",
     "missing": "This person is no longer available.",
     "error": "We could not load the profile.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "localTime": "it is {{ time }} there",
+    "socials": "{{ name }}'s links",
+    "socialLink": "{{ name }}'s {{ network }} (opens in a new tab)",
+    "networks": {
+      "linkedin": "LinkedIn",
+      "github": "GitHub",
+      "instagram": "Instagram",
+      "website": "Website"
+    }
   },
   "community": {
     "title": "Community",
