@@ -178,8 +178,8 @@
     "font-size": 3
   },
   "src/app/features/courses/pages/cohort-invitations-page/cohort-invitations-page.component.css": {
-    "color": 16,
-    "font-size": 5
+    "color": 9,
+    "font-size": 3
   },
   "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
     "font-size": 3

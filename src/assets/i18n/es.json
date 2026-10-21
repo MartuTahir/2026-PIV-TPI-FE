@@ -8647,8 +8647,11 @@
       "resendFor": "Reenviar invitación a {{ email }}",
       "resend": "Reenviar",
       "pagination": {
-        "label": "Paginación de invitaciones",
-        "info": "Página {{ page }} de {{ totalPages }} ({{ count }} registros)",
+        "label": "Paginación de",
+        "noun": "invitaciones",
+        "showing": "Mostrando",
+        "of": "de",
+        "page": "Página",
         "previous": "Página anterior",
         "next": "Página siguiente"
       },
@@ -8685,7 +8688,8 @@
         "resendFailed": "No pudimos reenviar la invitación. Probá de nuevo.",
         "exportFailedTitle": "No se pudo exportar",
         "exportFailed": "No pudimos generar el CSV de no entregadas."
-      }
+      },
+      "searchClear": "Limpiar búsqueda"
     },
     "settings": {
       "invitations": {
@@ -10980,24 +10984,6 @@
       "alreadyAssignedNamed": "{{ name }} ya es profesor de este curso.",
       "alreadyAssigned": "El usuario ya es profesor de este curso.",
       "successMultiple": "Profesores asignados correctamente."
-    },
-    "staffList": {
-      "title": "Equipo docente",
-      "loading": "Cargando equipo docente...",
-      "errorTitle": "No se pudo cargar el equipo docente",
-      "empty": "Todavía no hay docentes asignados a este curso.",
-      "columns": {
-        "nombre": "Nombre",
-        "permiso": "Permiso",
-        "incorporado": "Incorporado"
-      },
-      "roles": {
-        "GESTOR": "Gestor",
-        "PROFESSOR": "Profesor con escritura",
-        "PROFESSOR_READ_ONLY": "Profesor de solo lectura"
-      },
-      "unknownUser": "Usuario …{{ id }}",
-      "you": "{{ name }} (tú)"
     },
     "csvPanel": {
       "title": "Importar padrón de estudiantes",
