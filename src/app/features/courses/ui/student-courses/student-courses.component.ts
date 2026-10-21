@@ -112,27 +112,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     } @else if (view() === 'list') {
       <div class="courses-rows" aria-live="polite">
         @for (course of visible(); track course.id) {
-          <app-student-course-card
-            [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
-            (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
-            (openRoadmap)="openRoadmap.emit($event)"
-          />
+          <app-student-course-card [course]="course" (opened)="opened.emit($event)" />
         }
       </div>
     } @else {
       <div class="courses-grid" aria-live="polite">
         @for (course of visible(); track course.id) {
-          <app-student-course-card
-            [course]="course"
-            [view]="view()"
-            [enterLabel]="enterLabel()"
-            (opened)="opened.emit($event)"
-            (chatOpened)="chatOpened.emit($event)"
-            (openRoadmap)="openRoadmap.emit($event)"
-          />
+          <app-student-course-card [course]="course" (opened)="opened.emit($event)" />
         }
       </div>
     }
@@ -205,11 +191,7 @@ export class StudentCoursesComponent {
   private readonly router = inject(Router);
 
   readonly courses = input.required<readonly StudentCourse[]>();
-  readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
-  readonly chatOpened = output<string>();
-  /** The student opens a course in Adventure Mode (the 3D roadmap). */
-  readonly openRoadmap = output<string>();
   readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');

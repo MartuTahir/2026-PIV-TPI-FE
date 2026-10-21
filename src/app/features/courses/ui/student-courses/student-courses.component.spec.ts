@@ -1,10 +1,8 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
@@ -46,16 +44,11 @@ describe('StudentCoursesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: ExternalGroupsService, useValue: quietGroups() },
-      ],
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentCoursesComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);
-    fixture.componentRef.setInput('enterLabel', 'Continuar cursada');
     fixture.detectChanges();
   });
 
@@ -116,9 +109,7 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element()
-      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="primary"]')!
-      .click();
+    element().querySelector<HTMLElement>('app-student-course-card a.course-link')!.click();
 
     expect(opened).toEqual(['c-1']);
   });
@@ -130,17 +121,6 @@ describe('StudentCoursesComponent', () => {
     fixture.componentInstance.onViewChange('3d');
 
     expect(navigateSpy).toHaveBeenCalledWith(['/harbor']);
-  });
-
-  it('re-emits the Adventure Mode cohort id', () => {
-    const roadmap: string[] = [];
-    fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-    element()
-      .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-      .click();
-
-    expect(roadmap).toEqual(['c-1']);
   });
 
   it('ignores unknown toolbar values', () => {
@@ -161,16 +141,3 @@ describe('StudentCoursesComponent', () => {
     expect(clicked).toBe(true);
   });
 });
-
-function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
-  const value = signal(undefined);
-  return {
-    watch: () =>
-      ({
-        value,
-        isLoading: (): boolean => false,
-        error: (): undefined => undefined,
-        reload: (): undefined => undefined,
-      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
-  };
-}
