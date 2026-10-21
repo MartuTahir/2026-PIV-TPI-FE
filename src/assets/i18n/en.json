@@ -6104,6 +6104,67 @@
         "saveTemplate": "Save template"
       }
     },
+    "reportExport": {
+      "title": "Export reports",
+      "description": "The file is generated on the server. We will let you know here when it is ready and you will be able to download it for 24 hours.",
+      "fields": {
+        "report": "Report",
+        "course": "Course",
+        "format": "Format"
+      },
+      "types": {
+        "cohortSummary": "Course summary",
+        "teacherPanel": "Teacher panel",
+        "studentsAtRisk": "Students at risk",
+        "dynamicMetrics": "Dynamic metrics",
+        "parametersAudit": "Parameters audit"
+      },
+      "platformOnlyHint": "This report covers the whole platform.",
+      "courseRequired": "The course is required for this report.",
+      "wholePlatform": "The whole platform",
+      "unnamedCourse": "Unnamed course",
+      "submit": {
+        "generate": "Generate {{ format }}",
+        "generating": "Generating…"
+      },
+      "ready": {
+        "title": "Your file is ready",
+        "availableUntil": "available until",
+        "download": "Download now",
+        "dismiss": "Dismiss notice",
+        "downloadLabel": "Download now {{ report }} · {{ course }} ({{ format }})"
+      },
+      "jobs": {
+        "label": "Exports of this session",
+        "availableUntil": "Available until",
+        "download": "Download",
+        "downloading": "Downloading…",
+        "downloadLabel": "Download {{ report }} · {{ course }} ({{ format }})"
+      },
+      "error": {
+        "title": "The export could not be completed"
+      },
+      "errors": {
+        "forbiddenCourse": "You do not have access to the reports of that course.",
+        "forbiddenReport": "You do not have permission to export this report.",
+        "notFound": "We could not find that export. Generate it again.",
+        "generic": "We could not complete the request. Try again in a few seconds.",
+        "stillRunning": "The export is still running. Generate it again in a few minutes.",
+        "expired": "The download link has expired. Generate the file again."
+      },
+      "failedDetail": "We could not generate the file. Try again in a few seconds.",
+      "toast": {
+        "ready": "Your {{ format }} is ready",
+        "failed": "The {{ format }} could not be generated"
+      },
+      "status": {
+        "pending": "Pending",
+        "processing": "Processing",
+        "completed": "Ready",
+        "failed": "Failed",
+        "expired": "Expired"
+      }
+    },
     "parameterEditor": {
       "removeAria": "Delete {{ name }}",
       "newOption": "the new option",

@@ -1,21 +1,33 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericIcon,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
+import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
+  isPlatformOnly,
   REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
   ReportExportFormat,
@@ -23,27 +35,27 @@ import {
   ReportExportRequest,
   ReportExportStatus,
   ReportExportType,
-  reportExportLabel,
   requiresCourse,
 } from '../../services/report-export.models';
 
-/** Badge tone of each export status. */
-type StatusTone = 'primary' | 'gold' | 'success' | 'danger' | 'neutral';
-
-/** Readable label and tone of each export status. */
-const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone }> = {
-  PENDING: { label: 'Pendiente', tone: 'primary' },
-  PROCESSING: { label: 'Procesando', tone: 'gold' },
-  COMPLETED: { label: 'Listo', tone: 'success' },
-  FAILED: { label: 'Falló', tone: 'danger' },
-  EXPIRED: { label: 'Vencido', tone: 'neutral' },
-};
+/**
+ * i18n key of the label and shared status family of each export status. The family decides the
+ * tone, appearance and icon of the badge (core/ui/status/status-tone.ts), never this feature.
+ */
+const STATUS_PRESENTATION: Record<ReportExportStatus, { labelKey: string; family: StatusFamily }> =
+  {
+    PENDING: { labelKey: 'admin.reportExport.status.pending', family: 'idle' },
+    PROCESSING: { labelKey: 'admin.reportExport.status.processing', family: 'running' },
+    COMPLETED: { labelKey: 'admin.reportExport.status.completed', family: 'done' },
+    FAILED: { labelKey: 'admin.reportExport.status.failed', family: 'failed' },
+    EXPIRED: { labelKey: 'admin.reportExport.status.expired', family: 'idle' },
+  };
 
 /**
  * Requests asynchronous exports of the reports (HU09, 09-T2) and lists the
- * ones asked for in this session with their state. It offers the format (#299;
- * only CSV until the backend generates PDF), shows a spinner while a request is
- * sent and a notice with the download link when an export becomes ready.
+ * ones asked for in this session with their state. It offers the available
+ * formats (CSV, PDF, XLSX), disables the button while a request is sent and shows a
+ * notice with the download link when an export becomes ready.
  * Presentational: the host page sends the requests and downloads the files.
  */
 @Component({
@@ -56,16 +68,19 @@ const STATUS_VIEW: Record<ReportExportStatus, { label: string; tone: StatusTone 
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericIcon,
     GenericRadioGroup,
     GenericSelect,
-    GenericSpinner,
     GenericTitle,
+    TPipe,
   ],
   templateUrl: './report-export-panel.component.html',
   styleUrl: './report-export-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportExportPanelComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Exports requested in this session, newest first. */
   readonly jobs = input<ReportExportJob[]>([]);
 
@@ -87,14 +102,16 @@ export class ReportExportPanelComponent {
   /** Emits when the admin closes the ready notice. */
   readonly readyDismissed = output<void>();
 
-  /** Formats offered; the ones the backend does not generate yet are disabled. */
+  /** Formats of the export panel. */
   readonly formats = REPORT_EXPORT_FORMATS;
 
   /** Report types as options of the select. */
-  readonly typeOptions: GenericSelectOption[] = REPORT_EXPORT_OPTIONS.map(option => ({
-    value: option.type,
-    label: option.label,
-  }));
+  readonly typeOptions = computed<GenericSelectOption[]>(() =>
+    REPORT_EXPORT_OPTIONS.map(option => ({
+      value: option.type,
+      label: this.text(option.labelKey),
+    })),
+  );
 
   /**
    * Formats the server generates, as options of the radio group. A format it cannot generate yet is
@@ -110,6 +127,12 @@ export class ReportExportPanelComponent {
   /** Emits the export the admin asked for. */
   readonly exportRequested = output<ReportExportRequest>();
 
+  /** Course picker of the form, to point focus at it when the course is missing. */
+  private readonly coursePicker = viewChild(CoursePickerComponent);
+
+  /** Submit button of the form: the stable place focus returns to when the ready notice closes. */
+  private readonly submitButton = viewChild<GenericButton>('submitButton');
+
   /** Emits the export the admin wants to download. */
   readonly downloadRequested = output<ReportExportJob>();
 
@@ -122,23 +145,26 @@ export class ReportExportPanelComponent {
   /** Id of the course picked in the form; empty for the whole platform. */
   readonly courseId = signal('');
 
-  /** Validation message of the course field. */
-  readonly courseError = signal<string | null>(null);
+  /** Whether the course field is flagged as missing; the template says why. */
+  readonly courseMissing = signal(false);
 
   /** Whether the selected report needs a course. */
   readonly courseRequired = computed(() => requiresCourse(this.selectedType()));
+
+  /** Whether the selected report is strictly platform-wide and never takes a course. */
+  readonly platformOnly = computed(() => isPlatformOnly(this.selectedType()));
 
   onTypeChange(value: string): void {
     const known = this.options.find(option => option.type === value);
     if (known) {
       this.selectedType.set(known.type);
-      this.courseError.set(null);
+      this.courseMissing.set(false);
     }
   }
 
   onCourseChange(value: string): void {
     this.courseId.set(value);
-    this.courseError.set(null);
+    this.courseMissing.set(false);
   }
 
   /**
@@ -148,8 +174,8 @@ export class ReportExportPanelComponent {
    */
   courseLabel(courseId: string | null): string {
     return courseId === null
-      ? 'Toda la plataforma'
-      : (this.courseNames().get(courseId) ?? 'Curso sin nombre');
+      ? this.text('admin.reportExport.wholePlatform')
+      : (this.courseNames().get(courseId) ?? this.text('admin.reportExport.unnamedCourse'));
   }
 
   onFormatChange(value: string | undefined): void {
@@ -166,9 +192,11 @@ export class ReportExportPanelComponent {
     if (this.submitting()) {
       return;
     }
-    const courseId = this.courseId().trim();
+    const courseId = this.platformOnly() ? '' : this.courseId().trim();
     if (this.courseRequired() && !courseId) {
-      this.courseError.set('El curso es obligatorio para este reporte.');
+      this.courseMissing.set(true);
+      // The error is shown under the picker: take the keyboard there instead of leaving it on the button.
+      this.coursePicker()?.focus();
       return;
     }
     this.exportRequested.emit({
@@ -189,15 +217,55 @@ export class ReportExportPanelComponent {
     }
   }
 
+  /**
+   * Downloads the export offered in the ready notice. The notice closes in response to the
+   * download, which would drop the focus on the page, so it goes to the submit button first.
+   *
+   * @param job the ready export
+   */
+  downloadReady(job: ReportExportJob): void {
+    this.download(job);
+    this.submitButton()?.focus();
+  }
+
+  /** Closes the ready notice and keeps the focus on the submit button, which stays in the page. */
+  dismissReady(): void {
+    this.readyDismissed.emit();
+    this.submitButton()?.focus();
+  }
+
+  /**
+   * Accessible name of the download button of an export: the visible "Download" says nothing when
+   * several rows have one, so the name adds the report, the course (never its id) and the format.
+   *
+   * @param job the export job
+   * @param key i18n key of the label; the notice uses its own so the name starts with its visible text
+   */
+  downloadLabel(job: ReportExportJob, key = 'admin.reportExport.jobs.downloadLabel'): string {
+    return this.text(key, {
+      report: this.reportLabel(job),
+      course: this.courseLabel(job.courseId),
+      format: job.format,
+    });
+  }
+
   reportLabel(job: ReportExportJob): string {
-    return reportExportLabel(job.exportType);
+    const option = REPORT_EXPORT_OPTIONS.find(candidate => candidate.type === job.exportType);
+    return option ? this.text(option.labelKey) : job.exportType;
   }
 
   statusLabel(job: ReportExportJob): string {
-    return STATUS_VIEW[job.status].label;
+    return this.text(STATUS_PRESENTATION[job.status].labelKey);
   }
 
-  statusTone(job: ReportExportJob): StatusTone {
-    return STATUS_VIEW[job.status].tone;
+  /** Tone, appearance and icon of the badge of a job, from the shared status map. */
+  badgeFor(job: ReportExportJob): StatusView {
+    return statusView(STATUS_PRESENTATION[job.status].family);
+  }
+
+  // Reads the active language first, so a view that calls this refreshes when it changes.
+  private text(key: string, params?: I18nParams): string {
+    this.i18n.lang();
+    return this.i18n.t(key, params);
   }
 }

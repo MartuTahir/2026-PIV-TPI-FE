@@ -38,8 +38,14 @@
 }
 
 .job-info {
+  position: relative;
   display: grid;
   gap: 0.125rem;
+}
+
+/* Empty live region of a job: out of the flow so it adds no gap until a message fills it. */
+.job-note:empty {
+  position: absolute;
 }
 
 .job-name {
@@ -60,7 +66,7 @@
   gap: 0.5rem;
 }
 
-.ready-notice {
+.ready-notice:not(:empty) {
   margin-bottom: 1rem;
 }
 
@@ -73,14 +79,4 @@
 .format-field {
   display: grid;
   gap: 0.25rem;
-}
-
-.format-hint {
-  color: var(--tpi-text-secondary);
-}
-
-.submit-content {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
 }
