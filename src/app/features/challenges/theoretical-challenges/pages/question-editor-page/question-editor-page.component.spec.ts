@@ -1215,7 +1215,7 @@ describe('QuestionEditorPageComponent', () => {
     it('lets the professor leave an untouched question without asking', () => {
       const page = render('7');
 
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
       expect(dialog()).toBeNull();
     });
 
@@ -1223,7 +1223,7 @@ describe('QuestionEditorPageComponent', () => {
       const page = render('7');
       typeInto(query('generic-textarea textarea'), 'A changed statement');
 
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(false);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(false);
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain('¿Salir sin guardar los cambios?');
@@ -1262,7 +1262,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(navigateSpy).toHaveBeenCalled();
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
 
     it('does not ask after a saved edit, which becomes the new starting point', () => {
@@ -1275,7 +1275,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(page.hasUnsavedChanges()).toBe(false);
-      expect(page.canLeave('/challenges/theoretical/bank')).toBe(true);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
     });
   });
 

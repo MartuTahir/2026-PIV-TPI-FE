@@ -126,7 +126,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** HU111: the course whose bank the question belongs to; the editor goes back there. */
   private readonly cohortId = routeCohortId();
 
-  /** The bank to go back to: the course tab, or the standalone bank outside a course. */
+  /** The bank to go back to: the tab of the course. */
   readonly bankLink = computed(() => bankUrl(this.cohortId()));
 
   // State signals

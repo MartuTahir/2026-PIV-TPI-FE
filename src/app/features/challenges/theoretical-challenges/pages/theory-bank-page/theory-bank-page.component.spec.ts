@@ -453,7 +453,7 @@ describe('TheoryBankPageComponent', () => {
     );
   });
 
-  it('HU111 - outside a course it lists the whole bank and offers no way to create', () => {
+  it('HU111 - the bank is always that of a course: before the course is read it creates nothing', () => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
     const router = TestBed.inject(Router);
     const navigateSpy = vi
@@ -461,21 +461,20 @@ describe('TheoryBankPageComponent', () => {
       .mockImplementation(() => Promise.resolve(true));
     const page = render();
 
-    expect(useCourse).toHaveBeenCalledWith(undefined);
     expect(pageText()).not.toContain('Nueva pregunta');
-    expect(pageText()).toContain('Las preguntas se crean desde el banco de cada curso.');
-    expect(page.newQuestionLink()).toEqual([]);
-    // Duplicating creates a question, which only the bank of a course does.
-    expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBe(true);
+    expect(page.newQuestionLink()).toEqual(['/courses']);
 
     page.onRowAction({ id: 'duplicate', item: question(42) });
     expect(navigateSpy).not.toHaveBeenCalledWith(
       expect.arrayContaining(['new']),
       expect.anything(),
     );
+  });
 
-    page.onRowAction({ id: 'edit', item: question(42) });
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', '42', 'edit']);
+  it('offers to duplicate every question of the course bank', () => {
+    const page = render();
+
+    expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBeFalsy();
   });
 
   it('keeps the header to the title, the count and the actions', () => {

@@ -60,7 +60,12 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { editQuestionUrl, newQuestionUrl, routeCohortId } from '../../data-access/course-bank';
+import {
+  bankUrl,
+  editQuestionUrl,
+  newQuestionUrl,
+  routeCohortId,
+} from '../../data-access/course-bank';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import {
@@ -197,7 +202,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           >
             {{ 'theoryBankUi.categories.manage' | t }}
           </generic-button>
-          <!-- HU111: questions are created only in the bank of a course. -->
+          <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
             @if (generatorEnabled) {
               <a
@@ -212,8 +217,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             <a genericButton variant="primary" [routerLink]="newQuestionLink()">
               {{ 'theoryBankUi.newQuestion' | t }}
             </a>
-          } @else {
-            <p class="bank-course-hint">{{ 'theoryBankUi.createInCourse' | t }}</p>
           }
         </div>
       </header>
@@ -425,16 +428,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           <generic-button variant="secondary" (click)="openCategories(item)">
             {{ 'theoryBankUi.categories.rowAction' | t }}
           </generic-button>
-          @if (cohortId()) {
-            <a
-              genericButton
-              variant="secondary"
-              [routerLink]="newQuestionLink()"
-              [queryParams]="{ from: item.itemId }"
-            >
-              {{ 'theoryBankUi.actions.duplicate' | t }}
-            </a>
-          }
+          <a
+            genericButton
+            variant="secondary"
+            [routerLink]="newQuestionLink()"
+            [queryParams]="{ from: item.itemId }"
+          >
+            {{ 'theoryBankUi.actions.duplicate' | t }}
+          </a>
           <a genericButton variant="primary" [routerLink]="editLink(item)">
             {{ 'theoryBankUi.actions.edit' | t }}
           </a>
@@ -690,12 +691,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         justify-content: flex-end;
         gap: var(--space-2);
       }
-
-      .bank-course-hint {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -710,7 +705,7 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU85: the generator button shows only when the generator is enabled, like its route. */
   protected readonly generatorEnabled = GENERATOR_ENABLED;
 
-  /** HU111: the course whose bank this is, or undefined for the whole bank outside a course. */
+  /** HU111: the course whose bank this is, read from the route (undefined only before it is read). */
   protected readonly cohortId = routeCohortId();
 
   /**
@@ -945,23 +940,23 @@ export class TheoryBankPageComponent implements OnInit {
   /** The list, where the focus goes after moving to another page. */
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
-  /** The menu of each row; duplicating creates a question, which only a course bank does. */
+  /** The menu of each row, the same in the table and in the cards. */
   readonly rowActions = computed((): GenericTableAction[] => {
     this.i18n.lang();
     const label = (key: string): string => this.i18n.t(`theoryBankUi.actions.${key}`);
     return [
       { id: ROW_ACTIONS.view, label: label('view') },
       { id: ROW_ACTIONS.edit, label: label('edit') },
-      { id: ROW_ACTIONS.duplicate, label: label('duplicate'), hidden: !this.cohortId() },
+      { id: ROW_ACTIONS.duplicate, label: label('duplicate') },
       { id: ROW_ACTIONS.categories, label: this.i18n.t('theoryBankUi.categories.rowAction') },
       { id: ROW_ACTIONS.discard, label: label('discard'), danger: true },
     ];
   });
 
-  /** Where a new question is created, inside the course; empty outside one. */
+  /** Where a new question is created, inside the course; the list of courses before it is read. */
   readonly newQuestionLink = computed(() => {
     const cohortId = this.cohortId();
-    return cohortId ? newQuestionUrl(cohortId) : [];
+    return cohortId ? newQuestionUrl(cohortId) : bankUrl(undefined);
   });
 
   /** One placeholder row per question of a page while the first page loads. */
