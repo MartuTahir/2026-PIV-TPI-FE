@@ -16,7 +16,7 @@ export interface PasswordAssessment {
 const SCORE_THRESHOLDS = [28, 42, 56, 70];
 /** At or below this score the meter explains why. */
 const MAX_WARNED_SCORE = 1;
-/** Longer passwords are analysed up to here; the rest is priced as plain characters. */
+/** Longer passwords are analysed up to here; the rest is priced by `tailBits`. */
 const MAX_ANALYSED_CHARS = 64;
 const MIN_RUN = 4;
 const MIN_WORD = 3;
@@ -269,6 +269,24 @@ function search(original: string, context: Context, allowBlocks: boolean): Searc
   return { bits: best[length], matches };
 }
 
+/**
+ * Bits of what goes past `MAX_ANALYSED_CHARS`. Plain characters, unless the tail keeps repeating
+ * what came before it (the same block, of any length up to the analysed part): then only the
+ * characters that break the repetition count, so a long repeated password is not "very strong".
+ */
+function tailBits(password: string, bruteBits: number): number {
+  const from = Math.min(password.length, MAX_ANALYSED_CHARS);
+  let best = (password.length - from) * bruteBits;
+  for (let period = 1; period <= from && best > 0; period++) {
+    let broken = 0;
+    for (let i = from; i < password.length; i++) {
+      if (password[i] !== password[i - period]) broken++;
+    }
+    best = Math.min(best, broken * bruteBits + Math.log2(period) + 1);
+  }
+  return best;
+}
+
 function dominantReason(matches: readonly Match[]): WeaknessKind | null {
   let reason: WeaknessKind | null = null;
   let covered = 0;
@@ -298,14 +316,14 @@ export function assessPassword(
 ): PasswordAssessment {
   if (password.length === 0) return { score: 0, bits: 0, reason: null };
 
-  const analysed = password.slice(0, MAX_ANALYSED_CHARS);
   const bruteBits = Math.log2(alphabetSize(password));
+  const analysed = password.slice(0, MAX_ANALYSED_CHARS);
   const { bits: analysedBits, matches } = search(
     analysed,
     { bruteBits, personal: personalWords(userInputs) },
     true,
   );
-  const bits = analysedBits + (password.length - analysed.length) * bruteBits;
+  const bits = analysedBits + tailBits(password, bruteBits);
 
   const score = SCORE_THRESHOLDS.filter(threshold => bits >= threshold).length as 0 | 1 | 2 | 3 | 4;
   return { score, bits, reason: score <= MAX_WARNED_SCORE ? dominantReason(matches) : null };

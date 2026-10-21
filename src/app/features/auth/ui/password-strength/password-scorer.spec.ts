@@ -77,8 +77,19 @@ describe('assessPassword', () => {
       expect(assessPassword('Contraseña1').reason).toBe('common');
     });
 
+    it('still sees a repetition that runs past the analysed length', () => {
+      for (const unit of ['Password1', 'Qwerty123']) {
+        for (const times of [8, 10, 22]) {
+          const result = assessPassword(unit.repeat(times));
+          expect(result.score, `${unit} x${times}`).toBeLessThanOrEqual(1);
+          expect(result.reason, `${unit} x${times}`).not.toBeNull();
+        }
+      }
+    });
+
     it('analyses a very long password without losing the rest', () => {
-      const long = 'Zq9!kP2x7LmN'.repeat(1).concat('vB4#nT8$wR6%yU3&'.repeat(6));
+      const long =
+        'Zq9!kP2x7LmNvB4#nT8$wR6%yU3&hJ5^cF1*dG0(eS7)aM2+bX9=iO4~lQ6_rW8-tY3;uE5:pA1,oI7.zK2/';
       expect(assessPassword(long).score).toBe(4);
       expect(assessPassword(long).bits).toBeGreaterThan(assessPassword(long.slice(0, 40)).bits);
     });
