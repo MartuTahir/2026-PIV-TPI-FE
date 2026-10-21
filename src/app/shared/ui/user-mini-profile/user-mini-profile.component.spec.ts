@@ -186,6 +186,24 @@ describe('UserMiniProfileComponent', () => {
       expect(links().map(link => link.getAttribute('href'))).toEqual(['https://github.com/anat']);
     });
 
+    it('draws an address once when the service sends it twice', async () => {
+      await open();
+      service.response.next({
+        ...CARD,
+        socialLinks: [
+          'https://www.linkedin.com/in/ana-torres',
+          'https://github.com/anat',
+          'https://www.linkedin.com/in/ana-torres',
+        ],
+      });
+      fixture.detectChanges();
+
+      expect(links().map(link => link.getAttribute('href'))).toEqual([
+        'https://www.linkedin.com/in/ana-torres',
+        'https://github.com/anat',
+      ]);
+    });
+
     describe('local time', () => {
       const CORDOBA: MiniProfile = { ...CARD, timeZone: 'America/Argentina/Cordoba' };
 

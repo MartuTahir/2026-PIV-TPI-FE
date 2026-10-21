@@ -110,11 +110,15 @@ export class UserMiniProfileComponent {
     return text === undefined || text === '' ? null : text;
   });
 
-  /** The saved addresses that are real http(s) links, each with its network. */
+  /**
+   * The saved addresses that are real http(s) links, each with its network. The service lets a
+   * profile address repeat as the website, so the same address can arrive twice: it is drawn once.
+   */
   protected readonly socialLinks = computed(() =>
     (this.profile()?.socialLinks ?? [])
       .map(describeSocialLink)
-      .filter((link): link is SocialLinkView => link !== null),
+      .filter((link): link is SocialLinkView => link !== null)
+      .filter((link, index, all) => all.findIndex(other => other.href === link.href) === index),
   );
 
   constructor() {
