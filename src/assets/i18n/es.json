@@ -16651,6 +16651,70 @@
       "counts": "Pruebas: {{ n }} · Métodos: {{ m }} de 500",
       "validateNeeds100": "Las pruebas deben sumar exactamente 100 puntos para poder validar."
     },
+    "dryRun": {
+      "sectionTitle": "3. Probar y publicar",
+      "start": "Probar con la solución modelo",
+      "starting": "Probando…",
+      "disabled": {
+        "noProfile": "Elegí un perfil de ejecución para probar.",
+        "yamlInvalid": "Corregí el archivo grading.yml para probar.",
+        "noCards": "Agregá al menos una prueba para probar.",
+        "cardErrors": "Corregí los errores de las pruebas para probar.",
+        "sandboxInvalid": "Corregí los errores que marcó la validación del Sandbox para probar.",
+        "noTarget": "Falta la solución modelo del desafío."
+      },
+      "status": {
+        "submitting": "Enviando la prueba…",
+        "queued": "En cola",
+        "running": "Corriendo",
+        "completed": "{{ earned }} de {{ max }} puntos",
+        "completedNoScore": "La prueba terminó sin puntaje",
+        "compilationFailed": "La solución modelo no compila",
+        "timeout": "La solución modelo superó el tiempo máximo",
+        "memoryLimit": "La solución modelo superó la memoria máxima",
+        "internalError": "No se pudo ejecutar la prueba por un problema de la plataforma, no de tu configuración. Probá de nuevo."
+      },
+      "stale": "Este resultado es de una configuración anterior. Probá de nuevo para actualizarlo.",
+      "timedOut": {
+        "title": "La prueba sigue en curso",
+        "description": "Todavía no terminó. Podés seguir esperando el resultado.",
+        "resume": "Seguir esperando"
+      },
+      "error": {
+        "validation": "El Sandbox no aceptó la configuración",
+        "validationBody": {
+          "gradingConfig": "Revisá el archivo grading.yml y volvé a probar.",
+          "target": "Revisá la solución modelo del desafío y volvé a probar.",
+          "generic": "Revisá la configuración y volvé a probar."
+        },
+        "permission": "No tenés permiso para probar la corrección",
+        "rateLimited": "Hiciste demasiadas pruebas seguidas",
+        "rateLimitedBody": "Esperá un momento y volvé a intentar.",
+        "rateLimitedWait": "Podés volver a probar en {{ seconds }} s.",
+        "unavailable": "No pudimos enviar la prueba. Probá de nuevo.",
+        "poll": "No pudimos consultar el estado",
+        "pollBody": "La prueba puede seguir corriendo. Reintentá para ver el resultado.",
+        "pollRetry": "Reintentar"
+      },
+      "suitesTitle": "Resultado por prueba",
+      "suite": {
+        "points": "{{ earned }} de {{ max }} pts",
+        "tests": "{{ passed }} de {{ total }} tests",
+        "noTests": "Sin tests para mostrar",
+        "status": {
+          "COMPLETED": "Completada",
+          "TIMEOUT": "Tiempo agotado",
+          "OOM": "Sin memoria",
+          "ERROR": "Con error"
+        }
+      },
+      "test": {
+        "PASSED": "Pasó",
+        "FAILED": "Falló",
+        "ERROR": "Con error",
+        "SKIPPED": "Omitido"
+      }
+    },
     "testTree": {
       "classLabel": "Clase de prueba",
       "classPlaceholder": "Elegí una clase",

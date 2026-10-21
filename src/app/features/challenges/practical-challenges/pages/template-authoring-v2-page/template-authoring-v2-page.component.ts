@@ -1251,6 +1251,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.rubricTab()?.saveChanges();
       return;
     }
+    // Save stays focusable while blocked (aria-disabled), so an invalid configuration stops here.
+    if (this.gradingBlocksSave()) return;
     this.save();
   }
 

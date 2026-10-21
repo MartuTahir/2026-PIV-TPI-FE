@@ -47,6 +47,7 @@ import {
 } from '../../data-access/validation/grading-validation.models';
 import { serverErrorsText } from '../../data-access/validation/server-error-text';
 import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/execution-limits-form.component';
+import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
@@ -67,6 +68,7 @@ import { TestCardsSectionComponent } from '../test-cards-section/test-cards-sect
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
+    DryRunSectionComponent,
     ExecutionLimitsFormComponent,
     OverlayFocusDirective,
     TestCardsSectionComponent,
@@ -139,6 +141,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       untracked(() => {
         this.patchError.set(false);
         this.store.reset();
+        this.store.setChallengeId(currentId);
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();

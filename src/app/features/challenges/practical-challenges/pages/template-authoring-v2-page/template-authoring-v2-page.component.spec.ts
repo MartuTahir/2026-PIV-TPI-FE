@@ -44,6 +44,7 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { DryRunSectionComponent } from '../../auto-grading/pages/dry-run-section/dry-run-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
@@ -56,6 +57,12 @@ import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.c
 /** Stands in for the auto-grading tests section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
+
+/** Stands in for the dry-run section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-dry-run-section', template: '' })
+class DryRunSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
@@ -149,6 +156,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
+    setChallengeId: vi.fn(),
     gradingYamlChanged: vi.fn(),
     validation: signal(initialGradingValidationState),
     clearServerErrors: vi.fn(),
@@ -312,8 +320,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent] },
+      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
     });
   });
 
@@ -1772,6 +1780,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(executionPanel.querySelector('generic-callout')).not.toBeNull();
     expect(executionPanel.querySelector('app-auto-grading-page')).toBeNull();
     expect(fixture.componentInstance.draftFiles()).toEqual(initialFiles);
+  });
+
+  it('keeps Save focusable but does not save while the grading configuration is invalid', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([
+      { path: 'Main.java', content: 'class Main {}' },
+      { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+    ]);
+    autoGradingCanSaveSignal.set(false);
+    autoGradingSaveReasonSignal.set(
+      'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
+    );
+    try {
+      fixture.componentInstance.editContent('class Main { int x; }');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+
+      expect(save.disabled).toBe(false);
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+        'Sumá 10 puntos',
+      );
+
+      save.click();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    } finally {
+      autoGradingCanSaveSignal.set(true);
+      autoGradingSaveReasonSignal.set(null);
+    }
   });
 
   it('editing profile and limits through the execution tab patches tests/grading.yml without losing suites or other yaml contents', () => {

@@ -1,6 +1,7 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -8,6 +9,7 @@ import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
+import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   compileGradingYaml,
@@ -24,6 +26,12 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 /** Stands in for the test cards section, which has its own spec and needs the real store. */
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
+  readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+}
+
+/** Stands in for the dry-run section, which has its own spec and needs the real store. */
+@Component({ selector: 'app-dry-run-section', template: '' })
+class DryRunSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
@@ -64,6 +72,7 @@ describe('AutoGradingPageComponent', () => {
   const setTimeoutSecMock = vi.fn();
   const setMemoryMbMock = vi.fn();
   const resetMock = vi.fn();
+  const setChallengeIdMock = vi.fn();
   const gradingYamlChangedMock = vi.fn();
   const clearServerErrorsMock = vi.fn();
 
@@ -85,6 +94,7 @@ describe('AutoGradingPageComponent', () => {
     setTimeoutSec: setTimeoutSecMock,
     setMemoryMb: setMemoryMbMock,
     reset: resetMock,
+    setChallengeId: setChallengeIdMock,
     gradingYamlChanged: gradingYamlChangedMock,
     validation: validationSignal,
     clearServerErrors: clearServerErrorsMock,
@@ -125,8 +135,8 @@ describe('AutoGradingPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(AutoGradingPageComponent, {
-      remove: { imports: [TestCardsSectionComponent] },
-      add: { imports: [TestCardsSectionStubComponent] },
+      remove: { imports: [TestCardsSectionComponent, DryRunSectionComponent] },
+      add: { imports: [TestCardsSectionStubComponent, DryRunSectionStubComponent] },
     });
 
     fixture = TestBed.createComponent(AutoGradingPageComponent);
@@ -283,6 +293,16 @@ describe('AutoGradingPageComponent', () => {
       expect(loadProfilesMock).toHaveBeenCalledTimes(1);
       expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
         loadProfilesMock.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('tells the store which challenge it edits right after the reset', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-a');
+      fixture.detectChanges();
+
+      expect(setChallengeIdMock).toHaveBeenCalledWith('challenge-a');
+      expect(resetMock.mock.invocationCallOrder[0]).toBeLessThan(
+        setChallengeIdMock.mock.invocationCallOrder[0],
       );
     });
 
@@ -825,5 +845,20 @@ suites: []
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
     expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+  });
+
+  it('gives the dry-run section the template files, to validate the classes of the cards', () => {
+    const files: WorkspaceFileDto[] = [
+      { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
+    ];
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('testFiles', files);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof DryRunSectionStubComponent,
+    );
+    expect((section.componentInstance as DryRunSectionStubComponent).testFiles()).toEqual(files);
   });
 });

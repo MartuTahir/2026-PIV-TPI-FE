@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injector, ResourceStatus, computed, signal, untracked } from '@angular/core';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,8 @@ import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-conv
 import { GradingProfilesWire, SANDBOX_API_PATH } from './auto-grading.models';
 import { FORM_CANONICAL_V1_YAML } from './compile/form-canonical-v1.golden';
 import { AutoGradingStore, gradingProfilesEndpoint, validOptions } from './auto-grading.store';
+import { DryRunService } from './dry-run/dry-run.service';
+import { DRY_RUN_TARGET } from './dry-run/dry-run-target.token';
 
 class FakeHttpGenericService {
   lastEndpoint?: string;
@@ -199,7 +201,11 @@ describe('AutoGradingStore (without TestBed)', () => {
   beforeEach(() => {
     fakeHttp = new FakeHttpGenericService();
     const injector = Injector.create({
-      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: fakeHttp }],
+      providers: [
+        AutoGradingStore,
+        DryRunService,
+        { provide: HttpGenericService, useValue: fakeHttp },
+      ],
     });
     store = injector.get(AutoGradingStore);
   });
@@ -813,6 +819,87 @@ limits:
     expect(store.cards()).toEqual([]);
     expect(store.suitesUnsupported()).toBe(false);
   });
+
+  describe('dry run wiring', () => {
+    const TARGET = {
+      source: { repo: 'org/solution', sha: 'a'.repeat(40) },
+      tests: { repo: 'org/tests', sha: 'b'.repeat(40), path: 'tests' },
+    };
+
+    function storeWithATarget(
+      post: ReturnType<typeof vi.fn>,
+    ): InstanceType<typeof AutoGradingStore> {
+      const http = Object.assign(new FakeHttpGenericService(), { post });
+      http.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      return Injector.create({
+        providers: [
+          AutoGradingStore,
+          DryRunService,
+          { provide: HttpGenericService, useValue: http },
+          { provide: DRY_RUN_TARGET, useValue: () => TARGET },
+        ],
+      }).get(AutoGradingStore);
+    }
+
+    it('startsFromTheFormAndResetCancelsIt', async () => {
+      const post = vi
+        .fn()
+        .mockReturnValue(of({ dry_run_id: 'run-1', status: 'QUEUED', config_sha256: 'hash' }));
+      const wired = storeWithATarget(post);
+      wired.loadProfiles();
+      wired.setChallengeId('challenge-1');
+      expect(wired.dryRunDisabledReason()).toBe('noCards');
+
+      wired.addCard('methods', 'Prueba 1');
+      wired.setPoints([100]);
+      expect(wired.canStartDryRun()).toBe(true);
+
+      wired.start();
+      await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      expect(wired.dryRun().phase).toBe('polling');
+
+      wired.reset();
+      expect(wired.dryRun().phase).toBe('idle');
+      expect(wired.dryRun().dryRunId).toBeNull();
+      expect(wired.dryRunDisabledReason()).toBe('noProfile');
+    });
+
+    it('doesNotStartWithoutAChallengeId', () => {
+      const wired = storeWithATarget(vi.fn());
+      wired.loadProfiles();
+      wired.addCard('methods', 'Prueba 1');
+      wired.setPoints([100]);
+
+      expect(wired.dryRunDisabledReason()).toBe('noTarget');
+    });
+
+    it('doesNotStartWhileTheSandboxRejectsTheConfig', () => {
+      const pointsSum = {
+        errors: [
+          {
+            field: 'suites',
+            code: 'VALIDATION_INVALID_VALUE',
+            params: { rule: 'POINTS_SUM', expected: 100, actual: 90 },
+          },
+        ],
+      };
+      const post = vi.fn((endpoint: string) =>
+        endpoint.endsWith('/grading/config/validate')
+          ? throwError(() => new HttpErrorResponse({ status: 422, error: pointsSum }))
+          : of({ dry_run_id: 'run-1', status: 'QUEUED', config_sha256: 'hash' }),
+      );
+      const wired = storeWithATarget(post);
+      wired.loadProfiles();
+      wired.setChallengeId('challenge-1');
+      wired.applyGradingYaml(ONE_SUITE_YAML);
+      expect(wired.canStartDryRun()).toBe(true);
+
+      wired.validateGradingYaml();
+
+      expect(wired.validation().status).toBe('invalid');
+      expect(wired.dryRunDisabledReason()).toBe('sandboxInvalid');
+    });
+  });
 });
 
 describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
@@ -824,7 +911,11 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
     fakeHttp = new FakeHttpGenericService();
     fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
     const injector = Injector.create({
-      providers: [AutoGradingStore, { provide: HttpGenericService, useValue: fakeHttp }],
+      providers: [
+        AutoGradingStore,
+        DryRunService,
+        { provide: HttpGenericService, useValue: fakeHttp },
+      ],
     });
     store = injector.get(AutoGradingStore);
     store.loadProfiles();

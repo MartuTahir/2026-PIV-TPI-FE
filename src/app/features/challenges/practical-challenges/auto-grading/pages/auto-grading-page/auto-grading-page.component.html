@@ -128,6 +128,7 @@
         </generic-drawer>
         @if (javaTestSelectors()) {
           <app-test-cards-section [testFiles]="testFiles()" />
+          <app-dry-run-section [testFiles]="testFiles()" />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
