@@ -49,6 +49,36 @@ describe('profile time zones', () => {
       );
     });
 
+    it('names the zones that were added after the first list, in both languages', () => {
+      expect(timeZoneLabel('America/Guayaquil', spanishI18n(), JULY)).toBe(
+        'GMT-05:00 · Ecuador (Guayaquil)',
+      );
+      expect(timeZoneLabel('America/Costa_Rica', spanishI18n(), JULY)).toBe(
+        'GMT-06:00 · Costa Rica',
+      );
+      expect(timeZoneLabel('America/Caracas', englishI18n(), JULY)).toBe(
+        'GMT-04:00 · Venezuela (Caracas)',
+      );
+      expect(timeZoneLabel('America/New_York', spanishI18n(), JULY)).toBe(
+        'GMT-04:00 · EE. UU. (este)',
+      );
+      expect(timeZoneLabel('America/Los_Angeles', englishI18n(), JULY)).toBe(
+        'GMT-07:00 · United States (West)',
+      );
+    });
+
+    it('tells the Canary Islands apart from mainland Spain, one hour behind', () => {
+      expect(timeZoneLabel('Atlantic/Canary', spanishI18n(), JANUARY)).toBe(
+        'GMT+00:00 · España (Canarias)',
+      );
+      expect(timeZoneLabel('Atlantic/Canary', englishI18n(), JULY)).toBe(
+        'GMT+01:00 · Spain (Canary Islands)',
+      );
+      expect(timeZoneLabel('Europe/Madrid', spanishI18n(), JANUARY)).toBe(
+        'GMT+01:00 · España (Madrid)',
+      );
+    });
+
     it('shows the id of a zone that is not offered, so a saved value never turns blank', () => {
       expect(timeZoneLabel('America/Argentina/Salta', spanishI18n(), JULY)).toBe(
         'GMT-03:00 · America/Argentina/Salta',
@@ -65,7 +95,7 @@ describe('profile time zones', () => {
       const options = timeZoneOptions(null, spanishI18n());
 
       expect(options.map(option => option.value)).toEqual([...PROFILE_TIME_ZONES]);
-      expect(options.length).toBe(10);
+      expect(options.length).toBe(16);
       expect(options[0]?.label).toMatch(/^GMT-03:00 · Argentina$/);
     });
 
@@ -79,13 +109,13 @@ describe('profile time zones', () => {
       const options = timeZoneOptions('America/Lima', spanishI18n());
 
       expect(options.filter(option => option.value === 'America/Lima').length).toBe(1);
-      expect(options.length).toBe(10);
+      expect(options.length).toBe(PROFILE_TIME_ZONES.length);
     });
 
     it('keeps a stored zone that is not offered, last, so it never shows blank', () => {
       const options = timeZoneOptions('America/Argentina/Salta', spanishI18n());
 
-      expect(options.length).toBe(11);
+      expect(options.length).toBe(PROFILE_TIME_ZONES.length + 1);
       expect(options.at(-1)?.value).toBe('America/Argentina/Salta');
     });
   });

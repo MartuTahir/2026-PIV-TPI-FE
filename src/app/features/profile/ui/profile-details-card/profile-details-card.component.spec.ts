@@ -225,7 +225,7 @@ describe('ProfileDetailsCardComponent', () => {
       // The first entry is the empty "Elegí una zona horaria" placeholder.
       expect(all[0]).toBe('Elegí una zona horaria');
       const labels = all.slice(1);
-      expect(labels.length).toBe(10);
+      expect(labels.length).toBe(16);
       expect(labels[0]).toMatch(/^GMT-03:00 · Argentina$/);
       // Chile changes its offset with daylight saving time, so only the shape is fixed.
       expect(labels.some(label => /^GMT-0[34]:00 · Chile \(Santiago\)$/.test(label))).toBe(true);

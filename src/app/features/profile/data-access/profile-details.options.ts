@@ -264,7 +264,9 @@ export function countryOptions(): GenericSelectOption[] {
 }
 
 /**
- * Time zones the profile offers: the ones the platform's cohorts live in, from west to east.
+ * Time zones the profile offers: the countries the platform's cohorts live in and the ones its
+ * users move to, South America first. One entry per country, plus the United States coasts and
+ * the Canary Islands, which keep a different time from the rest of their country.
  * users-service accepts any IANA id, so a zone saved before this list existed still shows.
  */
 export const PROFILE_TIME_ZONES: readonly string[] = [
@@ -274,9 +276,15 @@ export const PROFILE_TIME_ZONES: readonly string[] = [
   'America/Santiago',
   'America/Asuncion',
   'America/La_Paz',
+  'America/Caracas',
   'America/Lima',
   'America/Bogota',
+  'America/Guayaquil',
+  'America/Costa_Rica',
   'America/Mexico_City',
+  'America/New_York',
+  'America/Los_Angeles',
+  'Atlantic/Canary',
   'Europe/Madrid',
 ];
 
@@ -288,9 +296,15 @@ const TIME_ZONE_NAME_KEYS: Readonly<Record<string, string>> = {
   'America/Santiago': 'chile',
   'America/Asuncion': 'paraguay',
   'America/La_Paz': 'bolivia',
+  'America/Caracas': 'venezuela',
   'America/Lima': 'peru',
   'America/Bogota': 'colombia',
+  'America/Guayaquil': 'ecuador',
+  'America/Costa_Rica': 'costaRica',
   'America/Mexico_City': 'mexico',
+  'America/New_York': 'usEast',
+  'America/Los_Angeles': 'usWest',
+  'Atlantic/Canary': 'canaryIslands',
   'Europe/Madrid': 'spain',
 };
 
