@@ -34,9 +34,6 @@
   "src/app/features/admin/slices/15-report-builder/ui/report-config-form/report-config-form.component.html": {
     "input": 2
   },
-  "src/app/features/admin/slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component.ts": {
-    "input": 2
-  },
   "src/app/features/admin/ui/otp-input/otp-input.html": {
     "input": 1
   },

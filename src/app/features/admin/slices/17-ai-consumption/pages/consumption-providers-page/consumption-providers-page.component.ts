@@ -336,7 +336,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [attr.aria-label]="
+                      [ariaLabel]="
                         'admin.aiConsumption.providers.actions.setFundsAria'
                           | t: { provider: item.displayName }
                       "
