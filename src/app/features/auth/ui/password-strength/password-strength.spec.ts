@@ -38,10 +38,10 @@ describe('PasswordStrength', () => {
     expect(warning()).toBeUndefined();
   });
 
-  it('rates Juan123456789 as weak and warns about the sequence', async () => {
+  it('rates Juan123456789 as very weak and warns about the sequence', async () => {
     await typePassword('Juan123456789');
-    expect(label()).toBe('auth.passwordStrength.weak');
-    expect(root().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('1');
+    expect(label()).toBe('auth.passwordStrength.veryWeak');
+    expect(root().querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
     expect(warning()).toContain('auth.passwordStrength.predictable.sequence');
     expect(warning()).toContain('auth.passwordStrength.predictable.keepAnyway');
   });
@@ -51,6 +51,16 @@ describe('PasswordStrength', () => {
     expect(warning()).toContain('auth.passwordStrength.predictable.repeat');
     await typePassword('Qwertyuiop12');
     expect(warning()).toContain('auth.passwordStrength.predictable.keyboard');
+  });
+
+  it("warns about common words, repeated chunks and the user's own details", async () => {
+    await typePassword('Password123456');
+    expect(warning()).toContain('auth.passwordStrength.predictable.common');
+    await typePassword('Hunter2Hunter2');
+    expect(warning()).toContain('auth.passwordStrength.predictable.block');
+    fixture.componentRef.setInput('userInputs', ['Tomas', 'Garcia']);
+    await typePassword('Tomas.Garcia2003');
+    expect(warning()).toContain('auth.passwordStrength.predictable.personal');
   });
 
   it('removes the warning once the password stops being predictable', async () => {
