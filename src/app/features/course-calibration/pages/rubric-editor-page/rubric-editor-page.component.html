@@ -1,6 +1,6 @@
 <section class="page" aria-labelledby="rubric-editor-title">
   <header class="header">
-    <generic-back-link [href]="backHref()" [label]="'courses.calibration.rubricEditor.back' | t" />
+    <app-back-link [to]="backTree()" [label]="'courses.calibration.rubricEditor.back' | t" />
     <div class="title-row">
       <h2 id="rubric-editor-title">{{ 'courses.calibration.rubricEditor.title' | t }}</h2>
       @if (rubric.value(); as version) {
@@ -57,89 +57,18 @@
 
     <div class="dimensions">
       @for (dimension of dimensions(); track dimension.key) {
-        <generic-disclosure
-          [title]="labelOf(dimension)"
+        <app-rubric-dimension-fields
+          [dimension]="dimension"
+          [heading]="labelOf(dimension)"
           [summary]="summaryOf(dimension)"
+          [editable]="editable()"
+          [errors]="errors()"
           [open]="isOpen(dimension.key)"
           (openChange)="setOpen(dimension.key, $event)"
-        >
-          <div class="dimension">
-            <div class="field" [attr.data-field]="dimension.key + '.criterion'">
-              <generic-textarea
-                [label]="'courses.calibration.rubricEditor.criterion' | t"
-                [rows]="3"
-                [disabled]="!editable()"
-                [value]="dimension.criterion ?? ''"
-                (valueChange)="setCriterion(dimension.key, $event)"
-              />
-            </div>
-            <div class="field weight" [attr.data-field]="dimension.key + '.weight'">
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [min]="1"
-                [max]="100"
-                [step]="1"
-                [label]="'courses.calibration.rubricEditor.weight' | t"
-                [hint]="'courses.calibration.rubricEditor.weightHint' | t"
-                [required]="true"
-                [disabled]="!editable()"
-                [value]="numberText(dimension.weight)"
-                (valueChange)="setWeight(dimension.key, $event)"
-                [error]="errorOf(dimension.key + '.weight')"
-              />
-            </div>
-
-            <fieldset class="anchors">
-              <legend>{{ 'courses.calibration.rubricEditor.anchors' | t }}</legend>
-              @for (level of levels; track level) {
-                <!-- ui-review: a template @let, not visible text -->
-                @let anchor = anchorOf(dimension, level);
-                <div class="anchor">
-                  <h4>{{ levelKey(level) | t }}</h4>
-                  <div class="field" [attr.data-field]="dimension.key + '.' + level + '.behavior'">
-                    <generic-textarea
-                      [label]="'courses.calibration.rubricEditor.behavior' | t"
-                      [rows]="2"
-                      [required]="true"
-                      [disabled]="!editable()"
-                      [value]="anchor.behavior ?? ''"
-                      (valueChange)="setAnchor(dimension.key, level, 'behavior', $event)"
-                      [error]="errorOf(dimension.key + '.' + level + '.behavior')"
-                    />
-                  </div>
-                  <div
-                    class="field score"
-                    [attr.data-field]="dimension.key + '.' + level + '.reference_score'"
-                  >
-                    <generic-input
-                      type="number"
-                      inputmode="numeric"
-                      [min]="0"
-                      [max]="100"
-                      [step]="1"
-                      [label]="'courses.calibration.rubricEditor.referenceScore' | t"
-                      [required]="true"
-                      [disabled]="!editable()"
-                      [value]="numberText(anchor.reference_score)"
-                      (valueChange)="setAnchor(dimension.key, level, 'reference_score', $event)"
-                      [error]="errorOf(dimension.key + '.' + level + '.reference_score')"
-                    />
-                  </div>
-                  <div class="field" [attr.data-field]="dimension.key + '.' + level + '.example'">
-                    <generic-textarea
-                      [label]="'courses.calibration.rubricEditor.example' | t"
-                      [rows]="2"
-                      [disabled]="!editable()"
-                      [value]="anchor.example ?? ''"
-                      (valueChange)="setAnchor(dimension.key, level, 'example', $event)"
-                    />
-                  </div>
-                </div>
-              }
-            </fieldset>
-          </div>
-        </generic-disclosure>
+          (criterionChange)="setCriterion(dimension.key, $event)"
+          (weightChange)="setWeight(dimension.key, $event)"
+          (anchorChange)="setAnchor(dimension.key, $event.level, $event.field, $event.value)"
+        />
       }
     </div>
 

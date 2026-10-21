@@ -8,7 +8,7 @@
 }
 
 h2 {
-  font-size: var(--fs-h1);
+  font-size: var(--fs-h2);
   margin: 0;
 }
 
@@ -23,7 +23,8 @@ p {
 }
 
 .telemetry-context {
-  font-size: var(--fs-h2);
+  font-size: var(--fs-body);
+  font-family: var(--font-ui);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-4) var(--space-6);
@@ -41,12 +42,27 @@ p {
   margin-top: 0.375rem;
 }
 
-.telemetry-context-description > p + p {
-  font-size: var(--fs-lead);
+.telemetry-signals-title {
+  color: var(--tpi-text);
+  font-weight: 600;
 }
 
-.telemetry-context-description > p:first-child {
-  color: var(--tpi-text);
+.telemetry-signals {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.telemetry-signals li {
+  min-width: 0;
+}
+
+.telemetry-signals-reason,
+.telemetry-signals-notice {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .telemetry-context-label,
@@ -64,6 +80,10 @@ p {
 generic-disclosure {
   display: block;
   margin-block: var(--space-3);
+}
+
+.telemetry-signals generic-disclosure {
+  margin: 0;
 }
 
 .range-selector {
@@ -105,14 +125,37 @@ fieldset generic-button {
 }
 
 .range-time {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
   margin-top: var(--space-3);
 }
 
 generic-input {
   min-width: 0;
+}
+
+.telemetry-context-compact {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.telemetry-context-compact .telemetry-context-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.telemetry-context-compact .telemetry-range {
+  font-size: var(--fs-body);
+}
+
+.telemetry-context-compact .telemetry-context-label,
+.telemetry-context-compact .telemetry-context-refresh {
+  font-size: var(--fs-small);
+}
+
+.telemetry-context-compact p + p {
+  margin-top: 0;
 }
 
 @container (width <= 42rem) {

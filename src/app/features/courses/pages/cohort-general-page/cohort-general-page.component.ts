@@ -192,13 +192,6 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I
                 (itemSelect)="onWorkspaceAction($event)"
               />
             </div>
-          } @else if (isStudent() && cohortId(); as id) {
-            <!-- The student's own badges of the course: earned (why and when) and pending -->
-            <div class="content-header-actions">
-              <a genericButton variant="secondary" size="sm" [routerLink]="['/roadmap/badges', id]">
-                {{ 'courses.general.myBadges' | t }}
-              </a>
-            </div>
           }
         </header>
       }

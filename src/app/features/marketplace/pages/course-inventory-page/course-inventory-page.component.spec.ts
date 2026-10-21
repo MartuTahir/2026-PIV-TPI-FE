@@ -137,7 +137,7 @@ describe('CourseInventoryPageComponent', () => {
     expect(element().querySelector('generic-empty-state a')?.textContent).toContain(
       'Ir a la vitrina',
     );
-    expect(element().querySelector('button')?.textContent).not.toContain('Reintentar');
+    expect(element().textContent).not.toContain('Reintentar');
   });
 
   const unavailableErrors: [string, unknown][] = [

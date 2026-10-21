@@ -9,6 +9,7 @@ import {
   PROFESSOR_UUID,
   STUDENT_UUID,
 } from '../../data-access/ai-consumption-users.fixture';
+import { UsersSort } from '../../data-access/users-sort';
 import { UsersTableComponent } from './users-table.component';
 
 describe('UsersTableComponent', () => {
@@ -44,11 +45,11 @@ describe('UsersTableComponent', () => {
     const student = component.rows()[0];
     expect(text()).toContain('Usuario sin nombre');
     expect(text()).not.toContain('09819779');
-    expect(student['allocated']).toBe('US$ 50,00');
-    expect(student['consumed']).toBe('US$ 16,75');
-    expect(student['remaining']).toBe('US$ 33,25');
-    expect(student['calls']).toBe('12');
-    expect(student['tokens']).toBe('3000');
+    expect(student['allocatedLabel']).toBe('US$ 50,00');
+    expect(student['consumedLabel']).toBe('US$ 16,75');
+    expect(student['remainingLabel']).toBe('US$ 33,25');
+    expect(student['callsLabel']).toBe('12');
+    expect(student['tokensLabel']).toBe('3.000');
   });
 
   it('rows_professor_showsNoAplicaForAllocatedAndRemaining', async () => {
@@ -60,9 +61,9 @@ describe('UsersTableComponent', () => {
 
     // THEN
     const professor = component.rows()[0];
-    expect(professor['allocated']).toBe('No aplica');
-    expect(professor['remaining']).toBe('No aplica');
-    expect(professor['consumed']).not.toBe('No aplica');
+    expect(professor['allocatedLabel']).toBe('No aplica');
+    expect(professor['remainingLabel']).toBe('No aplica');
+    expect(professor['consumedLabel']).not.toBe('No aplica');
     expect(text()).toContain('No aplica');
   });
 
@@ -74,7 +75,7 @@ describe('UsersTableComponent', () => {
     fixture.detectChanges();
 
     // THEN: the string stays exact: 16.7500 -> US$ 16,75
-    expect(String(component.rows()[0]['consumed'])).toBe('US$ 16,75');
+    expect(String(component.rows()[0]['consumedLabel'])).toBe('US$ 16,75');
   });
 
   it('columns_spanishLocale_translatesEveryHeader', async () => {
@@ -180,5 +181,38 @@ describe('UsersTableComponent', () => {
     // THEN
     expect(component.rows()[0]['user']).toBe('Usuario sin nombre');
     expect(component.rows()[0]['unnamed']).toBe(true);
+  });
+  it('columns_everyColumn_hasASortArrow', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.columns().every(column => column.sortable)).toBe(true);
+    expect(host().querySelectorAll('th button').length).toBe(7);
+  });
+
+  it('sortChange_adminClicksTheConsumedHeader_reportsAscendingThenDescending', async () => {
+    // GIVEN
+    await setUp('STUDENT');
+    fixture.detectChanges();
+    const sorts: UsersSort[] = [];
+    component.sortChange.subscribe(sort => sorts.push(sort));
+    const consumed = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(
+      button => button.textContent?.includes('Consumido'),
+    )!;
+
+    // WHEN
+    consumed.click();
+    fixture.detectChanges();
+    consumed.click();
+
+    // THEN: the page sorts every row with it, from the smallest and then from the largest
+    expect(sorts).toEqual([
+      { key: 'consumed', direction: 'asc' },
+      { key: 'consumed', direction: 'desc' },
+    ]);
   });
 });

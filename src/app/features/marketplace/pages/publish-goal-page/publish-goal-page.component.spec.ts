@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
@@ -14,6 +15,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalCreateRequest } from '../../data-access/course-goals-manage.models';
+import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { PublishGoalPageComponent } from './publish-goal-page.component';
 
 describe('PublishGoalPageComponent', () => {
@@ -90,6 +92,80 @@ describe('PublishGoalPageComponent', () => {
     expect(textOf(fixture)).toContain('Nueva meta colectiva');
     expect(textOf(fixture)).toContain('Título');
     expect(textOf(fixture)).toContain('Tipo de beneficio');
+  });
+
+  describe('unsaved changes', () => {
+    async function renderForm(): Promise<void> {
+      await renderAs('PROFESSOR');
+      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http.expectOne('/api/market/templates').flush([]);
+      await settle();
+    }
+
+    function typeTitle(value: string): void {
+      const form = fixture.debugElement.query(By.directive(GoalFormComponent));
+      (form.componentInstance as GoalFormComponent).title.set(value);
+      fixture.detectChanges();
+    }
+
+    it('leaves without asking while the form is untouched', async () => {
+      await renderForm();
+
+      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals')).toBe(true);
+      expect(elementOf(fixture).querySelector('generic-confirm-modal')).toBeNull();
+    });
+
+    it('asks before leaving with changes and stays when the user keeps editing', async () => {
+      await renderForm();
+      typeTitle('Meta a medias');
+
+      expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals')).toBe(false);
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('Tenés cambios sin guardar. ¿Salir igual?');
+
+      fixture.componentInstance.leave.stay();
+      fixture.detectChanges();
+      expect(elementOf(fixture).querySelector('generic-confirm-modal')).toBeNull();
+    });
+
+    it('arms the browser prompt only while there are changes', async () => {
+      await renderForm();
+      const probe = (): boolean => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      expect(probe()).toBe(false);
+
+      typeTitle('Meta a medias');
+      TestBed.tick();
+      expect(probe()).toBe(true);
+    });
+
+    it('does not ask after saving, even if the form still holds its values', async () => {
+      await renderForm();
+      typeTitle('Meta grupal');
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(() => {
+        expect(fixture.componentInstance.canLeave('/marketplace/manage/C1/goals')).toBe(true);
+        return Promise.resolve(true);
+      });
+
+      fixture.componentInstance.onSubmit({
+        request: {
+          title: 'Meta grupal',
+          benefitType: 'EXTERNAL',
+          externalBenefit: { title: 'Puntos extra' },
+          targetAmount: 500,
+          contributionMode: 'FREE',
+          closesAt: '2026-11-20T12:00:00Z',
+        },
+        asDraft: true,
+      });
+      http.expectOne('/api/market/courses/C1/goals').flush({ goalId: 101 });
+      await settle();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    });
   });
 
   it('submits a goal as draft and navigates back to goals list', async () => {

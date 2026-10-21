@@ -54,11 +54,9 @@ describe('TheoryNavComponent', () => {
     expect(current[0]?.textContent?.trim()).toBe('Corrección pendiente');
   });
 
-  it('goes back to the challenge catalog with a router link', () => {
+  it('has no back link of its own: the breadcrumb goes up to the catalog', () => {
     const { fixture } = render();
-    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-back-link a');
 
-    expect(back?.textContent).toContain('Catálogo de desafíos');
-    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-back-link')).toBeNull();
   });
 });

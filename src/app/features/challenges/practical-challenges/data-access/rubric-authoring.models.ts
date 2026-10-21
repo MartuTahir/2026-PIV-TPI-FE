@@ -81,6 +81,9 @@ export interface EvaluationRubricRequest {
  * rubrics stored before the criteria existed report the three common ones.
  */
 export interface EvaluationRubricResponse {
+  readonly applicableDimensions?: readonly RubricDimension[];
+  readonly availableStyleChecks?: readonly RubricStyleCheck[];
+  readonly defaultStyleChecks?: readonly RubricStyleCheck[];
   readonly mode: RubricMode;
   readonly evaluationProfileId: string;
   readonly profileName: string;
@@ -101,5 +104,8 @@ export interface EvaluationRubricResponse {
  */
 export const withStyleChecks = (rubric: EvaluationRubricResponse): EvaluationRubricResponse => ({
   ...rubric,
-  styleChecks: rubric.styleChecks ?? RUBRIC_COMMON_STYLE_CHECKS,
+  styleChecks:
+    rubric.styleChecks ??
+    rubric.defaultStyleChecks ??
+    (rubric.language.toUpperCase() === 'JAVA' ? RUBRIC_COMMON_STYLE_CHECKS : []),
 });

@@ -23,8 +23,6 @@
   </form>
 } @else {
   <div class="page">
-    <generic-back-link link="/admin/users" [label]="'admin.userCreate.backToUsers' | t" />
-
     <generic-card padding="md" class="card">
       <generic-title [level]="2">{{ 'admin.userCreate.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="intro" />

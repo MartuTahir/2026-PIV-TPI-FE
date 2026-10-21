@@ -8,7 +8,7 @@ import type { Biome } from '../world-gen/world-types';
  * The course's guide character (HU-69, T-69.2): Hernán by default, the same teacher in every biome.
  * The teacher only picks the name, the hair (short, long or bald) and its color, and the beard
  * (with or without) and its color. The robe and the open book never change; each biome adds an
- * accessory of its own (a mate in the meadow, a cutlass and a parrot on the pirate island...).
+ * accessory of its own (a mate in the meadow, a cutlass on the pirate island...).
  */
 
 /** Hair the teacher can pick. */
@@ -75,7 +75,7 @@ export function sanitizeMentorLook(raw: unknown): MentorLook | null {
 }
 
 /** Props of a biome that are not avatar pieces: the 3D engine loads their models. */
-export type MentorProp = 'cutlass' | 'parrot';
+export type MentorProp = 'cutlass';
 
 /** What each biome adds to the guide: an avatar piece and/or props the engine attaches. */
 export interface BiomeAccessory {
@@ -94,7 +94,7 @@ const ACCESSORIES: Record<Biome, BiomeAccessory> = {
   zombie: { config: { headItem: 'skel_mage_hat' }, props: [] },
   cemetery: { config: { headItem: 'skel_mage_hat' }, props: [] },
   cyberpunk: { config: { headItem: 'gamer_glasses' }, props: [] },
-  pirate: { config: {}, props: ['cutlass', 'parrot'] },
+  pirate: { config: {}, props: ['cutlass'] },
 };
 
 /**

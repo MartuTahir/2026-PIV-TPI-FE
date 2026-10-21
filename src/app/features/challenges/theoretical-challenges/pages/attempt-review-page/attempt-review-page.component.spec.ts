@@ -194,7 +194,7 @@ describe('AttemptReviewPageComponent', () => {
   it('offers a link back to the attempt', () => {
     render();
 
-    const back = (fixture.nativeElement as HTMLElement).querySelector('generic-back-link');
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
     expect(back?.querySelector('a')?.getAttribute('href')).toBe(
       `/challenges/theoretical/attempts/${ATTEMPT}`,
     );
