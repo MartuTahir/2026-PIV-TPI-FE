@@ -76,6 +76,7 @@
             [serverErrors]="cardServerErrors().get(card.uid) ?? []"
             [allTouched]="store.allTouched()"
             (patch)="onPatch(card.uid, $event)"
+            (visibilityChange)="onVisibilityChange(card.uid, $event)"
             (move)="onMove(card.uid, $event, index + 1)"
             (duplicate)="onDuplicate(card.uid)"
             (remove)="onRemove(card.uid)"

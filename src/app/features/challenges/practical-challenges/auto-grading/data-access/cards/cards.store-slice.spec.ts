@@ -177,6 +177,40 @@ describe('withTestCards (without TestBed)', () => {
     ]);
   });
 
+  it('setVisibility changes only the visibility of that card, keeping the order', () => {
+    store.addCard('class', 'Prueba 1');
+    store.addCard('class', 'Prueba 2');
+    const before = store.cards();
+
+    store.setVisibility('uid-2', 'status');
+
+    expect(store.cards().map(card => card.uid)).toEqual(['uid-1', 'uid-2']);
+    expect(store.cards()[0]).toBe(before[0]);
+    expect(store.cards()[1]).toEqual({ ...before[1], visibility: 'status' });
+    expect(before[1].visibility).toBe('tests');
+
+    store.setVisibility('uid-2', 'score');
+    expect(store.cards()[1].visibility).toBe('score');
+  });
+
+  it('setVisibility of an unknown uid is a no-op', () => {
+    store.addCard('class', 'Prueba 1');
+    const before = store.cards();
+
+    store.setVisibility('missing', 'score');
+
+    expect(store.cards()).toEqual(before);
+  });
+
+  it('duplicateCopiesTheVisibility', () => {
+    store.addCard('class', 'Prueba 1');
+    store.setVisibility('uid-1', 'status');
+
+    store.duplicateCard('uid-1', ' (copia)');
+
+    expect(store.cards().map(card => card.visibility)).toEqual(['status', 'status']);
+  });
+
   it('duplicateCard of an unknown uid is a no-op', () => {
     store.addCard('class', 'Prueba 1');
     const before = store.cards();

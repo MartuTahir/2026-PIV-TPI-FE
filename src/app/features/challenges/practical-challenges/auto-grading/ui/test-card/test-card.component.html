@@ -25,6 +25,9 @@
         <p class="test-card-meta">
           <span>{{ typeText() }}</span>
           <span>{{ pointsText() }}</span>
+          @if (card().collapsed && visibilitySummary()) {
+            <span data-testid="visibility-summary">{{ visibilitySummary() }}</span>
+          }
           @if (errorCount() > 0) {
             <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
           }
@@ -122,6 +125,12 @@
             (focusout)="markTouched('scoring')"
           />
         </div>
+
+        <app-visibility-selector
+          [value]="card().visibility"
+          [error]="visibilityServerError()"
+          (valueChange)="visibilityChange.emit($event)"
+        />
 
         <app-class-methods-selector
           [treeStatus]="treeStatus()"

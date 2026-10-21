@@ -8,6 +8,7 @@ import {
   TestCardDraft,
   TestCardScoring,
   TestCardVisibility,
+  VISIBILITY_VALUES,
 } from './test-card.model';
 
 /**
@@ -21,8 +22,6 @@ export interface GradingSuitesRead {
 
 /** Card type id of a suite that selects a whole class. */
 const CLASS_CARD_TYPE_ID = 'class';
-
-const VISIBILITIES: readonly TestCardVisibility[] = ['tests', 'status', 'score'];
 
 /**
  * Suite keys `compileSuitesYaml` writes back. The form rewrites only `suites`
@@ -111,7 +110,7 @@ function suiteToDraft(suite: unknown): TestCardDraft {
     visibility:
       map.get('visibility', true) === undefined
         ? 'tests'
-        : oneOf<TestCardVisibility>(map.get('visibility', true), VISIBILITIES),
+        : oneOf<TestCardVisibility>(map.get('visibility', true), VISIBILITY_VALUES),
     className: classes[0] ?? '',
     methods,
     collapsed: false,

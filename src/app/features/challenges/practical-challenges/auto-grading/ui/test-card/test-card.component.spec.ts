@@ -230,6 +230,56 @@ describe('TestCardComponent', () => {
     );
   });
 
+  it('shows the visibility selector on the card value and emits the chosen visibility', () => {
+    const chosen: string[] = [];
+    fixture.componentInstance.visibilityChange.subscribe(value => chosen.push(value));
+    render({ card: { visibility: 'status' } });
+
+    const segmented = host.querySelectorAll<HTMLButtonElement>(
+      'app-visibility-selector generic-segmented button',
+    );
+    expect(
+      Array.from(segmented)
+        .filter(option => option.getAttribute('aria-pressed') === 'true')
+        .map(option => option.textContent?.trim()),
+    ).toEqual(['Solo estado']);
+
+    segmented[2].click();
+
+    expect(chosen).toEqual(['score']);
+    expect(patches).toEqual([]);
+  });
+
+  it('shows the Sandbox visibility error under the visibility selector', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('visibility', 'UNKNOWN_VISIBILITY', { allowed: ['tests', 'status', 'score'] }),
+    ]);
+    render();
+
+    expect(
+      host.querySelector('app-visibility-selector [data-testid="visibility-error"]')?.textContent,
+    ).toContain('Visibilidad no válida. Opciones: tests, status, score.');
+    expect(host.querySelector('[data-testid="card-server-errors"]')).toBeNull();
+  });
+
+  it('shows the chosen visibility as text on a collapsed card unless it is per-test detail', () => {
+    render({ card: { collapsed: true, visibility: 'score' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Solo puntaje',
+    );
+
+    render({ card: { collapsed: true, visibility: 'status' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Solo estado',
+    );
+
+    render({ card: { collapsed: true, visibility: 'tests' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')).toBeNull();
+
+    render({ card: { collapsed: false, visibility: 'score' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')).toBeNull();
+  });
+
   it('shows the card-level Sandbox errors with their path', () => {
     fixture.componentRef.setInput('serverErrors', [
       { ...serverError('card', 'UNKNOWN_KEY'), field: 'suites[0].weight' },

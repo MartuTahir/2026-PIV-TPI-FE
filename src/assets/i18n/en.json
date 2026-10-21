@@ -17208,6 +17208,19 @@
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
       "UNSPECIFIED": "The Sandbox rejected this value."
+    },
+    "visibility": {
+      "label": "What the student sees",
+      "options": {
+        "tests": "Per-test detail",
+        "status": "Status only",
+        "score": "Score only"
+      },
+      "help": {
+        "tests": "The student sees the status of each test.",
+        "status": "The student sees whether the test passed and its score, not each test.",
+        "score": "The student sees only the score of the test: they do not know what it checks (hidden tests)."
+      }
     }
   },
   "breadcrumb": {

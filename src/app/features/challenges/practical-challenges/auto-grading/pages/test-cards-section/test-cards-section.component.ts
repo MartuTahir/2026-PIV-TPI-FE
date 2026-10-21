@@ -28,6 +28,7 @@ import {
   TestCardMove,
   TestCardPatch,
 } from '../../data-access/cards/cards.store-slice';
+import { TestCardVisibility } from '../../data-access/cards/test-card.model';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
@@ -184,6 +185,16 @@ export class TestCardsSectionComponent {
     for (const field of fields) {
       this.store.clearServerErrors({ kind: 'card', cardUid: uid, field });
     }
+  }
+
+  /**
+   * Stores what the student sees of a card's suite and drops the Sandbox errors of that control.
+   * @param uid edited card
+   * @param visibility chosen visibility
+   */
+  onVisibilityChange(uid: string, visibility: TestCardVisibility): void {
+    this.store.setVisibility(uid, visibility);
+    this.store.clearServerErrors({ kind: 'card', cardUid: uid, field: 'visibility' });
   }
 
   /**

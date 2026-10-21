@@ -17208,6 +17208,19 @@
       "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
       "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
       "UNSPECIFIED": "El Sandbox rechazó este valor."
+    },
+    "visibility": {
+      "label": "Qué ve el alumno",
+      "options": {
+        "tests": "Detalle por test",
+        "status": "Solo estado",
+        "score": "Solo puntaje"
+      },
+      "help": {
+        "tests": "El alumno ve el estado de cada test.",
+        "status": "El alumno ve si la prueba está aprobada y su puntaje, no cada test.",
+        "score": "El alumno ve solo el puntaje de la prueba: no sabe qué evalúa (tests ocultos)."
+      }
     }
   },
   "breadcrumb": {
