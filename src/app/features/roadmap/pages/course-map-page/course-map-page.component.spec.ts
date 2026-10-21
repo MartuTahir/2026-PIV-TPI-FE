@@ -60,7 +60,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     expect(component.store.courseCohortId()).toBe(COURSE_SEED_ID);
     const kinds = component.nodes().map(n => n.kind);
-    expect(kinds[0]).toBe('course');
+    // The sections are the roots of the map: there is no course node above them.
+    expect(kinds).not.toContain('course');
+    expect(kinds[0]).toBe('section');
     expect(kinds).toContain('section');
     expect(kinds).toContain('node');
     expect(component.edges().length).toBeGreaterThan(0);
@@ -205,9 +207,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       .map(c => c.nodeOriginId);
     expect(incoming.sort()).toEqual([a, b].sort());
     expect(component.selectedActivity()?.prerequisiteMode).toBe('OR');
-    // Hierarchy links (one per section and node) + one line per prerequisite edge.
+    // One hierarchy link per node (the sections are the roots) + one line per prerequisite edge.
     expect(component.edges().length).toBe(
-      component.nodes().length - 1 + component.store.connections().length,
+      component.nodes().length - component.sections().length + component.store.connections().length,
     );
     expect(component.rulesNodeId()).toBeNull();
   });
