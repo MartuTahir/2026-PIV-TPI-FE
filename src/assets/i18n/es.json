@@ -6018,9 +6018,7 @@
         "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
         "filters": {
           "label": "Filtros del resumen",
-          "month": "Mes",
-          "includeNonAi": "Incluir cursos sin IA",
-          "includeNonAiHint": "Suma también el consumo de los cursos que no usan IA."
+          "month": "Mes"
         },
         "month": {
           "measured": "Datos de {{ month }}",
@@ -6051,11 +6049,12 @@
           "hint": "Suma de los proveedores con uso, según el total aportado que se declaró.",
           "funded": "Aportado",
           "consumed": "Consumido",
-          "remaining": "Restante"
+          "remaining": "Restante",
+          "noFunds": "Sin fondos aportados"
         },
         "empty": {
           "title": "Sin consumo en este mes",
-          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
+          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes."
         }
       },
       "timeseries": {
