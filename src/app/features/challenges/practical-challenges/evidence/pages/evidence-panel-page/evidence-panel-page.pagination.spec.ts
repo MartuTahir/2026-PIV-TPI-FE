@@ -64,6 +64,24 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     await new Promise(resolve => setTimeout(resolve));
     fixture.detectChanges();
     TestBed.tick();
+    http
+      .match(req => req.url.endsWith('/review-marks'))
+      .forEach(request => {
+        expect(request.request.method).toBe('GET');
+        request.flush([]);
+      });
+    // Summary context has independent authorized reads; metadata/payload assertions stay exact.
+    http
+      .match(req => /\/attempts\/[^/]+(?:\/correction|\/submission)?$/.test(req.url))
+      .forEach(request => {
+        expect(request.request.method).toBe('GET');
+        const id = request.request.url.split('/attempts/')[1].split('/')[0];
+        if (request.request.url.endsWith('/correction'))
+          request.flush({ attemptId: id, status: 'PARTIAL_PENDING', quality: null });
+        else if (request.request.url.endsWith('/submission'))
+          request.flush({ attemptId: id, filesAvailable: false });
+        else request.flush({ id, challengeTitle: 'Challenge', statement: 'Current statement' });
+      });
   };
   const timelineRequest = (): TestRequest =>
     http.expectOne(req => req.url.endsWith('/evidence/timeline'));

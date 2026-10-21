@@ -1,0 +1,32 @@
+<div class="panel">
+  @if (current(); as verification) {
+    <p class="status" role="status" aria-live="polite">
+      <generic-badge size="sm" [tone]="tone(verification)">
+        {{ stateText(verification) }}
+      </generic-badge>
+      @if (outcomeKey(verification); as outcome) {
+        <span>{{ outcome | t }}</span>
+      }
+    </p>
+  } @else {
+    <p class="muted">{{ 'courses.calibration.verification.intro' | t }}</p>
+  }
+
+  @if (canWrite()) {
+    <div class="actions">
+      <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="openDrawer()">
+        {{ 'courses.calibration.verification.verifyNow' | t }}
+      </generic-button>
+    </div>
+  }
+</div>
+
+<app-reason-drawer
+  [(open)]="drawerOpen"
+  [heading]="'courses.calibration.verification.drawerTitle' | t"
+  [description]="'courses.calibration.verification.drawerBody' | t"
+  [confirmLabel]="'courses.calibration.verification.confirm' | t"
+  [busy]="busy()"
+  [error]="error()"
+  (confirmed)="verify($event)"
+/>

@@ -29,6 +29,23 @@ p {
   padding-block: var(--space-5);
 }
 
+.composition-compact {
+  padding-block: var(--space-2);
+}
+
+.overview-event-mix {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+}
+
+.overview-event-mix li {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
 .composition-body {
   display: grid;
   grid-template-columns: minmax(15rem, 0.85fr) minmax(0, 1.15fr);
@@ -65,11 +82,12 @@ p {
 
 .composition-total {
   position: absolute;
-  inset: auto 0 var(--space-2);
+  inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 0;
   pointer-events: none;
 }
 
@@ -170,6 +188,41 @@ p {
   .composition-body {
     gap: var(--space-4);
   }
+}
+
+.composition-compact .composition-chart {
+  --chart-height: 16rem;
+}
+
+.composition-compact .composition-chart-bars {
+  max-height: 16rem;
+}
+
+.composition-compact .composition-view-selector {
+  margin-block: var(--space-2);
+}
+
+.overview-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+.overview-group {
+  min-width: 0;
+  border-inline-start: 3px solid;
+}
+
+.overview-group .event-mix-item {
+  grid-template-columns: 0.5rem minmax(0, 1fr) auto;
+  padding: var(--space-1);
+  font-size: var(--fs-small);
+}
+
+.overview-groups:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 @container (width <= 42rem) {

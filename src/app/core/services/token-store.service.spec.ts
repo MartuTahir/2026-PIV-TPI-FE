@@ -70,6 +70,16 @@ describe('TokenStoreService', () => {
     expect(postedMessages).toHaveLength(0);
   });
 
+  it('closes its channel when the injector is destroyed, so it ignores later logouts', () => {
+    const channel = (service as unknown as { channel: BroadcastChannel | null }).channel;
+    if (!channel) return;
+    const close = vi.spyOn(channel, 'close');
+
+    TestBed.resetTestingModule();
+
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   describe('claimsFromMe() terms fields', () => {
     it('maps a pending, newer and enforced terms version from /me', () => {
       service.setFromMe(

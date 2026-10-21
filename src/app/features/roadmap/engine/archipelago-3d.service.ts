@@ -260,7 +260,7 @@ export class Archipelago3dService {
   private onDockCallback: (() => void) | null = null;
   private isSailing = false;
   // Autopilot watchdog (see updateBoatNavigation): seconds sailing, closest the boat got to the
-  // pier, and seconds without getting closer.
+  // current waypoint, and seconds without getting closer.
   private autoPilotElapsed = 0;
   private autoPilotBestDist = Infinity;
   private autoPilotStall = 0;
@@ -3590,10 +3590,10 @@ export class Archipelago3dService {
 
         // The curve is not collision-aware: an island on the way (or the map edge) can hold the
         // boat away from a waypoint forever, leaving "Atracando en el puerto..." stuck. When the
-        // boat stops getting closer to the pier, skip the waypoint; past a time limit, just dock.
+        // boat stops getting closer to the current waypoint, skip the waypoint; past a time limit, just dock.
         this.autoPilotElapsed += dt;
-        if (remainingToFinal < this.autoPilotBestDist - 0.5) {
-          this.autoPilotBestDist = remainingToFinal;
+        if (distReal < this.autoPilotBestDist - 0.5) {
+          this.autoPilotBestDist = distReal;
           this.autoPilotStall = 0;
         } else {
           this.autoPilotStall += dt;
@@ -3603,6 +3603,7 @@ export class Archipelago3dService {
           this.finishAutoPilot();
         } else if (distReal < 2.5 || this.autoPilotStall > AUTOPILOT_STALL_SECONDS) {
           this.autoPilotStall = 0;
+          this.autoPilotBestDist = Infinity; // new waypoint, new best distance
           this.autoPilotIndex++;
           if (this.autoPilotIndex >= this.autoPilotPath.length) this.finishAutoPilot();
         }
@@ -4279,11 +4280,17 @@ export class Archipelago3dService {
     const start = new THREE.Vector3(this.boatPos.x, 0.44, this.boatPos.z);
     const end = new THREE.Vector3(target.dockX, 0.44, target.dockZ);
 
+    // Docked, the bow faces the pier (dockHeading points into the island): leave toward open sea.
+    const origin = this.islands.find(
+      isl => Math.hypot(isl.dockX - start.x, isl.dockZ - start.z) < 3.8,
+    );
+    const exitHeading = origin ? origin.dockHeading - Math.PI : this.boatHeading;
+
     // Exit vector toward open sea moving away from the origin pier
     const startExit = new THREE.Vector3(
-      start.x + Math.sin(this.boatHeading) * 4.2,
+      start.x + Math.sin(exitHeading) * 4.2,
       0.44,
-      start.z + Math.cos(this.boatHeading) * 4.2,
+      start.z + Math.cos(exitHeading) * 4.2,
     );
 
     // Approach vector toward the destination pier from open sea

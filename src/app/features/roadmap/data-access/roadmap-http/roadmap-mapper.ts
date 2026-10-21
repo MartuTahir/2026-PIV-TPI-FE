@@ -433,9 +433,20 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     nodes: dto.nodes.map((node): NodeProgress => {
       const blockReason =
         node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;
-      return blockReason
-        ? { nodeId: node.nodeId, status: node.status, blockReason }
-        : { nodeId: node.nodeId, status: node.status };
+      const res: NodeProgress = {
+        nodeId: node.nodeId,
+        status: node.status,
+      };
+      if (blockReason !== undefined) {
+        res.blockReason = blockReason;
+      }
+      if (node.availableAt !== null && node.availableAt !== undefined) {
+        res.availableAt = node.availableAt;
+      }
+      if (node.hidden !== null && node.hidden !== undefined) {
+        res.hidden = node.hidden;
+      }
+      return res;
     }),
   };
 }
@@ -462,6 +473,8 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',
+  'date_restricted',
+  'exam_date_restricted',
   'group_restricted',
 ]);
 

@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCallout,
   GenericSkeleton,
   GenericTabs,
   GenericTitle,
@@ -23,9 +24,13 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapCourseStatusComponent } from '../../embeds/course-status/roadmap-course-status.component';
 import { MentorEditorComponent } from '../../ui/mentor-editor/mentor-editor.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
-/** Tabs of the course editor (T-69.2). */
-type EditorTab = 'nodes' | 'guide';
+/** Tabs of the course editor (T-69.2), plus the roadmaps of the course (T-57.3). */
+type EditorTab = 'nodes' | 'roadmaps' | 'guide';
+
+/** Child route of the roadmaps tab (T-57.3). */
+const ROADMAPS_PATH = 'roadmaps';
 
 /** Value of `?tab=` that opens the guide tab. */
 const GUIDE_TAB_PARAM = 'guia';
@@ -35,11 +40,15 @@ const GUIDE_TAB_PARAM = 'guia';
  * edited inside its section, in the course content of Courses; this page draws the whole roadmap
  * as a tree and is reached from there («Ver mapa»). It opens the course and syncs it with Courses
  * like the course content does (`RoadmapCourseStatusComponent`), and leads back to the course.
+ *
+ * The roadmaps tab (T-57.3) is the child route `roadmaps`; `?roadmap=<id>` on the map opens one
+ * of the course's non-primary roadmaps instead of the primary one.
  */
 @Component({
   selector: 'app-course-editor-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     GenericTitle,
     RouterLink,
     RouterOutlet,
@@ -47,6 +56,7 @@ const GUIDE_TAB_PARAM = 'guia';
     MentorEditorComponent,
     GenericBadge,
     GenericButtonStyle,
+    GenericCallout,
     GenericSkeleton,
     GenericTabs,
     TPipe,
@@ -62,6 +72,12 @@ export class CourseEditorPageComponent {
   readonly courseCohortId = toSignal(
     this.route.paramMap.pipe(map(params => params.get('id') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
+  );
+
+  /** Non-primary roadmap the map opens (`?roadmap=<id>`, T-57.3); `null` is the primary one. */
+  readonly roadmapId = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('roadmap'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('roadmap') },
   );
 
   /** Name of the course from Courses: the roadmap itself only knows the course id. */
@@ -82,31 +98,62 @@ export class CourseEditorPageComponent {
 
   private readonly router = inject(Router);
 
-  /** Tab of the page: the nodes map (default, as «Ver mapa» always opened) or the guide (T-69.2). */
-  readonly activeTab = toSignal(
-    this.route.queryParamMap.pipe(
-      map((params): EditorTab => (params.get('tab') === GUIDE_TAB_PARAM ? 'guide' : 'nodes')),
+  /** Child route shown in the outlet (`map` or `roadmaps`), kept up to date on every navigation. */
+  private readonly childPath = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.currentChildPath()),
     ),
-    { initialValue: 'nodes' satisfies EditorTab },
+    { initialValue: this.currentChildPath() },
   );
+
+  private readonly guideQuery = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('tab') === GUIDE_TAB_PARAM)),
+    { initialValue: this.route.snapshot.queryParamMap.get('tab') === GUIDE_TAB_PARAM },
+  );
+
+  /**
+   * Tab of the page: the nodes map (default, as «Ver mapa» always opened), the roadmaps of the
+   * course (T-57.3) or the guide (T-69.2).
+   */
+  readonly activeTab = computed<EditorTab>(() => {
+    if (this.guideQuery()) return 'guide';
+    return this.childPath() === ROADMAPS_PATH ? 'roadmaps' : 'nodes';
+  });
 
   readonly tabs = computed(() => [
     { id: 'nodes', label: this.i18n.t('courseEditor.tabNodes') },
     { id: 'guide', label: this.i18n.t('courseEditor.tabGuide') },
+    { id: 'roadmaps', label: this.i18n.t('courseEditor.tabRoadmaps') },
   ]);
 
   /**
    * Opens a tab. The guide's is kept in the address (`?tab=guia`), so a reload or a shared link
-   * lands on it; the nodes one is the plain address.
+   * lands on it; the nodes and roadmaps ones are the child routes `map` and `roadmaps`.
    * @param id tab to open
    */
   selectTab(id: string): void {
-    void this.router.navigate([], {
+    if (id === 'guide') {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab: GUIDE_TAB_PARAM },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      return;
+    }
+    // Back to the primary roadmap's map from the roadmaps tab; a non-primary one stays open.
+    const keepRoadmap = id === 'nodes' && this.childPath() !== ROADMAPS_PATH;
+    void this.router.navigate([id === 'roadmaps' ? ROADMAPS_PATH : 'map'], {
       relativeTo: this.route,
-      queryParams: { tab: id === 'guide' ? GUIDE_TAB_PARAM : null },
+      queryParams: { tab: null, roadmap: keepRoadmap ? this.roadmapId() : null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  private currentChildPath(): string | undefined {
+    return this.route.snapshot.firstChild?.routeConfig?.path;
   }
 
   /** The guide is only asked for once its tab is opened. */

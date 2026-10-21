@@ -37,6 +37,7 @@ const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   badges: 'badges',
   lost_lives: 'lostLives',
   completed_exercises: 'completedExercises',
+  reached_first: 'reachedFirst',
   shared: 'shared',
 };
 
@@ -54,6 +55,7 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     coins: null,
     lostLives: row.stats.lostLives,
     completedExercises: row.stats.completedExercises,
+    xpReachedAt: row.stats.xpReachedAt ?? null,
     mandatoryPassedPct: row.stats.mandatoryPassedPct,
     mandatoryPassed: row.stats.mandatoryPassed ?? null,
     mandatoryTotal: row.stats.mandatoryTotal ?? null,

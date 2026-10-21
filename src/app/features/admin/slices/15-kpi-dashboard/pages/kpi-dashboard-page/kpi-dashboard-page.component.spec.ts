@@ -1,10 +1,10 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -36,6 +36,17 @@ const COURSE_KPI: CsatKpi = {
   availableAfterCourseClose: false,
 };
 
+const OTHER_COURSE_KPI: CsatKpi = {
+  ...COURSE_KPI,
+  courseId: 'C-102',
+  responses: 8,
+  satisfiedPct: 90,
+  detractorPct: 0,
+};
+
+/** Names the lookup knows; any other course is shown as unnamed, never by its id. */
+const COURSE_NAMES = new Map([['C-101', 'Programación IV']]);
+
 describe('KpiDashboardPageComponent', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
   let component: KpiDashboardPageComponent;
@@ -50,7 +61,8 @@ describe('KpiDashboardPageComponent', () => {
 
   const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
-  beforeEach(async () => {
+  /** Mounts the page with the given i18n provider, so a spec can run it in another language. */
+  async function setup(i18n: Provider): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
     isLoading = signal(false);
@@ -63,7 +75,7 @@ describe('KpiDashboardPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
-        provideSpanishI18n(),
+        i18n,
         {
           provide: KpiDashboardService,
           useValue: {
@@ -112,7 +124,7 @@ describe('KpiDashboardPageComponent', () => {
               useValue: {
                 names: signal(new Map<string, string>()),
                 request: vi.fn(),
-                label: vi.fn((id: string) => id),
+                label: vi.fn((id: string) => COURSE_NAMES.get(id) ?? 'Curso sin nombre'),
               },
             },
           ],
@@ -123,7 +135,9 @@ describe('KpiDashboardPageComponent', () => {
     fixture = TestBed.createComponent(KpiDashboardPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+  }
+
+  beforeEach(() => setup(provideSpanishI18n()));
 
   it('renders the consolidated KPI cards', () => {
     const text = host().textContent ?? '';
@@ -256,6 +270,308 @@ describe('KpiDashboardPageComponent', () => {
     });
   });
 
+  describe('General and Cursos tabs (HU22 / S3-25)', () => {
+    beforeEach(() => {
+      courseKpis.set([COURSE_KPI, OTHER_COURSE_KPI]);
+      fixture.detectChanges();
+    });
+
+    const tabs = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]'));
+    const selectedTab = (): HTMLElement | undefined =>
+      tabs().find(tab => tab.getAttribute('aria-selected') === 'true');
+    const panel = (): HTMLElement | null => host().querySelector<HTMLElement>('[role="tabpanel"]');
+    const courseCards = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('app-course-kpi-card'));
+
+    function openTab(label: string): void {
+      const tab = tabs().find(candidate => candidate.textContent?.trim() === label);
+      expect(tab, `the "${label}" tab`).toBeDefined();
+      tab?.click();
+      fixture.detectChanges();
+    }
+
+    it('offers the General and Cursos tabs, with General selected first', () => {
+      expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['General', 'Cursos']);
+      expect(selectedTab()?.textContent?.trim()).toBe('General');
+    });
+
+    it('shows one named card per course in Cursos and none in General', () => {
+      // GIVEN the page opens on General
+      expect(courseCards().length).toBe(0);
+
+      // WHEN the user opens Cursos
+      openTab('Cursos');
+
+      // THEN every course has its card, with the name the lookup gives and its own KPIs
+      expect(courseCards().length).toBe(2);
+      expect(
+        courseCards().map(card => card.querySelector('generic-title')?.textContent?.trim()),
+      ).toEqual(['Programación IV', 'Curso sin nombre']);
+      expect(courseCards()[0].textContent).toContain('60.0 %');
+      expect(courseCards()[1].textContent).toContain('90.0 %');
+    });
+
+    it('never shows the id of a course on its card', () => {
+      openTab('Cursos');
+
+      expect(courseCards().length).toBe(2);
+      for (const card of courseCards()) {
+        expect(card.textContent).not.toContain('C-10');
+      }
+    });
+
+    it('swaps the consolidated KPIs of General for the course cards, and back', () => {
+      // GIVEN General shows the four consolidated cards and the distribution
+      expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(4);
+
+      // WHEN the user goes to Cursos
+      openTab('Cursos');
+
+      // THEN the consolidated content is gone
+      expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(0);
+      expect(host().querySelector('.kpi-distribution')).toBeNull();
+
+      // AND coming back to General restores it
+      openTab('General');
+      expect(host().querySelectorAll('app-kpi-stat-card').length).toBe(4);
+      expect(courseCards().length).toBe(0);
+    });
+
+    it('does not repeat the consolidated warnings in Cursos', () => {
+      // GIVEN the consolidated KPIs are hidden by anonymity
+      kpi.set({ ...PLATFORM_KPI, insufficientSample: true });
+      fixture.detectChanges();
+      expect(host().textContent).toContain('Muestra insuficiente');
+
+      // WHEN the user opens Cursos, whose cards carry their own notices
+      openTab('Cursos');
+
+      // THEN the consolidated callout stays in General
+      expect(host().textContent).not.toContain('Muestra insuficiente');
+    });
+
+    it('links the panel to the tab that is selected', () => {
+      expect(panel()).not.toBeNull();
+      expect(selectedTab()?.id).toBeTruthy();
+      expect(panel()?.getAttribute('aria-labelledby')).toBe(selectedTab()?.id);
+
+      openTab('Cursos');
+
+      expect(selectedTab()?.textContent?.trim()).toBe('Cursos');
+      expect(panel()?.getAttribute('aria-labelledby')).toBe(selectedTab()?.id);
+    });
+
+    describe('what belongs to each tab', () => {
+      const picker = (): HTMLElement | null => host().querySelector('app-course-picker');
+      const csvButtons = (): NodeListOf<Element> =>
+        host().querySelectorAll('app-course-csv-button');
+      const periodInputs = (): NodeListOf<Element> =>
+        host().querySelectorAll('.export-toolbar generic-input');
+
+      it('offers the course picker and a single CSV button in General, below the tabs', () => {
+        expect(picker()).not.toBeNull();
+        expect(csvButtons().length).toBe(1);
+
+        // The tab row must not jump when the picker comes and goes, so the picker sits under it.
+        const tabRow = host().querySelector('generic-tabs');
+        expect(tabRow?.compareDocumentPosition(picker() as Node)).toBe(
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+      });
+
+      it('leaves only the period and the cards in Cursos', () => {
+        openTab('Cursos');
+
+        expect(picker()).toBeNull();
+        expect(csvButtons().length).toBe(2);
+        expect(periodInputs().length).toBe(2);
+      });
+
+      it('brings the picker and the CSV button back in General', () => {
+        openTab('Cursos');
+        openTab('General');
+
+        expect(picker()).not.toBeNull();
+        expect(csvButtons().length).toBe(1);
+      });
+    });
+
+    describe('states of the Cursos tab', () => {
+      it('shows an empty state when no course has KPIs', () => {
+        courseKpis.set([]);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(host().textContent).toContain('Sin cursos con KPIs');
+        expect(host().querySelector('.course-cards')).toBeNull();
+      });
+
+      it('keeps the spinner while the KPIs load without data yet', () => {
+        openTab('Cursos');
+
+        kpi.set(null);
+        isLoading.set(true);
+        fixture.detectChanges();
+
+        expect(host().innerHTML).toContain('Cargando KPIs');
+        expect(courseCards().length).toBe(0);
+      });
+
+      it('keeps the load error and its retry', () => {
+        openTab('Cursos');
+
+        kpi.set(null);
+        loadError.set(new Error('boom'));
+        fixture.detectChanges();
+
+        expect(host().textContent).toContain('Error al cargar KPIs');
+        const retry = Array.from(host().querySelectorAll('button')).find(button =>
+          (button.textContent ?? '').includes('Reintentar'),
+        );
+        expect(retry).toBeDefined();
+        retry?.click();
+        expect(reloadMock).toHaveBeenCalled();
+      });
+
+      it('keeps the insufficient-sample notice on the card of that course only', () => {
+        courseKpis.set([
+          { ...COURSE_KPI, insufficientSample: true, satisfiedPct: null, detractorPct: null },
+          OTHER_COURSE_KPI,
+        ]);
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(courseCards().length).toBe(2);
+        expect(courseCards()[0].textContent).toContain('Muestra insuficiente');
+        expect(courseCards()[1].textContent).not.toContain('Muestra insuficiente');
+      });
+    });
+
+    describe('in English', () => {
+      beforeEach(async () => {
+        TestBed.resetTestingModule();
+        await setup(provideEnglishI18n());
+        courseKpis.set([COURSE_KPI, OTHER_COURSE_KPI]);
+        fixture.detectChanges();
+      });
+
+      it('translates the tabs and the KPI cards of General', () => {
+        expect(tabs().map(tab => tab.textContent?.trim())).toEqual(['General', 'Courses']);
+        const text = host().textContent ?? '';
+        expect(text).toContain('Satisfaction (4-5)');
+        expect(text).toContain('Of the answers given');
+        expect(text).toContain('Abstentions');
+      });
+
+      it('translates the empty state of Courses', () => {
+        courseKpis.set([]);
+        fixture.detectChanges();
+
+        openTab('Courses');
+
+        expect(host().textContent).toContain('No courses with KPIs');
+      });
+
+      it('translates the success toast and names the course in it', () => {
+        component.downloadCourseCsv({ courseId: 'C-101' });
+
+        expect(toastServiceMock.success).toHaveBeenCalledWith(
+          'Report downloaded',
+          'The CSV of the course Programación IV was downloaded',
+        );
+      });
+
+      it('translates the failure toasts', () => {
+        downloadCourseKpisCsvMock.mockReturnValue(of(new Blob([], { type: 'text/csv' })));
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Download failed',
+          'The CSV report is empty.',
+        );
+
+        downloadCourseKpisCsvMock.mockReturnValue(
+          of(new Blob(['{"error":"x"}'], { type: 'application/json' })),
+        );
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Download failed',
+          'The CSV report could not be generated.',
+        );
+
+        downloadCourseKpisCsvMock.mockReturnValue(throwError(() => new Error('boom')));
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Download failed',
+          'The CSV report could not be downloaded',
+        );
+
+        downloadCourseKpisCsvMock.mockReturnValue(of(validBlob));
+        exportServiceMock.saveBlob.mockImplementation(() => {
+          throw new Error('boom');
+        });
+        component.downloadCourseCsv({ courseId: 'C-101' });
+        expect(toastServiceMock.error).toHaveBeenCalledWith(
+          'Could not save',
+          'The file could not be saved in the browser.',
+        );
+      });
+    });
+
+    describe('CSV download on each card', () => {
+      const cardCsvButtons = (): HTMLButtonElement[] =>
+        Array.from(
+          host().querySelectorAll<HTMLButtonElement>(
+            'app-course-kpi-card app-course-csv-button button',
+          ),
+        );
+
+      it('downloads the CSV of the course of the card, for the period on screen', () => {
+        openTab('Cursos');
+
+        expect(cardCsvButtons().length).toBe(2);
+        cardCsvButtons()[1]?.click();
+
+        expect(downloadCourseKpisCsvMock).toHaveBeenCalledWith('C-102', {
+          from: component.fromDate(),
+          to: component.toDate(),
+        });
+        expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-102.csv');
+      });
+
+      it('blocks the download of every card while the period is too short', () => {
+        component.fromDate.set('2026-10-13');
+        component.toDate.set('2026-10-18');
+        fixture.detectChanges();
+
+        openTab('Cursos');
+
+        expect(cardCsvButtons().length).toBe(2);
+        expect(cardCsvButtons().map(button => button.disabled)).toEqual([true, true]);
+      });
+
+      it('marks as downloading only the card of the course being downloaded', () => {
+        // GIVEN a download that has not answered yet
+        downloadCourseKpisCsvMock.mockReturnValue(new Subject<Blob>());
+        openTab('Cursos');
+
+        // WHEN the user asks for the CSV of the first course
+        cardCsvButtons()[0]?.click();
+        fixture.detectChanges();
+
+        // THEN only that card says so in text, and the other waits since one download goes at a time
+        expect(
+          courseCards().map(card =>
+            card.querySelector('app-course-csv-button')?.textContent?.trim(),
+          ),
+        ).toEqual(['Descargando...', 'Descargar CSV']);
+        expect(cardCsvButtons().map(button => button.disabled)).toEqual([true, true]);
+      });
+    });
+  });
+
   describe('Export Toolbar & CSV Download (HU22 / S3-26)', () => {
     it('defaults to a 30-day period ending today (SYS-05)', () => {
       expect(component.periodDays()).toBe(30);
@@ -384,7 +700,7 @@ describe('KpiDashboardPageComponent', () => {
       expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-101.csv');
       expect(toastServiceMock.success).toHaveBeenCalledWith(
         'Reporte descargado',
-        'Se descargó el CSV del curso C-101',
+        'Se descargó el CSV del curso Programación IV',
       );
       expect(component.isDownloading()).toBe(false);
     });

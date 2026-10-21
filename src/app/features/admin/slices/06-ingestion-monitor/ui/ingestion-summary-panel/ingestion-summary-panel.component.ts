@@ -154,9 +154,14 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
             >
               <span class="source-top">
                 <button
+                  genericButton
+                  variant="secondary"
                   type="button"
                   class="source-open"
-                  [attr.aria-label]="'Ver eventos de ' + card.name + ' (' + card.statusLabel + ')'"
+                  [attr.aria-label]="
+                    'admin.backoffice.ingestion.viewEventsOf'
+                      | t: { name: card.name + ' (' + card.statusLabel + ')' }
+                  "
                   (click)="sourceSelect.emit(card.stats.sourceTeam)"
                 >
                   <span class="source-name">{{ card.name }}</span>
@@ -168,24 +173,26 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                 [attr.datetime]="card.stats.lastEventAt"
                 [attr.title]="
                   card.stats.lastEventAt
-                    ? 'Último evento: ' + (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
+                    ? ('admin.backoffice.ingestion.colLastEvent' | t) +
+                      ': ' +
+                      (card.stats.lastEventAt | date: 'dd/MM/yyyy HH:mm:ss')
                     : null
                 "
               >
-                Último evento {{ card.age }}
+                {{ 'admin.backoffice.ingestion.colLastEvent' | t }} {{ card.age }}
               </time>
               @if (card.eventsLastHour !== null || card.errorRatio !== null) {
                 <span class="counters">
                   @if (card.eventsLastHour !== null) {
                     <span>
                       <b>{{ card.eventsLastHour }}</b>
-                      en la última hora
+                      {{ 'admin.backoffice.ingestion.inLastHour' | t }}
                     </span>
                   }
                   @if (card.errorRatio !== null) {
                     <span [class.has-dead-letters]="card.health === 'DEGRADED'">
                       <b>{{ card.errorRatio }}</b>
-                      de errores (histórico)
+                      {{ 'admin.backoffice.ingestion.errorsHistorical' | t }}
                     </span>
                   }
                 </span>
@@ -193,23 +200,23 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
               <span class="counters">
                 <span>
                   <b>{{ card.stats.eventsProcessed }}</b>
-                  procesados
+                  {{ 'admin.backoffice.ingestion.colProcessed' | t }}
                 </span>
                 <span>
                   <b>{{ card.stats.duplicatesDiscarded }}</b>
-                  duplicados
+                  {{ 'admin.backoffice.ingestion.colDuplicates' | t }}
                 </span>
                 <span
                   class="dead-letters"
                   [class.has-dead-letters]="card.stats.deadLettered > 0"
-                  title="Eventos que no se pudieron procesar"
+                  [attr.title]="'admin.backoffice.ingestion.unprocessedEvents' | t"
                 >
                   <b>{{ card.stats.deadLettered }}</b>
-                  con error
+                  {{ 'admin.backoffice.ingestion.withError' | t }}
                 </span>
               </span>
               <span class="open-hint" aria-hidden="true">
-                Ver eventos ({{ card.statusLabel }}) →
+                {{ 'admin.backoffice.ingestion.viewEvents' | t }} ({{ card.statusLabel }}) →
               </span>
             </li>
           }
@@ -280,7 +287,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
       }
 
       .table-source-button:focus-visible {
-        outline: 2px solid var(--tpi-primary, #6366f1);
+        outline: 2px solid var(--tpi-primary);
         outline-offset: 2px;
       }
 
@@ -291,7 +298,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
 
       .sources-summary {
         margin: 0;
-        font-size: 0.9375rem;
+        font-size: var(--fs-sm, 0.875rem);
         color: var(--tpi-success);
       }
 
@@ -380,7 +387,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
       }
 
       .source-name {
-        font-size: 1.125rem;
+        font-size: var(--fs-lg, 1.125rem);
         font-weight: 700;
       }
 
@@ -393,7 +400,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
 
       .last-event {
         justify-self: start;
-        font-size: 0.875rem;
+        font-size: var(--fs-sm, 0.875rem);
         color: var(--tpi-text-secondary);
       }
 
@@ -401,7 +408,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
         display: flex;
         flex-wrap: wrap;
         gap: 0.125rem 1rem;
-        font-size: 0.875rem;
+        font-size: var(--fs-sm, 0.875rem);
         color: var(--tpi-text-secondary);
         font-variant-numeric: tabular-nums;
       }
@@ -418,13 +425,13 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
 
       .open-hint {
         justify-self: end;
-        font-size: 0.875rem;
+        font-size: var(--fs-sm, 0.875rem);
         color: var(--tpi-primary);
       }
 
       .threshold-note {
         margin: 0;
-        font-size: 0.8125rem;
+        font-size: var(--fs-xs, 0.8125rem);
         color: var(--tpi-text-secondary);
       }
     `,

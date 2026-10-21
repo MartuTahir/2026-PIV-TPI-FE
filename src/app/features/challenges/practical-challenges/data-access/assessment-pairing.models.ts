@@ -33,6 +33,12 @@ export type AssessmentConnection = 'ONLINE' | 'OFFLINE';
 export type AttemptCloseReason = 'SUBMIT' | 'EXPIRED';
 
 /**
+ * State of the student repository while it is created in the background. A missing value means the
+ * repository is ready (legacy attempts or a backend that does not report it).
+ */
+export type WorkspaceStatus = 'PROVISIONING' | 'READY' | 'FAILED';
+
+/**
  * What the web shows about the desktop session of an attempt (SWF-005). Every field but
  * `session` may be absent or `null`: the backend sends `null` for the ones that do not apply, so
  * callers check them by value, never against `undefined` alone.
@@ -49,4 +55,6 @@ export interface AssessmentSessionStatus {
   readonly closeReason?: AttemptCloseReason | null;
   /** Until when pending activity is still accepted after the close. */
   readonly acceptingPendingActivityUntil?: string | null;
+  /** Repository state; absent or `null` when the backend does not report it (no chip then). */
+  readonly workspaceStatus?: WorkspaceStatus | null;
 }

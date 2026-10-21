@@ -172,6 +172,23 @@
   text-align: center;
 }
 
+.hud-panel-center generic-button {
+  margin-inline: auto;
+}
+
+.hud-contents-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.camera-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .hud-panel-contents {
   right: auto;
   left: 0.5rem;
@@ -213,6 +230,7 @@
 .hud-panel-contents .hud-title {
   margin: 0;
   font-size: 1.125rem;
+  text-align: center;
 }
 
 .hud-panel-reading {
@@ -224,6 +242,7 @@
 
 .hud-icon {
   font-size: 1.875rem;
+  text-align: center;
 }
 
 .hud-panel-reading > .hud-icon,
@@ -332,12 +351,20 @@
 
 .hud-btn {
   display: flex;
+  justify-content: center;
   width: 100%;
   margin-top: var(--space-2);
+  text-align: center;
+}
+
+.hud-panel-center .hud-btn {
+  justify-content: center;
 }
 
 .hud-btn ::ng-deep .btn {
   flex: 1;
+  justify-content: center;
+  text-align: center;
 }
 
 .hud-btn-lg {
@@ -363,6 +390,13 @@
 .hud-answer ::ng-deep .btn {
   font-family: var(--font-ui);
   font-size: 1rem;
+}
+
+.hud-castle-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .visually-hidden {

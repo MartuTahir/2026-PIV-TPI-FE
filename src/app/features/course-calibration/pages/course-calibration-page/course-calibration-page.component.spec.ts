@@ -11,6 +11,7 @@ import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -29,7 +30,7 @@ describe('CourseCalibrationPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let cohort: ReturnType<typeof signal<{ id: string } | null>>;
 
-  function render(tab: string | null = null): HTMLElement {
+  function render(tab: string | null = null, canSeeAiGovernance = true): HTMLElement {
     queryParams = new BehaviorSubject(convertToParamMap(tab ? { tab } : {}));
     cohort = signal<{ id: string } | null>({ id: 'c1' });
     const list = (): FakeResource<{ items: never[] }> => fakeResource({ items: [] });
@@ -56,6 +57,7 @@ describe('CourseCalibrationPageComponent', () => {
           useValue: { goldenSetsResource: list, baseVersionsResource: list },
         },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canSeeAiGovernance } },
       ],
     });
     fixture = TestBed.createComponent(CourseCalibrationPageComponent);
@@ -63,12 +65,29 @@ describe('CourseCalibrationPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('opensTheCalibrationTabByDefaultAndLinksBackToTheCourseSettings', () => {
+  it('opensTheCalibrationTabByDefaultWithNoBackLink', () => {
     const host = render();
 
     expect(fixture.componentInstance.activeTab()).toBe('calibration');
     expect(host.querySelector('app-calibration-runs-tab')).not.toBeNull();
-    expect(fixture.componentInstance.backHref()).toBe('/courses/c1/settings');
+    // The breadcrumb (Configuración) is the way up.
+    expect(host.querySelector('generic-back-link')).toBeNull();
+  });
+
+  it('linksToTheAiGovernanceConsoleOfTheCourse', () => {
+    const host = render();
+
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav.links a'));
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/admin/ia-governance/calibration/c1',
+      '/admin/ia-governance/alerts',
+    ]);
+  });
+
+  it('hidesTheAiGovernanceLinksFromWhoCannotOpenTheConsole', () => {
+    const host = render(null, false);
+
+    expect(host.querySelector('nav.links')).toBeNull();
   });
 
   it('theTabQueryParamOpensTheRubricOrTheGoldenSetTab', () => {

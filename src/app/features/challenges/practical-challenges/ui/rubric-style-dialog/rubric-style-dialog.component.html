@@ -1,7 +1,8 @@
-<generic-modal
+<generic-drawer
   [open]="open()"
   (openChange)="onOpenChange($event)"
-  size="lg"
+  side="right"
+  size="xl"
   [title]="'rubricAuthoring.style.dialog.title' | t"
   [subtitle]="'rubricAuthoring.style.dialog.subtitle' | t"
   [closeLabel]="'rubricAuthoring.style.dialog.close' | t"
@@ -27,7 +28,7 @@
       </generic-callout>
     }
 
-    @for (group of groups; track group.id) {
+    @for (group of groups(); track group.id) {
       <section class="group" [attr.aria-labelledby]="'style-group-' + group.id">
         <h3 class="group-title" [id]="'style-group-' + group.id">
           {{ 'rubricAuthoring.style.groups.' + group.id + '.title' | t }}
@@ -92,4 +93,4 @@
       </generic-button>
     }
   </div>
-</generic-modal>
+</generic-drawer>
