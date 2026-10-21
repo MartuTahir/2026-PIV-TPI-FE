@@ -70,6 +70,7 @@ import { ShopReach } from '../../data-access/shop-reach';
       @if (balance() !== undefined) {
         <p class="wallet-line">
           <span class="wallet-part">
+            <!-- ui-kit#104: coin sprite not exported as standalone component with color variants -->
             <!-- Kit coin sprite (ITEM_SPRITES.coin) with a 22-unit viewBox for pixel-art room. -->
             <svg
               class="vit-coin"

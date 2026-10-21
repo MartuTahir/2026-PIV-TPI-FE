@@ -41,7 +41,7 @@ describe('ShopCourseCardComponent', () => {
   function cta(): { text: string; variant: string | undefined } {
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.vit-cta a');
     const variant = Array.from(link?.classList ?? [])
-      .find(name => /^tpi-btn-(secondary|ghost)$/.test(name))
+      .find(name => /^tpi-btn-(primary|secondary|ghost)$/.test(name))
       ?.replace('tpi-btn-', '');
     return { text: flat(link), variant };
   }
@@ -79,7 +79,7 @@ describe('ShopCourseCardComponent', () => {
     expect(flat(render({ kind: 'offers', total: 1 }, null).querySelector('.vit-stock'))).toBe(
       '1 recompensa publicada',
     );
-    expect(cta().variant).toBe('secondary');
+    expect(cta().variant).toBe('primary');
   });
 
   it('says how many offers the balance reaches', () => {
@@ -129,10 +129,10 @@ describe('ShopCourseCardComponent', () => {
     expect(line?.querySelector('.visually-hidden')?.textContent).toContain('Saldo no disponible');
   });
 
-  it('enters the market with a secondary action when it has offers', () => {
+  it('enters the market with a primary action when it has offers', () => {
     render({ kind: 'affordable', affordable: 1, total: 2 }, 100);
 
-    expect(cta()).toEqual({ text: 'Entrar al mercado de Programación IV', variant: 'secondary' });
+    expect(cta()).toEqual({ text: 'Entrar al mercado de Programación IV', variant: 'primary' });
   });
 
   it('only views the market, with a ghost action, when it has no offers', () => {
@@ -144,7 +144,7 @@ describe('ShopCourseCardComponent', () => {
   it('keeps the entering action when the reach is unknown', () => {
     render({ kind: 'unavailable' }, null);
 
-    expect(cta()).toEqual({ text: 'Entrar al mercado de Programación IV', variant: 'secondary' });
+    expect(cta()).toEqual({ text: 'Entrar al mercado de Programación IV', variant: 'primary' });
   });
 
   it('lays out as a compact row in list view', () => {

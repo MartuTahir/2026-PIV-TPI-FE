@@ -125,7 +125,7 @@
 
 @media (hover: hover) {
   .vit-cta a:hover .vit-icon {
-    transform: translateX(-2px);
+    transform: translateX(2px);
   }
 }
 
