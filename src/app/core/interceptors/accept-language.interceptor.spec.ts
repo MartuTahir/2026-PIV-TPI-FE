@@ -60,4 +60,17 @@ describe('acceptLanguageInterceptor', () => {
     expect(req.request.headers.has('Accept-Language')).toBe(false);
     req.flush({});
   });
+
+  it('keeps the headers already present on tutor requests and covers the session endpoint', () => {
+    http
+      .get('/api/practical-challenge/attempts/123/tutor/session', {
+        headers: { 'X-Trace-Id': 'abc' },
+      })
+      .subscribe();
+
+    const req = controller.expectOne('/api/practical-challenge/attempts/123/tutor/session');
+    expect(req.request.headers.get('Accept-Language')).toBe('es');
+    expect(req.request.headers.get('X-Trace-Id')).toBe('abc');
+    req.flush({});
+  });
 });
