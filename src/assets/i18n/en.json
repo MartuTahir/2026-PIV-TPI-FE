@@ -8047,7 +8047,7 @@
           "title": "Teacher panel",
           "step1": "The panel lists the students of the course with their academic risk level, to know who to support first.",
           "step2": "Risk rises with days without activity (from 5, medium; over 10, high) and with failed challenges (from 40%, medium; over 60%, high).",
-          "step3": "Evolution compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\"."
+          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\"."
         }
       },
       "actions": {

@@ -99,7 +99,7 @@ describe('TEACHER_PANEL_HELP_TOPICS', () => {
     expect(english).toEqual([
       'The panel lists the students of the course with their academic risk level, to know who to support first.',
       'Risk rises with days without activity (from 5, medium; over 10, high) and with failed challenges (from 40%, medium; over 60%, high).',
-      'Evolution compares the current risk with the one of the previous measurement; if there is none, it says "First measurement".',
+      'Trend compares the current risk with the one of the previous measurement; if there is none, it says "First measurement".',
     ]);
   });
 });
