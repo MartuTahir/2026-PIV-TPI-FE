@@ -18,6 +18,7 @@ import { AttendanceStartPageComponent } from './pages/attendance/attendance-star
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
+import { CohortParametersPageComponent } from './pages/cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
@@ -45,6 +46,7 @@ describe('COURSES_ROUTES', () => {
       'grades',
       'groups',
       'settings',
+      'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
       expect(child?.canActivate).toEqual([cohortProfessorGuard]);
@@ -63,6 +65,7 @@ describe('COURSES_ROUTES', () => {
       'groups',
       'invitations',
       'settings',
+      'parameters',
     ]) {
       expect(childPaths).toContain(section);
     }
@@ -232,6 +235,18 @@ describe('COURSES_ROUTES', () => {
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
+  it('lazy loads the parameters page as a sibling of the settings, with nothing to confirm on leave', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const parameters = children.find(child => child.path === 'parameters');
+    if (!parameters?.loadComponent) {
+      throw new Error('the parameters page is not lazy loaded');
+    }
+
+    expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
+    expect(parameters.canDeactivate).toBeUndefined();
+    expect(parameters.children).toBeUndefined();
+  });
+
   it('asks before leaving the settings page with unsaved changes, not its inner screens', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const index = settings?.children?.find(child => child.path === '');
@@ -255,6 +270,7 @@ describe('COURSES_ROUTES', () => {
       'skills',
       'presets',
       'rubric-packs',
+      'challenges/:challengeId/rubric-overlay',
       'shadow-runs',
       'new',
       'runs/:runId',

@@ -36,9 +36,9 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
-  CodeComment,
   CodeCommentDraft,
-  CodeReviewList,
+  CodeReviewView,
+  PublishedCodeComment,
   ReviewError,
 } from '../../data-access/code-review.models';
 import {
@@ -225,8 +225,8 @@ export class SubmissionCodeViewerComponent {
 
   /** Teacher mode: "+" on the lines, comment cards, and the review bar. Off for students. */
   readonly reviewable = input(false);
-  /** The review of the attempt: the caller's draft and the published rounds. */
-  readonly review = input<CodeReviewList | null>(null);
+  /** The review of the attempt: the published rounds and, for a teacher, their own draft. */
+  readonly review = input<CodeReviewView | null>(null);
   /** A review request is in flight; the composer and the modal wait for it. */
   readonly reviewBusy = input(false);
   /** Failure of the last review request, if any; the page clears it when a request starts. */
@@ -574,7 +574,6 @@ export class SubmissionCodeViewerComponent {
    * line. A line inside a hidden gap of the changes view takes the nearest visible row above it.
    */
   private placeComments(path: string, items: readonly ViewItem[]): readonly ViewItem[] {
-    if (!this.reviewable()) return items;
     const entries: { readonly line: number; readonly item: ViewItem }[] = this.reviewComments()
       .filter(comment => comment.path === path)
       .sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine)
@@ -596,7 +595,7 @@ export class SubmissionCodeViewerComponent {
   }
 
   private viewOf(
-    comment: CodeComment,
+    comment: PublishedCodeComment,
     draft: boolean,
     publishedAt: string | null,
   ): ReviewCommentView {
@@ -708,6 +707,8 @@ export class SubmissionCodeViewerComponent {
   closeComposer(): void {
     const current = this.composer();
     this.composer.set(null);
+    // A shift+click after a closed composer starts a new comment instead of reaching back to it.
+    this.rangeAnchor.set(null);
     if (current) this.focusTrigger(current.path, current.endLine);
   }
 

@@ -61,10 +61,14 @@ function harbor3dMock(shouldFail = false): Harbor3dMock {
 function avatarMock(): {
   read: ReturnType<typeof vi.fn>;
   save: ReturnType<typeof vi.fn>;
+  load: ReturnType<typeof vi.fn>;
+  flush: ReturnType<typeof vi.fn>;
 } {
   return {
     read: vi.fn().mockReturnValue(null),
     save: vi.fn((config: AvatarModularConfig) => config),
+    load: vi.fn().mockResolvedValue(undefined),
+    flush: vi.fn(),
   };
 }
 

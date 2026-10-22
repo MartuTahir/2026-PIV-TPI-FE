@@ -10335,7 +10335,8 @@
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
-      "settings": "Settings"
+      "settings": "Settings",
+      "parameters": "Parameters"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -10436,6 +10437,14 @@
       "calibrationShadow": {
         "title": "Shadow runs",
         "description": "Compare a candidate rubric with the active one"
+      },
+      "calibrationOverlays": {
+        "title": "Challenge own rubric",
+        "description": "Versions of the own rubric of a challenge"
+      },
+      "calibrationOverlay": {
+        "title": "Challenge rubric editor",
+        "description": "Dimensions, weights and publishing of the own rubric of a challenge"
       }
     },
     "archiveErrors": {
@@ -10455,11 +10464,6 @@
     },
     "settings": {
       "title": "Course settings",
-      "tabsAria": "Cohort settings sections",
-      "tabs": {
-        "settings": "Settings",
-        "parameters": "Course parameters"
-      },
       "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
       "status": {
         "ACTIVE": "Active",
@@ -11721,6 +11725,7 @@
         "columns": {
           "index": "No.",
           "student": "Student",
+          "studentNumber": "Student ID",
           "status": "Status",
           "observation": "Notes",
           "alerts": "Alerts"
@@ -11747,6 +11752,12 @@
         "saving": "Saving…",
         "saved": "Attendance saved.",
         "discard": "Back",
+        "leave": {
+          "title": "Leave without saving",
+          "body": "You have unsaved changes in the attendance. If you leave, they will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        },
         "nextKey": {
           "label": "Key to move to the next student",
           "change": "Next student: {{ key }} (change)",
@@ -11770,6 +11781,7 @@
           "flagged": "Students flagged"
         },
         "columns": {
+          "studentNumber": "Student ID",
           "student": "Student",
           "absences": "Absences",
           "attendance": "Attendance",
@@ -11816,12 +11828,14 @@
         "cellAria": "Your status in the class of {{ date }}: {{ status }}",
         "stats": {
           "attendance": "My attendance",
-          "absences": "My absences"
+          "absences": "My absences",
+          "ofClasses": "of {{ count }} classes"
         },
         "columns": {
           "date": "Date",
           "method": "Type",
-          "status": "Status"
+          "status": "Status",
+          "observation": "Note"
         },
         "method": {
           "MANUAL": "Manual",
@@ -11921,6 +11935,12 @@
         "loadErrorBody": "It may no longer exist or you may not have access.",
         "close": "Close class",
         "reopen": "Reopen class",
+        "leave": {
+          "title": "Leave the QR attendance",
+          "body": "If you leave, the class will be closed and students will no longer be able to register their attendance with the code.",
+          "stay": "Stay in the class",
+          "confirm": "Close class and leave"
+        },
         "tabPanel": "Professor panel",
         "tabProjector": "Projector view",
         "live": "Live",
@@ -12600,6 +12620,11 @@
           "rebased": "Draft updated to the current course calibration.",
           "passed": "The challenge calibration passed.",
           "failed": "The challenge calibration did not pass."
+        },
+        "rubric": {
+          "title": "Challenge rubric",
+          "body": "The challenge can have its own rubric, with the dimensions and weights you define.",
+          "link": "View or edit the challenge rubric"
         }
       },
       "caseEditor": {
@@ -13382,6 +13407,56 @@
           "noActive": "The course has no active calibration to compare with.",
           "invalid": "The server rejected the run: check that the candidate is not the active rubric and that the number of cases is not over the maximum.",
           "notFound": "The chosen rubric or Golden Set no longer exists in the course."
+        }
+      },
+      "overlays": {
+        "title": "Challenge own rubric",
+        "intro": "A challenge can have its own rubric with the dimensions you define, instead of the course ones. It starts from a published course rubric and is published in versions.",
+        "back": "Back to the versions",
+        "createTitle": "New challenge rubric",
+        "name": "Name",
+        "baseline": "Source course rubric",
+        "baselineHint": "Only published course rubrics are offered.",
+        "noBaseline": "The course needs at least one published rubric to create a challenge rubric.",
+        "create": "Create draft",
+        "listTitle": "Versions",
+        "empty": "This challenge has no own rubric yet",
+        "emptyBody": "Create a draft to define its dimensions.",
+        "loadError": "The versions of this challenge could not be loaded.",
+        "loadOneError": "This version could not be loaded.",
+        "baselineLoadError": "The course rubrics could not be loaded.",
+        "leave": {
+          "title": "Leave without saving the rubric?",
+          "body": "The changes you did not save will be lost.",
+          "stay": "Keep editing",
+          "confirm": "Leave without saving"
+        },
+        "editor": {
+          "title": "Challenge rubric",
+          "intro": "Define one or more dimensions, each with a criterion, a weight and the three anchors (behavior, example and score). To publish, the weights must add up to 100.",
+          "general": "General data",
+          "userPrompt": "Message for the grading",
+          "userPromptHint": "Optional. Guides the evaluator on what to look at in this challenge.",
+          "noDimensions": "The rubric has no dimensions yet.",
+          "keyHint": "Unique in this rubric. It identifies the score of the dimension.",
+          "save": "Save draft",
+          "saving": "Saving…",
+          "saved": "Draft saved",
+          "publish": "Publish",
+          "publishing": "Publishing…",
+          "published": "Rubric published"
+        },
+        "effective": {
+          "title": "Effective profile",
+          "summary": "What applies to this challenge with this version",
+          "error": "The effective profile could not be loaded."
+        },
+        "errors": {
+          "noDimensions": "Add at least one dimension to publish.",
+          "invalid": "The server rejected the rubric: {{ detail }}",
+          "stale": "The rubric changed on another device or is no longer a draft. Reload it before going on.",
+          "notPublishable": "The rubric is no longer a draft that can be published. Reload it.",
+          "nextConflict": "The next version could not be created: this is no longer the published version or someone just created another one. Reload to see its state."
         }
       }
     },
@@ -14350,6 +14425,8 @@
     "create": "Create challenge and add {{ count }} questions to the quiz"
   },
   "avatarPanel": {
+    "saveFailedTitle": "We could not save your avatar",
+    "saveFailedDetail": "It is only saved in this browser for now. Check your connection and make another change to retry.",
     "class": {
       "Knight": "Knight",
       "Barbarian": "Barbarian",
